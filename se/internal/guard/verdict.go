@@ -378,7 +378,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, e.refusal(x, at))
 		}
 	}
-	if x := personAct(runs, at); x != nil { // first: the agent hears why, and no other rule sends it to another way
+	if x := personAct(a, runs, at); x != nil { // first: the agent hears why, and no other rule sends it to another way
 		add(*x)
 	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
@@ -431,8 +431,11 @@ func (e *Element) free(x line.Entry, a *msg.Action, at Place) bool {
 
 // personAct gives the entry for an act that only the person does with the flow tool, or whose mark on GitHub is written by
 // hand; nil: none of runs does one.
-func personAct(runs []shell.Run, at Place) *line.Entry {
+func personAct(a *msg.Action, runs []shell.Run, at Place) *line.Entry {
 	rules := shell.Rules{Read: at.file}
+	if !shell.Shell(a.Tool) { // a tool's own words hold its texts, which runs lacks (quietly)
+		runs = []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+	}
 	for _, r := range runs {
 		if act := line.PersonAct(r.Words); act != "" {
 			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
