@@ -39,6 +39,13 @@ func TestForWhichProjectACallIs(t *testing.T) {
 	if a := ActOf([]string{"next"}, "/w", ps[:1], "", nil); !slices.Equal(a.Projects, []string{"ant"}) || a.Ask || a.Why == "" {
 		t.Errorf("the only project: %+v", a)
 	}
+	flow := []sio.Checkout{{Name: "ant", SE: true, Flow: true}, {Name: "bee", SE: true}}
+	if a := ActOf([]string{"next"}, "/w", flow, "", nil); len(a.Projects) != 0 || a.Ask {
+		t.Errorf("next with a flow: %+v; want the word of the flow", a)
+	}
+	if a := ActOf([]string{"next"}, "/w", flow, "/w/bee", nil); !slices.Equal(a.Projects, []string{"bee"}) {
+		t.Errorf("next with a flow, after work in bee: %+v", a)
+	}
 	if a := ActOf([]string{"next"}, "/w", ps[2:], "", nil); len(a.Projects) != 0 || a.Ask {
 		t.Errorf("no project of SE: %+v", a) // the flow's own word names them
 	}

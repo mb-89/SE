@@ -55,7 +55,7 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 // An act that names no project, in a folder above several, names the choices in one line and opens none of them. With the
 // project that the hook wrote into the call it is for that one, and says so.
 func TestAnActAboveProjects(t *testing.T) {
-	for _, args := range [][]string{{"next"}, {"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"config", "set", "guard.x", "off", "--project", "--reason", "bee"}} {
+	for _, args := range [][]string{{"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"config", "set", "guard.x", "off", "--project", "--reason", "bee"}} {
 		x, _, opened := aboveWorld(t)
 		code, out, errs := run(x, "", args...)
 		if code == 0 || out != "" || strings.Count(errs, "\n") != 1 || !strings.Contains(errs, "ant, bee, cat") || !strings.Contains(errs, "cd ant && se "+args[0]) {
@@ -79,6 +79,18 @@ func TestAnActAboveProjects(t *testing.T) {
 	y.At = x.At
 	if code, _, errs := run(y, "", "--in", "bee", "next"); code == 0 || len(opened()) != 0 {
 		t.Errorf("se --in in a project: %d %q; want a refusal", code, errs)
+	}
+}
+
+// se next names the flow of the checkouts and the command that goes on with it, as at the start of a session. With no flow it asks.
+func TestNextAboveProjectsNamesTheFlow(t *testing.T) {
+	x, _, _ := aboveWorld(t)
+	if _, out, errs := run(x, "", "next"); strings.Contains(out+errs, "this folder has the projects") {
+		t.Errorf("with the flow in cat: %q %q", out, errs)
+	}
+	x, _, opened := aboveWorld(t, "cat")
+	if code, _, errs := run(x, "", "next"); code == 0 || !strings.Contains(errs, "ant, bee") || len(opened()) != 0 {
+		t.Errorf("with no flow: %d %q; want the choices", code, errs)
 	}
 }
 

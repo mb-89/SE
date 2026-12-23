@@ -676,6 +676,22 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
+	t.Run("the upstream of a branch", func(t *testing.T) {
+		r := make(t)
+		want := func(remote, branch string) {
+			t.Helper()
+			if rm, b, err := r.g.Upstream("main"); err != nil || rm != remote || b != branch {
+				t.Fatalf("(%q, %q) %v, want (%q, %q)", rm, b, err, remote, branch)
+			}
+		}
+		want("", "")
+		r.config("branch.main.remote", "backup")
+		r.config("branch.main.merge", "refs/heads/work/one")
+		want("backup", "work/one")
+		if _, _, err := make(t).norepo(t).Upstream("main"); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
 	t.Run("a whole repository is not shallow", func(t *testing.T) {
 		r := make(t)
 		if on, err := r.g.Shallow(); on || err != nil {

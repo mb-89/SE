@@ -120,8 +120,8 @@ func ActOf(words []string, dir string, ps []sio.Checkout, last string, same func
 	if len(ps) == 1 {
 		return Act{Projects: []string{ps[0].Name}, Why: "it is the only project here"}
 	}
-	if r == ofOneIf {
-		return Act{}
+	if r == ofOneIf || words[0] == "next" && slices.ContainsFunc(ps, func(c sio.Checkout) bool { return c.Flow }) {
+		return Act{} // the flow comes before the next step: se next names its checkouts and the command that goes on with it
 	}
 	return Act{Projects: all(true), Ask: true}
 }

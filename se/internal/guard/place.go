@@ -165,6 +165,11 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
+	if x := personAct(simple(a, at.Env), at); x != nil { // the flow tool and gh work from any folder, also for another repository
+		v := e.refusal(*x, at)
+		v.Override = ""
+		return v
+	}
 	var writes, gone []string
 	switch l, sh := line.Of(a); {
 	case sh:

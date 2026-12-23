@@ -104,7 +104,11 @@ func (l *lines) Write(b []byte) (int, error) {
 		if i < 0 {
 			return len(b), nil
 		}
-		if _, err := io.WriteString(l.to, l.name+string(l.rest[:i+1])); err != nil {
+		line := string(l.rest[:i+1])
+		if !strings.HasPrefix(line, l.name) { // se status names the project itself, mostly as its folder
+			line = l.name + line
+		}
+		if _, err := io.WriteString(l.to, line); err != nil {
 			return 0, err
 		}
 		l.rest = l.rest[i+1:]

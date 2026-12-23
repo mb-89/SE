@@ -10,6 +10,7 @@ import (
 type Checkout struct {
 	Name string
 	SE   bool // an SE project; else one that se-flow manages alone
+	Flow bool // it has the tool of se-flow
 }
 
 // ProjectsBelow gives the projects below the folder of f, by their names. It reads files and starts no program.
@@ -23,13 +24,15 @@ func ProjectsBelow(f interface {
 		if err != nil || !slices.Contains(in, ".git") { // a file, or a folder that is no checkout
 			continue
 		}
+		tools, err := f.List(path.Join(n, path.Dir(FlowTool)))
+		flow := err == nil && slices.Contains(tools, path.Base(FlowTool))
 		b, err := f.Read(path.Join(n, ProjectFile))
 		if slices.Contains(in, ProjectFile) && (err != nil || MarkOf(b) != Foreign) {
-			out = append(out, Checkout{n, true})
+			out = append(out, Checkout{n, true, flow})
 			continue
 		}
-		if tools, err := f.List(path.Join(n, path.Dir(FlowTool))); err == nil && slices.Contains(tools, path.Base(FlowTool)) {
-			out = append(out, Checkout{n, false})
+		if flow {
+			out = append(out, Checkout{n, false, true})
 		}
 	}
 	return out
