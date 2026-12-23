@@ -13,7 +13,9 @@ import (
 	"se/internal/io/programs"
 	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
+	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/state"
 	"se/std"
 )
 
@@ -116,7 +118,7 @@ func TestRetroDocumentFitsItsTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := learn.Decide(x, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://github.com/acme/app/issues/41#issuecomment-1", Body: "yes to all, and thanks\n1 yes", At: x.Clock.Now()}})
+	out, _, err := learn.Decide(x, retrospect.ByPerson, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://github.com/acme/app/issues/41#issuecomment-1", Body: "yes to all, and thanks\n1 yes", At: x.Clock.Now()}})
 	if err != nil || len(out) == 0 || out[0].Refusal != nil {
 		t.Fatalf("%+v %v", out, err)
 	}
@@ -135,16 +137,14 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	x.Env = harness.WithChat(x.Env, "s-41")
 	x.Env["FLOW_CACHE"] = "/tmp/copy"
 	x.Files.(*files.Fake).Temp = "/tmp"
+	managed(t, x)
+	noted := notesOf(t, x)
 	oneLongCall(x)
 	text, isErr := callTool(t, x, "se_retro", `{}`)
 	if isErr || !strings.Contains(text, "Show the report to the person") || !strings.Contains(text, ".se/retros/retro-1/manifest.md") {
 		t.Fatalf("se_retro: %v %q", isErr, text)
 	}
-	judged, _ := json.Marshal(map[string]string{"findings": "- {class: Slow checks, what: the texts, evidence: a note, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], " +
-		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"})
-	if text, isErr = callTool(t, x, "se_retro", string(judged)); isErr {
-		t.Fatalf("se_retro with findings: %q", text)
-	}
+	text, isErr = judge(t, x)
 	_, ds, err := learn.Decisions(x.Files)
 	if err != nil || len(ds) < 2 {
 		t.Fatalf("%+v %v", ds, err)
@@ -175,8 +175,16 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	refused("no copy", `{"issue": 41}`, "wrk-002", "node .flow/flow.html waiting")
 	refused("an answer of the agent's own", `{"issue": 41, "answers": "[{\"decision\": \"1\", \"act\": \"bless\"}]"}`, "answers", "call se_retro_answer with the arguments its schema lists")
 	refused("no issue", `{"answers": "bless all"}`, "se_retro_answer", "schema")
+	refused("words of the agent", `{"words": "1 yes"}`, "an agent hands in no answer", "on the issue")
 	copied("claude", "1 yes, the person said so in the chat")
 	refused("a comment that an agent wrote", `{"issue": 41}`, "1 of its comments are of agents or tools", "answer")
+	copied("", "The report is long.")
+	for _, want := range []int{1, 1} { // read twice, it is one note
+		text, isErr = callTool(t, x, "se_retro_answer", `{"issue": 41}`)
+		if isErr || len(*noted) != want || (*noted)[0].Args["text"] != "The report is long." || (*noted)[0].Session != "s-41" || !strings.Contains(text, "Still open: 1. "+ds[0].Title) {
+			t.Errorf("the words beside the decisions: %v %q %+v", isErr, text, *noted)
+		}
+	}
 	copied("", "1 yes, with a short name")
 	text, isErr = callTool(t, x, "se_retro_answer", `{"issue": 41}`)
 	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Count(text, "Write one issue for all of it") != 1 || !strings.Contains(text, "yes, with a short name") || !strings.Contains(text, "The report shows the answers: .se/retros/retro-1/manifest.md") {
@@ -185,6 +193,88 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	_, ds, _ = learn.Decisions(x.Files)
 	if a := ds[0].Answer; a == nil || a.By != "person" || a.Source != "https://github.com/acme/app/issues/41#issuecomment-5" || a.At.Hour() != 9 {
 		t.Errorf("the record: %+v", a)
+	}
+}
+
+// judge adds a finding with a decision to the newest retro, as the session does.
+func judge(t *testing.T, x sio.IO) (string, bool) {
+	t.Helper()
+	judged, _ := json.Marshal(map[string]string{"findings": "- {class: Slow checks, what: the texts, evidence: a note, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], " +
+		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"})
+	text, isErr := callTool(t, x, "se_retro", string(judged))
+	if isErr {
+		t.Fatalf("se_retro with findings: %q", text)
+	}
+	return text, isErr
+}
+
+// managed puts se-flow into the project, as its setup does.
+func managed(t *testing.T, x sio.IO) {
+	t.Helper()
+	if err := x.Files.(*files.Fake).Seed(state.FlowTool, []byte("the tool")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.VCS.Commit("se-flow", nil, []string{state.FlowTool}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// notesOf answers notes/add on the hub and keeps what it was asked.
+func notesOf(t *testing.T, x sio.IO) *[]*msg.Request {
+	t.Helper()
+	p, err := busOf(t, x).Port("learn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var noted []*msg.Request
+	stop, err := p.Answer("notes/add", func(ask msg.Message) ([]msg.Message, error) {
+		noted = append(noted, ask.(*msg.Request))
+		return []msg.Message{&msg.Answer{Text: "noted"}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	return &noted
+}
+
+// serves: F22.e
+// A project without se-flow has no issue that SE can read: the person answers in the chat, and the report says that the
+// answers came through the session.
+func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
+	noted := notesOf(t, x)
+	oneLongCall(x)
+	if text, isErr := callTool(t, x, "se_retro", `{}`); isErr {
+		t.Fatal(text)
+	}
+	text, isErr := judge(t, x)
+	_, ds, err := learn.Decisions(x.Files)
+	if err != nil || len(ds) < 2 {
+		t.Fatalf("%+v %v", ds, err)
+	}
+	if isErr || strings.Contains(text, ".flow/") || !strings.Contains(text, "1. "+ds[0].Title+": ") || !strings.Contains(text, "se_retro_answer with their own words") {
+		t.Fatalf("se_retro: %v %q", isErr, text)
+	}
+	for _, args := range []string{`{"issue": 41}`, `{}`, `{"words": " "}`} {
+		if text, isErr = callTool(t, x, "se_retro_answer", args); !isErr || strings.Contains(text, ".flow/") || !strings.Contains(text, "words") {
+			t.Errorf("%s: %v %q", args, isErr, text)
+		}
+	}
+	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "1 - yes, with a short name\nThe report is long."}`)
+	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 1 || !strings.Contains(text, "It is a private note, too.") {
+		t.Errorf("%v %q %+v", isErr, text, *noted)
+	}
+	_, ds, _ = learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.By != "session" || a.Source != "" || a.Text != "yes, with a short name" {
+		t.Errorf("the record: %+v", a)
+	}
+	if b, _ := x.Files.Read(".se/retros/retro-1/decision-01.md"); !strings.Contains(string(b), "through the session") {
+		t.Errorf("the report: %s", b)
 	}
 }
 
