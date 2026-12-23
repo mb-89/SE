@@ -5630,8 +5630,6 @@
         places:
           shell: renews the keys and prints each one
         purpose: write the old keys of se.yaml as SE names them now
-        replaces:
-          - edit se.yaml by hand
         request: cfg/renew
         reserved:
           - scope: project
@@ -6322,7 +6320,7 @@
         remedy: tell the person to type /se-config
     short: cfg
     title: Settings
-  hash: 888056f8b4d0
+  hash: 72de031d2c55
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
