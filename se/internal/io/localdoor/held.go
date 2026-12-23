@@ -43,6 +43,7 @@ func (h *Held) time() time.Time {
 type served struct {
 	proc sio.Proc
 	from time.Time // its start
+	took bool      // it took a caller, so its start is over
 	hung bool      // it did not take a caller, and was ended
 }
 
@@ -97,16 +98,25 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 func (h *Held) stuck() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if s := h.serves; s != nil && s.proc != nil && !s.hung && h.time().Sub(s.from) >= settled {
+	if s := h.serves; s != nil && s.proc != nil && !s.hung && (s.took || h.time().Sub(s.from) >= settled) {
 		s.hung = true
 		s.proc.Kill()
+	}
+}
+
+// took notes that the program that runs the door takes callers.
+func (h *Held) took() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if s := h.serves; s != nil && s.proc != nil {
+		s.took = true
 	}
 }
 
 // look watches the queue of the socket, from the first program that serves it on (h.mu held).
 func (h *Held) look() {
 	if h.watch == nil && h.socket.File != nil {
-		h.watch, _ = watchQueue(h.socket.File, cmp.Or(h.after, hungAfter), h.stuck) // where the system does not say it, a hang shows by the calls that pass
+		h.watch, _ = watchQueue(h.socket.File, cmp.Or(h.after, hungAfter), h.stuck, h.took) // where the system does not say it, a hang shows by the calls that pass
 	}
 }
 
