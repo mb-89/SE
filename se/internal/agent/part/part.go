@@ -1,0 +1,51 @@
+// Package part is the part of the Agent module (MOD1.12): the local door, which takes the hook events of the harness, and
+// the feed of the status band. It is a package of its own: the command line uses the agent package.
+package part
+
+import (
+	"os"
+
+	"se/internal/agent/statusbar"
+	"se/internal/install"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/localdoor"
+	"se/internal/module"
+	"se/internal/module/world"
+	"se/internal/msg"
+)
+
+// Commands is what the part needs of the command line, which answers the hook events of a session with the commands of
+// the elements. The program that runs the part gives them.
+type Commands struct {
+	// IO gives the I/O modules of the workspace at top, as a command there has them.
+	IO func(mem *files.Memory, env map[string]string, top string) sio.IO
+	// Desk gives the desk of a project.
+	Desk func() Desk
+	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of
+	// the project.
+	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
+	// Foreign gives the judge of a call from a folder of no SE project.
+	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
+}
+
+// Desk answers the start and the end of a session, a compaction and an edit in one project.
+type Desk interface {
+	Answer(x sio.IO, ev sio.Event) sio.Answer
+}
+
+// Run gives the part. socket is the one that the hub holds for the door; nil: none. The door opens last, for its first
+// hook asks the sentinel, and closes first.
+func Run(c Commands, socket *os.File) module.Part {
+	return func(h module.Host) (func(), error) {
+		s, x := &localdoor.Socket{File: socket}, world.Installation(h.Env)
+		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: s.Port, Same: files.Same,
+			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
+		band(h, s.Port, above)
+		h.Last(func() (func(), error) {
+			stop, err := c.openDoor(h, s, above)
+			return func() { stop(); s.Free() }, err // the hub holds the socket; one that this part opened itself is free then
+		})
+		return func() {}, nil
+	}
+}

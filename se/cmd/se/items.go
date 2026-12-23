@@ -22,7 +22,7 @@ import (
 )
 
 // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
-// the requests of items and follows the changes of the files. MOD1.12 moves it into the items module program.
+// the requests of items and follows the changes of the files. MOD2 moves it into the items module program.
 func itemsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, env, top, hb, true) })

@@ -58,7 +58,7 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 			if json.Unmarshal(b, &s) == nil && s.ID != "" {
 				h.Session(s.ID, s.Open)
 			}
-			return nil
+			return []byte("{}")
 		},
 	}
 	for subject, fn := range serve {
@@ -67,6 +67,11 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 		}
 	}
 	return f, conn.Flush()
+}
+
+// stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
+func (f *forward) stopParts(limit time.Duration) {
+	_, _ = f.conn.Request(module.StopSubject, nil, limit)
 }
 
 // list gives the workspaces open now.
