@@ -1,0 +1,255 @@
+package guard
+
+// The probe of the harness gf: it gives each line of GF_IN to the guard as the hook does and writes one outcome per line to GF_OUT.
+// It stands beside the package only through go build -overlay (build.py), so no file is put into a worktree.
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path"
+	"reflect"
+	"runtime"
+	"runtime/debug"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/resolve"
+	"se/internal/testkit/fakehub"
+)
+
+// gfWorld is the disk, as data: it is the same for each version of the code and on each day.
+type gfWorld struct {
+	Root, Temp, Home string
+	Env              map[string]string
+	Harness, Work    []string        // the folders of the harness and the working folders of the session
+	Repos            map[string]bool // the other repositories: true for an SE project
+	Folders          map[string]int  // each folder, with the number of the first line that finds it
+	All              bool            // every path is a folder
+}
+
+type gfHarness struct {
+	sio.Harness
+	w *gfWorld
+}
+
+func (h gfHarness) Folders(map[string]string) []string     { return h.w.Harness }
+func (h gfHarness) WorkFolders(map[string]string) []string { return h.w.Work }
+
+type gfFiles struct {
+	*files.Fake
+	w    *gfWorld
+	line *int
+	n    *int
+}
+
+func (f gfFiles) Folder(p string) bool {
+	*f.n++
+	if f.w.All {
+		return true
+	}
+	first, ok := f.w.Folders[path.Clean(p)]
+	return ok && first <= *f.line
+}
+
+type gfLine struct {
+	I                       int
+	Tool, Cwd, Branch, Line string
+	N                       int // how often it is judged; 0: once
+}
+
+type gfOut struct {
+	I       int
+	Rules   []string       // rule:level, each once
+	Text    string         `json:",omitempty"` // cause and remedy of each
+	Turns   map[string]int `json:",omitempty"` // the verdicts of N turns, when they differ
+	Where   []string
+	Panic   string `json:",omitempty"`
+	None    bool   `json:",omitempty"` // no answer within the time of the hook
+	Us      int64  // time of a processor, for the verdict and the places together
+	Wall    int64
+	Lookups int // how often it asked for a folder
+}
+
+func gfCPU() time.Duration {
+	var r syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &r)
+	return time.Duration(r.Utime.Nano() + r.Stime.Nano())
+}
+
+func gfWhere(a *msg.Action, at Place) []string {
+	f := reflect.ValueOf(Where)
+	in := []reflect.Value{reflect.ValueOf(a), reflect.ValueOf(at.Env)}
+	if f.Type().NumIn() > 2 { // the version of the change asks the disk
+		in = append(in, reflect.ValueOf(at.Files.(gfFiles).Folder))
+	}
+	return f.Call(in)[0].Interface().([]string)
+}
+
+func TestGFProbe(t *testing.T) {
+	src := os.Getenv("GF_IN")
+	if src == "" {
+		t.Skip("no GF_IN")
+	}
+	runtime.GOMAXPROCS(1) // so the time of the processor is the time of the reading
+	debug.SetGCPercent(400)
+	raw, err := os.ReadFile(os.Getenv("GF_WORLD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w gfWorld
+	if err := json.Unmarshal(raw, &w); err != nil {
+		t.Fatal(err)
+	}
+	w.All = w.All || os.Getenv("GF_ALL") != ""
+	skip, _ := strconv.Atoi(os.Getenv("GF_SKIP"))
+	limit, _ := time.ParseDuration(os.Getenv("GF_LIMIT"))
+	if limit == 0 {
+		limit = 2 * time.Second
+	}
+	now, asked := 0, 0
+	at := map[string]Place{}
+	place := func(branch string) Place {
+		if p, ok := at[branch]; ok {
+			return p
+		}
+		fake := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: w.Root, Temp: w.Temp, Home: w.Home})
+		fake.Repos = w.Repos
+		_, _ = fake.Seed("se.yaml", []byte("{}\n")), fake.Seed("a.txt", []byte("a\n"))
+		g := vcs.NewFake(fake)
+		g.Init("main")
+		if _, err := g.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		if branch != "main" {
+			if err := g.CheckoutNew(branch); err != nil {
+				t.Fatal(err)
+			}
+		}
+		at[branch] = Place{IO: sio.IO{Files: gfFiles{fake, &w, &now, &asked}, VCS: g, Harness: gfHarness{w: &w}, Dir: w.Root, Env: w.Env},
+			Release: func() string { return "release" }, Flow: func() bool { return true }}
+		return at[branch]
+	}
+	e, err := New(fakehub.New(t, "process").Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	judge := func(x gfLine) (o gfOut) {
+		o.I = x.I
+		defer func() {
+			if r := recover(); r != nil {
+				o.Panic = fmt.Sprint(r)
+				for _, l := range strings.Split(string(debug.Stack()), "\n") {
+					if strings.Contains(l, "/process/guards/") || strings.Contains(l, "/internal/guard/") && !strings.Contains(l, "gf_probe") {
+						o.Panic += " at " + strings.TrimSpace(l)
+						break
+					}
+				}
+			}
+		}()
+		p := place(x.Branch)
+		p.Dir = x.Cwd
+		a := &msg.Action{Actor: "agent", Via: "hook", Tool: x.Tool, Args: []string{x.Line}, Paths: []string{}, Cwd: x.Cwd}
+		o.Where = gfWhere(a, p)
+		slices.Sort(o.Where)
+		o.Where = slices.Compact(o.Where)
+		runs := simple(a, p.Env)
+		found := e.verdicts(a, runs, p)
+		if act, err := reserved(a, runs, p); err != nil {
+			o.Rules = append(o.Rules, "reserved:refused")
+		} else if act != nil {
+			found = append(found, e.refusal(*act, p))
+		}
+		for _, v := range found {
+			level, _ := e.level(v.Guard, nil, p)
+			o.Rules = append(o.Rules, v.Guard+":"+level)
+			o.Text += v.Guard + ": " + v.Cause + " => " + v.Remedy + "\n"
+		}
+		slices.Sort(o.Rules)
+		o.Rules = slices.Compact(o.Rules)
+		return o
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.OpenFile(os.Getenv("GF_OUT"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := bufio.NewWriterSize(out, 1<<20)
+	enc := json.NewEncoder(buf)
+	enc.SetEscapeHTML(false)
+	s := bufio.NewScanner(in)
+	s.Buffer(nil, 256<<20)
+	for k := 0; s.Scan(); k++ {
+		if k < skip {
+			continue
+		}
+		var x gfLine
+		if err := json.Unmarshal(s.Bytes(), &x); err != nil {
+			t.Fatal(err)
+		}
+		if x.Branch == "" {
+			x.Branch = os.Getenv("GF_BRANCH")
+		}
+		if d := os.Getenv("GF_CWD"); d != "" {
+			x.Cwd = d
+		}
+		place(x.Branch) // its cost is not the line's
+		now, asked = x.I, 0
+		cpu, wall := gfCPU(), time.Now()
+		done, turn := make(chan gfOut, 1), make(chan struct{}, 100)
+		go func() {
+			o := judge(x)
+			x.N = max(1, x.N)
+			if gfCPU()-cpu > 100*time.Millisecond {
+				x.N = 1 // a slow line is read once
+			}
+			if x.N > 1 {
+				turns := map[string]int{strings.Join(o.Rules, " "): 1}
+				for range x.N - 1 {
+					turn <- struct{}{} // each reading has the time for itself
+					turns[strings.Join(judge(x).Rules, " ")]++
+				}
+				if len(turns) > 1 {
+					o.Turns = turns
+				}
+			}
+			done <- o
+		}()
+		tick := time.NewTicker(100 * time.Millisecond)
+		one, oneWall := cpu, wall
+	wait:
+		for {
+			select {
+			case o := <-done:
+				o.Us, o.Wall, o.Lookups = (gfCPU()-cpu).Microseconds()/int64(x.N), time.Since(wall).Microseconds()/int64(x.N), asked
+				_ = enc.Encode(o)
+				break wait
+			case <-turn:
+				one, oneWall = gfCPU(), time.Now()
+			case <-tick.C:
+				if gfCPU()-one > limit || time.Since(oneWall) > 15*limit {
+					_ = enc.Encode(gfOut{I: x.I, None: true, Us: (gfCPU() - one).Microseconds(), Wall: time.Since(oneWall).Microseconds()})
+					_ = buf.Flush()
+					os.Exit(7) // the reading cannot be stopped: the script goes on with the next line in a new process
+				}
+			}
+		}
+		tick.Stop()
+	}
+	if err := s.Err(); err != nil {
+		t.Fatal(err)
+	}
+	_ = buf.Flush()
+}

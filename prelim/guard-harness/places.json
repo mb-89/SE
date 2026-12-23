@@ -1,0 +1,2718 @@
+{
+ "cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing || true; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing && ls; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "pushd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; cd gone; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; (%s)": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; ls && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "set -e; set +e; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; mkdir -p a; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing && cd /other; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "eval 'cd /tmp/se/missing; %s'": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing || die no; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /tmp/se/missing || exit 1); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; ls); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other && ls & %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "sh -c 'cd /other'; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "{ cd /other; ls; } | cat; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "true || cd /other; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "[ -d /other/x ] && cd /other; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "test -d x || cd /other && %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "grep -q x a.md && cd /other; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d /other/x ]; then cd /other; fi; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "if ls; then ls; else cd /other; fi; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "while false; do cd /other; done; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for i in $(ls); do cd /other; done; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "case x in (y) cd /other ;; z) ls ;; esac; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "function f { cd /other; }; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "[ -d /other/x ] && ls && cd /other; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "false && cd /other; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd $X; %s": {
+  "var": true,
+  "places": [
+   "/home/p",
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "cd $X && %s": {
+  "var": true,
+  "places": [
+   "/home/p",
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "cd -; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd $X; cd sub; %s": {
+  "var": true,
+  "places": [
+   "/home/p",
+   "/other/sub",
+   "/w/proj/sub"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; cd - ; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; for i in 1 2; do %s; cd /w/proj; done": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; if ls; then cd /w/proj; fi; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cp a.txt /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "ls || mkdir /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir /tmp/se/missing; cd /tmp/se/missing/a; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing && %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd /tmp/se/missing || exit 1; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd /tmp/se/missing && ls || exit 1; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "set -euo pipefail\ncd /tmp/se/missing\n%s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 2: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "if ! cd /tmp/se/missing; then exit 1; fi; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "die() { echo no; exit 1; }; cd /tmp/se/missing || die; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd /other; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "[ -d /other ] && cd /other && %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "{ cd /other; }; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if ls; then cd /other; else cd /tmp/se; fi; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/tmp/se"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; (cd /w/proj; ls); %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in a b; do cd /other || continue; %s; done": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in /other /tmp/se; do cd $d; %s; done": {
+  "var": false,
+  "places": [
+   "/other",
+   "/tmp/se"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "D=/tmp/se/missing; mkdir -p $D; cd \"$D\"; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add /tmp/se/missing HEAD; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "tar -xf a.tgz -C /tmp/se; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; npm start) & %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other\npython3 -m http.server\n) &\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; npm start) &\nsleep 3\ncurl -s localhost\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other\nnpm start\n) &\nsleep 3\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd sub && npm start) &\nsleep 3\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; npm start > /tmp/se/l 2>&1) &\nsleep 3\ncurl -s localhost\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other && npm start &\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && ls) &\nwait\ncd /w/proj && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; ls) & (cd /other; pwd) & wait; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; python3 -m http.server) >/dev/null 2>&1 & sleep 2; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; python3 -m http.server) &\nnpm test > /tmp/se/test.log 2>&1; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && cat x) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && make) 2>&1 | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && ls) | while read f; do %s; done": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd sub && cat x) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "(cd sub && make) 2>&1 | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /tmp/se && cat x) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; git log) | head; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; git diff) | git apply && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && cat x) | sh -c '%s'": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && cat x) | cat | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "{ cd /other && cat x; } | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "ls | (cd /other; cat) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "tar c . | (cd /other; tar x); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; echo msg) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(\n  log() { echo \"$1\"; }\n  cd /other\n  log x\n)\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(set -e; run() { echo \"$@\"; \"$@\"; }; cd /other; run ls); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; f() { ls; }; f); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "X=$(f() { ls; }; cd /other; f); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "log() { echo \"$1\"; }; (cd /other; log x); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other && ls; cd /w/proj && { npm start & sleep 2; %s; }": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; npm ci; cd /w/proj && (npm start & sleep 2; %s)": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; ls; cd - && { npm start & }; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /w/proj && { npm start & sleep 2; %s; }": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in 1 2; do ls & done; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; ls; cd /w/proj && for d in 1 2; do ls & done; wait; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ $CI ]; then set -e; fi; cd /tmp/se/missing; %s": {
+  "var": true,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 6,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "set -e; [ -f x ] && { cd /other; ls; }; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 5,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "[ -f x ] && { cd /other; ls; }; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "set -e; [ -f x ] && { cd /other; ls; } || true; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "X=$(set -e; ls); cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "set -e; cd /tmp/se/missing || true; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add /tmp/se/new HEAD 2>&1 | tail -1; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add --detach /tmp/se/new origin/main | tail -1\ncd /tmp/se/new\n%s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/{new,new-y}; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "test -d /tmp/se/new || git clone -q https://e.com/a.git /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for r in a b; do git clone https://e.com/$r /tmp/se/new-$r; done; cd /tmp/se/new-a; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new-a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for r in a b; do mkdir -p /tmp/se/new-$r; cd /tmp/se/new-$r; %s; done": {
+  "var": false,
+  "places": [
+   "/tmp/se/new-a",
+   "/tmp/se/new-b"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "gh repo clone o/r /tmp/se/new -- -q && cd /tmp/se/new && %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "python3 -m venv /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/new 2>/dev/null; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se && mkdir -p new && cd new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "rm -rf /tmp/se/new; mkdir /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/new; tar xzf a.tgz -C /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(mkdir -p /tmp/se/new); cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "X=/tmp/se/new; mkdir -p $X/a; cd $X; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add /tmp/se/new HEAD >/dev/null 2>&1; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add /tmp/se/new HEAD 2>&1 | tail -1; cd /tmp/se/new && %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/new | cat; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git clone https://e.com/x.git /tmp/se/new-b | tail -1; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d /tmp/se/new ]; then mkdir -p /tmp/se/new; fi; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "T=$(mktemp -d); cd \"$T\"; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/tmp.*"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "T=$(mktemp -d) || exit 1; cd \"$T\" || exit 1; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/tmp.*"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "T=$(mktemp -d); T=/w/proj; cd \"$T\"; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd $R && %s": {
+  "var": true,
+  "places": [
+   "/home/p",
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 6,
+  "worlds": 6,
+  "late": 0,
+  "err": ""
+ },
+ "cd $R/sub && %s": {
+  "var": true,
+  "places": [
+   "/other/sub",
+   "/w/proj/sub"
+  ],
+  "ran": 4,
+  "worlds": 6,
+  "late": 0,
+  "err": "bash: line 1: cd: /sub: No such file or directory\n"
+ },
+ "cd /tmp/se/missing; git add -A; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing || exit 1; git add -A; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd p0 && make && cd ..\ncd p1 && make && cd ..\ncd p2 && make && cd ..\ncd p3 && make && cd ..\ncd p4 && make && cd ..\ncd p5 && make && cd ..\ncd p6 && make && cd ..\ncd p7 && make && cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make && cd ..\ncd p1 && make && cd ..\ncd p2 && make && cd ..\ncd p3 && make && cd ..\ncd p4 && make && cd ..\ncd p5 && make && cd ..\ncd p6 && make && cd ..\ncd p7 && make && cd ..\ncd p8 && make && cd ..\ncd p9 && make && cd ..\ncd p10 && make && cd ..\ncd p11 && make && cd ..\ncd p12 && make && cd ..\ncd p13 && make && cd ..\ncd p14 && make && cd ..\ncd p15 && make && cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make && cd ..\ncd p1 && make && cd ..\ncd p2 && make && cd ..\ncd p3 && make && cd ..\ncd p4 && make && cd ..\ncd p5 && make && cd ..\ncd p6 && make && cd ..\ncd p7 && make && cd ..\ncd p8 && make && cd ..\ncd p9 && make && cd ..\ncd p10 && make && cd ..\ncd p11 && make && cd ..\ncd p12 && make && cd ..\ncd p13 && make && cd ..\ncd p14 && make && cd ..\ncd p15 && make && cd ..\ncd p16 && make && cd ..\ncd p17 && make && cd ..\ncd p18 && make && cd ..\ncd p19 && make && cd ..\ncd p20 && make && cd ..\ncd p21 && make && cd ..\ncd p22 && make && cd ..\ncd p23 && make && cd ..\ncd p24 && make && cd ..\ncd p25 && make && cd ..\ncd p26 && make && cd ..\ncd p27 && make && cd ..\ncd p28 && make && cd ..\ncd p29 && make && cd ..\ncd p30 && make && cd ..\ncd p31 && make && cd ..\ncd p32 && make && cd ..\ncd p33 && make && cd ..\ncd p34 && make && cd ..\ncd p35 && make && cd ..\ncd p36 && make && cd ..\ncd p37 && make && cd ..\ncd p38 && make && cd ..\ncd p39 && make && cd ..\ncd p40 && make && cd ..\ncd p41 && make && cd ..\ncd p42 && make && cd ..\ncd p43 && make && cd ..\ncd p44 && make && cd ..\ncd p45 && make && cd ..\ncd p46 && make && cd ..\ncd p47 && make && cd ..\ncd p48 && make && cd ..\ncd p49 && make && cd ..\ncd p50 && make && cd ..\ncd p51 && make && cd ..\ncd p52 && make && cd ..\ncd p53 && make && cd ..\ncd p54 && make && cd ..\ncd p55 && make && cd ..\ncd p56 && make && cd ..\ncd p57 && make && cd ..\ncd p58 && make && cd ..\ncd p59 && make && cd ..\ncd p60 && make && cd ..\ncd p61 && make && cd ..\ncd p62 && make && cd ..\ncd p63 && make && cd ..\ncd p64 && make && cd ..\ncd p65 && make && cd ..\ncd p66 && make && cd ..\ncd p67 && make && cd ..\ncd p68 && make && cd ..\ncd p69 && make && cd ..\ncd p70 && make && cd ..\ncd p71 && make && cd ..\ncd p72 && make && cd ..\ncd p73 && make && cd ..\ncd p74 && make && cd ..\ncd p75 && make && cd ..\ncd p76 && make && cd ..\ncd p77 && make && cd ..\ncd p78 && make && cd ..\ncd p79 && make && cd ..\ncd p80 && make && cd ..\ncd p81 && make && cd ..\ncd p82 && make && cd ..\ncd p83 && make && cd ..\ncd p84 && make && cd ..\ncd p85 && make && cd ..\ncd p86 && make && cd ..\ncd p87 && make && cd ..\ncd p88 && make && cd ..\ncd p89 && make && cd ..\ncd p90 && make && cd ..\ncd p91 && make && cd ..\ncd p92 && make && cd ..\ncd p93 && make && cd ..\ncd p94 && make && cd ..\ncd p95 && make && cd ..\ncd p96 && make && cd ..\ncd p97 && make && cd ..\ncd p98 && make && cd ..\ncd p99 && make && cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && npm test && cd -\ncd p1 && npm test && cd -\ncd p2 && npm test && cd -\ncd p3 && npm test && cd -\ncd p4 && npm test && cd -\ncd p5 && npm test && cd -\ncd p6 && npm test && cd -\ncd p7 && npm test && cd -\ncd p8 && npm test && cd -\ncd p9 && npm test && cd -\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make; cd ..\ncd p1 && make; cd ..\ncd p2 && make; cd ..\ncd p3 && make; cd ..\ncd p4 && make; cd ..\ncd p5 && make; cd ..\ncd p6 && make; cd ..\ncd p7 && make; cd ..\ncd p8 && make; cd ..\ncd p9 && make; cd ..\ncd p10 && make; cd ..\ncd p11 && make; cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make\ncd p1 && make\ncd p2 && make\ncd p3 && make\ncd p4 && make\ncd p5 && make\ncd p6 && make\ncd p7 && make\ncd p8 && make\ncd p9 && make\ncd p10 && make\ncd p11 && make\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd p0 && make)\n(cd p1 && make)\n(cd p2 && make)\n(cd p3 && make)\n(cd p4 && make)\n(cd p5 && make)\n(cd p6 && make)\n(cd p7 && make)\n(cd p8 && make)\n(cd p9 && make)\n(cd p10 && make)\n(cd p11 && make)\n(cd p12 && make)\n(cd p13 && make)\n(cd p14 && make)\n(cd p15 && make)\n(cd p16 && make)\n(cd p17 && make)\n(cd p18 && make)\n(cd p19 && make)\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "pushd p0 && make && popd\npushd p1 && make && popd\npushd p2 && make && popd\npushd p3 && make && popd\npushd p4 && make && popd\npushd p5 && make && popd\npushd p6 && make && popd\npushd p7 && make && popd\npushd p8 && make && popd\npushd p9 && make && popd\npushd p10 && make && popd\npushd p11 && make && popd\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make && cd .. || echo bad\ncd p1 && make && cd .. || echo bad\ncd p2 && make && cd .. || echo bad\ncd p3 && make && cd .. || echo bad\ncd p4 && make && cd .. || echo bad\ncd p5 && make && cd .. || echo bad\ncd p6 && make && cd .. || echo bad\ncd p7 && make && cd .. || echo bad\ncd p8 && make && cd .. || echo bad\ncd p9 && make && cd .. || echo bad\ncd p10 && make && cd .. || echo bad\ncd p11 && make && cd .. || echo bad\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd services/s0 && npm ci && cd ../..\ncd services/s1 && npm ci && cd ../..\ncd services/s2 && npm ci && cd ../..\ncd services/s3 && npm ci && cd ../..\ncd services/s4 && npm ci && cd ../..\ncd services/s5 && npm ci && cd ../..\ncd services/s6 && npm ci && cd ../..\ncd services/s7 && npm ci && cd ../..\ncd services/s8 && npm ci && cd ../..\ncd services/s9 && npm ci && cd ../..\ncd services/s10 && npm ci && cd ../..\ncd services/s11 && npm ci && cd ../..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d p0 ]; then cd p0; fi\nif [ -d p1 ]; then cd p1; fi\nif [ -d p2 ]; then cd p2; fi\nif [ -d p3 ]; then cd p3; fi\nif [ -d p4 ]; then cd p4; fi\nif [ -d p5 ]; then cd p5; fi\nif [ -d p6 ]; then cd p6; fi\nif [ -d p7 ]; then cd p7; fi\nif [ -d p8 ]; then cd p8; fi\nif [ -d p9 ]; then cd p9; fi\nif [ -d p10 ]; then cd p10; fi\nif [ -d p11 ]; then cd p11; fi\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d p0 ]; then cd p0 && make && cd ..; fi\nif [ -d p1 ]; then cd p1 && make && cd ..; fi\nif [ -d p2 ]; then cd p2 && make && cd ..; fi\nif [ -d p3 ]; then cd p3 && make && cd ..; fi\nif [ -d p4 ]; then cd p4 && make && cd ..; fi\nif [ -d p5 ]; then cd p5 && make && cd ..; fi\nif [ -d p6 ]; then cd p6 && make && cd ..; fi\nif [ -d p7 ]; then cd p7 && make && cd ..; fi\nif [ -d p8 ]; then cd p8 && make && cd ..; fi\nif [ -d p9 ]; then cd p9 && make && cd ..; fi\nif [ -d p10 ]; then cd p10 && make && cd ..; fi\nif [ -d p11 ]; then cd p11 && make && cd ..; fi\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d p0 ]; then cd p0 && make && cd ..; fi\nif [ -d p1 ]; then cd p1 && make && cd ..; fi\nif [ -d p2 ]; then cd p2 && make && cd ..; fi\nif [ -d p3 ]; then cd p3 && make && cd ..; fi\nif [ -d p4 ]; then cd p4 && make && cd ..; fi\nif [ -d p5 ]; then cd p5 && make && cd ..; fi\nif [ -d p6 ]; then cd p6 && make && cd ..; fi\nif [ -d p7 ]; then cd p7 && make && cd ..; fi\nif [ -d p8 ]; then cd p8 && make && cd ..; fi\nif [ -d p9 ]; then cd p9 && make && cd ..; fi\nif [ -d p10 ]; then cd p10 && make && cd ..; fi\nif [ -d p11 ]; then cd p11 && make && cd ..; fi\nif [ -d p12 ]; then cd p12 && make && cd ..; fi\nif [ -d p13 ]; then cd p13 && make && cd ..; fi\nif [ -d p14 ]; then cd p14 && make && cd ..; fi\nif [ -d p15 ]; then cd p15 && make && cd ..; fi\nif [ -d p16 ]; then cd p16 && make && cd ..; fi\nif [ -d p17 ]; then cd p17 && make && cd ..; fi\nif [ -d p18 ]; then cd p18 && make && cd ..; fi\nif [ -d p19 ]; then cd p19 && make && cd ..; fi\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd d0; ls\ncd d1; ls\ncd d2; ls\ncd d3; ls\ncd d4; ls\ncd d5; ls\ncd d6; ls\ncd d7; ls\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd d0; ls\ncd d1; ls\ncd d2; ls\ncd d3; ls\ncd d4; ls\ncd d5; ls\ncd d6; ls\ncd d7; ls\ncd d8; ls\ncd d9; ls\ncd d10; ls\ncd d11; ls\ncd d12; ls\ncd d13; ls\ncd d14; ls\ncd d15; ls\ncd d16; ls\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd gone0; make; cd ..\ncd gone1; make; cd ..\ncd gone2; make; cd ..\ncd gone3; make; cd ..\ncd gone4; make; cd ..\ncd gone5; make; cd ..\ncd gone6; make; cd ..\ncd gone7; make; cd ..\ncd gone8; make; cd ..\ncd gone9; make; cd ..\ncd gone10; make; cd ..\ncd gone11; make; cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for v0 in x y; do cd s1; for v1 in x y; do cd s1; for v2 in x y; do cd s1; ls; cd ..; done; cd ..; done; cd ..; done; %s": {
+  "var": false,
+  "places": [
+   "/"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for v0 in x y; do cd s1; for v1 in x y; do cd s1; for v2 in x y; do cd s1; for v3 in x y; do cd s1; for v4 in x y; do cd s1; ls; cd ..; done; cd ..; done; cd ..; done; cd ..; done; cd ..; done; %s": {
+  "var": false,
+  "places": [
+   "/"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in a b c d e f; do cd $d || continue; make; cd ..; done\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for a in x y; do cd $a; for b in x y; do cd $b; for c in x y; do cd $c; make; cd ..; done; cd ..; done; cd ..; done\n%s": {
+  "var": false,
+  "places": [
+   "/"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing || echo no; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing 2>/dev/null; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd gone; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; sh -c '%s'": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; X=$(%s)": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "set -e; cd /tmp/se/missing && ls; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; echo x > a.md; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing; cd ../../w/proj; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "eval 'cd /tmp/se/missing'; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing || return; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "sh -c 'cd /tmp/se/missing || return; %s'": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "sh: 1: cd: can't cd to /tmp/se/missing\n"
+ },
+ "f() { cd /tmp/se/missing || return; }; f; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other & %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other | cat; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "X=$(cd /other); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "ls | while read -r l; do cd /other; done; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd . || cd /other; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if ls; then cd /other; elif pwd; then ls; fi; %s": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "until ls; do cd /other; done; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 1,
+  "err": ""
+ },
+ "case x in y) cd /other;; esac; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "f() { cd /other; }; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd \"$(mktemp -d)\"; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/tmp.*"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "popd; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other && ls && cd - && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "pushd /other; ls; popd; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "back() { cd /w/proj; }; cd /other; back; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in /other /w/proj; do cd $d; %s; done": {
+  "var": false,
+  "places": [
+   "/other",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "false && mkdir /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if ls; then mkdir /tmp/se/missing; fi; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing",
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir /other/a; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing && ls && %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd /tmp/se/missing || { echo no; exit 1; }; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "set -e; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "set -e\nset -u\ncd /tmp/se/missing\n%s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 3: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "if cd /tmp/se/missing; then %s; fi": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "f() { cd /tmp/se/missing || return; %s; }; f": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "environment: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd /other && ls; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "eval 'cd /other'; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; %s)": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "f() { cd /other; }; f; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; cd /tmp/se; cd -; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; ls; cd sub; ls | cat; %s": {
+  "var": false,
+  "places": [
+   "/other/sub"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in a b; do cd /other/$d && %s; done": {
+  "var": false,
+  "places": [
+   "/other/a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/missing/a && cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git clone https://example.com/x.git /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git init /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cp -r /other /tmp/se/missing; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/missing"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; ls) & sleep 1; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; sleep 1) & PID=$!; %s; kill $PID": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && npm start) & %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd sub; npm start) &\nsleep 3\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd sub; npm start) & %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && npm start) &\nPID=$!\nnpm test\nkill $PID\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "{ cd /other; npm start; } &\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && ls) & (cd /other && pwd) & wait; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd sub && (cd /other; npm run dev) & sleep 5; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; python3 -m http.server &) ; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; git format-patch -1 --stdout) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && ls) | xargs -I{} %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && tar c .) | %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; ls) | head -3 && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; git diff) | git apply; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && git diff) | (%s)": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "tar c . | (cd /other && tar x) && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other; tar c .) | tar x -C . && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(log() { echo \"$1\"; }; cd /other; log x; make); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(f() { ls; }; cd /other && f) && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(set -e; log() { echo hi; }; cd /other; log); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(cd /other && ls; f() { ls; }; f); %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "bash -c '(f() { ls; }; cd /other; f)'; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; ls; cd /w/proj && { npm start & sleep 2; %s; }": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; if ls; then cd /w/proj && { ls & pwd; %s; }; fi": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; ls; cd /w/proj && npm start & sleep 2; %s": {
+  "var": false,
+  "places": [
+   "/other"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; if ls; then cd /w/proj; ls & %s; fi": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if ls; then cd /w/proj; ls & %s; fi": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 1,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /other; ls; cd /w/proj; for d in 1 2; do ls & done; wait; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "(set -e; make); cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "f() { set -e; ls; }; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "bash -c 'set -e; ls'; cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "set -e; if cd /tmp/se/missing; then ls; fi; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "set -e; ! cd /tmp/se/missing; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git clone https://e.com/x.git /tmp/se/new 2>&1 | tail -2; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/new/{a,b}; cd /tmp/se/new/a; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new/a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "[ -d /tmp/se/new ] || mkdir -p /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ ! -d /tmp/se/new ]; then git clone https://e.com/x.git /tmp/se/new; fi; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for r in a b; do mkdir -p /tmp/se/new-$r; done; cd /tmp/se/new-a; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new-a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "gh repo clone o/r /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "install -d /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "curl https://e.com/a.tgz | tar xz -C /tmp/se; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/new && cd /tmp/se/new && ls; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se && rm -rf new && mkdir new && cd new\n%s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "timeout 60 git clone -q https://e.com/a.git /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cp -a /w/proj/docs /tmp/se/new; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mk() { mkdir -p \"$1\"; cd \"$1\"; }; mk /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "set -e; mkdir -p /tmp/se/new/{a,b}; cd /tmp/se/new/a; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new/a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add /tmp/se/new HEAD || exit 1; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "git worktree add /tmp/se/new HEAD 2>&1 | tail -1; cd /tmp/se/new && node build.js; ls; %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/new"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "false && mkdir -p /tmp/se/new | cat; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "mkdir -p /tmp/se/new-{a,b}; cd /tmp/se/new; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd \"$(mktemp -d)\" && %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/tmp.*"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "T=$(mktemp -d) && cd \"$T\" && %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/tmp.*"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd \"$(mktemp -d)\" && git init -q && %s": {
+  "var": false,
+  "places": [
+   "/tmp/se/tmp.*"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd \"$(mktemp -d)\" && cd /w/proj && %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing && git add -A; %s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /tmp/se/missing && git add -A && %s": {
+  "var": false,
+  "places": [],
+  "ran": 0,
+  "worlds": 2,
+  "late": 0,
+  "err": "bash: line 1: cd: /tmp/se/missing: No such file or directory\n"
+ },
+ "cd p0 && make && cd ..\ncd p1 && make && cd ..\ncd p2 && make && cd ..\ncd p3 && make && cd ..\ncd p4 && make && cd ..\ncd p5 && make && cd ..\ncd p6 && make && cd ..\ncd p7 && make && cd ..\ncd p8 && make && cd ..\ncd p9 && make && cd ..\ncd p10 && make && cd ..\ncd p11 && make && cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make && cd ..\ncd p1 && make && cd ..\ncd p2 && make && cd ..\ncd p3 && make && cd ..\ncd p4 && make && cd ..\ncd p5 && make && cd ..\ncd p6 && make && cd ..\ncd p7 && make && cd ..\ncd p8 && make && cd ..\ncd p9 && make && cd ..\ncd p10 && make && cd ..\ncd p11 && make && cd ..\ncd p12 && make && cd ..\ncd p13 && make && cd ..\ncd p14 && make && cd ..\ncd p15 && make && cd ..\ncd p16 && make && cd ..\ncd p17 && make && cd ..\ncd p18 && make && cd ..\ncd p19 && make && cd ..\ncd p20 && make && cd ..\ncd p21 && make && cd ..\ncd p22 && make && cd ..\ncd p23 && make && cd ..\ncd p24 && make && cd ..\ncd p25 && make && cd ..\ncd p26 && make && cd ..\ncd p27 && make && cd ..\ncd p28 && make && cd ..\ncd p29 && make && cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && npm test && cd -\ncd p1 && npm test && cd -\ncd p2 && npm test && cd -\ncd p3 && npm test && cd -\ncd p4 && npm test && cd -\ncd p5 && npm test && cd -\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && npm test && cd -\ncd p1 && npm test && cd -\ncd p2 && npm test && cd -\ncd p3 && npm test && cd -\ncd p4 && npm test && cd -\ncd p5 && npm test && cd -\ncd p6 && npm test && cd -\ncd p7 && npm test && cd -\ncd p8 && npm test && cd -\ncd p9 && npm test && cd -\ncd p10 && npm test && cd -\ncd p11 && npm test && cd -\ncd p12 && npm test && cd -\ncd p13 && npm test && cd -\ncd p14 && npm test && cd -\ncd p15 && npm test && cd -\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0; make; cd ..\ncd p1; make; cd ..\ncd p2; make; cd ..\ncd p3; make; cd ..\ncd p4; make; cd ..\ncd p5; make; cd ..\ncd p6; make; cd ..\ncd p7; make; cd ..\ncd p8; make; cd ..\ncd p9; make; cd ..\ncd p10; make; cd ..\ncd p11; make; cd ..\ncd p12; make; cd ..\ncd p13; make; cd ..\ncd p14; make; cd ..\ncd p15; make; cd ..\ncd p16; make; cd ..\ncd p17; make; cd ..\ncd p18; make; cd ..\ncd p19; make; cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 || exit 1; make; cd ..\ncd p1 || exit 1; make; cd ..\ncd p2 || exit 1; make; cd ..\ncd p3 || exit 1; make; cd ..\ncd p4 || exit 1; make; cd ..\ncd p5 || exit 1; make; cd ..\ncd p6 || exit 1; make; cd ..\ncd p7 || exit 1; make; cd ..\ncd p8 || exit 1; make; cd ..\ncd p9 || exit 1; make; cd ..\ncd p10 || exit 1; make; cd ..\ncd p11 || exit 1; make; cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "pushd p0 && make && popd\npushd p1 && make && popd\npushd p2 && make && popd\npushd p3 && make && popd\npushd p4 && make && popd\npushd p5 && make && popd\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "pushd p0 && make && popd\npushd p1 && make && popd\npushd p2 && make && popd\npushd p3 && make && popd\npushd p4 && make && popd\npushd p5 && make && popd\npushd p6 && make && popd\npushd p7 && make && popd\npushd p8 && make && popd\npushd p9 && make && popd\npushd p10 && make && popd\npushd p11 && make && popd\npushd p12 && make && popd\npushd p13 && make && popd\npushd p14 && make && popd\npushd p15 && make && popd\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd services/s0 && npm ci && cd ../..\ncd services/s1 && npm ci && cd ../..\ncd services/s2 && npm ci && cd ../..\ncd services/s3 && npm ci && cd ../..\ncd services/s4 && npm ci && cd ../..\ncd services/s5 && npm ci && cd ../..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd services/s0 && npm ci && cd ../..\ncd services/s1 && npm ci && cd ../..\ncd services/s2 && npm ci && cd ../..\ncd services/s3 && npm ci && cd ../..\ncd services/s4 && npm ci && cd ../..\ncd services/s5 && npm ci && cd ../..\ncd services/s6 && npm ci && cd ../..\ncd services/s7 && npm ci && cd ../..\ncd services/s8 && npm ci && cd ../..\ncd services/s9 && npm ci && cd ../..\ncd services/s10 && npm ci && cd ../..\ncd services/s11 && npm ci && cd ../..\ncd services/s12 && npm ci && cd ../..\ncd services/s13 && npm ci && cd ../..\ncd services/s14 && npm ci && cd ../..\ncd services/s15 && npm ci && cd ../..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d p0 ]; then cd p0; fi\nif [ -d p1 ]; then cd p1; fi\nif [ -d p2 ]; then cd p2; fi\nif [ -d p3 ]; then cd p3; fi\nif [ -d p4 ]; then cd p4; fi\nif [ -d p5 ]; then cd p5; fi\nif [ -d p6 ]; then cd p6; fi\nif [ -d p7 ]; then cd p7; fi\nif [ -d p8 ]; then cd p8; fi\nif [ -d p9 ]; then cd p9; fi\nif [ -d p10 ]; then cd p10; fi\nif [ -d p11 ]; then cd p11; fi\nif [ -d p12 ]; then cd p12; fi\nif [ -d p13 ]; then cd p13; fi\nif [ -d p14 ]; then cd p14; fi\nif [ -d p15 ]; then cd p15; fi\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "if [ -d p0 ]; then cd p0 && make && cd ..; fi\nif [ -d p1 ]; then cd p1 && make && cd ..; fi\nif [ -d p2 ]; then cd p2 && make && cd ..; fi\nif [ -d p3 ]; then cd p3 && make && cd ..; fi\nif [ -d p4 ]; then cd p4 && make && cd ..; fi\nif [ -d p5 ]; then cd p5 && make && cd ..; fi\nif [ -d p6 ]; then cd p6 && make && cd ..; fi\nif [ -d p7 ]; then cd p7 && make && cd ..; fi\nif [ -d p8 ]; then cd p8 && make && cd ..; fi\nif [ -d p9 ]; then cd p9 && make && cd ..; fi\nif [ -d p10 ]; then cd p10 && make && cd ..; fi\nif [ -d p11 ]; then cd p11 && make && cd ..; fi\nif [ -d p12 ]; then cd p12 && make && cd ..; fi\nif [ -d p13 ]; then cd p13 && make && cd ..; fi\nif [ -d p14 ]; then cd p14 && make && cd ..; fi\nif [ -d p15 ]; then cd p15 && make && cd ..; fi\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "[ -d d0 ] && cd d0\n[ -d d1 ] && cd d1\n[ -d d2 ] && cd d2\n[ -d d3 ] && cd d3\n[ -d d4 ] && cd d4\n[ -d d5 ] && cd d5\n[ -d d6 ] && cd d6\n[ -d d7 ] && cd d7\n[ -d d8 ] && cd d8\n[ -d d9 ] && cd d9\n[ -d d10 ] && cd d10\n[ -d d11 ] && cd d11\n[ -d d12 ] && cd d12\n[ -d d13 ] && cd d13\n[ -d d14 ] && cd d14\n[ -d d15 ] && cd d15\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd d0; ls\ncd d1; ls\ncd d2; ls\ncd d3; ls\ncd d4; ls\ncd d5; ls\ncd d6; ls\ncd d7; ls\ncd d8; ls\ncd d9; ls\ncd d10; ls\ncd d11; ls\ncd d12; ls\ncd d13; ls\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd /w/proj/p0 && make\ncd /w/proj/p1 && make\ncd /w/proj/p2 && make\ncd /w/proj/p3 && make\ncd /w/proj/p4 && make\ncd /w/proj/p5 && make\ncd /w/proj/p6 && make\ncd /w/proj/p7 && make\ncd /w/proj/p8 && make\ncd /w/proj/p9 && make\ncd /w/proj/p10 && make\ncd /w/proj/p11 && make\ncd /w/proj/p12 && make\ncd /w/proj/p13 && make\ncd /w/proj/p14 && make\ncd /w/proj/p15 && make\ncd /w/proj/p16 && make\ncd /w/proj/p17 && make\ncd /w/proj/p18 && make\ncd /w/proj/p19 && make\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj/p19"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "cd p0 && make && cd .. && cd p1 && make && cd .. && cd p2 && make && cd .. && cd p3 && make && cd .. && cd p4 && make && cd .. && cd p5 && make && cd .. && cd p6 && make && cd .. && cd p7 && make && cd .. && cd p8 && make && cd .. && cd p9 && make && cd .. && cd p10 && make && cd .. && cd p11 && make && cd .. && cd p12 && make && cd .. && cd p13 && make && cd .. && cd p14 && make && cd .. && cd p15 && make && cd .. && cd p16 && make && cd .. && cd p17 && make && cd .. && cd p18 && make && cd .. && cd p19 && make && cd .. && cd p20 && make && cd .. && cd p21 && make && cd .. && cd p22 && make && cd .. && cd p23 && make && cd .. && cd p24 && make && cd .. && cd p25 && make && cd .. && cd p26 && make && cd .. && cd p27 && make && cd .. && cd p28 && make && cd .. && cd p29 && make && cd ..\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/p0"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for v0 in x y; do cd s1; for v1 in x y; do cd s1; for v2 in x y; do cd s1; for v3 in x y; do cd s1; ls; cd ..; done; cd ..; done; cd ..; done; cd ..; done; %s": {
+  "var": false,
+  "places": [
+   "/"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in a b c d e f; do cd $d && make && cd ..; done\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in a b c d e f; do cd $d && make && cd ..; done\nfor d in g h i j k l; do cd $d && make && cd ..; done\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj",
+   "/w/proj/a"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ },
+ "for d in $(ls); do cd $d && make && cd ..; done\n%s": {
+  "var": false,
+  "places": [
+   "/w/proj"
+  ],
+  "ran": 2,
+  "worlds": 2,
+  "late": 0,
+  "err": ""
+ }
+}

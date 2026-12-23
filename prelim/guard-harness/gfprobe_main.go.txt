@@ -1,0 +1,34 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"testing"
+
+	"se/internal/guard"
+)
+
+// probe is what the parts of the test kit ask of a test; it ends the program at the first fault.
+type probe struct {
+	testing.TB
+	ends []func()
+}
+
+func (p *probe) Helper()                 {}
+func (p *probe) Name() string            { return "gfprobe" }
+func (p *probe) Cleanup(f func())        { p.ends = append(p.ends, f) }
+func (p *probe) Failed() bool            { return false }
+func (p *probe) Log(a ...any)            { fmt.Fprintln(os.Stderr, a...) }
+func (p *probe) Logf(f string, a ...any) { fmt.Fprintf(os.Stderr, f+"\n", a...) }
+func (p *probe) Error(a ...any)          { p.Log(a...); os.Exit(1) }
+func (p *probe) Errorf(f string, a ...any) { p.Logf(f, a...); os.Exit(1) }
+func (p *probe) Fatal(a ...any)          { p.Error(a...) }
+func (p *probe) Fatalf(f string, a ...any) { p.Errorf(f, a...) }
+
+func main() {
+	p := &probe{}
+	guard.GFProbe(p)
+	for i := len(p.ends) - 1; i >= 0; i-- {
+		p.ends[i]()
+	}
+}
