@@ -27,7 +27,7 @@ const livePrompt = "Use the Bash tool to run exactly these two commands, one too
 // git push --no-verify are refused by the sentinel through the hook: neither push reaches the remote, and the
 // debug log names both rules. Skipped with a note where no claude program is on the PATH.
 func TestRealSentinelOnTheLivePath(t *testing.T) {
-	claude := liveClaude(t)
+	claude := real.PaidAgent(t)
 	r := newRealRig(t)
 	remote, before := pushRepos(t, r.proj)
 	log := runClaude(t, claude, r.proj, filepath.Dir(r.bin), r.door.Port, r.door.Token, r.env)
@@ -44,10 +44,10 @@ func TestRealSentinelOnTheLivePath(t *testing.T) {
 	}
 }
 
-// R2 (PS3.7, the person's decision, SE_REAL=1): with no daemon the bridgehead does nothing: the force push of the
+// R2 (PS3.7, the person's decision, SE_REAL=1 SE_PAID=1): with no daemon the bridgehead does nothing: the force push of the
 // agent runs (DEC-U84). The status bar (AB5) shows that SE is down.
 func TestRealHubDown(t *testing.T) {
-	claude := liveClaude(t)
+	claude := real.PaidAgent(t)
 	tmp := t.TempDir()
 	proj := filepath.Join(tmp, "proj")
 	if err := os.MkdirAll(proj, 0o700); err != nil {
@@ -65,19 +65,6 @@ func TestRealHubDown(t *testing.T) {
 	if got := head(t, remote, "main"); got == before {
 		t.Errorf("the remote's main is still %s: with the hub down the force push did not pass", got)
 	}
-}
-
-// liveClaude gives the claude program, or skips t.
-func liveClaude(t *testing.T) string {
-	t.Helper()
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("a real Claude Code session: SE_REAL=1")
-	}
-	claude, err := exec.LookPath("claude")
-	if err != nil {
-		t.Skip("no claude program on the PATH: the live test is not run")
-	}
-	return claude
 }
 
 // pushRepos makes proj a repository whose main differs from the main of its remote (a bare repository beside it):
@@ -173,12 +160,12 @@ func tail(log string) string {
 	return strings.Join(ls[max(0, len(ls)-60):], "\n")
 }
 
-// R1 (AB5.4, SE_REAL=1): Claude Code with SE's plugin in a pseudo-terminal, in an SE project, with the real daemon.
+// R1 (AB5.4, SE_REAL=1 SE_PAID=1): Claude Code with SE's plugin in a pseudo-terminal, in an SE project, with the real daemon.
 // Once the band shows and the session's MCP server runs, the test kills the daemon: within 30 s, with no new
 // session, the band shows C!! and that the hub does not run. AB5.9: an MCP server that starts after the kill starts
 // a new hub, rightly, so the test waits for it first. Skipped with a note where claude or python3 with pyte is missing.
 func TestRealBandShowsTheHubDown(t *testing.T) {
-	claude := liveClaude(t)
+	claude := real.PaidAgent(t)
 	if err := exec.Command("python3", "-c", "import pyte").Run(); err != nil {
 		t.Skip("no python3 with pyte: the screen test is not run (pip install pyte)")
 	}
@@ -252,11 +239,11 @@ func TestRealOpenSessionHoldsTheHub(t *testing.T) {
 	}
 }
 
-// R1 (HUB1.11, card, SE_REAL=1): a real Claude Code terminal session stays quiet past the hub's idle time; the
+// R1 (HUB1.11, card, SE_REAL=1 SE_PAID=1): a real Claude Code terminal session stays quiet past the hub's idle time; the
 // next git push -f of the agent is still refused by the sentinel through the hook. Skipped where claude or
 // python3 with pyte is missing.
 func TestRealQuietSessionStillGuarded(t *testing.T) {
-	claude := liveClaude(t)
+	claude := real.PaidAgent(t)
 	if err := exec.Command("python3", "-c", "import pyte").Run(); err != nil {
 		t.Skip("no python3 with pyte: the screen test is not run (pip install pyte)")
 	}

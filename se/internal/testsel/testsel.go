@@ -62,6 +62,8 @@ type selection struct {
 	passed                       map[pass]bool
 	walk                         map[string]bool // the test files that walk a folder in which a changed file came or went (treeTests)
 	loose, whole                 string          // the hashes of the tree (treeHashes); "" in a dry run
+	tree                         map[string]bool // the paths that these hashes hold
+	differ                       []string        // the paths that differed from HEAD then
 	progress                     io.Writer       // the progress lines of a long run (C43 use 8); nil: none
 	kept                         *Kept           // the answers of go list to use again; nil: go is asked
 	extra
@@ -71,6 +73,7 @@ type selection struct {
 // number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
 // holds the reason of each selected test, or case of one, that skipped itself.
 type ran struct {
+	started       bool // a test or a build ran
 	total, reused int
 	tests         []Result
 	suiteOnly     []string
@@ -92,6 +95,7 @@ func (r *ran) add(o ran) {
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
+	r.started = r.started || o.started
 	maps.Copy(r.left, o.left)
 	maps.Copy(r.skipped, o.skipped)
 }
@@ -147,10 +151,9 @@ type skip struct{ lang, cause, remedy string }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
 // base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
-// affects none of its tests: a note says its tests run in the release suite (R4). loose are the paths that differ from HEAD,
-// for a caller that has just asked Git for them; nil: the run asks.
-func Select(x sio.IO, base string, changed []string, tree string, loose []string) (Outcome, error) {
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{loose: loose})
+// affects none of its tests: a note says its tests run in the release suite (R4).
+func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
+	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
 }
 
 // selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
@@ -622,7 +625,10 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
+	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k}
+	y := x
+	y.Files = k.view(x, p)
+	r, err := goTests(y, s)
 	if err != nil {
 		return nil, err
 	}

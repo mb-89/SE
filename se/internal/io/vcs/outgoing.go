@@ -46,7 +46,10 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	}
 	var sent []sio.Sent
 	name := strings.TrimPrefix(ref, "refs/tags/")
-	out, err := r.git("", "for-each-ref", "--format=%(objecttype)%1f%(taggername) %(taggeremail)%1f%(contents)", "refs/tags/"+name)
+	out := ""
+	if !isID(ref) { // a commit goes, and no tag
+		out, err = r.git("", "for-each-ref", "--format=%(objecttype)%1f%(taggername) %(taggeremail)%1f%(contents)", "refs/tags/"+name)
+	}
 	if err != nil {
 		return addresses, nil, err
 	}

@@ -19,7 +19,6 @@ import (
 	"github.com/nats-io/nats.go/micro"
 
 	sio "se/internal/io"
-	"se/internal/module"
 	"se/internal/msg"
 )
 
@@ -68,10 +67,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	v := s.of[e.Service]
 	if v == nil {
 		v = &service{ends: map[string]*endpoint{}}
-		// Micro stops a whole service when one of its subscriptions loses a message to a slow responder. The connection's
-		// own handler stays, so only the message is lost and the service answers on.
-		defer nc.SetErrorHandler(nc.ErrorHandler())
-		if v.srv, err = module.AddService(nc, micro.Config{Name: e.Service, Version: semantic(s.version),
+		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: semantic(s.version),
 			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
 			return nil, err
 		}

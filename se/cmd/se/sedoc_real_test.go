@@ -19,17 +19,11 @@ import (
 	"se/std"
 )
 
-// SET1.1 R1 (card, SE_REAL=1) TestRealAgentCreateRefuseFix: claude -p, with SE's MCP server and the real daemon,
+// SET1.1 R1 (card, SE_REAL=1 SE_PAID=1) TestRealAgentCreateRefuseFix: claude -p, with SE's MCP server and the real daemon,
 // creates a given Pugh matrix and writes the mark 3 first. The answer refuses it with the allowed values; the agent
 // writes a right mark. The home reads back byte for byte (T5), and its history holds no refused write.
 func TestRealAgentCreateRefuseFix(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("the real agent and daemon: SE_REAL=1")
-	}
-	claude, err := exec.LookPath("claude")
-	if err != nil {
-		t.Skip("no claude on PATH")
-	}
+	claude := real.PaidAgent(t)
 	tmp := t.TempDir()
 	bin, run, proj := filepath.Join(tmp, "bin"), filepath.Join(tmp, "run"), filepath.Join(tmp, "proj")
 	for _, d := range []string{bin, run, proj} {
