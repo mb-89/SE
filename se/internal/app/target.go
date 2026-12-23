@@ -36,7 +36,14 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
-		a := checked(x, passed(x, s, state.CommitStep(x, s.ID)))
+		done, refused := prepared(x, s, model, t)
+		if refused != nil {
+			return *refused
+		}
+		if a := unsettled(x, s); a != nil {
+			return *a
+		}
+		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)

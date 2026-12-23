@@ -4893,6 +4893,7 @@
       - format: madr/4
         path: docs/decisions/
       - path: docs/gates/
+      - path: docs/gates/
       - local: true
         path: .se/issues/
       - items: true
@@ -5153,7 +5154,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: 1819e199d496
+  hash: 70c1110e236e
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

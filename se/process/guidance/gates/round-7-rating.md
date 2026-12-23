@@ -15,3 +15,5 @@ Write the open points into a section "Open points", or the word none. The sectio
 - Needs is `decision`, `mechanism`, `access` or `design`.
 - Disposition is where the point goes: an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or `person`. A chapter
   passes only when no point says `person` or nothing. SE brings a point for a later chapter back at the gate of that chapter.
+
+Name each open question of the notes there too.

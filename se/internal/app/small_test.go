@@ -399,6 +399,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	p := programs.NewFake()
 	x.Programs = p
+	localNotes(t, x, nil)
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)

@@ -316,6 +316,7 @@ owns:
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
   - {path: "docs/gates/"}
+  - {path: "docs/gates/"}
   - {path: ".se/issues/", local: true}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
