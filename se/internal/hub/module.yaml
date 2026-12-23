@@ -487,6 +487,12 @@ errors:
     level: error
     fixed: the request lacks what SE needs to do it
   - id: hub-080
+    name: hub.module.other
+    description: A part of SE acted as a module that its program does not run.
+    remedy: open the port of a module that the module host runs, or give the module a part of its own
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-081
     name: hub.name.client
     description: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
     remedy: answer the request in a part of the module, which the hub runs

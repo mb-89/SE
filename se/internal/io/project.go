@@ -13,6 +13,14 @@ import (
 // ProjectFile is the settings file at the top of a repository (DEC-U13). Other tools keep a section in it too.
 const ProjectFile = "se.yaml"
 
+// Below gives the folders in the folder of f that is says yes to: one deep, in their order, with no hidden one.
+func Below(f interface {
+	List(dir string) ([]string, error)
+}, is func(dir string) bool) []string {
+	names, _ := f.List(".") // a folder that cannot be listed has none to name
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return strings.HasPrefix(n, ".") || !is(n) })
+}
+
 // Mark is what a se.yaml makes of its repository (C13).
 type Mark int
 

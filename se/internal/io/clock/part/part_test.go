@@ -46,7 +46,7 @@ func viaHost(t *testing.T, b *hub.Bus, forwarded bool) sio.Hub {
 	if !forwarded {
 		return busHub{b}
 	}
-	hb, stop, err := hubkit.Machine(t, clock.NewFake(time.Date(2026, 12, 17, 9, 0, 30, 0, time.UTC))).Forwarded("/work/proj", busHub{b})
+	hb, stop, err := hubkit.Machine(t, clock.NewFake(time.Date(2026, 12, 17, 9, 0, 30, 0, time.UTC))).Forwarded("/work/proj", busHub{b}, clock.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

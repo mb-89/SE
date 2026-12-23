@@ -195,7 +195,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
 				_, _ = hub.ServeServices(b, releases.This())
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
-				for _, a := range app.Answerers() {
+				for _, a := range answerers() {
 					startAnswers(mem, env, top, b, a)
 				}
 				startItems(mem, env, top, b, false)
@@ -218,7 +218,7 @@ const IdleEnv = "SE_HUB_IDLE"
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
 	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
-	for _, a := range app.Answerers() {
+	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
 	}
 	x := installed(env)

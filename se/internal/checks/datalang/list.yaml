@@ -19,7 +19,6 @@ rows:
   - {path: se/internal/msg/contract/testdata/replies.json, kind: generated, reason: a golden test writes it with se test --update}
   - {path: se/internal/msg/contract/testdata/names.json, kind: generated, reason: written from the code that CUE replaced}
   - {path: se/internal/msg/contract/testdata/refusals.json, kind: generated, reason: written from the code that CUE replaced}
-  - {path: "se/internal/checks/trace/testdata/py*/*.json", kind: protocol, reason: "the input format of the script tools/trace.py, which the parity test replays"}
   - {path: se/internal/process/vale/testdata/alerts.json, kind: generated, reason: Vale wrote it}
   - {path: se/internal/pages/review/comments/obs.schema.json, kind: protocol, reason: "the JSON Schema of the comments of obs, a byte copy"}
   - {path: se/internal/pages/review/testdata/*.json, kind: protocol, reason: the comments format of obs}

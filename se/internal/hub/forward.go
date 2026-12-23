@@ -1,13 +1,15 @@
 package hub
 
 // The hub's side of the module host (MOD1.9.2 P1): in the module host's own account, the hub serves the subjects
-// of package module and does each operation on the workspace's bus, as the instance the ask names. The bus checks
-// each operation against the wiring, as it does for a part in the daemon. The module host reaches no workspace
-// account (HUB1.4).
+// of package module and does each operation on the workspace's bus, as the instance the ask names. That instance is a
+// module that the module host runs (MOD1.9.3). The bus checks each operation against the wiring, as it does for a part in
+// the daemon. The module host reaches no workspace account (HUB1.4).
 
 import (
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,21 +21,22 @@ import (
 
 // forward serves the module host's account conn for the daemon's host h.
 type forward struct {
-	conn  Conn
-	host  Host
-	mu    sync.Mutex
-	wss   map[string]*opened  // workspace -> its top folder and bus
-	runs  map[string]int      // workspace -> how often its starters ran
-	stops map[string]func()   // the id of a watch or a responder -> its stop
-	subs  map[string][]func() // workspace -> the stops of its subscriptions
-	names map[string]string   // the id of a responder -> its workspace and name
-	gone  chan struct{}       // closed when the module host's process ended
+	conn    Conn
+	host    Host
+	modules []string // the modules that the module host runs: an operation acts as one of them
+	mu      sync.Mutex
+	wss     map[string]*opened  // workspace -> its top folder and bus
+	runs    map[string]int      // workspace -> how often its starters ran
+	stops   map[string]func()   // the id of a watch or a responder -> its stop
+	subs    map[string][]func() // workspace -> the stops of its subscriptions
+	names   map[string]string   // the id of a responder -> its workspace and name
+	gone    chan struct{}       // closed when the module host's process ended
 }
 
-// newForward serves the subjects of the module host on conn, for the daemon's host h; the starter of each
+// newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
 // workspace comes from f.starter, which the caller gives h.Each.
-func newForward(conn Conn, h Host) (*forward, error) {
-	f := &forward{conn: conn, host: h, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
+func newForward(conn Conn, h Host, modules []string) (*forward, error) {
+	f := &forward{conn: conn, host: h, modules: modules, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
 		subs: map[string][]func(){}, names: map[string]string{}, gone: make(chan struct{})}
 	serve := map[string]func([]byte) []byte{
 		module.ListSubject: func([]byte) []byte { return mustJSON(f.list()) },
@@ -169,6 +172,11 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 			stop()
 		}
 		return module.OpReply{}, nil
+	}
+	if !slices.Contains(f.modules, o.Instance) { // no part speaks for another module
+		return module.OpReply{}, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
+			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
+			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
 	}
 	p, err := h.Port(o.Instance)
 	if err != nil {

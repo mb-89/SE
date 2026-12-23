@@ -37,7 +37,7 @@ func samples() map[string]Message {
 		"step": &Step{At: at, Source: src, ID: "6.3", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2", Repeatable: true, RenamedFrom: []string{"6.2b"},
 			Parameters: map[string]any{"p": true}, Templates: map[string]string{"feature": "1"}, OpenPoints: []OpenPoint{},
 			Changes: []string{"CR-1"}, Fixes: []string{"fix"}, Model: map[string][]string{"why": {"w"}}, Texts: map[string]string{"g": "text"}, Holds: []Hold{{In: "docs/a.md"}}},
-		"trace": &Trace{At: at, Source: src, Links: map[string][]string{"F1": {"Q1"}}, Orphans: []string{"F2"},
+		"trace": &Trace{At: at, Source: src, Links: map[string][]string{"F1": {"Q1"}}, Orphans: []string{"F2"}, Bare: []string{"a.py"},
 			Suspects: map[string][]string{"F3": {"Q2"}}, Clipped: []string{"F4"}},
 		"result": &Result{At: at, Source: src, Test: "T1", Inputs: "h1", Pass: true, Duration: 0.5, GreenPoints: []string{"g1"}},
 		"package": &Package{At: at, Source: src, ID: "MSG1.1", State: "taken", Taker: "w1", Issue: "#3", Branch: "b",

@@ -23,12 +23,6 @@ type lister interface {
 	List(dir string) ([]string, error)
 }
 
-// Below gives the folders in the folder of f that is says yes to: one deep, in their order, with no hidden one.
-func Below(f lister, is func(dir string) bool) []string {
-	names, _ := f.List(".") // a folder that cannot be listed has none to name
-	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return strings.HasPrefix(n, ".") || !is(n) })
-}
-
 // FlowBelow is the word of SE in a folder above the checkouts, as a session with several repositories starts: it names the
 // checkouts that se-flow manages, and how an agent goes on with one from there. "" where there is none. It looks one folder
 // deep, starts no program, and is for a folder that is no repository.
@@ -36,7 +30,7 @@ func FlowBelow(f lister) string {
 	if f == nil {
 		return ""
 	}
-	found := Below(f, func(n string) bool { return FlowIn(f, n) })
+	found := sio.Below(f, func(n string) bool { return FlowIn(f, n) })
 	if len(found) == 0 {
 		return ""
 	}
