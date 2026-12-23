@@ -9,14 +9,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
-
-	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -222,53 +220,76 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	return l, nil
 }
 
-// restore writes a chat file that is gone (a restart of the machine) from the commands that the person typed in the chat, as its
-// transcript has them (F11.b): /se:cfg set and reset, in order; a command that was refused then changes nothing now. A transcript
-// is long, so only a resumed session restores; each other read takes the file alone.
-func restore(x sio.IO, schema Schema, chat string) error {
+// Restored writes the settings file of the chat when it is gone (a restart of the machine), from the commands that the person typed in
+// the chat, as its transcript has them (F11.b): /se:cfg set and reset, in order, each made as the owner of the settings makes it; a
+// command that was refused then changes nothing now. lost says in one line which of them do not come back, once: the file then is there.
+// With an error nothing is written, and the next call tries again.
+func Restored(x sio.IO, chat string) (lost string, err error) {
 	p := settings.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
-		return nil
+		return "", nil
 	}
-	l, err := read(x, "chat", p)
-	if l.data != nil || err != nil {
-		return nil // a file SE cannot read stays: its reader says so
+	if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) {
+		return "", nil // a file SE cannot read stays: its reader says so
 	}
-	tools := sync.OnceValue(func() *resolve.Registry {
-		r, _ := resolve.Default() // the built-in manifests load: their tests say so
-		return r
-	})
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
+	var tools *resolve.Registry
+	var rs []*msg.Request
+	var lines []string
 	for _, e := range entries {
 		if !strings.Contains(e, typedCfg) { // most entries: to parse them all takes longer than a hook waits
 			continue
 		}
-		request, args, ok := typedChange(tools(), typedIn(e))
+		if tools == nil {
+			if tools, err = resolve.Default(); err != nil {
+				return "", err
+			}
+		}
+		line := typedIn(e)
+		request, args, ok := typedChange(tools, line)
 		if !ok || args["scope"] != "session" { // the project's settings are in se.yaml
 			continue
 		}
-		why, _ := args["why"].(string)
-		for _, k := range settings.Keys(slices.Sorted(maps.Keys(schema)), fmt.Sprint(args["key"])) {
-			if request == settings.ResetName {
-				delete(l.keys, k)
-			} else if v, err := schema.value(k, fmt.Sprint(args["value"]), why); err == nil {
-				l.keys[k], l.whys[k] = fmt.Sprint(v), why
-			}
+		lines = append(lines, strings.TrimSpace(line))
+		rs = append(rs, &msg.Request{Kind: request, Args: args, Actor: "person", Proof: "typed command", Session: chat})
+	}
+	if len(rs) == 0 {
+		return "", nil
+	}
+	if x.Hub == nil {
+		return "", errors.New("the hub does not answer")
+	}
+	port, err := x.Hub.Port(settings.ModuleName)
+	if err != nil {
+		return "", err
+	}
+	b, refused, err := settings.Replay(port, x.Files, rs)
+	if err != nil {
+		return "", err
+	}
+	var gone []string
+	for _, i := range slices.Sorted(maps.Keys(refused)) {
+		var r *msg.Refusal
+		why := refused[i].Error()
+		if errors.As(refused[i], &r) {
+			why = r.Cause
+		}
+		gone = append(gone, lines[i]+" ("+why+")")
+	}
+	if len(gone) > 0 {
+		lost = "not all settings of this chat came back after the restart; type again: " + strings.Join(gone, "; ")
+		if len(b) == 0 {
+			b = []byte("# no setting of this chat came back after a restart\n")
 		}
 	}
-	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		if l.data, err = settings.SetKey(l.data, "", k, settings.Long(schema.scalar(k, l.keys[k]), l.whys[k])); err != nil {
-			return err
-		}
+	if len(b) == 0 {
+		return "", nil
 	}
-	if l.data == nil {
-		return nil
-	}
-	err = keep.Replace(x.Files, p, settings.ModuleName, nil, l.data)
+	err = keep.Replace(x.Files, p, settings.ModuleName, nil, b)
 	if errors.Is(err, keep.ErrChanged) {
-		return nil // another call made it meanwhile
+		return "", nil // another call made it meanwhile
 	}
-	return err
+	return lost, err
 }
 
 // typedCfg is the typed command of the settings.
@@ -360,18 +381,6 @@ func text(v any) string {
 		return "[" + strings.Join(items, ", ") + "]"
 	}
 	return fmt.Sprint(v)
-}
-
-// scalar gives the YAML node of the value text of key, typed as the schema types it.
-func (s Schema) scalar(key, text string) *yaml.Node {
-	n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: text}
-	switch v, _ := s.parse(key, text); v.(type) {
-	case bool:
-		n.Tag = "!!bool"
-	case int:
-		n.Tag = "!!int"
-	}
-	return n
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its

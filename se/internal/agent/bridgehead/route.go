@@ -62,7 +62,8 @@ type Place struct {
 	// Tools gives the commands that a person can type in the project; nil: those of SE alone.
 	Tools func() (*resolve.Registry, error)
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
-	// gives their answer; env is the environment of the event. nil: they do nothing.
+	// gives their answer. Before a prompt and a typed command of SE it brings back the settings of the chat; Block: they are not
+	// back, so the command does not run. env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
