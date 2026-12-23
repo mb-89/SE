@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"unicode"
 	"unicode/utf16"
 )
@@ -371,7 +370,7 @@ func pwshWords(w string) []string {
 }
 
 // pwshNames gives the program of Unix for each command of PowerShell that changes files or the folder, and for its aliases.
-var pwshNames = sync.OnceValue(func() map[string]string {
+func pwshNames() map[string]string {
 	return names(map[string]string{
 		"cd":       "set-location sl chdir cd",
 		"pushd":    "push-location pushd",
@@ -389,12 +388,12 @@ var pwshNames = sync.OnceValue(func() map[string]string {
 		"zip":      "compress-archive",
 		"setalias": "set-alias sal new-alias nal",
 	})
-})
+}
 
 // cmdNames is the same for cmd.
-var cmdNames = sync.OnceValue(func() map[string]string {
+func cmdNames() map[string]string {
 	return names(map[string]string{"cd": "cd chdir", "cp": "copy xcopy", "mv": "move", "ren": "ren rename", "rm": "del erase rd rmdir", "mkdir": "md mkdir"})
-})
+}
 
 // names turns a table of programs with their names into one of names with their program.
 func names(of map[string]string) map[string]string {
