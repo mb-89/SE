@@ -375,6 +375,8 @@ owns:
   - {path: "docs/decisions/", format: madr/4}
   - {path: "docs/gates/"}
   - {path: ".se/issues/", local: true}
+  # The pages that the reviewer of a gate reads without what is in the backlog (CK2.4).
+  - {path: ".se/review/", local: true}
   - {path: ".se/settled/", local: true}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 

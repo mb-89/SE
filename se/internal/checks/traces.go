@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
@@ -41,6 +42,18 @@ func Items(x sio.IO) ([]state.Item, error) {
 		out = append(out, it)
 	}
 	return out, nil
+}
+
+// Clipped gives the IDs of what is in the backlog, and of what hangs on it alone, as trace/current names them; and cut, which
+// gives a file without them (items.Without).
+func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
+	t := newRun(x)
+	g := t.graph()
+	if t.broken != nil {
+		return nil, nil, t.broken
+	}
+	needs := t.needs()
+	return g.clipped, func(p string, b []byte) ([]byte, bool) { return items.Without(p, b, g.clipped, needs...) }, nil
 }
 
 // Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
