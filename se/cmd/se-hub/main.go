@@ -23,6 +23,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -78,6 +79,7 @@ func run(env map[string]string) int {
 		Lock: osdoor.Real{}.TryLock, Procs: door,
 		Runs: runs, Program: func() string { return programs.StampOf(start) },
 		Gone: func() bool { return files.Gone(start) }, Env: env,
+		Modules:    hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
 	err := hub.Serve(dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // the next hub takes over (HUB1.10)

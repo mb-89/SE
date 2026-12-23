@@ -35,6 +35,9 @@ func product(t *testing.T) source {
 	set := token.NewFileSet()
 	for _, root := range []string{"..", "../../cmd"} {
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if d != nil && d.IsDir() && d.Name() == "testdata" { // a module of a test, which SE does not have
+				return fs.SkipDir
+			}
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") ||
 				strings.Contains(filepath.ToSlash(p), "/testkit/") {
 				return err

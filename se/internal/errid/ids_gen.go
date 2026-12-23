@@ -197,6 +197,8 @@ const (
 	HubModuleStarting known = "hub-044"
 	// HubModuleStopped: The module stopped while it answered.
 	HubModuleStopped known = "hub-043"
+	// HubModuleUnfit: An installed module does not fit SE or another module, so SE runs without it.
+	HubModuleUnfit known = "hub-081"
 	// HubModuleUnknown: The project has no module of this name.
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
@@ -949,6 +951,7 @@ func Rules() []Entry {
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
 		{ID: HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
+		{ID: HubModuleUnfit, Name: "hub.module.unfit", Level: "warning", Expects: "each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has"},
 		{ID: ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: ItemsUnreadable, Name: "items.unreadable", Level: "error"},

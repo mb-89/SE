@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	stdio "io"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"strings"
@@ -535,7 +536,9 @@ type IO struct {
 	Home, Install string
 	// Own are the absolute folders of SE beside Install: its state, its settings and the runtime folder of its hub.
 	Own []string
-	Env map[string]string // the process environment: the harness module reads it, the guard expands it
+	// Modules is the folder of the installed modules beside SE's own (resolve.ReadInstalled); nil where the caller hands none.
+	Modules fs.FS
+	Env     map[string]string // the process environment: the harness module reads it, the guard expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string

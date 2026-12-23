@@ -144,6 +144,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Releases: releases.Real{},
 		Home:     home,
 		Install:  install,
+		Modules:  world.Modules(env),
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
@@ -175,7 +176,7 @@ func seCopy() string {
 // and joins no hub: the bus runs on static, the one static router of the process (HUB1.3). until is hub.Options.Until.
 func seHub(env map[string]string, top string, static *hub.Static, mem *files.Memory, until time.Time) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
-		c, err := hub.Embedded()
+		c, err := hub.With(resolve.ReadInstalled(world.Modules(env)))
 		if err != nil {
 			return nil, err
 		}
@@ -200,7 +201,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			}
 			return b, err
 		}
-		m, err := hub.ForSE(hubDir(env), env, hubDoors())
+		m, err := hub.ForSE(hubDir(env), env, hubDoors(env))
 		if err != nil {
 			return nil, err
 		}
@@ -251,7 +252,7 @@ func serveHub(env map[string]string) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
-	doors := hubDoors()
+	doors := hubDoors(env)
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Store = hubStore(env)
@@ -362,7 +363,7 @@ func reviveHub(start string) func(stand []byte) {
 
 // guardHub keeps a hub on the machine while this program runs (hub.Guard).
 func guardHub(env map[string]string) {
-	m, err := hub.ForSE(hubDir(env), env, hubDoors())
+	m, err := hub.ForSE(hubDir(env), env, hubDoors(env))
 	if err != nil {
 		return
 	}
@@ -416,14 +417,16 @@ func hubStore(env map[string]string) string {
 
 // hubDoors are the real doors of the hub (DEC-U63). The daemon follows the file it started from (HUB1.10): on
 // Windows a new install moves the running file aside (HUB1.12), so the running image's own name would show no change.
-func hubDoors() hub.Doors {
+func hubDoors(env map[string]string) hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
+		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
 		Program: func() string { return programs.StampOf(start) }, Gone: func() bool { return files.Gone(start) }}
 }
 
-// folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the
+// folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, the installed modules that the project
+// names, and the time at which git made the
 // repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
 // of a linked worktree and of a submodule. The daemon asks it all the time, so the answer opens no file that it knows.
 func folderStamp(mem *files.Memory, top string) string {
@@ -435,7 +438,8 @@ func folderStamp(mem *files.Memory, top string) string {
 	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
 		made = programs.StampOf(git)
 	}
-	return fmt.Sprint(sio.IsProject(files.Real{Root: top, Memory: mem}), " ", made)
+	project, _ := files.Real{Root: top, Memory: mem}.Read(sio.ProjectFile)
+	return fmt.Sprint(sio.IsProject(files.Real{Root: top, Memory: mem}), " ", resolve.Named(project), " ", made)
 }
 
 // self gives the path of this program's file. On Linux it follows a file that is moved aside, so a program that lives on

@@ -38,6 +38,8 @@ type Component struct {
 	Names        []string `json:"names"`
 	Dependencies []string `json:"dependencies"`
 	Enabled      bool     `json:"enabled"`
+
+	parts []string // the modules whose parts the program runs: the hub forwards their operations (forward)
 }
 
 // Record is the install record components.json.

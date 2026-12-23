@@ -58,6 +58,7 @@ waiting:
       - internal/templates.Set.Data
       - internal/templates.Union.Writes
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
+  - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"
     parts:
       - internal/hub.Bus.Claims
@@ -66,7 +67,7 @@ waiting:
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
   - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
-  - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
+  - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:
       - internal/items.Index.Backlinks
@@ -189,7 +190,7 @@ names:
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
-  - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
+  - {card: "MOD1 #2678", names: [install/record]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
