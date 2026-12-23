@@ -73,6 +73,10 @@ type Manifest struct {
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
 
+	// Shows are the places whose commands the module offers to a person or an agent: it may ask the request of each command
+	// that any module declares there (MOD1.15).
+	Shows []string `yaml:"shows,omitempty" json:"shows,omitempty"`
+
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
 }
@@ -340,6 +344,18 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		ms = append(ms, m)
 	}
+	if err := together(ms); err != nil {
+		errs = append(errs, err)
+	}
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return ms, nil
+}
+
+// together checks that the manifests ms fit together: each thing is declared once, and each `see` names a command.
+func together(ms []*Manifest) error {
+	var errs []error
 	owner := map[string]string{} // what is declared -> the path of the manifest that declares it
 	clash := func(m *Manifest, what, name string) {
 		key := what + " " + name
@@ -383,10 +399,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 			}
 		}
 	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
-	}
-	return ms, nil
+	return errors.Join(errs...)
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,

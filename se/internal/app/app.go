@@ -229,10 +229,19 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return old(x, args, stdin, stdout, stderr, line)
 }
 
+// registry gives the commands of the project of x: those of SE, and of the installed modules that its se.yaml names.
+func registry(x sio.IO) (*resolve.Registry, error) {
+	var project []byte
+	if x.Files != nil && x.Modules != nil {
+		project, _ = x.Files.Read(sio.ProjectFile) // none: SE's own
+	}
+	return resolve.RegistryOf(x.Modules, project)
+}
+
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others.
 func commandLine(x sio.IO) (cli.Line, error) {
-	reg, err := resolve.Default()
+	reg, err := registry(x)
 	if err != nil {
 		return cli.Line{}, err
 	}

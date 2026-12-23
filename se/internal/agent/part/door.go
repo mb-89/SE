@@ -24,6 +24,7 @@ import (
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/state"
 )
@@ -100,6 +101,10 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
 		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
+		p.Tools = func() (*resolve.Registry, error) {
+			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
+			return resolve.RegistryOf(world.Modules(env), project)
+		}
 		mu.Lock()
 		places[cwd] = p
 		mu.Unlock()

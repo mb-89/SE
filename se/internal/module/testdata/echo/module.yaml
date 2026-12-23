@@ -1,0 +1,53 @@
+# The test module echo (MOD1.15): it has one of each part that a module can bring. No other file of SE names it.
+template: manifest/1
+element: echo
+short: ech
+commands:
+  - name: echo
+    purpose: say a text again
+    help: Says the text after the prefix of the setting echo.prefix.
+    places:
+      shell: prints the text
+      session: shows the text
+      tool: gives the agent the text
+    request: echo/say
+    inputs:
+      - name: text
+        type: text
+        help: the text
+        positional: true
+      - name: loud
+        type: bool
+        help: say it loud, which echo never does
+parameters:
+  - key: echo.prefix
+    schema: string | *">"
+    help: what stands before the text
+sentinel:
+  - name: echo.loud
+    help: Echo is quiet, so that a test of SE disturbs nobody.
+    match:
+      - {pattern: se echo --loud, cause: --loud disturbs the others}
+    expectation: echo says a text once, and quietly
+    remedy: run se echo without --loud
+errors:
+  - id: ech-001
+    name: echo.loud
+    description: Echo was asked to be loud, and it is never loud.
+    remedy: run se echo without --loud
+    level: error
+    fixed: echo does not do what was asked
+help:
+  - topic: echo module
+    kind: topic
+    text: Echo is the module with which SE tests that a module brings all it needs in one folder.
+    see: [echo]
+title: "Echo"
+ports:
+  say: {port: answer request answer, name: echo/say}
+  last: {port: out state, name: echo/last}
+  settings: {port: in settings, name: settings/effective}
+  log: {port: call log answer, name: log/append, optional: true}
+owns:
+  - {path: ".se/echo/", format: echo/1, local: true}
+part: true

@@ -344,8 +344,11 @@
       - typed command
     sentinel: []
     short: agt
+    shows:
+      - session
+      - tool
     title: Agent binding
-  hash: bb2d76a9f3ad
+  hash: 1f3f52a71093
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -2044,8 +2047,10 @@
       - typed command
     sentinel: []
     short: cli
+    shows:
+      - shell
     title: Command line
-  hash: 3b678861e30d
+  hash: 616871f893af
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -2612,6 +2617,12 @@
         level: error
         name: hub.module.other
         remedy: open the port of a module that the module host runs, or give the module a part of its own
+      - description: An installed module does not fit SE or another module, so SE runs without it.
+        expects: each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has
+        id: hub-081
+        level: warning
+        name: hub.module.unfit
+        remedy: correct the module, or remove its folder
     help:
       - kind: rule
         text: 'A part of SE broke while it worked on one request. SE refused that request and went on. Remedy: report the text of the finding as a fault of SE.'
@@ -3013,6 +3024,11 @@
         topic: hub-080
         was:
           - hub.module.other
+      - kind: rule
+        text: 'An installed module does not fit SE or another module, so SE runs without it. Remedy: correct the module, or remove its folder.'
+        topic: hub-081
+        was:
+          - hub.module.unfit
     io:
       - local-door
     note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
@@ -3032,7 +3048,7 @@
     sentinel: []
     short: hub
     title: Hub
-  hash: 6e2e72b09868
+  hash: 06b9f6b96268
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

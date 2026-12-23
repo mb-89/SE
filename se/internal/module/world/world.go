@@ -3,6 +3,8 @@
 package world
 
 import (
+	"io/fs"
+
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -44,6 +46,12 @@ func IO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 	return sio.IO{Files: fs, VCS: Git(mem, top), Clock: clock.Real{},
 		Harness: harness.NewReal(top, env), Env: env, Dir: top}, true
 }
+
+// ModulesDir gives the folder of the installed modules of the user of env.
+func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" + resolve.ModulesFolder }
+
+// Modules gives the files of that folder.
+func Modules(env map[string]string) fs.FS { return files.Folder(ModulesDir(env)) }
 
 // Installation gives the files of the installation of the user of env.
 func Installation(env map[string]string) sio.IO {
