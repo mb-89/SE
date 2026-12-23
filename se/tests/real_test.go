@@ -76,7 +76,7 @@ func realMain(m *testing.M) int {
 	for _, t := range tools {
 		p, err := exec.LookPath(t)
 		if err == nil {
-			err = os.Symlink(p, filepath.Join(dir, "tools", filepath.Base(p)))
+			err = standIn(filepath.Join(dir, "fake"+exe), filepath.Join(dir, "tools", filepath.Base(p)), p)
 		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "tool %s: %v\n", t, err)
@@ -85,6 +85,20 @@ func realMain(m *testing.M) int {
 	}
 	bin = dir
 	return m.Run()
+}
+
+// standIn makes at a copy of the stand-in program fake that runs the program target (tests/fake). No link does
+// that: a normal user on Windows cannot make one (tst-006).
+func standIn(fake, at, target string) error {
+	b, err := os.ReadFile(fake)
+	if err != nil {
+		return err
+	}
+	// the target first: the program without it records its calls
+	if err := os.WriteFile(strings.TrimSuffix(at, ".exe")+".target", []byte(target), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(at, b, 0o755)
 }
 
 // realWorld is a case's folder, and a folder outside it for the harness's env files.
@@ -460,7 +474,11 @@ func (w *realWorld) withHarness(t *testing.T, c *Case) {
 	if err := os.MkdirAll(w.harnessBin(), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(p, filepath.Join(w.harnessBin(), "claude"+exe)); err != nil && !os.IsExist(err) {
+	at := filepath.Join(w.harnessBin(), "claude"+exe)
+	if _, err := os.Stat(at); err == nil {
+		return // a step before readied it
+	}
+	if err := standIn(filepath.Join(bin, "fake"+exe), at, p); err != nil {
 		t.Fatal(err)
 	}
 }

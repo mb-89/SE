@@ -225,21 +225,16 @@ func (Real) OnPath(name string, env map[string]string) bool {
 // noRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
 const noRoute = "http://127.0.0.1:9"
 
-// Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
-// noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
+// Sealed runs the program with a PATH of one empty folder (no git), every proxy variable set to noRoute and cgo off
+// (C9). The program starts by its full path, so it needs no link there, which a normal user on Windows cannot make; it
+// does not find itself by its name. Programs that open sockets without a proxy are not cut off: the sandbox is the
+// guard.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	p, err := r.look(name)
-	if err != nil || onList(r.list(), name) != nil {
-		return r.Run(name, args, stdin) // the same refusal or missing program as Run
-	}
 	dir, err := os.MkdirTemp("", "se-sealed-")
 	if err != nil {
 		return sio.Result{}, err
 	}
 	defer os.RemoveAll(dir)
-	if err := os.Symlink(p, filepath.Join(dir, filepath.Base(p))); err != nil {
-		return sio.Result{}, err
-	}
 	env := r.Env
 	if env == nil {
 		env = os.Environ()

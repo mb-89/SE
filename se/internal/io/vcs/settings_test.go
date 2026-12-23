@@ -256,8 +256,12 @@ func TestAReadStartsNoHook(t *testing.T) {
 	if err := os.Mkdir(hooks, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(command, filepath.Join(hooks, "post-index-change")); err != nil {
-		t.Skip(err)
+	script, err := os.ReadFile(command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "post-index-change"), script, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	for _, kv := range [][2]string{{"core.fsmonitor", command}, {"core.hooksPath", hooks}} {
 		if err := r.run("", "config", kv[0], kv[1]); err != nil {

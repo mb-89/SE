@@ -302,7 +302,7 @@ type Process interface {
 // Programs (C38): one adapter per program behind it.
 type Programs interface {
 	Run(name string, args []string, stdin string) (Result, error)
-	// Sealed runs a program as Run does, cut off from git and the network: no git on its PATH, every proxy
+	// Sealed runs a program as Run does, cut off from git and the network: a PATH with no program (no git), every proxy
 	// variable leads nowhere, no cgo (C9: the tests outside the I/O modules' suites run so).
 	Sealed(name string, args []string, stdin string) (Result, error)
 	// Interactive runs a program with the terminal handed over: stdin, stdout and stderr go straight through, and

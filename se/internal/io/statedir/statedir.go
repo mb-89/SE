@@ -56,19 +56,25 @@ func Root(o sio.OS, workspace string) (string, error) {
 
 // Outside refuses dir when it is repo or lies below it, also through a link. what names the folder in the refusal.
 func Outside(dir, repo, what string) error {
+	return outsideBy(dir, repo, what, filepath.EvalSymlinks)
+}
+
+// outsideBy is Outside with eval, which says where an existing path leads: a test gives its own, for it makes no link
+// (tst-006).
+func outsideBy(dir, repo, what string, eval func(string) (string, error)) error {
 	if err := outside(filepath.Clean(dir), filepath.Clean(repo), what); err != nil {
 		return err
 	}
-	return outside(resolved(dir), resolved(repo), what)
+	return outside(resolved(dir, eval), resolved(repo, eval), what)
 }
 
 // resolved gives p with the links of its deepest existing folder resolved, so a link into the repository is seen
 // before any folder is made.
-func resolved(p string) string {
+func resolved(p string, eval func(string) (string, error)) string {
 	p = filepath.Clean(p)
 	var rest []string
 	for {
-		if r, err := filepath.EvalSymlinks(p); err == nil {
+		if r, err := eval(p); err == nil {
 			return filepath.Join(append([]string{r}, rest...)...)
 		}
 		parent := filepath.Dir(p)

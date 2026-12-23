@@ -41,8 +41,12 @@ func TestRealPackages(t *testing.T) {
 	}
 	t.Setenv(gitEnv, "1")
 	end := map[bool]string{true: ".exe"}[strings.HasSuffix(self, ".exe")]
+	copied, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range []string{"git", "vale", "lefthook"} { // vale and lefthook are no packages of SE (CR-13 #828, #829)
-		if err := os.Symlink(self, filepath.Join(dir, p+end)); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, p+end), copied, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -1,7 +1,6 @@
 package vcs
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -334,12 +333,27 @@ func TestAFileThatIsBackWithAnotherMode(t *testing.T) {
 		t.Skip("no such mode here") // Windows
 	}
 	want("a file that runs", "a.md")
-	put(t, r.Dir, "b.md", "a\n")
-	if err := errors.Join(os.Remove(p), os.Symlink("b.md", p)); err != nil {
-		t.Fatal(err)
-	}
-	want("a link", "a.md", "b.md")
-	if st := gitOut(t, r.Dir, "status", "--porcelain"); st != "?? a.md\n?? b.md\n" {
+	if st := gitOut(t, r.Dir, "status", "--porcelain"); st != "?? a.md\n" {
 		t.Errorf("the index of the person: %q; want it as it was", st)
+	}
+}
+
+// A file that a commit removed and that is back as a link: git tells it from the file with the same bytes. The index
+// says that it is a link, and the disk keeps the plain file, as on a system with core.symlinks off (tst-006).
+func TestAFileThatIsBackAsALink(t *testing.T) {
+	r := keptRepo(t)
+	base := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD"))
+	blob := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD:a.md"))
+	run(t, r.Dir, "rm", "-q", "a.md")
+	run(t, r.Dir, "commit", "-q", "-m", "gone")
+	put(t, r.Dir, "a.md", "a\n")
+	run(t, r.Dir, "config", "core.symlinks", "false")
+	run(t, r.Dir, "update-index", "--add", "--cacheinfo", "120000,"+blob+",a.md")
+	before := gitOut(t, r.Dir, "status", "--porcelain")
+	if ch, err := r.Changed(base); err != nil || !slices.Equal(ch, []string{"a.md"}) {
+		t.Errorf("a link: changed %v %v; want a.md", ch, err)
+	}
+	if st := gitOut(t, r.Dir, "status", "--porcelain"); st != before {
+		t.Errorf("the index of the person: %q; want %q, as it was", st, before)
 	}
 }
