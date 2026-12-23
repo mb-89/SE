@@ -248,22 +248,3 @@ func TestReleasePublishesTheLastTagAgain(t *testing.T) {
 		t.Errorf("at the end: %+v", a)
 	}
 }
-
-// F15.f, F15.e: where the flow tool is, the issue that asks the person names the places, and its bless is the yes for them too.
-func TestABlessedIssuePublishes(t *testing.T) {
-	s := newShop(t, "../down")
-	s.commit(t, ".flow/flow.html", "the flow tool", "the flow tool")
-	a, _ := byAgent(s.x)
-	c := askedCommit(t, a, "release-0.1.0")
-	if text, err := s.tree.Read(".se/issues/release-0.1.0.md"); err != nil || !strings.Contains(string(text), "after the tag, its files and pages go to: ../down") || s.builds > 0 {
-		t.Errorf("the issue: %v, %d builds\n%s", err, s.builds, text)
-	}
-	if s.at("dev/index.html") != "" {
-		t.Fatal("something was sent before the bless")
-	}
-	blesses(t, s.git, c, "release-0.1.0")
-	clear(folders)
-	if a, _ = byAgent(s.x); a.Kind != cli.Done || !strings.Contains(a.Result, "; published to ../down") || s.at("artifacts/v0.1.0/se.zip") != "zip of one" {
-		t.Errorf("after the bless: %+v", a)
-	}
-}

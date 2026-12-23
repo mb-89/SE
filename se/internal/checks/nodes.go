@@ -35,11 +35,16 @@ type Node struct {
 	Own     bool     `json:"own,omitempty"`   // of an item: it is the page itself
 	Later   bool     `json:"later,omitempty"` // it is in the backlog
 	List    bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
-	part    string   // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
+	// Facets are those of a requirement in front matter. Any other item has its facets in its text alone.
+	Facets []items.Facet `json:"facets,omitempty"`
+	part   string        // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
 // says is what the text of the node says, of the named facets alone.
-func (n Node) says() string { return facets(n.Text, n.part) }
+func (n Node) says() string { return n.facetsOf(n.Text) }
+
+// facetsOf gives of a text of the node, of today or of before, the part that says() gives.
+func (n Node) facetsOf(text string) string { return facets(text, n.part, n.Facets) }
 
 // as gives the node as the edge names it.
 func (n Node) as(e edge) Node {
@@ -59,20 +64,24 @@ func (n Node) name() string {
 var facetMark = regexp.MustCompile(`(^|[^\w'’])([a-z])[.:)]\s`)
 
 // facets gives of the text what stands before its facets, and the facets that part names; the whole text when part is ""
-// or names one that it does not have.
-func facets(text, part string) string {
+// or names one that it does not have. known are the facets that the front matter of the item names; with none, or where the
+// text is from a time before them, the text itself tells.
+func facets(text, part string, known []items.Facet) string {
 	if part == "" {
 		return text
 	}
-	begin := facetsAt(text)
+	letters, begin := knownAt(text, known)
+	if len(begin) == 0 {
+		letters, begin = facetsAt(text)
+	}
 	if len(begin) == 0 {
 		return text
 	}
 	out := text[:begin[0]]
 	begin = append(begin, len(text))
 	for _, c := range part {
-		i := int(c - 'a')
-		if i >= len(begin)-1 {
+		i := strings.IndexRune(letters, c)
+		if i < 0 {
 			return text
 		}
 		out += text[begin[i]:begin[i+1]]
@@ -80,19 +89,45 @@ func facets(text, part string) string {
 	return out
 }
 
-// facetsAt gives where each facet of the text begins. They follow each other, so the "e. g." of a sentence is none.
-func facetsAt(text string) (begin []int) {
+// knownAt gives the letters of the known facets and where each begins in the text; none when one of them is not in it.
+func knownAt(text string, known []items.Facet) (letters string, begin []int) {
+	at := 0
+	for _, f := range known {
+		i := strings.Index(text[at:], f.Begins)
+		if i < 0 {
+			return "", nil
+		}
+		letters, begin = letters+f.Letter, append(begin, at+i)
+		at += i + len(f.Begins)
+	}
+	return letters, begin
+}
+
+// facetsAt gives the letters of the facets of the text and where each begins. They follow each other, so the "e. g." of a
+// sentence is none.
+func facetsAt(text string) (letters string, begin []int) {
 	next := byte('a')
 	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
 		if text[m[4]] == next {
-			next, begin = next+1, append(begin, m[4])
+			letters, next, begin = letters+string(next), next+1, append(begin, m[4])
 		}
 	}
-	return begin
+	return letters, begin
 }
 
-// hasFacet says whether the text has the facet of the letter part.
-func hasFacet(text, part string) bool { return int(part[0]-'a') < len(facetsAt(text)) }
+// facet gives the facet of the letter part; ok is false for a letter that the item does not have. One that the text alone
+// names has no On.
+func (n Node) facet(part string) (f items.Facet, ok bool) {
+	if len(n.Facets) > 0 {
+		i := slices.IndexFunc(n.Facets, func(f items.Facet) bool { return f.Letter == part })
+		if i < 0 {
+			return f, false
+		}
+		return n.Facets[i], true
+	}
+	letters, _ := facetsAt(n.Text)
+	return f, strings.Contains(letters, part)
+}
 
 // noWord are the marks around a word that say nothing of a value.
 const noWord = ".,;:!?()[]{}\"'`*_|–—-…"
@@ -200,7 +235,8 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b, needs...) {
-			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
+			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own,
+				Own: r.Own, Facets: r.Facets}
 			for _, id := range r.On {
 				n.rests(id, whyServes)
 			}
@@ -301,8 +337,11 @@ type edge struct {
 	why, part string
 }
 
-// newGraph gives the graph of the nodes. An ID that stands at two places is the one with a file of its own, then the one
-// whose place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
+// beats says whether the node is the one that its ID means, and not o, which has the same ID at another place.
+func (n Node) beats(o Node) bool { return n.Own && !o.Own || n.Own == o.Own && n.List && !o.List }
+
+// newGraph gives the graph of the nodes. An ID that stands at two places is the item of a page of its own, then the one whose
+// place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
 // left out: chk-028 tells it.
 // What is in the backlog is clipped before the links are drawn, so nothing that asks the graph meets it.
 func newGraph(all []Node) *graph {
@@ -315,7 +354,7 @@ func newGraph(all []Node) *graph {
 		switch {
 		case !ok:
 			g.at[n.ID], g.nodes = len(g.nodes), append(g.nodes, n)
-		case n.List && !g.nodes[i].List, n.Own && !g.nodes[i].Own:
+		case n.beats(g.nodes[i]):
 			g.nodes[i] = n
 		}
 	}

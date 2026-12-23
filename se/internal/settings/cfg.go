@@ -232,7 +232,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			if p := params[s.Key]; project && !p.Core {
 				module = p.Module
 			}
-			b = SetKey(b, module, s.Key, values[i])
+			var err error
+			if b, err = SetKey(b, module, s.Key, values[i]); err != nil {
+				return nil, unkept(file, err)
+			}
 		}
 		return b, nil
 	})
@@ -259,6 +262,12 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		out[i].Was = s.Value
 	}
 	return messages(out), nil
+}
+
+// unkept refuses a change that cannot be written around what a person wrote in the file.
+func unkept(file string, err error) error {
+	return msg.Refuse(errid.SettingsFileForm, file+": "+err.Error(), "a change of a setting keeps all else in the file",
+		"change the setting in "+file+" by hand")
 }
 
 // typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a

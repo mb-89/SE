@@ -8,14 +8,16 @@ package sedoc
 // home's is: home to instance to home is exact.
 
 import (
-	"bytes"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/keep"
 )
 
 // StateKey is the front matter key of a draft.
@@ -25,45 +27,176 @@ const StateKey = "se-state"
 const BodyField = "body"
 
 func (t *Template) frontMatterHome(d Doc) ([]byte, error) {
-	m, ok := d.Instance.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("a front matter home needs an object as its instance")
-	}
-	head := map[string]any{}
-	for k, v := range m {
-		if k != BodyField {
-			head[k] = v
-		}
-	}
-	head["template"] = d.Template
-	n, err := t.node(head, nil, head)
+	n, body, err := t.parts(d)
 	if err != nil {
 		return nil, err
 	}
-	if d.State == Draft {
-		n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: StateKey},
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: Draft})
-	}
-	var y bytes.Buffer
-	enc := yaml.NewEncoder(&y)
-	enc.SetIndent(2)
-	if err := enc.Encode(n); err != nil {
+	y, err := keep.Text(n)
+	if err != nil {
 		return nil, err
 	}
-	var b bytes.Buffer
-	b.WriteString("---\n" + y.String() + "---\n")
-	if body, ok := m[BodyField].(map[string]any); ok {
+	text, err := renderParts(body, 2)
+	if err != nil {
+		return nil, err
+	}
+	if text != "" {
+		text = "\n" + text + "\n"
+	}
+	return []byte("---\n" + y + "---\n" + text), nil
+}
+
+// parts gives the front matter of d as a YAML tree, and the parts of its body.
+func (t *Template) parts(d Doc) (head *yaml.Node, body map[string]any, err error) {
+	m, ok := d.Instance.(map[string]any)
+	if !ok {
+		return nil, nil, fmt.Errorf("a front matter home needs an object as its instance")
+	}
+	fields := maps.Clone(m)
+	delete(fields, BodyField)
+	fields["template"] = d.Template
+	if head, err = t.node(fields, nil, fields); err != nil {
+		return nil, nil, err
+	}
+	if d.State == Draft {
+		head.Content = append(head.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: StateKey},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: Draft})
+	}
+	if body, ok = m[BodyField].(map[string]any); !ok && m[BodyField] != nil {
+		return nil, nil, fmt.Errorf("the field %s must hold parts (lead, outline, sections)", BodyField)
+	}
+	return head, body, nil
+}
+
+// overFrontMatter is Over for a home of this form, cut into f.
+func (t *Template) overFrontMatter(f keep.Front, was, d Doc) ([]byte, error) {
+	n, body, err := t.parts(d)
+	if err != nil {
+		return nil, err
+	}
+	h, err := keep.YAML([]byte(f.Head), n)
+	if err != nil {
+		return nil, below(err, f.Open)
+	}
+	_, old, err := t.parts(was)
+	if err != nil {
+		return nil, err
+	}
+	eol := keep.EOL(f.Open)
+	f.Head = string(h)
+	if !samePart(old, body) {
 		text, err := renderParts(body, 2)
 		if err != nil {
 			return nil, err
 		}
-		if text != "" {
-			b.WriteString("\n" + text + "\n")
+		lines, err := weave(strings.SplitAfter(f.Body, "\n"), body, 2, eol)
+		if err != nil {
+			return nil, err
 		}
-	} else if ok := m[BodyField] != nil; ok {
-		return nil, fmt.Errorf("the field %s must hold parts (lead, outline, sections)", BodyField)
+		f.Body = strings.Join(lines, "")
+		if sections(f.Body) != sections(text) {
+			return nil, keep.Lost{Cause: "the change of the body cannot be written around the text that is there"}
+		}
+		if !strings.HasSuffix(f.Close, "\n") && f.Body != "" {
+			f.Close += eol
+		}
 	}
-	return b.Bytes(), nil
+	return f.Bytes(), nil
+}
+
+// number is what Parts adds to the name of a repeated heading. It counts from the top, so it moves when one of them goes.
+var number = regexp.MustCompile(`(?m)^(##+ .*?)( \(\d+\))+$`)
+
+// sections gives a body in SE's own form, with no numbers.
+func sections(body string) string {
+	s, _ := renderParts(Parts(strings.TrimSpace(body)), 2) // what Parts read can be written
+	return number.ReplaceAllString(s, "$1")
+}
+
+// samePart says whether two bodies or two sections hold the same.
+func samePart(a, b map[string]any) bool {
+	x, no := renderParts(a, 2)
+	y, err := renderParts(b, 2)
+	return no == nil && err == nil && x == y
+}
+
+// weave writes the parts to over the lines of a body or a section: a section that is the same keeps its lines, and the
+// lead that changed keeps the empty lines around it.
+func weave(lines []string, to map[string]any, level int, eol string) ([]string, error) {
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	old := cutParts(lines, level)
+	lead, _ := to["lead"].(string)
+	out, own := slices.Clone(old.lead), false // whether the lines before the next heading are SE's: then it stands apart from them
+	if lead != old.text() {
+		own = old.text() == ""
+		out = nil
+		from, end := 0, len(old.lead)
+		for ; from < end && strings.TrimSpace(old.lead[from]) == ""; from++ {
+			out = append(out, old.lead[from])
+		}
+		if len(out) == 0 {
+			out = []string{eol}
+		}
+		for ; end > from && strings.TrimSpace(old.lead[end-1]) == ""; end-- {
+		}
+		if lead != "" {
+			out = append(out, written(lead, eol)...)
+		}
+		out = append(out, old.lead[end:]...)
+	}
+	secs, _ := to["sections"].(map[string]any)
+	outline, _ := to["outline"].(string)
+	for _, name := range strings.Split(outline, "\n") {
+		sec, ok := secs[name].(map[string]any)
+		if !ok {
+			continue // no outline: renderParts refused any other
+		}
+		if n := len(out); n > 0 && out[n-1] != "" && !strings.HasSuffix(out[n-1], "\n") {
+			out = append(slices.Clone(out[:n-1]), out[n-1]+eol)
+		}
+		if had, ok := old.under[name]; ok {
+			if !samePart(partsAt(had, level+1), sec) {
+				var err error
+				if had, err = weave(had, sec, level+1, eol); err != nil {
+					return nil, err
+				}
+			}
+			if own {
+				out = apart(out, eol)
+			}
+			out, own = append(append(out, old.heads[name]), had...), false
+			continue
+		}
+		text, err := renderParts(sec, level+1)
+		if err != nil {
+			return nil, err
+		}
+		own = true
+		out = append(apart(out, eol), written(strings.Repeat("#", level)+" "+name, eol)...)
+		if text != "" {
+			out = append(append(out, eol), written(text, eol)...)
+		}
+	}
+	return out, nil
+}
+
+// apart sees to an empty line behind the lines, for a heading that comes next.
+func apart(lines []string, eol string) []string {
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if len(lines) == 0 || strings.TrimSpace(lines[len(lines)-1]) == "" {
+		return lines
+	}
+	if last := len(lines) - 1; !strings.HasSuffix(lines[last], "\n") {
+		lines = append(slices.Clone(lines[:last]), lines[last]+eol)
+	}
+	return append(lines, eol)
+}
+
+func written(text, eol string) []string {
+	return strings.SplitAfter(strings.ReplaceAll(text, "\n", eol)+eol, "\n")
 }
 
 // readFrontMatter reads a home whose front matter holds the instance: fm is the front matter, body the rest.
@@ -104,36 +237,61 @@ func Parts(body string) map[string]any {
 }
 
 func partsAt(lines []string, level int) map[string]any {
+	c := cutParts(lines, level)
+	secs := map[string]any{}
+	for _, n := range c.names {
+		secs[n] = partsAt(c.under[n], level+1)
+	}
+	return map[string]any{"lead": c.text(), "outline": strings.Join(c.names, "\n"), "sections": secs}
+}
+
+// cutLines are the lines of a body or a section, cut at the headings of its level.
+type cutLines struct {
+	lead  []string
+	names []string            // the headings in order, a repeated one with its number
+	heads map[string]string   // the line of each heading
+	under map[string][]string // the lines below it
+}
+
+// text gives the lead as its field holds it.
+func (c cutLines) text() string {
+	var b strings.Builder
+	for i, l := range c.lead {
+		b.WriteString(strings.TrimRight(l, "\r\n"))
+		if i < len(c.lead)-1 {
+			b.WriteString("\n")
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// cutParts cuts the lines, with or without their line ends.
+func cutParts(lines []string, level int) cutLines {
 	mark := strings.Repeat("#", level) + " "
-	var lead, names []string
-	byName := map[string][]string{}
+	c := cutLines{heads: map[string]string{}, under: map[string][]string{}}
 	cur, fence := "", false
 	for _, l := range lines {
 		if strings.HasPrefix(strings.TrimSpace(l), "```") {
 			fence = !fence
 		}
-		if !fence && level <= 6 && strings.HasPrefix(l, mark) {
+		if !fence && level <= 6 && strings.HasPrefix(l, mark) && strings.TrimSpace(l[len(mark):]) != "" {
 			cur = strings.TrimSpace(l[len(mark):])
 			base, n := cur, 1
-			for _, seen := byName[cur]; seen; _, seen = byName[cur] {
+			for _, seen := c.under[cur]; seen; _, seen = c.under[cur] {
 				n++
 				cur = base + " (" + strconv.Itoa(n) + ")"
 			}
-			names = append(names, cur)
-			byName[cur] = []string{}
+			c.names = append(c.names, cur)
+			c.heads[cur], c.under[cur] = l, []string{}
 			continue
 		}
-		if cur == "" {
-			lead = append(lead, l)
+		if len(c.names) == 0 {
+			c.lead = append(c.lead, l)
 		} else {
-			byName[cur] = append(byName[cur], l)
+			c.under[cur] = append(c.under[cur], l)
 		}
 	}
-	secs := map[string]any{}
-	for _, n := range names {
-		secs[n] = partsAt(byName[n], level+1)
-	}
-	return map[string]any{"lead": strings.TrimSpace(strings.Join(lead, "\n")), "outline": strings.Join(names, "\n"), "sections": secs}
+	return c
 }
 
 // renderParts writes parts as Markdown: the lead, then each section under its heading of the level, with one blank

@@ -198,7 +198,11 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := conn.Subscribe(module.HelloSubject, func(b []byte) []byte { s.hello(m, b); return nil }); err != nil {
+	_, err = conn.Subscribe(module.HelloSubject, func(b []byte) []byte { s.hello(m, b); return nil })
+	if err == nil { // the server knows it now: a module says hello once, and one that nobody hears is lost
+		err = conn.Flush()
+	}
+	if err != nil {
 		conn.Close()
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	wstate "se/internal/work/state"
 )
 
@@ -47,7 +48,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 	case len(args) == 4 && args[0] == "drop" && args[2] == "--reason" && strings.TrimSpace(args[3]) != "":
 		return drop(x, args[1], args[3])
 	case len(args) == 2 && (args[0] == "suspects" || args[0] == "gates"):
-		c, a, ok := readChange(x.Files, args[1])
+		c, _, a, ok := readChange(x.Files, args[1])
 		if !ok {
 			return a
 		}
@@ -184,15 +185,16 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 		n = max(n, wstate.RequestNumber(name))
 	}
 	c := wstate.Request{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: changes, Idea: idea}
-	if a, ok := writeChange(x, c, "add"); !ok {
+	if a, ok := writeChange(x, c, nil, c.Text(), "add"); !ok {
 		return a
 	}
 	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")\n" + says +
 		"ask the person: now, or at the next gate? then se change enter " + c.ID + " now, or se change enter " + c.ID + " gate")
 }
 
-func writeChange(x sio.IO, c wstate.Request, word string) (cli.Answer, bool) {
-	if err := x.Files.Write(c.Path(), c.Text(), owner); err != nil {
+// writeChange writes now over the file of the request, which was was.
+func writeChange(x sio.IO, c wstate.Request, was, now []byte, word string) (cli.Answer, bool) {
+	if err := keep.Replace(x.Files, c.Path(), owner, was, now); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+c.Path()+" ("+err.Error()+")", "run se change "+word+" again"), false
 	}
 	return cli.Answer{}, true
@@ -201,7 +203,7 @@ func writeChange(x sio.IO, c wstate.Request, word string) (cli.Answer, bool) {
 // enter keeps the person's word on when the request goes in: now, or at the next gate, which it names, so that a gate that
 // passes unseen does not lose the request.
 func enter(x sio.IO, model []Step, id, word string) cli.Answer {
-	c, a, ok := readChange(x.Files, id)
+	c, old, a, ok := readChange(x.Files, id)
 	if !ok {
 		return a
 	}
@@ -217,7 +219,7 @@ func enter(x sio.IO, model []Step, id, word string) cli.Answer {
 	}
 	if word == wstate.Now {
 		c.When = wstate.Now
-		if a, ok := writeChange(x, c, "enter"); !ok {
+		if a, ok := writeChange(x, c, old, withKeys(old, "when: "+c.When), "enter"); !ok {
 			return a
 		}
 		return cli.Result(fmt.Sprintf("write %s into %s now, in %s; what rests on it follows\nwhen that is done: se change drop %s --reason \"it is in\"",
@@ -232,7 +234,7 @@ func enter(x sio.IO, model []Step, id, word string) cli.Answer {
 		return cli.Refuse(errid.StateStepUnknown, "no gate comes any more", "ask the person whether it goes in now: se change enter "+c.ID+" now")
 	}
 	c.When = gate
-	if a, ok := writeChange(x, c, "enter"); !ok {
+	if a, ok := writeChange(x, c, old, withKeys(old, "when: "+c.When), "enter"); !ok {
 		return a
 	}
 	return cli.Result(c.ID + " waits for " + gate + "; the work goes on")
@@ -240,22 +242,21 @@ func enter(x sio.IO, model []Step, id, word string) cli.Answer {
 
 // drop closes a change request with the reason; the file stays (C34 use 5).
 func drop(x sio.IO, id, reason string) cli.Answer {
-	c, a, ok := readChange(x.Files, id)
+	c, old, a, ok := readChange(x.Files, id)
 	if !ok {
 		return a
 	}
 	if c.State == "closed" {
 		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed already", "nothing to do")
 	}
-	c.State, c.Reason = "closed", reason
-	if a, ok := writeChange(x, c, "drop"); !ok {
+	if a, ok := writeChange(x, c, old, withKeys(old, "state: closed", "reason: "+strings.Join(strings.Fields(reason), " ")), "drop"); !ok {
 		return a
 	}
 	return cli.Result("closed " + c.ID)
 }
 
-// readChange reads the change request id; else the refusal, with the closest names.
-func readChange(f sio.Files, id string) (wstate.Request, cli.Answer, bool) {
+// readChange reads the change request id, with its bytes; else the refusal, with the closest names.
+func readChange(f sio.Files, id string) (wstate.Request, []byte, cli.Answer, bool) {
 	c := wstate.Request{ID: id}
 	b, err := f.Read(c.Path())
 	if errors.Is(err, sio.ErrNotFound) {
@@ -265,18 +266,18 @@ func readChange(f sio.Files, id string) (wstate.Request, cli.Answer, bool) {
 			known = append(known, strings.TrimSuffix(n, ".md"))
 		}
 		if len(known) == 0 {
-			return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
+			return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
 		}
-		return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
+		return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
 	}
 	if err != nil {
-		return c, cli.Fail(errid.StateRead, "cannot read "+c.Path()+" ("+err.Error()+")", "run the command again"), false
+		return c, nil, cli.Fail(errid.StateRead, "cannot read "+c.Path()+" ("+err.Error()+")", "run the command again"), false
 	}
 	c, format := wstate.ParseRequest(id, b)
 	if err := api.Format(c.Path(), format, wstate.ChangeFormat); err != nil {
-		return c, unreadable(err, "check "+c.Path()), false
+		return c, nil, unreadable(err, "check "+c.Path()), false
 	}
-	return c, cli.Answer{}, true
+	return c, b, cli.Answer{}, true
 }
 
 // partOf gives the item and the letter of a part of it: F1 and a for F1.a, "" for any other ID.
@@ -432,6 +433,28 @@ func gateLines(later []Step, c wstate.Request, rework, check map[string]bool, al
 		return "no gate after " + c.Enters + ": no review"
 	}
 	return strings.Join(lines, "\n")
+}
+
+// withKeys gives the Markdown file b with the front matter lines "key: value" in the place of those with the same key, or
+// behind the line before it. The front matter is read by its lines (FrontMatter), so it is written by its lines too.
+func withKeys(b []byte, keys ...string) []byte {
+	f, _ := keep.Cut(b)
+	lines, eol := strings.SplitAfter(f.Head, "\n"), keep.EOL(f.Open)
+	at := len(lines) - 1 // the last is the empty text behind the last line end
+	for _, kv := range keys {
+		key, _, _ := strings.Cut(kv, ":")
+		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := wstate.KeyOf(l); return ok && k == key }); i >= 0 {
+			_, why, noted := strings.Cut(strings.TrimRight(lines[i], "\r\n"), " #")
+			if lines[i], at = kv+eol, i+1; noted {
+				lines[i] = kv + " #" + why + eol
+			}
+			continue
+		}
+		lines = slices.Insert(lines, at, kv+eol)
+		at++
+	}
+	f.Head = strings.Join(lines, "")
+	return f.Bytes()
 }
 
 // ids gives the ids of the steps.
