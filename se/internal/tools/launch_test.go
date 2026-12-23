@@ -3,8 +3,9 @@ package tools
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
-	"runtime"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -18,12 +19,9 @@ import (
 	"se/internal/testkit/cost"
 )
 
-func copyDir() string {
-	if runtime.GOOS == "windows" { // there a path with no drive names no fixed place, and the programs door refuses it
-		return "C:/opt/se"
-	}
-	return "/opt/se"
-}
+// copyDir is the folder of the copy, with the drive that a path needs on Windows: with none it names no fixed place, and the
+// programs door refuses it.
+func copyDir() string { return filepath.VolumeName(os.TempDir()) + "/opt/se" }
 
 // rig is SE's copy in memory: the source of the tools demo and call-listener, a fake go and the fake Programs door.
 type rig struct {
