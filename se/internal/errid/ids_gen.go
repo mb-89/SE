@@ -511,6 +511,8 @@ const (
 	PagesFormTemplate known = "pag-008"
 	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
 	PagesFormTwice known = "pag-014"
+	// PagesObs: This page needs obs and obs-html, which are not on this machine.
+	PagesObs known = "pag-015"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -1298,6 +1300,7 @@ func Errors() []Entry {
 		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
 		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesObs, Name: "pages.obs", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

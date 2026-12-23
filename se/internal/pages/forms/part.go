@@ -13,10 +13,12 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
+	"se/internal/pages/frame"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/templates"
@@ -27,8 +29,8 @@ import (
 // Name is the request that takes a returned form.
 const Name = "pages/form"
 
-// Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the form pages as files
-// and takes the forms that come back.
+// Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the pages as files and
+// takes the forms that come back.
 func Run(h module.Host) (func(), error) {
 	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
@@ -39,7 +41,10 @@ func Run(h module.Host) (func(), error) {
 		// a form comes back into the folder of downloads or of uploads: in the home folder, or in the temp folder
 		fs := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 			Temp: sio.Temp(h.Env), Install: home + "/.se", Home: home}}
-		stop, err := (&Workspace{Port: p, Files: fs, Clock: clock.Real{}}).Serve()
+		build := builder(frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Dir: top, Env: append(environ(h.Env), env...)} },
+			Files: fs, Clock: clock.Real{}, Style: styleOf(h.Env), Temp: sio.Temp(h.Env)},
+			func(program string) bool { return programs.Real{}.OnPath(program, h.Env) })
+		stop, err := (&Workspace{Port: p, Files: fs, Clock: clock.Real{}, Build: build}).Serve()
 		if err != nil {
 			return func() {}
 		}
@@ -48,11 +53,21 @@ func Run(h module.Host) (func(), error) {
 	return func() {}, nil
 }
 
+// environ gives the environment env as a program takes it.
+func environ(env map[string]string) []string {
+	out := make([]string, 0, len(env))
+	for k, v := range env {
+		out = append(out, k+"="+v)
+	}
+	return out
+}
+
 // Workspace is what the pages of one workspace need.
 type Workspace struct {
 	Port  sio.HubPort
 	Files sio.Files
 	Clock sio.Clock
+	Build func(frame.Page) ([]byte, error) // makes the file of a page of notes
 
 	mu     sync.Mutex // one form at a time: a template of CUE is not for several goroutines at once
 	loaded bool
@@ -192,12 +207,12 @@ func (w *Workspace) snapshot(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	list := &data.List{}
-	for _, p := range ps {
+	for _, p := range append(ps, w.views()...) {
 		if err := list.Register(p); err != nil {
 			return nil, err
 		}
 	}
-	return (&data.Module{List: list, Snap: data.Doors{VCS: ignored{w.Files}, Clock: w.Clock,
+	return (&data.Module{List: list, Snap: data.Doors{Build: w.Build, VCS: ignored{w.Files}, Clock: w.Clock,
 		Write: func(p string, b []byte) error { return w.Files.Write(p, b, pages.ModuleName) }}}).Snapshot(r)
 }
 
