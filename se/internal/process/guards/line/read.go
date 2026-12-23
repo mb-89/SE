@@ -602,7 +602,7 @@ func cd(dir string, args []string, home string) string {
 		args = []string{cmp.Or(home, "-")}
 	}
 	switch {
-	case args[0] == "-" || !isKnown(args[0]) || strings.ContainsAny(args[0], "*?["):
+	case args[0] == "-" || !isKnown(args[0]) || strings.ContainsAny(clean(args[0]), "*?["):
 		return unknownDir
 	case len(args[0]) > 2 && args[0][1] == ':' && !isAbs(args[0]):
 		return dir // C:Usersme: bash took the backslashes of a path with no quotes, so this cd fails
