@@ -11,7 +11,6 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/issues"
 	"se/internal/msg"
 )
 
@@ -31,7 +30,7 @@ type SavedComment struct {
 // ReadIssue gives the issue number of the project from se-flow's saved copy of GitHub's answers. SE asks GitHub nothing.
 func ReadIssue(x sio.IO, number int) (SavedIssue, error) {
 	refresh := "node .flow/flow.html waiting reads it from GitHub; then call again"
-	repo, err := issues.Origin(x.VCS)
+	repo, err := sio.Origin(x.VCS)
 	dir := copyFolder(x.Env, runtime.GOOS)
 	if err != nil || repo == "" || dir == "" {
 		return SavedIssue{}, msg.Refuse(errid.WorkIssue, "this machine has no copy of the issues of the project", "a project on GitHub that se-flow manages", refresh)
