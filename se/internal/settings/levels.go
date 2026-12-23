@@ -68,6 +68,9 @@ func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
 	}
 	names := strings.Join(now, " and ")
 	remedy := "write " + names + " in place of " + key
+	if strings.HasSuffix(key, ".on") {
+		remedy = "set " + names + " to off in place of " + key + " false"
+	}
 	if where == ProjectFile {
 		remedy = useRenew
 	}

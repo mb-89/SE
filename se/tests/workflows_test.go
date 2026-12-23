@@ -6,13 +6,17 @@ import (
 	"go/build"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/testsel"
 )
 
 // goRun finds each go test of a step that names its tests: the names, and the rest of the line with the packages.
@@ -96,7 +100,7 @@ func hasTest(dir, system string, name *regexp.Regexp) bool {
 }
 
 // fromCode is the program that gives a step the names of its tests from the code: such a name has its test.
-const fromCode = "./internal/testkit/real/named/cmd"
+const fromCode = "./internal/testkit/parts/cmd"
 
 // Each go test -run in the workflows of this repository runs a test.
 func TestEachRunOfTheWorkflowsHasItsTest(t *testing.T) {
@@ -118,6 +122,22 @@ func TestEachRunOfTheWorkflowsHasItsTest(t *testing.T) {
 		for _, e := range empty {
 			t.Errorf("%s: this step runs no test, and is green: %s; name the test that took its place", filepath.Base(p), e)
 		}
+	}
+	steps := []any{} // the runs of the list are runs of the workflow
+	for _, c := range theChecks(t) {
+		steps = append(steps, map[string]any{"run": c.Run})
+	}
+	job, err := yaml.Marshal(map[string]any{"jobs": map[string]any{"work": map[string]any{"runs-on": "ubuntu-latest", "steps": steps}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, seen, err := emptyRuns(job, "..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all += seen
+	for _, e := range empty {
+		t.Errorf("%s: this check runs no test, and is green: %s; name the test that took its place", testsel.ListPath, e)
 	}
 	if all == 0 {
 		t.Error("no go test -run and no " + fromCode + " found in the workflows: this rule checks nothing")
@@ -143,6 +163,91 @@ func TestAnEmptyRunIsFound(t *testing.T) {
 		}
 		if got, _, err := emptyRuns(b, ".."); err != nil || len(got) != c.empty {
 			t.Errorf("%s on %s: %q, %v; want %d", c.run, c.on, got, err, c.empty)
+		}
+	}
+}
+
+// aCheck is one entry of the list of checks, as this test needs it.
+type aCheck struct {
+	Name, Run, With string
+	Touches, Tests  []string
+}
+
+// theChecks gives the list that the job "work", se test and se push share.
+func theChecks(t *testing.T) []aCheck {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, testsel.ListPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct{ Checks []aCheck }
+	if err := yaml.Unmarshal(b, &list); err != nil || len(list.Checks) == 0 {
+		t.Fatalf("%s: %d checks, %v", testsel.ListPath, len(list.Checks), err)
+	}
+	return list.Checks
+}
+
+// The job "still" runs the checks of the one list and none of its own: a check that stands in the workflow alone is one that nobody
+// hears of before the push. The step with se check --all is no such check: se push runs it itself.
+func TestTheJobStillRunsTheOneList(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "check.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w struct {
+		Jobs map[string]struct {
+			Steps []struct{ Name, Run string }
+		}
+	}
+	if err := yaml.Unmarshal(b, &w); err != nil {
+		t.Fatal(err)
+	}
+	runs := 0
+	for _, s := range w.Jobs["still"].Steps {
+		if strings.Contains(s.Run, "test --checks") {
+			runs++
+		} else if s.Run != "" && !strings.HasPrefix(s.Run, "git remote set-head ") && !strings.Contains(s.Run, "check --all") {
+			t.Errorf("the job still has the step %q of its own; write it into %s, which the job runs", s.Name, testsel.ListPath)
+		}
+	}
+	if runs != 1 {
+		t.Errorf("the job still runs the list %d times; want once", runs)
+	}
+}
+
+// Each file that the list names is there: a name that is gone would leave its check out without a word.
+func TestTheListNamesWhatIsThere(t *testing.T) {
+	var all []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".se" || d.Name() == "node_modules") {
+			return filepath.SkipDir
+		}
+		rel, err := filepath.Rel(root, p)
+		all = append(all, filepath.ToSlash(rel))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := func(name string) bool {
+		for _, p := range all {
+			if !strings.Contains(strings.TrimSuffix(name, "/"), "/") && !strings.HasSuffix(name, "/") {
+				p = path.Base(p)
+			}
+			if ok, _ := path.Match(strings.TrimSuffix(name, "/"), p); ok {
+				return true
+			}
+		}
+		return false
+	}
+	for _, c := range theChecks(t) {
+		for _, name := range append(c.Touches, c.Tests...) {
+			if !there(name) {
+				t.Errorf("%s: the check %s names %s, which is not there", testsel.ListPath, c.Name, name)
+			}
 		}
 	}
 }

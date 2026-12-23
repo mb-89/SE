@@ -98,17 +98,56 @@
   text: 'session: /se:retro # expect: an overhaul is due: runs it first, then the retro; the retro report includes the overhaul'
   serves: [S7.r6]
   level: system
-  kind: api
-  setup: []
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: .se/retros/retro-1/retro.yaml
+        text: |
+          format: retro/1
+          retro: 1
+          at: 2026-12-01T09:00:00Z
+          overhaul: false
+    - file:
+        path: .se/retros/retro-2/retro.yaml
+        text: |
+          format: retro/1
+          retro: 2
+          at: 2026-12-05T09:00:00Z
+          overhaul: false
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:02:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:03:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Bash","input":{"command":"git status"}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:04:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:05:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_05","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:06:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_06","name":"Bash","input":{"command":"git status"}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:07:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_07","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:08:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_08","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:09:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_09","name":"Bash","input":{"command":"git status"}}]}}'
   run:
-    args:
-      case: S7.u6.e1
-    call: pending
+    cmd: se retro
   want:
-    result:
-      written: true
+    exit: 0
+    stdout_contains: ['Overhaul #3']
+    files:
+      .se/retros/retro-3/manifest.md:
+        - 'SE: Overhaul #3'
+        - |-
+          - [[what-we-change|What we change]]
+          - [[central-files|Central files, copies and old names]]
+        - '[[principles|Design principles]]'
+        - |-
+          - [[time|Where the time went]]
+          - [[repeats|What repeated]]
+          - [[guards|Guards]]
+      .se/retros/retro-3/central-files.md: This is an overhaul because every 3 retros one is an overhaul.
+      .se/retros/retro-3/repeats.md: '`go vet` → `go build` → `git status` | 3 |'
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'Two retros without an overhaul stand in the store, so the next one is due as an overhaul, and nobody asks for it. One report holds both: the chapters of the overhaul stand before those of the retro. The case S7.r4 makes the two earlier retros by a run.'
 - id: S7.u6.e2
   source: stories/story-07-se-learns-from-its-own-work.md
   text: 'session: /se:retro # expect: proposes guidance, tools or guardrails to switch off, each with its evidence'

@@ -26,10 +26,8 @@ const (
 )
 
 // band keeps the status band's feed right in each workspace the hub opens (AB5.4): at once, and when a value that it shows
-// is written. door gives the port of the local door, which the feed names: the band asks there whether SE lives, so no
-// write has to say it.
-func (c Commands) band(h module.Host, door func() int, above *statusbar.Above) {
-	notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, door)
+// is written. The notes name the port of the local door: the band asks there whether SE lives, so no write has to say it.
+func band(h module.Host, notes func(top string) func() statusbar.Notes, above *statusbar.Above) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		fs := world.Disk(h.Memory, h.Env, top) // once, not at each look: it parses the manifests of the modules
 		return feeder(clock.Real{}, notes, feedOf(fs, above.Left), above.Take)(top, hb)

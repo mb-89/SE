@@ -16,13 +16,12 @@
 package tests
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +29,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/settings"
 	"se/internal/testkit/toolcall"
 	"se/tests/cases/casegen"
 	"se/tests/runner"
@@ -116,9 +116,19 @@ func TestCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { // the cases that run side by side are done only now
+		for _, line := range l.Report(m, len(cases)) {
+			t.Log(line)
+		}
+		if m.Suite {
+			writeJudged(t, judged)
+		}
+	})
 	for _, c := range cases {
-		c := c
 		t.Run(c.ID, func(t *testing.T) {
+			if !m.Real && !m.Suite { // each case has a world of its own in memory; the real ones share a machine
+				t.Parallel()
+			}
 			var run Run
 			if err := json.Unmarshal(c.Run, &run); err != nil && c.Todo == "" {
 				l.Broken(c.ID, "run: "+err.Error())
@@ -204,33 +214,14 @@ func TestCases(t *testing.T) {
 			}
 		})
 	}
-	for _, line := range l.Report(m, len(cases)) {
-		t.Log(line)
-	}
-	if m.Suite {
-		writeJudged(t, judged)
-	}
 }
 
-// chatFiles builds what `/se-config set` leaves for each setting of a chat step: the chat file and one op-log
-// line per setting with the file's hash (C04, C06). A test sets a chat setting this way, never by writing the chat
-// file: C04 flags a chat file that se config did not log. When E2 and E9 fix the formats, this follows them.
-func chatFiles(chat string, set map[string]any, now time.Time) (chatFile, chatText, logLine string) {
-	keys := make([]string, 0, len(set))
-	for k := range set {
-		keys = append(keys, k)
+// chatFile gives the file that a chat's settings stand in, and its text (C04).
+func chatFile(chat string, set map[string]any) (path, text string) {
+	for _, k := range slices.Sorted(maps.Keys(set)) {
+		text += fmt.Sprintf("%s: %v\n", k, set[k])
 	}
-	sort.Strings(keys)
-	var text, log strings.Builder
-	chatFile = ".se/sessions/" + chat + ".yaml"
-	for _, k := range keys {
-		v := set[k]
-		fmt.Fprintf(&text, "%s: %v\n", k, v)
-		h := sha256.Sum256([]byte(text.String()))
-		fmt.Fprintf(&log, "%s\tprompt\t/se-config set %s %v\tok\t%s sha256=%s\n",
-			now.UTC().Format(time.RFC3339), k, v, chatFile, hex.EncodeToString(h[:]))
-	}
-	return chatFile, text.String(), log.String()
+	return settings.ChatFile(chat), text
 }
 
 // The chat step starts the chat as the harness does: it sends the session start event (session_id = the chat id) to
@@ -255,8 +246,8 @@ func transcriptStep(v any) (chat string, lines []string) {
 	return fmt.Sprint(m["chat"]), lines
 }
 
-// toolCall sends the PreToolUse event to the sentinel, as SE's daemon does for the harness.
-func toolCall(t *testing.T, x sio.IO, event string) result {
+// daemonHook sends a tool call or a typed line to SE's answer of it, as SE's daemon does for the harness.
+func daemonHook(t *testing.T, x sio.IO, event string) result {
 	code, out, errs, _ := toolcall.Hook(t, x, event)
 	return result{Exit: code, Stdout: out, Stderr: errs}
 }
@@ -365,15 +356,13 @@ func chatStep(v any) (string, map[string]any) {
 // hookStdin builds the payload of a prompt or hook run from the recorded event of that kind (the case's fields
 // over it). cwd is the folder the world runs in; {root} in the event stands for it, {tmp} for the temp folder. A
 // prompt is typed in the chat.
-func hookStdin(t *testing.T, c *Case, r Run, cwd string) (args []string, stdin string) {
-	var name string
-	fields := map[string]any{}
+func hookStdin(t *testing.T, c *Case, r Run, cwd string) string {
+	name, fields := r.Hook, map[string]any{}
 	if r.Prompt != "" {
 		n, a, _ := strings.Cut(strings.TrimPrefix(r.Prompt, "/"), " ")
-		name, args = "UserPromptExpansion", []string{"hook", "prompt"}
+		name = "UserPromptExpansion"
 		fields = map[string]any{"session_id": c.Chat, "prompt": r.Prompt, "command_name": n, "command_args": a}
 	} else {
-		name, args = r.Hook, []string{"hook", r.Hook}
 		root, _ := json.Marshal(cwd)
 		event := strings.ReplaceAll(string(r.Event), "{root}", strings.Trim(string(root), `"`))
 		tmp, _ := json.Marshal(map[bool]string{false: "/fake/tmp", true: os.TempDir()}[realMode]) // the temp folder (C36)
@@ -389,7 +378,7 @@ func hookStdin(t *testing.T, c *Case, r Run, cwd string) (args []string, stdin s
 	if err != nil {
 		t.Fatal(err)
 	}
-	return args, string(b)
+	return string(b)
 }
 
 // splitArgs splits a command line on spaces, keeping "double" and 'single' quoted parts together.
@@ -455,7 +444,7 @@ func osStep(v any) (name string, fail []string) {
 		for op := range fm {
 			fail = append(fail, op)
 		}
-		sort.Strings(fail)
+		slices.Sort(fail)
 		return fmt.Sprint(m["name"]), fail
 	}
 	return fmt.Sprint(m["name"]), strs(m["fail"])

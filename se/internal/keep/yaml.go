@@ -237,7 +237,7 @@ func (t *text) block(lines []string, at int, n, to *yaml.Node) ([]string, error)
 			}
 			left := t.left(at+e.from, at+end, col)
 			if len(left) > 0 && t.comment(at+e.from) >= 0 { // the comment of the first line stays on it
-				l := lines[e.from]
+				l := t.lines[at+e.from] // as it was: its new name can have another length
 				c := t.comment(at + e.from)
 				gap := len(strings.TrimRight(l[:c], " \t"))
 				body := strings.TrimRight(add[0], "\r\n")

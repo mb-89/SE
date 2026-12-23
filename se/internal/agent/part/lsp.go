@@ -1,6 +1,7 @@
 package part
 
 import (
+	"io/fs"
 	"time"
 
 	"se/internal/hub"
@@ -15,9 +16,10 @@ import (
 	"se/internal/resolve"
 )
 
-// catalog gives the standard names and the modules built into se.
-func catalog() (msg.Names, []*resolve.Manifest, error) {
-	c, err := hub.Embedded()
+// catalog gives the standard names and the modules that the hub judges a connect value with: those of se, and those in the
+// folder installed.
+func catalog(installed fs.FS) (msg.Names, []*resolve.Manifest, error) {
+	c, err := hub.With(resolve.ReadInstalled(installed))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -26,7 +28,7 @@ func catalog() (msg.Names, []*resolve.Manifest, error) {
 		return nil, nil, err
 	}
 	ms, err := resolve.Load(resolve.Builtin())
-	return names, ms, err
+	return names, append(ms, c.Installed.Modules...), err
 }
 
 // readPause is the time between two reads of the findings for the editors.
@@ -34,7 +36,7 @@ const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
 func languageServer(h module.Host) *lsp.Server {
-	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: catalog,
+	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
 			if !at.Known() { // git did not say in time

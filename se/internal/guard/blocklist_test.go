@@ -30,6 +30,7 @@ import (
 	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
 	"se/internal/vc"
@@ -97,7 +98,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
 func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(builtTable().Owners)), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -172,7 +173,7 @@ func holds(t *testing.T, x sio.IO, p, text string) {
 // No refusal leaves an agent with no way: each rule of the block list refuses the act by hand, and the command that it
 // names does what the act did. A rule with no row here fails the test.
 func TestEachBlockedActHasItsWay(t *testing.T) {
-	schema := state.NewSchema(checks.Settings(), land.Settings(), map[string]any{"process.size": "small"})
+	schema := state.NewSchema(checks.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
 	report := ".se/retros/retro-1/retro.yaml"
 	rows := map[string]struct {
 		line string // the act of the agent in the shell
@@ -193,8 +194,17 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 				t.Errorf("the record: %q, %v", b, err)
 			}
 		}},
-		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) { // the person types it
-			done(t, state.Config(x, schema, []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "a test"}))
+		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) { // the person types se cfg set
+			h := hubkit.New(t, settings.ModuleName)
+			stop, err := (&settings.Service{Port: h.Port(), Files: x.Files}).Serve(x.Clock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stop()
+			if _, err := h.Ask(settings.SetName, &msg.Request{Kind: settings.SetName, Actor: "person", Proof: "shell prompt",
+				Args: map[string]any{"key": "rule.chk-035.level", "value": "warning", "scope": "project", "why": "a test"}}); err != nil {
+				t.Fatal(err)
+			}
 			holds(t, x, "se.yaml", "rule.chk-035.level")
 		}},
 		"ids.ledger": {line: "echo REQ-AAAAA >> .se/ids.local", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {

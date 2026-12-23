@@ -1,0 +1,8 @@
+[
+  {"fault": "an action with no result",
+   "patch": [{"op": "remove", "path": "/usage/0/see_this"}],
+   "errors": [{"path": "/usage/0/see_this", "rule": "doc-103", "says": ""}]},
+  {"fault": "a story that is a value",
+   "patch": [{"op": "replace", "path": "/usage/1/story", "value": "V1"}],
+   "errors": [{"path": "/usage/1/story", "rule": "doc-101", "says": ""}]}
+]

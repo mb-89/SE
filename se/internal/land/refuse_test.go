@@ -390,7 +390,7 @@ func TestReleaseTwice(t *testing.T) {
 // The report never says that all checks pass while a finding is open, and it names each push that ran under chat
 // settings: the person decides on the release by it.
 func TestReportSaysWhatIsOpen(t *testing.T) {
-	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.on=false"}}},
+	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.level=off"}}},
 		{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "3"}}}, {}}
 	f := func(rule, severity string) checks.Finding { return checks.Finding{Rule: rule, Severity: severity} }
 	for _, c := range []struct {
@@ -404,7 +404,7 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 		got := report("1.2.0", "minor", "release", since, testsel.Outcome{}, nil, nil, c.open)
 		want := []string{"1.2.0 (minor) on release: 2 pushes to dev", c.want, "project settings off default: none",
 			"chat settings: ignored, checks run again with project settings",
-			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.chk-031.on=false)", "high risks: none"}
+			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.chk-031.level=off)", "high risks: none"}
 		if !slices.Equal(got, want) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
@@ -492,5 +492,31 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 	}
 	if got, err := testsel.HoldsCall(x, []byte(`{"tests": ["tests/a_test.rs"]}`)); err != nil || got.(map[string]string)["tests/a_test.rs"] != "pass" {
 		t.Errorf("the pass of the test: %v %v", got, err)
+	}
+}
+
+// A push runs the checks of the project's own list that its change touches, those that se test leaves to it too, and stops for a red one.
+func TestPushRunsTheChecksOfTheList(t *testing.T) {
+	x, tree, g := world(t)
+	x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	p, exit := programs.NewFake(), 1
+	p.TeachProgram("sh", func(args []string, _ string) sio.Result {
+		if strings.HasSuffix(args[1], "\nmake lint") {
+			return sio.Result{Exit: exit, Stdout: "a.txt: a tab\n"}
+		}
+		return sio.Result{}
+	})
+	x.Programs = p
+	_ = tree.Seed(testsel.ListPath, []byte("format: checks/1\nchecks:\n  - {name: lint, run: make lint, touches: [src/], with: push}\n  - {name: walks, run: make walks, touches: [src/]}\n"))
+	_ = tree.Seed("src/a.txt", []byte("the\tcode\n"))
+	if _, err := g.CommitAll("work", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the check lint of "+testsel.ListPath+" is red: exit 1: a.txt: a tab") {
+		t.Errorf("a red check: %+v", a)
+	}
+	exit = 0
+	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "checks passed: lint; not run, and the job of the host runs them: walks") {
+		t.Errorf("a green one: %+v", a)
 	}
 }
