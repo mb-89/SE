@@ -53,29 +53,32 @@ func Command(x sio.IO) string {
 }
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
-// for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code.
-func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
-	code, err := codeHash(x)
-	if err != nil {
-		return false, nil, err
+// for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code. code is the hash of
+// the code before the command ran (Code).
+func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, err error) {
+	if code, err = Code(x); err != nil {
+		return false, "", nil, err
 	}
 	key := greenKey(code, command)
 	if was, err := x.Files.Read(commandGreen); err == nil && slices.Equal(was, key) {
-		return false, nil, nil
+		return false, code, nil, nil
 	}
 	r, why := InShell(x, command)
 	if why != "" {
-		return true, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
+		return true, code, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
 			Remedy: "install what the command needs, or correct it: " + SetCommand}, nil
 	}
 	if r.Exit != 0 {
 		if err := x.Files.Write(commandOutput, []byte(r.Stdout+r.Stderr), owner); err != nil {
-			return true, nil, err
+			return true, code, nil, err
 		}
-		return true, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, LastLine(r.Stdout+"\n"+r.Stderr)),
+		return true, code, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, LastLine(r.Stdout+"\n"+r.Stderr)),
 			Remedy: "read " + commandOutput + ", make the tests pass"}, nil
 	}
-	return true, nil, x.Files.Write(commandGreen, key, owner)
+	if now, err := Code(x); err != nil || now != code { // it passed on code that is not here any more
+		return true, code, nil, err
+	}
+	return true, code, nil, x.Files.Write(commandGreen, key, owner)
 }
 
 // InShell runs a command that the project declares, as a person types it. why says why it cannot run at all, "" when it ran. It
@@ -100,23 +103,26 @@ func covered(command string, o Outcome) bool {
 	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
 }
 
-// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again.
+// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again. Its pass
+// is the pass of the tests that SE has no runner for.
 func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
 	command := Command(x)
 	if command == "" || state.Mode(x) != "SE" {
 		return "", nil, nil
 	}
 	if covered(command, o) {
-		code, err := codeHash(x)
+		code, err := Code(x)
 		if err == nil {
 			err = x.Files.Write(commandGreen, greenKey(code, command), owner)
 		}
 		return "", nil, err
 	}
-	if _, no, err = RunCommand(x, command); no != nil || err != nil {
+	_, code, no, err := RunCommand(x, command)
+	if no != nil || err != nil {
 		return "", no, err
 	}
-	return "the project's tests pass: " + command, nil, nil
+	no, err = AllPass(x, code)
+	return "the project's tests pass: " + command, no, err
 }
 
 // greenKey is what commandGreen holds.

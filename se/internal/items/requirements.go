@@ -129,7 +129,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	if slices.ContainsFunc(needs, func(n string) bool { return p == n || strings.HasSuffix(n, "/") && strings.HasPrefix(p, n) }) {
 		page = KindRequirement
 	}
-	judges := matrix.Match(b)
+	judges := page != KindRequirement && matrix.Match(b) // a page of requirements stays one, whatever else it shows
 	id, kind, state, title, on := itemHead(b)
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {

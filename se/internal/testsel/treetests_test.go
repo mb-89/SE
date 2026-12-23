@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -74,7 +75,7 @@ func TestWhichFoldersATestReads(t *testing.T) {
 		`filepath.WalkDir(t.TempDir(), f)`:                                       "",
 		`os.ReadFile("../../../README.md")`:                                      "", // it walks nothing
 	} {
-		if got := strings.Join(foldersRead("se/internal/x/x_test.go", []byte(code)), " "); got != want {
+		if got := strings.Join(foldersRead(map[string][]byte{"se/internal/x/x_test.go": []byte("func TestX(t *testing.T) {\n" + code + "\n}")})["se/internal/x/x_test.go"], " "); got != want {
 			t.Errorf("%s: %q, want %q", code, got, want)
 		}
 	}
@@ -82,7 +83,54 @@ func TestWhichFoldersATestReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := foldersRead("se/internal/checks/datalang/datalang_test.go", b); !slices.Contains(got, ".") {
+	if got := foldersRead(map[string][]byte{"se/internal/checks/datalang/datalang_test.go": b})["se/internal/checks/datalang/datalang_test.go"]; !slices.Contains(got, ".") {
 		t.Errorf("TestTodaysTree walks the whole tree, and the selection reads %q", got)
+	}
+}
+
+// The files of a package share their names: one holds the path and another walks it. So it is in se/tests, where a new page of
+// requirements must run the tests that list them. TestCases there is left out on purpose: it reads its own tables only.
+// serves: C10
+func TestAPackageSharesItsPath(t *testing.T) {
+	const names, walks, helper, calls = "package x\nconst root = `../../..`\nfunc TestN(t *testing.T) {}\n", "package x\nfunc TestW(t *testing.T) { filepath.Glob(filepath.Join(root, dir)) }\n",
+		"package x\nfunc list() { filepath.WalkDir(root, f) }\n", "package x\nfunc TestC(t *testing.T) { list() }\n"
+	for name, c := range map[string]struct {
+		pkg  map[string]string
+		want string
+	}{
+		"the path is in another file": {map[string]string{"n_test.go": names, "w_test.go": walks, "c_test.go": calls}, "w_test.go"},
+		"a helper walks":              {map[string]string{"n_test.go": names, "h_test.go": helper, "c_test.go": calls}, "c_test.go n_test.go"},
+		"nothing walks":               {map[string]string{"n_test.go": names, "c_test.go": calls}, ""},
+	} {
+		pkg := map[string][]byte{}
+		for p, b := range c.pkg {
+			pkg["se/internal/x/"+p] = []byte(b)
+		}
+		var got []string
+		for p, folders := range foldersRead(pkg) {
+			got = append(got, strings.TrimPrefix(p, "se/internal/x/"))
+			if !slices.Equal(folders, []string{"."}) {
+				t.Errorf("%s: %s walks %q", name, p, folders)
+			}
+		}
+		slices.Sort(got)
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+	top := os.DirFS("../../..") // the real package
+	pkg := map[string][]byte{}
+	files, err := fs.Glob(top, "se/tests/*_test.go")
+	if err != nil || len(files) == 0 {
+		t.Fatal(files, err)
+	}
+	for _, p := range files {
+		if pkg[p], err = fs.ReadFile(top, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := foldersRead(pkg)
+	if !slices.Contains(got["se/tests/items_test.go"], ".") || got["se/tests/runner_test.go"] != nil {
+		t.Errorf("items_test.go walks %q and runner_test.go %q; want the whole tree, and nothing", got["se/tests/items_test.go"], got["se/tests/runner_test.go"])
 	}
 }
