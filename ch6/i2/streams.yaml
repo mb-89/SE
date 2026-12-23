@@ -1,27 +1,29 @@
 # 6.7 step 1 (agent): the streams. Each element belongs to one stream; a stream is a line of work packages that
 # runs in parallel with the others inside chapter 7 (F58.a). The hand-offs between streams are the contracts of
 # 6.3; a sync point is a package that waits on a package of another stream (F58.c). Grouped by the dependencies of
-# the cut: elements that hand each other many packages share a stream. plan67.py reads this file.
+# the cut: elements that hand each other many packages share a stream. plan67.py reads this file, and so does the command
+# streams of the flow tool (flow.yaml): after the elements of the cut stand those
+# that only the issues name. The tool reads a list on one line.
 
 streams:
   S1:
     title: Base
-    elements: [Hub, Log, Clock, Programs, Version control, Items, Settings]
+    elements: [Hub, Log, Clock, Programs, Version control, Items, Settings, Modules, Module, Resolver, Registry, Messages, Errors, Engine, I/O doors, Documents, App, Code base, Repository, Tests, "Documents, issues sync, log", Notes and log, Requirements, Forge]
   S2:
     title: Process and checks
-    elements: [Process steps, Checks, Help, Command line]
+    elements: [Process steps, Checks, Help, Command line, Process, Templates, Language server, LSP, Filter language, Release, Book]
   S3:
     title: Agent and learning
-    elements: [Agent binding, Learn, Benchmark]
+    elements: [Agent binding, Learn, Benchmark, Agent, SE agent, Learn and Agent, Guidance, Guard, Guards, Sentinel]
   S4:
     title: Flow
-    elements: [Work queue]
+    elements: [Work queue, Work, Flow, Plan]
   S5:
     title: Pages
-    elements: [Pages]
+    elements: [Pages, Cockpit, Board]
   S6:
     title: Installation and side tools
-    elements: [Installation, Undo, Call listener]
+    elements: [Installation, Undo, Call listener, Install, Installer, Tools]
 
 # Page actions in the stories reach their page package by the page's words (IF4.c, packages.yaml `pages`).
 page_words:
