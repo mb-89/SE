@@ -7052,12 +7052,6 @@
         level: error
         name: benchmark.harness-fault
         remedy: fix the fault that the line names, then run the benchmark again
-      - description: The benchmark was asked to run with the hub of SE off, and there is no run with the hub on to compare it with.
-        fixed: the command stopped here, and nothing after it ran
-        id: bmk-010
-        level: error
-        name: benchmark.no-hub-on-run
-        remedy: run the benchmark once with the hub on, then again with it off
     help:
       - kind: error
         text: 'A part of SE asked for a benchmark in a form that does not work. Remedy: correct what the line names, then ask again.'
@@ -7104,11 +7098,6 @@
         topic: bmk-009
         was:
           - benchmark.harness-fault
-      - kind: error
-        text: 'The benchmark was asked to run with the hub of SE off, and there is no run with the hub on to compare it with. Remedy: run the benchmark once with the hub on, then again with it off.'
-        topic: bmk-010
-        was:
-          - benchmark.no-hub-on-run
       - kind: term
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run. So a release of SE can be compared with the one before.
         topic: benchmark
@@ -7154,7 +7143,7 @@
     sentinel: []
     short: bmk
     title: Benchmark
-  hash: d0b4e3526fd8
+  hash: bb827c1727c3
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item

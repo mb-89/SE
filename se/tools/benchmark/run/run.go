@@ -90,8 +90,6 @@ type Options struct {
 	Start func(t Task, arm string) (*msg.Session, error)
 	// Outcomes reads the outcome of each session.
 	Outcomes Outcomes
-	// HubOff says that this run goes with the hub of SE off (hub.Off): it compares with a run with the hub on (huboff.go).
-	HubOff bool
 	// Lines gives the lines of SE's code outside tests changed since a version; nil when not known.
 	Lines func(since string) (int, error)
 }
@@ -246,19 +244,12 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	same := ofModel(hubOn(earlier), b.o.Model)
-	arms, partner := []string{ArmOn, ArmOff}, (*record)(nil)
-	if b.o.HubOff {
-		if partner = partnerOf(same, b.o.Version, hash); partner == nil {
-			return nil, b.noPartner(hash)
-		}
-		arms = []string{ArmOn} // the plain agent uses no hub: its result stands in the partner
-	}
+	same := ofModel(earlier, b.o.Model)
 	var rows []arm
 	harness := ""
 	faults := guard{}
 	for _, t := range tasks {
-		for _, a := range arms {
+		for _, a := range []string{ArmOn, ArmOff} {
 			if err := b.unchanged(tasks, hash); err != nil {
 				return nil, err
 			}
@@ -285,11 +276,7 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	}
 	rec := record{Version: b.o.Version, Model: b.o.Model, Harness: harness, Settings: b.o.Settings, Suite: hash,
 		Baseline: len(same) == 0, At: at, Status: "unreleased", Tasks: rows}
-	name := b.o.Version + "-" + slug(b.o.Model) + "-" + hash[:8]
-	if b.o.HubOff {
-		rec.HubOff, rec.Baseline, name = true, false, name+"-hub-off"
-	}
-	p := HistoryDir + name + ".md"
+	p := HistoryDir + b.o.Version + "-" + slug(b.o.Model) + "-" + hash[:8] + ".md"
 	put := &msg.Request{Type: "request", V: msg.Version("request"), Kind: "items/put",
 		Actor: "agent", Args: map[string]any{"path": p, "template": Template, "fields": rec.fields(),
 			"body": "One benchmark run (BM1.2). SE's history of runs owns these numbers.\n"}}
@@ -304,9 +291,7 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	}
 	var text strings.Builder
 	fmt.Fprintf(&text, "Benchmark %s on %s (%s): %s.", rec.Version, rec.Model, rec.Harness, rec.summary())
-	if partner != nil {
-		text.WriteString(" " + compared(*partner, rec))
-	} else if rec.Baseline {
+	if rec.Baseline {
 		fmt.Fprintf(&text, " A new baseline for %s.", rec.Model)
 	} else if base := baseline(same); base != nil {
 		fmt.Fprintf(&text, " Baseline %s: %s.", base.Version, base.summary())
@@ -352,7 +337,6 @@ type record struct {
 	Baseline bool
 	At       string
 	Status   string
-	HubOff   bool // the run went with the hub off; its rows have the arm with SE only
 	Tasks    []arm
 }
 
@@ -369,12 +353,8 @@ func (r record) fields() map[string]any {
 	if settings == nil {
 		settings = map[string]any{}
 	}
-	out := map[string]any{"version": r.Version, "model": r.Model, "harness": r.Harness, "settings": settings,
+	return map[string]any{"version": r.Version, "model": r.Model, "harness": r.Harness, "settings": settings,
 		"suite": r.Suite, "baseline": r.Baseline, "at": r.At, "status": r.Status, "tasks": tasks}
-	if r.HubOff {
-		out["hub"] = "off"
-	}
-	return out
 }
 
 // parse gives the record of an item of the template; ok is false for any other item.
@@ -385,7 +365,7 @@ func parse(it *msg.Item) (record, bool) {
 	f := it.Fields
 	s := func(k string) string { v, _ := f[k].(string); return v }
 	r := record{Path: it.Path, Version: s("version"), Model: s("model"), Harness: s("harness"), Suite: s("suite"),
-		At: s("at"), Status: s("status"), HubOff: s("hub") == "off"}
+		At: s("at"), Status: s("status")}
 	r.Baseline, _ = f["baseline"].(bool)
 	r.Settings, _ = f["settings"].(map[string]any)
 	ts, _ := f["tasks"].([]any)
@@ -434,14 +414,9 @@ func (r record) summary() string {
 				faults++
 			}
 		}
-		if n == 0 {
-			continue
-		}
 		name := "with SE"
 		if a == ArmOff {
 			name = "without SE"
-		} else if r.HubOff {
-			name = "with SE, hub off"
 		}
 		parts = append(parts, fmt.Sprintf("%s %d/%d passed%s, %.0f s, %d tokens", name, passed, n, faulted(faults), sec, tok))
 	}
@@ -534,14 +509,8 @@ func (b *Benchmark) History(ask msg.Message) ([]msg.Message, error) {
 	var lines []string
 	for _, x := range shown {
 		row := fmt.Sprintf("%s %s (%s, %s): %s", x.Version, x.Model, x.Harness, x.Status, x.summary())
-		on := ofModel(hubOn(rs), x.Model)
-		base := baseline(on)
+		base := baseline(ofModel(rs, x.Model))
 		switch {
-		case x.HubOff:
-			row += "; hub off"
-			if p := partnerOf(on, x.Version, x.Suite); p != nil {
-				row += ", against " + p.Path
-			}
 		case x.Baseline || base == nil || base.Path == x.Path:
 			row += "; baseline"
 		default:
@@ -573,7 +542,7 @@ func (b *Benchmark) Advise() error {
 		return err
 	}
 	text := ""
-	same := ofModel(hubOn(rs), b.o.Model)
+	same := ofModel(rs, b.o.Model)
 	switch {
 	case len(same) == 0:
 		text = fmt.Sprintf("Run the benchmark on %s: no earlier run of %s.", b.o.Version, b.o.Model)

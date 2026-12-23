@@ -61,12 +61,6 @@ errors:
     remedy: fix the fault that the line names, then run the benchmark again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: bmk-010
-    name: benchmark.no-hub-on-run
-    description: The benchmark was asked to run with the hub of SE off, and there is no run with the hub on to compare it with.
-    remedy: run the benchmark once with the hub on, then again with it off
-    level: error
-    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: benchmark
     kind: term
