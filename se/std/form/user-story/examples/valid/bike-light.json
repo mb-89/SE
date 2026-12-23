@@ -28,15 +28,5 @@
   ],
   "relies_on": [
     "A1"
-  ],
-  "usage": [
-    {
-      "try_this": "Cover the sensor and roll the bike",
-      "see_this": "light within 2 seconds"
-    },
-    {
-      "try_this": "Let the bike stand for four minutes",
-      "see_this": "no light"
-    }
   ]
 }

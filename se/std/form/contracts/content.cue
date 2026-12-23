@@ -2,7 +2,7 @@
 
 import "list"
 
-template: {name: "form/contracts", version: "1.0.0", ancestry: ["se-std/form"], steps: ["6.3"]}
+template: {name: "form/contracts", version: "1.1.0", ancestry: ["se-std/form"], steps: ["6.3"]}
 
 // The ID and the name of a module, such as E1 Sensor.
 #Module: #Text & =~"^E[0-9]+ \\S"
@@ -19,6 +19,11 @@ Contracts: {
 		when_it_fails?: #Text
 		// Where does the code hold it?
 		in_code?: #Text
+	})]
+	// Which modules promise nothing to another, and need nothing from one?
+	alone?: [_, ...] & [...close({
+		module!:  #Module
+		because!: #Text
 	})]
 	_rules: "each contract is written here, or names its place in the code, and never both": {
 		at: "/contracts"

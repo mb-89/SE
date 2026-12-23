@@ -1,0 +1,28 @@
+{
+  "title": "Combinations for the bike light",
+  "combinations": [
+    {
+      "options": [
+        "Sensor light",
+        "Screw mount"
+      ],
+      "gives": "the mount covers the plug, so there is no cap to close",
+      "verdict": "kept",
+      "because": "one part less, and water stays out"
+    },
+    {
+      "options": [
+        "Sensor light",
+        "Dynamo"
+      ],
+      "gives": "a light that never runs empty",
+      "verdict": "dropped",
+      "because": "the dynamo needs a new wheel"
+    }
+  ],
+  "winner": {
+    "candidate": "Sensor and screw",
+    "because": "It has the most points, and it needs no new wheel.",
+    "changes_if": "The weight of \"Fits any bike\" falls from 3 to 1: then the dynamo light draws level."
+  }
+}
