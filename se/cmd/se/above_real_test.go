@@ -189,3 +189,51 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 		t.Errorf("in the project: %s", got)
 	}
 }
+
+// SE_REAL=1: a session in the folder above its projects works on the one that it is in. A call of the agent says which: the
+// shell, the agent's tools and the next prompt take that one, and say so. Before any call each asks by the names.
+func TestRealAnActAboveProjects(t *testing.T) {
+	r, folder := aboveRig(t)
+	in := func(stdin string, args ...string) string {
+		c := exec.Command(r.se, args...)
+		c.Dir, c.Env, c.Stdin = folder, append(r.env, "CLAUDE_CODE_SESSION_ID=s-1"), strings.NewReader(stdin)
+		out, _ := c.CombinedOutput()
+		return string(out)
+	}
+	tool := func(args string) string {
+		return in(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_next","arguments":`+args+"}}\n", "mcp")
+	}
+	r.post(folder, "SessionStart", "", nil)
+	const names = "proj, rig, theirs"
+	if got := in("", "--chat", "s-1", "next"); !strings.Contains(got, names) {
+		t.Errorf("se next before any work: %s; want the choices", got)
+	}
+	if got := tool("{}"); !strings.Contains(got, names) {
+		t.Errorf("the tool se_next before any work: %s; want the choices", got)
+	}
+	if got := tool(`{"project": "proj"}`); !strings.Contains(got, "in proj") || strings.Contains(got, "refused") {
+		t.Errorf("the tool se_next for proj: %s", got)
+	}
+	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd rig && ls"})
+	if got := in("", "--chat", "s-1", "next"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {
+		t.Errorf("se next after work in rig: %s", got)
+	}
+	if got := tool("{}"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {
+		t.Errorf("the tool se_next after work in rig: %s", got)
+	}
+	r.until("the prompt has the step of rig", 20*time.Second, func() bool {
+		return strings.Contains(r.post(folder, "UserPromptSubmit", "", nil), "the project rig")
+	})
+	if err := os.WriteFile(filepath.Join(r.proj, "b.md"), []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := in("", "check", "proj/b.md"); !strings.Contains(got, "REQ-CCCCC") {
+		t.Errorf("se check of a file of proj: %s; want its finding", got)
+	}
+	if got := in("", "status"); !strings.Contains(got, "theirs: se-flow manages it") {
+		t.Errorf("se status: %s; want a line of theirs", got)
+	}
+	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {
+		t.Error("SE wrote in the folder above the projects")
+	}
+}

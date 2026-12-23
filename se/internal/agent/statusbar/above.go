@@ -72,6 +72,13 @@ func (a *Above) Looks(folder, own string, ended bool) bool {
 	return !known || ended && (len(ps) == 0 || own != "" && !slices.ContainsFunc(ps, func(p Below) bool { return p.Name == own }))
 }
 
+// OfSE says whether this daemon knows a project of SE below the folder.
+func (a *Above) OfSE(folder string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.ContainsFunc(a.folders[folder], func(p Below) bool { return p.Step != Flow })
+}
+
 // Names gives the names under which this daemon knows the folder, or a feed of it stands, also of the daemon before: a
 // session asks by the name that it started with. With look it asks the disk whether another name is of the same folder.
 func (a *Above) Names(folder string, look bool) []string {

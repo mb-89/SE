@@ -238,8 +238,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
-	if ps := below(x, args); len(ps) > 0 {
-		return each(args, ps, stdin, stdout, stderr, x)
+	if ps, why, asks := below(x, args); asks != nil {
+		return asks.Write(cmd, stdout, stderr)
+	} else if len(ps) > 0 {
+		if why != "" { // the act names no project: the caller sees which one it took
+			fmt.Fprintln(stderr, "se: in "+ps[0].project.Name+": "+why)
+		}
+		return each(ps, stdin, stdout, stderr, x, len(ps) == 1 && (why != "" || ps[0].named))
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)

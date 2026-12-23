@@ -41,8 +41,45 @@ type Server struct {
 	Clock resolve.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
 	Session string
+	// Project gives the project that a call is for, in a folder above several: the one that the call names, "" for none
+	// named. nil: the session stands in a project.
+	Project func(name string) (Project, error)
 	// Version is SE's version, for serverInfo.
 	Version string
+}
+
+// Project is a project below the folder of the session, for one call.
+type Project struct {
+	Name, Why string // Why says why this one, when the call named none
+	Here      map[string]cli.Here
+	Hub       sio.Hub
+}
+
+// projectKey is the argument of each tool that names the project, in a folder above several.
+const projectKey = "project"
+
+// of says whether a call of the tool is for a project.
+func of(t resolve.Tool) bool { return !cli.Anywhere(strings.Fields(t.Name)[0]) }
+
+// above gives the server for one call of t in a folder above several projects, the args without the project, and the line
+// that says which project it is.
+func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]any, string, error) {
+	if s.Project == nil || !of(t) {
+		return s, given, "", nil
+	}
+	given = maps.Clone(given)
+	name, _ := given[projectKey].(string)
+	delete(given, projectKey)
+	p, err := s.Project(name)
+	if err != nil {
+		return s, nil, "", err
+	}
+	s.Here, s.Hub, s.Project = p.Here, p.Hub, nil
+	line := "in " + p.Name
+	if p.Why != "" {
+		line += ": " + p.Why
+	}
+	return s, given, line, nil
 }
 
 // Serve reads the client's messages from in, one per line (MCP stdio transport), and writes the answers to out,
@@ -98,7 +135,12 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 	case "tools/list":
 		list := []map[string]any{}
 		for _, t := range s.Tools.In(resolve.PlaceTool) {
-			list = append(list, map[string]any{"name": t.AgentName(), "description": Description(t), "inputSchema": Schema(t)})
+			schema := Schema(t)
+			if s.Project != nil && of(t) {
+				schema["properties"].(map[string]any)[projectKey] = map[string]any{"type": "string",
+					"description": "the folder of the project that this is for; without it, the project in which this session worked last"}
+			}
+			list = append(list, map[string]any{"name": t.AgentName(), "description": Description(t), "inputSchema": schema})
 		}
 		return map[string]any{"tools": list}, nil
 	case "tools/call":
@@ -143,11 +185,18 @@ func (s Server) names() []string {
 
 // call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
 func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) map[string]any {
+	s, given, in, err := s.above(t, given)
+	if err != nil {
+		return result(cli.RefusedLine(err), true)
+	}
 	args, fixes, err := Args(t, given)
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}
 	var lines []string
+	if in != "" {
+		lines = append(lines, in)
+	}
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
 		lines = append(lines, f.Line())
 	}
