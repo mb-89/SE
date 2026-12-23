@@ -2,14 +2,14 @@
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of 406f75125. Name the commit in your last commit.
+- **Repository:** mb-89/SE. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of cc12e4c1d. Name the commit in your last commit.
 - **Your folders:** `se/internal/sedoc`, `se/internal/templates`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-sedoc-1-<your letter>`. **Wave:** 3. **Time:** one hour.
+- **Your branch:** `provisional/ovh-sedoc-1-<your letter>`. **Wave:** 2. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Lines of code | 5,847 | 2,924 |
-| Reach: share of the code that a change here can break | 35.6 % | 18 % |
+| Lines of code | 5,076 | 2,538 |
+| Reach: share of the code that a change here can break | 37.2 % | 19 % |
 
 **Ways:** each entry takes its own.
 

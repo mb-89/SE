@@ -141,6 +141,35 @@ def owed(d, issues):
     return out, cases
 
 
+def sweep(parts, cases, base):
+    """The text of the sweep, the names of the lines that can start, and those that wait with the reason."""
+    ls = yaml.safe_load(open(os.path.join(HERE, 'groups.yaml'), encoding='utf-8'))['sweep']
+    left, files = [x for g in sorted(parts) for x in parts[g]], dict(cases)
+    now, later, text = [], [], []
+    for n, l in ls.items():
+        mine = [(q, c) for q, c in left if any(c.startswith(t) or q.startswith(t) for t in l.get('take', []))]
+        left = [x for x in left if x not in mine]
+        own = {p: files.pop(p) for p in sorted(files) if any(os.path.basename(p).startswith(t) for t in l.get('cases', []))}
+        if not mine and not own and not l.get('lists'):
+            continue
+        why = l.get('wait') or (', '.join(f'`{b}`' for b in l['after']) + ' joined' if l.get('after') else '')
+        (later if why else now).append((n, why))
+        text += ['', f'## {n}' + (f' (waits for: {why})' if why else ''), ''] + ([l['what'][0].upper() + l['what'][1:] + '.', ''] if l.get('what') else [])
+        text += [f'- `{p}`: {k} cases that run nothing' for p, k in own.items()]
+        text += [f'- {c}: ' + ', '.join(q if ' ' in q else f'`{q}`' for q, d in mine if d == c) for c in sorted({c for _, c in mine})]
+    if left or files:
+        sys.exit(f'groups.yaml: no line of the sweep takes {[q for q, _ in left][:5] + sorted(files)[:5]}; remedy: add it to a line there')
+    head = f"""# The sweep of what is unfinished
+
+Read first: the part "The sweep" in `play.md`. It is no contest, and it finishes work: one worker for each line, and each entry gets its answer.
+
+- **Repository:** mb-89/SE. **Start at:** the head of `provisional/dev` when you begin. The entries below are those of {base[:9]}.
+- **Branch:** `provisional/ovh-unfinished-<name of your line>`.
+- A few cases belong to an open card. Look for the line of the story in the open issues first, and leave those.
+"""
+    return head + '\n'.join(text), now, later
+
+
 def main(a):
     opt = lambda n, v=None: a[a.index(n) + 1] if n in a else v
     dirs = {'SE': os.path.abspath(opt('--se')), 'se-flow': os.path.abspath(opt('--flow'))}
@@ -168,6 +197,7 @@ def main(a):
     for n, x in BESIDE.items():
         put(f'{n}.md', beside(n, base[x[1]]))
         side += [f'- `{n}-{l}`: {say(n, "", l)}'.replace(f'{n}-.md', f'{n}.md') for l in x[4]]
+    tell = lambda n: f'Read the part "The sweep" of prelim/overhaul-2/play.md, and what it names, and prelim/overhaul-2/briefs/unfinished.md on origin/provisional/overhaul-2 of mb-89/SE. Your line is {n}. Work to the end and ask nobody.'
     late = [n for n in rows if gs[n]['stages'] == (2,)]
     press.append(f'\n## After the last wave: {", ".join(late)}\n')
     for n in late:
@@ -176,14 +206,8 @@ def main(a):
             total += 1
             press.append(f'- `{n}-2-{l}`: {say(n, 2, l)}')
     parts, cases = owed(dirs['SE'], issues)
-    sweep = ['# The sweep of what is unfinished', '', 'Read first: the part "The sweep" in `play.md`. One worker takes one line, and there is no contest: each entry gets its answer.', '',
-             f'Repository: mb-89/SE. Start at: `{base["SE"][:9]}`. Branch: `provisional/ovh-unfinished-<name>`.', '', '## Parts that no program reaches, and no open card holds', '']
-    for g in sorted(parts, key=lambda g: (-len(parts[g]), g)):
-        sweep += [f'- **{g}** ({len(parts[g])}):'] + [f'  - {c}: ' + ', '.join(f'`{q}`' for q, d in parts[g] if d == c) for c in sorted({c for _, c in parts[g]})]
-    sweep += ['', '## Acceptance cases that run nothing', '', 'Each line is one worker. The number holds all cases of the file that run nothing. A few of them belong to an open card: leave those.', '']
-    sweep += [f'- `{p}`: {n}' for p, n in sorted(cases.items(), key=lambda x: (-x[1], x[0]))]
-    sweep += ['', '## The rest', '', '- **lists**: the lines of `se/tests/contracts/known.txt`, and `noTestYet` in `se/internal/checks/own_test.go`']
-    put('unfinished.md', '\n'.join(sweep))
+    put('unfinished.md', sweep(parts, cases, base['SE'])[0])
+    lines, later = sweep(parts, cases, base['SE'])[1:]
     put('start.md', f"""# To press, in this order
 
 `start.py` writes this file. {total} entries in {len(ws)} waves; `tournament.md` says when. SE starts at `{base['SE']}`, the flow tool at `{base['se-flow']}`.
@@ -191,8 +215,13 @@ Each line is the whole prompt of one session.
 
 ## First: what is unfinished
 
-- One session for each line of `unfinished.md`: Read prelim/overhaul-2/play.md, the part "The sweep", and prelim/overhaul-2/briefs/unfinished.md
-  on origin/provisional/overhaul-2 of mb-89/SE. Your line is <name>. Work to the end and ask nobody.
+Each line is one session, and they can start before the overhaul: they finish work.
+
+{chr(10).join(f"- `{n}`: {tell(n)}" for n, _ in lines)}
+
+These wait:
+
+{chr(10).join(f"- `{n}`, for {w}: {tell(n)}" for n, w in later)}
 """ + '\n'.join(side + press))
     print(f'{total} entries, {len(ws)} waves: ' + ' | '.join(' '.join(w) for w in ws))
 

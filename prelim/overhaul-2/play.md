@@ -50,6 +50,10 @@ For the lines of `briefs/unfinished.md`. This is no contest: one worker for each
 | It works | A person or a program can use it with a few lines more | Connect it, or write the acceptance case so that it really runs |
 | It is still wanted | It needs a real build, or only the owner can say | Leave it. Write one paragraph for a card: what, for whom, how big, and your proposal |
 
+- **What holds for you from above:** never cut the things on the list, no tricks, and the four points of "Handing in".
+- **The lists themselves** (`unreached.yaml`, `unreached.counts`, `pending.yaml`, `known.txt`): take out only your own lines. Others do the
+  same beside you, so sort nothing and move nothing.
+- A part that only another part of your line uses goes with it. A part that a test alone uses is not used.
 - Before you delete: was the card closed because the thing is not wanted, or because it moved into another card? Read the end of it.
 - Never change the words of a user story. A case whose line no longer holds is the third answer.
 - Do not write a case so weak that it proves nothing.

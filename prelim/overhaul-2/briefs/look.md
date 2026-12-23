@@ -2,7 +2,7 @@
 
 Read first: `play.md` in this folder's parent, then the part "8. A new look" of `contests.md` beside it. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** `406f75125`.
+- **Repository:** mb-89/SE. **Start at:** `cc12e4c1d`.
 - **Your branch:** `provisional/ovh-look-<your letter>`. **Time:** until the end of the first day.
 - Hand in pages to look at, no change of the program.
 

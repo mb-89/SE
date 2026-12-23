@@ -2,14 +2,14 @@
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** `406f75125`. Name the commit in your last commit.
+- **Repository:** mb-89/SE. **Start at:** `cc12e4c1d`. Name the commit in your last commit.
 - **Your folders:** `se/internal/learn`, `se/tools/benchmark`. Outside them change only what must follow a change of yours, such as the call of a function.
 - **Your branch:** `provisional/ovh-learn-1-<your letter>`. **Wave:** 1. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Lines of code | 10,229 | 5,114 |
-| Reach: share of the code that a change here can break | 25.6 % | 13 % |
+| Lines of code | 10,568 | 5,284 |
+| Reach: share of the code that a change here can break | 28.3 % | 14 % |
 
 **Ways:** each entry takes its own.
 

@@ -10,7 +10,7 @@ Why not one contest after the other: that takes five days, and the time for it e
 | Part | What | Who at once | How long |
 |---|---|---|---|
 | 0. Start | One commit, the briefs written anew, the judge tries the faults | the judge | 1 to 2 h |
-| 1. The sweep | What is unfinished: 26 lines, one worker each, no contest | 13, two rounds | 1.5 h with joining |
+| 1. The sweep | What is unfinished: 19 lines, one worker each, no contest. It finishes work, so it may start before all else | as many as are free | 1.5 h with joining |
 | 2. The waves | 5 waves. Stage 1 of a group: code and reach. Stage 2, on its winner: not pure and tests | 13 in stage 1, and up to 10 in stage 2 | 2 h 15 for each wave |
 | 3. The tests that belong to no group | `cases` and `suite` | 4 | 1.5 h |
 | 4. The end | One full run on both systems, all numbers again, the report | the keeper, the judge | 2 h |

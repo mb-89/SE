@@ -29,3 +29,25 @@ tests:
     cases:   {folders: [se/tests, se/internal/testkit], hints: ["TestCases runs its cases one after the other: 109 to 160 s"]}
   se-flow:
     suite:   {folders: [test], but: [test/page]}
+# The lines of the sweep (play.md): one worker each. take: a card, or the beginning of a part; the first line that fits takes it.
+# after: branches that change the same files, so the line starts when they are joined. wait: what else must come first.
+sweep:
+  door:      {take: ["none: the owner"], wait: "the owner's word on the door to GitHub"}
+  release:   {take: ["CK5.2"], what: "the release suite: its card was closed, and its parts stayed in five folders"}
+  recover:   {take: ["WQ1.5"], what: "taking up work again after a stop"}
+  comments:  {take: ["PG3.3", "none yet: OP1 of #2988"], what: "comments brought back from a returned copy"}
+  new-parts: {take: [internal/process/vale, internal/resolve, internal/log], what: "parts that came with provisional branches and have no card at all"}
+  names:     {take: ["the name ", internal/msg], what: "names of the hub that nobody answers, and two parts of its wiring", after: [MOD2-commands, above-projects]}
+  items:     {take: ["IT1.6"], what: "the index of items as its own module: the card is accepted, and no program reaches these parts", after: [CK6.2, hub-of-the-same-build]}
+  sedoc:     {take: [internal/sedoc], after: [ST1.7]}
+  cases-07:  {cases: [story-07-]}
+  cases-09:  {cases: [story-09-]}
+  cases-10:  {cases: [story-10-]}
+  cases-11:  {cases: [story-11-]}
+  cases-12:  {cases: [story-12-]}
+  cases-16:  {cases: [story-16-]}
+  cases-03:  {cases: [story-03.1-, story-05-, S7]}
+  cases-03b: {cases: [story-03.2-, story-03-, RF], after: [stories]}
+  cases-15:  {cases: [story-15-], after: [stories]}
+  cases-int: {cases: [integration], after: ["2962"]}
+  lists:     {lists: true, what: "`se/tests/contracts/known.txt`, and `noTestYet` in `se/internal/checks/own_test.go`"}

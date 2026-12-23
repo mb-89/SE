@@ -2,14 +2,14 @@
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 406f75125, before stage 1. Name the commit in your last commit.
+- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of cc12e4c1d, before stage 1. Name the commit in your last commit.
 - **Your folders:** `se/internal/pages`, `se/internal/help`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-pages-2-<your letter>`. **Wave:** 2. **Time:** one hour.
+- **Your branch:** `provisional/ovh-pages-2-<your letter>`. **Wave:** 4. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
 | Functions that are not pure | 17 | 8 |
-| Lines of tests | 5,860 | 2,930 |
+| Lines of tests | 5,902 | 2,951 |
 
 **Ways:** each entry takes its own.
 

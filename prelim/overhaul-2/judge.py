@@ -4,8 +4,9 @@
 
   judge.py measure <checkout of the start> <checkout of the entry> --flow <checkout of se-flow> --group <name> [--stage 1|2]
       each measure before and after, for the group and for the whole repository; what breaks the referee's rule; what to read by hand
-  judge.py faults <checkout> <list> [--group <name>] [--seen <file>]
+  judge.py faults <checkout> <list> [--group <name>] [--seen <file>] [--wide]
       puts each fault of the list in, one after the other, runs the tests of its folder and says: found, unseen, or does not fit any more.
+      --wide: what the folder does not find is tried again with the real programs (SE_REAL=1), then with each test that the change reaches.
       With --seen, the answer of the start: an entry that misses one that was found there cannot win. The list comes from faults.py
 Exit code 1: the entry breaks the rule. The suite itself is run apart: se test --all, or npm test in se-flow.
 It cannot see: whether a cut was named, a call by a text that hides an import, a test that only looks as if it checks. The judge reads."""
@@ -136,7 +137,14 @@ def measure(a, b, flow, name, stage):
     return 1 if broken else 0
 
 
-def faults(d, path, name, seen):
+def tests(d, args, real=''):
+    """found, unseen or not run: what se test says of the checkout as it stands."""
+    r = subprocess.run(['se', 'test', *args], cwd=d, capture_output=True, text=True, env={**os.environ, 'SE_REAL': real})
+    said = r.stdout + r.stderr
+    return 'found' if re.search(r'\d+ tests? failed', said) else 'unseen' if r.returncode == 0 else 'not run: ' + said.strip().splitlines()[-1][:160]
+
+
+def faults(d, path, name, seen, wide=False):
     if count.git(d, 'status', '--porcelain').strip():
         sys.exit(f'{d} has changes; expected: a clean checkout; remedy: a fresh clone for the judge')
     g = groups()[name] if name else None
@@ -155,12 +163,14 @@ def faults(d, path, name, seen):
             what = 'does not fit'
         else:
             try:
-                r = subprocess.run(['se', 'test', os.path.dirname(f)], cwd=d, capture_output=True, text=True)
-                said = r.stdout + r.stderr
-                what = 'found' if re.search(r'\d+ tests? failed', said) else 'unseen' if r.returncode == 0 else 'not run: ' + said.strip().splitlines()[-1][:120]
+                what = tests(d, [os.path.dirname(f)])
+                if what == 'unseen' and wide:   # the real programs of its folder, then each test that the change reaches
+                    what = tests(d, [os.path.dirname(f)], '1').replace('found', 'found by a real run')
+                    if what == 'unseen':
+                        what = tests(d, []).replace('found', 'found elsewhere')
             finally:
                 subprocess.run(['git', '-C', d, 'checkout', '-q', '--', f], check=True)
-        worse = before.get(key) == 'found' and what == 'unseen'
+        worse = before.get(key, '').startswith('found') and what == 'unseen'
         bad += worse
         print(key, what + (' BEFORE IT WAS FOUND' if worse else ''), sep='\t', flush=True)
     return 1 if bad else 0
@@ -171,7 +181,7 @@ def main(a):
     if a[:1] == ['measure']:
         return measure(os.path.abspath(a[1]), os.path.abspath(a[2]), os.path.abspath(opt('--flow')), opt('--group'), int(opt('--stage', '1')))
     if a[:1] == ['faults']:
-        return faults(os.path.abspath(a[1]), a[2], opt('--group'), opt('--seen'))
+        return faults(os.path.abspath(a[1]), a[2], opt('--group'), opt('--seen'), '--wide' in a)
     print(__doc__)
     return 2
 
