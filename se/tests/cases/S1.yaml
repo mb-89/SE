@@ -59,7 +59,7 @@
   wave: 1
 - id: S1.r3
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, UC1.v1, C21.u2, F3.v]
   claims:
     - 'S1.r3: the same line again skips what is installed, with no line for an installed component (F3)'
@@ -89,7 +89,7 @@
   wave: 1
 - id: S1.r3b
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, UC1.v1, C21.u2, C22.u2, F3.v]
   claims:
     - 'S1.r3: the same line again lists the upgrade of SE and asks before it applies it'
@@ -117,7 +117,7 @@
   wave: 1
 - id: S1.r3f
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, UC1.v1, C21.u2, C22.u2, F3.v]
   claims:
     - 'S1.r3: on no, the upgrade is not applied: SE stays at 7.1.0'
@@ -147,7 +147,7 @@
   wave: 1
 - id: S1.r3g
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, C21.u11, C22.u2, F3.v]
   claims:
     - 'S1.r3: on no, the fallback is not applied: SE stays at {version}'
@@ -177,7 +177,7 @@
   wave: 1
 - id: S1.r3c
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, UC1.v1, C21.u2, C22.u2, F3.v]
   claims:
     - 'S1.r3: on yes, SE is updated to the latest release'
@@ -205,11 +205,10 @@
   wave: 1
 - id: S1.r3d
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, UC1.v1, C21.u11, C22.u2, F3.v]
   claims:
-    - 'S1.r3: name a version: SE moves to the version named'
-    - 'F3.v: SE moves to the version the person names'
+    - 'F3.v: after a yes, SE goes back to an older version that the release source offers'
   level: system
   reqs: [F3]
   needs: [E1, E10]
@@ -233,7 +232,7 @@
   wave: 1
 - id: S1.r3e
   source: S1.r3
-  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  text: 'you: Later: run the same line again | SE: Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes'
   serves: [S1.r3, C21.u11, C22.u2, F3.v]
   claims:
     - 'S1.r3: before it moves to an older version, SE warns that this is a fallback and asks (F3)'

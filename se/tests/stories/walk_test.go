@@ -109,7 +109,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 			if turn.Run == "session" {
 				c.session(t, m, dir, i+1)
 			} else {
-				c.run(t, m, dir, i+1, turn.Run)
+				c.run(t, m, dir, i+1, turn.Run, turn.Refused)
 			}
 		} else if turn.Run != "" { // between two turns of the agent the person works in a shell
 			out, code := m.Run(t, dir, "", "sh", "-c", turn.Run)
@@ -264,7 +264,7 @@ func (c *commands) Log() []Event                 { return c.log }
 func (c *commands) Say(testing.TB, int, string)  {}
 func (c *commands) Open(testing.TB, int, string) {}
 func (c *commands) End(testing.TB)               {}
-func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string) {
+func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string, refused bool) {
 	t.Helper()
 	words := strings.Fields(line)
 	var out string
@@ -282,7 +282,7 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 	default:
 		out, code = m.Run(t, dir, "", words...)
 	}
-	if code != 0 {
+	if refused != (code == 2) || !refused && code != 0 {
 		t.Errorf("%s: %d\n%s", line, code, out)
 	}
 	c.log = append(c.log, Event{turn, "ran", out})

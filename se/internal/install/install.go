@@ -300,8 +300,8 @@ func Ready(x sio.IO, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
 const help = `usage: RUNME setup <command>
 install or remove SE and its components
 commands:
-  install [--version <release>] [<component>]  install SE, or one component; it asks before an upgrade
-  upgrade [--version <release>] [<component>]  bring SE and its components to a release, the latest by default
+  install [<component>]                        install SE, or one component; it asks before an upgrade
+  upgrade [<component>]                        bring SE and its components to the newest release here
   list                                         show SE and each installed component with its version
   repair                                       put back the files of SE that are missing or changed
   remove [--yes] [<component>]                 remove SE with its settings, logs and notes, or one component; it asks first
@@ -338,7 +338,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 	case "install", "upgrade":
 		version, only, err := s.installArgs(rest)
 		if err != nil {
-			return cli.Refuse(errid.CliUsage, err.Error(), "RUNME setup install [--version <release>] [--git-name <name> --git-email <email>] [--new-port] [<component>]")
+			return cli.Refuse(errid.CliUsage, err.Error(), "RUNME setup install [--git-name <name> --git-email <email>] [--new-port] [<component>]")
 		}
 		return s.install(version, only, verb == "install")
 	case "list":
