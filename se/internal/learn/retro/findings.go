@@ -42,7 +42,9 @@ const stepsRepeat = "Steps that repeat"
 const scriptsClass = "Ad hoc scripts"
 
 // waits says whether the findings of the class wait for one yes of the person, so that none goes into an issue before.
-func waits(class string) bool { return class == scriptsClass || class == redoneClass }
+func waits(class string) bool {
+	return class == scriptsClass || class == redoneClass || class == unusedClass
+}
 
 // asks says whether the class holds a finding that a yes changes something for.
 func asks(c Class) bool {
@@ -175,6 +177,7 @@ func Classes(r Report) []Class {
 		fs = append(fs, d.finding())
 	}
 	add(redoneClass, fs)
+	add(unusedClass, dropping(r.Unused))
 
 	fs = nil
 	for _, b := range r.Leftover {

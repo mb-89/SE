@@ -285,3 +285,27 @@ func TestRetroAnswerIsNoShellCommand(t *testing.T) {
 		t.Errorf("%d %q", code, errs)
 	}
 }
+
+// serves: F22.g
+// A project can drop the commands of the modules whose source it holds. The commands of the installed SE are not its to drop.
+func TestAProjectDropsItsOwnCommandsOnly(t *testing.T) {
+	x, tree := world(t, true)
+	if got := droppable(x); len(got) != 0 {
+		t.Errorf("a project that uses SE: %+v; want none", got)
+	}
+	_ = tree.Seed("se/internal/checks/module.yaml", []byte("template: manifest/1\n"))
+	_ = tree.Seed("se/internal/work/module.yaml", []byte("template: manifest/1\n"))
+	sent := map[string]bool{}
+	for _, c := range droppable(x) {
+		sent[c.Name] = c.Sent
+	}
+	if s, ok := sent["trace"]; !ok || s {
+		t.Errorf("se trace: %v %v; want a command that this process answers", s, ok)
+	}
+	if s, ok := sent["status"]; !ok || !s {
+		t.Errorf("se status: %v %v; want one that another part answers", s, ok)
+	}
+	if _, ok := sent["cfg get"]; ok {
+		t.Error("se cfg get: its module has no source here")
+	}
+}

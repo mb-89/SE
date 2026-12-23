@@ -153,6 +153,10 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 			if code != 0 || strings.TrimSpace(out) == "" {
 				t.Errorf("se %s: %d %q %q; want the module's answer", strings.Join(words, " "), code, out, errs)
 			}
+			// F22.g: the op log names the command, and not its words, as a note is private
+			if b, _ := x.Files.Read(".se/op.log"); !strings.Contains(string(b), "\tcli\tse "+tool.Name+"\tasked\n") {
+				t.Errorf("the op log does not name se %s: %q", tool.Name, b)
+			}
 			sent++
 		})
 	}

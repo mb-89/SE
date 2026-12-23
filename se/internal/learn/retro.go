@@ -39,9 +39,10 @@ const (
 
 // Ask is what one retro is asked for.
 type Ask struct {
-	Overhaul bool     // the person or the agent asks for an overhaul now
-	Rules    []string // the ids of the rules the person may switch off
-	Live     LiveAsk  // for the live tests of an overhaul
+	Overhaul bool      // the person or the agent asks for an overhaul now
+	Rules    []string  // the ids of the rules the person may switch off
+	Commands []Command // the commands that the project can drop
+	Live     LiveAsk   // for the live tests of an overhaul
 }
 
 // Retro is the answer of one retro: its report and what the caller tells the person.
@@ -583,6 +584,11 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules), OverBudget: overBudget(x)}
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
+	}
+	unused, early := idle(x, ask.Commands, now)
+	r.Unused = unused
+	if early > 0 {
+		not("whether somebody uses "+count(early, "command", "commands"), fmt.Sprintf("the operation log names their runs for less than %d days", idleDays), "the next overhaul after that time")
 	}
 	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
 	not("the full test suite", "an overhaul runs only the live tests", "se test --all")

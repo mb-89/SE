@@ -39,7 +39,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
-	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Foreign: processpart.Foreign,
+	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Foreign: processpart.Foreign,
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})
 		}}

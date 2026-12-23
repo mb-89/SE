@@ -16,6 +16,7 @@ import (
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/work"
 )
@@ -37,7 +38,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Live: liveAsk(x)})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x)})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -158,6 +159,31 @@ func keepNote(x sio.IO, words string) string {
 		return "It is no note yet: " + err.Error()
 	}
 	return "It is a private note, too."
+}
+
+// droppable gives the commands that this project can drop: those of a module whose source it holds, as SE's own repository
+// does, and those of a module that its se.yaml names. In any other project, SE's own commands are not its to drop.
+func droppable(x sio.IO) []learn.Command {
+	reg, err := registry(x)
+	if err != nil {
+		return nil
+	}
+	theirs := map[string]bool{}
+	if ms, err := resolve.Load(resolve.Builtin()); err == nil {
+		for _, m := range ms {
+			_, err := x.Files.Read(m.Path())
+			theirs[m.Element] = err != nil
+		}
+	}
+	mine, answered := commands(), here(x, "")
+	var out []learn.Command
+	for _, t := range reg.Tools() {
+		if theirs[t.Element] {
+			continue
+		}
+		out = append(out, learn.Command{Name: t.Name, Sent: mine[t.Name] == nil && answered[t.Request] == nil})
+	}
+	return out
 }
 
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).

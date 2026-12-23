@@ -32,6 +32,8 @@ type Line struct {
 	Here map[string]Here
 	// Own gives the commands that read their words themselves and answer in this process, by name (words in module.yaml).
 	Own map[string]Own
+	// Used hears the name of each command that another part answers, for the op log; Here and Own log their own. nil: nobody.
+	Used func(name string)
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5), and the age of Q in se status. nil: neither.
@@ -103,6 +105,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return 0, true
 	}
 	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
+		l.used(t.Name)
 		return l.side(t, rest, stdout, stderr), true
 	}
 	if own := l.Own[t.Name]; own != nil {
@@ -114,6 +117,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	for _, f := range fixes { // the correction is reported, and the command goes on (C43 use 9, F33)
 		fmt.Fprintln(stderr, f.Line())
+	}
+	if l.Here[t.Request] == nil {
+		l.used(t.Name)
 	}
 	switch {
 	case t.Name == "status":
@@ -169,6 +175,12 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		}
 	}
 	return 0, true
+}
+
+func (l Line) used(name string) {
+	if l.Used != nil {
+		l.Used(name)
+	}
 }
 
 // Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):

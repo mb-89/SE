@@ -35,6 +35,8 @@ type Server struct {
 	Tools *resolve.Registry
 	// Here gives the requests that this process answers itself, by name: they need the session's folder or chat.
 	Here map[string]cli.Here
+	// Used hears the name of each tool that another part answers, for the op log; Here logs its own. nil: nobody.
+	Used func(name string)
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -160,6 +162,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	}
 	if t.Request == "" {
 		return result(cli.NotBuiltLine(t), true)
+	}
+	if s.Used != nil {
+		s.Used(t.Name)
 	}
 	if s.Hub == nil {
 		return result(cli.RefusedLine(msg.Refuse(errid.HubNone, "no hub in this run",
