@@ -3,6 +3,7 @@ package settings
 // This file is cfg/renew (ER1.7): it writes the old keys of se.yaml as SE names them now.
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"slices"
@@ -140,7 +141,7 @@ func (l layers) renewed(b []byte) (out []byte, done, left []string, err error) {
 			left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
 			continue
 		}
-		value := move(top, at, key, module, names[0])
+		value := move(&b, top, at, key, module, names[0])
 		for _, now := range names[1:] { // several rules of now had this one key
 			m, _, i := lookup(top, names[0])
 			mm, rest, _ := lookup(top, now)
@@ -168,8 +169,9 @@ func where(module, key string) string {
 	return "components.se.config." + module + ": " + key
 }
 
-// move moves the setting key of the module at to the module to under the name now, and gives its value; "" is the top of the file.
-func move(top *yaml.Node, at, key, to, now string) string {
+// move moves the setting key of the module at to the module to under the name now, and gives its value; "" is the top of the file. A
+// comment beside the value goes with it: it leaves its line in b, the text of the file.
+func move(b *[]byte, top *yaml.Node, at, key, to, now string) string {
 	from := top
 	if at != "" {
 		from = child(top, "components", "se", "config", at)
@@ -195,6 +197,15 @@ func move(top *yaml.Node, at, key, to, now string) string {
 	mm, rest, _ := lookup(target, now)
 	k.Value = rest
 	mm.Content = append(mm.Content, k, v)
+	if v.LineComment != "" {
+		lines := bytes.SplitAfter(*b, []byte("\n"))
+		l := lines[v.Line-1]
+		text := bytes.TrimRight(l, "\r\n")
+		if bare, ok := bytes.CutSuffix(text, []byte(v.LineComment)); ok {
+			lines[v.Line-1] = slices.Concat(bytes.TrimRight(bare, " \t"), l[len(text):])
+			*b, v.Line = bytes.Join(lines, nil), 0 // a node with no line is new to the text, so its comment is written
+		}
+	}
 	return spell(now, v)
 }
 
