@@ -501,12 +501,6 @@ errors:
     remedy: do what the line says, then run se release again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: chk-110
-    name: land.release.unpushed
-    description: The release would not hold your newest work. A release takes what is on the default branch, and this work is not there yet.
-    remedy: run se push, then se release again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: chk-064
     name: land.release.findings
     description: A release needs a clean project, and some findings are still open. Warnings count too.

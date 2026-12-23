@@ -95,7 +95,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			if n < 0 {
 				n = len(mine)
 			}
-			return cli.Refuse(errid.LandReleaseUnpushed, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
+			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
 				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
 				"se push, then se release; to release without them: git checkout "+main+", then se release")
 		}
