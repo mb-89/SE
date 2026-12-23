@@ -46,8 +46,6 @@ func TestTheInstalledModules(t *testing.T) {
 		"fox/other.txt":        "x",
 		"gnu/module.yaml":      module("gnu", "gnu", "gnu"),
 		".hen.new/module.yaml": module("hen", "hen", "hen"),
-		"modules/module.yaml":  module("modules", "mods", "modules"),
-		"guard/module.yaml":    module("guard", "guard", "guard"),
 		"readme.md":            "x",
 	}))
 	if got := elements(in.Modules); !slices.Equal(got, []string{"ant", "gnu"}) {
@@ -65,13 +63,13 @@ func TestTheInstalledModules(t *testing.T) {
 	}
 	all := strings.Join(causes, "\n")
 	for _, want := range []string{"bee/module.yaml: short", "the module dog is in the folder cat", `cow/module.yaml: the command "ant"`,
-		`eel/module.yaml: the command "status"`, "fox", "modules is a name of SE", "guard is a name of SE"} {
+		`eel/module.yaml: the command "status"`, "fox"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("no cause has %q:\n%s", want, all)
 		}
 	}
-	if len(causes) != 7 {
-		t.Errorf("%d modules left out; want 7:\n%s", len(causes), all)
+	if len(causes) != 5 {
+		t.Errorf("%d modules left out; want 5:\n%s", len(causes), all)
 	}
 	if none := resolve.ReadInstalled(nil); len(none.Modules)+len(none.Broken) != 0 {
 		t.Errorf("no folder gives %+v", none)

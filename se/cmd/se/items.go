@@ -2,17 +2,20 @@ package main
 
 import (
 	"maps"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
 	"se/internal/module"
-	"se/internal/module/kept"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
@@ -27,6 +30,56 @@ func itemsPart(h module.Host) (func(), error) {
 	return func() {}, nil
 }
 
+// indexFolder gives the folder in which SE keeps what it knows of the files of the workspace at top.
+func indexFolder(env map[string]string, top string) (string, error) {
+	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
+		return filepath.Join(hubDir(env), "items", hub.Workspace(top)), nil
+	}
+	return items.Folder(osdoor.Real{}, hub.Workspace(top))
+}
+
+// memoryFile is the name of the kept memory of the files in that folder (files.Keep).
+const memoryFile = "files.gob"
+
+// remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
+// only when the file changed (files.Keep). name is the file: two programs never write one.
+func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
+	var mu sync.Mutex
+	stops := map[string]func(){} // by the top folder
+	return func(p module.Part) module.Part {
+		return func(h module.Host) (func(), error) {
+			h.Memory = mem
+			h.Each(func(top string, _ sio.Hub) func() {
+				mu.Lock()
+				defer mu.Unlock()
+				if stops[top] != nil || programs.StampOf(filepath.Join(top, sio.ProjectFile)) == "" {
+					return nil // SE keeps nothing of a folder that is no SE project
+				}
+				if folder, err := indexFolder(h.Env, top); err == nil {
+					if _, err := statedir.Open(folder, top); err == nil {
+						stops[top] = mem.Keep(folder, name, top, resolve.BuiltinTable().Local, clock.Real{})
+					}
+				}
+				if stop := stops[top]; stop != nil && !sio.IsProject(disk(mem, h.Env, top)) { // the se.yaml of another tool
+					stop()
+					delete(stops, top)
+				}
+				return nil
+			})
+			end, err := p(h)
+			return func() {
+				mu.Lock()
+				for top, stop := range stops { // first: then no part waits for the kept memory any more
+					stop()
+					delete(stops, top)
+				}
+				mu.Unlock()
+				end()
+			}, err
+		}
+	}
+}
+
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. With watches the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
@@ -35,7 +88,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	if err != nil {
 		return func() {}
 	}
-	folder, err := kept.Folder(env, top)
+	folder, err := indexFolder(env, top)
 	if err != nil {
 		return func() {}
 	}

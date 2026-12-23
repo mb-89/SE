@@ -49,7 +49,8 @@ import (
 	hooks?:  [...#Hook]
 	agents?: [...string]
 	part?:   bool
-	guard?:  bool // it also has a part in the program that checks each tool call
+	// The names of its parts that run in a program of their own each.
+	apart?: [...string]
 	// The places whose commands it offers, so that it may ask their requests (MOD1.15).
 	shows?: [..."shell" | "session" | "tool"]
 
@@ -123,6 +124,8 @@ import (
 	schema!: string               @remedy("give the schema as one CUE expression with a * default, like int & >=1 & <=120 | *5")
 	help!:   #Text                @remedy("give help a text")
 	core?:   bool
+	// It counts for the project only: a chat cannot set it.
+	project?: bool
 }
 
 // #Rule is a sentinel rule. A rule without level has block (manifest.go).

@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -247,6 +248,11 @@ func TestSavedInTheStateFolder(t *testing.T) {
 	if saved.Version != Version || saved.Root != "/r" || saved.Base != head || len(saved.Entries) != 1 {
 		t.Errorf("saved: version %d root %q base %q, %d entries; want %d, /r, %s, 1", saved.Version, saved.Root,
 			saved.Base, len(saved.Entries), Version, head)
+	}
+	o := osdoor.NewFake("linux")
+	o.SetEnv("HOME", "/home/p")
+	if got, err := Folder(o, "ws-1"); err != nil || got != "/home/p/.local/state/se/ws-1/items" {
+		t.Errorf("Folder: %q %v", got, err)
 	}
 }
 

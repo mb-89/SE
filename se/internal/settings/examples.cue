@@ -10,6 +10,14 @@ package msg
 	}
 }
 
+#values: "findings/*": {
+	examples: "a value that SE cannot use": {
+		member: "findings/settings"
+		outside: "se-yaml": {"rule.chk-001.level": "loud"}
+		then: [string]: {rule: "cfg-001", severity: "warning", path: "se.yaml"}
+	}
+}
+
 #requests: "cfg/get": {
 	commands: ["cfg get"]
 	examples: "one key": {

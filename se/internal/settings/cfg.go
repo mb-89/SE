@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -66,6 +67,9 @@ func like(pattern, key string) bool {
 	return ok && strings.HasSuffix(key, parts[len(parts)-1])
 }
 
+// helpSource finds a source by the name that the help gives it, where the value has another word.
+var helpSource = regexp.MustCompile(`(?i)\bsource:\s*(?:chat|se)\b`)
+
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
@@ -77,7 +81,12 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	if keyChars(query) && strings.Contains(query, "*") {
 		return pick(func(s *msg.Settings) bool { return like(query, s.Key) }), nil
 	}
-	n, err := filter.Box(query)
+	n, err := filter.Box(helpSource.ReplaceAllStringFunc(query, func(s string) string {
+		if strings.HasSuffix(strings.ToLower(s), "chat") {
+			return "source: " + FromSession
+		}
+		return "source: " + FromDefault
+	}))
 	if err == nil {
 		err = filter.Check(n)
 	}
@@ -140,10 +149,10 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && keyChars(query) {
 		return nil, notFound(l.es, ss, query, nil)
 	}
-	return messages(out), nil
+	return messages(out), nil // a filter can find nothing
 }
 
 // set answers cfg/set, and cfg/reset, which takes the value out of the layer, so that the one below it holds again. Every
@@ -200,6 +209,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			"a key that matches more than one setting comes with --batch",
 			"give --batch, or a key that matches one setting")
 	}
+	layer := r.Session // the answer shows the layer that was set
+	if project {
+		layer = ""
+	}
+	was := byKey(l, layer)
 	values := make([]*yaml.Node, len(matched))
 	params := map[string]Param{}
 	for _, p := range l.params {
@@ -208,6 +222,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	guards := false
 	for i, s := range matched {
 		p := params[s.Key]
+		if p.Project && !project && verb == "set" {
+			return nil, projectOnly(s.Key, "a chat")
+		}
 		guards = guards || p.Guard
 		if p.Guard && why == "" { // also for the default: the contract gives every guard set its reason
 			return nil, msg.Refuse(errid.SettingsNoReason, "the guard "+s.Key+" needs a reason", "a set of a guard with --why",
@@ -259,17 +276,33 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if l, err = o.layers(o.files()); err != nil {
 		return nil, err
 	}
-	ss, _ = l.in(r.Session)
-	by := map[string]*msg.Settings{}
+	set, inChat := byKey(l, layer), byKey(l, r.Session)
+	var out, hides []*msg.Settings
+	for _, m := range matched {
+		s := set[m.Key]
+		s.Was = was[m.Key].Value
+		out = append(out, s)
+		if c := inChat[m.Key]; project && c.Source == FromSession {
+			hides = append(hides, c) // the value of the chat, which hides the one of the project there
+		}
+	}
+	return messages(append(out, hides...)), nil
+}
+
+// byKey gives the settings that l has in the chat, "" for the project, by their keys.
+func byKey(l layers, chat string) map[string]*msg.Settings {
+	out := map[string]*msg.Settings{}
+	ss, _ := l.in(chat)
 	for _, s := range ss {
-		by[s.Key] = s
+		out[s.Key] = s
 	}
-	out := make([]*msg.Settings, len(matched))
-	for i, s := range matched {
-		out[i] = by[s.Key]
-		out[i].Was = s.Value
-	}
-	return messages(out), nil
+	return out
+}
+
+// projectOnly refuses a value of where for a setting that only the project has.
+func projectOnly(key, where string) *msg.Refusal {
+	return msg.Refuse(errid.SettingsProjectOnly, key+" counts for the project only, and "+where+" sets it",
+		"a value in "+ProjectFile, "the person sets it for the project: se cfg set "+key+` <value> --project --why "<why>"`)
 }
 
 // unkept refuses a change that cannot be written around what a person wrote in the file.

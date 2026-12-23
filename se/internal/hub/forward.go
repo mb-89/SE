@@ -15,8 +15,6 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/clock"
-	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -62,39 +60,6 @@ func (s *forwards) serves(ws, name string) string {
 	return ""
 }
 
-// hands serves the data that the program of f hands to another program of SE's own (module.Host.Hand).
-func (s *forwards) hands(f *forward, c sio.Clock) error {
-	_, err := module.SubscribeEach(f.conn, module.HandSubject, func(b []byte) []byte {
-		var h module.Handed
-		if err := json.Unmarshal(b, &h); err != nil {
-			return mustJSON(module.ErrorReply(err))
-		}
-		a, err := s.hand(h, c)
-		if err != nil {
-			return mustJSON(module.ErrorReply(err))
-		}
-		return mustJSON(module.OpReply{Data: a})
-	})
-	return err
-}
-
-// hand gives h to its program. One that starts again takes it a moment later.
-func (s *forwards) hand(h module.Handed, c sio.Clock) ([]byte, error) {
-	to := s.of(h.To)
-	if to == nil || to.foreign {
-		return nil, refused(errid.HubModuleOther, "SE runs no program "+h.To+" of its own", "a part hands data to a program of SE", "report this text as a fault of SE")
-	}
-	for end := c.Now().Add(h.Limit); ; c.Sleep(10 * poll) {
-		to.mu.Lock()
-		gone := to.gone
-		to.mu.Unlock()
-		a, err := to.ask(module.TakeSubject, h.Data, end.Sub(c.Now()), gone)
-		if !errors.Is(err, ErrNoResponders) || !c.Now().Before(end) {
-			return a, err
-		}
-	}
-}
-
 // stopParts stops the parts of each program, and waits at most limit for each: the first program, which has the door, and
 // then the others at once.
 func (s *forwards) stopParts(limit time.Duration) {
@@ -125,7 +90,6 @@ func unfit(r *msg.Refusal) msg.Finding {
 type forward struct {
 	conn    Conn
 	host    Host
-	foreign bool                  // the program is of an installed module: it reaches no record of SE
 	modules []string              // the modules that the module host runs: an operation acts as one of them
 	wants   func(top string) bool // says whether the parts start in the workspace of top; nil: in each
 	mu      sync.Mutex
@@ -140,11 +104,8 @@ type forward struct {
 
 // newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
 // workspace comes from f.starter, which the caller gives h.Each.
-func newForward(conn Conn, h Host, modules []string, installed string) (*forward, error) {
-	if installed != "" {
-		h = hostOf(h, installed)
-	}
-	f := &forward{conn: conn, host: h, foreign: installed != "", modules: modules, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
+func newForward(conn Conn, h Host, modules []string) (*forward, error) {
+	f := &forward{conn: conn, host: h, modules: modules, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
 		subs: map[string][]func(){}, names: map[string]string{}, gone: make(chan struct{})}
 	serve := map[string]func([]byte) []byte{
 		module.ListSubject: func([]byte) []byte { return mustJSON(f.list()) },
@@ -154,16 +115,13 @@ func newForward(conn Conn, h Host, modules []string, installed string) (*forward
 			return nil
 		},
 		module.FindingSubject: func(b []byte) []byte {
-			var x module.Told
-			switch {
-			case json.Unmarshal(b, &x) != nil:
-			case x.Clear != "":
-				h.Clear(x.Clear)
-			case x.Finding.ID != "":
-				h.Finding(x.Finding)
+			var x msg.Finding
+			if json.Unmarshal(b, &x) == nil && x.ID != "" {
+				h.Finding(x)
 			}
 			return nil
 		},
+		module.ClearSubject: func(b []byte) []byte { h.Clear(string(b)); return nil },
 		module.SessionSubject: func(b []byte) []byte {
 			var s module.Session
 			if json.Unmarshal(b, &s) == nil && s.ID != "" {
@@ -178,16 +136,6 @@ func newForward(conn Conn, h Host, modules []string, installed string) (*forward
 		}
 	}
 	return f, conn.Flush()
-}
-
-// hostOf gives h to the program of the installed module name. Whatever that says of itself, its findings are its own, and it
-// neither opens nor ends a session: those keep the hub alive.
-func hostOf(h Host, name string) Host {
-	kept, clear := h.Finding, h.Clear
-	h.Finding = func(x msg.Finding) { x.ID = name + "/" + x.ID; kept(x) }
-	h.Clear = func(id string) { clear(name + "/" + id) }
-	h.Session = func(string, bool) {}
-	return h
 }
 
 // stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
@@ -206,38 +154,17 @@ func (f *forward) list() []module.Opened {
 	return out
 }
 
-// openTop opens the workspace of the top folder the ask names. It answers once this program has started its
-// parts there: those of the others, which may take long in many projects, hold no answer of the guard.
+// openTop opens the workspace of the top folder the ask names.
 func (f *forward) openTop(b []byte) []byte {
 	var o module.Opened
 	if json.Unmarshal(b, &o) != nil || o.Top == "" {
 		return mustJSON(module.Opened{})
 	}
-	ws, done := statedir.Workspace(o.Top), make(chan struct{})
-	served := func() sio.Hub {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		if w := f.wss[ws]; w != nil && w.top == o.Top && w.ready {
-			return w.h
-		}
-		return nil
-	}
-	h := served()
-	go func() { // also when it is served: the folder may be another one now
-		defer close(done)
-		f.host.Workspace(o.Top)
-	}()
-	for ended := false; h == nil && !ended; h = served() {
-		select {
-		case <-done:
-			ended = true
-		case <-clock.Real{}.After(poll):
-		}
-	}
-	if h == nil {
+	h, ok := f.host.Workspace(o.Top)
+	if !ok {
 		return mustJSON(module.Opened{})
 	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: ws, Waits: waitsOf(h), Each: eachOf(h)})
+	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h), Each: eachOf(h)})
 }
 
 // waitsOf gives the waits that the contracts of the hub h declare, by request.
@@ -276,7 +203,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	if f.wants != nil && !f.wants(top) {
 		return nil
 	}
-	ws := statedir.Workspace(top)
+	ws := Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
 		serve := f.conn.Subscribe
@@ -298,11 +225,6 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h), Each: eachOf(h)}
 	f.mu.Unlock()
 	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
-	f.mu.Lock()
-	if w := f.wss[ws]; w != nil {
-		w.ready = true
-	}
-	f.mu.Unlock()
 	return func() {
 		f.mu.Lock()
 		subs := f.subs[ws]
@@ -352,10 +274,6 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
 	}
 	if op == module.OpRecord {
-		if f.foreign {
-			return module.OpReply{}, refused(errid.HubModuleOther, "an installed module asked for the records of SE", "the notes and the log on the disk are SE's own",
-				"send the request of the module that owns them, such as log/append")
-		}
 		return f.record(ws, o, h)
 	}
 	p, err := h.Port(o.Instance)

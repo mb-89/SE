@@ -13,7 +13,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -54,12 +53,12 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
-	hosted   func(ws, name string) string // gives the program of parts that answers name in ws, "" for this daemon
-	endHost  func(program string)         // ends the program, which then starts again
-	telling  sync.Mutex                   // held while tell runs: the last word is what is open now
-	tell     func(Left)                   // tells the module host what is open, for the hub after a crash; nil: nobody
-	ofHost   map[string][]string          // by program: the critical findings that end when it serves again
-	again    chan stuck                   // the parts of this daemon that are stuck: it starts again
+	hosted   func(ws, name string) string                       // gives the program of parts that answers name in ws, "" for this daemon
+	endHost  func(program string, held time.Time, first func()) // ends the program that runs since held or longer, after first; it then starts again
+	telling  sync.Mutex                                         // held while tell runs: the last word is what is open now
+	tell     func(Left)                                         // tells the module host what is open, for the hub after a crash; nil: nobody
+	ofHost   map[string][]string                                // by program: the critical findings that end when it serves again
+	again    chan stuck                                         // the parts of this daemon that are stuck: it starts again
 }
 
 // stuck is a part of the daemon that does not come back: the workspace it served, why, and a channel that closes when
@@ -93,8 +92,7 @@ func (p *partHost) fault(ws string) func(Fault) {
 		told := faultFinding(string(errid.HubPartStuck), id, "critical", why)
 		if p.hosted != nil {
 			if program := p.hosted(ws, f.Name); program != "" {
-				p.untilUp(program, told) // before the end of the process: the next one takes the finding back
-				p.endHost(program)
+				p.endHost(program, f.From, func() { p.untilUp(program, told) })
 				return
 			}
 		}
@@ -117,11 +115,7 @@ func (p *partHost) down(name, text string, broken bool) {
 		p.finding(faultFinding(string(errid.HubModuleDown), name, "warning", name+" ended and was started again: "+text))
 		return
 	}
-	cause := "the parts of " + name + " do not answer now: "
-	if name == module.GuardName {
-		cause = "the guard does not run, so SE checks no tool call now: "
-	}
-	p.untilUp(name, faultFinding(string(errid.HubModuleDown), name, "critical", cause+text))
+	p.untilUp(name, faultFinding(string(errid.HubModuleDown), name, "critical", "the parts of "+name+" do not answer now: "+text))
 }
 
 // up tells that the program serves again: what was critical because of it is a warning now, for it did happen.
@@ -149,9 +143,7 @@ func (p *partHost) untilUp(program string, f msg.Finding) {
 	if p.ofHost == nil {
 		p.ofHost = map[string][]string{}
 	}
-	if !slices.Contains(p.ofHost[program], f.ID) {
-		p.ofHost[program] = append(p.ofHost[program], f.ID)
-	}
+	p.ofHost[program] = append(p.ofHost[program], f.ID)
 	p.mu.Unlock()
 	p.finding(f)
 }
@@ -246,7 +238,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
 	}
-	ws := statedir.Workspace(top)
+	ws := Workspace(top)
 	p.a.mu.Lock()
 	_, known := p.a.book[ws]
 	p.a.mu.Unlock()
@@ -351,7 +343,7 @@ func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
 	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
 		return
 	}
-	if a.Top == "" || statedir.Workspace(a.Top) != a.Workspace {
+	if a.Top == "" || Workspace(a.Top) != a.Workspace {
 		return
 	}
 	_, _ = workspace(a.Top)
@@ -489,7 +481,6 @@ type opened struct {
 	stamp string     // the stamp of the top folder that the starters saw
 	ran   int        // how many of starts.fns ran
 	stops []func()
-	ready bool // the parts of the program have started there
 }
 
 // run runs the starters that did not run for o since its last stop (o.mu held).

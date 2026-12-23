@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -46,11 +45,6 @@ type Host struct {
 	// Last runs start once every part of the process has started, and its stop before the stop of any part: a door that
 	// takes calls from outside, for the others answer them. nil in the daemon, whose parts take none (MOD1.12).
 	Last func(start func() (stop func(), err error))
-	// Hand gives data to the program to, which runs other parts of SE, and gives its answer (Take). It waits at most limit, and
-	// for a program that starts again as long as that takes; the end of the program ends the wait. nil in the daemon.
-	Hand func(to string, data []byte, limit time.Duration) ([]byte, error)
-	// Take answers what another program hands to this one. One part of a program takes it. nil in the daemon.
-	Take func(fn func(data []byte) []byte) error
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
@@ -68,10 +62,6 @@ type Part func(h Host) (stop func(), err error)
 // HostName is the name of the module host in the install record and in its account (MOD1.9.2).
 const HostName = "modules"
 
-// GuardName is the program that runs the guard and its door (Manifest.Host). It has a process of its own, so that no fault of
-// another part, in whatever project, leaves a tool call unchecked.
-const GuardName = "guard"
-
 // The subjects of the module host, in its own account.
 const (
 	// WorkspacesSubject names each workspace the hub opens, as a request: the module host answers once the starters
@@ -80,7 +70,8 @@ const (
 	ListSubject       = "host.list"    // the workspaces open now
 	OpenSubject       = "host.open"    // opens the workspace of a top folder
 	TouchSubject      = "host.touch"   // Host.Touch
-	FindingSubject    = "host.finding" // Host.Finding and Host.Clear, as Told
+	FindingSubject    = "host.finding" // Host.Finding
+	ClearSubject      = "host.clear"   // Host.Clear
 	SessionSubject    = "host.session" // Host.Session
 	// StandSubject carries what the hub has open: the module host keeps the last one, and gives it to the hub that it
 	// starts after a crash. It means nothing to the module host.
@@ -88,9 +79,6 @@ const (
 	// StopSubject asks the module host to stop its parts, and is answered once they have: the hub is about to end, and what
 	// a part took from outside gets its answer first (MOD1.12).
 	StopSubject = "host.stop"
-	// HandSubject carries a Handed to the hub, and TakeSubject its data to the program that it names.
-	HandSubject = "host.hand"
-	TakeSubject = "host.take"
 )
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
@@ -184,20 +172,6 @@ type Opened struct {
 	Each      []string                 `json:"each,omitempty"` // the requests whose asks run beside each other
 }
 
-// Handed is what one program of SE hands to another (Host.Hand). It is of no workspace: a hook can come from any folder.
-type Handed struct {
-	To    string        `json:"to"`
-	Data  []byte        `json:"data"`
-	Limit time.Duration `json:"limit"`
-}
-
-// Told is a finding that a part tells, or the id of one that it clears. Both go over one subject: over two, a clear could
-// arrive before its finding, which then stays.
-type Told struct {
-	Finding msg.Finding `json:"finding,omitzero"`
-	Clear   string      `json:"clear,omitempty"`
-}
-
 // Session is the message on SessionSubject.
 type Session struct {
 	ID   string `json:"id"`
@@ -279,29 +253,14 @@ func Remote(l Link, env map[string]string) Host {
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
-		Finding:   func(f msg.Finding) { _ = l.Publish(FindingSubject, mustJSON(Told{Finding: f})) },
-		Clear:     func(id string) { _ = l.Publish(FindingSubject, mustJSON(Told{Clear: id})) },
+		Finding:   func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) },
+		Clear:     func(id string) { _ = l.Publish(ClearSubject, []byte(id)) },
 		Session: func(id string, open bool) { // with an answer: a hub that ends knows of it before the parts have stopped
 			_, _ = l.Request(SessionSubject, mustJSON(Session{ID: id, Open: open}), HostWait)
 		},
 		Each: r.each,
-		Hand: r.hand,
-		Take: func(fn func([]byte) []byte) error { _, err := SubscribeEach(l, TakeSubject, fn); return err },
 		Env:  env,
 	}
-}
-
-// hand asks the hub to give data to the program to.
-func (r *remote) hand(to string, data []byte, limit time.Duration) ([]byte, error) {
-	b, err := r.l.Request(HandSubject, mustJSON(Handed{To: to, Data: data, Limit: limit}), limit+HostWait)
-	if err != nil {
-		return nil, err
-	}
-	var a OpReply
-	if err := json.Unmarshal(b, &a); err != nil {
-		return nil, err
-	}
-	return a.Data, a.Err()
 }
 
 // remote is the module host's side of Host.
@@ -318,8 +277,7 @@ type remote struct {
 // newID gives a new id for a watch or a responder.
 func (r *remote) newID() string { return r.prefix + "-" + strconv.FormatInt(r.ids.Add(1), 10) }
 
-// workspace asks the hub to open the workspace of top, and waits for the parts of this process there: a hook that comes first
-// meets the guard.
+// workspace asks the hub to open the workspace of top.
 func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
@@ -329,28 +287,20 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
-	r.mu.Lock()
-	w := r.opens[o.Workspace]
-	r.mu.Unlock()
-	if w != nil {
-		AtMost(partsWait, func() { r.start(w) }) // it ends once each part has started there
-	}
 	return remoteHub{r: r, ws: o}, true
 }
 
-// partsWait is how long who asks for a workspace waits for the parts that start in it: a hook waits 2 s in all.
-const partsWait = 1500 * time.Millisecond
-
-// each adds start and runs it for each workspace open now and later. It waits for none of those open now, which start side by
-// side: with many projects the door would open late (workspace). The first call listens for the
+// each adds start and runs it for each workspace open now and later. The first call listens for the
 // workspaces, then asks for those open already.
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
 	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
+	var wg sync.WaitGroup // beside each other: a start with many projects takes no longer than with one
+	defer wg.Wait()
 	for _, w := range opens {
-		go r.start(w)
+		wg.Go(func() { r.start(w) })
 	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
@@ -364,9 +314,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 		var os []Opened
 		if err == nil && json.Unmarshal(b, &os) == nil {
 			for _, o := range os {
-				if w := r.place(o); w != nil {
-					go r.start(w)
-				}
+				wg.Go(func() { r.opened(o) })
 			}
 		}
 	})
@@ -383,25 +331,19 @@ type openPlace struct {
 
 // opened runs every starter for the workspace o, once for each run of it.
 func (r *remote) opened(o Opened) {
-	if w := r.place(o); w != nil {
-		r.start(w)
-	}
-}
-
-// place takes the word o of the hub and gives its workspace; nil: it says nothing new.
-func (r *remote) place(o Opened) *openPlace {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	w := r.opens[o.Workspace]
 	if o.Workspace == "" || w != nil && o.Run <= w.now.Run {
-		return nil
+		r.mu.Unlock()
+		return
 	}
 	if w == nil {
 		w = &openPlace{}
 		r.opens[o.Workspace] = w
 	}
 	w.now = o
-	return w
+	r.mu.Unlock()
+	r.start(w)
 }
 
 // start runs the starters that did not run in the last run of the workspace w; those of an older run stop first. It
@@ -415,37 +357,16 @@ func (r *remote) start(w *openPlace) {
 		r.mu.Unlock()
 		if o.Run != w.run {
 			for _, stop := range slices.Backward(w.stops) {
-				r.guarded(o.Top, "stops", stop)
+				stop()
 			}
 			w.stops, w.ran, w.run = nil, 0, o.Run
 		}
 		for ; w.ran < len(starts); w.ran++ {
-			r.guarded(o.Top, "starts", func() {
-				if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
-					w.stops = append(w.stops, stop)
-				}
-			})
+			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
+				w.stops = append(w.stops, stop)
+			}
 		}
 	})
-}
-
-// guarded runs fn, in which a part starts or stops in the project at top. A panic of it ends there, and the hub hears of it:
-// the parts after it, and those of the other projects, run in this process too.
-func (r *remote) guarded(top, does string, fn func()) {
-	err := Caught(fn)
-	if err == nil {
-		return
-	}
-	_ = r.l.Publish(FindingSubject, mustJSON(Told{Finding: Broke(does, top, err)}))
-}
-
-// Broke gives the finding of a part that broke with err at what it does in the project at top.
-func Broke(does, top string, err error) msg.Finding {
-	rule := string(errid.HubPartPanic)
-	return msg.Finding{ID: rule + "@" + does + "@" + top, Rule: rule, Severity: "critical",
-		Cause:       "a part of SE broke as it " + does + " in " + top + ": " + err.Error(),
-		Expectation: "each part of SE serves each project while SE runs", Remedy: "report this text as a fault of SE; if it stays, run RUNME setup repair",
-		Link: "se help " + rule}
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.
@@ -544,7 +465,7 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
-				p.r.guarded(p.ws.Top, "reads "+name, func() { fn(v) })
+				fn(v)
 			}
 		}
 		return nil

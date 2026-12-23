@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/vc"
 )
 
@@ -22,8 +23,8 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		}
 		old, _ := x.VCS.Show(from, p) // none: a new file
 		now, _ := x.VCS.Show(work, p) // none: a file that is gone
-		was, before := vc.Backlog(old)
-		is, after := vc.Backlog(now)
+		was, before := items.Backlog(old)
+		is, after := items.Backlog(now)
 		id := vc.ItemID(now)
 		switch {
 		case id == "" || before == after && was == is: // the same mark, or an item that is gone: no move of the backlog

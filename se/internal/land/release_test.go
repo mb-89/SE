@@ -86,9 +86,9 @@ func TestReleaseTags(t *testing.T) {
 	}
 	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.chk-029.level=off"}})
 	a, out := release(x, "n\n")
-	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
+	want := "0.1.0 (first release) on release: 1 push to main\nsteps not done: need, shape, red, build, acceptance; the release may not do what the need says\npasses: all checks\nproject settings off default: " +
 		"rule.chk-035.level = warning (by the person: slow suite)\nchat settings: ignored, checks run " +
-		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.chk-029.level=off)\n" +
+		"again with project settings\npushes to main under chat settings since the last tag: 1 (push 1: rule.chk-029.level=off)\n" +
 		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
@@ -113,9 +113,29 @@ func TestReleaseTags(t *testing.T) {
 	}
 	commit(t, tree, g, "notes/a.txt", "feat: a")
 	a, out = release(x, "y\n")
-	if !strings.HasPrefix(out, "0.2.0 (minor) on release: 0 pushes to dev\n") || a.Result != "tagged v0.2.0 on release; not pushed: no remote" ||
+	if !strings.HasPrefix(out, "0.2.0 (minor) on release: 0 pushes to main\n") || a.Result != "tagged v0.2.0 on release; not pushed: no remote" ||
 		len(a.Warnings) != 0 {
 		t.Fatalf("got %+v\n%q", a, out)
+	}
+}
+
+// F15.e: after a release on GitHub the answer gives the address of its notes; for another host it says nothing of an address.
+//
+// serves: F15.e
+func TestReleaseGivesTheAddressOfItsNotes(t *testing.T) {
+	for url, want := range map[string]string{"git@github.com:acme/pump.git": "; its notes: https://github.com/acme/pump/releases/tag/v0.1.0", "https://git.example.org/acme/pump.git": ""} {
+		x, _, g, _ := releaseWorld(t)
+		g.InitBare(url)
+		if err := g.AddRemote("origin", url); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := release(x, "y\n")
+		if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.HasSuffix(a.Result, "tagged v0.1.0 on release"+want) {
+			t.Errorf("%s: %+v", url, a)
+		}
 	}
 }
 

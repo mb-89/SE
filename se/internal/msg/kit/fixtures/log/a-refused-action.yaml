@@ -1,0 +1,6 @@
+# guard/check logs an action that it refused: an operation with no step and no tokens.
+type: log
+v: 1
+session: s-41
+kind: operation
+text: git.force-push git push --force origin main

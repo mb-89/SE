@@ -25,6 +25,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
+	"se/internal/resolve"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -177,7 +178,7 @@ func sideTools(x sio.IO) ([]string, error) {
 	return out, nil
 }
 
-// binaries are the programs in the installation: se (CR-13 #812), the hub se-hub and the guard se-guard (MOD2), and the hook client se-hook
+// binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
 // (AB1.2), side by side.
 // The release source gives them. It maps each path to the program's name; the file name is the system's (CI1.2).
 func binaries(x sio.IO) map[string]string {
@@ -189,7 +190,7 @@ func binaries(x sio.IO) map[string]string {
 }
 
 // programNames are the names of the installed programs.
-func programNames() []string { return []string{"se-guard", "se-hub", "se", "se-hook"} }
+func programNames() []string { return []string{"se-hub", "se", "se-hook"} }
 
 // Program gives the path in the installation of the program name: bin/<name>, with .exe on Windows (CI1.2).
 func Program(x sio.IO, name string) string {
@@ -625,7 +626,11 @@ func (s *setup) installOne(name string) cli.Answer {
 		return a
 	}
 	if !slices.Contains(packages(), name) {
-		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
+		own, _ := shipped()
+		if slices.Contains(own, name) {
+			return cli.Refuse(errid.InstallComponentUnknown, name+" came with SE: there is nothing to install", "the person switches it: se cfg set component."+name+" on --project --why \"<why>\"")
+		}
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup list says what else there is")
 	}
 	if _, ok := s.l.Components[name]; ok {
 		return cli.Result("")
@@ -692,7 +697,39 @@ func (s *setup) list() cli.Answer {
 		lines = append(lines, line)
 	}
 	lines = append(lines, own...)
+	if s.l.SE != "" {
+		lines = append(lines, s.addable()...)
+	}
 	return builds{notes: notes}.on(cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n")))
+}
+
+// shipped gives the components that came with SE: each has a switch, and none is installed on its own.
+func shipped() ([]string, error) {
+	ms, err := resolve.Load(resolve.Builtin())
+	var out []string
+	for _, m := range ms {
+		for _, p := range m.Parameters {
+			if name, ok := strings.CutPrefix(p.Key, "component."); ok {
+				out = append(out, name)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out, err
+}
+
+// addable says which components there are beside the installed ones, and how each is added or switched.
+func (s *setup) addable() []string {
+	var out []string
+	for _, p := range packages() {
+		if _, ok := s.l.Components[p]; !ok {
+			out = append(out, "to add: "+p+" (RUNME setup install "+p+")")
+		}
+	}
+	if own, err := shipped(); err == nil && len(own) > 0 {
+		out = append(out, "came with SE: "+strings.Join(own, ", ")+" (a project switches one: se cfg set component.<name> off --project --why \"<why>\"; on brings it back)")
+	}
+	return append(out, "of a project: each one that its se.yaml names under components:, with its version")
 }
 
 // repair writes again each installed file that differs from the lockfile, and the harness registration (C21).

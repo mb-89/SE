@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"se/internal/io/localdoor"
 )
 
 // takerEnv makes the test binary act as a new build that takes over: it writes what it got to the file of this name.
@@ -67,7 +65,7 @@ func taker() {
 			os.Exit(0)
 		}
 		if door := (Process{}).Door(); door != nil { // a module program: it says whether the handle is the socket
-			ln, err := localdoor.Listener(door)
+			ln, err := net.FileListener(door)
 			said := fmt.Sprint(err)
 			if err == nil {
 				said = ln.Addr().String()
@@ -77,7 +75,7 @@ func taker() {
 		}
 		left, door, ok := Process{}.Left()
 		if ok && door != nil {
-			ln, err := localdoor.Listener(door)
+			ln, err := net.FileListener(door)
 			if err == nil {
 				_ = ln.(*net.TCPListener).SetDeadline(time.Now().Add(5 * time.Second)) // a hang guard only
 				_, err = ln.Accept()

@@ -10,10 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"se/internal/guard/program"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
@@ -50,13 +50,7 @@ func busy() map[string]struct {
 // A module that is started and that nobody uses does nothing. Each part runs alone in a project that is open, for an hour of a clock that
 // jumps from one timer to the next. What wakes in this hour takes memory, and that is counted.
 func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {
-	all := func() map[string]module.Part {
-		parts := hostParts()
-		for n, p := range program.Parts(nil) {
-			parts[n+" (guard)"] = p
-		}
-		return parts
-	}
+	all := func() map[string]module.Part { return hostParts(new(localdoor.Socket)) }
 	t.Setenv(sio.HubDirEnv, t.TempDir()) // what SE keeps goes there
 	contracts := hubkit.Contracts(t)
 	for _, name := range slices.Sorted(maps.Keys(all())) {
@@ -87,7 +81,7 @@ func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {
 							stops = append(stops, s)
 						}
 					},
-					Last: func(func() (func(), error)) {}, Hand: func(string, []byte, time.Duration) ([]byte, error) { return []byte("{}"), nil }, Take: func(func([]byte) []byte) error { return nil }}
+					Last: func(func() (func(), error)) {}}
 				stop, err := all()[name](h)
 				if err != nil {
 					t.Fatal(err)

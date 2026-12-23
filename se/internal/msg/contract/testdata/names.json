@@ -35,11 +35,6 @@
     "Type": "request",
     "Answers": "settings"
   },
-  "checks/call": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
   "checks/run": {
     "Kind": "request",
     "Type": "request",
@@ -266,11 +261,6 @@
     "Type": "package",
     "Answers": "",
     "Default": {}
-  },
-  "programs/run": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "project/new": {
     "Kind": "request",

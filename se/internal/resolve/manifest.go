@@ -74,9 +74,8 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
-	// Guard says that the module also has a part in the program that checks each tool call. That program runs nothing else, so
-	// no fault of another part stops it.
-	Guard bool `yaml:"guard,omitempty" json:"guard,omitempty"`
+	// Apart are the names of more parts of the module. Each runs in a program of its own, so no fault of another part holds it.
+	Apart []string `yaml:"apart,omitempty" json:"apart,omitempty"`
 
 	// Shows are the places whose commands the module offers to a person or an agent: it may ask the request of each command
 	// that any module declares there (MOD1.15).
@@ -204,6 +203,8 @@ type Parameter struct {
 	// Core marks a setting of the core: it stays at the top of se.yaml. Every other setting sits under its module,
 	// components.se.config.<module> (MOD1.13).
 	Core bool `yaml:"core,omitempty" json:"core,omitempty"`
+	// Project marks a setting that counts for the project only: a chat cannot set it.
+	Project bool `yaml:"project,omitempty" json:"project,omitempty"`
 }
 
 // The levels of a sentinel rule (PS3.1). off lets the action through, warn lets it through and tells the agent why,

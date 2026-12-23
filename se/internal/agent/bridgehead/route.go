@@ -94,8 +94,6 @@ type Bridge struct {
 	Seen func(event, cwd string)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
-	// Passed hears of each call that passed with no verdict here, with the post of its hook; nil: nobody listens.
-	Passed func(body []byte)
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
 	// programs. nil: an edit has the daemon's.
 	Paths *sync.Map
@@ -114,7 +112,7 @@ func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
 	event := localdoor.Event(body)
 	if event == "" && harness == "claude" && len(body) > 0 {
-		return Refused("the call cannot be read: it is no JSON that names its event, or it is nested too deep")
+		return refused("the call cannot be read: it is no JSON that names its event, or it is nested too deep")
 	}
 	var late <-chan time.Time
 	if b.Clock != nil {
@@ -127,9 +125,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	got := make(chan result, 1)
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
-		if b.Passed != nil {
-			b.Passed(body)
-		}
+		b.passed(body)
 	})
 	go func() {
 		var r result
@@ -144,23 +140,23 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		}
 		cause = r.broke.Error()
 		if event == "PreToolUse" && harness == "claude" && module.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
-			return Refused(cause) // SE judges a call that does nothing, so this one is the cause
+			return refused(cause) // SE judges a call that does nothing, so this one is the cause
 		}
 	case <-late:
-	}
-	if event != "PreToolUse" {
-		return Unfinished(harness, event, cause, body)
 	}
 	if harness != "claude" {
 		return pass()
 	}
-	a := unchecked("pre-tool", cause, func() { go missed() }) // the answer does not wait for the count
+	a := unfinished(event, cause, body)
+	if event == "PreToolUse" {
+		a = unchecked("pre-tool", cause, func() { go missed() }) // the answer does not wait for the count
+	}
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
 }
 
-// Refused is the answer to a tool call that SE cannot judge, because of cause, while it judges others.
-func Refused(cause string) []byte {
+// refused is the answer to a tool call that SE cannot judge, because of cause, while it judges others.
+func refused(cause string) []byte {
 	code, out, errs := harnessio.Real{}.Answer(unjudged("pre-tool", cause))
 	return httpForm("PreToolUse", code, out, errs)
 }
@@ -174,36 +170,8 @@ func still(body []byte) []byte {
 	return b
 }
 
-// Unfinished is the answer to a hook whose work did not end, because of cause (unfinished).
-func Unfinished(harness, event, cause string, body []byte) []byte {
-	if harness != "claude" {
-		return pass()
-	}
-	code, out, errs := harnessio.Real{}.Answer(unfinished(event, cause, body))
-	return httpForm(event, code, out, errs)
-}
-
-// Follow does for a tool call, which another program judges, what else belongs to it: the look at the folder of its session, and
-// the first read of the transcript.
-func (b Bridge) Follow(harness string, body []byte) {
-	var m struct {
-		Cwd     string `json:"cwd"`
-		Session string `json:"session_id"`
-		Record  string `json:"transcript_path"`
-	}
-	if harness != "claude" || json.Unmarshal(body, &m) != nil || m.Cwd == "" {
-		return
-	}
-	if b.Seen != nil {
-		b.Seen("PreToolUse", m.Cwd)
-	}
-	if p, ok := b.At(m.Cwd); ok && p.project() {
-		b.scan(harness, m.Record, "PreToolUse", m.Session, m.Cwd, b.Env, p)
-	}
-}
-
-// Late keeps in the log of its project that the tool call of body passed with no verdict of the guard, which runs in another program.
-func (b Bridge) Late(body []byte) {
+// passed keeps in the log of its project that the tool call of body passed with no verdict.
+func (b Bridge) passed(body []byte) {
 	var m struct {
 		Cwd string `json:"cwd"`
 	}
@@ -211,7 +179,7 @@ func (b Bridge) Late(body []byte) {
 		return
 	}
 	if p, ok := b.At(m.Cwd); ok && p.project() && p.Passed != nil {
-		p.Passed(1, "the guard gave no verdict in time")
+		p.Passed(1, "the sentinel gave no verdict in time")
 	}
 }
 

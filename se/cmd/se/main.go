@@ -8,17 +8,16 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"se/internal/app"
 	"se/internal/cli"
-	"se/internal/guard/program"
 	"se/internal/hub"
-	"se/internal/hub/again"
 	"se/internal/hub/core"
-	"se/internal/hub/revive"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -33,7 +32,6 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/mcp"
 	"se/internal/module"
-	"se/internal/module/kept"
 	"se/internal/module/world"
 	processpart "se/internal/process/part"
 	"se/internal/release"
@@ -50,15 +48,17 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := kept.Environ()
+	env := environ()
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(core.Serve(coreProgram(env)))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
-		if env[module.NameEnv] == module.GuardName {
-			os.Exit(program.Main(os.Args[2:], self()))
+		door := &localdoor.Socket{File: programs.Process{}.Door()}
+		revive := core.Revive(self(), door)
+		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
+			revive = nil
 		}
-		os.Exit(module.MainHost(hostParts(), os.Args[2:], revive.Hub(self())))
+		os.Exit(module.MainHost(hostParts(door), os.Args[2:], revive))
 	}
 	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
 		os.Exit(serveLSP(env))
@@ -66,7 +66,7 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
-	mem := kept.Memory(env)
+	mem := newMemory(env)
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
 	code := 0
@@ -89,6 +89,20 @@ func main() {
 	os.Exit(code)
 }
 
+// newMemory gives the memory of this process. It keeps what git said, for the next process (vcs.Keep): in the state folder,
+// or for a test or development hub in the folder of that one.
+func newMemory(env map[string]string) *files.Memory {
+	mem := files.NewMemory()
+	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
+	if env[hub.DirEnv] == "" {
+		dir, err = statedir.Root(osdoor.Real{}, "git")
+	}
+	if err == nil {
+		vcs.Keep(mem, dir)
+	}
+	return mem
+}
+
 // follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
 func follow() mcp.Follow {
 	start := self()
@@ -98,6 +112,17 @@ func follow() mcp.Follow {
 			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
 			return err
 		}}
+}
+
+// environ gives the environment of this process.
+func environ() map[string]string {
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
 }
 
 // hookEnd gives when the hook of the agent that args name waits no longer for a hub that starts: one time for all its
@@ -125,8 +150,8 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static, mem, until)
-	if folder, err := kept.Folder(env, top); err == nil {
-		mem.Recall(folder, kept.File, top, owned.Local)
+	if folder, err := indexFolder(env, top); err == nil {
+		mem.Recall(folder, memoryFile, top, owned.Local)
 	}
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
@@ -200,7 +225,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			}
 			return b, err
 		}
-		m, err := core.Machine(self(), statedir.OfHub(env), env)
+		m, err := core.Machine(self(), hubDir(env), env)
 		if err != nil {
 			return nil, err
 		}
@@ -242,12 +267,12 @@ func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 
 // guardHub keeps a hub on the machine while this program runs (hub.Guard).
 func guardHub(env map[string]string) {
-	m, err := core.Machine(self(), statedir.OfHub(env), env)
+	m, err := core.Machine(self(), hubDir(env), env)
 	if err != nil {
 		return
 	}
 	g := hub.Guard{Machine: m, Clock: clock.Real{}, Program: m.Program, Gone: m.Gone, Again: func(why string) (hub.Machine, bool) {
-		next, ok := again.Env(m.Env, why, clock.Real{}.Now())
+		next, ok := hub.AgainEnv(m.Env, why, clock.Real{}.Now())
 		m.Env = next
 		return m, ok
 	}}
@@ -259,7 +284,12 @@ func coreProgram(env map[string]string) core.Program {
 	done, sig := make(chan struct{}), make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	return core.Program{SE: self(), Dir: statedir.OfHub(env), Env: env, Done: done, Errs: os.Stderr}
+	return core.Program{SE: self(), Dir: hubDir(env), Env: env, Done: done, Errs: os.Stderr}
+}
+
+// hubDir is the hub's runtime folder on this machine.
+func hubDir(env map[string]string) string {
+	return statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
 // openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and
@@ -269,7 +299,7 @@ func openCount(env map[string]string) func(top string, n int) {
 		return nil
 	}
 	return func(top string, n int) {
-		dir, err := statedir.Root(osdoor.Real{}, statedir.Workspace(top))
+		dir, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
 		if err != nil {
 			return
 		}

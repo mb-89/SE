@@ -69,9 +69,6 @@ func ReadInstalled(folder fs.FS) Installed {
 		if err == nil && m.Element != d.Name() {
 			err = refuse(file, []broken{{field: "element", cause: "the module " + m.Element + " is in the folder " + d.Name(), remedy: "name the folder as the module"}})
 		}
-		if err == nil && slices.Contains(programs(), m.Element) {
-			err = refuse(file, []broken{{field: "element", cause: m.Element + " is a name of SE, for a program of its own", remedy: "give the module another name"}})
-		}
 		if err == nil {
 			err = together(append(slices.Concat(own, in.Modules), m))
 		}
@@ -86,10 +83,6 @@ func ReadInstalled(folder fs.FS) Installed {
 	}
 	return in
 }
-
-// programs are the names of SE's own programs that run parts (module.HostName and module.GuardName). The hub gives the door
-// and its trust by them, so no module has one.
-func programs() []string { return []string{"modules", "guard"} }
 
 // Without gives the installed modules without the one named, for the reason r.
 func (in Installed) Without(name string, r *msg.Refusal) Installed {

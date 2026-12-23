@@ -159,7 +159,7 @@ func (r *faultRig) put(p string, b []byte) {
 // install puts a new build in the place of the programs of SE.
 func (r *faultRig) install() {
 	r.t.Helper()
-	for _, p := range []string{programs.GuardBeside(r.se), programs.HubBeside(r.se), r.se} {
+	for _, p := range []string{programs.HubBeside(r.se), r.se} {
 		b, err := os.ReadFile(p)
 		if err != nil {
 			r.t.Fatal(err)
@@ -379,10 +379,9 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
-	// The guard and its door run in a program of their own: they check each call all the same.
-	if got := r.hook(); got != "deny" {
-		t.Errorf("a call while the other parts are down got %q; want the guard's answer", got)
-	}
+	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
+	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
+	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
 }
 
 // The parts of the module host answer again after its process ended.

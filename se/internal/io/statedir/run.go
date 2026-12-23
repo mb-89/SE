@@ -1,9 +1,7 @@
 package statedir
 
 import (
-	"os"
 	"path/filepath"
-	"runtime"
 
 	sio "se/internal/io"
 )
@@ -28,9 +26,4 @@ func Run(env map[string]string, goos string, cache func() (string, error), temp 
 		return filepath.Join(d, "se", "run")
 	}
 	return filepath.Join(temp, "se", "run")
-}
-
-// OfHub gives the hub's runtime folder on this machine for the environment env.
-func OfHub(env map[string]string) string {
-	return Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }

@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/module/kept"
 	"se/internal/testkit/real"
 )
 
@@ -115,18 +114,18 @@ func TestRealOpensOfTheProject(t *testing.T) {
 // does not wait for it.
 func TestRealGuardDoesNotWaitForTheKeptMemory(t *testing.T) {
 	r := newFaultRig(t)
-	file := ""
+	kept := ""
 	r.until("SE keeps what it read", 30*time.Second, func() bool {
 		_ = filepath.WalkDir(filepath.Dir(r.proj), func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.Name() == "guard-"+kept.File {
-				file = p
+			if err == nil && d.Name() == memoryFile {
+				kept = p
 			}
 			return nil
 		})
-		return file != ""
+		return kept != ""
 	})
 	real.StopHub(r.pid())
-	real.Hold(t, file)
+	real.Hold(t, kept)
 	r.run("next")
 	for range 3 {
 		if got := r.hook(); got != "deny" {

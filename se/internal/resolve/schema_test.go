@@ -22,7 +22,7 @@ func TestSchemaDefaultAndValues(t *testing.T) {
 		{`[...string] | *[]`, []any{}, []any{"a"}, []any{1}},
 	}
 	for _, c := range cases {
-		s, err := CompileSchema(c.schema)
+		s, err := NewCompiler().Compile(c.schema)
 		if err != nil {
 			t.Errorf("%s: %v", c.schema, err)
 			continue
@@ -43,39 +43,39 @@ func same(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) }
 
 // A wrong value names what the schema allows, as the template check does.
 func TestSchemaAllowed(t *testing.T) {
-	s, err := CompileSchema(`int & >=1 & <=120 | *5`)
+	s, err := NewCompiler().Compile(`int & >=1 & <=120 | *5`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Allowed(); got != "1 to 120" {
 		t.Errorf("Allowed %q; want %q", got, "1 to 120")
 	}
-	e, _ := CompileSchema(`"off" | "on" | *"off"`)
+	e, _ := NewCompiler().Compile(`"off" | "on" | *"off"`)
 	if got := e.Allowed(); got != "one of off, on" {
 		t.Errorf("Allowed %q; want %q", got, "one of off, on")
 	}
-	b, _ := CompileSchema(`bool | *true`)
+	b, _ := NewCompiler().Compile(`bool | *true`)
 	if got := b.Allowed(); got != "true or false" {
 		t.Errorf("Allowed %q; want %q", got, "true or false")
 	}
-	w, _ := CompileSchema(`int | *3`)
+	w, _ := NewCompiler().Compile(`int | *3`)
 	if got := w.Allowed(); got != "a whole number" {
 		t.Errorf("Allowed %q; want %q", got, "a whole number")
 	}
 }
 
 func TestSchemaWithoutDefaultRefused(t *testing.T) {
-	_, err := CompileSchema(`int & >=1`)
+	_, err := NewCompiler().Compile(`int & >=1`)
 	if err == nil || !strings.Contains(err.Error(), "default") {
 		t.Errorf("a schema with no * default: %v; want a refusal that names the default", err)
 	}
-	if _, err := CompileSchema(`"a" | "b"`); err == nil {
+	if _, err := NewCompiler().Compile(`"a" | "b"`); err == nil {
 		t.Errorf("a disjunction with no * default is taken")
 	}
 }
 
 func TestSchemaThatDoesNotCompile(t *testing.T) {
-	_, err := CompileSchema(`int & >= | *5`)
+	_, err := NewCompiler().Compile(`int & >= | *5`)
 	if err == nil {
 		t.Fatal("a broken schema is taken")
 	}
@@ -85,7 +85,7 @@ func TestSchemaThatDoesNotCompile(t *testing.T) {
 }
 
 func TestSchemaAllowedKeepsChoicesOutsideTheRange(t *testing.T) {
-	s, err := CompileSchema(`"auto" | int & >=1 & <=8 | *"auto"`)
+	s, err := NewCompiler().Compile(`"auto" | int & >=1 & <=8 | *"auto"`)
 	if err != nil {
 		t.Fatal(err)
 	}

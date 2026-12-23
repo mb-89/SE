@@ -10,11 +10,9 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"se/internal/hub"
-	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -54,10 +52,10 @@ func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
 	runs := p.stamp()                                                                                       // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the program of the guard serves it
-		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.GuardName }}, handle)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
+		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
-	osdoor.Real{}.Forget(again.WhyEnv) // told once: no child of this daemon tells it again
+	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
 	for _, k := range slices.Concat(vcs.Bound(), hub.ClientEnv(), []string{hub.LeftEnv}) {
 		osdoor.Real{}.Forget(k)
@@ -80,14 +78,12 @@ func Serve(p Program) int {
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	table := resolve.BuiltinTable()
-	doors.ModuleHost = append([]string{start, HostCommand}, table.Parts...)
-	exe, args := programs.GuardOf(start, HostCommand)
-	doors.Guard = slices.Concat([]string{exe}, args, table.Guards)
+	doors.ModuleHost, doors.Apart = append([]string{start, HostCommand}, table.Parts...), table.Apart
 	err := hub.Serve(p.Dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(osdoor.Real{}.Environ())
 		if errors.Is(err, hub.ErrStuck) {
-			next, _ = again.Env(next, err.Error(), clock.Real{}.Now())
+			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
 		socket := door.Take()
@@ -138,20 +134,20 @@ const HostCommand = "modules"
 
 // stamp gives the stamp of the build that this program runs. Its own file can be a newer one from the first moment on.
 func (p Program) stamp() string {
-	own, guard := programs.Process{}.Stamp(), programs.StampOf(programs.GuardBeside(p.SE))
+	own := programs.Process{}.Stamp()
 	if p.Hub == "" {
-		return build(own, programs.StampOf(programs.HubBeside(p.SE)), guard)
+		return build(own, programs.StampOf(programs.HubBeside(p.SE)))
 	}
-	return build(programs.StampOf(p.SE), own, guard)
+	return build(programs.StampOf(p.SE), own)
 }
 
-// build gives the stamp of a build whose se has the stamp se, and the programs beside it have others; "" for one that is not there.
-// "": se is gone.
-func build(se string, others ...string) string {
-	if se == "" {
-		return ""
+// build gives the stamp of a build whose se and se-hub have these stamps; core is "" where there is no se-hub. "": se is
+// gone.
+func build(se, core string) string {
+	if se == "" || core == "" {
+		return se
 	}
-	return strings.TrimSpace(se + " " + strings.Join(slices.DeleteFunc(others, func(s string) bool { return s == "" }), " "))
+	return se + " " + core
 }
 
 // nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.
@@ -165,6 +161,20 @@ func (n *nextHub) Spawn() error {
 	err := n.start()
 	n.started = err == nil
 	return err
+}
+
+// Revive gives what starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
+// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
+//
+// door is the socket of the local door in this program: the new hub gets it, so the calls that come meanwhile wait there.
+func Revive(se string, door *localdoor.Socket) func(stand []byte) {
+	return func(stand []byte) {
+		if env, ok := hub.AgainEnv(osdoor.Real{}.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
+			exe, args := programs.HubOf(se)
+			_ = programs.Process{}.Successor(exe, args, env, stand, door.File, nil)
+		}
+	}
 }
 
 // hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept
@@ -182,16 +192,14 @@ func hubStore(env map[string]string) string {
 }
 
 // doorsOf are the real doors of the hub (DEC-U63) for the program se. The hub follows the files that it runs from (HUB1.10):
-// se, and se-hub and se-guard beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
+// se, and se-hub beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
 // would show no change.
 func doorsOf(se string, env map[string]string) hub.Doors {
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
-		Program: func() string {
-			return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se)), programs.StampOf(programs.GuardBeside(se)))
-		},
-		Gone: func() bool { return files.Gone(se) }}
+		Program: func() string { return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se))) },
+		Gone:    func() bool { return files.Gone(se) }}
 }
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, the installed modules that the project

@@ -10,6 +10,14 @@ package msg
 	}
 }
 
+#values: "findings/*": {
+	examples: "the Go tool is missing": {
+		member: "findings/se"
+		outside: go: installed: false
+		then: [string]: {rule: "chk-037", severity: "warning"}
+	}
+}
+
 #values: "trace/current": {
 	actions:   ["open the trace"]
 	examples: "F12 has 2 suspects": {
@@ -36,7 +44,6 @@ package msg
 		when: [{name: "release/start", ask: {args: {}, actor: "person", proof: "typed command"}}]
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
 		]
 		then: values: fails: [_, ...]
 	}
@@ -62,13 +69,6 @@ package msg
 	}
 }
 
-#requests: "checks/call": {
-	examples: "an edit by hand of a file that is no document": {
-		ask: {args: document: "docs/plan.md", actor: "agent"}
-		answer: fields: patched: false
-	}
-}
-
 #requests: "release/start": {
 	commands: ["release"]
 	examples: "/se:release": {
@@ -76,7 +76,6 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		writes: "release/status": values: fails: [_, ...]
@@ -86,7 +85,6 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "ok", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
 		writes: "release/status": values: {phase: "waiting for the person", fails: []}
@@ -96,7 +94,6 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/se-0.4.0-clean.yaml"}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "ok", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
 		writes: "release/status": values: phase: "waiting for the person"

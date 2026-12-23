@@ -1,9 +1,0 @@
-# SE.Enumeration (F32.d): four or more items joined in one sentence belong in a list or a table.
-extends: existence
-message: "Put these items in a list or a table: '%s' joins four or more."
-level: warning
-nonword: true
-scope: sentence
-raw:
-  - '(?:[\w''’-]+ ){0,2}[\w''’-]+, (?:[\w''’-]+ ){0,2}[\w''’-]+, (?:[\w''’-]+ ){0,2}[\w''’-]+'
-  - '(?:,? (?:[\w''’-]+ ){0,2}[\w''’-]+)*,? (?:and|or) (?:[\w''’-]+ ){0,2}[\w''’-]+'

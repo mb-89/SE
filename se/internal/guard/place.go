@@ -52,6 +52,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if rd.Commits && at.Adds != nil {
 		out = append(out, at.Adds(rd)...)
 	}
+	if rd.Commits && at.Home != nil {
+		if cause, remedy := at.Home(rd); cause != "" {
+			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
+		}
+	}
 	for _, t := range rd.Targets { // a document that goes, or gets another name, keeps its data
 		if p, in := rel(t); in && !a.Words && !slices.Contains(rd.Gone, t) && at.document("", p) {
 			out = append(out, patched(p, p))

@@ -793,15 +793,6 @@ package msg
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
-#requests: "checks/call": {
-	asks:     "request"
-	answers:  "item"
-	does:     "tells the guard what the checks know of a tool call that it judges. commit: what the commit that takes adds and updates may not take, as entries with their rule. document: whether se doc patch can change the data of that file, of the project at top when it names one. match: why the test command goes by hand here. words: the line of se test that does the same in the folder. flow: whether se-flow manages the project"
-	each:     true
-	assume: args: close({commit: true, adds: [...string], updates: [...string]} | {document: #Text, top?: #Text} | {match: #Text} | {words: [#Text, ...string], folder: string} | {flow: true})
-	guarantee: #Item & {fields: {entries?: [...{rule: #Text, cause: #Text, remedy: string}], patched?: bool, why?: string, line?: string, flow?: bool}}
-}
-
 #requests: "release/start": {
 	asks:     "request"
 	answers:  "answer"
@@ -999,7 +990,7 @@ package msg
 	answers: "item"
 	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
-	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes" | "behind", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -1064,14 +1055,6 @@ package msg
 	does:      "keeps, returns, deletes and lists private notes in the store of the hub on this machine, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
 	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
-}
-
-#requests: "programs/run": {
-	asks:    "request"
-	answers: "answer"
-	does:    "runs an outside program that no other I/O module owns (go, vale, jj) and returns its output"
-	assume: args: close({program: "go" | "vale" | "jj", args: [...string]})
-	guarantee: #Answer
 }
 
 // ---------------------------------------------------------------------------------------------------------------

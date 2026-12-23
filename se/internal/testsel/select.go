@@ -1,14 +1,10 @@
 package testsel
 
 import (
-	"errors"
 	"fmt"
 	"path"
 	"slices"
 	"strings"
-
-	sio "se/internal/io"
-	"se/internal/msg"
 )
 
 // Ask is what the caller asks for (CK3.1 S9): every test (All), or the named ones. A name is a test id
@@ -100,12 +96,6 @@ func Choose(ask Ask, known []string, touched func(id string) bool, filter func(i
 	return c
 }
 
-// SelectAsk is Select for the tests of the ask, then the tool's filter. But for a named test, a test that passed
-// before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8).
-func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, ask, base, changed, nil, tree, nil, extra{})
-}
-
 // leftLines gives one line per reason with the count of the tests it left out: "2 not run: not touched by the
 // change".
 func leftLines(left map[string]string) []string {
@@ -122,43 +112,4 @@ func leftLines(left map[string]string) []string {
 		}
 	}
 	return out
-}
-
-// ViaHub gives the programs door with Run and Sealed sent as programs/run on the port (CK3.1 S2); the other
-// methods stay the door's. programs/run carries no stdin, no exit code and no sealing: the answer's text is the
-// output, the exit is 0, and a sealed run is a plain run (findings for PR1).
-func ViaHub(door sio.Programs, port sio.HubPort) sio.Programs { return hubPrograms{door, port} }
-
-// runName is the request of the Programs element (programs.Name; package programs imports testsel in its tests).
-const runName = "programs/run"
-
-type hubPrograms struct {
-	sio.Programs
-	port sio.HubPort
-}
-
-func (h hubPrograms) Run(name string, args []string, stdin string) (sio.Result, error) {
-	if stdin != "" {
-		return sio.Result{}, errors.New("programs/run carries no input for " + name)
-	}
-	list := make([]any, len(args))
-	for i, a := range args {
-		list[i] = a
-	}
-	ms, err := h.port.Call(runName, &msg.Request{Kind: runName, Actor: "agent",
-		Args: map[string]any{"program": name, "args": list}})
-	if err != nil {
-		return sio.Result{}, err
-	}
-	var out strings.Builder
-	for _, m := range ms {
-		if a, ok := m.(*msg.Answer); ok {
-			out.WriteString(a.Text)
-		}
-	}
-	return sio.Result{Stdout: out.String()}, nil
-}
-
-func (h hubPrograms) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	return h.Run(name, args, stdin)
 }

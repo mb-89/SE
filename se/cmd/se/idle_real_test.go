@@ -10,7 +10,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
-	"se/internal/io/statedir"
 	"se/internal/testkit/real"
 )
 
@@ -47,7 +46,7 @@ func TestRealTheIdleHubIsQuiet(t *testing.T) {
 				t.Fatalf("no hub stands: %v", err)
 			}
 			if x.other {
-				otherBuild(t, m, statedir.Workspace(d.proj))
+				otherBuild(t, m, hub.Workspace(d.proj))
 			}
 			var took time.Duration
 			for range idleSoon {

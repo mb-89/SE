@@ -41,7 +41,7 @@ const (
 )
 
 // backlogged is the state of an item that a person took out of the work.
-const backlogged = vc.Backlogged
+const backlogged = "backlogged"
 
 const (
 	// IDText is the form of the ID of a requirement.

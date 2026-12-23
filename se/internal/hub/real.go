@@ -55,8 +55,8 @@ type Doors struct {
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
-	// Guard is the same for the program of the guard and its door. The hub starts it again at once, however often it ends.
-	Guard []string
+	// Apart are the parts that the module host does not run: the same program starts once more for each (module.yaml apart).
+	Apart []resolve.Apart
 	// Modules are the installed modules beside SE's own: each runs as a program of its own (MOD1.15). When one comes, goes
 	// or is replaced, the hub hands over to a new one, as after an install of SE. nil: none.
 	Modules *Modules
