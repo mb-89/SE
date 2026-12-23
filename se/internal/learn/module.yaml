@@ -18,7 +18,7 @@ commands:
         required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
-    help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     places:
       shell: writes the report and prints its bottom line and its place
       session: runs the retro and gives the link to the report

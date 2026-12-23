@@ -6,7 +6,7 @@ element: benchmark
 help:
   - topic: benchmark
     kind: term
-    text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
+    text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run. So a release of SE can be compared with the one before.
 
 # The errors of the module (ER1.0): each ID starts with a word of the module.
 errors:
