@@ -237,3 +237,6 @@ func incomplete(err error) bool {
 	m := err.Error()
 	return strings.Contains(m, "required field missing") || strings.Contains(m, "incomplete")
 }
+
+// Schema gives the content definition of the template, for the pages that draw it as a form (PG2.2).
+func (t *Template) Schema() cue.Value { return t.schema }

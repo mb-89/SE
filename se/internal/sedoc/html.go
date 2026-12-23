@@ -274,3 +274,13 @@ func Pull(page []byte) (Doc, error) {
 	}
 	return Doc{Template: meta["se-template"], ID: meta["se-id"], State: meta["se-state"], Instance: inst}, nil
 }
+
+// Meta gives the head entry name of a page, such as se-home, or "".
+func Meta(page []byte, name string) string {
+	for _, x := range metaTag.FindAllSubmatch(page, -1) {
+		if string(x[1]) == name {
+			return html.UnescapeString(string(x[2]))
+		}
+	}
+	return ""
+}

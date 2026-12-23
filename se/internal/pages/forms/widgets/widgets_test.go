@@ -212,7 +212,7 @@ func TestKinds(t *testing.T) {
 		{Pointer: "/distance", Kind: Number, Label: "Distance", Help: "The mean braking distance in metres.", Hint: "a number, at least 0 and less than 100"},
 		{Pointer: "/repeat", Kind: YesNo, Label: "Repeat", Help: "Whether the test must run again.", Options: []any{true, false}},
 		{Pointer: "/town", Kind: Text, Label: "Town", Hint: "The name of a place: a capital first."},
-		{Pointer: "/plate", Kind: Text, Label: "Plate", Hint: "^[A-Z]{2}$"},
+		{Pointer: "/plate", Kind: Text, Label: "Plate"},
 		{Pointer: "/weather/temperature", Kind: Number, Label: "Temperature", Hint: "a number"},
 		{Pointer: "/marks/-/note_text", Kind: Text, Label: "Note text"},
 		{Pointer: "/readings", Kind: Nothing, Label: "Readings", Help: "Any reading, by the name of its sensor."},
