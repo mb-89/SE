@@ -22,6 +22,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 | You or your agent push straight to the default branch with git | Refuses while an error or a critical finding is open, and says how many are open. The agent pushes only through SE's push tool |
 | Read what SE says | Speaks simple technical English, gets to the point, and gives it a structure. When it needs you, it says so and names the one thing |
 | Your agent's tokens run out for the day | Its commands still work from the command line: you go on by hand, and SE still checks the work |
+| Work on the first chapters with SE | Does one step at a time with you: asks, proposes, shows, and writes down what you decide. At the end of the chapter you bless once |
 
 ## Usage
 
@@ -127,3 +128,13 @@ se status
 git push
 # expect: the same results as through the agent
 ```
+
+### Work on the first chapters with SE
+```session
+let's write the vision
+# expect: asks what it lacks and shows the text; step 1.1 waits for your yes, and nothing is committed
+good, take it
+# expect: ends step 1.1, and keeps your words with the time and the session
+```
+You press nothing: your words end the step. The setting `process.with-person` names the last chapter that is done so,
+4 by default.

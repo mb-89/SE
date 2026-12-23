@@ -32,7 +32,7 @@ commands:
   - name: form
     purpose: take the answers of a form that came back
     replaces: ["copy the answers of a form into the document"]
-    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, nothing is written. The same form can come back with its answers corrected.
     places:
       shell: saves the good answers and prints a line for each bad one
       tool: saves the good answers and names each bad one
@@ -41,11 +41,13 @@ commands:
       - name: file
         type: text
         help: the form page that came back
+        path: true
         positional: true
         required: true
       - name: to
         type: text
         help: the Markdown file of a new document or item, for example docs/store.md
+        path: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -99,14 +101,14 @@ errors:
     fixed: what the command needs is not there
   - id: pag-009
     name: pages.form.changed
-    description: The document or item changed since the form went out, so SE wrote none of the answers.
+    description: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
     remedy: make a new form of it, and copy the answers over
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: pag-010
     name: pages.form.file
-    description: The form is for something new, and nobody named the file that it goes into.
-    remedy: name the file with --to, for example --to docs/store.md
+    description: SE does not know the file for the answers. Nobody named one for something new, or the named one holds something else.
+    remedy: name a new file with --to, for example --to docs/store.md; for something that is there already, leave --to out
     level: error
     fixed: what the command needs is not there
   - id: pag-011
@@ -117,10 +119,10 @@ errors:
     fixed: what the command needs is not there
   - id: pag-012
     name: pages.form.answer
-    description: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
-    remedy: read what the line allows, correct the answer in the form, and give the form back
+    description: An answer of a returned form is missing, or the template does not allow it. SE left it out, and the value from before stays.
+    remedy: read what the line allows, correct the answer in the form, and give the same form back
     level: error
-    fixed: SE took every other answer, and this one stays as it was
+    fixed: the value from before stays, and the first line says how many answers SE took
   - id: pag-013
     name: pages.form.other
     description: The document or item has another template than the form that you asked for.
