@@ -477,7 +477,13 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Settings"
-io: ["se-yaml"]
+io: # each outside thing that the module reads or changes, and what for
+  se-yaml: the settings of the project; it writes what the person sets
+  project-files: what the steps own and what is written there, to say where the work stands
+  vcs: the branch and what changed, to say where the work stands; it commits a step that is done
+  history read-only: which steps a commit records
+  installation read-only: which SE is installed, for the answer of se status
+  programs: the tests that a step names
 outside:
   se-yaml: {what: "se.yaml at the top of the project (DEC-U13)"}
 ports:

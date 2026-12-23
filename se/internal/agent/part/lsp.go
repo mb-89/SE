@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"time"
 
+	"se/internal/agent"
+	"se/internal/gate"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -45,7 +47,7 @@ func languageServer(h module.Host) *lsp.Server {
 			if at.Dir == "" {
 				return lsp.Place{}, false, false
 			}
-			fs := world.Disk(h.Memory, h.Env, at.Dir)
+			fs := gate.Files(agent.ModuleName, world.Disk(h.Memory, h.Env, at.Dir))
 			if !sio.IsProject(fs) { // SE keeps no findings there (C13)
 				return lsp.Place{}, false, false
 			}

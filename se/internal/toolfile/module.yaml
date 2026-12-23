@@ -101,7 +101,10 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Tool files"
-io: ["project-files read-only", "installation read-only"]
+io: # each outside thing that the module reads or changes, and what for
+  project-files read-only: the tool files that se.yaml names
+  se-yaml read-only: which tool files the project names
+  installation read-only: the program that runs a tool file
 ports:
   manifests: {port: out item, name: registry/manifests}
   findings: {port: out finding, name: findings/toolfile}

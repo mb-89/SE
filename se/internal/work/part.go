@@ -3,6 +3,7 @@ package work
 import (
 	"path/filepath"
 
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -16,9 +17,9 @@ import (
 // queue that se-flow saved on this machine.
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		fs, git := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, &vcs.Real{Dir: top, Memory: h.Memory}
-		return start(&Module{Files: fs, Queue: SavedQueue(h.Memory, h.Env, top),
-			Merges: &pstate.Merges{Files: fs, Git: git}}, top, hb)
+		x := gate.For(ModuleName, sio.IO{Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
+		return start(&Module{Files: x.Files, Queue: SavedQueue(h.Memory, h.Env, top),
+			Merges: &pstate.Merges{Files: x.Files, Git: x.VCS}}, top, hb)
 	})
 	return func() {}, nil
 }

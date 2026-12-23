@@ -3,12 +3,14 @@
 package part
 
 import (
+	"se/internal/agent"
 	"se/internal/agent/doors"
 	"se/internal/agent/statusbar"
+	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -44,7 +46,7 @@ type Desk interface {
 // hook asks the sentinel, and closes first.
 func Run(c Commands, socket *localdoor.Socket) module.Part {
 	return func(h module.Host) (func(), error) {
-		x := world.Installation(h.Env)
+		x := gate.For(agent.ModuleName, world.Installation(h.Env))
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}

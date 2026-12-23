@@ -60,7 +60,7 @@ type Manifest struct {
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
 	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
 	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
-	IO      []string           `yaml:"io,omitempty" json:"io,omitempty"`
+	IO      map[string]string  `yaml:"io,omitempty" json:"io,omitempty"` // each outside thing that it touches, and what for (gate)
 	Proof   []string           `yaml:"proof,omitempty" json:"proof,omitempty"`
 	Outside map[string]Outside `yaml:"outside,omitempty" json:"outside,omitempty"`
 	Ports   map[string]Port    `yaml:"ports,omitempty" json:"ports,omitempty"`
@@ -83,12 +83,11 @@ type Manifest struct {
 	hash string // the first 12 hex digits of the SHA-256 of the file
 }
 
-// Outside is an outside thing the module touches (AT1.5): what it is, the other modules that only read it, and the
+// Outside is an outside thing the module touches (AT1.5): what it is, and the
 // reason it has no door, where it has none (B5).
 type Outside struct {
-	What    string   `yaml:"what" json:"what"`
-	Readers []string `yaml:"readers,omitempty" json:"readers,omitempty"`
-	NoDoor  string   `yaml:"nodoor,omitempty" json:"nodoor,omitempty"`
+	What   string `yaml:"what" json:"what"`
+	NoDoor string `yaml:"nodoor,omitempty" json:"nodoor,omitempty"`
 }
 
 // Own is a path the module owns (MOD1.5): a folder ends in /. Format is the format its files name (C41); Local

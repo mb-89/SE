@@ -1,11 +1,12 @@
 internal/agent 7
 internal/agent/notes 24
+internal/gate 1
 internal/help 1
 internal/hub 12
 internal/io/forge 31
 internal/io/harness 1
 internal/io/statedir 1
-internal/io/vcs 1
+internal/io/vcs 2
 internal/items 14
 internal/items/filter 9
 internal/items/values 1

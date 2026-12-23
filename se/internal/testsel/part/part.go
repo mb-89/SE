@@ -4,6 +4,7 @@ package part
 
 import (
 	"se/internal/checks"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/programs"
@@ -50,6 +51,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 		return func() {}
 	}
 	x.Files = files.Patient(x.Files) // it reads the whole project, in the background
+	x = gate.For(checks.ModuleName, x)
 	b := testsel.NewBackground(x)
 	var stopOwner func()
 	b.Checks = func(on bool) {

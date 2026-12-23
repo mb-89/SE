@@ -1,6 +1,7 @@
 package main
 
 import (
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -39,12 +40,13 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		_ = g.Close()
 		return func() {}
 	}
+	x := gate.For(vc.ModuleName, sio.IO{Files: world.Disk(mem, env, top), VCS: g})
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {
 			return nil, err
 		}
-		m, err := vc.Serve(g, data)
+		m, err := vc.Serve(x.VCS, data)
 		if err != nil {
 			return nil, err
 		}
@@ -54,8 +56,7 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		_ = g.Close()
 		return func() {}
 	}
-	fs := disk(mem, env, top)
-	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
 			return items.AskUsed(h, vc.ModuleName, prefix, ids)

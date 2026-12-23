@@ -98,7 +98,15 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Work queue"
-io: [] # the forge is the version control module's: Work writes issues through host/issues (MSG1.9); se-flow reads the cards
+io: # each outside thing that the module reads or changes, and what for
+  project-files: what the steps own, and the logs that a push brings; it keeps what a push has put aside
+  se-yaml read-only: whether this is a project of SE, and its settings
+  vcs: what a push brings; it merges, commits and pushes
+  history read-only: the commits that a push brings, and what a join may have lost
+  installation read-only: whether the installed SE is whole, before a push
+  state-folder read-only: the words of the person that must not leave the machine, the port of the local door, and the queue that se-flow saved
+  go: the tests that a push needs
+  programs: the tests that a push needs and that are no Go tests
 ports:
   packages: {port: out package, name: work/packages}
   plan: {port: out package, name: plan/schedule}

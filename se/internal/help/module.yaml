@@ -33,7 +33,9 @@ errors:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Help"
-io: []
+io: # each outside thing that the module reads or changes, and what for
+  project-files read-only: the templates of the project, to explain their fields
+  se-yaml read-only: whether this is a project of SE
 ports:
   manifests: {port: in item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}

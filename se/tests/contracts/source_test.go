@@ -102,8 +102,8 @@ open: []
 element: items
 short: itm
 title: Items
-io: [project-files]
-outside: {project-files: {readers: []}}
+io: {project-files: the texts}
+outside: {project-files: {}}
 ports:
   out: {port: out finding, name: item/changed}
   bless: {port: "answer action verdict", name: work/bless}
@@ -176,12 +176,12 @@ func TestCheckFindsEachFault(t *testing.T) {
 		"an example from a line that is not there": {cue: swap(`line: "se bless"`, `line: "se bles"`), want: []string{`work/bless example "a bless": from "se bles" (story-01) is no story line that reaches work/bless`, `work/bless: the story line "se bless" (story-01) has no example or error case`}},
 		"an error case with the inputs of an example": {cue: swap(`errors: "no proof": {refuses: true, ask: {proof: "none"}}`, `errors: "no proof": {refuses: true, outside: {"project-files": {}}, ask: {proof: "click"}}`),
 			want: []string{`work/bless error case "no proof": its ask meets assume, and its inputs equal an example`}},
-		"an outside thing with no owner":      {yaml: swap("outside: {project-files: {readers: []}}", "outside: {project-files: {readers: []}, clock: {readers: []}}"), want: []string{`the outside thing "clock" has 0 owning modules: `}},
-		"a type that is not defined":          {cue: swap("verdict: {}}", "}"), want: []string{"the type verdict is not defined"}},
-		"a type that no name carries":         {cue: swap("verdict: {}}", "verdict: {}, extra: {}}"), want: []string{"the type extra is defined, and no name carries it"}},
-		"a value with no default":             {cue: swap("default: {}, ", ""), want: []string{"the value item/changed has no built-in value (default)"}},
-		"a name with no example":              {cue: swap(`errors: "no proof": {refuses: true, ask: {proof: "none"}}}`, "}\nvalues: \"item/new\": {type: \"finding\", default: {}, commands: [], actions: []}"), yaml: swap("  bless:", "  new: {port: out finding, name: item/new}\n  bless:"), want: []string{"item/new: no reader or caller", "item/new: no example"}},
-		"a reader relies on what no one says": {yaml: swap("name: item/changed}\n  ask", "name: item/changed, relies: [cause]}\n  ask"), want: []string{"unmet: pages.in relies on cause of item/changed, which no example carries"}},
+		"an outside thing that no module touches": {yaml: swap("outside: {project-files: {}}", "outside: {project-files: {}, clock: {}}"), want: []string{`the outside thing "clock" is touched by no module`}},
+		"a type that is not defined":              {cue: swap("verdict: {}}", "}"), want: []string{"the type verdict is not defined"}},
+		"a type that no name carries":             {cue: swap("verdict: {}}", "verdict: {}, extra: {}}"), want: []string{"the type extra is defined, and no name carries it"}},
+		"a value with no default":                 {cue: swap("default: {}, ", ""), want: []string{"the value item/changed has no built-in value (default)"}},
+		"a name with no example":                  {cue: swap(`errors: "no proof": {refuses: true, ask: {proof: "none"}}}`, "}\nvalues: \"item/new\": {type: \"finding\", default: {}, commands: [], actions: []}"), yaml: swap("  bless:", "  new: {port: out finding, name: item/new}\n  bless:"), want: []string{"item/new: no reader or caller", "item/new: no example"}},
+		"a reader relies on what no one says":     {yaml: swap("name: item/changed}\n  ask", "name: item/changed, relies: [cause]}\n  ask"), want: []string{"unmet: pages.in relies on cause of item/changed, which no example carries"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.cue == nil {

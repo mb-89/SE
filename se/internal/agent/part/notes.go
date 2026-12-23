@@ -4,7 +4,9 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/agent/statusbar"
+	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -63,7 +65,7 @@ func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool
 	x, ok := world.IO(mem, env, top)
 	home := sio.Home(env)
 	x.Home, x.Install = home, home+"/.se"
-	return x, ok
+	return gate.For(agent.ModuleName, x), ok
 }
 
 // keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.

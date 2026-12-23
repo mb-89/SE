@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"se/internal/gate"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -60,7 +61,7 @@ func remembers(mem *files.Memory) func(module.Part) module.Part {
 						stops[top] = mem.Keep(folder, memoryFile, top, resolve.BuiltinTable().Local, clock.Real{})
 					}
 				}
-				if stop := stops[top]; stop != nil && !sio.IsProject(disk(mem, h.Env, top)) { // the se.yaml of another tool
+				if stop := stops[top]; stop != nil && !sio.IsProject(disk(items.ModuleName, mem, h.Env, top)) { // the se.yaml of another tool
 					stop()
 					delete(stops, top)
 				}
@@ -94,14 +95,14 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
-	fs, local := files.Patient(tree), table.Local
+	fs, local := gate.For(items.ModuleName, sio.IO{Files: files.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
 	if watches {
-		o.Now = sio.IsProject(disk(mem, env, top)) // the start of the workspace waits for this one
+		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top)) // the start of the workspace waits for this one
 		o.Source = func() (sio.Watcher, error) { return watch.Open(top) }
 	}
 	stop, err := items.Keep(o)

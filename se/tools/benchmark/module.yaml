@@ -70,7 +70,7 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Benchmark"
 note: "a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository"
-io: []
+io: {}
 ports:
   advice: {port: out answer, name: benchmark/advice}
   release: {port: in state, name: release/status}

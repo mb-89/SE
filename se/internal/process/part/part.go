@@ -5,6 +5,7 @@ package part
 import (
 	"slices"
 
+	"se/internal/gate"
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -14,6 +15,7 @@ import (
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/testsel"
@@ -23,8 +25,9 @@ import (
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
-		steps := Steps(world.Disk(h.Memory, h.Env, top), g, hb)
-		project, _ := world.Disk(h.Memory, h.Env, top).Read(sio.ProjectFile) // none: SE's own
+		x := gate.For(process.ModuleName, sio.IO{Files: world.Disk(h.Memory, h.Env, top), VCS: g})
+		steps := Steps(x.Files, x.VCS, hb)
+		project, _ := x.Files.Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
 		sentinel := Guard(h.Memory, h.Env, top, hb, ms)
 		return func() { sentinel(); steps(); _ = g.Close() }
@@ -43,6 +46,7 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
+	x = gate.For(process.ModuleName, x)
 	e, err := Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
@@ -53,6 +57,7 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	}
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
+	tests = gate.For(process.ModuleName, tests)
 	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
 		Unless(func(s guard.Step, at guard.Place) string {
 			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })

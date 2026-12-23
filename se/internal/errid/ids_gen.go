@@ -449,6 +449,8 @@ const (
 	McpFailed known = "agt-014"
 	// ModuleBlock: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing.
 	ModuleBlock known = "chk-033"
+	// ModuleDoorUnnamed: A part of SE wanted to read or change something that its module file does not name, so SE stopped it.
+	ModuleDoorUnnamed known = "hub-083"
 	// MsgContractCompile: The descriptions of SE's messages, which are built into SE, do not load. This copy of SE is broken.
 	MsgContractCompile known = "hub-068"
 	// MsgContractFrame: A part of SE got something that is no message of SE.
@@ -1288,6 +1290,7 @@ func Errors() []Entry {
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ModuleDoorUnnamed, Name: "module.door.unnamed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

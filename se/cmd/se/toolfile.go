@@ -36,7 +36,7 @@ type toolDoor struct {
 	top string
 }
 
-func (d toolDoor) Files() sio.Files { return disk(d.mem, d.env, d.top) }
+func (d toolDoor) Files() sio.Files { return disk(toolfile.ModuleName, d.mem, d.env, d.top) }
 
 func (d toolDoor) Modules() fs.FS { return world.Modules(d.env) }
 

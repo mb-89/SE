@@ -20,7 +20,8 @@ func builtin(t *testing.T) []Entry {
 	if err != nil {
 		t.Fatalf("the built-in manifests: %v", err)
 	}
-	es, err := Entries(items)
+	ms, err := manifests(items)
+	es := entries(ms)
 	if err != nil {
 		t.Fatalf("Entries: %v", err)
 	}
@@ -77,7 +78,8 @@ func sample(t *testing.T) []Entry {
 	if err != nil {
 		t.Fatalf("the sample manifest: %v", err)
 	}
-	es, err := Entries(items)
+	ms, err := manifests(items)
+	es := entries(ms)
 	if err != nil || len(es) == 0 {
 		t.Fatalf("Entries of the sample: %d entries, %v", len(es), err)
 	}
@@ -242,5 +244,28 @@ func TestHelpOfAnOldID(t *testing.T) {
 		if a := Answer(builtin(t), old); !strings.HasPrefix(a.Text, "This is "+now.String()+" now. ") || a.Link != "se help "+now.String() {
 			t.Errorf("se help %s: %+v", old, a)
 		}
+	}
+}
+
+// se help <module> says from the manifest alone what the module collects, does and puts out, and who uses that. A search does not
+// find these entries.
+func TestAModuleTellsWhatItCollectsAndPutsOut(t *testing.T) {
+	ms := []resolve.Manifest{
+		{Element: "scale", IO: map[string]string{"project-files read-only": "the loads"}, Commands: []resolve.Command{{Name: "weigh", Purpose: "weigh a load"}},
+			Ports: map[string]resolve.Port{"loads": {Port: "in item", Name: []string{"loads/now"}}, "weights": {Port: "out state", Name: []string{"weights/now"}}, "alone": {Port: "answer request answer", Name: []string{"weigh/alone"}}}},
+		{Element: "bill", Ports: map[string]resolve.Port{"w": {Port: "in state", Name: []string{"weights/now"}}}},
+		{Element: "door"},
+	}
+	want := "The module scale of SE.\nIt collects:\n- project-files read-only: the loads\n- from the other modules: loads/now\nIt does:\n- se weigh: weigh a load\n" +
+		"It puts out:\n- weigh/alone: for no other module\n- weights/now: for bill"
+	es := modules(ms)
+	if len(es) != 2 {
+		t.Fatalf("%d entries, want one for each module that is no door", len(es))
+	}
+	if a := Answer(es, "scale"); a.Text != want {
+		t.Errorf("got\n%s\nwant\n%s", a.Text, want)
+	}
+	if a := Answer(es, "what does the scale do with loads"); strings.Contains(a.Text, "It collects") {
+		t.Errorf("a search gives the entry of a module: %s", a.Text)
 	}
 }

@@ -24,6 +24,7 @@
     ],
     "programs": [
       "go",
+      "programs",
       "obs",
       "terminal",
       "installation"
@@ -35,7 +36,8 @@
       "state-folder"
     ],
     "vcs": [
-      "vcs"
+      "vcs",
+      "history"
     ],
     "watch": [
       "project-files"
