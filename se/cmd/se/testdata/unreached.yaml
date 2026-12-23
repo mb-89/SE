@@ -45,14 +45,6 @@ waiting:
     parts:
       - internal/log.Log.AppendRaw
       - internal/sedoc.Template.Render
-  - card: "SET1.6 #2769"
-    parts:
-      - internal/templates.Cache.Load
-      - internal/templates.NewCache
-      - internal/templates.NewProcessReporter
-      - internal/templates.Outputs
-      - internal/templates.Set.Data
-      - internal/templates.Union.Writes
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"
@@ -72,7 +64,7 @@ waiting:
       - internal/items.Index.Search
       - internal/items.Index.generation
       - internal/items.Index.stale
-      - internal/items.Reporter.Templates
+      - internal/items.Reporter.CheckItems
       - internal/items.Reporter.checks
       - internal/items.Server.Raw
       - internal/items.Server.Report
@@ -179,7 +171,7 @@ names:
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
-  - {card: "PS5.3 #2517", names: [notes/collect, notes/list]}
+  - {card: "PS5.3 #2517", names: [notes/collect]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "MOD1 #2678", names: [install/record]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}

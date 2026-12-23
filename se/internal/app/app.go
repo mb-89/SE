@@ -45,7 +45,7 @@ func commands() map[string]command {
 		},
 		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Raid(x, args, foreign(x))
+			return learn.Raid(x, args, foreign(x), checks.RaidGate)
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
@@ -53,7 +53,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
@@ -310,7 +310,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
-		Theirs: func() bool { return state.Theirs(x) }}
+		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
 	}
@@ -343,6 +343,9 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if at < 0 { // letter case is a certain reading: it is reported, and the command goes on (C43 use 9, F33)
 		names := append(line.Names(), steps...)
 		fixed, ok := caseFix(args[0], names)
+		if !ok && slices.Contains([]string{"remove", "uninstall", "setup"}, strings.ToLower(args[0])) { // the start file does that
+			return cli.Refuse(errid.CliCommandUnknown, "se does not remove itself; what installed SE removes it", install.Removal(x)).Write(cmd, stdout, stderr)
+		}
 		if !ok {
 			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+
 				"; se -h lists the commands").Write(cmd, stdout, stderr)
@@ -399,6 +402,16 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
 	a.Logged = true
 	return a.Report(found...)
+}
+
+// Used writes into the op log that a command came in from source, which another part answers: its name alone, as its words may
+// be private. What every command left there tells the overhaul which one nobody uses (F22.g).
+func Used(x sio.IO, source, name string) {
+	if state.Mode(x) != "SE" {
+		return
+	}
+	found, _ := learn.Log(x, source, "se "+name, "asked")
+	report(x, cli.Answer{Findings: found})
 }
 
 // report keeps and closes the findings the command met (C05); a failure is a warning.

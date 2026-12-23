@@ -14,7 +14,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
-	"se/internal/resolve"
 	"se/internal/testkit/toolcall"
 )
 
@@ -22,10 +21,10 @@ import (
 // it an SE project. The person's private list has the term Jane Roe and calls git.example.org not public.
 func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
 	if mark {
-		_ = tree.Seed("se.yaml", []byte(level("process", "git.push-dev", "off")))
+		_ = tree.Seed("se.yaml", []byte(level("git.push-dev", "off")))
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -153,6 +152,9 @@ func TestCommentToPublicHostRefused(t *testing.T) {
 			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: name, Cwd: "/w/proj", Chat: "c1", Args: input})
 		}
 		refusedSend(t, "the comment tool", tool("mcp__github__add_issue_comment", `{"owner":"o","issue_number":7,"body":"ask Jane Roe"}`), "body column 5")
+		for _, server := range servers {
+			refusedSend(t, "the comment tool of "+server, tool("mcp__"+server+"__add_issue_comment", `{"owner":"o","issue_number":7,"body":"ask Jane Roe"}`), "body column 5")
+		}
 		refusedSend(t, "files of a push tool", tool("mcp__github__push_files", `{"files":[{"path":"a.md","content":"Jane Roe"}]}`), "files.0.content")
 	}
 }
@@ -198,7 +200,7 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 	refusedSend(t, "a variable", call(t, x, `git push "$REMOTE" work`), "with no variable")
 	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
 	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")
-	commit(t, tree, g, "big.md", strings.Repeat("a line of text\n", 80000), "big")
+	commit(t, tree, g, "big.md", strings.Repeat(strings.Repeat("a line of text ", 100)+"\n", 800), "big")
 	refusedSend(t, "a big push", call(t, x, "git push origin work"), "more than 1 MB", "se push")
 
 	x, _, _ = sending(t, "/w/far.git", false)

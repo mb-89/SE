@@ -1,0 +1,29 @@
+{
+  "id": "Q13",
+  "title": "Another harness without a change to the guidance",
+  "template": "se-std/item/requirement@1.0.0",
+  "status": "review",
+  "statement": "SE shall be able to support another harness without a change to its guidance",
+  "kind": "quality",
+  "qualities": [
+    "flexibility: adaptability"
+  ],
+  "phases": [
+    "6"
+  ],
+  "facets": [
+    {
+      "verification": {
+        "methods": [
+          "analysis"
+        ],
+        "pass": "Analysis"
+      }
+    }
+  ],
+  "why": "Harnesses come and go",
+  "traces": [
+    "DEP1"
+  ],
+  "adds": "Another harness without a change to the guidance"
+}

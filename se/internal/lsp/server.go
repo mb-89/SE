@@ -17,7 +17,6 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/std"
 )
 
@@ -34,7 +33,7 @@ const (
 type Place struct {
 	Top   string
 	Hub   sio.Hub
-	Files sio.Files // for the kept versions of the templates of the documents; nil: only those that SE brings
+	Files sio.Files // for the templates of the project and the kept versions; nil: only the templates that SE brings
 }
 
 // Options are what the server needs of its host.
@@ -42,8 +41,6 @@ type Options struct {
 	// At gives the workspace of a folder of the editor. ok is false when the folder is in none; again says that it may be in
 	// one at the next ask.
 	At func(dir string) (p Place, ok, again bool)
-	// Templates gives the template set of the workspace at top; nil, or a nil set: no template check of a text.
-	Templates func(top string) *templates.Set
 	// Catalog gives the standard names and the modules of SE, for the offers in se.yaml; nil: no offer.
 	Catalog func() (msg.Names, []*resolve.Manifest, error)
 	Version string
@@ -201,22 +198,6 @@ func (s *Server) show(ses *session, p Place) *space {
 		sp.start()
 	}
 	return sp
-}
-
-// set gives the template set of the workspace, nil for none.
-func (s *Server) set(sp *space) *templates.Set {
-	if s.o.Templates == nil {
-		return nil
-	}
-	return s.o.Templates(sp.place.Top)
-}
-
-// choices gives what completeField asks: the values that a template lists for a field, from the templates that check the
-// items of the workspace.
-func (s *Server) choices(sp *space) choices {
-	return func(template string, path []string) (templates.Choices, bool) {
-		return items.Choices(template, path, s.set(sp), sp.docs)
-	}
 }
 
 // space is one workspace that a session shows: the findings of the daemon by the path of their file. The sessions that show
@@ -514,7 +495,7 @@ func (c *session) request(m message) {
 		list := []item{}
 		if d := c.docs[p.Doc.URI]; err == nil && d != nil {
 			if d.space != nil && strings.HasSuffix(d.path, ".md") {
-				list = completeField(d.text, p.Position, c.s.choices(d.space))
+				list = completeField(d.text, p.Position, d.space.docs.Choices)
 			} else {
 				list, err = c.s.offers.complete(d.uri, d.text, p.Position)
 			}
@@ -654,8 +635,9 @@ func (c *session) publish(sp *space, p string) {
 	fs := sp.of(p)
 	d := c.docs[uri]
 	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
-		own := items.CheckText(p, []byte(d.text), c.s.set(sp), sp.docs)
-		// The set holds SE's own templates. An item can name one that nothing reads yet, and se check does not mark it: the
+		sp.docs.Own() // a changed template of the project counts from this text on
+		own := items.CheckText(p, []byte(d.text), sp.docs)
+		// An item can name one that nothing reads yet, and se check does not mark it: the
 		// daemon alone says that a template is unknown.
 		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
 		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })

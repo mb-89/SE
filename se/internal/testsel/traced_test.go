@@ -370,3 +370,32 @@ func TestAPassReadsTheCodeOnce(t *testing.T) {
 		t.Errorf("fee.py was read %d times; want 2 at most", n)
 	}
 }
+
+// The same with Go alone: a test whose files changed while it ran has no pass, neither for the code of now nor for that of before.
+// serves: F31.b
+func TestAnEditDuringAGoRunKeepsNoPass(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
+	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if args[0] == "list" {
+			return sio.Result{Stdout: goList}
+		}
+		_ = tree.Seed("a/a.go", []byte("package a\n\n// by the person\n"))
+		return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+{"Action":"pass","Package":"m/b"}
+`}
+	})
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 not run, R2 fine" {
+		t.Errorf("the code of now: %s", got)
+	}
+	_ = tree.Seed("a/a.go", []byte("package a\n"))
+	if got := reqStates(t, x); got != "R1 not run, R2 fine" {
+		t.Errorf("the code of before: %s", got)
+	}
+}

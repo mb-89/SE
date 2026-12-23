@@ -104,6 +104,7 @@ func TestAServedFileIsNoSecondTool(t *testing.T) {
 }
 
 // T3 (F66.d): a file with another hash is refused with both hashes, and the other tool stays.
+// serves: F66.d
 func TestAnotherHashIsRefused(t *testing.T) {
 	text := sample(t)
 	f := tree(t, map[string]string{"greeter": text, "other": text})
@@ -127,6 +128,7 @@ func TestTheBrokenRuleIsNamed(t *testing.T) {
 		{"the page ends the comment", page, page + "*/", "its page holds */"},
 		{"no script", "<!--*/", "<!--", "holds no script"},
 		{"the script ends the page", "'use strict';", "'use strict'; // -->", "its script holds -->"},
+		{"the other end of a comment", "'use strict';", "'use strict'; // --!>", "its script holds --!>"},
 		{"no last line", end, "", "its script holds -->"},
 		{"more after the last line", end, end + "\nx", "its script holds -->"},
 		{"no manifest", `id="flow-manifest"`, `id="other"`, "holds 0 manifests"},

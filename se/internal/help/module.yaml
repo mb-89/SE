@@ -7,6 +7,7 @@ commands:
     purpose: answer a question about SE from the help entries
     replaces: ["search the documentation"]
     help: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
+    by-hand: {free: "it only reads"}
     places:
       shell: searches the entries and prints the match or the list; starts no agent
       session: the agent shows the matching entry, or answers from the project and says that no entry exists
@@ -21,6 +22,7 @@ commands:
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [2]
 errors:
   - id: hlp-001
     name: help.question
@@ -28,12 +30,6 @@ errors:
     remedy: write it after the command, like se help <word>
     level: error
     fixed: the request lacks what SE needs to do it
-  - id: hlp-002
-    name: help.templates
-    description: SE cannot read the forms of its documents, so it cannot explain their fields.
-    remedy: correct the form that the line names; if you did not change one, run RUNME setup repair
-    level: error
-    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Help"

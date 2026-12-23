@@ -35,6 +35,7 @@ package msg
 }
 
 #requests: "notes/list": {
+	commands: ["note list"]
 	examples: "a click on N": {
 		calls:  [{name: "notes/artifact", ask: {op: "return", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
 		ask:    {args: {}, actor: "person", proof: "page button"}

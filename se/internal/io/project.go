@@ -13,6 +13,9 @@ import (
 // ProjectFile is the settings file at the top of a repository (DEC-U13). Other tools keep a section in it too.
 const ProjectFile = "se.yaml"
 
+// LocalFile is the clone's own file: the editable tags (ST1.7). Git never takes it (files.Local).
+const LocalFile = "se.local.yaml"
+
 // Below gives the folders in the folder of f that is says yes to: one deep, in their order, with no hidden one.
 func Below(f interface {
 	List(dir string) ([]string, error)

@@ -14,7 +14,6 @@ import (
 	"se/internal/process"
 	"se/internal/work/state"
 	processfiles "se/process"
-	"se/process/templates"
 	"se/std"
 )
 
@@ -199,7 +198,7 @@ func TestPughPageShowsItsReasons(t *testing.T) {
 
 // TPL1.14: the phases of the applicability matrix are those of the requirement template, which has its own list.
 func TestPhasesAreThoseOfARequirement(t *testing.T) {
-	src, err := fs.ReadFile(templates.FS(), "requirement/requirement.cue")
+	src, err := fs.ReadFile(std.FS, "item/requirement/content.cue")
 	if err != nil {
 		t.Fatal(err)
 	}

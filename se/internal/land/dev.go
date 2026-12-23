@@ -11,11 +11,11 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
-	"se/internal/templates"
 	"se/internal/testsel"
 )
 
@@ -299,10 +299,10 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		cause, remedy := checks.HandoverRefusal(ps)
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
 	}
-	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
+	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
-	lost, unseen, err := checks.LostInJoins(x, to.remote, base, id)
+	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+vcs.Line(err)+")", "se push again"), ""
 	}

@@ -84,7 +84,11 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			lines = strings.Split(text, "\n")
 		}
 	}
-	return judge(x, cmp.Or(remote, "origin"), main, releaseBranch(x, schema), lines)
+	a := judge(x, cmp.Or(remote, "origin"), main, releaseBranch(x, schema), lines)
+	if !refs && a.Kind == cli.Done && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
+		a.Result = "a push of this commit to " + main + " may go"
+	}
+	return a
 }
 
 // none is the commit that Git names for a branch that is not there.
@@ -123,7 +127,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
-			a := losses(x, remote, main, f[1], f[3])
+			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
 			if a.Kind != cli.Done {
 				return a
 			}
@@ -140,8 +144,9 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 }
 
 // losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
-// a branch that the remote does not have, the commits count that its default branch main lacks.
-func losses(x sio.IO, remote, main, id, far string) cli.Answer {
+// a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
+// no branch of the remote has.
+func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if _, err := x.VCS.Head(far); strings.Trim(far, "0") == "" || err != nil {
 		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
 		if err != nil { // nothing to compare with
@@ -149,7 +154,7 @@ func losses(x sio.IO, remote, main, id, far string) cli.Answer {
 		}
 		far = c.ID
 	}
-	fs, unseen, err := checks.LostInJoins(x, remote, far, id)
+	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
 	if err != nil {
 		return unchecked(err)
 	}

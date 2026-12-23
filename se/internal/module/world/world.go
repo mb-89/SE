@@ -4,6 +4,7 @@ package world
 
 import (
 	"io/fs"
+	"maps"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -13,18 +14,29 @@ import (
 	"se/internal/resolve"
 )
 
+// Table gives the table of the modules built into SE. It never changes, and the start of each workspace asks for it many
+// times: so a process keeps it in its memory mem. nil: it is read at each ask.
+func Table(mem *files.Memory) resolve.Table {
+	if mem == nil {
+		return resolve.BuiltinTable()
+	}
+	t := mem.Beside("world.Table", func() any { return resolve.BuiltinTable() }).(resolve.Table)
+	t.Owners = maps.Clone(t.Owners) // items adds its own paths to the owners of its files
+	return t
+}
+
 // Disk gives the files of the repository at top, or of no repository when top is "", with the home folder and the
 // installed SE (~/.se). mem is what the process remembers of the files; nil: nothing.
 func Disk(mem *files.Memory, env map[string]string, top string) files.Real {
 	home := sio.Home(env)
-	owned := resolve.BuiltinTable()
+	owned := Table(mem)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local,
 		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}
 }
 
 // Git gives the Git of the repository at top.
 func Git(mem *files.Memory, top string) *vcs.Real {
-	return &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}
+	return &vcs.Real{Dir: top, Local: Table(mem).Local, Memory: mem}
 }
 
 // IO gives the I/O modules of the workspace at top but for the programs, and whether it is an SE project.

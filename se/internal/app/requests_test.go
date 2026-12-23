@@ -88,6 +88,9 @@ func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 				continue
 			}
 			stop, err := p.Answer(c.Request, func(msg.Message) ([]msg.Message, error) {
+				if c.Request == "notes/list" { // it carries notes
+					return []msg.Message{&msg.Note{ID: "n-1", Session: "s-1", Text: "answered by " + m.Element}}, nil
+				}
 				return []msg.Message{&msg.Answer{Text: "answered by " + m.Element}}, nil
 			})
 			if r := (*msg.Refusal)(nil); errors.As(err, &r) && r.ID == errid.HubResponderTwice {
@@ -152,6 +155,10 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 			}
 			if code != 0 || strings.TrimSpace(out) == "" {
 				t.Errorf("se %s: %d %q %q; want the module's answer", strings.Join(words, " "), code, out, errs)
+			}
+			// F22.g: the op log names the command, and not its words, as a note is private
+			if b, _ := x.Files.Read(".se/op.log"); !strings.Contains(string(b), "\tcli\tse "+tool.Name+"\tasked\n") {
+				t.Errorf("the op log does not name se %s: %q", tool.Name, b)
 			}
 			sent++
 		})

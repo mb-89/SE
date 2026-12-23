@@ -22,6 +22,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/forge"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
@@ -140,7 +141,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
-	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	owned := world.Table(mem) // the owned and local paths of the modules (MOD1.5)
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static, mem, until)
@@ -172,6 +173,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
+		Forge:   forge.Ask(forge.API, clock.Real{}.Now),
 		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
 		Answers: localdoor.Answers,
 	}

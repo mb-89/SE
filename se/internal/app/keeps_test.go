@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -100,7 +101,7 @@ func writers(t *testing.T) []writer {
 		id := strings.TrimSuffix(name, ".json")
 		s := made(pugh, id, v)
 		s = strings.Replace(s, "---\nse:\n", "---\n# mine\ntags: [a, b]   # two\n\nse:\n", 1)
-		s = strings.Replace(s, "\n---\n\n# "+title(v)+"\n\n", "\nowner: 'me'\n---\n\nWords before the title.\n\n# "+title(v)+"\n\nWhy we ask.  \n\n\n- a list\n\n", 1)
+		s = strings.Replace(s, "\n---\n\n# "+title(v)+"\n\n", "\nowner: 'me'\n---\n\nWords before the title.\n\n```md\n# "+title(v)+"\n```\n\n# "+title(v)+"\n\nWhy we ask.  \n\n\n- a list\n\n```\n# "+title(v)+"\n```\n\n", 1)
 		s = strings.Replace(s, "criteria:\n", "\n# the criteria come from the person\ncriteria:\n", 1)
 		s = strings.TrimSuffix(s, "```\n") + "# the end of the block\n```\n\n## What follows\n\n```go\ncode\n```\n\nLast words.\n"
 		if strings.Count(s, "mine")+strings.Count(s, "Words before")+strings.Count(s, "the person\ncriteria") != 3 {
@@ -166,10 +167,10 @@ func writers(t *testing.T) []writer {
 		})
 	})
 	add("se raid add", "docs/raid.md", raid, "| me | |\n", "| me | |\n| I2 | issue | two |  |  |  |  | you |  |\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, ""))
+		return said(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, "", checks.RaidGate))
 	})
 	add("se raid close", "docs/raid.md", raid, "by me: done\n", "by me: done\n- I1 closed 2026-12-23 by person: over\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, ""))
+		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, "", checks.RaidGate))
 	})
 	add("se change enter", "docs/changes/CR-1.md", strings.Replace(change, "enters: s2", "enters: 6.1", 1), "mine: 'x'\n", "mine: 'x'\nwhen: now\n", func(x sio.IO) error {
 		return said(state.Change(x, []string{"enter", "CR-1", "now"}, nil))
@@ -207,6 +208,7 @@ func TestAWriterChangesOnlyItsFields(t *testing.T) {
 		}{
 			{"LF", func(s string) string { return s }},
 			{"CRLF", func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }},
+			{"a mark of the byte order", func(s string) string { return "\ufeff" + s }},
 			{"no end of line", func(s string) string { return strings.TrimRight(s, "\n") }},
 		} {
 			t.Run(w.name+", "+form.name, func(t *testing.T) {

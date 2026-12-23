@@ -44,15 +44,16 @@ func TestRealTheWalkSaysWhatGitSays(t *testing.T) {
 	if _, err := r.git(in.String(), "fast-import", "--quiet", "--force"); err != nil {
 		t.Fatal(err)
 	}
-	same(t, r, "refs/heads/end")
+	run(t, r.Dir, "update-ref", "refs/remotes/seen/some/branch", "refs/heads/end~60")
+	same(t, r, "refs/heads/end", "seen")
 	if dir := os.Getenv("SE_WALK"); dir != "" {
 		q := real(t, &Real{Dir: dir})
-		same(t, q, "HEAD")
+		same(t, q, "HEAD", "origin")
 	}
 }
 
-// same compares the walk with git log for ref, and for ranges below it.
-func same(t *testing.T, r *Real, ref string) {
+// same compares the walk with git log for ref, and for ranges below it. seen is a remote with a branch here.
+func same(t *testing.T, r *Real, ref, seen string) {
 	t.Helper()
 	want, err := r.commits(ref, "log", "--format=%x1e"+format, "-z")
 	if err != nil {
@@ -102,8 +103,9 @@ func same(t *testing.T, r *Real, ref string) {
 		}
 	}
 	joined := 0
-	for _, x := range refs {
-		got, err := r.joinsOf(x)
+	for i, x := range refs {
+		remote := []string{"", seen, "nobody"}[i%3]
+		got, err := r.joinsOf(x, remote)
 		if err != nil {
 			continue
 		}
@@ -111,7 +113,7 @@ func same(t *testing.T, r *Real, ref string) {
 		if joined%7 != 1 && len(got) > 9 { // git starts once for each join
 			continue
 		}
-		want, err := r.joinsAsked(x)
+		want, err := r.joinsAsked(x, remote)
 		for _, js := range [][]sio.Join{got, want} {
 			for i := range js {
 				slices.Sort(js[i].Bases)

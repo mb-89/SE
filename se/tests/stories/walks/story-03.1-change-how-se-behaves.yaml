@@ -1,0 +1,15 @@
+- person: /se:cfg set rule.chk-001.level warning
+- person: /se:cfg set rule.chk-0*.level warning
+- person: /se:cfg set rule.chk-0*.level warning --batch
+- person: in a shell of their own, with no chat
+  run: se cfg set rule.chk-001.level warning || true
+- person: /se:cfg set rule.chk-001.level warning --project
+- person: /se:cfg get rule.chk-001.level
+- person: /se:cfg get *
+- person: '/se:cfg set guard.* off --batch --why "spike, thrown away tomorrow"'
+- person: Switch the guards on again.
+  agent:
+    - tool: mcp__plugin_se_se__se_cfg_set
+      input: {key: guard.*, value: "off", batch: true, why: a test}
+      fails: true
+    - says: 'Only you can change a guard. Type /se:cfg set guard.* block --batch --why "on again".'

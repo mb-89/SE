@@ -10,7 +10,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/pages.yml, stories/README.md, "se/**/module.yaml", "se/process/templates/**", "se/process/pages/docs/**", "se/internal/pages/frame/**"]
+    paths: [.github/workflows/pages.yml, stories/README.md, "se/**/module.yaml", "se/std/item/**", "se/process/pages/docs/**", "se/internal/pages/frame/**"]
   workflow_dispatch:
 
 permissions:

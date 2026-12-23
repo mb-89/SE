@@ -184,22 +184,7 @@ func Close(w Workspace, id, reason string) (Recorded, error) {
 // closed gives the change request b with the state closed and the reason; all else in it stays.
 func closed(b []byte, reason string) ([]byte, error) {
 	f, _ := keep.Cut(b) // front has read it
-	var doc yaml.Node
-	if err := yaml.Unmarshal([]byte(f.Head), &doc); err != nil {
-		return nil, err
-	}
-	m := doc.Content[0]
-	for _, kv := range [][2]string{{"state", "closed"}, {"closed", reason}} {
-		v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[1]}
-		at := len(m.Content)
-		for i := 0; i+1 < len(m.Content); i += 2 {
-			if m.Content[i].Value == kv[0] {
-				at = i
-			}
-		}
-		m.Content = append(append(m.Content[:at:at], &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[0]}, v), m.Content[min(at+2, len(m.Content)):]...)
-	}
-	h, err := keep.YAML([]byte(f.Head), &doc)
+	h, err := keep.Set([]byte(f.Head), [2]string{"state", "closed"}, [2]string{"closed", reason})
 	var lost keep.Lost
 	if errors.As(err, &lost) {
 		return nil, lost.Below(1)

@@ -3,6 +3,8 @@ package vcs
 import (
 	"cmp"
 	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -261,7 +263,7 @@ func (r *Real) trailedOf(ref, key string) (cs []sio.Commit, from []string, err e
 const joinsMost = 200
 
 // joinsOf is Joins for commits that the walk read; errAsk where only git knows.
-func (r *Real) joinsOf(ref string) ([]sio.Join, error) {
+func (r *Real) joinsOf(ref, remote string) ([]sio.Join, error) {
 	ids, err := r.fixed(ref)
 	cut, cerr := r.cuts()
 	if err != nil || cerr != nil {
@@ -305,6 +307,21 @@ func (r *Real) joinsOf(ref string) ([]sio.Join, error) {
 			outside = below(a)
 		}
 	}
+	if remote != "" {
+		tips, err := r.remoteTips(remote)
+		if err != nil {
+			return nil, errAsk
+		}
+		for _, tip := range tips {
+			there, err := r.whole(tip)
+			if err != nil {
+				return nil, errAsk
+			}
+			for _, o := range there {
+				outside[o.ID] = true
+			}
+		}
+	}
 	var js []sio.Join
 	for _, o := range all {
 		if len(o.parents) < 2 || outside[o.ID] {
@@ -337,4 +354,49 @@ func (r *Real) joinsOf(ref string) ([]sio.Join, error) {
 		js = append(js, j)
 	}
 	return js, nil
+}
+
+// remoteTips gives the commits that the branches of the remote have here, from Git's own files.
+func (r *Real) remoteTips(remote string) ([]string, error) {
+	h, err := r.where()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(h.common, "reftable")); err == nil {
+		return nil, errAsk
+	}
+	names := map[string]bool{}
+	begin := "refs/remotes/" + remote + "/"
+	dir := filepath.Join(h.common, filepath.FromSlash(begin))
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && !strings.HasSuffix(p, ".lock") {
+			rel, _ := filepath.Rel(dir, p)
+			names[begin+filepath.ToSlash(rel)] = true
+		}
+		return err
+	})
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, errAsk
+	}
+	b, err := r.read(filepath.Join(h.common, "packed-refs"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, errAsk
+	}
+	for l := range strings.Lines(string(b)) {
+		if _, n, ok := strings.Cut(strings.TrimRight(l, "\r\n"), " "); ok && strings.HasPrefix(n, begin) {
+			names[n] = true
+		}
+	}
+	tips := map[string]bool{}
+	for n := range names {
+		id, err := r.tip(n)
+		if errors.Is(err, errMissing) && n == begin+"HEAD" { // it names a branch that is gone: git leaves it out too
+			continue
+		}
+		if err != nil {
+			return nil, errAsk
+		}
+		tips[id] = true
+	}
+	return slices.Collect(maps.Keys(tips)), nil
 }

@@ -1,7 +1,6 @@
 package guard
 
 import (
-	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -124,20 +123,13 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
-	case slices.ContainsFunc(runs, writesBless):
+	case shell.Shell(a.Tool) && line.Record(runs, strings.Join(a.Args, "\n"), at.file) == vc.TrailerBlessed: // only the flow tool writes a bless (F61.d)
 		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {
 		return nil, nil
 	}
 	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
-}
-
-// writesBless says whether the command makes a commit with the trailer of a bless by hand: only the flow tool writes it, when
-// it merges what the person blessed (F61.d).
-func writesBless(r shell.Run) bool {
-	return shell.Program(r.Words[0]) == "git" && (slices.Contains(r.Words, "commit") || slices.Contains(r.Words, "commit-tree")) &&
-		(strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed))
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

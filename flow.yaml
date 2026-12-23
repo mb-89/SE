@@ -4,6 +4,7 @@
 runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 streams: ch6/i2/streams.yaml
+records: ch5/i2/records.md
 agent_setup: tools/cloud-setup.sh
 
 # How many workers run at once. The default of the flow tool, 3, held ready issues back.
@@ -18,7 +19,7 @@ runner_check_jobs: check
 
 # What the person sees. An output with green checks, whose design has its yes, goes in without one where it changes none of
 # these paths. The last path that fits counts, so the records of the work stand at the end. The tool never counts a test.
-visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/app/ se/internal/checks/ se/internal/cli/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/install/ se/internal/land/ se/internal/learn/ se/internal/mcp/ se/internal/pages/ se/internal/process/ se/internal/release/ se/internal/runme/ se/internal/sedoc/ se/internal/settings/ se/internal/templates/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml RUNME.cmd tools/cloud-setup.sh .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/"
+visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/app/ se/internal/checks/ se/internal/cli/ se/internal/derived/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/install/ se/internal/land/ se/internal/learn/ se/internal/mcp/ se/internal/pages/ se/internal/process/ se/internal/release/ se/internal/runme/ se/internal/sedoc/ se/internal/settings/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml RUNME.cmd tools/cloud-setup.sh .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/"
 
 # A merge by the tool is a push that starts no workflow, so the tool starts this one.
-after_merge: windows-install.yml pages.yml
+after_merge: pages.yml

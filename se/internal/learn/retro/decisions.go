@@ -75,12 +75,22 @@ const idForm = "decision-%02d"
 const AnythingElse = "anything-else"
 
 // Decisions gives what the person decides in a retro that no agent has judged yet: the ad hoc scripts that become a tool or
-// go (F22.i), and the last question. For any other finding SE has one good way, and that is a plan and no question (LN2.11).
+// go (F22.i), what was done again and cost a piece of work, the
+// commands that nobody uses, and the last question. For any other finding SE has one good way, and that is a plan and no question (LN2.11).
 func Decisions(r Report) []Decision {
 	var out []Decision
-	if fs := moving(r.Scripts); len(fs) > 0 {
-		out = append(out, Decision{ID: fmt.Sprintf(idForm, 1), Title: scriptsClass, Says: "Each script goes the way that stands beside it.", Findings: fs})
+	ask := func(title, says string, fs []Finding) {
+		if len(fs) > 0 {
+			out = append(out, Decision{ID: fmt.Sprintf(idForm, len(out)+1), Title: title, Says: says, Findings: fs})
+		}
 	}
+	ask(scriptsClass, "Each script goes the way that stands beside it.", moving(r.Scripts))
+	says := "One work item settles each file: it finds the cause, and a test or a rule holds what is right."
+	if n := len(r.Redone); n > mostTold {
+		says += fmt.Sprintf(" These cost the most of %d files.", n)
+	}
+	ask(redoneClass, says, costly(r.Redone))
+	ask(unusedClass, "Each command leaves the project, with its help and its tests. Name the ones that stay.", dropping(r.Unused))
 	return append(out, Decision{ID: AnythingElse, Title: "Anything else?", Says: anything(r)})
 }
 

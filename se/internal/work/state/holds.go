@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -348,13 +349,11 @@ var heading = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
 // section gives the text below the heading name, up to the next heading of its level or above, without the headings
 // in it. A heading that starts with the name counts ("Parts of the tool"), as does a numbered one ("2. Parts").
 func section(text, name string) (string, bool) {
-	level, fence := 0, false
+	level, fence := 0, keep.Fence{}
 	var out []string
 	for _, l := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-		}
-		if m := heading.FindStringSubmatch(l); m != nil && !fence {
+		code := fence.In(l)
+		if m := heading.FindStringSubmatch(l); m != nil && !code {
 			switch {
 			case level > 0 && len(m[1]) <= level:
 				return strings.Join(out, "\n"), true
@@ -544,6 +543,24 @@ func names(text, id string) bool {
 	prefix := strings.TrimRight(id, "0123456789")
 	n := strings.TrimPrefix(id, prefix)
 	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`).MatchString(text)
+}
+
+// Named gives those of ids that the output of the hold names, as a reader writes an ID: R3, TestR3Limit or test_r3_limit. A
+// variable r3 is no such name.
+func Named(h msg.Hold, f sio.Files, ids []string) ([]string, error) {
+	text, err := textOf(f, h.In)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, id := range ids {
+		prefix := strings.TrimRight(id, "0123456789")
+		n := `0*` + strings.TrimPrefix(id, prefix)
+		if regexp.MustCompile(`(?:^|[^A-Z0-9])` + prefix + n + `(?:[^0-9]|$)|_` + strings.ToLower(prefix) + n + `(?:[^0-9A-Za-z]|$)`).MatchString(text) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // Count gives how many items of the prefix the file p defines.

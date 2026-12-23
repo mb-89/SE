@@ -533,6 +533,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecord), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
+		{id: string(errid.StoredEntry), reads: func(p string) bool { return stored()[p] != nil }, find: wrongStored, places: byText},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
@@ -599,7 +600,7 @@ func Settings() map[string]any {
 func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
-	for _, r := range fileRules(t.formats) {
+	for _, r := range fileRules(t.formats()) {
 		if r.reads(p) && !items.Planted(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}

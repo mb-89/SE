@@ -25,16 +25,7 @@ func TestStory33LetTheFlowGoOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Servers = map[string]server{"claude-code-remote": {Command: node, Args: []string{filepath.Join(at, "sessions.js")}}}
-	// The state of GitHub is testdata/flow/state.json. SE is a copy of a real day: each open issue with its labels, its last
-	// change and the open issues it waits on, and the last looks of the merge; nothing there is for an agent. The copy has one
-	// text for all issues. The rig is made up: one issue is ready, and one waits.
-	github := filepath.ToSlash(filepath.Join(at, "github.js"))
-	// The flow keeps a role for each session. Each session of the walk has its own id, also where the test runs in one of the cloud.
-	m.Env = append(m.Env, "FLOW_GITHUB="+filepath.Join(m.Home, "github.json"), "GITHUB_JS="+github, "CLAUDE_CODE_REMOTE_SESSION_ID=")
-	if out, code := m.Run(t, dir, "", node, github, "new"); code != 0 {
-		t.Fatalf("the stand-in for GitHub: %d\n%s", code, out)
-	}
-	m.Env = append(m.Env, "NODE_OPTIONS=--require "+github)
+	m.github(t, node, dir)
 	for _, name := range []string{"SE", "rig"} {
 		p := filepath.Join(dir, name)
 		for _, f := range []string{".mcp.json", ".flow/flow.html", ".claude/agents/integrator.md"} {
@@ -66,4 +57,23 @@ func TestStory33LetTheFlowGoOn(t *testing.T) {
 			t.Errorf("turn %d starts an integrator before it looks: %s", e.Turn, e.Text)
 		}
 	}
+}
+
+// github puts a stand-in for GitHub between the flow tool and the net, for each program of node on the machine.
+func (m *Machine) github(t *testing.T, node, dir string) {
+	t.Helper()
+	at, err := filepath.Abs("testdata/flow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The state of GitHub is testdata/flow/state.json. SE is a copy of a real day: each open issue with its labels, its last
+	// change and the open issues it waits on, and the last looks of the merge; nothing there is for an agent. The copy has one
+	// text for all issues. The rig is made up: one issue is ready, and one waits.
+	github := filepath.ToSlash(filepath.Join(at, "github.js"))
+	// The flow keeps a role for each session. Each session of the walk has its own id, also where the test runs in one of the cloud.
+	m.Env = append(m.Env, "FLOW_GITHUB="+filepath.Join(m.Home, "github.json"), "GITHUB_JS="+github, "CLAUDE_CODE_REMOTE_SESSION_ID=")
+	if out, code := m.Run(t, dir, "", node, github, "new"); code != 0 {
+		t.Fatalf("the stand-in for GitHub: %d\n%s", code, out)
+	}
+	m.Env = append(m.Env, "NODE_OPTIONS=--require "+github)
 }

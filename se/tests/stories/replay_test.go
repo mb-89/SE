@@ -545,7 +545,7 @@ func (r *replay) prepare(what string) string {
 			r.t.Fatal(err)
 		}
 		write("docs/need.md", string(need))
-		run(dir, "se", "need")
+		run(dir, "se", "need", "--decided", "what it does", "--yes", "yes")
 	} else {
 		write("CLAUDE.md", "# House rules\n\n- Write each date as day.month.year, with no leading zero.\n- A commit message starts with \"pump: \".\n")
 		write("README.md", "# Pump log\n\nThe pump runs on the bench.\n\n- 2.3.2026: the pump ran for 1 hour.\n")

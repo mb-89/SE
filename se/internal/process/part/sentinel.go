@@ -9,6 +9,7 @@ import (
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/land"
 	"se/internal/learn"
@@ -16,14 +17,17 @@ import (
 	"se/internal/private"
 	"se/internal/process/guards/line"
 	"se/internal/release"
+	"se/internal/resolve"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
 // call (its files, git, the harness and the environment), with the folder cwd of the call, and their close. The
-// levels of the rules come from settings/effective: WithSettings names its owner.
-func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.Element, error) {
-	e, err := guard.New(port, guard.Instance) // the log session of the element is its instance (LOG1.1)
+// levels of the rules come from settings/effective: WithSettings names its owner. ms are the manifests with the rules; nil:
+// SE's own.
+func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio.IO, func())) (*guard.Element, error) {
+	e, err := element(port, ms)
 	if err != nil {
 		return nil, err
 	}
@@ -68,12 +72,50 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return cause, remedy
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
-			Flow: flow,
+			Document: documents(x),
+			Flow:     flow,
 			Card: func() bool {
 				branch, err := x.VCS.Branch()
 				return err == nil && state.CardBranch(branch) && flow()
 			}}, done
 	}), nil
+}
+
+// documents gives guard.Place.Document over the files of x, and over the disk for another project.
+func documents(x sio.IO) func(top, p string) bool {
+	return func(top, p string) bool {
+		f := x.Files
+		if top != "" {
+			f = files.Real{Root: top}
+		}
+		return checks.Patched(f, p)
+	}
+}
+
+// Callers are the requests of the block lists that the process of the caller answers itself, so they need no other part.
+func Callers() []string { return []string{"push/package", "release/start", "retro/decide"} }
+
+// HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
+// can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
+func HandWay(x sio.IO, s guard.Step, at guard.Place, answered func(request string) bool) string {
+	if s.Rule == "tests.direct" {
+		return testsel.ByHand(x, s.Match)
+	}
+	why := ""
+	for _, c := range s.Does {
+		switch {
+		case c.Request != "" && !slices.Contains(Callers(), c.Request) && !answered(c.Request):
+			why = "no part of SE answers " + c.Request + " now, so se " + c.Name + " does not work"
+		case c.Request == "push/package":
+			why = land.Beyond(at.VCS, s.Line)
+		default:
+			return ""
+		}
+		if why == "" { // one that works is enough
+			return ""
+		}
+	}
+	return why
 }
 
 // repo gives the Git door of the repository at a folder: that of x for the folder of the call.
@@ -86,10 +128,18 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 	}
 }
 
+// element gives the sentinel on port with the rules of ms, or of SE's own manifests. Its log session is its instance (LOG1.1).
+func element(port sio.HubPort, ms []*resolve.Manifest) (*guard.Element, error) {
+	if ms == nil {
+		return guard.New(port, guard.Instance)
+	}
+	return guard.NewFrom(port, guard.Instance, ms), nil
+}
+
 // Foreign gives the judge of a call from a folder of no SE project (guard.Foreign), with the I/O parts x: nil when the
-// call passes. The folder of the action is the folder of the call.
-func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
-	e, err := guard.New(nil, guard.Instance)
+// call passes. The folder of the action is the folder of the call. ms are the manifests with the rules; nil: SE's own.
+func Foreign(ms []*resolve.Manifest, x sio.IO) func(a *msg.Action) *msg.Verdict {
+	e, err := element(nil, ms)
 	if err != nil {
 		// The manifests built into se do not load: then no guard works, and the sentinel says so.
 		return func(*msg.Action) *msg.Verdict { return nil }
@@ -97,7 +147,7 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 	return func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
-		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Private: func() (*private.List, error) {
+		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Document: documents(y), Private: func() (*private.List, error) {
 			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
 		}})
 	}

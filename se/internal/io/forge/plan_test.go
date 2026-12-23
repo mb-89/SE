@@ -32,7 +32,7 @@ func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Real) {
 	}))
 	t.Cleanup(s.srv.Close)
 	now := time.Unix(1_700_000_000, 0)
-	return s, &forge.Real{Base: s.srv.URL, Token: "t0ken", Client: s.srv.Client(), Now: func() time.Time { return now }}
+	return s, &forge.Real{Web: forge.Web{Base: s.srv.URL, Token: "t0ken", Client: s.srv.Client(), Now: func() time.Time { return now }}}
 }
 
 func issueJSON(n int, title string, labels ...string) map[string]any {

@@ -15,14 +15,13 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/testkit/toolcall"
 )
 
 // outsideWorld gives an SE project at /w/proj with the settings file project (se.yaml), a second repository
 // /w/flow, a second SE project /w/other and the working folder /w/doc of the session (#2943).
 func outsideWorld(t *testing.T, project string) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/home/p",
+	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Home: "/home/p",
 		Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Repos = map[string]bool{"/w/flow": false, "/w/other": true}
 	if err := tree.Seed("se.yaml", []byte(project)); err != nil {
@@ -119,7 +118,7 @@ func TestGuardFromAForeignFolder(t *testing.T) {
 // every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
 // the lists (the project's settings) stays whatever the level.
 func TestGuardOutsideLevel(t *testing.T) {
-	setting := func(v string) string { return level("checks", "files.outside", v) }
+	setting := func(v string) string { return level("files.outside", v) }
 	x, _ := outsideWorld(t, setting("off"))
 	for _, p := range []string{"/etc/hosts", "/w/a.md"} {
 		if a := guardWrite(t, x, "Bash", p); a.Kind != cli.Done || len(a.Warnings) > 0 {
@@ -130,7 +129,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 		t.Errorf("off: the project's settings: %+v", a)
 	}
 	etc := sio.Event{Kind: "pre-tool", Name: "Write", Args: `{"file_path": "/etc/hosts", "content": "x"}`}
-	if _, log := toolcall.Answer(t, x, etc); !slices.Equal(log, []string{"override files.outside Write"}) {
+	if _, log := answer(t, x, etc); !slices.Equal(log, []string{"override files.outside Write"}) {
 		t.Errorf("off: the log has no line of the let-through: %q", log)
 	}
 
@@ -140,7 +139,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 		!strings.Contains(a.Warnings[0].Cause, "/etc/hosts is outside the repository") {
 		t.Errorf("warn: %+v", a)
 	}
-	if _, log := toolcall.Answer(t, x, etc); !slices.Equal(log, []string{"finding files.outside (warn) Write"}) {
+	if _, log := answer(t, x, etc); !slices.Equal(log, []string{"finding files.outside (warn) Write"}) {
 		t.Errorf("warn: the log has no warning: %q", log)
 	}
 

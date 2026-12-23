@@ -16,13 +16,15 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.
 func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
 	p := programs.NewFake()
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
 	o := osdoor.NewFake("linux")
@@ -34,9 +36,21 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 		Home: "/h", Install: "/h/.se"}, o
 }
 
+// ownTags are the tags of the settings themselves, as app.Editable gives them to the program.
+func ownTags() Tags {
+	return Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
+		Folders: func(x sio.IO, root string) (out []Folder, _ []*msg.Refusal) {
+			plan := settings.Editable(x, root)
+			for _, it := range plan.Items {
+				out = append(out, Folder{it.Name, it.Path})
+			}
+			return out, plan.Refused
+		}}
+}
+
 func run(x sio.IO, stdin string, args ...string) (cli.Answer, string) {
 	var out, progress bytes.Buffer
-	a := Setup(x, args, cli.Term{In: strings.NewReader(stdin), Out: &out}, &progress)
+	a := Setup(x, args, cli.Term{In: strings.NewReader(stdin), Out: &out}, &progress, ownTags())
 	return a, out.String() + progress.String()
 }
 
@@ -77,6 +91,31 @@ func TestRepair(t *testing.T) {
 		t.Errorf("repair of a sound installation: %+v", a)
 	}
 	// A changed plugin file: TestRepairWritesThePluginAgain (plugin_test.go).
+}
+
+// The clone whose RUNME.cmd runs may lie anywhere, also outside the home folder: the setup reads its side tools there and
+// writes nothing into it. A clone that it may not read stops the setup: an installation without its tools is not whole.
+func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/src/se"}
+	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
+	x.Files = tree
+	if err := tree.Seed("/src/se/tools/listener/go.mod", []byte("module listener\n")); err != nil {
+		t.Fatal(err)
+	}
+	run(x, "", "install")
+	if _, err := x.Files.Read("/h/.se/tools/listener/go.mod"); err != nil {
+		t.Errorf("the installed tool: %v", err)
+	}
+	if err := x.Files.Write("/src/se/tools/listener/go.mod", nil, files.Installer); err == nil {
+		t.Error("the setup may write into the clone")
+	}
+	x, _ = machine(t)
+	x.Env = map[string]string{"here": "/src/se"}
+	x.Files = files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
+	if a, _ := run(x, "", "install"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "/src/se/tools") {
+		t.Errorf("a clone that cannot be read: %+v", a)
+	}
 }
 
 // TL1.1 L3: the installation holds the source of the side tools, so that se tool works from any folder. A file that a tool
@@ -362,7 +401,7 @@ func TestSessionGetsTheTerminal(t *testing.T) {
 		return sio.Result{Exit: 4, Stdout: "session: " + stdin + "\n"}
 	})
 	var out, progress strings.Builder
-	a := Setup(x, []string{"install"}, cli.Term{In: strings.NewReader(""), Out: &out}, &progress)
+	a := Setup(x, []string{"install"}, cli.Term{In: strings.NewReader(""), Out: &out}, &progress, ownTags())
 	var stdout, stderr strings.Builder
 	code := a.Write("RUNME setup install", &stdout, &stderr)
 	all := out.String() + stdout.String()

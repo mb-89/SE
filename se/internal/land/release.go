@@ -42,7 +42,7 @@ const releases = ".se/releases/"
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning chk-042), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
-// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
+// on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
@@ -95,7 +95,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			if n < 0 {
 				n = len(mine)
 			}
-			return cli.Refuse(errid.LandReleaseUnpushed, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
+			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
 				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
 				"se push, then se release; to release without them: git checkout "+main+", then se release")
 		}
@@ -210,8 +210,14 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if left := undone(x); len(left) > 0 {
+		items = append(items, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says")
+	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
+	}
+	for _, l := range wants(x, last) { // the person reads what the release will promise before the question
+		fmt.Fprintln(t.Out, l)
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
@@ -226,23 +232,50 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stuck(branch, err, "se release")
 	}
 	out, places := declared(x, schema)
-	if t.In == nil { // an agent or a pipe: the yes is a person's. No commit stands for it, for an agent can write each word of one.
-		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
-		return a
+	by := ""         // who said yes, for the record: a release cannot be taken back
+	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
+		repo := repoOf(x, remote)
+		if !asks(x, repo) {
+			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
+			return a
+		}
+		lines := askedLines(items, nil)
+		if out != nil { // the bless is the yes for the places too
+			lines = askedLines(items, places)
+		}
+		yes, no := confirmed(x, version, branch, dev.ID, repo, lines)
+		if no != nil {
+			return *no
+		}
+		if yes == nil {
+			b := ask(x, version, branch, dev.ID, tip, remote, lines)
+			b.Warnings = append(a.Warnings, b.Warnings...)
+			return b
+		}
+		by = "the owner, " + yes.At.UTC().Format("2006-01-02 15:04") + " UTC, " + yes.URL
+		fmt.Fprintln(t.Out, "the person blessed "+version+": "+yes.URL)
 	}
 	if out != nil {
+		out.agent = t.In == nil
 		defer out.close()
 		if no := out.open(places); no != nil {
 			return *no
 		}
-		if no := out.make("v"+version, told("v"+version, notes(since), items), dev.ID, tip, way); no != nil {
+		if no := out.make("v"+version, told("v"+version, notes(since, wants(x, last)), items), dev.ID, tip, way); no != nil {
 			return *no
 		}
 		fmt.Fprintln(t.Out, out.line())
 	}
-	if !t.Confirm("Push and tag?") {
-		a.Result = "no push, no tag"
-		return a
+	if by == "" {
+		if !t.Confirm("Push and tag?") {
+			a.Result = "no push, no tag"
+			return a
+		}
+		by = "a person in a terminal"
+	}
+	items = append(items, "yes: "+by)
+	if p, rec, wrong = checkedRecord(version, branch, items); wrong != nil {
+		return *wrong
 	}
 	name := "v" + version
 	id := tip
@@ -255,7 +288,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
-	message := "release " + version + "\n\n" + notes(since) + strings.Join(items, "\n") + "\n"
+	message := "release " + version + "\n\n" + notes(since, wants(x, last)) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
 		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
 			return *no

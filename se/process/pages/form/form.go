@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -20,7 +21,6 @@ import (
 	"se/internal/pages/frame"
 	"se/internal/pages/view"
 	"se/internal/sedoc"
-	"se/internal/templates"
 )
 
 //go:embed page.css
@@ -49,8 +49,8 @@ type Template struct {
 
 // Input is what the pages are made from.
 type Input struct {
-	Docs   []*sedoc.Template                 // the document templates of se-std
-	Items  *templates.Set                    // the item templates of the process
+	Docs   []*sedoc.Template                 // the templates of documents
+	Items  map[string]*sedoc.Template        // the templates of items, those of the project too, by their bare name
 	Tokens json.RawMessage                   // the style tokens of se-std
 	Find   func(id string) (Existing, error) // a document or an item by its ID, or by its file
 }
@@ -61,8 +61,8 @@ type Existing struct {
 	Instance                  map[string]any
 }
 
-// Templates gives the templates that get a form: the documents, and the items that hold all their fields in the front
-// matter. A template of a part, such as the SIPOC of a step, is no item, and the body of a work item is no field.
+// Templates gives the templates that get a form: the documents, and the items. A template of a part, such as the SIPOC of a
+// step, has no ID and is no item. A work item has none, for no widget holds the sections that its body must have.
 func Templates(in Input) ([]Template, error) {
 	var out []Template
 	add := func(name, slug, ref string, v cue.Value) error {
@@ -78,20 +78,14 @@ func Templates(in Input) ([]Template, error) {
 			return nil, err
 		}
 	}
-	for _, n := range in.Items.Names() {
-		t := in.Items.Get(n)
-		has := func(f string) bool {
-			for _, s := range []cue.Selector{cue.Str(f), cue.Str(f).Required()} {
-				if t.Value.LookupPath(cue.MakePath(s)).Exists() {
-					return true
-				}
-			}
-			return false
+	for _, n := range slices.Sorted(maps.Keys(in.Items)) {
+		t := in.Items[n]
+		body := t.Schema().LookupPath(cue.MakePath(cue.Str(sedoc.BodyField).Required()))
+		if !t.Has("id") || body.LookupPath(cue.ParsePath("sections")).Exists() { // one with a mark, as in raid, may be left out
+			continue
 		}
-		if has("id") && !has("body") {
-			if err := add(words(t.Name), view.Slug(n), t.Version, t.Value); err != nil {
-				return nil, err
-			}
+		if err := add(words(t.Def()), view.Slug(n), t.Ref(), t.Schema()); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
@@ -136,8 +130,14 @@ func Pages(in Input) ([]data.Page, error) {
 	return out, nil
 }
 
-// short gives a template reference without its version.
-func short(ref string) string { s, _, _ := strings.Cut(ref, "@"); return s }
+// short gives a template reference without its version, and the bare name of the template of an item.
+func short(ref string) string {
+	if n, ok := sedoc.ItemName(ref); ok {
+		return n
+	}
+	s, _, _ := strings.Cut(ref, "@")
+	return s
+}
 
 const prefix = "form-"
 
@@ -177,7 +177,8 @@ func Draw(t Template, e *Existing, tokens json.RawMessage) ([]byte, error) {
 	}
 	esc := html.EscapeString
 	s.Body = fmt.Appendf(nil, "<main data-page=\"%s\">\n<h1>%s</h1>\n<p class=\"lead\">%s Then press Save and give the file back.<noscript> Open the file in a browser: here it cannot be filled.</noscript></p>\n"+
-		"%s<div class=\"act\"><button type=\"button\" id=\"se-act\">Save</button><span id=\"se-says\" role=\"status\"></span></div>\n</main>\n<script>\n%s%s</script>\n",
+		"%s<section class=\"se-beside\"><label for=\"se-comment\">A comment on the whole</label><textarea id=\"se-comment\" rows=\"3\"></textarea>\n"+
+		"<label for=\"se-who\">Your name</label><input id=\"se-who\" type=\"text\" value=\"\"></section>\n<div class=\"act\"><button type=\"button\" id=\"se-act\">Save</button><span id=\"se-says\" role=\"status\"></span></div>\n</main>\n<script>\n%s%s</script>\n",
 		prefix+t.Slug, esc(s.Title), esc(lead), form.HTML, widgets.Script, script)
 	return s.Page()
 }

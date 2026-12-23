@@ -10,8 +10,8 @@ import (
 
 // serves: F8.c
 // Each step of the full process has one end: a yes of the person in the session up to the chapter of the setting, then a bless at
-// the gates and where the person has a real choice, else its checks. The four packages of chapter 7 and the small process keep
-// their own rules.
+// the gates and where the person has a real choice, else its checks. The four packages of chapter 7 keep their own rules. In the
+// small process the person ends the need and the shape, unless the setting is 0.
 func TestWhoEndsAStep(t *testing.T) {
 	const (
 		blesses = "5.0 5.1 5.2 5.5 6.0 6.1 6.7 7.0"
@@ -50,9 +50,15 @@ func TestWhoEndsAStep(t *testing.T) {
 			t.Errorf("with %d, flow %v:\nyes   %v\nbless %v", c.with, c.flow, got[EndYes], got[EndBless])
 		}
 	}
-	for _, u := range usesOfSize(t, Small) {
-		if e := u.End(7, true); e != EndGreen {
-			t.Errorf("%s of the small process ends with %s", u.ID, e)
+	for with, want := range map[int]string{4: "need shape", 1: "need shape", 0: ""} {
+		var got []string
+		for _, u := range usesOfSize(t, Small) {
+			if u.End(with, false) == EndYes {
+				got = append(got, u.ID)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("with %d the person ends %v of the small process, want %q", with, got, want)
 		}
 	}
 }

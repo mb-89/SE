@@ -112,8 +112,11 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return 0, "", ""
 	}
-	if f, ok := fs.(sio.Files); ok && p.Mark != nil {
-		a.Act = doors.Mark(f, ev, p.Mark)
+	if f, ok := fs.(sio.Files); ok {
+		a.Words = doors.Words(f, ev)
+		if p.Mark != nil {
+			a.Act = doors.Mark(f, ev, p.Mark)
+		}
 	}
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
@@ -188,7 +191,7 @@ func typedAnswer(ev sio.Event, p Place) (sio.Answer, bool) {
 		if err != nil {
 			return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}, true
 		}
-		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes}.Typed(ev)
+		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes, Used: p.Used}.Typed(ev)
 	case "prompt":
 		return typed.Hook{Notes: p.Notes}.Prompt(ev)
 	case "pre-tool":
