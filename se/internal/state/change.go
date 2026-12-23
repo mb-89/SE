@@ -279,7 +279,7 @@ func FrontMatter(b []byte) (map[string]string, string) {
 	keys := map[string]string{}
 	f, ok := keep.Cut(b)
 	if !ok {
-		return keys, string(b)
+		return keys, keep.Plain(f.Body)
 	}
 	var doc yaml.Node
 	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {

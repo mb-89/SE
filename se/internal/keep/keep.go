@@ -99,6 +99,9 @@ func (f Front) Bytes() []byte { return []byte(f.Open + f.Head + f.Close + f.Body
 // LF gives a text with the line ends of a YAML value.
 func LF(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 
+// Plain gives a text for a reader: with those line ends, and without a mark of the byte order.
+func Plain(s string) string { return LF(strings.TrimPrefix(s, BOM)) }
+
 // EOL gives the line end of a text: that of its first line, "\n" for a text without one.
 func EOL(s string) string {
 	if i := strings.IndexByte(s, '\n'); i > 0 && s[i-1] == '\r' {

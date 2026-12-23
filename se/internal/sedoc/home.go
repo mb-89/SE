@@ -170,10 +170,23 @@ type block struct{ before, fence, data, behind string }
 func cutBlock(body, name string) (block, error) {
 	fence := "```se:" + name
 	lines := strings.SplitAfter(body, "\n")
+	first, quoted, code := -1, -1, keep.Fence{}
 	for i, l := range lines {
-		if strings.TrimSpace(l) != fence {
-			continue
+		in := code
+		inside := code.In(l) && in != (keep.Fence{}) // in a block that began before: an example of a document
+		switch {
+		case strings.TrimSpace(l) != fence:
+		case !inside && first < 0:
+			first = i
+		case inside && quoted < 0:
+			quoted = i
 		}
+	}
+	if first < 0 {
+		first = quoted
+	}
+	if i := first; i >= 0 {
+		l := lines[i]
 		in := len(l) - len(strings.TrimLeft(l, " "))
 		for j := i + 1; j < len(lines); j++ {
 			if e := lines[j]; strings.HasPrefix(strings.TrimLeft(e, " "), "```") && len(e)-len(strings.TrimLeft(e, " ")) <= in {

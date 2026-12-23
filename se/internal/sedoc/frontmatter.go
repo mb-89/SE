@@ -269,12 +269,9 @@ func (c cutLines) text() string {
 func cutParts(lines []string, level int) cutLines {
 	mark := strings.Repeat("#", level) + " "
 	c := cutLines{heads: map[string]string{}, under: map[string][]string{}}
-	cur, fence := "", false
+	cur, fence := "", keep.Fence{}
 	for _, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-		}
-		if !fence && level <= 6 && strings.HasPrefix(l, mark) && strings.TrimSpace(l[len(mark):]) != "" {
+		if !fence.In(l) && level <= 6 && strings.HasPrefix(l, mark) && strings.TrimSpace(l[len(mark):]) != "" {
 			cur = strings.TrimSpace(l[len(mark):])
 			base, n := cur, 1
 			for _, seen := c.under[cur]; seen; _, seen = c.under[cur] {

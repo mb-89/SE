@@ -302,3 +302,25 @@ func TestNoCommentComesTwice(t *testing.T) {
 		t.Errorf("%v\n%s\nwant\n%s", err, got, want)
 	}
 }
+
+// A block of code by the rule of Markdown: its first line holds no more of its marks, and as many of them, alone on a line, end it.
+func TestFence(t *testing.T) {
+	for name, c := range map[string]string{
+		"a block":                     "0 a\n1 ```go\n1 # x\n1 ```\n0 b",
+		"a code span at the start":    "0 ```se state``` prints it.\n0 # x",
+		"tildes":                      "1 ~~~\n1 ```\n1 ~~~\n0 b",
+		"tildes with a mark behind":   "1 ~~~ a ` b\n1 x\n1 ~~~\n0 b",
+		"a longer one with one in it": "1 ````md\n1 ```\n1 x\n1 ```\n1 `````\n0 b",
+		"an end with words is none":   "1 ```\n1 ``` go\n1 ```  \n0 b",
+		"nobody closed it":            "1 ```\n1 a\n1 b",
+		"two marks":                   "0 ``\n0 a",
+		"in a list, on Windows":       "0 - a\r\n1   ```\r\n1   x\r\n1   ```\r\n0 b\r\n",
+	} {
+		var f Fence
+		for i, l := range strings.SplitAfter(c, "\n") {
+			if l != "" && f.In(l[2:]) != (l[0] == '1') {
+				t.Errorf("%s, line %d: %q", name, i+1, l)
+			}
+		}
+	}
+}
