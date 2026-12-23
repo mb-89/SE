@@ -65,11 +65,25 @@ class Coverage(unittest.TestCase):
         self.assertEqual([m for _h, m in self.marks()[1:3]], ['empty', 'empty'])
 
     def test_reads_only(self):
-        files = lambda: {os.path.relpath(os.path.join(d, f), self.root) for d, _s, fs in os.walk(self.root) for f in fs}
+        files = lambda: {os.path.relpath(os.path.join(d, f), self.root).replace(os.sep, '/') for d, _s, fs in os.walk(self.root) for f in fs}
         before, text = files(), self.get('elements')
         bc.main(self.root, [os.path.join(self.root, 'elements')])
         self.assertEqual((files() - before, self.get('elements')), ({'ch7/board-retirement.md'}, text))
         self.assertIn('3 of 6 views are covered. 3 need your decision', self.get('ch7/board-retirement.md'))
+
+    def test_the_line_of_the_person_stays(self):
+        self.put('ch7/board-retirement.md', '# Old\n\nRetired: 2 January, by me.\n')
+        bc.main(self.root, [os.path.join(self.root, 'elements')])
+        text = self.get('ch7/board-retirement.md')
+        self.assertIn('\nRetired: 2 January, by me.\n', text)
+        self.assertNotIn('not yet', text)
+
+    def test_the_export_proves_nothing_about_itself(self):
+        self.put('board-export/method.md', '**Kano**\n')
+        bc.main(self.root, [])
+        text = self.get('ch7/board-retirement.md')
+        self.assertIn('| container | Chapter 1 · Vision | `board-export/work.md` | not checked |', text)
+        self.assertIn('| card | Kano | `board-export/method.md` | not checked |', text)
 
     def test_the_export_gives_the_views_too(self):
         views = bc.of_export('# Chapter 1 · V\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThe rows are the files in `raid/`.\n', '**Kano** (SyA)\n')
