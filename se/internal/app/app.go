@@ -41,7 +41,7 @@ type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Bench(x, args, foreign(x), benchUses())
+			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
 		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"mcp":         serveMCP,
