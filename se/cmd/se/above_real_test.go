@@ -109,7 +109,7 @@ func TestRealACallAboveProjectsIsOfItsProject(t *testing.T) {
 		{folder, "git push --force origin main", false},
 		{folder, "ls proj", false},
 	} {
-		if got := bash(c.cwd, c.line); strings.Contains(got, "deny") != c.denied {
+		if got := bash(c.cwd, c.line); strings.HasPrefix(got, noAnswer) || strings.Contains(got, "deny") != c.denied {
 			t.Errorf("in %s, %s: %s; want denied %v", c.cwd, c.line, got, c.denied)
 		}
 	}
