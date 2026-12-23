@@ -1729,6 +1729,21 @@
       - internal/app
       - internal/tools
     commands:
+      - help: Plays your microphone and the sound of the call into one recording device, and names that device. Select it as the microphone in your dictation app. The call app keeps its own devices. It runs until you stop it, in the window where you started it. It runs on Windows only, changes no audio setting, and stores and sends nothing. With --mic, --call and --into, each with a part of the name of a device, you choose others than those that Windows uses for calls.
+        name: tool call-listener start
+        places:
+          shell: names the device to select and runs until it is stopped
+        purpose: let your dictation app hear both sides of a call
+      - help: Ends the call listener that runs. Every audio default and level is as before the call, because it changed none.
+        name: tool call-listener stop
+        places:
+          shell: ends the one that runs, or says that none does
+        purpose: stop the call listener after the call
+      - help: Prints whether the call listener runs. When it does, the line has the microphone, the speaker of the call and the recording device for your dictation app.
+        name: tool call-listener status
+        places:
+          shell: prints one line
+        purpose: say whether the call listener runs, and with which devices
       - help: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
         name: tool call-listener check
         places:
@@ -1833,6 +1848,15 @@
         name: app.showcase.folder
         remedy: check that the temp folder of your machine has room, then run se showcase again
     help:
+      - kind: command
+        text: Plays your microphone and the sound of the call into one recording device, and names that device. Select it as the microphone in your dictation app. The call app keeps its own devices. It runs until you stop it, in the window where you started it. It runs on Windows only, changes no audio setting, and stores and sends nothing. With --mic, --call and --into, each with a part of the name of a device, you choose others than those that Windows uses for calls.
+        topic: tool call-listener start
+      - kind: command
+        text: Ends the call listener that runs. Every audio default and level is as before the call, because it changed none.
+        topic: tool call-listener stop
+      - kind: command
+        text: Prints whether the call listener runs. When it does, the line has the microphone, the speaker of the call and the recording device for your dictation app.
+        topic: tool call-listener status
       - kind: command
         text: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
         topic: tool call-listener check
@@ -2051,7 +2075,7 @@
     sentinel: []
     short: cli
     title: Command line
-  hash: 7c3e395c05cf
+  hash: 34f161c03dd4
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
