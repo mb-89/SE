@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,6 +29,7 @@ import (
 
 // faultRig is a built se with a machine and a project of its own, whose daemon a SessionStart-like call has started.
 type faultRig struct {
+	last          string // the last answer to a hook, or why none came
 	t             *testing.T
 	se, proj, url string
 	token         string
@@ -116,34 +120,87 @@ func (r *faultRig) pid() int {
 	return st.Pid
 }
 
-// hook posts a force push, as the harness does: "deny" is the guard's answer, "" no answer.
+// hook posts a force push, as the harness does: "deny" is the guard's answer, and noAnswer begins the reason why none came.
 func (r *faultRig) hook() string {
 	return r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"})
 }
 
-// post posts an event of a session in the folder cwd, as the harness does.
+// noAnswer begins what post gives when no answer came. A real call then goes through with no check.
+const noAnswer = "no answer"
+
+// harnessWait is how long the harness waits for the answer to a tool call (localdoor.HookWait).
+const harnessWait = 2 * time.Second
+
+// post posts an event of a session in the folder cwd, as the harness does. When no answer comes it says why, and when: a hub that
+// is late took the whole wait, and a closed door ended before it.
 func (r *faultRig) post(cwd, event, tool string, input map[string]any) string {
 	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": cwd, "hook_event_name": event, "tool_name": tool, "tool_input": input})
 	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
 	q.Header.Set("Authorization", "Bearer "+r.token)
 	q.Header.Set("Content-Type", "application/json")
-	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
+	none := func(why error) string {
+		after := "before the limit of " + harnessWait.String()
+		var late net.Error
+		if errors.As(why, &late) && late.Timeout() {
+			after = "within " + harnessWait.String()
+		}
+		r.last = fmt.Sprintf("%s to %s %s, at %s: %v", noAnswer, event, after, time.Now().UTC().Format("15:04:05.000"), why)
+		return r.last
+	}
+	res, err := (&http.Client{Timeout: harnessWait, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
 	if err != nil {
-		return ""
+		return none(err)
 	}
 	defer res.Body.Close()
-	b, _ := io.ReadAll(res.Body)
+	b, err := io.ReadAll(res.Body)
+	switch {
+	case err != nil:
+		return none(err)
+	case res.StatusCode != http.StatusOK:
+		return none(fmt.Errorf("%s: %s", res.Status, b))
+	}
+	r.last = string(b)
 	if bytes.Contains(b, []byte(`"deny"`)) {
 		return "deny"
 	}
-	return string(b)
+	return r.last
+}
+
+// A hook that gets no answer says why, so that a red test tells a closed door from a hub that is late.
+func TestRealAHookWithNoAnswerSaysWhy(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("a real door: SE_REAL=1")
+	}
+	status := http.StatusOK
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+	r := &faultRig{t: t, url: s.URL}
+	if got := r.hook(); got != "" {
+		t.Errorf("an empty answer of the hub is one: %q", got)
+	}
+	status = http.StatusUnauthorized
+	if got := r.hook(); !strings.HasPrefix(got, noAnswer) || !strings.Contains(got, "401") {
+		t.Errorf("a refused hook: %q", got)
+	}
+	hold := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hold }))
+	r.url = slow.URL
+	if got := r.hook(); !strings.HasPrefix(got, noAnswer+" to PreToolUse within 2s, at ") {
+		t.Errorf("a hub that is late: %q", got)
+	}
+	close(hold)
+	slow.Close()
+	s.Close()
+	r.url = s.URL
+	if got := r.hook(); !strings.HasPrefix(got, noAnswer+" to PreToolUse before the limit of 2s, at ") || !strings.Contains(got, "connect") {
+		t.Errorf("a closed door: %q", got)
+	}
 }
 
 func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
 	r.t.Helper()
 	for end := time.Now().Add(limit); !ok(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(end) {
-			r.t.Fatalf("%s: not within %s", what, limit)
+			r.t.Fatalf("%s: not within %s; the last answer to a hook: %q", what, limit, r.last)
 		}
 	}
 }
