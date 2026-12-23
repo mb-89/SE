@@ -4331,6 +4331,7 @@
   fields:
     code:
       - internal/pages
+      - process/pages
     commands:
       - help: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         name: cockpit
@@ -4340,6 +4341,22 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
+      - help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+        inputs:
+          - help: the page, for example docs
+            name: page
+            positional: true
+            required: true
+            type: text
+          - help: the answers to the questions of the page, as key=value
+            name: choices
+            type: text
+        name: snapshot
+        places:
+          shell: writes the file and prints its path
+          tool: writes the file and gives its path, for you to show it to the person
+        purpose: make a page of SE as one file
+        request: pages/snapshot
     element: pages
     errors:
       - description: SE has no page of this name.
@@ -4378,10 +4395,19 @@
         level: error
         name: pages.snapshot.loads
         remedy: report the line as a fault of SE
+      - description: Two topics of the help have the same address on the page of the documentation.
+        fixed: the command stopped here, and nothing after it ran
+        id: pag-007
+        level: error
+        name: pages.topics
+        remedy: give one of the two topics another name in the module that brings it
     help:
       - kind: command
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
+      - kind: command
+        text: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+        topic: snapshot
       - kind: error
         text: 'SE has no page of this name. Remedy: choose one of the pages that the line names; for the main one run se cockpit.'
         topic: pag-001
@@ -4412,6 +4438,11 @@
         topic: pag-006
         was:
           - pages.snapshot.loads
+      - kind: error
+        text: 'Two topics of the help have the same address on the page of the documentation. Remedy: give one of the two topics another name in the module that brings it.'
+        topic: pag-007
+        was:
+          - pages.topics
       - kind: term
         see:
           - cockpit
@@ -4425,6 +4456,8 @@
         what: the browser and its File System Access
       obs:
         what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
+    owns:
+      - path: review/
     parameters: []
     ports:
       accept:
@@ -4567,7 +4600,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: 4e2288a21c50
+  hash: 88ba9647ddf1
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

@@ -252,6 +252,38 @@ func TemplateEntries(ts *templates.Set) []Entry {
 	return out
 }
 
+// FieldEntries gives one help entry per top-level field of each template of ts, kind field, topic "<template>.<field>": its
+// help text, whether an item must have it, its value as the template writes it, and the template that set it.
+func FieldEntries(ts *templates.Set) []Entry {
+	var out []Entry
+	for _, n := range ts.Names() {
+		t := ts.Get(n)
+		props, _ := t.Schema["properties"].(map[string]any)
+		must, _ := t.Schema["required"].([]any)
+		for _, topic := range fieldsOf(t) {
+			f := topic[strings.Index(topic, ".")+1:]
+			var parts []string
+			if p, ok := props[f].(map[string]any); ok {
+				if d, _ := p["description"].(string); d != "" {
+					parts = append(parts, d)
+				}
+			}
+			if slices.Contains(must, any(f)) {
+				parts = append(parts, "Required.")
+			}
+			if v, ok := child(t.Value, f); ok {
+				parts = append(parts, "Value: "+oneLine(v)+".")
+			}
+			if src := t.Source(f); src != "" && src != t.Name {
+				parts = append(parts, "From the template "+src+".")
+			}
+			out = append(out, Entry{Topic: topic, Kind: "field", Text: strings.Join(parts, " "),
+				See: []string{strings.ToLower(n) + " template"}})
+		}
+	}
+	return out
+}
+
 // tokens gives the words of a question in lower case, with quotes and end marks cut off.
 func tokens(q string) []string {
 	var out []string

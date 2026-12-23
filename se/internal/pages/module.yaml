@@ -11,6 +11,22 @@ commands:
       session: gives the link of the cockpit in the chat
       tool: gives the agent the link of the cockpit
     request: pages/open
+  - name: snapshot
+    purpose: make a page of SE as one file
+    help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+    places:
+      shell: writes the file and prints its path
+      tool: writes the file and gives its path, for you to show it to the person
+    request: pages/snapshot
+    inputs:
+      - name: page
+        type: text
+        help: the page, for example docs
+        positional: true
+        required: true
+      - name: choices
+        type: text
+        help: the answers to the questions of the page, as key=value
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -48,6 +64,12 @@ errors:
     name: pages.snapshot.loads
     description: The copy of the page would load something from the network, and a copy must work without it.
     remedy: report the line as a fault of SE
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-007
+    name: pages.topics
+    description: Two topics of the help have the same address on the page of the documentation.
+    remedy: give one of the two topics another name in the module that brings it
     level: error
     fixed: the command stopped here, and nothing after it ran
 help:
@@ -99,4 +121,8 @@ ports:
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/pages]
+code: [internal/pages, process/pages]
+
+# The paths the module owns (MOD1.5): the pages that it writes as files. A .gitignore in the folder keeps them out of Git.
+owns:
+  - {path: "review/"}

@@ -51,6 +51,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
 		"docs/manifest.md":  "work",    // the list of the documents (Story 8)
 		".se/size.said.txt": "work",    // SE told the project's size
+		"review/":           "pages",   // the pages that SE writes as files (PG15)
 		"skills/.gitkeep":   "process"} // the folder of a module's skills (PS6.1)
 	for p, l := range old.Owners {
 		want[p] = label[l]

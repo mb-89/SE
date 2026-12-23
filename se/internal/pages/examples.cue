@@ -15,6 +15,7 @@ package msg
 }
 
 #requests: "pages/snapshot": {
+	commands: ["snapshot"]
 	examples: "se snapshot status": {
 		ask: {args: page: "status", actor: "person", proof: "typed command"}
 		answer: link: =~"^review/status-"

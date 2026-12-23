@@ -61,6 +61,9 @@ func Open(l *List, d OpenDoors, ask Ask, name string) (Opened, error) {
 	if d.Cloud {
 		return Opened{Text: CloudLine}, nil
 	}
+	if p.Kind != Vault {
+		return Opened{}, l.file(name)
+	}
 	content, err := p.Content(ask)
 	if err != nil {
 		return Opened{}, err

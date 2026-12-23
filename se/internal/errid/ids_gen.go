@@ -475,6 +475,8 @@ const (
 	PagesSnapshotLoads known = "pag-006"
 	// PagesSnapshotNone: Nobody said what a copy of this page holds, so SE makes none.
 	PagesSnapshotNone known = "pag-004"
+	// PagesTopics: Two topics of the help have the same address on the page of the documentation.
+	PagesTopics known = "pag-007"
 	// PagesUnknown: SE has no page of this name.
 	PagesUnknown known = "pag-001"
 	// PrivateKind: SE does not know what kind of text is about to leave the machine, so it does not check it.
@@ -1223,6 +1225,7 @@ func Errors() []Entry {
 		{ID: PagesSnapshotNone, Name: "pages.snapshot.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesSnapshotBroken, Name: "pages.snapshot.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesSnapshotLoads, Name: "pages.snapshot.loads", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesTopics, Name: "pages.topics", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

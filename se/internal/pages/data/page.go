@@ -22,17 +22,20 @@ type Kind int
 const (
 	// Vault is a page that SE gives as an obs vault; obs-html serves it live (D2).
 	Vault Kind = iota + 1
+	// Ready is a page that its package draws whole: Bytes gives the finished file.
+	Ready
 )
 
 // Ask is what a page's content gets: the workspace that asks.
 type Ask struct{ Workspace string }
 
-// Page is one page of the page list (D7). A Vault page gives Content.
+// Page is one page of the page list (D7). A Vault page gives Content, a Ready page Bytes.
 type Page struct {
 	Name     string
 	Kind     Kind
 	Document bool
 	Content  func(Ask) (frame.Page, error)
+	Bytes    func(ask Ask, choices map[string]string) ([]byte, error)
 	Rule     Rule // what a snapshot holds; nil: the page cannot be snapshotted (D12)
 }
 
@@ -63,7 +66,7 @@ func (l *List) Register(p Page) error {
 		return fmt.Errorf("a page without a name")
 	case l.pages[p.Name].Name != "":
 		return fmt.Errorf("the page %s is registered twice", p.Name)
-	case p.Kind != Vault || p.Content == nil:
+	case (p.Kind != Vault || p.Content == nil) && (p.Kind != Ready || p.Bytes == nil):
 		return fmt.Errorf("the page %s has no content", p.Name)
 	}
 	l.pages[p.Name] = p
@@ -83,6 +86,12 @@ func (l *List) Names() []string { return slices.Sorted(maps.Keys(l.pages)) }
 func (l *List) unknown(name string) error {
 	return msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
 		"ask for one of: "+fmt.Sprint(l.Names()))
+}
+
+// file is the refusal of a page that is a file and nothing that a server shows.
+func (l *List) file(name string) error {
+	return msg.Refuse(errid.PagesUnknown, "the page "+name+" is a file", "a page that a server shows",
+		"make the file with se snapshot "+name)
 }
 
 // CockpitLink gives the cockpit's link for the repository owner/name, which stands after # (repos); with none, the bare

@@ -31,7 +31,7 @@ func (m *Module) Serve(p sio.HubPort) (stop func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	stopSnap, err := p.Answer(SnapshotName, m.snapshot)
+	stopSnap, err := p.Answer(SnapshotName, m.Snapshot)
 	if err != nil {
 		stopOpen()
 		return nil, err
@@ -57,8 +57,8 @@ func (m *Module) open(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Text: o.Text, Link: o.Link}}, nil
 }
 
-// snapshot answers pages/snapshot: the path of the file, or the rule's questions as lines (D13).
-func (m *Module) snapshot(ask msg.Message) ([]msg.Message, error) {
+// Snapshot answers pages/snapshot: the path of the file, or the rule's questions as lines (D13).
+func (m *Module) Snapshot(ask msg.Message) ([]msg.Message, error) {
 	r, err := request(ask, SnapshotName)
 	if err != nil {
 		return nil, err
