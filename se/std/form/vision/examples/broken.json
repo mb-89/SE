@@ -1,0 +1,11 @@
+[
+  {"fault": "a bet that nothing can prove wrong",
+   "patch": [{"op": "remove", "path": "/the_bet/wrong_if"}],
+   "errors": [{"path": "/the_bet/wrong_if", "rule": "doc-103", "says": ""}]},
+  {"fault": "nothing about today",
+   "patch": [{"op": "remove", "path": "/today"}],
+   "errors": [{"path": "/today", "rule": "doc-103", "says": ""}]},
+  {"fault": "a placeholder that is still there",
+   "patch": [{"op": "replace", "path": "/gap", "value": "<what is missing>"}],
+   "errors": [{"path": "/gap", "rule": "doc-101", "says": ""}]}
+]

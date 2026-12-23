@@ -1,0 +1,11 @@
+[
+  {"fault": "a test that shows nothing",
+   "patch": [{"op": "remove", "path": "/tests/0/shows"}],
+   "errors": [{"path": "/tests/0/shows", "rule": "doc-103", "says": ""}]},
+  {"fault": "one test with no reason",
+   "patch": [{"op": "remove", "path": "/tests/2/red_because"}],
+   "errors": [{"path": "/tests", "rule": "doc-120", "says": "why it is red"}]},
+  {"fault": "one ID twice",
+   "patch": [{"op": "replace", "path": "/tests/1/id", "value": "T1"}],
+   "errors": [{"path": "/tests", "rule": "doc-120", "says": "ID of its own"}]}
+]
