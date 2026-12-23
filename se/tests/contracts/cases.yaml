@@ -7534,38 +7534,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.work/backlog.1
-  source: se/internal/msg/contracts.cue
-  text: 'pages work/backlog: Sends proof for an act: an ask that meets act carries proof (page button)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.work/backlog.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.work/backlog.2
-  source: se/internal/msg/contracts.cue
-  text: 'pages work/backlog: Takes the answer of example "backlog F12": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.work/backlog.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.work/bless.1
   source: se/internal/msg/contracts.cue
   text: 'pages work/bless: Sends proof for an act: an ask that meets act carries proof (page button)'
@@ -7616,7 +7584,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.work/bless.4
   source: se/internal/msg/contracts.cue
-  text: 'pages work/bless: Takes the answer of example "the issue of gate 6": the fake responder gives it; the caller does not fail'
+  text: 'pages work/bless: Takes the answer of example "the issue that puts F12 into the backlog": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
@@ -7632,7 +7600,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.work/bless.5
   source: se/internal/msg/contracts.cue
-  text: 'pages work/bless: Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail'
+  text: 'pages work/bless: Takes the answer of example "the issue of gate 6": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
@@ -7648,7 +7616,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.work/bless.6
   source: se/internal/msg/contracts.cue
-  text: 'pages work/bless: Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail'
+  text: 'pages work/bless: Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
@@ -7656,6 +7624,22 @@
   run:
     args:
       case: CT.pages.work/bless.6
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.pages.work/bless.7
+  source: se/internal/msg/contracts.cue
+  text: 'pages work/bless: Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.pages.work/bless.7
     call: pending
   want:
     result:
@@ -7784,38 +7768,6 @@
   run:
     args:
       case: CT.pages.work/state.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.work/unbacklog.1
-  source: se/internal/msg/contracts.cue
-  text: 'pages work/unbacklog: Sends proof for an act: an ask that meets act carries proof (page button)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.work/unbacklog.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.work/unbacklog.2
-  source: se/internal/msg/contracts.cue
-  text: 'pages work/unbacklog: Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.work/unbacklog.2
     call: pending
   want:
     result:
@@ -11198,54 +11150,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.work/backlog.1
-  source: se/internal/msg/contracts.cue
-  text: 'work work/backlog: Answers example "backlog F12": the answer meets guarantee and the example; the calls are the scripted ones, in order'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.work/backlog.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.work/backlog.2
-  source: se/internal/msg/contracts.cue
-  text: 'work work/backlog: Refuses an agent (F64): example "backlog F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Backlog"". Nothing is written'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.work/backlog.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.work/backlog.3
-  source: se/internal/msg/contracts.cue
-  text: 'work work/backlog: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.work/backlog.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.1
   source: se/internal/msg/contracts.cue
   text: 'work work/bless: Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
@@ -11280,7 +11184,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.3
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Answers example "the issue of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order'
+  text: 'work work/bless: Answers example "the issue that puts F12 into the backlog": the answer meets guarantee and the example; the calls are the scripted ones, in order'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11296,7 +11200,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.4
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
+  text: 'work work/bless: Answers example "the issue of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11312,7 +11216,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.5
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
+  text: 'work work/bless: Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11328,7 +11232,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.6
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11344,7 +11248,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.7
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11360,7 +11264,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.8
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the issue of gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11376,7 +11280,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.9
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the issue that puts F12 into the backlog" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11392,7 +11296,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.10
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the issue of gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11408,7 +11312,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.11
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  text: 'work work/bless: Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -11416,6 +11320,38 @@
   run:
     args:
       case: CT.work.work/bless.11
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.work.work/bless.12
+  source: se/internal/msg/contracts.cue
+  text: 'work work/bless: Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.work.work/bless.12
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.work.work/bless.13
+  source: se/internal/msg/contracts.cue
+  text: 'work work/bless: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.work.work/bless.13
     call: pending
   want:
     result:
@@ -11592,54 +11528,6 @@
   run:
     args:
       case: CT.work.work/state.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.work/unbacklog.1
-  source: se/internal/msg/contracts.cue
-  text: 'work work/unbacklog: Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.work/unbacklog.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.work/unbacklog.2
-  source: se/internal/msg/contracts.cue
-  text: 'work work/unbacklog: Refuses an agent (F64): example "work on F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Work on it"". Nothing is written'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.work/unbacklog.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.work/unbacklog.3
-  source: se/internal/msg/contracts.cue
-  text: 'work work/unbacklog: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.work/unbacklog.3
     call: pending
   want:
     result:

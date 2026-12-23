@@ -194,7 +194,7 @@ const (
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
 	// HubModuleOther: A part of SE acted as a module that its program does not run.
-	HubModuleOther known = "hub-082"
+	HubModuleOther known = "hub-080"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
@@ -210,7 +210,7 @@ const (
 	// HubModulesNone: The folder with the workspace's own modules has no install record.
 	HubModulesNone known = "hub-046"
 	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
-	HubNameClient known = "hub-080"
+	HubNameClient known = "hub-082"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
 	// HubNameKind: The name is of another kind than the operation, such as a value that is called like a request.
@@ -843,7 +843,7 @@ const (
 	ToolsNoGo known = "cli-003"
 	// ToolsNotBuilt: This copy of SE does not hold the side tool.
 	ToolsNotBuilt known = "cli-002"
-	// TraceClipped: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
+	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
 	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
 	TraceLook known = "chk-027"
@@ -851,8 +851,12 @@ const (
 	TraceNothing known = "chk-028"
 	// TraceOrphan: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
 	TraceOrphan known = "chk-045"
+	// TraceTestNotRequirement: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file and its tests without one. A file with no such line at all has the finding chk-028.
+	TraceTestNotRequirement known = "chk-110"
 	// TraceUnknown: Every ID in a trace names an item that exists.
 	TraceUnknown known = "chk-046"
+	// TraceUnserved: Each requirement is served by a design, by code or by a test, so that nothing you ask for is forgotten. The finding names the page and the requirements that nothing serves. It waits until the first requirement of the project is served.
+	TraceUnserved known = "chk-111"
 	// TrailerStep: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
 	TrailerStep known = "chk-040"
 	// ValuesBad: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
@@ -990,7 +994,7 @@ func Rules() []Entry {
 		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
-		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: TraceClipped, Name: "trace.clipped", Level: "error", Expects: "nothing outside a backlogged branch links into it"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
@@ -998,6 +1002,8 @@ func Rules() []Entry {
 		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
 		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
 		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
+		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
+		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1276,8 +1282,8 @@ func Errors() []Entry {
 		{ID: MsgRuleKind, Name: "msg.rule.kind", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
