@@ -68,7 +68,7 @@ function answer(method, url, body) {
   };
   if (!p) return { default_branch: 'main' };
   if (p === 'issues') {
-    const [labels, page] = [url.searchParams.get('labels').split(','), Number(url.searchParams.get('page') || 1)];
+    const [labels, page] = [(url.searchParams.get('labels') || '').split(',').filter(Boolean), Number(url.searchParams.get('page') || 1)];
     return repo.issues.filter((i) => i.state === 'open' && labels.every((name) => i.labels.some((l) => l.name === name))).slice((page - 1) * 100, page * 100).map(shown);
   }
   if (p === 'issues/comments') return Object.values(repo.comments).flat().filter((c) => c.created_at >= url.searchParams.get('since'));
