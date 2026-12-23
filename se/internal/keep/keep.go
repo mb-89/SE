@@ -99,6 +99,9 @@ func (f Front) Bytes() []byte { return []byte(f.Open + f.Head + f.Close + f.Body
 // LF gives a text with the line ends of a YAML value.
 func LF(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 
+// Plain gives a text for a reader: with those line ends, and without a mark of the byte order.
+func Plain(s string) string { return LF(strings.TrimPrefix(s, BOM)) }
+
 // EOL gives the line end of a text: that of its first line, "\n" for a text without one.
 func EOL(s string) string {
 	if i := strings.IndexByte(s, '\n'); i > 0 && s[i-1] == '\r' {
@@ -168,4 +171,32 @@ func Set(old []byte, texts ...[2]string) ([]byte, error) {
 		at += 2
 	}
 	return YAML(old, &doc)
+}
+
+// Fence follows the blocks of code of a Markdown text, line by line. The zero value stands outside one.
+type Fence struct{ mark string }
+
+// In takes the next line and says whether it belongs to a block of code, as its first and last line do. A line such as "```go test```
+// runs it" opens none: a block of ` has no more of them on its first line.
+func (f *Fence) In(line string) bool {
+	l := strings.TrimSpace(line)
+	c := byte('`')
+	if strings.HasPrefix(l, "~") {
+		c = '~'
+	}
+	n := 0
+	for n < len(l) && l[n] == c {
+		n++
+	}
+	if f.mark != "" {
+		if n == len(l) && strings.HasPrefix(l, f.mark) {
+			f.mark = ""
+		}
+		return true
+	}
+	if n >= 3 && (c == '~' || !strings.Contains(l[n:], "`")) {
+		f.mark = l[:n]
+		return true
+	}
+	return false
 }

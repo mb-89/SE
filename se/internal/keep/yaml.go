@@ -394,7 +394,7 @@ func deep(n *yaml.Node) bool {
 // like gives the new value the form of the old one: a list or a map on one line, a text in quotes.
 func like(old, to *yaml.Node) *yaml.Node {
 	n := *to
-	n.HeadComment, n.LineComment, n.FootComment = "", "", "" // they stand in the text already
+	n.HeadComment, n.LineComment, n.FootComment = "", "", "" // those of the old value stay on their lines
 	switch {
 	case old.Kind == to.Kind && (to.Kind == yaml.MappingNode || to.Kind == yaml.SequenceNode) && len(old.Content) > 0 && old.Style&yaml.FlowStyle != 0:
 		n.Style |= yaml.FlowStyle
@@ -417,7 +417,7 @@ func render(key, val *yaml.Node, col int, eol string) ([]string, error) {
 
 // lines gives a value as YAML lines at the column col.
 func lines(n *yaml.Node, col int, eol string) ([]string, error) {
-	s, err := Text(n)
+	s, err := Text(unsaid(n))
 	if err != nil {
 		return nil, err
 	}
@@ -429,6 +429,19 @@ func lines(n *yaml.Node, col int, eol string) ([]string, error) {
 		out[i] = l + eol
 	}
 	return out, nil
+}
+
+// unsaid gives n without the comments of the nodes that were read from a text: they stand there already.
+func unsaid(n *yaml.Node) *yaml.Node {
+	c := *n
+	if n.Line > 0 {
+		c.HeadComment, c.LineComment, c.FootComment = "", "", ""
+	}
+	c.Content = make([]*yaml.Node, len(n.Content))
+	for i, e := range n.Content {
+		c.Content[i] = unsaid(e)
+	}
+	return &c
 }
 
 // Text gives a value as YAML with an indent of two. It reads as the same value: a text of several lines that begins with a

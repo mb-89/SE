@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"path"
+	"regexp"
 	"strings"
 
 	"se/internal/api"
@@ -71,6 +72,9 @@ const before = "The note before this one:"
 // shown is the key that a start puts into the note when it gave the kept text to a session.
 const shown = "shown"
 
+// ownWords are the lines at the top of the note that SE writes (handoverBody).
+var ownWords = regexp.MustCompile(`^Open step: .*\nDone: .*\nNext: .*(\n|$)`)
+
 // byHand gives the text that the next note keeps of the note b: all of it when it is not as SE wrote it (sum), else the text that it
 // keeps itself and no start has shown. A line of the front matter that is none of SE's comes with it.
 func byHand(b []byte) string {
@@ -94,15 +98,17 @@ func byHand(b []byte) string {
 		if body = strings.TrimSpace(kept); seen {
 			body = ""
 		}
+	} else { // somebody changed it: their words stay, and those of SE come anew
+		body = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ownWords.ReplaceAllString(body, "")), before+"\n"))
 	}
 	return strings.TrimSpace(strings.Join(own, "\n") + "\n\n" + body)
 }
 
-// tellShown writes into the note that a start has shown the text it keeps. Where that fails, the text stays for the next one.
-func tellShown(files sio.Files) {
-	b, err := files.Read(handoverPath)
+// tellShown writes into the note b that a start has shown the text it keeps. Where that fails, or another note is there now, the text stays
+// for the next start.
+func tellShown(files sio.Files, b []byte) {
 	f, ok := keep.Cut(b)
-	if err != nil || !ok || !strings.Contains(keep.LF(f.Body), "\n"+before+"\n") || strings.Contains(keep.LF("\n"+f.Head), "\n"+shown+": ") {
+	if !ok || !strings.Contains(keep.LF(f.Body), "\n"+before+"\n") || strings.Contains(keep.LF("\n"+f.Head), "\n"+shown+": ") {
 		return
 	}
 	f.Head += shown + ": a start gave it to a session" + keep.EOL(f.Open)
@@ -154,12 +160,13 @@ func handoverBody(st Status) string {
 
 // LastHandover gives the text of the last handover note without its front matter (F6: a session start reads it),
 // or "" when there is none.
-func LastHandover(f sio.Files) (string, error) {
-	b, err := f.Read(handoverPath)
+// b is the note as it was read.
+func LastHandover(f sio.Files) (text string, b []byte, err error) {
+	b, err = f.Read(handoverPath)
 	if errors.Is(err, sio.ErrNotFound) {
-		return "", nil
+		return "", nil, nil
 	} else if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	lines := strings.Split(string(b), "\n")
 	format, body := "", lines
@@ -175,7 +182,7 @@ func LastHandover(f sio.Files) (string, error) {
 		}
 	}
 	if err := api.Format(handoverPath, format, handoverFormat); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return strings.TrimSpace(strings.Join(body, "\n")), nil
+	return strings.TrimSpace(strings.Join(body, "\n")), b, nil
 }

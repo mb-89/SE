@@ -236,3 +236,16 @@ func TestAFieldHoldsABlockOfCode(t *testing.T) {
 		t.Errorf("the home reads as another document: %v\n%s", err, home)
 	}
 }
+
+// A block that only shows how a document looks is not the document.
+func TestAnExampleOfABlockIsNotTheData(t *testing.T) {
+	tp := pugh(t)
+	home, err := tp.Home(Doc{Template: tp.Ref(), ID: "x", State: Complete, Instance: transport(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := strings.Replace(string(home), "```se:pugh\n", "It looks so:\n\n````md\n```se:pugh\ntitle: an example\n```\n````\n\n```se:pugh\n", 1)
+	if d, err := ReadHome([]byte(b)); err != nil || Hash(d.Instance) != Hash(transport(t)) {
+		t.Errorf("the example is read: %v", err)
+	}
+}

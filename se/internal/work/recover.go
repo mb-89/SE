@@ -10,6 +10,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/vc"
 	"se/internal/work/state"
@@ -170,14 +171,14 @@ func whole(p string, b []byte) bool {
 	if checks.IsTest(p) {
 		return false
 	}
-	md, fence, seen := path.Ext(p) == ".md", false, 0
+	md, code, fence, seen := path.Ext(p) == ".md", false, keep.Fence{}, 0
 	for l := range strings.Lines(string(b)) {
 		l = strings.TrimRight(l, "\r\n")
-		if t := strings.TrimSpace(l); md && seen == 0 && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
-			fence = !fence
+		if md && seen == 0 {
+			code = fence.In(l)
 		}
 		switch {
-		case fence:
+		case code:
 		case strings.HasPrefix(l, "<<<<<<< "):
 			seen = 1
 		case seen == 1 && l == "=======":
