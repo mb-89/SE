@@ -347,6 +347,8 @@ const (
 	ItemsUnknown known = "itm-017"
 	// ItemsUnreadable: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it.
 	ItemsUnreadable known = "itm-003"
+	// JoinLost: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+	JoinLost known = "chk-113"
 	// LandApart: Your branch and the one on the remote both have commits that the other lacks.
 	LandApart known = "chk-050"
 	// LandBranchCard: This project works with cards, and the work of a card is pushed from its own branch.
@@ -978,6 +980,7 @@ func Rules() []Entry {
 		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
 		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
 		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
+		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

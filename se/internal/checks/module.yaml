@@ -793,6 +793,12 @@ errors:
     remedy: add the link to what serves it, or drop the requirement, or put it into the backlog
     level: warning
     expects: each requirement is served by a design, by code or by a test
+  - id: chk-113
+    name: join.lost
+    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+    remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
+    level: error
+    expects: "a join has what each parent added, or a message of the push names what goes"
 help:
   - topic: finding
     kind: term
