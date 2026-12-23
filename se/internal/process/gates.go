@@ -128,6 +128,29 @@ type Brief struct {
 	Changed []Changed
 	Part    string // the heading of the part of the report about the change
 	delta   []Note // the notes of the method for a change alone
+	// Gone and Copies are of the backlog (F53.b): what the reviewer does not read, and for each page that holds some of it
+	// the copy without it.
+	Gone   []string
+	Copies []Copy
+}
+
+// Copy is a page of the chapter, and the file that the reviewer reads in its place.
+type Copy struct{ Page, At string }
+
+// Without gives the brief without what is in the backlog: gone and copies are as Brief has them.
+func (b Brief) Without(gone []string, copies []Copy) Brief {
+	b.Gone, b.Copies = gone, copies
+	var paths []string
+	for _, p := range b.Paths {
+		if i := slices.IndexFunc(copies, func(c Copy) bool { return c.Page == p }); i >= 0 {
+			p = copies[i].At
+		}
+		if !slices.Contains(gone, p) {
+			paths = append(paths, p)
+		}
+	}
+	b.Paths = paths
+	return b
 }
 
 // Changed is a thing whose text changed, or its file when the file has no item.
@@ -138,6 +161,18 @@ func (b Brief) Text() string {
 	lines := []string{"Review " + b.Gate + ". Read only these files of the chapter: " + strings.Join(b.Paths, ", ") + "."}
 	if b.Since != "" {
 		lines[0] = "Review the change of " + b.Gate + " since the last review, of the commit " + b.Since + ", and nothing else. Read only these files: " + strings.Join(b.Paths, ", ") + "."
+	}
+	if len(b.Gone) > 0 {
+		lines = append(lines, "These are in the backlog. Do not read them: "+strings.Join(b.Gone, ", ")+".")
+	}
+	if len(b.Copies) > 0 {
+		var cs []string
+		for _, c := range b.Copies {
+			cs = append(cs, c.At+" for "+c.Page)
+		}
+		lines = append(lines, "A part of these pages is in the backlog. Read the copy without it, and name the page in the report: "+strings.Join(cs, ", ")+".")
+	}
+	if b.Since != "" {
 		for _, c := range b.Changed {
 			lines = append(lines, "", c.Name+" was:", quoted(c.Was), c.Name+" is now:", quoted(c.Now))
 		}

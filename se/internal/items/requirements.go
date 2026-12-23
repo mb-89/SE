@@ -336,8 +336,8 @@ func sectionEnd(lines []string, at, level int) int {
 
 // Without gives the file p as the reviewer of a gate reads it: without what is in the backlog (F53.b). clipped are the IDs of
 // what is out of the work, as trace/current has them. keep is false for a file that is one of them itself. A thing that
-// stands inside one of them and goes on stays.
-func Without(p string, b []byte, clipped []string) (out []byte, keep bool) {
+// stands inside one of them and goes on stays. needs are those of Definitions.
+func Without(p string, b []byte, clipped []string, needs ...string) (out []byte, keep bool) {
 	if slices.Contains(clipped, p) {
 		return nil, false
 	}
@@ -346,7 +346,7 @@ func Without(p string, b []byte, clipped []string) (out []byte, keep bool) {
 	}
 	lines := strings.SplitAfter(string(b), "\n")
 	cut := make([]bool, len(lines)+1)
-	for _, d := range Definitions(p, b) { // in the order of the page: what stands inside comes later
+	for _, d := range Definitions(p, b, needs...) { // in the order of the page: what stands inside comes later
 		gone := slices.Contains(clipped, d.ID)
 		if d.Own && gone {
 			return nil, false

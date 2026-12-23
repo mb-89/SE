@@ -1,7 +1,10 @@
 package app
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -13,6 +16,7 @@ import (
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
@@ -102,8 +106,12 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
+	reviewer, err := brief(x, s, len(waiting) > 0)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot leave out of the brief what is in the backlog ("+err.Error()+")", "se "+s.ID+" again")
+	}
 	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + brief(x, s, len(waiting) > 0))
+		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + reviewer)
 	if first != "" || len(waiting) > 0 || !state.ToForm(x.Files, s) {
 		return a
 	}
@@ -116,24 +124,108 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
-// of a chapter, and for a gate whose preparation is not done.
-func brief(x sio.IO, s state.Step, early bool) string {
+// of a chapter, and for a gate whose preparation is not done. What is in the backlog is not in it (F53.b).
+func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	if !s.Gate || early {
-		return ""
+		return "", nil
 	}
 	r, _ := process.ProjectGuidance(x.Files, x.VCS) // a process that does not load gives no brief, and se state says why
 	b, err := process.BriefOf(r, s.ID)
 	if err != nil {
-		return ""
+		return "", nil
+	}
+	clipped, cut, err := checks.Clipped(x)
+	if err != nil {
+		return "", err
 	}
 	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == state.SizeDelta {
 		var changed []process.Changed
 		for _, e := range r.Edits {
-			changed = append(changed, process.Changed{Name: e.ID, Was: e.Was, Now: e.Now})
+			was, _ := cut(e.Path, []byte(e.Was)) // nothing for a page that is in the backlog as a whole
+			now, _ := cut(e.Path, []byte(e.Now))
+			if !slices.Contains(clipped, e.ID) && (len(clipped) == 0 || !bytes.Equal(was, now)) {
+				changed = append(changed, process.Changed{Name: e.ID, Was: string(was), Now: string(now)})
+			}
 		}
 		b = b.ForChange(r.Base, r.Part(), r.Paths, changed)
 	}
-	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text()
+	if len(clipped) > 0 {
+		gone, copies, err := withoutBacklog(x, b, clipped, cut)
+		if err != nil {
+			return "", err
+		}
+		b = b.Without(gone, copies)
+	}
+	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text(), nil
+}
+
+// cutPages is the folder with the pages of a gate without what is in the backlog. Each brief makes those of its gate anew.
+const cutPages = ".se/review/"
+
+// withoutBacklog gives what of the files of the brief is in the backlog, and writes a copy of each page that holds some of it.
+// The report of the gate stays whole: the reviewer writes in it.
+func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string, []byte) ([]byte, bool)) (gone []string, copies []process.Copy, err error) {
+	files, err := checks.Tree(x.VCS)
+	if err != nil {
+		return nil, nil, err
+	}
+	dir := cutPages + b.Gate
+	if err := emptied(x.Files, dir); err != nil {
+		return nil, nil, err
+	}
+	reads := func(p string) bool {
+		return wstate.OwnerOf(b.Paths, p) != "" && !strings.HasPrefix(p, b.Report)
+	}
+	for _, id := range clipped { // a file of code, or one test of it
+		if p, _, test := strings.Cut(id, "::"); reads(p) && (!test || !slices.Contains(clipped, p)) {
+			gone = append(gone, id)
+		}
+	}
+	for _, p := range files {
+		if path.Ext(p) != ".md" || !reads(p) {
+			continue
+		}
+		page, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			continue // a file that is gone, but not committed yet
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		switch out, keep := cut(p, page); {
+		case !keep:
+			gone = append(gone, p)
+		case !bytes.Equal(out, page):
+			c := process.Copy{Page: p, At: dir + "/" + p}
+			if err := x.Files.Write(c.At, out, process.ModuleName); err != nil {
+				return nil, nil, err
+			}
+			copies = append(copies, c)
+		}
+	}
+	slices.Sort(gone)
+	return gone, copies, nil
+}
+
+// emptied removes all that is below the folder dir; a missing one is no error.
+func emptied(f sio.Files, dir string) error {
+	names, err := f.List(dir)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil
+	}
+	for _, n := range names {
+		p := dir + "/" + n
+		if f.Remove(p, process.ModuleName) == nil {
+			continue
+		}
+		if err := emptied(f, p); err != nil { // a folder with files in it
+			return err
+		}
+		if err := f.Remove(p, process.ModuleName); err != nil {
+			return err
+		}
+	}
+	return err
 }
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
