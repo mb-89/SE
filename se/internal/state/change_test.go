@@ -167,7 +167,10 @@ func TestTheIDsOfAList(t *testing.T) {
 		}
 	}
 	k, _ := FrontMatter([]byte("---\none: &a F1\nmany: &b [F2, F3]\ntraces: [*a, *b]\nx: *b\ny: *a\n---\n"))
-	if k["traces"] != "[F1, F2, F3]" || k["x"] != "[F2, F3]" || k["y"] != "F1" {
+	if k["traces"] != "[*a, *b]" || k["x"] != "*b" || k["y"] != "*a" {
 		t.Errorf("aliases: %v", k)
+	}
+	if k, _ := FrontMatter([]byte("---\nid: A\ntraces: &x [F1, *x]\n---\n")); k["traces"] != "[F1, *x]" {
+		t.Errorf("a list that holds itself: %v", k)
 	}
 }

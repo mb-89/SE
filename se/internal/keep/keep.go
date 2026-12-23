@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -78,11 +79,11 @@ type Front struct {
 
 // Cut cuts a Markdown file at its front matter; ok says whether it has one. Without one, Body is the whole file.
 func Cut(b []byte) (f Front, ok bool) {
-	lines := split(string(b), "\n")
-	if len(lines) < 3 || strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(lines[0], BOM), "\n"), "\r") != "---" {
+	lines := split(string(b))
+	if len(lines) < 2 || strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(lines[0], BOM), "\n"), "\r") != "---" {
 		return Front{Body: string(b)}, false
 	}
-	for i := 2; i < len(lines); i++ {
+	for i := 1; i < len(lines); i++ {
 		if strings.HasPrefix(lines[i], "---") {
 			return Front{lines[0], strings.Join(lines[1:i], ""), lines[i], strings.Join(lines[i+1:], "")}, true
 		}
@@ -118,30 +119,8 @@ func Like(file, s string) string {
 	return strings.ReplaceAll(LF(s), "\n", "\r\n")
 }
 
-// split cuts a text after each of the line ends given; the last line may have none.
-func split(s string, ends ...string) []string {
-	var out []string
-	from := 0
-	for i := 0; i < len(s); {
-		n := 0
-		for _, e := range ends {
-			if strings.HasPrefix(s[i:], e) {
-				n = len(e)
-				break
-			}
-		}
-		if n == 0 {
-			i++
-			continue
-		}
-		i += n
-		out, from = append(out, s[from:i]), i
-	}
-	if from < len(s) {
-		out = append(out, s[from:])
-	}
-	return out
-}
+// split cuts a text into its lines, each with its line end; the last one may have none.
+func split(s string) []string { return slices.Collect(strings.Lines(s)) }
 
 func numbered(i int, line string) Line { return Line{i + 1, strings.TrimSpace(line)} }
 
@@ -176,10 +155,16 @@ func Set(old []byte, texts ...[2]string) ([]byte, error) {
 // Fence follows the blocks of code of a Markdown text, line by line. The zero value stands outside one.
 type Fence struct{ mark string }
 
+// bullets are the marks of a list before a text: a block of code can begin on their line.
+var bullets = regexp.MustCompile(`^(?:(?:[-*+]|\d+[.)])[ \t]+)+`)
+
 // In takes the next line and says whether it belongs to a block of code, as its first and last line do. A line such as "```go test```
 // runs it" opens none: a block of ` has no more of them on its first line.
 func (f *Fence) In(line string) bool {
-	l := strings.TrimSpace(line)
+	l := strings.TrimSpace(strings.TrimPrefix(line, BOM))
+	if f.mark == "" {
+		l = bullets.ReplaceAllString(l, "")
+	}
 	c := byte('`')
 	if strings.HasPrefix(l, "~") {
 		c = '~'

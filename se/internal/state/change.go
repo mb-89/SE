@@ -284,13 +284,9 @@ func FrontMatter(b []byte) (map[string]string, string) {
 	var doc yaml.Node
 	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
 		for i, m := 0, doc.Content[0].Content; i+1 < len(m); i += 2 {
-			v := m[i+1]
-			if v.Kind == yaml.AliasNode {
-				v = v.Alias
-			}
-			switch v.Kind {
-			case yaml.ScalarNode:
-				keys[m[i].Value] = strings.TrimSpace(v.Value)
+			switch v := m[i+1]; v.Kind {
+			case yaml.ScalarNode, yaml.AliasNode:
+				keys[m[i].Value] = strings.TrimSpace(strings.Join(texts(v), ""))
 			case yaml.SequenceNode:
 				keys[m[i].Value] = "[" + strings.Join(texts(v), ", ") + "]"
 			}
@@ -308,8 +304,8 @@ func FrontMatter(b []byte) (map[string]string, string) {
 // texts gives the texts of a value of YAML: those of a list in a list too, and an entry of a map as it is written, "F1: x".
 func texts(n *yaml.Node) (out []string) {
 	switch n.Kind {
-	case yaml.AliasNode:
-		return texts(n.Alias)
+	case yaml.AliasNode: // it is not followed: an anchor can hold itself
+		return []string{"*" + n.Value}
 	case yaml.SequenceNode:
 		for _, e := range n.Content {
 			out = append(out, texts(e)...)

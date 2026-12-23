@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/keep"
 )
 
 // E2 behaviour 13 (F5), HND1 (the person's decision of 20 Dec): a clear writes the handover note (handover/1) to the
@@ -29,7 +30,8 @@ func TestClearWritesTheHandoverLocally(t *testing.T) {
 	}
 	b, _ := tree.Read(handoverPath)
 	want := "---\nformat: handover/1\nhead: " + before.ID + "\n---\n\nOpen step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.\n"
-	want = strings.Replace(want, "\n---\n\n", "\nsum: "+sumOf("Open step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.")+"\n---\n\n", 1)
+	sum := sumOf("Open step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.")
+	want = strings.Replace(want, "\n---\n\n", "\nsum: "+sum+"\nstate: "+sum+"\n---\n\n", 1)
 	if string(b) != want {
 		t.Fatalf("note %q", b)
 	}
@@ -281,6 +283,22 @@ func TestANoteDoesNotGrowBySE(t *testing.T) {
 	for _, w := range []string{"First.", "Word 0.", "Word 1.", "Word 2.", "Word 3.", "Next: ", before} {
 		if n := strings.Count(string(b), w); n != 1 {
 			t.Errorf("%q stands %d times in\n%s", w, n, b)
+		}
+	}
+}
+
+// Words in the form of SE are the person's when SE did not write them.
+func TestANoteInTheFormOfSEStays(t *testing.T) {
+	const mine = "Open step: the pump test, half done.\nDone: the valve; the report is in my mail.\nNext: kickoff. Call before you touch the pump."
+	x, tree, _ := project(t, "work")
+	Handover(x)
+	b, _ := tree.Read(handoverPath)
+	f, _ := keep.Cut(b)
+	for name, note := range map[string]string{"alone": mine + "\n", "in a note of SE": f.Open + f.Head + f.Close + "\n" + mine + "\n"} {
+		_ = tree.Seed(handoverPath, []byte(note))
+		Handover(x)
+		if b, _ := tree.Read(handoverPath); !strings.Contains(string(b), mine) {
+			t.Errorf("%s:\n%s", name, b)
 		}
 	}
 }

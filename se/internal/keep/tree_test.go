@@ -70,7 +70,7 @@ func TestEveryDocumentKeepsItsText(t *testing.T) {
 			t.Errorf("%s: a second time changes it: %v", name, err)
 		}
 		var left []string
-		for _, l := range split(string(once), "\n") {
+		for _, l := range split(string(once)) {
 			if !strings.HasPrefix(l, "zz-") {
 				left = append(left, l)
 			}
