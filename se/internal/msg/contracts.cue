@@ -726,14 +726,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "checks/verdict": {
-	asks:    "request"
-	answers: "verdict"
-	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
-	assume: args: close({tree: #Text, target: "dev" | "release"})
-	guarantee: #Verdict
-}
-
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
@@ -868,7 +860,7 @@ package msg
 #requests: "pages/open": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "gives the link of a page, the cockpit by default, and starts its server if needed"
+	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 }
@@ -876,9 +868,17 @@ package msg
 #requests: "pages/snapshot": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
+	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 	guarantee: #Answer
+}
+
+#requests: "pages/form": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that changed since the form went out is refused (PG2.2)"
+	assume: args: close({file: #Text, to?: #DocPath})
+	guarantee: #Answer & {text: =~"^Saved "}
 }
 
 #requests: "pages/import": {
@@ -928,9 +928,9 @@ package msg
 		source: "learn" | "pages" | "process" | "benchmark"
 		args:   close({path: #Text, template: #Text, fields: {...}, body?: string})
 		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
-		if source == "learn" {args: path: =~"^docs/(findings|retro)/"}
+		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
 		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
-		if source == "process" {args: path: =~"^docs/" & !~"^docs/(findings|retro)/"}
+		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
 	}
 	guarantee: #Item
@@ -1040,7 +1040,7 @@ choices: [
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",

@@ -1,0 +1,14 @@
+{
+  "type": "risk",
+  "id": "R1",
+  "body": {
+    "lead": "The schema of the package manager changes",
+    "outline": "",
+    "sections": {}
+  },
+  "probability": 3,
+  "impact": 4,
+  "tripwire": "its manifest names another schema",
+  "fallback": "pin the version",
+  "from": "person"
+}

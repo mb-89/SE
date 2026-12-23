@@ -208,6 +208,43 @@ func TestRedAndGreen(t *testing.T) {
 	}
 }
 
+// tracedTest is goodTest with the requirement that each test serves.
+var tracedTest = strings.NewReplacer("    def test_r1", "    # serves: R1\n    def test_r1", "    def test_r2", "    # serves: R2\n    def test_r2").Replace(goodTest)
+
+// The step build ran the tests of the project, so the trace counts them as passed, until the code changes. A run of se test
+// after it finds nothing to run, and takes nothing away.
+// serves: F31.b, F29.a
+func TestTheBuildStepCountsForTheTrace(t *testing.T) {
+	x, write, tests := small(t)
+	trace := func(when, want string) {
+		t.Helper()
+		if _, out, errs := run(x, "", "check", "--trace"); !strings.Contains(out, want) {
+			t.Errorf("%s: %q %q, want %q", when, out, errs, want)
+		}
+	}
+	for _, s := range [][3]string{{"need", "docs/need.md", goodNeed}, {"shape", "docs/shape.md", goodShape}, {"red", "tests/test_dupes.py", tracedTest}} {
+		tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+		write(s[1], s[2])
+		if code, _, errs := run(x, "", s[0]); code != 0 {
+			t.Fatalf("se %s: %q", s[0], errs)
+		}
+	}
+	trace("red keeps no pass", "NOT fine: 2 of 2 requirements (2 not run)")
+	write("src/dupes.py", goodCode)
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	if code, _, errs := run(x, "", "build"); code != 0 {
+		t.Fatalf("se build: %q", errs)
+	}
+	const fine = "fine: 2 requirements, each with a test that fits its text and passed"
+	trace("after the build", fine)
+	if _, out, errs := run(x, "", "test"); !strings.Contains(out, "NO TEST RAN: no file changed since HEAD") {
+		t.Errorf("se test after the build: %q %q", out, errs)
+	}
+	trace("after se test", fine)
+	write("src/dupes.py", goodCode+"\n\ndef more():\n    return 1\n")
+	trace("the code changed", "NOT fine: 2 of 2 requirements (2 not run)")
+}
+
 // A result "fail" stops the acceptance, and a requirement that nobody answers is named.
 func TestAcceptanceNamesWhatFails(t *testing.T) {
 	x, write, _ := small(t)
@@ -440,6 +477,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 }
 
 // The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
+// serves: F61.d
 func TestAgentsVerdictIsAProposal(t *testing.T) {
 	for _, by := range []string{"agent", "person"} {
 		x, tree := worldWith(t, true, false)

@@ -134,6 +134,7 @@ ports:
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
+  form: {port: call request answer, name: pages/form}
   id: {port: call request answer, name: ids/take}
   log: {port: call log answer, name: log/append}
 

@@ -76,6 +76,7 @@ func TestContractRefusesNewer(t *testing.T) {
 }
 
 // L3, the card: lines in order with the clock's times. Three callers, the clock moving.
+// serves: Q14
 func TestLinesInOrderWithClockTimes(t *testing.T) {
 	h, store, c := served(t)
 	callers := []string{"settings", "process", "agent"}

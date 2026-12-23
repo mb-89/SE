@@ -299,6 +299,8 @@ const (
 	IssuerefsDefers known = "chk-021"
 	// ItemsAsk: A part of SE asked for documents of the project in a form that does not work.
 	ItemsAsk known = "itm-016"
+	// ItemsFacet: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
+	ItemsFacet known = "itm-025"
 	// ItemsFieldMissing: Every item has the fields that its template requires.
 	ItemsFieldMissing known = "itm-007"
 	// ItemsFieldUnknown: An item has only the fields of its template, so that a wrong field name does not go unseen.
@@ -475,6 +477,22 @@ const (
 	PagesChoice known = "pag-002"
 	// PagesCopies: SE cannot take the copy of a page that you gave back.
 	PagesCopies known = "pag-003"
+	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
+	PagesFormAnswer known = "pag-012"
+	// PagesFormChanged: The document or item changed since the form went out, so SE wrote none of the answers.
+	PagesFormChanged known = "pag-009"
+	// PagesFormFile: The form is for something new, and nobody named the file that it goes into.
+	PagesFormFile known = "pag-010"
+	// PagesFormGone: The document or item of the form is not there.
+	PagesFormGone known = "pag-011"
+	// PagesFormNone: The file is no form of SE, or its answers cannot be read.
+	PagesFormNone known = "pag-007"
+	// PagesFormOther: The document or item has another template than the form that you asked for.
+	PagesFormOther known = "pag-013"
+	// PagesFormTemplate: SE does not have the template that the form was made from, or has a newer one.
+	PagesFormTemplate known = "pag-008"
+	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
+	PagesFormTwice known = "pag-014"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -585,6 +603,8 @@ const (
 	ResolveTypeMismatch known = "hub-064"
 	// ResolveWriterTwo: Two modules give the same value, or answer the same request. Only one may.
 	ResolveWriterTwo known = "hub-059"
+	// RetroTracked: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+	RetroTracked known = "chk-100"
 	// SeFailed: A command of SE failed by its own fault, not yours.
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
@@ -903,6 +923,7 @@ func Rules() []Entry {
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -927,6 +948,7 @@ func Rules() []Entry {
 		{ID: ValuesBad, Name: "values.bad", Level: "error"},
 		{ID: ValuesFlow, Name: "values.flow", Level: "error"},
 		{ID: ValuesDerive, Name: "values.derive", Level: "error"},
+		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
 		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},
 		{ID: ProcessModel, Name: "process.model", Level: "error"},
@@ -1232,6 +1254,14 @@ func Errors() []Entry {
 		{ID: PagesSnapshotNone, Name: "pages.snapshot.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesSnapshotBroken, Name: "pages.snapshot.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesSnapshotLoads, Name: "pages.snapshot.loads", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormNone, Name: "pages.form.none", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: PagesFormTemplate, Name: "pages.form.template", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormChanged, Name: "pages.form.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
+		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

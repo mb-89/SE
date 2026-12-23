@@ -1,0 +1,29 @@
+.se-form { --se-line: color-mix(in srgb, var(--color-muted) 70%, var(--color-background)); --se-pad: calc(var(--size-space) * 1.5); font: 1rem/1.5 var(--font-body); color: var(--color-text); background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--size-radius); padding: 1.25rem 1rem; }
+.se-form, .se-form * { box-sizing: border-box; min-width: 0; }
+.se-form .w { margin: 0 0 1.125rem; border: 0; padding: 0; overflow-wrap: anywhere; }
+.se-form > .w:last-child { margin-bottom: 0; }
+.se-form .name, .se-form legend { font-weight: 600; padding: 0; }
+.se-form .req { font-weight: 400; font-size: 0.875rem; color: var(--color-muted); }
+.se-form .help, .se-form .hint { display: block; margin: 0; font-weight: 400; font-size: 0.875rem; color: var(--color-muted); }
+.se-form fieldset > .help { margin-bottom: var(--se-pad); }
+.se-form input[type=text], .se-form textarea, .se-form select { font: inherit; color: inherit; background: var(--color-background); width: 100%; border: 1px solid var(--se-line); border-radius: var(--size-radius); padding: 0.5625rem 0.625rem; min-height: 2.75rem; margin: 0.25rem 0; display: block; }
+.se-form textarea { resize: vertical; field-sizing: content; }
+.se-form input.num { max-width: 9em; }
+.se-form input.num[placeholder] { max-width: 100%; }
+.se-form ::placeholder { color: var(--color-muted); opacity: 1; }
+.se-form :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.se-form .picks { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.25rem 0; }
+.se-form .picks label { display: flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid var(--se-line); border-radius: var(--size-radius); cursor: pointer; }
+.se-form .picks label:has(:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.se-form fieldset.group, .se-form fieldset.item { border: 1px solid var(--color-border); border-radius: var(--size-radius); padding: var(--se-pad) var(--se-pad) 0; margin: 0.5rem 0 0.875rem; }
+.se-form fieldset.item { background: var(--color-surface); }
+.se-form .row { display: flex; gap: var(--size-space); align-items: start; }
+.se-form .row > :first-child { flex: 1; }
+.se-form .btn { font: inherit; font-size: 0.875rem; min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid var(--se-line); border-radius: var(--size-radius); background: var(--color-background); color: var(--color-text); cursor: pointer; margin: 0.25rem 0; flex: none; }
+.se-form .list:empty::before { content: "No entry"; display: block; font-size: 0.875rem; color: var(--color-muted); }
+.se-form .item > .btn { margin-bottom: var(--se-pad); }
+.se-form .err { border-left: 3px solid var(--color-worse); padding: 0.125rem 0 0.125rem 0.625rem; color: var(--color-worse); font-size: 0.875rem; margin: 0.25rem 0; }
+.se-form .err p { margin: 0; }
+.se-form > .err { margin-bottom: 1.125rem; }
+.se-form .fall { font-size: 0.875rem; border: 1px dashed var(--se-line); border-radius: var(--size-radius); padding: var(--size-space) 0.625rem; margin: 0.25rem 0; overflow-wrap: anywhere; }
+.se-form .fixed { margin: 0.25rem 0; }

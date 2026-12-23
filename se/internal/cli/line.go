@@ -239,7 +239,8 @@ func table(head string, ts []resolve.Tool) string {
 	return b.String()
 }
 
-// Help is se <name> -h: the usage line, the purpose, the help, what the command does in the shell, and its inputs.
+// Help is se <name> -h: the usage line, the purpose, the help, what the command does in the shell, the
+// steps by hand that it replaces, and its inputs.
 func Help(t resolve.Tool) string {
 	var b strings.Builder
 	b.WriteString("usage: se " + t.Name)
@@ -252,6 +253,9 @@ func Help(t resolve.Tool) string {
 	}
 	if s := t.Places[resolve.PlaceShell]; s != "" {
 		b.WriteString("in the shell: " + s + "\n")
+	}
+	if len(t.Replaces) > 0 {
+		b.WriteString("so nobody has to: " + strings.Join(t.Replaces, "; ") + "\n")
 	}
 	width := 0
 	for _, in := range t.Inputs {
