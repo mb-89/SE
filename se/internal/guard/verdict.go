@@ -242,17 +242,22 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 	if r.Flow != nil && at.flow() {
 		r.Expectation, r.Remedy, x.Remedy = r.Flow.Expectation, r.Flow.Remedy, ""
 	}
+	remedy := cmp.Or(x.Remedy, r.Remedy)
+	if x.Hint != "" {
+		remedy += "; " + x.Hint
+	}
 	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
-		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
+		Remedy: remedy, Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
 
 // simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
-	if !shell.Shell(a.Tool) {
+	k, ok := shell.KindOf(a.Tool)
+	if !ok {
 		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
 	}
-	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
+	runs, _ := shell.Runs(strings.Join(a.Args, " "), k, env)
 	return runs
 }
 
