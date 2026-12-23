@@ -308,7 +308,6 @@ ports:
   steps: {port: out step, name: steps/resolved}
   gates: {port: out step, name: steps/gates}
   findings: {port: out finding, name: findings/process}
-  manifests: {port: out item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
   install: {port: in item, name: install/record}

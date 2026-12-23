@@ -190,7 +190,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph.starts.each(servicesPart(d.Version))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := (natsConn{nc: nc}).subscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+	if _, err := (natsConn{nc: nc}).SubscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds

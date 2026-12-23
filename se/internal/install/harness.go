@@ -1,10 +1,12 @@
 package install
 
 import (
+	"bytes"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"se"
@@ -139,7 +141,7 @@ func register(x sio.IO, h, version string) error {
 		return err
 	}
 	for _, p := range there {
-		if _, keep := want[p]; !keep {
+		if _, keep := want[p]; !keep && !toolSkill(x, p) {
 			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
 				return err
 			}
@@ -188,6 +190,7 @@ func registered(x sio.IO, h, version string) bool {
 		return false
 	}
 	have, err := below(x, pluginDir(x))
+	have = slices.DeleteFunc(have, func(p string) bool { return want[p] == nil && toolSkill(x, p) })
 	if err != nil || len(have) != len(want) {
 		return false
 	}
@@ -226,4 +229,26 @@ func below(x sio.IO, dir string) ([]string, error) {
 		err = walk("")
 	}
 	return out, err
+}
+
+// toolSkill says whether the file p of the plugin is the session command of a tool file: the module toolfile writes it, and
+// the install leaves it.
+func toolSkill(x sio.IO, p string) bool {
+	b, err := x.Files.Read(pluginDir(x) + p)
+	return err == nil && plugin.IsToolSkill(p, b)
+}
+
+// ToolSkill writes the session command of the tool file called name into the plugin of Claude Code, where SE is installed.
+func ToolSkill(x sio.IO, name string) error {
+	if isolated(x) {
+		return nil
+	}
+	if _, err := x.Files.Read(pluginDir(x) + ".claude-plugin/plugin.json"); err != nil {
+		return nil // no plugin: the install makes it, and the next start of the hub writes the command
+	}
+	p, text := plugin.ToolSkill(name)
+	if b, err := x.Files.Read(pluginDir(x) + p); err == nil && bytes.Equal(b, text) {
+		return nil
+	}
+	return x.Files.Write(pluginDir(x)+p, text, files.Installer)
 }

@@ -77,10 +77,21 @@ func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
 func (e *natsEnds) Close() { e.nc.Close() }
 
 func (e *natsEnds) Subscribe(subject string, fn func(data []byte) []byte) (func(), error) {
+	return e.subscribe(subject, func(work func()) { work() }, fn)
+}
+
+// SubscribeEach is Subscribe with each message in a goroutine of its own.
+func (e *natsEnds) SubscribeEach(subject string, fn func(data []byte) []byte) (func(), error) {
+	return e.subscribe(subject, func(work func()) { go work() }, fn)
+}
+
+func (e *natsEnds) subscribe(subject string, run func(work func()), fn func(data []byte) []byte) (func(), error) {
 	sub, err := e.nc.Subscribe(subject, func(m *nats.Msg) {
-		if b := fn(m.Data); b != nil && m.Reply != "" {
-			_ = m.Respond(b)
-		}
+		run(func() {
+			if b := fn(m.Data); b != nil && m.Reply != "" {
+				_ = m.Respond(b)
+			}
+		})
 	})
 	if err != nil {
 		return nil, err

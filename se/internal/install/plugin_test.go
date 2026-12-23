@@ -241,6 +241,34 @@ func TestRepairWritesThePluginAgain(t *testing.T) {
 	}
 }
 
+// TF2: the session command of a tool file is part of no install: the module toolfile writes it where SE is installed, the
+// check passes it and a new install leaves it.
+func TestTheSessionCommandOfAToolFileStays(t *testing.T) {
+	x, _ := machine(t)
+	const at = claudePlugin + "skills/greeter/SKILL.md"
+	if err := ToolSkill(x, "greeter"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Files.Read(at); err == nil {
+		t.Error("it was written where SE is not installed")
+	}
+	run(x, "", "install")
+	if err := ToolSkill(x, "greeter"); err != nil {
+		t.Fatal(err)
+	}
+	if v := Verify(x); len(v) != 0 {
+		t.Errorf("verify: %q", v)
+	}
+	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), files.Installer)
+	run(x, "", "repair")
+	if _, err := x.Files.Read(at); err != nil {
+		t.Errorf("the repair took it away: %v", err)
+	}
+	if _, err := x.Files.Read(claudePlugin + "skills/stray/SKILL.md"); err == nil {
+		t.Error("the repair left a stray file")
+	}
+}
+
 // modeOS records the file modes that the install sets.
 type modeOS struct {
 	sio.OS

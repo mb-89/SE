@@ -31,6 +31,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
+	"se/internal/toolfile"
 	side "se/internal/tools"
 	"se/internal/vc"
 )
@@ -217,7 +218,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		a, kind, y := hook(x, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	line, err := commandLine(x)
+	line, err := commandLine(x, args[0] == "tool" || cli.HelpWord(args[0]))
 	if err != nil {
 		return cli.Fail(errid.ResolveManifest, err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
@@ -235,11 +236,21 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 }
 
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
-// process answers. The hub knows who answers the others.
-func commandLine(x sio.IO) (cli.Line, error) {
+// process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
+// (TF2): it reads each of them for that.
+func commandLine(x sio.IO, files bool) (cli.Line, error) {
 	reg, err := resolve.Default()
 	if err != nil {
 		return cli.Line{}, err
+	}
+	var own toolfile.Loaded
+	if files && x.Files != nil {
+		own = toolfile.Load(x.Files, func(name string) bool { return x.CopyFiles != nil && side.Has(x.CopyFiles, name) })
+		if ms, err := resolve.Load(resolve.Builtin()); err == nil {
+			if all, err := resolve.New(append(ms, own.Manifests()...)); err == nil {
+				reg = all
+			}
+		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
 		Theirs: func() bool { return state.Theirs(x) }}
@@ -248,6 +259,15 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
+	}
+	if len(own.Tools)+len(own.Refused) > 0 && x.Programs != nil {
+		l.Side = toolfile.Shell{Loaded: own, Programs: x.Programs, Else: l.Side, Agent: func() bool {
+			if x.Harness == nil {
+				return false
+			}
+			c := x.Harness.Caller(x.Env)
+			return c.By == "agent" || c.Within
+		}}.Run
 	}
 	return l, nil
 }

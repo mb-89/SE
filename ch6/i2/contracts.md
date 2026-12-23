@@ -103,7 +103,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 2 | 1 |
 | `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
-| `registry/manifests` | value | item | process | agent, help, settings, shell | 1 | 0 |
+| `registry/manifests` | value | item | toolfile | agent, help, settings, shell | 1 | 0 |
 | `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
@@ -127,7 +127,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 122 tests
+### agent (Agent binding): 124 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -315,6 +315,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
   - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `tool/run`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a tool of the project, run by an agent": the fake responder gives it; the caller does not fail
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)
@@ -497,7 +500,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 102 tests
+### shell (Command line): 104 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -658,12 +661,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
+- `tool/run`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a tool of the project, run by an agent": the fake responder gives it; the caller does not fail
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 44 tests
+### process (Process steps): 42 tests
 
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
@@ -706,10 +712,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a module": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "the folder is already a Git repository": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `registry/manifests`
-  - Writes example "se -h": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -1068,6 +1070,27 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `work/unbacklog`
   - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "work on F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Work on it"". Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+
+### toolfile (Tool files): 11 tests
+
+- `files/changed`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "an edit of a.go" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `findings/toolfile`
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
+- `registry/manifests`
+  - Writes example "se -h": the value holds a message that meets then and the invariant
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
+- `settings/effective`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a session setting" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `tool/run`
+  - Answers example "a tool of the project, run by an agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### vc (Version control): 22 tests
@@ -1501,16 +1524,19 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Log | log/append |
 | Pages | Settings | cfg/get, cfg/set |
 | Pages | Work queue | plan/bless, work/backlog, work/bless, work/send-back, work/unbacklog |
-| Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), registry/manifests, steps/resolved |
+| Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), steps/resolved |
 | Process steps | Checks | guard/check (answer) |
-| Process steps | Command line | findings/process, guard/check (answer), project/new (answer), registry/manifests |
-| Process steps | Help | registry/manifests |
+| Process steps | Command line | findings/process, guard/check (answer), project/new (answer) |
 | Process steps | Items | items/put, items/query |
 | Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
 | Process steps | Pages | findings/process, steps/gates, steps/resolved |
-| Process steps | Settings | guard/check (answer), registry/manifests |
-| Process steps | Version control | vc/write |
+| Process steps | Settings | guard/check (answer) |
+| Process steps | Tool files | Agent binding | findings/toolfile, registry/manifests, tool/run (answer) |
+| Tool files | Command line | findings/toolfile, registry/manifests, tool/run (answer) |
+| Tool files | Help | registry/manifests |
+| Tool files | Settings | registry/manifests |
+| Version control | vc/write |
 | Process steps | Work queue | findings/process, guard/check (answer), steps/gates, steps/resolved |
 | Programs | Checks | programs/run (answer) |
 | Programs | Learn | programs/run (answer) |

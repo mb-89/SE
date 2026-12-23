@@ -210,7 +210,7 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 	x, _ := world(t, true)
 	daemon(t, x)
 	defer answering(t, x)()
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +329,7 @@ func deadCommand(line cli.Line, old []string, sign, first, rest string) string {
 // files.
 func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}

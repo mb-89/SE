@@ -10,7 +10,7 @@ import (
 // line; se help with no hub is refused; an unknown word is refused.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}

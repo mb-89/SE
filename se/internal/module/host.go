@@ -136,6 +136,7 @@ type Opened struct {
 	Workspace string                   `json:"workspace"`
 	Run       int                      `json:"run,omitempty"`
 	Waits     map[string]time.Duration `json:"waits,omitempty"`
+	Each      []string                 `json:"each,omitempty"` // the requests whose asks run beside each other
 }
 
 // Session is the message on SessionSubject.
@@ -149,6 +150,17 @@ type Link interface {
 	Publish(subject string, data []byte) error
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
+}
+
+// SubscribeEach subscribes to subject with fn; on a link that can, each message runs in a goroutine of its own, so a slow
+// one does not hold those behind it.
+func SubscribeEach(l Link, subject string, fn func(data []byte) []byte) (stop func(), err error) {
+	if e, ok := l.(interface {
+		SubscribeEach(string, func([]byte) []byte) (func(), error)
+	}); ok {
+		return e.SubscribeEach(subject, fn)
+	}
+	return l.Subscribe(subject, fn)
 }
 
 // EncodeAll writes ms as raw JSON messages.
@@ -412,7 +424,7 @@ func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 }
 
 func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
-	return p.serve(name, OpWatch, OpUnwatch, EventSubject, func(b []byte) []byte {
+	return p.serve(name, OpWatch, OpUnwatch, EventSubject, false, func(b []byte) []byte {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
@@ -424,7 +436,7 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 }
 
 func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
-	return p.serve(name, OpAnswer, OpUnanswer, AskSubject, func(b []byte) []byte {
+	return p.serve(name, OpAnswer, OpUnanswer, AskSubject, slices.Contains(p.ws.Each, name), func(b []byte) []byte {
 		ask, err := msg.Decode(b)
 		if err != nil {
 			return mustJSON(ErrorReply(err))
@@ -445,11 +457,15 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 }
 
 // serve subscribes handle to the subject of a new id, then asks the hub for op on name with that id. Its stop asks
-// for undo and ends the subscription.
-func (p remotePort) serve(name, op, undo string, subject func(id string) string,
+// for undo and ends the subscription. each runs the messages beside each other.
+func (p remotePort) serve(name, op, undo string, subject func(id string) string, each bool,
 	handle func([]byte) []byte) (func(), error) {
 	id := p.r.newID()
-	stopSub, err := p.r.l.Subscribe(subject(id), handle)
+	subscribe := p.r.l.Subscribe
+	if each {
+		subscribe = func(s string, fn func([]byte) []byte) (func(), error) { return SubscribeEach(p.r.l, s, fn) }
+	}
+	stopSub, err := subscribe(subject(id), handle)
 	if err != nil {
 		return nil, err
 	}

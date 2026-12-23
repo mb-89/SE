@@ -143,14 +143,16 @@ func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
 type Command struct {
-	Name     string            `yaml:"name" json:"name"`
-	Purpose  string            `yaml:"purpose" json:"purpose"`
-	Help     string            `yaml:"help,omitempty" json:"help,omitempty"`
-	Places   map[string]string `yaml:"places" json:"places"`
-	Request  string            `yaml:"request,omitempty" json:"request,omitempty"`
-	Inputs   []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
-	Replaces []string          `yaml:"replaces,omitempty" json:"replaces,omitempty"`
-	Needs    []string          `yaml:"needs,omitempty" json:"needs,omitempty"`
+	Name    string            `yaml:"name" json:"name"`
+	Purpose string            `yaml:"purpose" json:"purpose"`
+	Help    string            `yaml:"help,omitempty" json:"help,omitempty"`
+	Places  map[string]string `yaml:"places" json:"places"`
+	Request string            `yaml:"request,omitempty" json:"request,omitempty"`
+	// Fixed are arguments of the request that the caller does not give, as those of a tool file have (TF2).
+	Fixed    map[string]any `yaml:"-" json:"-"`
+	Inputs   []Input        `yaml:"inputs,omitempty" json:"inputs,omitempty"`
+	Replaces []string       `yaml:"replaces,omitempty" json:"replaces,omitempty"`
+	Needs    []string       `yaml:"needs,omitempty" json:"needs,omitempty"`
 	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
 	// value, or to a prefix that ends in *. One condition met is enough.
 	Reserved []map[string]string `yaml:"reserved,omitempty" json:"reserved,omitempty"`
@@ -268,6 +270,12 @@ func (m *Manifest) Path() string { return m.path }
 
 // Hash gives the first 12 hex digits of the SHA-256 of the manifest's file.
 func (m *Manifest) Hash() string { return m.hash }
+
+// At gives m as one that was read from the file at path with the hash.
+func (m Manifest) At(path, hash string) *Manifest {
+	m.path, m.hash = path, hash
+	return &m
+}
 
 // Builtin gives the manifests built into SE and the module root they are below (MOD1.3).
 func Builtin() (fs.FS, string) { return se.Modules(), "se" }

@@ -360,6 +360,7 @@ func (c *Checker) Names() (msg.Names, error) {
 		Requests map[string]struct {
 			Asks, Answers string
 			Wait, Stuck   int
+			Each          bool
 		} `json:"requests"`
 	}
 	for _, part := range []string{"values", "requests"} {
@@ -382,7 +383,7 @@ func (c *Checker) Names() (msg.Names, error) {
 			return nil, msg.Refuse(errid.MsgContractNames, n+" is a value and a request",
 				"a name is either a value or a request", "rename one of the two in contracts.cue").See(msg.Contracts)
 		}
-		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers,
+		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers, Each: r.Each,
 			Wait: time.Duration(r.Wait) * time.Second, Stuck: time.Duration(r.Stuck) * time.Second}
 	}
 	return out, nil

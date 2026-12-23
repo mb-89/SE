@@ -586,17 +586,6 @@ func (s *Supervisor) Faults(name, version string) int {
 	return len(recent(m.faults, s.c.Clock.Now()))
 }
 
-// subscribeEach subscribes to subject with fn; on a connection that can, each message runs in a goroutine of its own,
-// so a slow one does not hold those behind it.
-func subscribeEach(c Conn, subject string, fn func([]byte) []byte) (func(), error) {
-	if e, ok := c.(interface {
-		subscribeEach(string, func([]byte) []byte) (func(), error)
-	}); ok {
-		return e.subscribeEach(subject, fn)
-	}
-	return c.Subscribe(subject, fn)
-}
-
 // idleWatch is the hub's idle stop (HUB1.1): only workspace connections count as clients (S14).
 type idleWatch struct {
 	idle time.Duration
