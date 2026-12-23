@@ -36,7 +36,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 ## The rules
 
 - Responder, per request: one test per example; one per error case; one F64 test per example whose ask meets `act`; one for a newer major version.
-- Caller, per caller instance: one test per example and one per error case; one proof test for a reserved act when the caller is not the agent. The check of every ask against `assume` is always on.
+- Caller, per caller instance: one test per example and one per error case. One proof test for a reserved act when the caller is not the agent. The check of every ask against `assume` is always on.
 - Writer, per value: one test per example and one for the default. The check of every message against the invariant is always on.
 - Reader, per reader instance: one test for the default, one per example, one for a newer major version. A reader of a family has the tests of the family, and each writer those of its member.
 - The fake hub answers each call from the example's `calls` and fails the test on any other call. The one exception is `log/append`: the fake hub answers it for every caller, and a listed `log/append` call must happen.
@@ -51,17 +51,17 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.
 - settings: `was` gives the value before a change (story 3.1, "was error").
 - action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.
-- note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list has the id and the session "*", refresh has none; notes/open and notes/mirror never carry `text`.
+- note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session "*", refresh has none. notes/open and notes/mirror never carry `text`.
 - finding: `id` and `step`; each findings value is a set keyed by `id`.
 - package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).
-- step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.
+- step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.
 - answer: `lines` holds a list, one line per entry (se help gate).
-- Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.
+- Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
-- items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.
+- items/put owners: learn writes docs/findings/ and docs/retro/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
 - vc/read gives its result as an item: `fields` hold the log, the files or the remotes.
-- An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).
+- An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).
 - log/append: the fake hub answers it for every caller; a listed log/append call must happen.
 - A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.
 - benchmark/run without --no-ask answers with needs_person and the question "Run the benchmark on 0.4.0?".
@@ -1468,6 +1468,40 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (59): Agent binding to Documents; Benchmark to Command line; Benchmark to Items; Checks to Benchmark; Checks to Command line; Checks to Log; Checks to Programs; Clock to Checks; Clock to Work queue; Command line to Benchmark; Command line to Checks; Command line to Documents; Command line to Help; Command line to Learn; Command line to Pages; Command line to Process steps; Command line to Settings; Command line to Version control; Command line to Work queue; Documents to Agent binding; Documents to Command line; Documents to Version control; Help to Command line; Help to Items; Hub to Agent binding; Hub to Command line; Hub to Pages; Hub to Work queue; Installation to Command line; Installation to Settings; Installation to Version control; Items to Benchmark; Items to Command line; Items to Learn; Items to Log; Items to Settings; Learn to Command line; Learn to Log; Learn to Programs; Log to Programs; Log to Settings; Pages to Command line; Process steps to Command line; Process steps to Help; Process steps to Items; Process steps to Version control; Programs to Checks; Programs to Learn; Programs to Log; Settings to Command line; Settings to Learn; Settings to Log; Version control to Agent binding; Version control to Command line; Version control to Documents; Version control to Installation; Version control to Learn; Version control to Log; Work queue to Command line.
+New against 5.5 (59), from each element to the elements listed:
 
-Dropped against 5.5 (40): Agent binding to Installation; Agent binding to Items; Agent binding to Undo; Benchmark to Learn; Benchmark to Work queue; Checks to Help; Checks to Undo; Help to Pages; Help to Work queue; Installation to Checks; Items to Undo; Learn to Checks; Learn to Help; Learn to Undo; Log to Help; Log to Undo; Pages to Benchmark; Pages to Help; Pages to Installation; Pages to Undo; Pages to Version control; Process steps to Benchmark; Settings to Items; Settings to Undo; Settings to Version control; Undo to Checks; Undo to Help; Undo to Items; Undo to Pages; Undo to Process steps; Undo to Version control; Undo to Work queue; Version control to Help; Version control to Pages; Version control to Undo; Work queue to Benchmark; Work queue to Help; Work queue to Installation; Work queue to Settings; Work queue to Undo.
+- Agent binding to Documents
+- Benchmark to Command line, Items
+- Checks to Benchmark, Command line, Log, Programs
+- Clock to Checks, Work queue
+- Command line to Benchmark, Checks, Documents, Help, Learn, Pages, Process steps, Settings, Version control, Work queue
+- Documents to Agent binding, Command line, Version control
+- Help to Command line, Items
+- Hub to Agent binding, Command line, Pages, Work queue
+- Installation to Command line, Settings, Version control
+- Items to Benchmark, Command line, Learn, Log, Settings
+- Learn to Command line, Log, Programs
+- Log to Programs, Settings
+- Pages to Command line
+- Process steps to Command line, Help, Items, Version control
+- Programs to Checks, Learn, Log
+- Settings to Command line, Learn, Log
+- Version control to Agent binding, Command line, Documents, Installation, Learn, Log
+- Work queue to Command line
+
+Dropped against 5.5 (40), from each element to the elements listed:
+
+- Agent binding to Installation, Items, Undo
+- Benchmark to Learn, Work queue
+- Checks to Help, Undo
+- Help to Pages, Work queue
+- Installation to Checks
+- Items to Undo
+- Learn to Checks, Help, Undo
+- Log to Help, Undo
+- Pages to Benchmark, Help, Installation, Undo, Version control
+- Process steps to Benchmark
+- Settings to Items, Undo, Version control
+- Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue
+- Version control to Help, Pages, Undo
+- Work queue to Benchmark, Help, Installation, Settings, Undo

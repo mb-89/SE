@@ -66,7 +66,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 	}
 	md = append(md, "## The rules", "",
 		"- Responder, per request: one test per example; one per error case; one F64 test per example whose ask meets `act`; one for a newer major version.",
-		"- Caller, per caller instance: one test per example and one per error case; one proof test for a reserved act when the caller is not the agent. The check of every ask against `assume` is always on.",
+		"- Caller, per caller instance: one test per example and one per error case. One proof test for a reserved act when the caller is not the agent. The check of every ask against `assume` is always on.",
 		"- Writer, per value: one test per example and one for the default. The check of every message against the invariant is always on.",
 		"- Reader, per reader instance: one test for the default, one per example, one for a newer major version. A reader of a family has the tests of the family, and each writer those of its member.",
 		"- The fake hub answers each call from the example's `calls` and fails the test on any other call. The one exception is `log/append`: the fake hub answers it for every caller, and a listed `log/append` call must happen.",
@@ -114,21 +114,35 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 		"| From | To | Names |", "|---|---|---|")
 	now, old := pairs(s), pairsOf(s.Pairs)
 	order := func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) }
-	var fresher, dropped []string
+	var fresher, dropped [][2]string
 	for _, p := range slices.SortedFunc(maps.Keys(now), order) {
 		md = append(md, fmt.Sprintf("| %s | %s | %s |", p[0], p[1], strings.Join(slices.Sorted(maps.Keys(now[p])), ", ")))
 		if !old[p] {
-			fresher = append(fresher, p[0]+" to "+p[1])
+			fresher = append(fresher, p)
 		}
 	}
 	for _, p := range slices.SortedFunc(maps.Keys(old), order) {
 		if now[p] == nil {
-			dropped = append(dropped, p[0]+" to "+p[1])
+			dropped = append(dropped, p)
 		}
 	}
-	md = append(md, "", fmt.Sprintf("New against 5.5 (%d): %s.", len(fresher), strings.Join(fresher, "; ")), "",
-		fmt.Sprintf("Dropped against 5.5 (%d): %s.", len(dropped), strings.Join(dropped, "; ")), "")
+	md = append(md, listed("New", fresher)...)
+	md = append(md, listed("Dropped", dropped)...)
+	md = append(md, "")
 	return strings.Join(md, "\n")
+}
+
+// listed gives the element pairs, which are in order, as one line for each first element.
+func listed(what string, pairs [][2]string) []string {
+	md := []string{"", fmt.Sprintf("%s against 5.5 (%d), from each element to the elements listed:", what, len(pairs)), ""}
+	for i, p := range pairs {
+		if i > 0 && pairs[i-1][0] == p[0] {
+			md[len(md)-1] += ", " + p[1]
+			continue
+		}
+		md = append(md, "- "+p[0]+" to "+p[1])
+	}
+	return md
 }
 
 var fixture = regexp.MustCompile(`"fixture":\s*"([^"]+)"`)
