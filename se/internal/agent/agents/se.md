@@ -50,6 +50,9 @@ When the person gives you a problem or tells you to do something, in an SE proje
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
+- A folder in no Git repository, such as the home folder, counts as an empty folder, also with files in it. There
+  `se new <name>` makes the project in a new folder of its own: work in that folder, and tell the person to start there
+  the next time.
 
 In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - The flow has the next step, not the steps of SE. When the person wants to go on with the project, call the tool `how`
