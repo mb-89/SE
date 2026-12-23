@@ -59,7 +59,7 @@ func TestTraces(t *testing.T) {
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
 		"story/S1.md":  "---\nid: S1\nkind: story\ntraces: []\n---\n",
 		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
-		"raid/A1.md":   "---\nid: A1\ntemplate: se-std/item/raid\ntype: assumption\nstate: open\n---\n\nIt holds.\n",
+		"raid/A1.md":   "---\nid: A1\ntemplate: \"se-std/item/raid\"\ntype: assumption\nstate: open\n---\n\nIt holds.\n",
 		"reqs/F7.md":   "---\nid: F7\ntemplate: requirement\nfacets:\n  - letter: a\n    state: backlogged\ntraces: [none]\n---\n",
 		"docs/pump.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: pump\n  state: draft\n---\n", // a document of SE has its fields below se:
 		"docs/tank.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: tank\n  state: backlogged\n---\n",
