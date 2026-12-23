@@ -227,7 +227,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
-	rep.Templates(reviewTemplates(t))
+	withTemplate(t, rep, "review", reviewSrc)
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)
 	s.Report(rep)
@@ -274,7 +274,7 @@ func TestReportOncePerChange(t *testing.T) {
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)
 	}
-	writes := rep.Writes()
+	writes := rep.n
 	x.mu.RLock()
 	k, kept := x.states[stateFindings]
 	x.mu.RUnlock()
@@ -284,8 +284,8 @@ func TestReportOncePerChange(t *testing.T) {
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)
 	}
-	if rep.Writes() != writes {
-		t.Errorf("a second report with no change: %d writes; want none", rep.Writes()-writes)
+	if rep.n != writes {
+		t.Errorf("a second report with no change: %d writes; want none", rep.n-writes)
 	}
 	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "itm-001@docs/F12.md#gone" {
 		t.Errorf("IndexFindings: %+v", got)

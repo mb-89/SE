@@ -1,0 +1,361 @@
+F44
+F44-draft
+  itm-005@docs/F44-draft.md#status, line 5
+    cause: status is "draft"; the template Requirement allows "review" | "done"
+    expectation: each field has a value that its template allows
+    remedy: set status in docs/F44-draft.md to a value that Requirement allows: "review" | "done"
+F44-empty
+  itm-007@docs/F44-empty.md#facets, line 0
+    cause: facets is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add facets to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#kind, line 0
+    cause: kind is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add kind to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#phases, line 0
+    cause: phases is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add phases to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#statement, line 0
+    cause: statement is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add statement to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#status, line 0
+    cause: status is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add status to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#title, line 0
+    cause: title is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add title to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#traces, line 0
+    cause: traces is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add traces to the front matter of docs/F44-empty.md
+  itm-007@docs/F44-empty.md#why, line 0
+    cause: why is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add why to the front matter of docs/F44-empty.md
+F44-facet-field
+  itm-006@docs/F44-facet-field.md#facets.0.note, line 9
+    cause: the template Requirement has no field facets.0.note
+    expectation: an item has only the fields of its template
+    remedy: remove facets.0.note from docs/F44-facet-field.md, or name a template that has it
+F44-facet-method
+  itm-005@docs/F44-facet-method.md#facets.2.verification.methods.0, line 9
+    cause: facets.2.verification.methods.0 is "guess"; the template Requirement allows "test" | "inspection" | "demonstration" | "analysis"
+    expectation: each field has a value that its template allows
+    remedy: set facets.2.verification.methods.0 in docs/F44-facet-method.md to a value that Requirement allows: "test" | "inspection" | "demonstration" | "analysis"
+F44-facet-no-check
+  itm-007@docs/F44-facet-no-check.md#facets.2.verification, line 9
+    cause: facets.2.verification is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add facets.2.verification to the front matter of docs/F44-facet-no-check.md
+F44-facet-text
+  itm-005@docs/F44-facet-text.md#facets.0, line 9
+    cause: facets.0 is "d"; the template Requirement allows { verification!: { methods!: [ "test" | "inspection" | "demonstration" | "analysis", ..."test" | "inspection" | "demonstration" | "analysis", ] pass!: !="" } }
+    expectation: each field has a value that its template allows
+    remedy: set facets.0 in docs/F44-facet-text.md to a value that Requirement allows: { verification!: { methods!: [ "test" | "inspection" | "demonstration" | "analysis", ..."test" | "inspection" | "demonstration" | "analysis", ] pass!: !="" } }
+  itm-006@docs/F44-facet-text.md#adds2, line 41
+    cause: the template Requirement has no field adds2
+    expectation: an item has only the fields of its template
+    remedy: remove adds2 from docs/F44-facet-text.md, or name a template that has it
+F44-no-facets
+  itm-005@docs/F44-no-facets.md#facets, line 9
+    cause: facets is []; the template Requirement allows [ { verification!: { methods!: [ "test" | "inspection" | "demonstration" | "analysis", ..."test" | "inspection" | "demonstration" | "analysis", ] pass!: !=""...
+    expectation: each field has a value that its template allows
+    remedy: set facets in docs/F44-no-facets.md to a value that Requirement allows: [ { verification!: { methods!: [ "test" | "inspection" | "demonstration" | "analysis", ..."test" | "inspection" | "demonstration" | "analysis", ] pass!: !=""...
+F44-no-status
+  itm-007@docs/F44-no-status.md#status, line 0
+    cause: status is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add status to the front matter of docs/F44-no-status.md
+F44-no-title
+  itm-005@docs/F44-no-title.md#title, line 3
+    cause: title is ""; the template Requirement allows string & !=""
+    expectation: each field has a value that its template allows
+    remedy: set title in docs/F44-no-title.md to a value that Requirement allows: string & !=""
+F44-old-mark
+F44-phase-no-list
+  itm-005@docs/F44-phase-no-list.md#phases, line 8
+    cause: phases is "5a"; the template Requirement allows ["1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8", ..."1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8"]
+    expectation: each field has a value that its template allows
+    remedy: set phases in docs/F44-phase-no-list.md to a value that Requirement allows: ["1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8", ..."1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8"]
+F44-phase-number
+  itm-005@docs/F44-phase-number.md#phases.1, line 8
+    cause: phases.1 is 6; the template Requirement allows "1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8"
+    expectation: each field has a value that its template allows
+    remedy: set phases.1 in docs/F44-phase-number.md to a value that Requirement allows: "1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8"
+F44-text-behind-id
+  itm-005@docs/F44-text-behind-id.md#id, line 2
+    cause: id is "F44 old"; the template Requirement allows string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
+    expectation: each field has a value that its template allows
+    remedy: set id in docs/F44-text-behind-id.md to a value that Requirement allows: string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
+F44-three
+  itm-005@docs/F44-three.md#kind, line 7
+    cause: kind is 7; the template Requirement allows "functional" | "interface" | "constraint" | "quality"
+    expectation: each field has a value that its template allows
+    remedy: set kind in docs/F44-three.md to a value that Requirement allows: "functional" | "interface" | "constraint" | "quality"
+  itm-006@docs/F44-three.md#colour, line 8
+    cause: the template Requirement has no field colour
+    expectation: an item has only the fields of its template
+    remedy: remove colour from docs/F44-three.md, or name a template that has it
+  itm-006@docs/F44-three.md#whys, line 41
+    cause: the template Requirement has no field whys
+    expectation: an item has only the fields of its template
+    remedy: remove whys from docs/F44-three.md, or name a template that has it
+  itm-007@docs/F44-three.md#why, line 0
+    cause: why is missing; the template Requirement requires it
+    expectation: an item has every field that its template requires
+    remedy: add why to the front matter of docs/F44-three.md
+F44-wrong-id
+  itm-005@docs/F44-wrong-id.md#id, line 2
+    cause: id is "F44a"; the template Requirement allows string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
+    expectation: each field has a value that its template allows
+    remedy: set id in docs/F44-wrong-id.md to a value that Requirement allows: string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
+Q13
+Q13-text-below
+designoutput
+  itm-006@docs/designoutput.md#template, line 2
+    cause: the template DesignOutput has no field template
+    expectation: an item has only the fields of its template
+    remedy: remove template from docs/designoutput.md, or name a template that has it
+designoutput-wrong
+  itm-005@docs/designoutput-wrong.md#lead, line 3
+    cause: lead is "x"; the template DesignOutput allows string & =~"(?m)^Outcome: \\S"
+    expectation: each field has a value that its template allows
+    remedy: set lead in docs/designoutput-wrong.md to a value that DesignOutput allows: string & =~"(?m)^Outcome: \\S"
+  itm-006@docs/designoutput-wrong.md#template, line 2
+    cause: the template DesignOutput has no field template
+    expectation: an item has only the fields of its template
+    remedy: remove template from docs/designoutput-wrong.md, or name a template that has it
+  itm-007@docs/designoutput-wrong.md#sections.Time, line 5
+    cause: sections.Time is missing; the template DesignOutput requires it
+    expectation: an item has every field that its template requires
+    remedy: add sections.Time to the front matter of docs/designoutput-wrong.md
+input
+input-empty
+  itm-005@docs/input-empty.md#body.lead, line 5
+    cause: body.lead is ""; the template DesignInput allows string & =~"(?m)^Outcome: \\S"
+    expectation: each field has a value that its template allows
+    remedy: set body.lead in docs/input-empty.md to a value that DesignInput allows: string & =~"(?m)^Outcome: \\S"
+  itm-005@docs/input-empty.md#body.outline, line 5
+    cause: body.outline is ""; the template DesignInput allows string & =~""" ^(Versions )?For the person( |$) """
+    expectation: each field has a value that its template allows
+    remedy: set body.outline in docs/input-empty.md to a value that DesignInput allows: string & =~""" ^(Versions )?For the person( |$) """
+  itm-007@docs/input-empty.md#body.sections.Decisions, line 5
+    cause: body.sections.Decisions is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add the section "## Decisions" to docs/input-empty.md
+  itm-007@docs/input-empty.md#body.sections.For-the-person, line 5
+    cause: body.sections.For the person is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add the section "## For the person" to docs/input-empty.md
+  itm-007@docs/input-empty.md#body.sections.Interfaces, line 5
+    cause: body.sections.Interfaces is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add the section "## Interfaces" to docs/input-empty.md
+  itm-007@docs/input-empty.md#body.sections.Tests, line 5
+    cause: body.sections.Tests is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add the section "## Tests" to docs/input-empty.md
+  itm-007@docs/input-empty.md#estimate_min, line 0
+    cause: estimate_min is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add estimate_min to the front matter of docs/input-empty.md
+  itm-007@docs/input-empty.md#in, line 0
+    cause: in is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add in to the front matter of docs/input-empty.md
+  itm-007@docs/input-empty.md#serves, line 0
+    cause: serves is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add serves to the front matter of docs/input-empty.md
+  itm-007@docs/input-empty.md#title, line 0
+    cause: title is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add title to the front matter of docs/input-empty.md
+  itm-007@docs/input-empty.md#where, line 0
+    cause: where is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add where to the front matter of docs/input-empty.md
+input-estimate-text
+  itm-005@docs/input-estimate-text.md#estimate_min, line 9
+    cause: estimate_min is "long"; the template DesignInput allows int & >0
+    expectation: each field has a value that its template allows
+    remedy: set estimate_min in docs/input-estimate-text.md to a value that DesignInput allows: int & >0
+  itm-006@docs/input-estimate-text.md#color, line 10
+    cause: the template DesignInput has no field color
+    expectation: an item has only the fields of its template
+    remedy: remove color from docs/input-estimate-text.md, or name a template that has it
+input-estimate-zero
+  itm-005@docs/input-estimate-zero.md#estimate_min, line 9
+    cause: estimate_min is 0; the template DesignInput allows int & >0
+    expectation: each field has a value that its template allows
+    remedy: set estimate_min in docs/input-estimate-zero.md to a value that DesignInput allows: int & >0
+input-no-estimate
+  itm-007@docs/input-no-estimate.md#estimate_min, line 0
+    cause: estimate_min is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add estimate_min to the front matter of docs/input-no-estimate.md
+input-no-outcome
+  itm-005@docs/input-no-outcome.md#body.lead, line 11
+    cause: body.lead is "# PS2.6 Work item template\n\nThe outcome: An agent or a check can ask CUE whether a plan card, a design input or a design output has the right shape,\nand gets each missing or wrong part by name.\n\nBottom line: three CUE templates, `#Card`, `#DesignInput` and `#DesignOutput`, fix the shapes of a work item. They\nfix today's shape (the night brief, DEC-U53, DEC-U68, DEC-U71), not the preliminary shape the card names."; the template DesignInput allows string & =~"(?m)^Outcome: \\S"
+    expectation: each field has a value that its template allows
+    remedy: set body.lead in docs/input-no-outcome.md to a value that DesignInput allows: string & =~"(?m)^Outcome: \\S"
+input-no-serves
+  itm-005@docs/input-no-serves.md#serves, line 6
+    cause: serves is []; the template DesignInput allows [string, ...string]
+    expectation: each field has a value that its template allows
+    remedy: set serves in docs/input-no-serves.md to a value that DesignInput allows: [string, ...string]
+input-no-tests
+  itm-007@docs/input-no-tests.md#body.sections.Tests, line 11
+    cause: body.sections.Tests is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add the section "## Tests" to docs/input-no-tests.md
+input-person-late
+  itm-005@docs/input-person-late.md#body.outline, line 11
+    cause: body.outline is "Versions\nDecisions first\nFor the person\nChanges at bless\nThe draft of the templates\nWhat the package does\nDecisions\nInterfaces\nPorts and message types\nTests"; the template DesignInput allows string & =~""" ^(Versions )?For the person( |$) """
+    expectation: each field has a value that its template allows
+    remedy: set body.outline in docs/input-person-late.md to a value that DesignInput allows: string & =~""" ^(Versions )?For the person( |$) """
+item
+item-no-status
+item-status
+  itm-005@docs/item-status.md#status, line 5
+    cause: status is "parked"; the template Item allows *"draft" | "review" | "done"
+    expectation: each field has a value that its template allows
+    remedy: set status in docs/item-status.md to a value that Item allows: *"draft" | "review" | "done"
+item-tags
+  itm-005@docs/item-tags.md#tags.1, line 6
+    cause: tags.1 is 7; the template Item allows string
+    expectation: each field has a value that its template allows
+    remedy: set tags.1 in docs/item-tags.md to a value that Item allows: string
+item-three
+  itm-005@docs/item-three.md#title, line 2
+    cause: title is 7; the template Item allows string & !=""
+    expectation: each field has a value that its template allows
+    remedy: set title in docs/item-three.md to a value that Item allows: string & !=""
+  itm-006@docs/item-three.md#color, line 3
+    cause: the template Item has no field color
+    expectation: an item has only the fields of its template
+    remedy: remove color from docs/item-three.md, or name a template that has it
+  itm-007@docs/item-three.md#id, line 0
+    cause: id is missing; the template Item requires it
+    expectation: an item has every field that its template requires
+    remedy: add id to the front matter of docs/item-three.md
+nosuch
+  itm-004@docs/nosuch.md, line 3
+    cause: the template nosuch of docs/nosuch.md is not in the project's templates
+    expectation: every item names a template that the project has
+    remedy: fix template: in docs/nosuch.md, or add the template nosuch
+output
+output-no-lost
+  itm-005@docs/output-no-lost.md#body.sections.Design-output.sections.Time.lead, line 11
+    cause: body.sections.Design output.sections.Time.lead is "- **Work:** 60 min.\n- **Overhead:** 20 min."; the template DesignInput allows string & =~"\\*\\*Work:\\*\\*" & =~"\\*\\*Overhead:\\*\\*" & =~"\\*\\*Lost:\\*\\*"
+    expectation: each field has a value that its template allows
+    remedy: set body.sections.Design output.sections.Time.lead in docs/output-no-lost.md to a value that DesignInput allows: string & =~"\\*\\*Work:\\*\\*" & =~"\\*\\*Overhead:\\*\\*" & =~"\\*\\*Lost:\\*\\*"
+output-no-person
+  itm-005@docs/output-no-person.md#body.sections.Design-output.outline, line 11
+    cause: body.sections.Design output.outline is "Summary\nWhat was built\nTime"; the template DesignInput allows string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
+    expectation: each field has a value that its template allows
+    remedy: set body.sections.Design output.outline in docs/output-no-person.md to a value that DesignInput allows: string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
+  itm-007@docs/output-no-person.md#body.sections.Design-output.sections.For-the-person, line 11
+    cause: body.sections.Design output.sections.For the person is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add body.sections.Design output.sections.For the person to the front matter of docs/output-no-person.md
+output-no-time
+  itm-005@docs/output-no-time.md#body.sections.Design-output.outline, line 11
+    cause: body.sections.Design output.outline is "For the person\nWhat was built\nTimes"; the template DesignInput allows string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
+    expectation: each field has a value that its template allows
+    remedy: set body.sections.Design output.outline in docs/output-no-time.md to a value that DesignInput allows: string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
+  itm-007@docs/output-no-time.md#body.sections.Design-output.sections.Time, line 11
+    cause: body.sections.Design output.sections.Time is missing; the template DesignInput requires it
+    expectation: an item has every field that its template requires
+    remedy: add body.sections.Design output.sections.Time to the front matter of docs/output-no-time.md
+output-time-early
+  itm-005@docs/output-time-early.md#body.sections.Design-output.outline, line 11
+    cause: body.sections.Design output.outline is "For the person\nWhat was built\nTime\nAfter"; the template DesignInput allows string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
+    expectation: each field has a value that its template allows
+    remedy: set body.sections.Design output.outline in docs/output-time-early.md to a value that DesignInput allows: string & =~""" ^For the person( |$) """ & =~""" (^| )Time$ """
+part
+  itm-006@docs/part.md#template, line 2
+    cause: the template Part has no field template
+    expectation: an item has only the fields of its template
+    remedy: remove template from docs/part.md, or name a template that has it
+part-wrong
+  itm-005@docs/part-wrong.md#outline, line 3
+    cause: outline is 3; the template Part allows string
+    expectation: each field has a value that its template allows
+    remedy: set outline in docs/part-wrong.md to a value that Part allows: string
+  itm-006@docs/part-wrong.md#template, line 2
+    cause: the template Part has no field template
+    expectation: an item has only the fields of its template
+    remedy: remove template from docs/part-wrong.md, or name a template that has it
+  itm-007@docs/part-wrong.md#lead, line 0
+    cause: lead is missing; the template Part requires it
+    expectation: an item has every field that its template requires
+    remedy: add lead to the front matter of docs/part-wrong.md
+sipoc
+  itm-006@docs/sipoc.md#template, line 2
+    cause: the template SIPOC has no field template
+    expectation: an item has only the fields of its template
+    remedy: remove template from docs/sipoc.md, or name a template that has it
+sipoc-wrong
+  itm-005@docs/sipoc-wrong.md#process, line 5
+    cause: process is ""; the template SIPOC allows string & !=""
+    expectation: each field has a value that its template allows
+    remedy: set process in docs/sipoc-wrong.md to a value that SIPOC allows: string & !=""
+  itm-005@docs/sipoc-wrong.md#suppliers, line 3
+    cause: suppliers is []; the template SIPOC allows [string, ...string]
+    expectation: each field has a value that its template allows
+    remedy: set suppliers in docs/sipoc-wrong.md to a value that SIPOC allows: [string, ...string]
+  itm-006@docs/sipoc-wrong.md#template, line 2
+    cause: the template SIPOC has no field template
+    expectation: an item has only the fields of its template
+    remedy: remove template from docs/sipoc-wrong.md, or name a template that has it
+step
+step-no-outputs
+  itm-005@docs/step-no-outputs.md#sipoc.outputs, line 6
+    cause: sipoc.outputs is []; the template StepItem allows [string, ...string]
+    expectation: each field has a value that its template allows
+    remedy: set sipoc.outputs in docs/step-no-outputs.md to a value that StepItem allows: [string, ...string]
+step-no-sipoc
+  itm-007@docs/step-no-sipoc.md#sipoc, line 0
+    cause: sipoc is missing; the template StepItem requires it
+    expectation: an item has every field that its template requires
+    remedy: add sipoc to the front matter of docs/step-no-sipoc.md
+step-role
+  itm-005@docs/step-role.md#role, line 5
+    cause: role is "cook"; the template StepItem allows "designer" | "builder" | "reviewer"
+    expectation: each field has a value that its template allows
+    remedy: set role in docs/step-role.md to a value that StepItem allows: "designer" | "builder" | "reviewer"
+step-sipoc-field
+  itm-006@docs/step-sipoc-field.md#sipoc.colour, line 6
+    cause: the template StepItem has no field sipoc.colour
+    expectation: an item has only the fields of its template
+    remedy: remove sipoc.colour from docs/step-sipoc-field.md, or name a template that has it
+step-sipoc-lists
+  itm-007@docs/step-sipoc-lists.md#sipoc.outputs, line 6
+    cause: sipoc.outputs is missing; the template StepItem requires it
+    expectation: an item has every field that its template requires
+    remedy: add sipoc.outputs to the front matter of docs/step-sipoc-lists.md
+  itm-007@docs/step-sipoc-lists.md#sipoc.process, line 6
+    cause: sipoc.process is missing; the template StepItem requires it
+    expectation: an item has every field that its template requires
+    remedy: add sipoc.process to the front matter of docs/step-sipoc-lists.md
+  itm-007@docs/step-sipoc-lists.md#sipoc.suppliers, line 6
+    cause: sipoc.suppliers is missing; the template StepItem requires it
+    expectation: an item has every field that its template requires
+    remedy: add sipoc.suppliers to the front matter of docs/step-sipoc-lists.md
+step-sipoc-short
+step-sipoc-text
+  itm-005@docs/step-sipoc-text.md#sipoc, line 6
+    cause: sipoc is "x"; the template StepItem allows { suppliers!: [string, ...string] inputs: [...string] process!: !="" outputs!: [string, ...string] customers: [...string] }
+    expectation: each field has a value that its template allows
+    remedy: set sipoc in docs/step-sipoc-text.md to a value that StepItem allows: { suppliers!: [string, ...string] inputs: [...string] process!: !="" outputs!: [string, ...string] customers: [...string] }
+step-text-behind-id
+  itm-005@docs/step-text-behind-id.md#id, line 2
+    cause: id is "S1 old"; the template StepItem allows string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^S[0-9]+"
+    expectation: each field has a value that its template allows
+    remedy: set id in docs/step-text-behind-id.md to a value that StepItem allows: string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^S[0-9]+"

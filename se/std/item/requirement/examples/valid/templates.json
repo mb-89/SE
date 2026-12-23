@@ -1,0 +1,77 @@
+{
+  "id": "F44",
+  "title": "Templates",
+  "template": "se-std/item/requirement@1.0.0",
+  "status": "review",
+  "statement": "SE shall check every item against its template",
+  "kind": "functional",
+  "phases": [
+    "5a"
+  ],
+  "facets": [
+    {
+      "letter": "a",
+      "name": "Derive",
+      "text": "a person derives a template from another and states only the differences; a template may nest other templates",
+      "verification": {
+        "methods": [
+          "test"
+        ],
+        "pass": "Test: a child that changes one field resolves to the parent with that change. A nested template is checked as part of its parent"
+      }
+    },
+    {
+      "letter": "b",
+      "name": "Freeze",
+      "text": "when work on an item starts, SE records the version of each template and step it uses, and checks the item against those until the work ends",
+      "verification": {
+        "methods": [
+          "test"
+        ],
+        "pass": "Test: a template changes during work; the item is still checked against the old version, then the new one after the move"
+      }
+    },
+    {
+      "letter": "c",
+      "name": "One home",
+      "text": "each item a person reviews has one home",
+      "verification": {
+        "methods": [
+          "inspection",
+          "test"
+        ],
+        "pass": "Inspection; test: a commit that adds a derived file is refused"
+      }
+    },
+    {
+      "letter": "d",
+      "name": "Check",
+      "text": "each data field that does not match the template is an error",
+      "verification": {
+        "methods": [
+          "test"
+        ],
+        "pass": "Test: a wrong type, an unknown field and a missing required field give three errors"
+      }
+    },
+    {
+      "letter": "e",
+      "name": "Editor",
+      "text": "while a person edits an item, SE checks its data fields and offers completion for each field",
+      "verification": {
+        "methods": [
+          "demonstration",
+          "test"
+        ],
+        "pass": "Demonstration in VS Code; test of the checker through the language server protocol"
+      }
+    }
+  ],
+  "why": "Each fact has one home, work is judged by the rules it started under, and an error shows where it is made",
+  "traces": [
+    "UC2",
+    "UC10",
+    "UC14"
+  ],
+  "adds": "Derived templates, versions frozen per item, one file per reviewed item"
+}

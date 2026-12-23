@@ -1,9 +1,9 @@
 // The card template, se-std/item/card (SET1.4, W1, W3): a work package as the plan cuts it, with its group's values
 // filled in. It specializes se-std/item: it adds fields and only narrows the fields of its parent.
 
-template: {name: "item/card", version: "1.0.0", ancestry: ["se-std/item"], home: "front-matter"}
+template: {name: "item/card", version: "2.0.0", ancestry: ["se-std/item"], home: "front-matter"}
 
-// Card is the open shape that a child embeds; #Card is the closed template.
+// Card is a work package as the plan cuts it.
 Card: {
 	Item
 
@@ -27,8 +27,6 @@ Card: {
 	refs?: [...string]
 	// Inherited open points.
 	open?: [...string]
-	// Boilerplate that merges under the plan bless (F56.g).
-	trivial?: bool
 	// The element, from the group unless the card sets it.
 	element?: string
 	// Who reviews it, from the group unless the card sets it.

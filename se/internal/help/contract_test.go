@@ -22,7 +22,7 @@ func served(t *testing.T) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, instance)
 	h.Given(ManifestsName, given)
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestContractManifestsReadsTheDefault(t *testing.T) {
 	if err != nil || len(es) == 0 {
 		t.Fatalf("EntriesOf the default: %d entries, %v", len(es), err)
 	}
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
