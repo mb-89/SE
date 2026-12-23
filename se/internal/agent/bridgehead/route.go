@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"se/internal/agent"
+	"se/internal/agent/doors"
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -52,6 +53,8 @@ type Place struct {
 	// Foreign judges a call when the folder is no SE project: a verdict that refuses it, or nil (guard.Foreign). nil:
 	// each such call passes.
 	Foreign func(a *msg.Action) *msg.Verdict
+	// Mark reads the mark of the backlog on a page; nil: no call is judged for it.
+	Mark doors.Reader
 
 	Prompt func(chat, prompt string) (string, bool)
 	// Tools gives the commands that a person can type in the project; nil: those of SE alone.

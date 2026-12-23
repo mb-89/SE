@@ -30,6 +30,9 @@ func TestNoTOMLRead(t *testing.T) {
 				return true
 			}
 			s, _ := strconv.Unquote(lit.Value)
+			if s == "Cargo.toml" && strings.HasSuffix(filepath.ToSlash(p), "checks/languages.go") {
+				return true // its name says that a project needs Rust; SE does not read it
+			}
 			if strings.Contains(s, ".toml") {
 				t.Errorf("%s names a TOML file: %q", p, s)
 			}

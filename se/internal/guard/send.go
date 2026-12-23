@@ -69,8 +69,8 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 		return check(github, texts)
 	}
-	text, isLine := lineOf(a)
-	if !isLine {
+	l, sh := line.Of(a)
+	if !sh {
 		return nil
 	}
 	repo := func(r line.Ran) sio.VersionControl {
@@ -80,17 +80,17 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	for _, r := range line.Read(text, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran {
+	for _, r := range line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran {
 		if r.Makes() {
 			made = true
 		}
 		if p, ok := r.Pushed(); ok {
 			if list == nil {
-				l, err := at.Private()
+				given, err := at.Private()
 				if err != nil {
 					return refuse(err)
 				}
-				list = l
+				list = given
 			}
 			if err := e.pushes(list, repo(r), p, made); err != nil && !errors.Is(err, vcs.ErrNoRepo) { // no repository: git sends nothing
 				return refuse(err)

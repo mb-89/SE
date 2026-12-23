@@ -142,7 +142,7 @@ func TestCommentToPublicHostRefused(t *testing.T) {
 		_ = tree.Seed("body.md", []byte("fine\nby Jane Roe\n"))
 		for _, line := range []string{
 			`gh issue comment 7 --body "ask Jane Roe"`, `gh issue create -t "Jane Roe" -b x`, `gh pr create --title x --body-file body.md`, `gh pr review 3 --comment --body="Jane Roe"`,
-			`gh release create v1 --notes-file body.md`, `gh api repos/o/r/issues/7/comments -f body="Jane Roe"`, `gh api repos/o/r/issues/7/comments -F body=@body.md`,
+			`gh release create v1 --notes-file body.md`, `gh issue new -t "Jane Roe" -b x`, `gh -R o/r issue create -t "Jane Roe" -b x`, `gh pr new --title x --body-file body.md`, `gh api repos/o/r/issues/7/comments -f body="Jane Roe"`, `gh api repos/o/r/issues/7/comments -F body=@body.md`,
 			`gh api repos/o/r/issues --input body.md`, "gh pr comment 3 --body-file - <<'EOF'\nJane Roe\nEOF", `gh gist create body.md`, `gh pr edit 3 -bJane\ Roe`,
 			`GH_HOST=github.com gh issue comment 7 -b "Jane Roe"`, `gh issue comment 7 -R acme.example.com/o/r -b "Jane Roe"`,
 		} {

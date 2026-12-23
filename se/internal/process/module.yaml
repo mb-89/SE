@@ -122,9 +122,7 @@ sentinel:
     help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
     level: off
     match:
-      - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
       - {pattern: mcp__github__create_issue, cause: the tool files an issue past the checks of the flow}
-      - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
       - {pattern: mcp__github__create_pull_request, cause: "the tool opens a pull request past the flow, so no issue has it"}
     expectation: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
@@ -304,6 +302,10 @@ help:
     kind: term
     text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
     see: [cockpit]
+  - topic: delta review
+    kind: term
+    text: A delta review is a second look at a gate that you passed before, when a late change crosses it. You see what changed, and not the whole chapter again. A change that touches no requirement, interface, budget or decision gets only the checks of the tools.
+    see: [change]
   - topic: reserved act
     kind: term
     text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
@@ -320,7 +322,6 @@ ports:
   steps: {port: out step, name: steps/resolved}
   gates: {port: out step, name: steps/gates}
   findings: {port: out finding, name: findings/process}
-  manifests: {port: out item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
   install: {port: in item, name: install/record}

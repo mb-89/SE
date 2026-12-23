@@ -1496,6 +1496,41 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("the reads changed the refs: %v, was %v", after, before)
 		}
 	})
+	t.Run("the joins of a range, each with its parents and where they went apart", func(t *testing.T) {
+		r := make(t)
+		commit := func(p string) string {
+			t.Helper()
+			r.write(p, p+"\n")
+			id, err := r.g.Commit("add "+p, nil, []string{p})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		base := commit("base.md")
+		r.branch("side")
+		side := commit("side.md")
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		ours := commit("ours.md")
+		id, _, err := r.g.Merge("side", "join side\n\nIt takes both.", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := commit("last.md")
+		js, err := r.g.Joins(base+".."+last, "")
+		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." ||
+			!slices.Equal(js[0].Parents, []string{ours, side}) || !slices.Equal(js[0].Bases, []string{base}) {
+			t.Errorf("%+v %v; want one join of %s and %s, from %s", js, err, ours, side, base)
+		}
+		if js, err := r.g.Joins(id+".."+last, ""); err != nil || len(js) != 0 {
+			t.Errorf("a range with no join: %+v %v", js, err)
+		}
+		if _, err := r.g.Joins("nosuch", ""); err == nil {
+			t.Error("a commit that is not there: no error")
+		}
+	})
 	t.Run("tracked (ST1.6 C11)", func(t *testing.T) {
 		r := make(t)
 		r.write("a.md", "a\n")

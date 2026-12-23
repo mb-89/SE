@@ -808,6 +808,24 @@ errors:
     remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself
     level: warning
     expects: a research report opens with its answer and asks at most three questions
+  - id: chk-115
+    name: join.lost
+    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+    remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
+    level: error
+    expects: "a join has what each parent added, or a message of the push names what goes"
+  - id: chk-116
+    name: stored.entry
+    description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+    remedy: correct the entry as the finding says, or let se raid write it
+    level: error
+    expects: each entry of a stored file holds what its template allows
+  - id: chk-117
+    name: join.number
+    description: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
+    remedy: give one of the two things the free number that the finding names
+    level: error
+    expects: "each registered number stands for one thing"
 help:
   - topic: finding
     kind: term
@@ -817,6 +835,10 @@ help:
     kind: topic
     text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it is offered the values that the template lists for a field. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
+  - topic: suspect
+    kind: term
+    text: A suspect is an item that is out of date. Something that it rests on has changed, and nobody has looked at the item since. It is up to date again when it is changed too, or when you say that it still fits.
+    see: [trace, fits]
   - topic: guardrail
     kind: term
     text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
@@ -842,6 +864,8 @@ ports:
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
   phase: {port: in state, name: release/status}
+  compared: {port: out state, name: joins/compared}
+  whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}

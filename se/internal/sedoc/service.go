@@ -309,7 +309,11 @@ func (t *Template) next(d Doc) string {
 	if d.State != Draft {
 		return ""
 	}
-	open := slices.DeleteFunc(t.Check(clone(d.Instance), Complete), func(e Error) bool { return e.Rule != RuleMissing })
+	all := t.Check(clone(d.Instance), Complete)
+	open := slices.DeleteFunc(slices.Clone(all), func(e Error) bool { return e.Rule != RuleMissing })
+	if len(open) == 0 && len(all) > 0 { // a rule over several fields: each has its value, and they do not fit together
+		return "; every field has a value, but not this yet: " + all[0].Path + ": " + all[0].Allowed + "; " + all[0].Remedy
+	}
 	if len(open) == 0 {
 		return "; nothing is open: doc/patch with the state complete ends it"
 	}
