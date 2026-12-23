@@ -3,14 +3,18 @@
 
 import "list"
 
-template: {name: "form/tests", version: "1.0.0", ancestry: ["se-std/form"], steps: ["6.6", "6.8"]}
+template: {name: "form/tests", version: "1.1.0", ancestry: ["se-std/form"], steps: ["6.6", "6.8"]}
 
 Tests: {
 	Form
 	tests!: [_, ...] & [...close({
-		id!: =~"^T[0-9]+$"
+		id!: =~"^IT[0-9]+$"
 		// What does it show?
 		shows!: #Refs
+		// Which test is it: <file>::<test>?
+		test!: #Text
+		// Which packages of work does it need?
+		needs!: #Refs
 		given!: #Text
 		when!:  #Text
 		then!:  #Text

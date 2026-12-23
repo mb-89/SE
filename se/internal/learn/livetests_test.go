@@ -41,7 +41,7 @@ func liveWorld(t *testing.T, x *sio.IO, land func(y sio.IO, c *clock.Fake)) (ask
 		return sio.Result{Stdout: `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t","name":"Edit"}]}}` + "\n" +
 			`{"type":"result","is_error":false,"result":"Pushed.","duration_api_ms":30000}` + "\n"}
 	})
-	return LiveAsk{Version: "7.2.3", Never: []string{"SE does not answer yet"}, Scratch: func(name string, fs map[string]string) (sio.IO, string, error) {
+	return LiveAsk{Version: "1.2.3", Never: []string{"SE does not answer yet"}, Scratch: func(name string, fs map[string]string) (sio.IO, string, error) {
 		tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 		g := vcs.NewFake(tree)
 		g.Init("main")
