@@ -129,6 +129,7 @@ waiting:
   - {card: "#2988", parts: [internal/io/browser]}
   - card: "PG5 #2564" # the view of an item list, for the pages that obs draws
     parts:
+      - internal/pages/view.Embed
       - internal/pages/view.Holds.Keep
       - internal/pages/view.Page
       - internal/pages/view.ParseTemplate

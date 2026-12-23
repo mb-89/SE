@@ -40,7 +40,11 @@ func (m *Module) Snapshot(ask msg.Message) ([]msg.Message, error) {
 	if len(res.Questions) > 0 {
 		a := &msg.Answer{Text: "the snapshot of " + name + " needs your choice", NeedsPerson: true}
 		for _, q := range res.Questions {
-			a.Lines = append(a.Lines, fmt.Sprintf("--choices %s=%s: %s", q.Key, strings.Join(q.Options, "|"), q.Text))
+			options := strings.Join(q.Options, "|")
+			if options == "" {
+				options = "..."
+			}
+			a.Lines = append(a.Lines, fmt.Sprintf("--choices %s=%s: %s", q.Key, options, q.Text))
 		}
 		return []msg.Message{a}, nil
 	}
