@@ -305,6 +305,13 @@ func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
 	if a := ds[0].Answer; a == nil || a.By != "session" || a.Text != "yes, look at the tea time\nDrop coffee." {
 		t.Errorf("the record: %+v", a)
 	}
+	for range 2 { // a word that comes later joins the first ones, once, and is a note of its own
+		callTool(t, x, "se_retro_answer", `{"words": "And buy cups."}`)
+	}
+	_, ds, _ = learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.Text != "yes, look at the tea time\nDrop coffee.\nAnd buy cups." || len(*noted) != 2 {
+		t.Errorf("a second word: %+v and %d notes; want both words, and a note for each", a, len(*noted))
+	}
 }
 
 // Nobody has a command for it in a shell: the answers come from the issue.

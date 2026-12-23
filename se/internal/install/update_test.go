@@ -132,7 +132,7 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	if got, want := Removal(x), "run in a terminal: \"/h/se/RUNME.cmd\" setup remove"; got != want {
+	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
 		t.Errorf("from RUNME itself: %q, want %q", got, want)
 	}
 	x.Env = nil
@@ -142,8 +142,20 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 		t.Errorf("the clone is gone: %q", got)
 	}
 	_ = there.Seed("RUNME.cmd", []byte("x"))
-	if got, want := Removal(x), "run in a terminal: \"/h/se/RUNME.cmd\" setup remove"; got != want {
+	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
 		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// A path with no blank stands bare, for PowerShell takes a path in quotes for a text. With a blank the line says what PowerShell needs.
+func TestTheStartFileInEachShell(t *testing.T) {
+	x, _ := machine(t)
+	for here, want := range map[string]string{"/h/se": "run in a terminal: /h/se/RUNME.cmd setup remove",
+		"/h/my se": "run in a terminal: (in PowerShell with & before it) \"/h/my se/RUNME.cmd\" setup remove"} {
+		x.Env = map[string]string{"here": here}
+		if got := Removal(x); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }
 

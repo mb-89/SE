@@ -958,13 +958,20 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 	wrote := false
 	for _, r := range replies {
 		r.By, r.Text = by, clean(r.Text)
-		o, before := Outcome{ID: r.ID}, answerOf(last.Decisions, r.ID)
+		o, before, words := Outcome{ID: r.ID}, answerOf(last.Decisions, r.ID), r.Text
+		if by == retro.BySession && r.ID == retro.AnythingElse && before != nil && before.By == by { // a chat says one thing after the other: the first words stay
+			if slices.Contains(strings.Split(before.Text, "\n"), words) || before.Text == words {
+				r.Text = before.Text
+			} else {
+				r.Text = before.Text + "\n" + words
+			}
+		}
 		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
 			return nil, "", err
 		}
 		wrote = wrote || o.Refusal == nil
 		if now := answerOf(last.Decisions, r.ID); r.ID == retro.AnythingElse && now != before {
-			o.Words = now.Text
+			o.Words = words
 		}
 		if i := slices.IndexFunc(last.Decisions, func(d retro.Decision) bool { return d.ID == r.ID }); i >= 0 && o.Refusal == nil {
 			o.Title, o.Brief = last.Decisions[i].Title, retro.Brief(n, last.Decisions[i])
