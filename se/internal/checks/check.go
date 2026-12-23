@@ -340,6 +340,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 // unfolded is paths with a finding for each code file of a project with no item: the caller folds them (fold).
 func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	t := newRun(x)
+	t.whole = whole
 	res, err := t.checkAll(chat, ps, tree)
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))

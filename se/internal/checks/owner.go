@@ -483,6 +483,7 @@ func (o *Owner) again(tree map[string]bool) error {
 		return err
 	}
 	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
+	o.project.whole = true
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
 	o.suites, o.due, o.bad, o.left, o.trace = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil
 	for p := range tree {

@@ -68,6 +68,7 @@ type project struct {
 	model    []state.Step // the process model; none when it cannot be read
 	read     bool         // model is read
 	some     *bool        // whether the project holds an item; nil while nobody asked
+	whole    bool         // the run may read every file: a check of the tree, or the owner of the findings
 }
 
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
@@ -295,7 +296,7 @@ func (t *checkRun) modules(rule string) []Module {
 		t.modsRead = true
 		t.mods0, t.modsErr = Modules(t.x.Files)
 	}
-	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && len(t.elements()) == 0 {
+	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && !(t.whole && len(t.elements()) > 0) {
 		t.miss(rule, t.modsErr)
 	}
 	return slices.Clone(t.mods0)
