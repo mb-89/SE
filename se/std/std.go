@@ -10,3 +10,9 @@ import "embed"
 //
 //go:embed structure style pugh item form release retro
 var FS embed.FS
+
+// Was holds each version of a template that a later one took the place of, in a folder was/<template>@<version>: a document of
+// an older project stays on the version that it names, also where the project keeps no copy of it.
+//
+//go:embed was
+var Was embed.FS
