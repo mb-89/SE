@@ -123,7 +123,7 @@ func itemOf(b []byte) (item, bool) {
 		case "template":
 			it.template = v
 		case "traces", "serves":
-			it.traces = append(it.traces, state.List(v)...)
+			it.traces = append(it.traces, wstate.List(v)...)
 		}
 	}
 	return it, ok && vc.ItemID(b) != ""

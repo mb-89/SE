@@ -1,6 +1,6 @@
 checks|check|check files|shell=prints the findings of the files, or what a requirement stands at
 checks|findings|list the open findings|shell=prints each open finding with its remedy
-checks|fits|say that what rests on a changed text still fits it|shell=keeps your reason, and the look at the text is no longer open
+checks|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason; the word of a person closes the look, the word of an agent prepares it
 checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
 checks|test|run the tests|shell=runs the tests, and prints what failed and what did not run
 checks|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
@@ -24,7 +24,7 @@ sedoc|trust|trust the code of a template module, by its version and content hash
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg renew|write the old keys of se.yaml as SE names them now|shell=renews the keys and prints each one
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
-settings|change|record a change of the requirements|shell=writes the change request, or lists what it makes suspect
+settings|change|keep an idea for an earlier step as a change request|shell=writes the change request, or lists what it makes suspect
 settings|config|show or set settings of se.yaml|shell=prints the settings, or changes one
 settings|mode|say whether this is an SE project|shell=prints SE or foreign
 settings|state|show the steps done, open and next|shell=prints the steps

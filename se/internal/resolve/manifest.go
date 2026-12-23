@@ -217,6 +217,9 @@ type Rule struct {
 	Writes      []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
 	Expectation string    `yaml:"expectation" json:"expectation"`
 	Remedy      string    `yaml:"remedy" json:"remedy"`
+	// PartOf names the rule that held this one's patterns before: a project that set the level of that rule, and none of this one,
+	// keeps it here.
+	PartOf string `yaml:"part-of,omitempty" json:"part-of,omitempty"`
 	// Flow is what the rule has instead in a project that se-flow manages (state.Flow).
 	Flow *InFlow `yaml:"flow,omitempty" json:"flow,omitempty"`
 }
