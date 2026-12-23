@@ -1,0 +1,85 @@
+{
+  "items": [
+    {
+      "id": "RC1",
+      "passages": [
+        {
+          "n": 3,
+          "text": "About comment one.",
+          "why": "named"
+        },
+        {
+          "n": 4,
+          "text": "The queue keeps the hub fast when the log is slow.",
+          "why": "words"
+        },
+        {
+          "n": 5,
+          "text": "We keep it.",
+          "why": "follows"
+        }
+      ],
+      "draft": "We keep it."
+    },
+    {
+      "id": "RC2",
+      "passages": [
+        {
+          "n": 6,
+          "text": "Now R C 2, bitte.",
+          "why": "named"
+        },
+        {
+          "n": 7,
+          "text": "Die Anmeldung soll nach einer Stunde ablaufen.",
+          "why": "follows"
+        },
+        {
+          "n": 8,
+          "text": "Zehn Minuten sind zu kurz!",
+          "why": "words"
+        }
+      ],
+      "draft": "Zehn Minuten sind zu kurz!"
+    },
+    {
+      "id": "RC3",
+      "passages": [
+        {
+          "n": 9,
+          "text": "and then the export page we looked at it yesterday and the button for the review copy was there but it was hidden behind the menu on small screens so people did not find it and we said that it",
+          "why": "words"
+        },
+        {
+          "n": 10,
+          "text": "moves to the top of the page beside the title where everybody sees it at once and the menu goes away",
+          "why": "follows"
+        },
+        {
+          "n": 11,
+          "text": "Good.",
+          "why": "follows"
+        },
+        {
+          "n": 12,
+          "text": "We are done?",
+          "why": "follows"
+        }
+      ],
+      "draft": "moves to the top of the page beside the title where everybody sees it at once and the menu goes away"
+    }
+  ],
+  "silent": [
+    "OP7"
+  ],
+  "unmapped": [
+    {
+      "n": 1,
+      "text": "Hello everybody, can you hear me?"
+    },
+    {
+      "n": 2,
+      "text": "Yes, fine."
+    }
+  ]
+}

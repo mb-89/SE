@@ -577,3 +577,59 @@ func TestRecordAndVersion(t *testing.T) {
 }
 
 var _ sio.Clock = waitClock{}
+
+// F11.j (ST1.7): the hub finds the record of a workspace's own builds below its top folder. A record that changed at the
+// same path is read again, one that is gone brings the machine's build back, and the build that nobody uses any more ends.
+func TestAProjectChangesItsOwnBuild(t *testing.T) {
+	const next = "1.0.0+ffffffff"
+	path := filepath.Join("/ws/c", filepath.FromSlash(OwnModules), RecordFile)
+	r := newRig(t, testRecord(), nil)
+	with := func(version string) {
+		r.seed(path, Record{Components: []Component{{Name: "echo", Version: version, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}})
+	}
+	with(ownV)
+	r.start()
+	open := func(ws, top string) Conn {
+		t.Helper()
+		conn, _, err := startAt(r.f, r.c, ws, "", top, time.Time{})
+		if err != nil {
+			t.Fatalf("start %s: %v", ws, err)
+		}
+		t.Cleanup(conn.Close)
+		return conn
+	}
+	a, c := open("ws-a", "/ws/a"), open("ws-c", "/ws/c")
+	if ea, ec := answered(t, a, "ws-a", "echo/ask", `1`), answered(t, c, "ws-c", "echo/ask", `1`); !strings.HasPrefix(ea, "echo "+echoV) || !strings.HasPrefix(ec, "echo "+ownV) {
+		t.Fatalf("a %q, c %q; want the machine's build and its own", ea, ec)
+	}
+	first := pid(answered(t, c, "ws-c", "echo/ask", `1`))
+	open("ws-c", "/ws/c") // the next command of the project, with the same record
+	if now := pid(answered(t, c, "ws-c", "echo/ask", `1`)); now != first {
+		t.Errorf("the same record gave process %s after %s", now, first)
+	}
+	with(next)
+	open("ws-c", "/ws/c")
+	if ec := answered(t, c, "ws-c", "echo/ask", `1`); !strings.HasPrefix(ec, "echo "+next) {
+		t.Errorf("after a new build: %q; want %s, also for a session that is open", ec, next)
+	}
+	for range 1000 { // the old process ends beside the test
+		if r.procs.Live(ownBin) == 1 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if n := r.procs.Live(ownBin); n != 1 {
+		t.Errorf("%d processes of the own builds; want the new one alone", n)
+	}
+	if r.sup.Faults("echo", ownV) != 0 {
+		t.Error("the end of the old build counts as a fault")
+	}
+	r.f.Disk(filepath.Dir(path), nil).Delete(filepath.Base(path))
+	open("ws-c", "/ws/c")
+	if ec := answered(t, c, "ws-c", "echo/ask", `1`); !strings.HasPrefix(ec, "echo "+echoV) {
+		t.Errorf("with no record any more: %q; want the machine's build", ec)
+	}
+	if r.procs.Live(echoBin) != 1 {
+		t.Errorf("the machine's build has %d processes", r.procs.Live(echoBin))
+	}
+}

@@ -18,7 +18,7 @@ const newerEnv = "SE_TEST_NEWER"
 
 // asEnv makes the taker a build that "ends" before its first act, one that "waits" before it, or an "old" one, which does
 // not know the handover: it writes at each start whether it has a mark. It lives on when it has one, and else takes the
-// port of portEnv.
+// port of portEnv. Two more say where they are and end: "at" writes its folder, and "path" prints its PATH.
 const (
 	asEnv   = "SE_TEST_AS"
 	portEnv = "SE_TEST_PORT"
@@ -35,6 +35,13 @@ func taker() {
 			}
 			Process{}.Left()
 			time.Sleep(time.Minute)
+		case "at":
+			at, _ := os.Getwd()
+			_ = os.WriteFile(to, []byte(at), 0o600)
+			os.Exit(0)
+		case "path":
+			fmt.Println(os.Getenv("PATH"))
+			os.Exit(0)
 		case "ends":
 			os.Exit(2)
 		case "old":

@@ -25,6 +25,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
+	"se/internal/settings"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -139,6 +140,32 @@ func owned(x sio.IO, name string) []string {
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
+		out = append(out, sideTools(x)...)
+	}
+	return out
+}
+
+// toolsDir holds the source of the side tools, in the clone of SE and in the installation: se tool builds a tool there on
+// its first call.
+const toolsDir = "tools/"
+
+// sideTools gives the source files of the side tools in the clone whose RUNME.cmd runs: each folder of tools/ with a go.mod.
+func sideTools(x sio.IO) []string {
+	here := x.Env["here"]
+	if here == "" {
+		return nil
+	}
+	names, _ := x.Files.List(here + "/" + toolsDir)
+	var out []string
+	for _, n := range names {
+		dir := toolsDir + strings.TrimSuffix(n, "/") + "/"
+		if _, err := x.Files.Read(here + "/" + dir + "go.mod"); err != nil {
+			continue
+		}
+		ps, _ := below(x, here+"/"+dir)
+		for _, p := range ps {
+			out = append(out, dir+p)
+		}
 	}
 	return out
 }
@@ -170,6 +197,9 @@ func content(x sio.IO, p string) ([]byte, error) {
 	if n, ok := binaries(x)[p]; ok {
 		return x.Releases.Program(n)
 	}
+	if strings.HasPrefix(p, toolsDir) {
+		return x.Files.Read(x.Env["here"] + "/" + p)
+	}
 	return release.ReadFile("release/" + p)
 }
 
@@ -187,7 +217,13 @@ func write(x sio.IO, p string) ([]byte, error) {
 
 // put writes the release files of a component into the installation and records them in the lock.
 func put(x sio.IO, l *lock, name string) error {
-	for _, p := range owned(x, name) {
+	ps := owned(x, name)
+	if name == "se" { // a file that a side tool has no more would be built with it
+		if err := dropTools(x, l, ps); err != nil {
+			return err
+		}
+	}
+	for _, p := range ps {
 		b, err := write(x, p)
 		if err != nil {
 			return err
@@ -212,6 +248,19 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 	return out, nil
 }
 
+// dropTools removes the installed files of the side tools but those of keep.
+func dropTools(x sio.IO, l *lock, keep []string) error {
+	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
+		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
+			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+				return err
+			}
+			delete(l.Files, p)
+		}
+	}
+	return nil
+}
+
 // drop removes the files of a component from the installation and the lock.
 func drop(x sio.IO, l *lock, name string) error {
 	for _, p := range owned(x, name) {
@@ -228,6 +277,9 @@ func drop(x sio.IO, l *lock, name string) error {
 			return err
 		}
 		delete(l.Files, p)
+	}
+	if name == "se" {
+		return dropTools(x, l, nil)
 	}
 	return nil
 }
@@ -262,6 +314,7 @@ commands:
   list                                         show SE and each installed component with its version
   repair                                       put back the files of SE that are missing or changed
   remove [--yes] [<component>]                 remove SE with its settings, logs and notes, or one component; it asks first
+  install --editable <folder>                  let this project alone use a component from its folder on this machine
 inputs of install and upgrade:
   --git-name <name> --git-email <email>  the identity Git gets, when it has none
   --new-port                             let the local door of SE take another port`
@@ -279,6 +332,12 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	s := &setup{x: x, t: t, progress: progress, l: l, source: map[string]string{"windows": "winget"}[osName]}
 	if s.source == "" {
 		s.source = "apt"
+	}
+	if i := slices.Index(args, "--editable"); i >= 0 {
+		if args[0] != "install" || len(args) != 3 || i != 1 {
+			return cli.Refuse(errid.CliUsage, "--editable goes with install and one folder", "RUNME setup install --editable <folder>")
+		}
+		return s.editable(args[2])
 	}
 	verb, rest := "", []string(nil)
 	if len(args) > 0 {
@@ -379,7 +438,12 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if version != "" && s.l.SE != "" && releases.Compare(version, s.l.SE) < 0 {
 		moveSE = s.t.Confirm(version + " is older than " + s.l.SE + ": a fallback from a broken newer release. Go on?")
 	}
-	if version == "" && s.l.SE != "" && !start { // RUNME setup upgrade: the person asked for it
+	if newest := offered[len(offered)-1]; version == "" && s.l.SE != "" && releases.Compare(newest, s.l.SE) < 0 { // this folder stands on an older SE
+		if !s.t.Confirm("This folder has SE " + newest + ", older than the installed " + s.l.SE + ": a fallback from a broken newer release. Go on?") {
+			return cli.Result("SE "+s.l.SE+" stays; nothing changed").Warn("this folder has the older SE "+newest, "RUNME.cmd update takes the newest one; to go back to "+newest+", run RUNME setup install in a terminal and answer yes")
+		}
+		target, moveSE = newest, true
+	} else if version == "" && s.l.SE != "" && !start { // RUNME setup upgrade: the person asked for it
 		moveSE = moveSE || target != s.l.SE
 	} else if version == "" && s.l.SE != "" {
 		target = s.l.SE
@@ -447,6 +511,11 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		}
 		s.l.SE, s.l.TestedOn = target, TestedOn()
 	}
+	own, err := s.build() // the editable components of the project
+	if err != nil {
+		return unkept(err)
+	}
+	lines = append(lines, own.lines...)
 	saved, warn := s.identity()
 	if saved != "" {
 		lines = append(lines, saved)
@@ -479,7 +548,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		if warn != nil {
 			a = a.Warn(warn.Cause, warn.Remedy)
 		}
-		return s.tell(a)
+		return own.on(s.tell(a))
 	}
 	if len(found) == 0 {
 		return withWarn(cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not "+
@@ -540,6 +609,9 @@ func (s *setup) identity() (string, *cli.Note) {
 // installOne installs one component and its files; the files of the others do not change (Q17). A package on the
 // machine at the version SE requires is taken as it is, with no line, as the install line does.
 func (s *setup) installOne(name string) cli.Answer {
+	if a, ok := s.released(name); ok {
+		return a
+	}
 	if !slices.Contains(packages(), name) {
 		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
 	}
@@ -587,7 +659,8 @@ func (s *setup) done(name string) cli.Answer {
 
 // list is `RUNME setup list`: each installed component with its version and source, and what RUNME update would take.
 func (s *setup) list() cli.Answer {
-	if s.l.SE == "" && len(s.l.Components) == 0 {
+	own, notes := editables(s.x)
+	if s.l.SE == "" && len(s.l.Components) == 0 && len(own) == 0 {
 		return cli.Result("no SE component installed")
 	}
 	var lines []string
@@ -606,7 +679,8 @@ func (s *setup) list() cli.Answer {
 		}
 		lines = append(lines, line)
 	}
-	return cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n"))
+	lines = append(lines, own...)
+	return builds{notes: notes}.on(cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n")))
 }
 
 // repair writes again each installed file that differs from the lockfile, and the harness registration (C21).
@@ -645,6 +719,11 @@ func (s *setup) repair() cli.Answer {
 	if err := s.save(); err != nil {
 		return cli.Fail(errid.InstallWrite, err.Error(), repair)
 	}
+	own, err := s.build() // an editable component whose build is gone
+	if err != nil {
+		return unkept(err)
+	}
+	fixed = append(fixed, own.lines...)
 	a := cli.Result("repaired: " + strings.Join(fixed, ", "))
 	if len(fixed) == 0 {
 		a = cli.Result("nothing to repair")
@@ -652,12 +731,22 @@ func (s *setup) repair() cli.Answer {
 	for _, n := range left {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
-	return s.tell(a)
+	return own.on(s.tell(a))
 }
 
-// removePackage removes a package SE installed; one that was there before stays.
+// neededBy gives the other programs of the machine that the removal of the package name would take along, as far as the
+// package manager says: they came after SE and need it now.
+func (s *setup) neededBy(name string) []string {
+	if s.l.Components[name].Before {
+		return nil
+	}
+	users, _ := s.x.OS.Users(name) // no answer: the package manager itself decides
+	return users
+}
+
+// removePackage removes a package SE installed; one that was there before, or that another program needs, stays.
 func (s *setup) removePackage(name string) error {
-	if !s.l.Components[name].Before {
+	if !s.l.Components[name].Before && len(s.neededBy(name)) == 0 {
 		if err := s.slow("remove "+name, func() error { return s.x.OS.Remove(name) }); err != nil {
 			return err
 		}
@@ -685,17 +774,24 @@ func offPath(x sio.IO) string {
 
 // remove is `RUNME setup remove <component>`: it names what used the component (C21).
 func (s *setup) remove(name string) cli.Answer {
+	if a, ok := s.removeEditable(name); ok {
+		return a
+	}
 	if !slices.Contains(packages(), name) {
 		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup remove removes all of SE")
 	}
 	if _, ok := s.l.Components[name]; !ok {
 		return cli.Refuse(errid.InstallComponentNone, name+" is not installed", "RUNME setup list")
 	}
+	users := s.neededBy(name)
 	if err := s.removePackage(name); err != nil {
 		return cli.Fail(errid.InstallRemove, "could not remove "+name+": "+err.Error(), s.byHand(name))
 	}
 	if err := s.refresh(); err != nil {
 		return cli.Fail(errid.InstallRegister, name+" is removed, and its skills are still in the agent ("+err.Error()+")", repair)
+	}
+	if len(users) > 0 {
+		return cli.Result(name + " stays on this machine, for " + strings.Join(users, ", ") + " needs it; SE has it off its list")
 	}
 	return cli.Result("removed " + name + "; used by: " + usedBy()[name])
 }
@@ -728,8 +824,10 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		if !ok {
 			continue
 		}
-		if c.Before {
-			kept = append(kept, p)
+		if users := s.neededBy(p); c.Before {
+			kept = append(kept, p+" (installed before SE)")
+		} else if len(users) > 0 {
+			kept = append(kept, p+" ("+strings.Join(users, ", ")+" needs it)")
 		}
 		if err := s.removePackage(p); err != nil {
 			left = append(left, p)
@@ -770,7 +868,10 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	}
 	lines := []string{what + ", with SE's settings, logs and notes; your project files are unchanged"}
 	if len(kept) > 0 {
-		lines = append(lines, "kept: "+strings.Join(kept, ", ")+" (installed before SE)")
+		lines = append(lines, "kept: "+strings.Join(kept, ", "))
+	}
+	if _, there, _ := readRecord(s.x); s.x.Dir != "" && there {
+		lines = append(lines, "kept: "+recordPath+" and "+settings.LocalFile+" of this project; delete them by hand when you do not want them")
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a
