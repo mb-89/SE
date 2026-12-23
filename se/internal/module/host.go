@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -343,16 +344,33 @@ func (r *remote) start(w *openPlace) {
 		r.mu.Unlock()
 		if o.Run != w.run {
 			for _, stop := range slices.Backward(w.stops) {
-				stop()
+				r.guarded(o.Top, "stops", stop)
 			}
 			w.stops, w.ran, w.run = nil, 0, o.Run
 		}
 		for ; w.ran < len(starts); w.ran++ {
-			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
-				w.stops = append(w.stops, stop)
-			}
+			r.guarded(o.Top, "starts", func() {
+				if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
+					w.stops = append(w.stops, stop)
+				}
+			})
 		}
 	})
+}
+
+// guarded runs fn, in which a part starts or stops in the project at top. A panic of it ends there, and the hub hears of it:
+// the parts after it, and those of the other projects, run in this process too.
+func (r *remote) guarded(top, does string, fn func()) {
+	err := Caught(fn)
+	if err == nil {
+		return
+	}
+	rule := string(errid.HubPartPanic)
+	b, _ := json.Marshal(msg.Finding{ID: rule + "@" + does + "@" + top, Rule: rule, Severity: "critical",
+		Cause:       "a part of SE broke as it " + does + " in " + top + ": " + err.Error(),
+		Expectation: "each part of SE serves each project while SE runs", Remedy: "report this text as a fault of SE; if it stays, run RUNME setup repair",
+		Link: "se help " + rule})
+	_ = r.l.Publish(FindingSubject, b)
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.

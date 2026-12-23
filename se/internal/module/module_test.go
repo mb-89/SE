@@ -3,6 +3,7 @@ package module
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -145,6 +146,46 @@ func TestAHungProjectHoldsNoOtherInTheModuleHost(t *testing.T) {
 	case <-time.After(3 * HostWait): // a hang guard only
 		t.Error("the starter did not run for the other project")
 	}
+}
+
+// A part that breaks in one project ends neither the process nor the parts after it, there and in every other project: the
+// guard of all of them may run beside it. The hub gets a finding that names the project.
+func TestAPartThatBreaksInOneProjectEndsNoOther(t *testing.T) {
+	l := &telling{link: link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/bad", Workspace: "bad", Run: 1}, {Top: "/w/b", Workspace: "b", Run: 1}}}}
+	h := Remote(l, nil)
+	h.Each(func(top string, _ sio.Hub) func() {
+		if top == "/w/bad" {
+			panic("a fault of the part")
+		}
+		return func() { panic("a fault of its stop") }
+	})
+	var guarded []string
+	h.Each(func(top string, _ sio.Hub) func() { guarded = append(guarded, top); return nil })
+	slices.Sort(guarded)
+	if !slices.Equal(guarded, []string{"/w/b", "/w/bad"}) {
+		t.Errorf("the next part started in %v; want both projects", guarded)
+	}
+	again, _ := json.Marshal(Opened{Top: "/w/b", Workspace: "b", Run: 2}) // the parts stop, and start again
+	l.served[WorkspacesSubject](again)
+	if len(guarded) != 3 {
+		t.Errorf("after a stop that broke the next part started %d times; want 3", len(guarded))
+	}
+	if len(l.told) != 2 || !strings.Contains(l.told[0], "/w/bad") || !strings.Contains(l.told[0], "a fault of the part") || !strings.Contains(l.told[1], "/w/b") {
+		t.Errorf("the hub heard %q; want a finding of each fault, with its project", l.told)
+	}
+}
+
+// telling is a link that keeps the findings which the process tells.
+type telling struct {
+	link
+	told []string
+}
+
+func (l *telling) Publish(subject string, b []byte) error {
+	if subject == FindingSubject {
+		l.told = append(l.told, string(b))
+	}
+	return nil
 }
 
 // A program that a module starts gets neither the module's name nor its token.
