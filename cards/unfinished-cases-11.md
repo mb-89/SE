@@ -9,7 +9,7 @@ So look whether anything of #2597 is left.
 
 ## An architecture becomes work packages (S11.u1.e1, S11.u1.e2, S11.u2.e1): #2962 decides
 
-**Issue:** #2962
+**Issue:** The requirements of the flow name what se-flow does (#2962)
 
 - **What.** The first line promises that a bless on the architecture makes the packages. The second one promises the risky packages and the
   longest chain first. The third one promises that a bless on the plan fixes it and lists each acceptance test as red.
@@ -24,7 +24,7 @@ So look whether anything of #2597 is left.
 
 ## A click on Q opens the queue (S11.u3.e2)
 
-**Issue:** #3017
+**Issue:** A click on Q opens the queue, and the cockpit draws the acceptance tests (#3017)
 
 - **What.** The status bar shows Q, but Q is plain text. The button `[+]` opens a list, and its line for Q names `/se:cockpit`. That
   command gives the link of the cockpit. So it takes a click, a command and a click on the link.
@@ -35,7 +35,7 @@ So look whether anything of #2597 is left.
 
 ## Workers start at 5 and stop above 10 (S11.u4.e1): #2962 decides
 
-**Issue:** #2962
+**Issue:** The requirements of the flow name what se-flow does (#2962)
 
 - **What.** The line promises a low mark, a high mark and no fixed cap on workers. The flow tool has other rules. With 11 issues that
   wait, I saw it hold back a new design, and still start five builds. `max_workers` is a fixed cap, 10 today. The low mark `review_floor`
@@ -46,7 +46,7 @@ So look whether anything of #2597 is left.
 
 ## The acceptance tests as a burn-up (S11.u6.e1)
 
-**Issue:** #3017
+**Issue:** A click on Q opens the queue, and the cockpit draws the acceptance tests (#3017)
 
 - **What.** The progress map shows how many issues each stream has left. The tab Statistics shows a burn-down of the issues. Neither shows
   the acceptance tests, green and red.
@@ -57,7 +57,7 @@ So look whether anything of #2597 is left.
 
 ## The check of the whole at a green point (S11.u7.e1): #2601
 
-**Issue:** #2601
+**Issue:** WQ7.2 Green points (#2601)
 
 - **What.** The progress map has green points, and a reached one takes the colour of the check on the main branch. So the first half
   of the line holds. The check of the whole program against the architecture does not exist.

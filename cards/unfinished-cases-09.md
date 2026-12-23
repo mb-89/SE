@@ -34,7 +34,7 @@ second has points 2 and 3. If no, the package, its contracts and rows 2 to 4 of 
 
 ## The status bar in SE's own repository (S9.u1.e2)
 
-**Issue:** #3015
+**Issue:** Story 9 says what the status bar shows in the repository of SE (#3015)
 
 **What:** the line wants the project "se" and the step in work in the status bar. SE's repository has the flow tool, so
 the bar says "the flow has the next step" and shows no step. That is intended (`se/internal/agent/statusbar/statusbar.go`).

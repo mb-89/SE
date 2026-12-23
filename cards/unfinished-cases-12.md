@@ -9,7 +9,7 @@ One thing to look at: #2526 and #2517 still wait for a yes to their design, but 
 
 ## The map says who works, and `se cockpit` opens it (S12.u1.e1)
 
-**Issue:** #3018
+**Issue:** The progress map names the agents and lists the backlog (#3018)
 
 - **What.** The map shows the streams, their issues and the green points. It shows no agents: a stream says only how many issues are in
   work. And `se cockpit` prints the link; it opens no page, as DEC-U90 decided.
@@ -28,11 +28,11 @@ One thing to look at: #2526 and #2517 still wait for a yes to their design, but 
   A walk that writes `se.yaml` itself does not prove that SE writes what the flow tool reads.
 - **For whom.** The owner, who plans with a date.
 - **How big.** Small: about 60 lines, for two streams in the stand-in and one walk.
-- **Proposal.** Say yes to a test that types this command in a terminal made by the program `script`, as the walk of Story 5 does for a release.
+- **Proposal.** Say yes to a test that types this command in a terminal. The program `script` makes the terminal, as in the walk of Story 5.
 
 ## The map lists what is in the backlog (S12.u4.e1)
 
-**Issue:** #3018
+**Issue:** The progress map names the agents and lists the backlog (#3018)
 
 - **What.** An issue in the backlog leaves the numbers of its stream. The Plan still lists it, with the state "backlog", between the
   others. No list has the name "backlog". A stream with nothing but backlog stays in the map, with 0 left.
@@ -42,7 +42,7 @@ One thing to look at: #2526 and #2517 still wait for a yes to their design, but 
 
 ## Finished issues and green points (S12.u5.e1, S12.u5.e2): #2567
 
-**Issue:** #2567
+**Issue:** PG7 Progress map (#2567)
 
 - **What.** Each open issue has its state, and the streams stand side by side. A finished issue has no row: the stream says "2 finished in
   14 days". A green point takes its colour from the check of the whole on `main`, not from its own integration test. While an issue
@@ -54,7 +54,7 @@ One thing to look at: #2526 and #2517 still wait for a yes to their design, but 
 
 ## The button "Backlog" (S12.u3.e1): #2526, with no page for the button
 
-**Issue:** #2526
+**Issue:** CK2.4 Backlog clip (#2526)
 
 - **What.** The effect is there: an item with the mark leaves the trace, with all that hangs on it alone (`TestClipRemovesBranch` in
   `se/internal/checks/clip_test.go`). The button is missing, and so is the list "backlog" with F12. The cockpit shows issues, and F12 is an item.
@@ -65,7 +65,7 @@ One thing to look at: #2526 and #2517 still wait for a yes to their design, but 
 
 ## The process view (S12.u7.e1): #2568
 
-**Issue:** #2568
+**Issue:** PG8 Process view (#2568)
 
 - **What.** No page shows the steps and the gates while the work runs. `se snapshot process` makes a file with them, and `se status`
   names the step in work. The cockpit reads only GitHub, and the states of the steps are on the machine.
@@ -76,7 +76,7 @@ One thing to look at: #2526 and #2517 still wait for a yes to their design, but 
 
 ## The review of a gate asks for each backlogged item (S12.u7.e2, S12.u7.e3): #2517
 
-**Issue:** #2517
+**Issue:** PS5.3 Notes before a gate (#2517)
 
 - **What.** The issue of a gate lists each backlogged item with its reason, and asks for an answer (`TestTheIssueOfAGate` in
   `se/internal/app/handin_test.go`). The answers read "it stays" and "into the work", not "Keep backlogged" and "Work on it". Nothing

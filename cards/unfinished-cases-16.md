@@ -4,7 +4,7 @@ Three of the six cases run now. These three wait, because the program does not d
 
 ## S16.u4.e2: the runner workflow, pinned to the version of the file
 
-**Issue:** #3019
+**Issue:** Story 16 says how the flow tool is set up and configured (#3019)
 
 - **What:** The line says that `setup claude` writes the runner workflow, pinned to the version of the file. The flow tool writes the workflows with `setup --write`, and refuses the word `claude`. No version stands in them: each job takes `.flow/flow.html` of the default branch when it starts.
 - **For whom:** The person who sets the tool up for a project.
@@ -13,7 +13,7 @@ Three of the six cases run now. These three wait, because the program does not d
 
 ## S16.u6.e2: a setting of the flow tool, set by a command
 
-**Issue:** #3019
+**Issue:** Story 16 says how the flow tool is set up and configured (#3019)
 
 - **What:** The line sets `references` with `config set`. The flow tool has no such command and no such setting. The check itself is there: the setting `trace` names a JSON file, and `check` then refuses an unknown id.
 - **For whom:** The person who gives a project its settings.
@@ -22,7 +22,7 @@ Three of the six cases run now. These three wait, because the program does not d
 
 ## S16.u7.e1: the agent adds the tool to the project
 
-**Issue:** #2936
+**Issue:** TF2 Tool files as modules: one wrapper (#2936)
 
 - **What:** The person asks the agent to add the flow cockpit to the project. SE refuses the write of the agent to `se.yaml` (`settings.files`). The remedy names `/se:cfg set`, and that command knows no key for `components`. So only a person who edits `se.yaml` by hand can add a tool. The rest works: with the entry there, SE takes the tool and the hub runs it (S16.u7.e2).
 - **For whom:** Each person who adds a tool file to an SE project.

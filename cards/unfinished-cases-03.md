@@ -5,7 +5,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## A project setting says who and why, but not when (S3.1.u2.e1, S3.1.u4.e3)
 
-**Issue:** #3012
+**Issue:** What you set in a chat or a project shows in the bar and in the log (#3012)
 
 - **What:** Story 3.1 expects who, when and why in `se.yaml`. SE writes the value, the reason and `by: person`.
   The time is missing. For a setting that is no guard, SE also writes no line into the log.
@@ -17,7 +17,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## The refusal in the chat names only the shell (S3.1.u2.e3)
 
-**Issue:** #3012
+**Issue:** What you set in a chat or a project shows in the bar and in the log (#3012)
 
 - **What:** Story 3.1 expects "in the shell or on the cockpit's settings view". SE says "in the shell".
   The settings view was closed as not planned (#2570), so SE is right and the story is old.
@@ -28,7 +28,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## The status bar follows a level that you set for the chat (S3.1.u1.e2)
 
-**Issue:** #3012
+**Issue:** What you set in a chat or a project shows in the bar and in the log (#3012)
 
 - **What:** You set `rule.chk-001.level` to warning for the chat. The story expects the finding to move from E to W in the status bar.
   A trial on the installed program showed E 2 and W 0 before and after. SE keeps the findings at the levels of the project.
@@ -39,7 +39,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## Install a component by its name (S3.1.u5.e1, S3.1.u5.e2)
 
-**Issue:** #2759
+**Issue:** MOD1.11 Installer outside the system (#2759)
 
 - **What:** `RUNME setup install cad` is refused: "unknown component: cad". Only `git` is known. So `RUNME setup list` cannot show cad.
 - **For whom:** a person whose project needs a tool of its own.
@@ -49,7 +49,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## Switch a component off for the next session (S3.1.u5.e3)
 
-**Issue:** #2759
+**Issue:** MOD1.11 Installer outside the system (#2759)
 
 - **What:** SE takes `component.release-notes off` and keeps it, but nothing acts on it at the next session.
   Only the setup reads it, and only for a component from a folder of yours (#2500).
@@ -60,7 +60,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## Confirm a release on a page (S5.u3.e2)
 
-**Issue:** #2574
+**Issue:** PG14 Release confirmation page (#2574)
 
 - **What:** A page with the button "Release 1.2.0", also from a cloud session. Nothing of it is built.
 - **For whom:** the person who releases and has no shell.
@@ -69,7 +69,7 @@ Two of them, and the installer half of a third, already have an open issue.
 
 ## The status bar leads to the documentation (S5.u4.e1)
 
-**Issue:** #3013
+**Issue:** The status bar leads to the documentation of your project (#3013)
 
 - **What:** The `[?]` of the status bar puts `/se:help` into the prompt. It links no documentation.
   `se release` can publish the pages of the release and of the development version (#2541). SE does not know their address.
