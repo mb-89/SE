@@ -1,0 +1,163 @@
+---
+id: LN2.4
+template: work-item
+template_version: 2
+group: LN2
+in: []
+kind: feature
+element: Learn
+serves: ["F22.e"]
+blocked_by: []
+where: [se/std/retro/ (new), se/std/std.go, se/internal/learn/retro/decisions.go (new), se/internal/learn/retro/decisions_test.go (new), se/internal/learn/retro/findings.go, se/internal/learn/retro/report.go, se/internal/learn/retro.go, se/internal/learn/retro_test.go, se/internal/learn/module.yaml, se/internal/learn/examples.cue, se/internal/agent/module.yaml, se/internal/pages/module.yaml, se/internal/guard/rung.go, se/internal/app/app.go, se/internal/app/retro.go, se/internal/app/retro_test.go, se/internal/msg/contracts.cue, se/internal/msg/contract/testdata/names.json, se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml, se/internal/resolve/testdata/wiring.golden.json, se/internal/sedoc/, se/cmd/se/testdata/unreached.yaml, ch6/i2/contracts.md, se/tests/, stories/story-07-se-learns-from-its-own-work.md]
+refs: ["stories/story-07-se-learns-from-its-own-work.md: Accept a proposal", "se/internal/guard/verdict_test.go: TestReplacedStepNamesTheTool", "#2572: the key Bless on the page", "#2913: which classes ask the person", "#2834: the report from the issues, with the same classes"]
+inherited:
+guidance: [work agent, Go code, error messages]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+design_model:
+implementation_model:
+estimate_min: 60
+---
+# LN2.4 Bless and build
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-20 | Sweep |  | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix |  | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix |  | Serves drops DEC-10f, which is no requirement; O2 is tied to F22.e. |
+| v4 | 2026-12-21 | Design |  | Design written: Go surface, run flow, questions answered. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | Proposals get numbers, the person accepts one by its number, and se-flow makes the issue. |
+| v6 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The owner's word of 22 December: no command to accept. The retro is a document from a template with decisions, and the person blesses decisions. |
+| v7 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | You answer in the chat, for SE serves no page. The agent writes your words; what it may build still needs the bless of an issue. |
+
+## Overview
+
+Goal: you bless a decision of the retro, and it gets built.
+
+**Today.** The retro report has a chapter "What we change". It groups its findings into classes, and each finding has a
+planned action. You cannot answer in the report, and nothing makes an issue of it.
+
+**New.** The retro is a document from a template, like every other document of SE. Its last chapter is "The person
+decides". It holds the decisions, and at the end always the question "Anything else?".
+
+1. A decision says what is proposed, why, the options, and the one that SE recommends.
+2. The agent shows you the report. You answer in the chat, for example: "1 and 3 yes, 2 no: too dear, 4: the second option".
+   A no and a question need your words.
+3. The agent writes each answer into the document, with your words, the time and the version you read. The answered
+   document is the record.
+4. Your session writes one issue from a blessed decision. The issue holds the decision, your choice and your words. It
+   gets its own design and its own bless, like every issue.
+5. When it is built, its commit names the decision. Until then each next retro names it again.
+
+**What you will see:**
+
+- The chapter "The person decides" at the end of the report.
+- "Blessed.", "Declined." or "Picked." at a decision after your answer, with your words.
+- A refusal with its remedy when the text changed since you read it.
+- In the next retro, each blessed decision that is not built yet.
+
+There is no command that you must type. Could an agent write an answer that you did not give? Yes, but nothing comes of it
+unseen: each blessed decision is an issue that waits for your own bless.
+
+**Who does what.** #2913 decides which findings ask you at all. #2572 shows the report and brings your comment into the notes.
+
+Outcome: a blessed decision of the retro becomes a work item, an issue of its own.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| O1 | Is it one thing? | yes |  | "Turn a blessed decision of the retro into one issue." |
+| O2 | Which checks show it is done? | yes |  | All tests run in memory. F22.e: `TestDecideWritesTheAnswer`: each act stands in the decision with words, name, time and version, and the same answer again changes nothing. F22.e: `TestDecideRefuses`: an unknown decision, a changed text, a decided one, and a decline or a question without words are refused with a remedy, and nothing is written. F22.e: `TestBriefComesFromTheBlessedDecision`: the brief holds the chosen option, the words of the person and every case; a declined decision gives none. F22.e: `TestAnsweredDocumentIsTheRecord`: an answer without the words of the person is refused, the answers are read back from the document, and the next retro names a blessed decision until a commit names it. F22.e: `TestRetroDocumentFitsItsTemplate`: the document of a retro fits its template. |
+| O3 | Do the run flags follow the criteria? | yes |  | API in both phases: nothing needs the person while it runs. Not trivial: a new template, a new request, and the report changes in a place the owner reads. |
+
+Bottom line: you bless a decision in the retro itself, and one issue with your choice, your words and all its cases exists.
+
+## Design
+
+**The document.** The template is `se-std/retro` in `se/std/retro/`. `se retro` writes `retro.yaml` from it into the folder
+of the retro, `.se/retros/retro-<n>/`. The folder is local, and Git ignores it. The document holds the classes with their
+findings, and the decisions. Its last decision is always `anything-else`.
+
+**A decision** holds its title, what a yes does, its findings with evidence, what exists today, the options and the
+recommended one.
+
+**An answer** is `bless`, `decline`, `ask` or `pick`, or a comment alone. It stands in the decision with the words of the
+person as they said them, the session, the time and the version that was read. The version is a hash of the text of the decision.
+
+**The step** (`se/internal/learn/retro/decisions.go`, new; it is pure):
+
+```go
+// Decide writes the answer a to the decision id of ds, and gives what it became, such as "Blessed.".
+func Decide(retro int, ds []Decision, id string, a Answer) (string, error)
+
+// Brief gives what the session needs to write the issue of the blessed decision d; "" when there is nothing to build.
+func Brief(retro int, d Decision) string
+```
+
+`learn.Decide` in `se/internal/learn/retro.go` takes the answers to the newest retro. It writes each good one into the
+document, says for a bad one why not, and writes the chapters of the decisions again.
+
+**The answers come from the chat.** The agent's tool `se_retro` gets one input, `answers`: for each decision its number, the act,
+the option and the words of the person. It sends `retro/decide`. F22.e allows a bless "in the chat", and F64 does not name it
+as a reserved act. A log line names the session. An answer with no words is refused. In the shell, the input is not offered.
+
+**What changes on the branch** `work/LN2.4`: `learn.Decide` asks for `Actor: "person"` and a proof today. That check goes, and
+`Who` holds the session. The tool gets the input.
+
+**The brief.** For a blessed decision it gives what you chose, your words, every case with its evidence, what the issue
+must say, and the line that ends the commit:
+
+```
+SE-Decision: retro-3/decision-02
+```
+
+For a step that repeats, the brief also says that the tool names the step under `replaces:` in its manifest. The session
+writes the issue with `node .flow/flow.html new work-item <file>`. The flow tool checks its text.
+
+**What is not built.** `learn.Blessed` reads the commits since the bless. A blessed decision that no commit names stands
+in the answer of each next retro, with its brief.
+
+**Where it lasts.** In the issue. The report stays out of Git and goes away with a cloud container. So the session writes
+the issue right after your bless. A declined decision lasts only on the machine.
+
+**Tests.** The five tests of O2: `TestDecideWritesTheAnswer`, `TestDecideRefuses` and
+`TestBriefComesFromTheBlessedDecision` in `se/internal/learn/retro/decisions_test.go`;
+`TestAnsweredDocumentIsTheRecord` in `se/internal/learn/retro_test.go`; `TestRetroDocumentFitsItsTemplate` in
+`se/internal/app/retro_test.go`. All F22.e.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| D1 | Are all interfaces named? | yes |  | The template `se-std/retro`; `retro.Decisions`, `retro.Decide` and `retro.Brief`; `learn.Decisions`, `learn.Decide` and `learn.Blessed`; the request `retro/decide`; the trailer `SE-Decision`; the command `new` of se-flow. |
+| D2 | Does it change a contract? | yes |  | `retro/decide` takes the place of `retro/accept` in `se/internal/msg/contracts.cue`. It takes a list of answers, each with decision, version, act, option and text. The record of a retro is one document, `retro.yaml`. |
+| D3 | Which traps could sink the implementation? | yes |  | 1) You answer a text that has changed since: the version does not fit, so the answer is refused. 2) An agent answers for you: the document holds the words and the session, the next retro shows them, and nothing is built without the bless of the issue. 3) A finding or your words hold something private: both go through the same cleaner as the report. 4) The container goes away before the issue exists: the session writes the issue right after the bless. 5) A merge drops the last line of the commit: open point OP2. |
+| D4 | Will the implementation be trivial? | no |  | A template, a reserved request and a new chapter of the report. |
+| D5 | Can the implementation run in an API session? | yes |  | Every test runs in memory. |
+| D7 | Does the module state only things about itself? | yes |  | The port of the request, collected by the manifest of Learn. That a tool replaces a step is stated by the tool in its own manifest. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+| --- | --- | --- | --- |
+| CH1 | CH1: The retro is a document from a template, and you bless the decisions in it. | A class is a proposal with a number, and `se retro --accept 2` takes it. | You said it on 22 December: the retro has a template with decisions, and you bless decisions. |
+| CH2 | The session files the issue with se-flow. | SE creates it with a call of its own. | se-flow is the one writer of GitHub. |
+| CH3 | CH3: You answer in the document, and the issue comes from your answer. | You name a number, and SE records it first. | The question and its answer stand in one place. |
+| CH4 | CH4: The agent writes down what you say in the chat. | A press on a page, as the proof of a person. | The owner: pages are shown in a session. SE starts no web server, so a page can send nothing. The proof is the bless of the issue. |
+| CH5 | CH5: The document with the answers stays in the local folder of the retro. | A file in the repository. | It holds times and notes, and these never go into version control. |
+| CH6 | CH6: There is no command that you type for the answer. | A command `accept`. | You say it in your own words. |
+| CH7 | CH7: The commit names the decision that it builds. | The issue names retro and proposal in its refs, or SE searches GitHub. | SE reads its own history, and asks GitHub nothing. |
+| CH8 | CH8: The answers are Bless, Decline, Ask and Pick. | The words "bless" and "accept" side by side. | You use one word for a yes: bless. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| OP1 | What does a project do that keeps its retros in Git? | obs-html keeps them in `docs/`. The rule `ret-001` refuses a retro report in Git, so it would stop the pushes there. | decision | A switched-off rule or an exception in the code: which you want is your decision. | The project switches the rule off with the settings that exist: `rule.ret-001.on` and `guard.git.retro`. No exception in the code (recommended). |  |
+| OP2 | Who keeps the line `SE-Decision` in a merge? | A merge that drops the last line of the commit makes a built decision look unbuilt, so each retro names it again. | decision | se-flow keeps the line, or SE looks for the issue in place of the commit: the first changes a tool of its own, so you choose. | se-flow puts the line into its merge message (recommended). |  |
+
+Bottom line: decisions in the document, your answers from the chat, and a brief that makes one issue of each bless.
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

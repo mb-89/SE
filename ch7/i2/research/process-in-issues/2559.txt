@@ -1,0 +1,175 @@
+---
+id: PG2.2
+template: work-item
+template_version: 2
+group: PG2
+in: ["PG2.1"]
+blocked_by: ["#2558"]
+kind: feature
+element: Pages
+serves: [IF5.b]
+where: [se/internal/pages/forms/read.go, se/internal/pages/module.yaml, se/internal/pages/examples.cue, se/internal/items/item.go, se/internal/msg/contracts.cue, se/cmd/se/testdata/unreached.yaml, se/tests/cases/i2/integration.json]
+refs: ["#2558 PG2.1: the fields of a form", "#2560 PG2.3: the form page", "Source: ch6/i2/packages.yaml"]
+guidance: [work agent, Go code]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 90
+---
+
+# PG2.2 Returned form checked
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix | | TR1 back-fill: O2 ties the test to IF5.b. |
+| v4 | 2026-12-21 | Design | | The `Read` interface, its four checks, the choices it made, tests tied to IF5.b, rows D1 to D5 and D7. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | SE's own check of documents reads the answers now, so only the way from the page to that check is left. |
+| v6 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | A form comes back as a file only. The way from an open page goes, for SE serves no page. |
+
+## Overview
+
+Goal: when a filled form comes back, SE takes the good answers and tells you about each bad one.
+
+You can send somebody a form as one file. They fill it without SE and send it back. SE then has to read it. That is
+this issue. The page itself, with its fields and its Save button, is another issue (#2560). SE serves no page, so a file is
+the one way back, also in a session: you give the file to the chat.
+
+What happens with a returned form:
+
+- SE reads the answers and checks them against the template the form was made from. It uses the same check as for
+  every other document.
+- Each good answer is written into the item or document.
+- Each bad answer is named, all at once: an answer that is missing, a wrong kind of answer such as a text where a
+  number belongs, and an answer to a question that the form does not have. Each comes with what is allowed there.
+- If somebody changed the item while the form was away, SE writes nothing and says so. So no work is lost.
+
+What you would notice: one new command, `se form <file>`. You can also say in the chat "here is the form back". Then
+the agent uses that command. It answers with what was saved and a list of what is still wrong.
+
+Outcome: a returned form is read back and checked against its template.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Read a returned form through SE's own check." |
+| O2 | Which checks show it is done? | yes | | `TestEachBadAnswerIsNamed`: a missing answer, a wrong kind and an answer without a question each give one finding, all in one answer, in the order of the form (IF5.b). `TestGoodAnswersAreTaken`: beside a bad answer, the good ones are written (IF5.b). `TestWrongFormIsRefused`: a page that is no form, or has an unknown template, is refused and nothing is written (IF5.b). IT24 of `se/tests/cases/i2/integration.json` runs for real together with #2560 (IF5.b). |
+| O3 | Do the run flags follow the criteria? | yes | | Both phases in an API session: nothing is shaped by you while it runs. Neither is trivial: it writes into your items. |
+
+Bottom line: SE takes the good answers of a returned form and names each bad one, with its own check and no second one.
+
+## Design
+
+**Built already, and it stays.**
+
+- `sedoc.Pull` in `se/internal/sedoc/html.go` reads a returned page: its template, its ID, its state, and the document
+  as it went out, with a hash that shows a damaged page.
+- The check of SE's documents: `Template.Check` in `se/internal/sedoc/gate.go`. It names every wrong value with its
+  place, what is allowed and a remedy. A missing value is `doc.missing`, a wrong one `doc.value`, one without a field
+  `doc.unknown`.
+- The check of the items of the process: `templates.Check` in `se/internal/templates/check.go`. `items/put` already
+  takes answers from a page (`owner` in `se/internal/items/item.go`).
+
+So the old plan of a check of its own, with choices and numbers compared in the reader, is not needed.
+
+**What is left.** New file `se/internal/pages/forms/read.go`:
+
+```go
+package forms
+
+type Result struct {
+	Item     string             // the item or document that got the answers; "" when nothing was written
+	Saved    int                // how many answers were taken
+	Problems []widgets.Problem  // each bad answer with its place in the form
+}
+
+// Read takes the answers of a returned form page. to is the file for a new item, "" for an item that exists.
+func (m *Module) Read(page []byte, to string) (Result, error)
+```
+
+How it works:
+
+1. `sedoc.Pull` reads the page. Then the block `se-answers` of #2558 gives the answers, with their kinds. A page
+   without that block is a form that nobody changed: the document as it went out counts as the answers.
+2. The template is found by the page's `se-template`: a document template of `se/std`, or an item template of
+   `se/process/templates`. No template of that name: a refusal.
+3. For an item that exists, the hash of today's item is compared with the page's hash. If they differ, SE refuses:
+   "the item changed since the form went out". The remedy: send a new form. The same holds when
+   the item has another template now than the form.
+4. The template's own check gives the problems. For each problem, the answer at that place is replaced by the value
+   from before, or left out if there was none. The rest is checked once more. A missing answer does not count here:
+   it is named, and it stops nothing. If a wrong one is left, for example because two answers contradict each other,
+   nothing is written and every problem is named.
+5. SE writes: a document through `doc/create` or `doc/patch`, with the test of `/_hash`; an item through
+   `items/put` with the source `pages`. A new document stays a draft while an answer is missing.
+6. The problems are sorted in the order of the form (`widgets.Fields`).
+
+**The way in.** One new request `pages/form` with `file` and `to`. The part `pages` answers it. Its way in:
+
+- the command `se form <file> [--to <path>]`, which the shell, the chat and the agent's tool get from
+  `se/internal/pages/module.yaml`.
+
+The answer says "Saved 7 answers in REQ-12. 2 answers are wrong:" and one line for each. Each line is one
+finding: the rule `pages.form-answer`, its place, what is allowed and the remedy. It is in the answer only, not in SE's
+list of open findings, because a wrong answer never gets into the project. A new item without `--to` is
+refused, and the remedy names the option.
+
+**Two small changes next door,** both in `items/put` and only for a page:
+
+- It refuses a page's answers for a file that does not exist. Now a page may make a new item, if an element owns the
+  path and the item has a template. A body stays refused.
+- It only sets fields. So an answer that somebody cleared would keep its old value, and nobody would see it. Now a
+  field sent as null goes out of the item.
+
+The entry of `internal/pages/save` in `se/cmd/se/testdata/unreached.yaml` names this issue. It names #2560 from now on,
+which takes that package away.
+
+**Division with the neighbours.** #2558 draws the fields and writes `se-answers`. #2560 makes the page, with Save. This issue reads, checks and writes. Comments on a snapshot are read by
+`data.ReadBack` and stay there.
+
+**Tests**, in memory, red first, in `se/internal/pages/forms/read_test.go`, with the pages of `se/std/pugh` and
+`#Requirement`:
+
+- `TestEachBadAnswerIsNamed` (IF5.b), one table: missing, a choice that is none of the options, a text for yes or no,
+  a text for a number, a field the template does not have; and all of them in one form.
+- `TestGoodAnswersAreTaken` (IF5.b): for a document and for an item; the answers keep their kinds.
+- `TestWrongFormIsRefused` (IF5.b): no form, a cut file, a changed hash, an unknown template, an
+  item with another template.
+- `TestChangedItemIsRefused`: nothing is written, and the remedy is there.
+- `TestContradictionWritesNothing`: two answers that are each allowed and do not go together.
+- `TestNewItemNeedsItsFile`: without `--to`, and with a path that nobody owns.
+- `se/internal/items/item_test.go`: `TestAPageMakesANewItem`, `TestAClearedAnswerGoesOut`, and the refusals that stay.
+- IT24: its `run` calls a real form; its browser part is in #2560.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | New: `forms.Read`, `forms.Result`, the request `pages/form`, the command `se form`. Used: `sedoc.Pull`, `Template.Check`, `templates.Check`, `doc/create`, `doc/patch`, `items/put`, `widgets.Problem`, `widgets.Fields`, the block `se-answers` (#2558). |
+| D2 | Does it change a contract? | yes | | `se/internal/msg/contracts.cue` gets the request `pages/form`. `items/put` lets a page make a new item in a path that an element owns, and clear a field. |
+| D3 | Which traps could sink the implementation? | yes | | (1) `se-instance` holds the old values and `se-answers` the new ones: whoever reads the wrong block loses every answer, so the first test changes one value. (2) `doc/patch` refuses the whole patch for one bad value: the bad ones are taken out before. (3) A value taken out makes a second one wrong: step 4 checks again. (4) A phone or a mail program writes the file anew with other line ends: the hash is over the read data, not over the bytes, and a test sends a page with changed line ends. (5) The gate sorts by place in letters, not by the form: the order comes from `widgets.Fields`. (6) The returned file is a stranger's text: only its data block is read, no script of it runs, and a text in a finding is escaped. (7) An item's body holds chapters that no field shows: they come from today's item and stay as they are. |
+| D4 | Will the implementation be trivial? | no | | It writes a stranger's answers into your items. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing needs you. |
+| D7 | Does the module state only things about itself? | yes | | Pages states its command, its request, its rule and its help in its manifest; the registry collects them. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | SE's own check of a document. | The four checks of the old design. | One check for all. A second one would soon differ. |
+| CH2 | Good answers are taken beside a bad one. | All or nothing. | IF5.b says so: SE takes the valid answers. |
+| CH3 | A changed item is refused. | Putting both together. | Nobody could see which answer was meant for which text. |
+| CH5 | OP1: A form comes back as a file only. | An open page that sends its answers to SE. | The owner: pages are shown in a session. SE starts no web server. |
+| CH4 | One new command, `se form`. | `se doc get --from`, which reads a page today. | That command knows only documents, not the items of the process, and it writes nothing. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+
+Bottom line: `forms.Read` brings the answers of a page to SE's own check, writes the good ones and names the rest.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

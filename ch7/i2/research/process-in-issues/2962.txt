@@ -3,7 +3,7 @@ template: work-item
 template_version: 2
 kind: feature
 element: Documents
-serves: [C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.g, F57.i, F58.a, F58.c, IF1.d, IF5.c, IF6.b, Q1, F15.e, F37.a, F37.b, F37.d, F37.f, F37.g, F53.a, F55.a, F61.d]
+serves: [C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.g, F57.i, F58.a, F58.c, IF1.d, IF5.c, IF6.b, Q1, F15.e, F37.a, F37.b, F37.d, F37.f, F37.g, F53.a, F55.a, F61.d, F11.a, F22.e, IF4.c, IF4.f, Q20]
 blocked_by: []
 where: [board-export/work.md, ch6/i2/verification.md, ch5/i2/records.md, stories/, use-cases/]
 refs: ["mb-89/se-flow: SPEC.md", "mb-89/se-flow: flow.json", "ch7/i2/research/process-in-issues.md: every process step as an issue"]
@@ -25,11 +25,12 @@ estimate_min: 240
 | --- | --- | --- | --- | --- |
 | v1 | 2026-12-22 | Card |  | From the clean-up of 22 December |
 | v2 | 2026-12-22 | Card | session:session_01HPuFoKdcan9FobRjP7NfXc | Every process step goes through the issues: nine more requirements, one record, and the stories that show a button. |
+| v3 | 2026-12-23 | Card | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The slider: up to one chapter each step is done with the person. SE serves no pages: five more requirements and record DEC22. |
 
 ## Overview
 
 <!-- cleanup:2026-12-22 new:reqs -->
-se-flow plans, starts, checks and merges the issues now. The requirements of SE still describe the older way, so a check against them gives the wrong answer. Bring each one up to date: it names the rule of se-flow that does it, or it says the new rule. Nothing goes: each requirement keeps its ID.
+se-flow plans, starts, checks and merges the issues now. The requirements of SE still describe the older way, so a check against them gives the wrong answer. Bring each one up to date: it names the rule of se-flow that does it, or it says the new rule. Nothing goes: each requirement keeps its ID. One part is new, F57.j.
 
 Where the two differ today:
 
@@ -64,6 +65,23 @@ still name another way, a button or a question of its own:
 
 In all of them the chat, or the shell's prompt, stays the way in a project without the flow tool.
 
+**The slider** (the owner). F57.j is new: "With the person. Up to the chapter that the setting `process.with-person` names (4*;
+0 is never, 7 is always), each step is done in a session with the person: the agent asks, proposes and shows, and the person decides
+each choice. No runner and no integrator starts such a step. After that chapter, only a kickoff, a gate and a step with a real
+choice wait for the person. The rest goes in when its checks are green." F57 says "SE shall build what the person blessed while the
+person designs what comes next"; that holds after the slider's chapter.
+
+**Pages are files** (the owner). SE makes a page as one file, and the agent shows it in the session. SE starts no web server and
+opens no browser:
+
+- F11.a: "A project setting is changed on the cockpit's settings view or in the shell". New: the person types it, in the chat or
+  in the shell.
+- F22.e: "on the retro report page or in the chat". New: in the chat.
+- IF4.c: the list of pages loses the benchmark ask, the release confirmation and the settings. The cockpit is the page of se-flow.
+- IF4.f: "as a session command or on a page". New: as a session command, or by the bless of an issue.
+- Q20 and DEC22 in `board-export/work.md`: "Reserved acts are made on an SE page or at the shell, never through the agent". New:
+  a reserved act is the bless of an issue, a command that the person types, or an answer in the shell. An agent still cannot do one.
+
 One record changes, in `ch5/i2/records.md`: DEC-U82 says "Steps commit; only gates push". The issue of a step must push its
 branch, or nobody can read what it hands in. A new record says: a step pushes the branch of its issue, never the default
 branch; that one moves by the merge after the bless.
@@ -75,7 +93,7 @@ Outcome: each requirement of the flow in work.md says what se-flow does, or what
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes |  | It changes only texts that say who does what in the flow. |
-| O2 | Which checks show it is done? | yes |  | Inspection: each ID of the list above has a new sentence in 6.5 that a test of se-flow or an open issue meets (C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.g, F57.i, F58.a, F58.c, IF1.d, IF5.c, IF6.b, Q1, F15.e, F37.a, F37.b, F37.d, F37.f, F37.g, F53.a, F55.a, F61.d). No story and no use case shows a button for a gate, a release, a benchmark or the backlog. `se check` names no error. |
+| O2 | Which checks show it is done? | yes |  | Inspection: each ID of the list above has a new sentence in 6.5 that a test of se-flow or an open issue meets (C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.g, F57.i, F58.a, F58.c, IF1.d, IF5.c, IF6.b, Q1, F15.e, F37.a, F37.b, F37.d, F37.f, F37.g, F53.a, F55.a, F61.d, F57.j, F11.a, F22.e, IF4.c, IF4.f, Q20). No story and no use case shows a button for a gate, a release, a benchmark, a setting or the backlog. `se check` names no error. |
 | O3 | Do the run flags follow the criteria? | yes |  | Requirements belong to the owner, so their yes is needed. |
 
 Bottom line: SE and se-flow say the same about the flow.

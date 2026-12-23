@@ -1,0 +1,202 @@
+---
+id: PG2.3
+template: work-item
+template_version: 2
+group: PG2
+in: ["PG2.1", "PG2.2"]
+blocked_by: ["#2558", "#2559"]
+kind: page
+element: Pages
+serves: [IF4.c, IF5.b, IF4.g]
+where: [se/process/pages/form/, se/internal/pages/data/, se/internal/pages/module.yaml, se/internal/pages/save/, se/internal/sedoc/, se/cmd/se/, se/tests/cases/i2/integration.json]
+refs: ["#2558 PG2.1: the fields of a form", "#2559 PG2.2: a returned form is read", "#2923 PG16: dictation, closed, its rest is here", "mb-89/se-flow: src/page/dictate.js", "Source: ch6/i2/packages.yaml"]
+guidance: [work agent, cockpit house style, interfaces, RULES.md]
+design_api: false
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 160
+---
+
+# PG2.3 Template form page
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Design | | Design input written, with the mockup. |
+| v4 | 2026-12-21 | Fix | | TR1 back-fill: OP1 names only the path outside `where` in backticks. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The page is built from the new form fields (#2558), and SE's pages part (#2661) starts it. Dictation in SE's pages comes in from #2923. |
+| v6 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The form is a file only. Send, `se open` and the server go. In a session the agent shows the file. |
+
+## Overview
+
+Goal: anybody can fill in one of SE's templates on a page, even without SE and without a network.
+
+A template says what a document must hold, for example a requirement or a comparison of options. Today you write such
+a document as text. This page shows the template as a form: one field for each question, with its help text.
+
+The form is always one file. `se snapshot form-requirement` makes it. SE asks which item it is for, or "new".
+
+- **In a session.** The agent makes the file and shows it beside the chat. You fill it, press **Save** and give the file back in
+  the chat. The agent runs `se form <file>` (#2559), and tells you each answer that is still wrong.
+- **For somebody else.** You send the file. The other person opens it, fills it, presses **Save** and sends it back.
+
+SE opens no window and starts no web server.
+
+You can also speak. Each text field on SE's own pages has the small round microphone that you know from the cockpit. You
+press it and talk, and the words land in the field. Where the browser cannot do that, the microphone tells you how to use
+the dictation of your device.
+
+What you would see on the page: the name of the template, one sentence that says what to do, the fields in the order
+of the template, and one button at the end. On the phone it is the same, one field under the other. You never scroll
+to the side.
+
+Different from the mockup you may have seen: the fields look like those of #2558, and the text
+fields have the microphone. There is no **Send**.
+
+Outcome: a person fills a template's form offline and returns it.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Show each template as a form on one page." |
+| O2 | Which checks show it is done? | yes | | F-1 `TestEveryTemplateHasAFormPage`: every template gives one form page with a field for each of its fields (IF4.c). F-R1 `TestRealFormKit`: each form page passes the page test kit at 412 and 1280 pixels (IF4.c). F-R2 `TestRealFormFilledOffline`: in a browser without a network a form is filled, saved, opened again with its answers, and read back by SE, with one finding for one bad answer; it is shown once as a demonstration (IF5.b). F-R4 `TestRealDictation`: with a made-up speech service the spoken words land in the field and in the answers, and nothing is sent; without one, the microphone shows the hint (IF4.g). A demonstration on a phone (IF4.g). |
+| O3 | Do the run flags follow the criteria? | yes | | Design not in an API session: you see and use the page. Implementation in one: the design settles it. Neither is trivial: a page you see is new. |
+
+Bottom line: every template gets a form as one file, for you in a session and for somebody without SE, and you can speak into it.
+
+## Design
+
+**Built already, and it stays.**
+
+- The page as one file with SE's style and its data inside: `htmlPage` in `se/internal/sedoc/html.go`. `sedoc.Pull`
+  reads it back.
+- The page list, the question before a snapshot, the marker in a snapshot and the check that a file loads nothing
+  from outside: `se/internal/pages/data/`.
+- The fields, their style and their script come from #2558: `widgets.Form`, `widgets.CSS`, `widgets.Script`.
+
+**1. The pages.** Package `se/process/pages/form`:
+
+```go
+type Input struct {
+	Docs  []*sedoc.Template                       // the document templates of se/std
+	Items []*templates.Template                   // the item templates of the process
+	Find  func(id string) (Existing, error)       // an item or a document by its ID
+}
+type Existing struct{ Template, ID, State string; Instance map[string]any }
+
+func Pages(in Input) ([]data.Page, error)
+```
+
+It gives one page for each template, with the name `form-<slug>`. The slug is `view.Slug` of the template's name. A
+document template keeps its set in front, such as `form-se-std-pugh`, because `se/std` and the process both have a
+template "item". Its title is the template's title.
+
+**2. What is on the page,** from top to bottom:
+
+1. The title of the template, and the ID of the item, if there is one.
+2. One sentence. For a new item: "Fill each field of a <template title>." For an item: "Change the fields of <ID>."
+   Then: "Then press Save: your answers stay in this file. Give the file back where you got it."
+3. The fields of `widgets.Form`, in the order of the template, each with its help and its default.
+4. Values that no field shows, as text that you can only read. They are never lost.
+5. One button: **Save**.
+
+The page holds the template, the ID or `new`, the state, the hash and the document as it went out. These are the head
+entries and the block `se-instance` that `sedoc.Pull` reads. The page checks nothing by itself.
+
+**3. A page that is finished already.** `data.Page` knows only pages that obs draws (`Vault`). It gets a second kind,
+`Ready`, with `Bytes func(Ask, map[string]string) ([]byte, error)`. The snapshot takes these bytes
+as they are. The marker and the check for outside addresses still run. Its snapshot rule only asks
+its question; the bytes hold the choice already. `htmlPage` becomes `sedoc.Page`, which takes
+the body and the data, so there is one page shell. `sedoc.Template` gives its CUE value, which is private today.
+
+**4. Save.** In a file, the browser writes the page to a file again: into the same file where the browser can do
+that, else as a download with the same name. The answers are in the page already (#2558). The parts
+that the microphone script drew are taken out first. The scripts draw them again when the
+file opens. The package `se/internal/pages/save`
+is made for pages that obs draws, and nothing calls it. It goes, with its entry in `se/cmd/se/testdata/unreached.yaml`.
+
+**5. The snapshot.** Its rule asks one question, `item`: "the ID of the item to fill, or new". With `new` the form is
+empty and shows the defaults. With an ID it holds the item's values.
+
+**6. Who starts it.** The part `pages` in `se/internal/pages/forms/part.go`. In each workspace it makes the list with
+`form.Pages` at the first request, and answers `pages/snapshot` and `pages/form`.
+
+**7. Dictation, for all of SE's own pages.** SE had this script and took it out when the cockpit moved to se-flow. It
+comes back once, for every page:
+
+- New files `dictate.go` and `dictate.js` in `se/internal/pages/data/`. The script is se-flow's `src/page/dictate.js`,
+  and its first line names the commit it was taken from.
+- `data.Dictate(page []byte) []byte` puts the script into a finished page, once. `data.Snapshot` calls it. So the forms and
+  the comments of a sent file have it, and no page does anything for it.
+- The script finds fields that a page shows later. It takes text fields only, not a number and not a choice. It writes
+  into the field as if you typed, so `se-answers` gets the words. It sends nothing to SE.
+
+**Refusals.** `form/wrong-template`: the item has another template. `form/no-item`: no item has this ID.
+`form/duplicate-slug`: two templates have one slug. Each says the cause, what was expected and the remedy.
+
+**Division with the neighbours.** #2558 draws the fields. #2559 reads, checks and writes. This issue makes the page,
+Save, the pages' start and the dictation of all pages.
+
+**8. What goes on the branch.** The branch `work/PG2.3` holds more than this. These parts go: `Server` in
+`se/internal/io/browser/serve.go`, the opening of a browser in `open.go`, `se/internal/pages/forms/serve.go`, the request
+`pages/show` with the command `se open`, `send` in `se/process/pages/form/page.js`, and the field "File in the project".
+From `main` goes `data.Open` with its doors in `se/internal/pages/data/open.go`: it is the older server and nothing calls it. `se cockpit` keeps its link.
+`find` in `part.go` asks as a page of the person today; it asks for whoever sent the request.
+
+**Tests**, in memory, red first, in `se/process/pages/form/form_test.go`:
+
+- F-1 `TestEveryTemplateHasAFormPage` (IF4.c): each template of both sets; one field for each field of the template.
+- F-2 `TestBlankFormHasDefaults`: `new` names each default and holds no hash of an item.
+- F-3 `TestItemFormHasValuesAndHash`: an ID gives its values, its ID and its hash.
+- F-4 `TestRefusalsHaveIDs`: the three refusals.
+- F-5 `TestSnapshotAsksForItem`: without a choice, the question comes and no file is made.
+- F-6 `TestBottomLineFirst`: the sentence stands first, and the page has one button, Save.
+- F-7 `TestOneShellAndNoMarkup`: the page is made by `sedoc.Page`, and a value such as `</script>` never becomes
+  markup.
+- F-9 `TestDictateOnce` (IF4.g), in `se/internal/pages/data/dictate_test.go`: each snapshot holds the
+  script once, and it loads nothing from outside.
+
+In a real browser (`SE_REAL=1`), at 412 and 1280 pixels, light and dark:
+
+- F-R1 `TestRealFormKit` (IF4.c): each form page passes the page test kit `se/tests/pages`. This is the form half of
+  IT22.
+- F-R2 `TestRealFormFilledOffline` (IF5.b): this is IT24. The network is off. The form of a requirement is filled,
+  saved and opened again. `se form` reads it. A second run has one bad answer and gives one finding.
+- F-R4 `TestRealDictation` (IF4.g): with a made-up speech service, and without one. A saved form that is opened again has
+  one microphone in each text field, not two.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | New: `form.Pages`, `data.Page` with the kind `Ready`, `sedoc.Page`, `data.Dictate`. Used: `widgets.Form`, `CSS`, `Script` (#2558); `forms.Read` (#2559); `pages/snapshot`, `data.List.Register`; `view.Slug`. |
+| D2 | Does it change a contract? | no | | `pages/snapshot` stays. New are only page names. |
+| D3 | Which traps could sink the implementation? | yes | | (1) A browser cannot write into an opened file everywhere, and never on a phone: the download is the way that always works, and F-R2 uses it. (2) The saved copy must hold what was typed, not what was drawn at first: #2558 writes each input into the page's text; F-R2 opens the file again. (3) A cloud session cannot read your disk: you give the saved file to the chat, and the agent runs `se form` on it. A viewer beside the chat can block the download: then open the file in a browser of your own. (4) A phone's mail program shows the file without running its script: the sentence says "Open the file in a browser" where no script runs. (5) Two templates are named "item": the set's name is part of the slug. (6) A template with a new kind of field: #2558 shows it as text only and its test fails; nothing is lost here. (7) Item templates give fields that SE fills itself, such as the ID: they are shown and cannot be changed, except for a new item. (8) The microphone script puts each field into a frame of its own: a saved copy with these frames would get a second one, so Save takes them out (F-R4). |
+| D4 | Will the implementation be trivial? | no | | A new page, a second page kind, and saving a page from itself. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing needs you. A browser is in the container. |
+| D6 | Is there a mockup? | yes | | https://claude.ai/artifact/NaShX3NVYVkciNkuhxWiP2 shows the page for a new item and for one that exists. Its Send is gone. The fields are those of #2558: https://claude.ai/artifact/6DUWzZzvvu7QFbwgwhkk8m |
+| D7 | Does the module state only things about itself? | yes | | The package states its pages, one for each template, with title, group and snapshot rule. `data.List` collects them. It names no template. `code` in `se/internal/pages/module.yaml` gets the new folder. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | One page for each template. | One page that takes the template as a choice. | Opening and saving a page keep their requests, and each form has its own link. |
+| CH2 | SE's own page shell. | A page drawn by obs. | obs keeps no fields of a form, and `sedoc.Pull` reads this shell already. |
+| CH7 | OP2: The form is a file only. | A page that SE serves, with Send. | The owner: pages are shown in a session. SE starts no web server. |
+| CH3 | CH3: The form starts empty. | A list of items to choose from. | That list grows with the project. For an item that exists, `se snapshot` asks for its ID. |
+| CH4 | CH4: `se form` names each wrong answer. | A check in the browser. | One check for all, and it is SE's. |
+| CH5 | One dictation script, put into each page at the end. | Each page brings it. | No page can forget it. It is the script that you use in the cockpit already. |
+| CH6 | OP1: The start of the part `pages` calls `form.Pages` and registers each page. | Each page package registers its pages by itself, or only the tests do it. | The part is on the branch. The call is point 6 of this design. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+
+Bottom line: `form.Pages` makes one page for each template from SE's own shell and the fields of #2558, with Save, and a microphone in each text field of SE's pages.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

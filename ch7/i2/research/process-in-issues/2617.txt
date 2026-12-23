@@ -9,7 +9,7 @@ kind: feature
 element: Learn
 serves: ["F22.i"]
 where: ["se/internal/learn/retro/scripts.go (new)", "se/internal/learn/retro/scripts_test.go (new)", "se/internal/learn/retro/decisions.go", "se/internal/learn/retro/report.go", "se/internal/learn/retro.go"]
-refs: ["#2610: it commits the scripts under docs/scripts/", "#2614: the decisions of the retro and their answers", "#2913: only a real choice is a decision", "#2572: the page with the keys"]
+refs: ["#2610: it commits the scripts under docs/scripts/", "#2614: the decisions of the retro and their answers", "#2913: only a real choice is a decision", "#2572: the report in the session"]
 guidance: [work agent, Go code, RULES.md]
 design_api: true
 design_trivial: false
@@ -41,8 +41,7 @@ What you will see in the retro, in the chapter "The person decides":
   worth more than one use.
 - **"Delete 5 scripts"**, with the names. No issue used them since the last retro.
 
-You answer like every other decision of the retro: Bless, Pick, Decline or Ask, with a comment such as "but keep fee.py". One
-**Send** takes all answers. A blessed decision becomes one issue, and that issue does the work.
+You answer in the chat, like every other decision of the retro, for example: "delete them, but keep fee.py". A blessed decision becomes one issue, and that issue does the work.
 
 The other scripts stay as they are. The report lists them, and asks you nothing about them. When there is nothing to
 promote and nothing to delete, you see no question.
@@ -120,7 +119,7 @@ script that an answered decision of an earlier retro names, unless a new owner u
 
 | ID | Choice | Instead of | Why |
 |---|---|---|---|
-| CH1 | The decisions of the retro carry the answers | A map from script to disposition, of its own | The owner: no different mechanisms for different things. The page, the Send, the record and the issue exist (#2614, #2572). |
+| CH1 | The decisions of the retro carry the answers | A map from script to disposition, of its own | The owner: no different mechanisms for different things. The report, the answer in the chat, the record and the issue exist (#2614, #2572). |
 | CH2 | One decision for all scripts with the same proposal | One decision for each script | You read two cards, not twenty. A comment names the exceptions. |
 | CH3 | A script that stays asks nothing | A yes for each one that stays | Nothing changes, so there is nothing to bless. The report lists it. |
 | CH4 | "Used by two or more issues" and "not used since the last retro" are only proposals | A rule that acts | You see the evidence at each script and decide. So the limits need no yes of their own. |

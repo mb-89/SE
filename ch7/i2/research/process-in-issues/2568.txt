@@ -3,13 +3,13 @@ id: PG8
 template: work-item
 group: PG8
 template_version: 2
-in: ["PG5", "PG1.6", "PS5.1", "WQ1.1"]
-blocked_by: ["#2564", "#2661", "#2515"]
+in: ["PS5.1", "WQ1.1"]
+blocked_by: ["#2515"]
 kind: page
 element: Cockpit
 serves: ["F7.b"]
 where: ["se/process/pages/process/ (new)", "se/internal/msg/contracts.cue", "se/internal/process/guidance.go", "se/internal/pages/module.yaml"]
-refs: ["#2661: SE serves its pages", "#2564: the menu of SE's pages", "ch6/i2/packages.yaml"]
+refs: ["ch6/i2/packages.yaml"]
 guidance: [work agent, cockpit house style, interfaces, RULES.md]
 design_api: false
 design_trivial: false
@@ -25,8 +25,8 @@ Source: `ch6/i2/packages.yaml` on `claude/happy-tesla-va0d5i-night`.
 
 Goal: you see at one look where the project stands in the process.
 
-A page that SE serves on your computer. It lists the process by chapter, with the state of each step and each gate. You only
-read there. A gate, like every other step, is an issue: you bless it in the cockpit, not on this page.
+A page that SE makes as one file. The agent shows it in the session. It lists the process by chapter, with the state of each step
+and each gate. You only read there. A gate, like every other step, is an issue: you bless it in the cockpit, not on this page.
 
 Why a page at all, when the cockpit shows the issues? The cockpit knows what is on GitHub. This page knows your folder: a step
 that is out of date because you changed a file a minute ago, and that nobody has made an issue of yet.
@@ -68,7 +68,7 @@ One Go package in `se/process/pages/process/`. It holds no state and derives no 
 
 - Read: `Read(p sio.HubPort) (Model, error)`. Reads `steps/resolved`, `steps/gates` and `work/state`, and joins them by step id.
 - Page: `Content(m Model) frame.Page`. Pure: writes the page's notes from the model.
-- Live: nothing of its own. An open page asks for its data again every five seconds (#2661).
+- Fresh: each `se snapshot process` makes the file new. The page says when it was made.
 - Entry: `Page(p sio.HubPort) data.Page`. The entry for the page list: name `process`, kind `Vault`, content and snapshot rule.
 
 The algorithm of `Read`:
@@ -83,7 +83,7 @@ The algorithm of `Read`:
 The report of a gate opens in a floating window, from the files that the gate step owns (`steps/gates`, the field `owns`).
 With no such file there is no link.
 
-A snapshot holds the states and gates of its moment.
+The file holds the states and gates of its moment.
 
 **Small changes beside the page**
 
@@ -96,9 +96,9 @@ A snapshot holds the states and gates of its moment.
 - `TestStatesOnThePage`: F7.b: a changed step is out of date, its reader unknown, the rest green; two reads give the same page.
 - `TestUnknownIsNeverGreen`: with a value not provided, or a step with no entry, the page shows "?".
 - `TestTitleNamesTheOneThing`: one case per title of the list above.
-- `TestThePageOnlyShows`: in the four gate states, served and as a snapshot, no element carries `data-se-action`; an open gate
+- `TestThePageOnlyShows`: in the four gate states, no element carries `data-se-action`; an open gate
   names the cockpit, or the command in a project without the flow tool.
-- `TestThePageFollowsAChange`: a new `work/state` shows at the next read of the data.
+- `TestThePageFollowsAChange`: a new `work/state` shows in the next file, and the page names its time.
 - `TestProcessPageKit`: the page test kit passes at 412 px and 1280 px, light and dark.
 - Contract cases: `verification.md` lists `steps/gates` 5 and `work/state` 3 for this issue. Its 6 cases of `gate/verdict` go to #2516.
 
@@ -118,18 +118,18 @@ All run in memory on the fake hub. Only the browser stage of `TestProcessPageKit
 
 | ID | Choice | Instead of | Why |
 | --- | --- | --- | --- |
-| CH1 | F61.d: the verdict on a gate is the bless of its issue. This page serves it no more. | Buttons for the verdict on this page | The owner: a gate is an issue with less. One way for every yes, and it works from a phone. |
+| CH1 | F61.d: the verdict on a gate is the bless of its issue. This page serves it no more. | Buttons for the verdict on this page | The owner: a gate is an issue with less. One way for every yes, and it stands in the cockpit. |
 | CH2 | OP2: No wait for "Confirm on a page" (#2563). | Add it to `in` | The page has no button that acts. |
-| CH3 | OP3: #2661 serves the pages, and `se open process` opens this one. | A card of its own for the page server | #2560 has built a first server, and #2661 moves it to SE's local door. |
+| CH3 | OP3: The page is a file, and the agent shows it. | A page that SE serves and that draws itself again | The owner: pages are shown in a session. SE starts no web server. |
 | CH4 | "Keep backlogged" or "Work on it" is not asked here. | A question per item on this page | It is part of the gate's issue (#2517). |
 
 ### Open points
 
 | ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
-| OP1 | Where the process view lives. | DEC-U77 puts every cockpit view into the one cockpit file. That file has left SE: the cockpit is now se-flow's page, which reads only GitHub. Step states also count edits that are not committed, so GitHub cannot show them. | decision | A page that SE serves on your machine, or no page at all: then `/se:next` and the cockpit are what you have. The first departs from DEC-U77. | SE serves it as the page `process`, as designed here, but build it last: see first whether you miss it when the steps are issues. The record gets a line: views that need the working tree are served by SE. | |
+| OP1 | Where the process view lives. | DEC-U77 puts every cockpit view into the one cockpit file. That file has left SE: the cockpit is now se-flow's page, which reads only GitHub. Step states also count edits that are not committed, so GitHub cannot show them. | decision | A page as a file that the agent shows, or no page at all: then `/se:next` and the cockpit are what you have. The first departs from DEC-U77. | SE makes it as the page `process`, as designed here, but build it last: see first whether you miss it when the steps are issues. The record gets a line: views that need the working tree are files that SE makes. | |
 
-Bottom line: SE serves one page that shows the state of every step and gate; whether you want it is your choice, and it comes last.
+Bottom line: SE makes one page that shows the state of every step and gate; whether you want it is your choice, and it comes last.
 
 ## Versions
 
@@ -140,6 +140,7 @@ Bottom line: SE serves one page that shows the state of every step and gate; whe
 | v3 | 2026-12-21 | Fix | | TR1 back-fill: the O2 tests tied to F7.b and F61.d in place of new sentences. |
 | v4 | 2026-12-21 | Design | opus | The Design chapter with its mockup, tests and three open points. |
 | v5 | 2026-12-22 | Design | | By session:session_01HPuFoKdcan9FobRjP7NfXc: a gate is an issue, so the page only shows. Its buttons and two of three open points go. |
+| v6 | 2026-12-23 | Design | | By session:session_01HPuFoJJtg1f3XuzLBcnzPz: the page is a file that the agent shows in a session. No server, no menu. |
 
 
 ---
