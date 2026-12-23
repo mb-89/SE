@@ -169,3 +169,16 @@ func TestARecordInAFileOfAnyFolder(t *testing.T) {
 		}
 	}
 }
+
+// A tool of GitHub that works on another repository is no act on this project; one that names this project, or none, is.
+func TestGuardToolsOfAnotherRepository(t *testing.T) {
+	x := flowProject(t, "work", "{}\n", true) // its origin is /r/origin.git
+	for args, want := range map[string]cli.Kind{`{"owner": "r", "repo": "origin", "branch": "main"}`: cli.Refusal, `{"owner": "R", "repo": "Origin", "branch": "main"}`: cli.Refusal,
+		`{"branch": "main"}`: cli.Refusal, `{"owner": "r", "branch": "main"}`: cli.Refusal, `{"owner": "r", "repo": "other", "branch": "main"}`: cli.Done} {
+		for _, tool := range []string{"push_files", "merge_pull_request"} {
+			if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__x__" + tool, Cwd: "/w/proj", Args: args}); a.Kind != want {
+				t.Errorf("%s %s: %+v", tool, args, a)
+			}
+		}
+	}
+}

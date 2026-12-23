@@ -28,14 +28,7 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 	if !strings.HasPrefix(tool, "mcp__") || i <= len("mcp__") {
 		return nil, false
 	}
-	arg := func(name string) string {
-		for _, a := range args {
-			if v, ok := strings.CutPrefix(a, name+"="); ok {
-				return v
-			}
-		}
-		return ""
-	}
+	arg := func(name string) string { return argOf(args, name) }
 	push := func(ref string) []string { return []string{"git", "push", "origin", "HEAD:" + ref} }
 	switch name := tool[i+2:]; name {
 	case "merge_pull_request":
@@ -65,6 +58,24 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 		}
 		return nil, reads(name)
 	}
+}
+
+// Repository gives the repository that a tool of GitHub works on, as OWNER/REPO; "" where its input does not name both.
+func Repository(args []string) string {
+	owner, repo := argOf(args, "owner"), argOf(args, "repo")
+	if owner == "" || repo == "" {
+		return ""
+	}
+	return owner + "/" + repo
+}
+
+func argOf(args []string, name string) string {
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, name+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 // reads says whether the name of a tool is that of one that only reads.
