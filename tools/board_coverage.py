@@ -2,28 +2,47 @@
 """Lists each view of the concept-book board with the place in this repository that holds it now, so that a person can
 retire the board. It only reads the board: its elements file (as tools/export_board.py takes it) or the Markdown export.
 
-A view is a container or a table of the board, and in the export also a card of the Methods page. Its home is a row of
+A view is a container, a table or a page of the board, and in the export also a card of the Methods page. Its home is a row of
 HOMES. A home is covered when it holds the view, empty when it exists and does not, and missing when it does not exist. A
 view with no home is open: the person decides. Usage, from the root: python3 -I tools/board_coverage.py [<elements-file>]
 Writes ch7/board-retirement.md."""
-import json, os, re, sys
+import json, os, re, subprocess, sys
 
 EXPORT = ('board-export/work.md', 'board-export/method.md')
 STEPS = 'se/process/chapters/{part}/ch{n}.cue'
+OLD = 'git:c76bb23f4^:'   # the last commit that had the records of the work which Git alone keeps now
+CH4 = OLD + 'ch4/chapter4.md'
 # The home of each view, by its kind and the start of its name: the first row that fits holds. {n} is the chapter of the view,
-# {part} the folder of the chapter. A home of '' has none, for the reason that stands there.
+# {part} the folder of the chapter. A home with git: is a file or a folder of a commit. A home of '' has none, for the reason
+# that stands there.
+NOTHING = 'a heading over chapters, with nothing of its own'
 HOMES = [
     ('table', r'ID \| Requirement', 'requirements/', ''),
     ('table', r'ID \| Type \| Entry', 'raid/', ''),
-    ('table', r'Impact', '', 'the heat map can be made again: each file of raid/ has its probability and impact'),
+    ('table', r'Impact', 'raid/', ''),   # the heat map: each file has its probability and impact
+    ('table', r'(?P<title>Gate preparation)', 'board-export/method.md', ''),
     ('table', r'(?P<title>\d\.\d+ .*?) \| Step model', STEPS, ''),
     ('table', r'(?P<title>Use case or quality) \|', 'board-export/work.md', ''),
-    ('container', r'.*[Rr]eview', '', 'the reviews of the gates are not in the working tree; Git and the board have them'),
-    ('container', r'(?P<title>Context diagram)', 'board-export/work.md', ''),
+    ('table', r'(?:ID \| (?:Function|Finder)|Flow|Cluster|Row \(cluster\)|Option|Group|# \| Criterion)', CH4, ''),
+    ('table', r'Outside actor', OLD + 'ch4/blackbox.json', ''),
+    ('table', r'# \| Open point', '', 'the points of gate 4 are in Git (gate-reviews/gate4-answers.md); those of gate 5 are on the board alone'),
+    ('table', r'# \| (?:Point|Finding)', '', 'the answers of round 7 at gates 6 and 7 are on the board alone'),
+    ('table', r'What \| Amount', '', 'the numbers beside "Evidence" are on the board alone'),
+    ('container', r'Gate \d review', OLD + 'gate-reviews', ''),
+    ('container', r'Gate reviews', OLD + 'gate-reviews', ''),
+    ('container', r'(?P<title>How we work on the book|Reference methods)', 'board-export/method.md', ''),
+    ('container', r'Gate review: increasing scrutiny', 'board-export/method.md', ''),   # its cards are there, without this heading
+    ('container', r'(?P<title>Context diagram|People|Outside interfaces)', 'board-export/work.md', ''),
     ('container', r'(?P<title>Chapter \d)', 'board-export/work.md', ''),
     ('container', r'RAID register', 'raid/', ''),
     ('container', r'(?P<title>Step models)', 'board-export/work.md', ''),
     ('container', r'(?P<title>Methods)', 'board-export/method.md', ''),
+    ('container', r'Part [IV]+', '', NOTHING),
+    ('container', r'The trap|Evidence', '', 'why the work began anew; it is on the board alone'),
+    ('page', r'Backlog', '', 'ideas for later; 6 of 79 lines are in Git. An idea that you still want needs an issue'),
+    ('page', r'Handover', '', 'how agents work on the board. A handover is private, so it never goes into this repository'),
+    ('page', r'RAID register', 'raid/', ''),
+    ('page', r'(?P<title>.*)', 'board-export/method.md', ''),
     ('card', r'(?P<title>.*)', 'board-export/method.md', ''),
 ]
 # What the export leaves out or puts elsewhere, so that only the elements file shows it.
@@ -32,13 +51,16 @@ NOT_EXPORTED = [('container', 'Gate reviews'), ('table', 'Impact and probability
 
 def of_elements(text):
     """The views of an elements file: (kind, name), in the order of the board from left to right."""
-    out = []
+    out, pages = [], {}
     for line in text.splitlines():
         i = line.find('{')
         try:
             d = json.loads(line[i:])['data'] if i >= 0 else {}
         except (ValueError, KeyError, TypeError):
             continue
+        if d.get('page') and d.get('type') in ('shape', 'text') and d.get('text'):   # a page is named by its first text
+            at = (d.get('y', 0), d.get('x', 0), ' '.join(d['text'].replace('*', '').split('\n')[0].split()))
+            pages[d['page']] = min(at, pages.get(d['page'], at))
         if d.get('type') == 'container':
             out.append((d.get('x', 0), d.get('y', 0), 'container', ' '.join((d.get('text') or 'no title').split())))
         elif d.get('type') == 'table':
@@ -46,7 +68,7 @@ def of_elements(text):
             head = min(d['rows'].values(), key=lambda r: r['at'], default={})
             cells = [' '.join(str(head.get(c, '')).split()) for c in cols]
             out.append((d.get('x', 0), d.get('y', 0), 'table', ' | '.join(c for c in cells if c) or 'no head'))
-    return [(kind, name) for *_, kind, name in sorted(out)]
+    return [(kind, name) for *_, kind, name in sorted(out)] + [('page', pages[p][2]) for p in sorted(pages)]
 
 
 def of_export(work, method):
@@ -82,6 +104,9 @@ def home_of(kind, name):
 
 def mark(root, path, title):
     """covered, empty or missing. A folder holds items; a file holds the title. A step is there by its number or its name."""
+    if path.startswith('git:'):
+        r = subprocess.run(['git', '-C', root, 'cat-file', '-t', path[4:]], capture_output=True, text=True)
+        return 'covered' if r.returncode == 0 else 'missing'
     at = os.path.join(root, path)
     if not os.path.exists(at):
         return 'missing'
@@ -89,6 +114,8 @@ def mark(root, path, title):
         return 'covered' if any(f.endswith('.md') for f in os.listdir(at)) else 'empty'
     with open(at, encoding='utf-8') as f:
         text = f.read()
+    if not title:
+        return 'covered' if text.strip() else 'empty'
     names = [title, re.sub(r'^\d\.\d+ | \(.*\)$', '', title)]
     return 'covered' if any(n and n in text for n in names) else 'empty'
 
@@ -97,14 +124,14 @@ def rows_of(root, views):
     out = []
     for kind, name in views:
         path, title, why = home_of(kind, name)
-        out.append((kind, name, path or 'none: ' + why, mark(root, path, title) if path else 'open'))
+        out.append((kind, name, path or 'none: ' + why, mark(root, path, title) if path else 'covered' if why == NOTHING else 'open'))
     return out
 
 
 def page(rows, source, note=''):
     count = lambda m: sum(r[3] == m for r in rows)
     left = [r for r in rows if r[3] != 'covered']
-    cell = lambda s: s.replace('|', '/')
+    cell = lambda s: re.sub(r', \d+ \w{3} .*', '', s.replace('|', '/'))[:90]   # no dates, and the start of a long head
     table = lambda rs: ['| Kind | View | Home | Mark |', '|---|---|---|---|'] + [f'| {k} | {cell(n)} | {h if h.startswith("none") else f"`{h}`"} | {m} |' for k, n, h, m in rs]
     return '\n'.join([
         '# Where each view of the board is now', '',
