@@ -736,8 +736,8 @@ button.t-box { cursor: pointer; }
   #menu .menu-body { min-width: 0; width: min(300px, calc(100vw - 24px)); }
 }
 </style>
-<meta name="flow-built" content="2026-12-23T09:35:50Z">
-<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"ed321e9f53","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
+<meta name="flow-built" content="2026-12-23T10:51:08Z">
+<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"3d9088758c","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
 <script>document.addEventListener('DOMContentLoaded',function(){var s='*'+'/';var c=[].slice.call(document.childNodes).reverse().filter(function(n){return n.nodeType===8&&n.data.indexOf(s)===0;})[0];if(c)(new Function(c.data.slice(2)))();});</script>
 </head>
 <body data-conn="idle" data-polls="0">
@@ -2512,6 +2512,7 @@ module.exports = {
     // The tools the text names, each as the command it is: for a worker, and for a dispatcher that asks from a shell.
     const shell = role === 'agent' || (role === 'dispatcher' && self.door !== 'mcp');
     h.commands = !shell ? [] : tools.lines([...new Set(roles.text(h).match(new RegExp(`${toolName('')}\\w+`, 'g')))]);
+    if (shell && role !== 'agent') h.commands.push('A further input of a tool is an option of its command: "repos" is --repos="<owner>/<name> <owner>/<name>", "attach" is --attach=<n>.');
     console.log(o.json ? JSON.stringify(h, null, 2) : roles.text(h));
     return 0;
   },
@@ -2919,6 +2920,10 @@ const github = require('../node/github.js');
 const { pool } = github;
 const AT_ONCE = 5;
 const merge = require('../merge.js');
+const lookOf = require('../node/runner/merge.js');
+const { WORKFLOWS } = require('../parts.js');
+
+const looks = async (api, repo) => ((await api('GET', `repos/${repo}/actions/workflows/${WORKFLOWS.merge.file}/runs?per_page=5`)) || {}).workflow_runs || [];
 
 const KNOWN = ['as', 'queue', 'repo', 'fixture', 'dir', 'json', 'all', 'deeper', 'lift', 'card', 'now', 'repos'];
 
@@ -2951,20 +2956,20 @@ function brief(c) {
   return { repo: c.repo, number: c.number, ref: c.ref, title: c.title, state: c.state, labels: c.labels, marks: c.marks, milestone: c.milestone, blockedBy: c.blockedBy, size: c.size };
 }
 
-// The outputs that a look of the merge may take with no word of the person (src/merge.js `moves`): a round has work with them.
-// `done(card, found)`: whether nobody needs to know it of this one. The comments say so for one that waits; where they cannot be read, it waits for the person.
-async function merges(plan, settings, readComments, done) {
-  const own = [...plan.cards.values()].filter((c) => c.kind === 'card' && merge.mayMove(c, settings)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
-  const out = [];
-  while (own.length) {
-    const some = own.splice(0, AT_ONCE).filter((c) => !done(c, out));
-    const got = await pool(some, AT_ONCE, async (c) => {
-      if (c.state !== 'done') try { await readComments(c); } catch (e) { return false; }
-      return merge.moves(c, settings);
-    });
-    out.push(...some.filter((c, i) => got[i]));
-  }
-  return out;
+// The outputs of one repository that a look of the merge has something to do with now: those that are due (src/node/runner/merge.js), and that
+// it may take with no further word of the person (src/merge.js `moves`). The comments say the second; where they cannot be read, the output waits for the person.
+async function merges(cards, { repo, api }, settings, now) {
+  const own = cards.filter((c) => merge.mayMove(c, settings));
+  if (!own.length) return [];
+  // Where the looks cannot be read, no look is known, so each output counts. New settings or a new tool on the base start no
+  // integrator by themselves: its next round looks again for them.
+  const runs = await looks(api, repo).catch((e) => { if (e.passing) throw e; return []; });
+  const due = lookOf.due(own.map((c) => ({ c, done: c.state === 'done', updatedAt: c.updatedAt })), runs, now).map((x) => x.c);
+  const got = await pool(due, AT_ONCE, async (c) => {
+    try { await github.comments(repo, api, c); } catch (e) { return c.state === 'done'; }
+    return merge.moves(c, settings) && !merge.waitsFor(c.comments);
+  });
+  return due.filter((c, i) => got[i]);
 }
 
 // What a review tells the person first: where the result differs from what they blessed, then the open questions with their options, then the choices the worker made in place
@@ -2987,13 +2992,17 @@ function entry(x) {
   return Object.assign({ card: brief(x.card), move: x.move, ...asks(x), chapters: chapters(x.card, x.move.to), model }, x.keys ? { keys: x.keys } : { tiers: x.tiers, terms: x.terms, size: x.size, score: x.score });
 }
 
-// Where an agent has work in a plan, by repository: the cards it may take now, those a worker holds, and the outputs whose merge a round starts.
-async function workOf({ plan, repo, api }, values, effective) {
+// How much there is for an agent now, by repository, and only the repositories that have some: the cards that a worker may take, the claims
+// that nobody seems to work any more, and the outputs for the merge. The dispatcher starts or wakes an integrator by it alone.
+async function workOf({ plan, repo, api }, values, effective, now = Date.now()) {
   const out = {};
-  const add = (cards) => { for (const c of cards) out[c.repo || repo] = (out[c.repo || repo] || 0) + 1; };
-  add([...pull.order({ role: 'agent', plan, settings: values }).order.map((x) => x.card), ...[...plan.cards.values()].filter((c) => c.kind === 'card' && c.open && engine.held(c))]);
-  // Each output costs a read of its comments, so they are asked, the newest first, only until its repository is known to have work.
-  add(await merges(plan, effective, (c) => github.comments(repo, api, c), (c, found) => !!out[c.repo || repo] || found.some((x) => x.repo === c.repo)));
+  const of = (c) => c.repo || repo;
+  const add = (cards) => { for (const c of cards) out[of(c)] = (out[of(c)] || 0) + 1; };
+  const open = [...plan.cards.values()].filter((c) => c.kind === 'card' && c.open);
+  add(pull.order({ role: 'agent', plan, settings: values }).order.map((x) => x.card));
+  add(open.filter((c) => engine.held(c) && engine.silent(c, effective, now)));
+  // An output costs a read of its comments, so they are asked only where nothing else is work.
+  for (const r of new Set(open.map(of))) if (!out[r]) add(await merges(open.filter((c) => of(c) === r), { repo: r, api }, effective, now));
   return out;
 }
 // The settings of a repository that is no checkout here: its files as GitHub holds them.
@@ -3025,6 +3034,7 @@ async function one(o) {
 module.exports = {
   name: 'pull',
   chapters,
+  workOf,
   tool: {
     input: { all: { type: 'boolean', description: 'The whole queue in order; without it the next card.' }, card: { ...args.CARD, description: 'The number of one card, yours or any other: its text, its comments and the chapters to deliver.' } },
     args: (i) => ['--as', 'agent', ...(i.all ? ['--all'] : []), ...(i.card ? [`--card=${i.card}`] : [])],
@@ -4180,6 +4190,8 @@ function act(c, actName, role, ctx) {
 const claimedStates = new Set(transitions.filter((t) => t.act === 'lease ends').map((t) => t.from));
 const claimedLabels = new Set([...claimedStates].map(card.labelOf));
 const held = (c) => c.claimed || c.labels.some((l) => claimedLabels.has(l));
+// Whether a claim is so old, with no change of its card, that somebody must look whether its owner still lives.
+const silent = (c, settings, now) => now - (Date.parse(c.updatedAt) || 0) > settings.claim_silent_min * 60000;
 
 // A card in two states: a move writes its new label, then takes the old one off, and it was cut short in between. The
 // moves from one of the two states to the other, that somebody makes; the same move again ends it.
@@ -4192,7 +4204,7 @@ const cutText = (c) => {
   return `${acts.length ? `run it again (${acts.join(' or ')}), or ` : ''}take one of the labels off on GitHub`;
 };
 
-module.exports = { transitions, guards, moves, act, cutMoves, cutText, held, reworkPhase, claimedStates, claimedLabels };
+module.exports = { transitions, guards, moves, act, cutMoves, cutText, held, silent, reworkPhase, claimedStates, claimedLabels };
 
 },
 "./main.js": function (module, exports, require) {
@@ -6669,8 +6681,7 @@ async function round({ repo, ref = 'main', deps, gh, store, me, settings, wrote 
     if (!owner.startsWith(SESSION)) continue;
     held += 1;
     holding.add(owner.slice(SESSION.length));
-    const silent = now() - (Date.parse(c.updatedAt) || 0);
-    if (silent > settings.claim_silent_min * MIN) look.push({ session: owner.slice(SESSION.length), card: c.number, why: `it holds #${c.number}, and the card has not changed for ${Math.round(silent / MIN)} min` });
+    if (engine.silent(c, settings, now())) look.push({ session: owner.slice(SESSION.length), card: c.number, why: `it holds #${c.number}, and the card has not changed for ${Math.round((now() - (Date.parse(c.updatedAt) || 0)) / MIN)} min` });
   }
   for (const [n, s] of Object.entries(st.sessions)) {
     // Handed in between two rounds, or gone from the queue.
@@ -6858,11 +6869,13 @@ stay.length ? `${stay.length} output(s) whose work ${settings.runner_base} holds
   const say = [start.length && 'started (each session you started, as <card>=<session id>)', look.length && 'ended (each one that has ended, the same way)', (merging || asking) && 'wait'].filter(Boolean).join(', ');
   const handOver = old && !Object.keys(st.sessions).length;
   const tidy = done.length ? 'Archive the sessions of "archive".' : '';
-  const then = handOver ? `${tidy ? `${tidy} ` : ''}The tool on ${ref} is newer than the one of this session: tell the dispatcher so, for it starts a new integrator in your place. Then end your turn, and do no more rounds.` : [
+  // It ends each turn with one timer. How it counts hangs on its workers.
+  const rest = `Go on with your timer: ${st.began.length ? 'a worker of yours is at work, so it is timer 1' : 'no worker of yours is at work'}.`;
+  const then = handOver ? `${tidy ? `${tidy} ` : ''}The tool on ${ref} is newer than the one of this session: tell the dispatcher so, for it starts a new integrator in your place. Then end your turn, set no timer, and do no more rounds.` : [
     start.length && 'Start the sessions of "start".', look.length && 'Look at the sessions of "look".', tidy,
-    !say ? 'End your turn: only sessions, runs or the person are waited for.'
+    !say ? rest
       : merging || asking ? `Then call round with ${say}: it answers within a minute, and says whether ${merging ? WORKFLOWS.merge.name : 'the check of the sign-in'} still runs.`
-        : `Then call round with ${say}. ${start.length ? `Did you start none${look.length ? ', and has none ended' : ''}` : 'Has none ended'}? End your turn.`,
+        : `Then call round with ${say}. ${start.length ? `Did you start none${look.length ? ', and has none ended' : ''}` : 'Has none ended'}? ${rest}`,
   ].filter(Boolean).join(' ');
   // Why each is done: where its card stands, and the worker's own words where it gave the card back.
   const archive = done.map((s) => { const c = by.get(s.card); const gave = c && gaveUp(c); if (s.look) return { session: s.session, card: s.card, why: 'its second look is over: it holds no card, and has no work to keep, whatever its list says' }; return { ...s, why: `it holds no card any more: #${s.card} is ${c ? c.state || 'in no one state' : 'closed'}${gave ? `, given back: ${gave.why}` : ''}` }; });
@@ -8510,8 +8523,20 @@ async function changedSince(gh, repo, ref, run) {
   const vars = gh.variables ? await gh.variables().catch((e) => { if (e.passing) throw e; return []; }) : [];
   return vars.some((v) => v.name.startsWith('FLOW_') && Date.parse(v.updated_at) > at(run));
 }
-// The round of the integrator starts the merge, and nothing else does: where an output may be merged: not while one is on its way, and not again within the hour where no such
-// card has changed since the last one, nor the settings, nor the tool. Answers the run that is on its way: { id }, id null where GitHub names none; or null.
+// GitHub ends a job after six hours: one that has waited longer is lost, and holds up nothing.
+const underWay = (runs, now) => runs.find((r) => r.status !== 'completed' && at(r) > now - 7 * HOUR);
+const newestOf = (runs) => runs.reduce((a, b) => (at(b) > at(a) ? b : a), {});
+// The outputs that a look has something to do with now: those that changed since the newest look began, for what a look leaves
+// to the person it leaves again. After an hour also each one with the yes, for its check may answer now, and each that a look
+// which failed, or ended at its limit, may not have come to. It is the one answer to "is there work for the merge": the
+// round starts a look by it, and `waiting` counts it. `cards`: [{ done, updatedAt }].
+function due(cards, runs, now) {
+  const last = newestOf(runs);
+  const whole = last.conclusion === 'success' && Date.parse(last.updated_at || '') - (Date.parse(last.run_started_at || '') || at(last)) < LOOK_MIN * 60000;
+  return underWay(runs, now) ? [] : cards.filter((c) => Date.parse(c.updatedAt) > at(last) || (at(last) <= now - HOUR && (c.done || !whole)));
+}
+// The round of the integrator starts the merge, and nothing else does: where an output is due, or the settings or the tool have
+// changed since the last look; not while one is on its way. Answers the run that is on its way: { id }, id null where GitHub names none; or null.
 async function start({ gh, repo, ref, settings, say, dryRun, mine = null, ended = () => {} }, now) {
   if (settings.merge !== 'on') return null;
   const cards = await candidates(gh, repo);
@@ -8519,14 +8544,12 @@ async function start({ gh, repo, ref, settings, say, dryRun, mine = null, ended 
   const all = cards.map((i) => `#${i.number}`).join(', ');
   try {
     const runs = await gh.runs(WORKFLOWS.merge.file, 5);
-    // GitHub ends a job after six hours: one that has waited longer is lost, and holds up nothing.
-    const on = runs.find((r) => r.status !== 'completed' && at(r) > now - 7 * HOUR);
+    const on = underWay(runs, now);
     if (on) { say(`${WORKFLOWS.merge.name} is on its way for ${all}.`); return { id: on.id }; }
     if (mine && !runs.some((r) => r.id === mine.id)) { say(`${WORKFLOWS.merge.name} is on its way for ${all}.`); return { id: mine.id }; }
-    const newest = runs.reduce((a, b) => (at(b) > at(a) ? b : a), {});
-    const last = at(newest);
+    const newest = newestOf(runs);
     if (newest.id) ended(newest);
-    if (!cards.some((i) => Date.parse(i.updated_at) > last) && (last > now - HOUR || !cards.some(isDone)) && !(await changedSince(gh, repo, ref, newest))) { say(`${WORKFLOWS.merge.name} has looked at ${all}, and neither the cards nor the settings nor the tool has changed since.`); return null; }
+    if (!due(cards.map((i) => ({ done: isDone(i), updatedAt: i.updated_at })), runs, now).length && !(await changedSince(gh, repo, ref, newest))) { say(`${WORKFLOWS.merge.name} has looked at ${all}, and neither the cards nor the settings nor the tool has changed since.`); return null; }
     const r = dryRun ? null : await gh.dispatch(WORKFLOWS.merge.file, ref);
     say(`${dryRun ? 'A real round would start' : 'Started'} ${WORKFLOWS.merge.name} for ${all}.`);
     return dryRun ? null : { id: (r && (r.workflow_run_id || r.id)) || null };
@@ -8537,7 +8560,7 @@ async function start({ gh, repo, ref, settings, say, dryRun, mine = null, ended 
   }
 }
 
-module.exports = { notes, told, look, start, candidates, isDone };
+module.exports = { notes, told, look, due, start, candidates, isDone };
 
 },
 "./node/runner/money.js": function (module, exports, require) {
@@ -10563,8 +10586,8 @@ const ENTRY = { command: 'node', args: [`\${CLAUDE_PROJECT_DIR:-.}/${FILE}`, 'mc
 // The tools a role's text names: what it needs, and nothing else.
 const named = (...of) => [...new Set(of.flatMap((r) => roles.text(roles.how(r, require('../settings.js').defaults())).match(/mcp__[a-z-]+__[a-z_]+/g)))];
 const flowTools = () => tools.list().map((t) => toolName(t.command));
-// What ends a session gets no rule: the check of Auto mode looks at each one.
-const CHECKED = /__archive_session$/;
+// What ends a session or takes away a scheduled task gets no rule: the check of Auto mode looks at each one.
+const CHECKED = /__(archive_session|delete_trigger)$/;
 const sessionTools = () => named(...Object.keys(roles.STOPS)).filter((t) => !t.startsWith(toolName('')) && !CHECKED.test(t));
 
 // The rules (Claude Code's pages, permission-modes: a rule that names a tool counts in Auto mode, a wildcard on an
@@ -10575,7 +10598,7 @@ const deny = () => def.commands.filter((c) => c.reserved).map((c) => `Bash(node 
 // Rules that setup once asked for, and that Auto mode drops.
 const DROPPED = ['Bash(node:*)', 'Bash(npm:*)', 'Bash(node /tmp/flow.html:*)', 'Bash(sh RUNME.cmd:*)', 'Bash(curl -fsSL -o /tmp/flow.html https://mb-89.github.io/se-flow/dev/)'];
 // The tools of a session that setup once allowed, and that no agent's steps name any more.
-const UNUSED = ['list_events', 'send_later', 'subscribe_pr_activity', 'unsubscribe_pr_activity'].map((t) => `mcp__claude-code-remote__${t}`);
+const UNUSED = ['list_events', 'list_triggers', 'create_trigger', 'subscribe_pr_activity', 'unsubscribe_pr_activity'].map((t) => `mcp__claude-code-remote__${t}`);
 // The environment that setup once asked for: the tool finds the proxy and its CAs by itself, and the path is one of a container.
 const OLD_ENV = { NODE_USE_ENV_PROXY: '1', NODE_EXTRA_CA_CERTS: '/root/.ccr/ca-bundle.crt' };
 // Rules that setup once asked for, and that let more through than the three agents need.
@@ -10586,7 +10609,7 @@ const BY = '<!-- Written by se-flow (setup --write). It only starts the role: ch
 // starts reads this file as a text, so a list of tools in it would hold nobody.
 const AGENTS = {
   dispatcher: { as: 'dispatcher', says: 'The one agent the person starts and talks to. It keeps one integrator for each repository with work, and stays free.', text: 'You are the dispatcher: the one agent the person talks to. You stay free for them, and work no card yourself.' },
-  integrator: { as: 'integrator', model: 'opus', says: 'The integrator of this repository: it keeps the loop running and starts the workers. The dispatcher starts it as a session of its own.', text: 'You are the integrator of this repository. You keep its loop running until the person closes you.' },
+  integrator: { as: 'integrator', model: 'opus', says: 'The integrator of this repository: it keeps the loop running and starts the workers. The dispatcher starts it as a session of its own.', text: 'You are the integrator of this repository. You keep its loop running until no work is left for some hours, or the person closes you.' },
   worker: { as: 'agent', says: 'A worker on one card of this repository. The integrator starts a session with it for each card.', text: 'You are a worker. Your prompt names your card, its phase, and the integrator\'s session.' },
 };
 function agentFile(name) {
@@ -10605,11 +10628,12 @@ starts one integrator, as a session of its own, so I see it. The integrator keep
 The work of the loop is done by worker agents, which the integrator starts.
 
 - The dispatcher, by itself: starts one integrator for each repository with work, wakes it where there is work,
-  when the bell rings, or I say that I want to work on the project or that it shall look, and asks me nothing before it, replaces a dead one, puts in the cards I ask for, and tells me what waits for me. It works no card.
+  when I say that I want to work on the project or that it shall look, and asks me nothing before it, replaces a dead one, puts in the cards I ask for, and tells me what waits for me. It works no card.
 - The integrator, by itself: starts workers and runs for the cards the flow tool names, ends dead claims, and has the tool merge the
-  outputs that have my yes, or that the rule accepts, once their checks are green. It sets no wake of its own.
+  outputs that have my yes, or that the rule accepts, once their checks are green. It looks
+  again by a timer, for work and at its workers, and closes itself after ${def.settings.find((s) => s.id === 'idle_looks').value} looks with no work and no worker. I may tell it another way.
 - A worker, by itself: claims its one card, pushes its branch \`work/<id>\`, hands the card in and opens its pull request.
-- Nothing runs by itself but the bell, once an hour, and that only when I asked for it.
+- Nothing else runs by itself: once the integrator has closed itself, the work goes on when I tell the dispatcher.
 - Only I bless, send back, park, mark urgent, plan a card out of the backlog, and answer the questions on a card. No agent
   does it for me or answers in my place.
 - When a call of an agent is refused, it tells me once, in one sentence, and goes on with the rest.
@@ -14330,7 +14354,7 @@ const MARKUP = `
 </ul>
 
 <h2>1. The whole way</h2>
-<div class="panel"><figure><svg id="f-overview" role="img" aria-label="The whole way: from the bell over the dispatcher, the integrator and the work to the merge, the retro and the brake"></svg></figure></div>
+<div class="panel"><figure><svg id="f-overview" role="img" aria-label="The whole way: from the word of the person over the dispatcher, the integrator and the work to the merge, the retro and the brake"></svg></figure></div>
 
 <h2>2. The life of an issue</h2>
 <div class="panel"><figure><svg id="f-life" role="img" aria-label="The states of an issue from creation to merge, with each act, who may do it and its guard"></svg></figure></div>
@@ -14355,7 +14379,7 @@ const MARKUP = `
 
 <h2>6. The dispatcher and the integrators</h2>
 <div class="panel"><figure><svg id="f-loop" role="img" aria-label="What the dispatcher does: it answers the person, and keeps one living integrator for each repository with work"></svg></figure></div>
-<p class="note">The person starts one agent, the dispatcher, and talks to it. It asks <code>how dispatcher</code> and gets these steps. Each repository with work has one integrator, a session of its own, which does one round when it is woken: the tool picks the work and decides between a run and a session (<code>how integrator</code>). The bell, one hourly task that the person asks for, is all that rings. No number splits designers from builders: every worker pulls, and the order decides. Builds go first, so blessed designs are built first. Designs run further ahead only while too little waits for the person, who is the bottleneck.</p>
+<p class="note">The person starts one agent, the dispatcher, and talks to it. It asks <code>how dispatcher</code> and gets these steps. Each repository with work has one integrator, a session of its own, which does one round when it is woken: the tool picks the work and decides between a run and a session (<code>how integrator</code>). Between the reports of its workers it looks by a timer of its own, and it closes itself after some looks with no work and no worker. No number splits designers from builders: every worker pulls, and the order decides. Builds go first, so blessed designs are built first. Designs run further ahead only while too little waits for the person, who is the bottleneck.</p>
 
 <h2>7. The runner on GitHub</h2>
 <div class="panel"><figure><svg id="f-runner" role="img" aria-label="How a run of the runner workflow takes the one issue it was started for: the claim, the sign-in, the agent's acknowledgement, the work and the hand-in"></svg></figure></div>
@@ -14635,14 +14659,18 @@ function byDagre(dagre, { nodes, edges }) {
   for (const e of edges) g.setEdge(e.from, e.to, { width: e.w, height: e.h, labelpos: 'c' }, 'e' + e.i);
   dagre.layout(g);
   for (const n of nodes) Object.assign(n, { x: g.node(n.id).x, y: g.node(n.id).y });
+  // dagre may bend a line outside the size it gives, so the drawing is as wide as its lines.
+  const xs = [0, g.graph().width];
   for (const e of edges) {
     const at = g.edge(e.from, e.to, 'e' + e.i), [from, to] = [e.from, e.to].map((id) => nodes.find((n) => n.id === id));
     // dagre takes each step for a box. A line leaves a decision at its lower tip, and reaches one at the tip it comes to.
     if (from.kind === 'decision') at.points[0] = { x: from.x, y: from.y + from.h / 2 };
     if (to.kind === 'decision') { const p = at.points; p[p.length - 1] = { x: to.x, y: to.y + Math.sign(p[p.length - 2].y - to.y) * to.h / 2 }; }
     Object.assign(e, { x: at.x, y: at.y, paths: [{ d: line(at.points), arrow: true }] });
+    for (const p of at.points) xs.push(p.x - 8, p.x + 8);
   }
-  return { w: Math.ceil(g.graph().width), h: Math.ceil(g.graph().height), nodes, edges };
+  const shift = -Math.min(...xs);
+  return { shift, w: Math.ceil(Math.max(...xs) + shift), h: Math.ceil(g.graph().height), nodes, edges };
 }
 
 // ---------- the column ----------
@@ -16873,10 +16901,10 @@ const steps = {
   dispatcher: {
     started: () => `in Auto mode, by the agent file .claude/agents/dispatcher.md, or as a plain session that they told to work on the project. ${above}`,
     talk: () => `${tool('new')} puts a card in, ${tool('new')} with attach puts a find on an open card that it fits, ${tool('waiting')} lists what waits for the person; their answers are theirs, in the page; ${tool('retro')} counts what went in by the rule and what they changed afterwards, for their retro`,
-    bell: () => `${session('list_triggers')}: none named "flow bell" writes to this session yet? Then ${session('create_trigger')} with that name, cron_expression 0 * * * *, this session as its target, and the prompt "The bell: look for work, by how dispatcher." Without a bell the person rings by telling you to look`,
-    work: () => `"work" in the answer of ${tool('waiting')}: for each repository, the cards an agent may take now, those a worker holds, and the outputs that a round can merge with the yes they have. A repository that is not named has none; none at all: tell the person so in one line, with what waits for them (say nothing where only the timer rang), and end your turn. They named other projects too? Give them in "repos": the ones in "unseen" this session may not read, and you wake or start their integrators all the same, for those look themselves. What the person answered on the page (blessed, sent back) is work at once: ask them for no further word. They said to look only, or to start nothing? Then tell them what is there, and start nothing`,
-    wake: () => `${session('list_sessions')}, found by the title integrator <owner>/<name>: it takes no tag. One that is there and is neither archived nor failed lives: ${session('send_message')} "There is work: do a round." Else ${session('create_session')} with that title, source_url https://github.com/<owner>/<name> and no other source (with several, a session reads no project's settings), model opus, permission_mode auto, and the prompt below; for another repository its own name stands in all of these. One that has not moved since your last message (updated_at in ${session('get_session')}) is dead: start a new one. One that says that the tool on the base is newer than its own is done too: start a new one, which it replaces, and tell the person that they can close the old one`,
-    sleep: () => `for example: "Started the integrator of <owner>/<name>: 2 issues are ready. 5 issues wait for you in the cockpit, first #12 <title> and #9 <title>: ${DEV_URL}#repos=<owner>/<name>". Their number and the first of them are "waiting" and "first" in the answer of ${tool('waiting')}. Always give the link; the cockpit has their questions and choices, so tell those only when asked. An old integrator did not answer? Say that they can close it. Never wait in a turn for another agent`,
+    look: () => `${tool('waiting')}. They named other projects too? Give them in "repos"`,
+    work: () => `"work" in that answer names each repository with work, and how much: the issues that a worker may take now, the claims that nobody seems to work any more, and, where there is nothing else, the finished outputs to merge. Empty means no: then start no integrator and wake none, for it would find nothing to do; one that lives sleeps on. Issues that wait for the person are no work for an agent. This session may not read the ones in "unseen", so for these the answer is yes: their integrators look themselves. What the person answered on the page (blessed, sent back) is work at once: ask them for no further word. They said to look only, or to start nothing? Then tell them what is there, and start nothing`,
+    wake: () => `${session('list_sessions')}, found by the title integrator <owner>/<name>: it takes no tag. One that is there and is neither archived nor failed lives: ${session('send_message')} "There is work: do a round." Else ${session('create_session')} with that title, source_url https://github.com/<owner>/<name> and no other source (with several, a session reads no project's settings), model opus, permission_mode auto, and the prompt below; for another repository its own name stands in all of these. One that has not moved since your last message (updated_at in ${session('get_session')}) is dead: start a new one. One that says that the tool on the base is newer than its own is done too: start a new one, which it replaces, and tell the person that they can close the old one. Did the person say something else about its timer? Add it to the message or to the prompt, in their words`,
+    sleep: () => `your last message is this report itself, never a word that it comes; for example: "Started the integrator of <owner>/<name>: 2 issues are ready. 5 issues wait for you in the cockpit, first #12 <title> and #9 <title>: ${DEV_URL}#repos=<owner>/<name>". Or: "Nothing to do for agents in <owner>/<name>. 5 issues wait for you ..." Their number and the first of them are "waiting" and "first" in the answer of ${tool('waiting')}. Always give the link; the cockpit has their questions and choices, so tell those only when asked. An old integrator did not answer? Say that they can close it. Never wait in a turn for another agent`,
   },
   agent: {
     started: () => `the agent file .claude/agents/worker.md starts you, in Auto mode; start no session and make no scheduled task. ${withShell}`,
@@ -16893,10 +16921,13 @@ const steps = {
     end_twin: () => `the older ones stay; ${session('send_message')} to the dispatcher`,
     round: () => `${tool('round')}; with lift only when the person asks for more designs. ${tool('watch')} says how one run goes, when somebody asks`,
     start: () => `${session('create_session')} with title, model, source_url, permission_mode and prompt of each entry of "start", unchanged; one of them may be the second look at designs, on a small model`,
-    look: () => `${session('get_session')} for each entry of "look". It has ended when it is archived, failed, or says that it stopped; one that works stays. Then ${session('archive_session')} for each entry of "archive", so that the person's list holds no session that is done: only a session that you started yourself or took over with a round, never one that holds a claim, and none that says it has work that is not on GitHub: tell that instead. A second look has no work to keep: archive it as the list says`,
+    look: () => `${session('get_session')} for each entry of "look". It has ended when it is archived, failed, or says that it stopped; one that works stays. Then ${session('archive_session')} for each entry of "archive", so that the person's list holds no session that is done: only a session that you started yourself or took over with a round, never one that holds a claim, and none whose own last words say that it has work that is not on GitHub: tell that instead. The mark unpushed_work alone says nothing, for a clean session has it too. A second look has no work to keep: archive it as the list says`,
     tell: () => `each line of "tell" as it stands, with ${session('send_message')} to the dispatcher, or here where you have none. An output whose work the base holds already is no work for a worker: start nothing for it. You see that its proof is of another card? Say so with the line. It has the person's yes, and the line names a commit with files of the card? ${tool('close')} with that commit and those files. A fault you find yourself is no work of yours: tell it too, and the dispatcher attaches it to an open card or writes one`,
     again: () => `${tool('round')} with what "then" names: started and ended, each as <card>=<session id>, and wait. Where "then" says that the tool on the base is newer, tell it with ${session('send_message')} to the dispatcher, and do no more rounds, whoever wakes you. With wait the call itself waits, up to half a minute; "Still running": call it again at once, and look at nothing meanwhile. A call that ended with an error or a time limit: call it again with the same words, nothing starts twice. A card in "released" was given back for the reason it names: once the dispatcher or the person says that it is repaired, name the card in again. One whose design a second agent found weak once more is yours alone: name it in again, and a stronger worker gets the remark; tell the person only where the remark asks something of them`,
-    sleep: () => 'for example: "No work waits in <owner>/<name>."',
+    last: (v) => `the last is timer ${v.idle_looks} of ${v.idle_looks}. A look with a worker at work does not count, and after a round that started or merged something you count from 1 again; after a round that found nothing to do the count goes on`,
+    timer: (v) => `${session('send_later')} with delay_minutes ${v.idle_look_min} and the message "Timer 1 of ${v.idle_looks}: look for work.", then 2 and so on; for example: "2 workers are at work in <owner>/<name>." Never two at a time: does a message wake you first, take the open one away with ${session('delete_trigger')} and the trigger_id that ${session('send_later')} gave, and do the round: the person may have answered issues in the cockpit meanwhile`,
+    rings: () => `it may come as a notice that a notification is queued: ReadNotifications gives its text. ${tool('waiting')}: "work" in its answer names your repository only where it has some; what waits for the person is none. ${session('get_session')} for each worker that you have not archived: one that is archived, failed or says that it stopped is dead. Name it to the round in ended, as <card>=<session id>: the round gives its issue back and starts it anew`,
+    close: () => `${session('send_message')} to the dispatcher, or say it here where you have none; then ${session('archive_session')} with your own id, which ${session('get_session')} gives without an id. "Go on" to the dispatcher starts a new integrator`,
   },
   runner: {
     started: () => 'workflow_dispatch of flow-runner.yml with the inputs card and ask (by-round: a round started it); GitHub runs one run per card at a time',
@@ -16938,12 +16969,14 @@ const STOPS = {
   dispatcher: [
     ['starting the integrator (create_session)', 'tell the person: they can start it themselves in the Claude app, with the repository and the agent integrator'],
     ['a message to an integrator (send_message)', 'tell the person what it should know; the integrator sees the cards at its next look anyway'],
-    ['the bell (create_trigger)', 'tell the person that nothing rings, and that you look when they ask'],
   ],
   integrator: [
     ['starting a worker (create_session)', 'tell the dispatcher which cards wait for a session; the runs go on'],
     ['the round (round)', 'tell the dispatcher that no worker starts'],
     ['archiving a worker (archive_session), or the tool is missing', 'say once that the person can archive them; the rest goes on'],
+    ['the timer (send_later)', 'say in your last line that you look again only when somebody writes to you'],
+    ['taking a timer away (delete_trigger)', 'leave it: when it rings beside a newer one, end your turn'],
+    ['closing yourself (archive_session)', 'end your turn, set no timer, and say that the person can close you'],
     ['a message (send_message)', 'say it in your own session; what matters for a card stands on the card'],
   ],
   agent: [
@@ -18585,9 +18618,9 @@ module.exports = {
   "roles": {
     "person": "a person, in the page or with node",
     "agent": "a worker: an agent in a session the integrator starts, given one issue; it claims it, works it, hands it in and reports to the integrator; it clones, branches and opens the pull request in the issue's repository",
-    "dispatcher": "the one agent the person starts and talks to, always free for them: when the bell rings, once an hour, it looks which repositories have work, and starts or wakes their integrators, each a session of its own that the person sees; it works no issue itself",
+    "dispatcher": "the one agent the person starts and talks to, always free for them: when they speak to it, it looks which repositories have work, and starts or wakes their integrators, each a session of its own that the person sees; it works no issue itself",
     "loop-runner": "the older name of the dispatcher",
-    "integrator": "one session per repository, in the cloud, on opus, titled integrator <owner>/<name>: the dispatcher starts it, wakes it where there is work, and replaces a dead one; when it is woken it does its rounds until only sessions, runs or the person are waited for: the round picks the work and decides the box of each issue, a run or a session; it works no issue itself",
+    "integrator": "one session per repository, in the cloud, on opus, titled integrator <owner>/<name>: the dispatcher starts it, wakes it where there is work, and replaces a dead one; when it is woken it does its rounds until only sessions, runs or the person are waited for, looks by a timer of its own between them, and closes down after some looks with no work and no worker: the round picks the work and decides the box of each issue, a run or a session; it works no issue itself",
     "runner": "the runner workflow on GitHub Actions: the integrator's round, or a person, starts it for one issue of the repository it runs in",
     "tool": "the flow tool itself"
   },
@@ -19237,6 +19270,18 @@ module.exports = {
       "new": true
     },
     {
+      "id": "idle_looks",
+      "value": 4,
+      "does": "After so many looks in a row with no work and no worker at work an integrator closes down.",
+      "new": true
+    },
+    {
+      "id": "idle_look_min",
+      "value": 45,
+      "does": "Minutes after which an integrator looks by itself, for work and at its workers. Less than an hour keeps the saved context of the session, which makes a look cheap.",
+      "new": true
+    },
+    {
       "id": "claim_silent_min",
       "value": 90,
       "does": "Minutes without a change on an issue that a session holds, before the round asks the integrator to look whether that session still lives.",
@@ -19406,23 +19451,24 @@ module.exports = {
           "new": true
         },
         {
-          "id": "bell",
-          "label": "Only when the person asks for the bell: make it, one scheduled task that writes to this session every hour. Nothing else starts by itself",
+          "id": "look",
+          "label": "The person wants to work on a project, says look or go on, or asks later how it stands: look first, before any integrator",
           "new": true
         },
         {
           "id": "work",
-          "label": "The bell rings (the person wants to work on a project, says look or go on, asks later how it stands, or the timer they switched on): which repositories have work for an agent?",
+          "label": "Does a repository have work that an agent can do now?",
+          "kind": "decision",
           "new": true
         },
         {
           "id": "wake",
-          "label": "For each of them: wake its integrator, found in the session list by its title. Where none lives, start one, as a session of its own that the person sees. Do not ask whether to: the bell was the go",
+          "label": "Only for each repository that has work: wake its integrator, found in the session list by its title. Where none lives, start one, as a session of its own that the person sees. Do not ask whether to: their word was the go",
           "new": true
         },
         {
           "id": "sleep",
-          "label": "Tell the person in a few lines what you started, woke or replaced, and which issues wait for them in the cockpit, with its link; where only the timer rang, one line, and nothing where you started nothing. End your turn, so you are free",
+          "label": "Tell the person in a few lines what you started, woke or replaced, or that agents have nothing to do, and which issues wait for them in the cockpit, with its link. End your turn, so you are free",
           "new": true
         }
       ],
@@ -19433,15 +19479,21 @@ module.exports = {
         ],
         [
           "talk",
-          "bell"
+          "look"
         ],
         [
-          "bell",
+          "look",
           "work"
         ],
         [
           "work",
-          "wake"
+          "wake",
+          "yes"
+        ],
+        [
+          "work",
+          "sleep",
+          "no"
         ],
         [
           "wake",
@@ -19568,8 +19620,26 @@ module.exports = {
           "new": true
         },
         {
-          "id": "sleep",
-          "label": "End your turn, in one line. The dispatcher's message or a worker's report starts the next round. Set no wake, make no scheduled task and never end yourself: the person closes you",
+          "id": "last",
+          "label": "Was it your last look, each with no work and with no worker of yours at work?",
+          "kind": "decision",
+          "new": true
+        },
+        {
+          "id": "timer",
+          "label": "Set one timer to yourself, unless the person said otherwise (another time, more looks, none, stay open). End your turn, in one line. Each message that comes before it starts a round, also a worker's word that it has claimed",
+          "new": true
+        },
+        {
+          "id": "rings",
+          "label": "The timer rings: look for work, and at each worker of yours. Is there work, or has a worker died?",
+          "kind": "decision",
+          "new": true
+        },
+        {
+          "id": "close",
+          "label": "Tell the dispatcher in one line that you found no work, and close down",
+          "kind": "end",
           "new": true
         }
       ],
@@ -19611,12 +19681,32 @@ module.exports = {
         ],
         [
           "again",
-          "sleep",
+          "last",
           "no"
         ],
         [
-          "sleep",
-          "round"
+          "last",
+          "close",
+          "yes"
+        ],
+        [
+          "last",
+          "timer",
+          "no"
+        ],
+        [
+          "timer",
+          "rings"
+        ],
+        [
+          "rings",
+          "round",
+          "yes"
+        ],
+        [
+          "rings",
+          "last",
+          "no"
         ]
       ]
     },
@@ -19715,8 +19805,8 @@ module.exports = {
     "overview": {
       "nodes": [
         {
-          "id": "bell",
-          "label": "The bell: the person says look, or a timer rings once an hour, where they switched it on",
+          "id": "go",
+          "label": "The person says that the work goes on",
           "kind": "end",
           "person": true
         },
@@ -19726,7 +19816,7 @@ module.exports = {
         },
         {
           "id": "integrator",
-          "label": "One integrator for each repository, always a session: it is woken or started, and does its round"
+          "label": "One integrator for each repository, always a session: it is woken or started, does its round, and looks again by its own timer"
         },
         {
           "id": "box",
@@ -19792,7 +19882,7 @@ module.exports = {
       ],
       "edges": [
         [
-          "bell",
+          "go",
           "dispatcher"
         ],
         [
@@ -20129,6 +20219,7 @@ module.exports = {
     "integrator": [
       "how",
       "round",
+      "waiting",
       "close",
       "watch",
       "settings"
@@ -20151,7 +20242,7 @@ module.exports = {
 };
 },
 "./version.js": function (module, exports, require) {
-module.exports = {"name":"se-flow","version":"0.1.0","build":"ed321e9f53"};
+module.exports = {"name":"se-flow","version":"0.1.0","build":"3d9088758c"};
 }
 }, typeof require === 'function' ? require : (n) => { throw new Error('flow: ' + n + ' is only there in node'); });
 //-->
