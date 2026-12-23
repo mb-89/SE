@@ -21,7 +21,6 @@ type Module struct {
 	List      *List
 	Workspace string
 	Repo      string
-	Open      OpenDoors
 	Snap      Doors
 }
 
@@ -39,23 +38,8 @@ func (m *Module) Serve(p sio.HubPort) (stop func(), err error) {
 	return func() { stopSnap(); stopOpen() }, nil
 }
 
-// open answers pages/open: page defaults to the cockpit (D1). The cockpit is se-flow's page (the person, 21 Dec):
-// its answer is the link, and no server starts.
-func (m *Module) open(ask msg.Message) ([]msg.Message, error) {
-	r, err := request(ask, OpenName)
-	if err != nil {
-		return nil, err
-	}
-	name, _ := r.Args["page"].(string)
-	if name == "" || name == "cockpit" {
-		return OpenCockpit(m.Repo), nil
-	}
-	o, err := Open(m.List, m.Open, Ask{Workspace: m.Workspace}, name)
-	if err != nil {
-		return nil, err
-	}
-	return []msg.Message{&msg.Answer{Text: o.Text, Link: o.Link}}, nil
-}
+// open answers pages/open for the repository of the workspace.
+func (m *Module) open(ask msg.Message) ([]msg.Message, error) { return AnswerOpen(m.Repo, ask) }
 
 // snapshot answers pages/snapshot: the path of the file, or the rule's questions as lines (D13).
 func (m *Module) snapshot(ask msg.Message) ([]msg.Message, error) {
@@ -110,8 +94,17 @@ func request(ask msg.Message, name string) (*msg.Request, error) {
 	return r, nil
 }
 
-// OpenCockpit is the answer of pages/open for the cockpit: se-flow's link for the repository owner/name.
-func OpenCockpit(repo string) []msg.Message {
+// AnswerOpen is the one answer of pages/open: the link of the cockpit, se-flow's page, for the repository owner/name.
+// SE serves no page (DEC-U90), so each other name is refused.
+func AnswerOpen(repo string, ask msg.Message) ([]msg.Message, error) {
+	r, err := request(ask, OpenName)
+	if err != nil {
+		return nil, err
+	}
+	name, _ := r.Args["page"].(string)
+	if name = strings.TrimSpace(name); name != "" && name != "cockpit" {
+		return nil, msg.Refuse(errid.PagesUnknown, "SE opens no page "+name, "the page cockpit", "se cockpit")
+	}
 	link := CockpitLink(repo)
-	return []msg.Message{&msg.Answer{Text: "the cockpit is se-flow's page: " + link, Link: link}}
+	return []msg.Message{&msg.Answer{Text: "the cockpit is se-flow's page: " + link, Link: link}}, nil
 }

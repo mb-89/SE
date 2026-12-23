@@ -5,6 +5,7 @@ short: prc # the prefix of all that the module registers
 commands:
   - name: new
     purpose: make a new SE project
+    replaces: ["run git init, and write se.yaml by hand"]
     help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
     places:
       shell: makes the project here, or in a new folder
@@ -302,7 +303,6 @@ ports:
   verdict: {port: answer request verdict, name: gate/verdict}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}
-  checks: {port: call request verdict, name: checks/verdict}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
   vc-write: {port: call request answer, name: vc/write}
@@ -316,7 +316,7 @@ owns:
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
-  - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
+  - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/process, internal/guard, internal/guidance, process]

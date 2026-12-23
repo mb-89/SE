@@ -54,7 +54,7 @@ func isIDColumn(first, l string) bool {
 
 // partsOf gives the IDs that the page of the item id ("" for none) defines beside id, each once, sorted: the rows of a
 // table whose first column is headed ID, the sections that start with an ID of two parts, and the facets that the
-// text of an item names (F31.a for "a. Merge: ..."), and the requirements of the page p (Requirements: also a line
+// text of an item names (F31.a for "a. Merge: ...") or its front matter lists (facets.go), and the requirements of the page p (Requirements: also a line
 // "- R1: ..."). Any other place only mentions an ID, and so do a list of bugs, a
 // record of what was removed and a code fence: an item that is gone is not known because a page still names it.
 func partsOf(p, id string, b []byte) []string {
@@ -72,7 +72,14 @@ func partsOf(p, id string, b []byte) []string {
 			out = append(out, id+"."+m[1])
 		}
 	}
-	_, body, _ := fenced(string(b))
+	head, body, _ := fenced(string(b))
+	if _, fs := unitsOf(head); id != "" {
+		for _, f := range fs {
+			if f.Letter != "" {
+				out = append(out, id+"."+f.Letter)
+			}
+		}
+	}
 	var under [7]bool // for each level of heading, whether the heading in force says that its text is a record
 	section, code, table, defines := "", false, false, false
 	for l := range strings.Lines(body) {

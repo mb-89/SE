@@ -41,10 +41,8 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
 		out = append(out, h.Entry)
 	}
-	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
-		if cause := at.Handover(); cause != "" {
-			out = append(out, line.Entry{Rule: handover, Cause: cause})
-		}
+	if rd.Commits && at.Adds != nil {
+		out = append(out, at.Adds()...)
 	}
 	if rd.Commits && at.Home != nil {
 		if cause, remedy := at.Home(rd); cause != "" {
@@ -102,8 +100,12 @@ func (e *Element) held(h sio.Holder) *line.Entry {
 func Where(a *msg.Action, env map[string]string) []string {
 	var out []string
 	switch {
-	case a.Tool == "bash" && len(a.Args) > 0:
-		rd := line.Read(a.Args[0], env, func(string) (string, bool) { return "", false }, nil, nil)
+	case (a.Tool == "bash" || a.Tool == "pwsh") && len(a.Args) > 0:
+		text := a.Args[0]
+		if a.Tool == "pwsh" {
+			text = line.FromPwsh(text)
+		}
+		rd := line.Read(text, env, func(string) (string, bool) { return "", false }, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)

@@ -134,6 +134,17 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 }
 
+// An open information stops no release.
+func TestReleaseWithAnInformation(t *testing.T) {
+	x, _, _, _ := releaseWorld(t)
+	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "info", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+		t.Fatal(err)
+	}
+	if a, out := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(out, "passes: all checks") {
+		t.Errorf("got %+v %q", a, out)
+	}
+}
+
 // Q9: a rule a chat switched off still finds its breach at release; a release from a work branch releases the dev
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {

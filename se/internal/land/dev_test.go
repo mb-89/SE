@@ -343,6 +343,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 }
 
 // PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
+// serves: F44.c
 func TestPushDevRefusesADerivedPage(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("docs/a.html", templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))

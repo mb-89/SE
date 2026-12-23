@@ -7,7 +7,7 @@ import (
 	"io/fs"
 )
 
-//go:embed *.cue work-item/*.cue
+//go:embed *.cue work-item/*.cue requirement/*.cue
 var files embed.FS
 
 // FS gives the embedded template files.
