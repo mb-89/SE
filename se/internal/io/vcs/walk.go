@@ -128,31 +128,21 @@ func plainTrailers(message string) (ts sio.Trailers, sure bool) {
 	return ts, true
 }
 
-// cuts gives the commits at which a shallow clone ends: git takes them for the first ones.
-func (r *Real) cuts() (map[string]bool, error) {
+// parentsPlain says whether each commit names its parents itself: the old file grafts says it otherwise.
+func (r *Real) parentsPlain() bool {
 	h, err := r.where()
 	if err != nil {
-		return nil, err
+		return false
 	}
-	if _, err := os.Stat(filepath.Join(h.common, "info", "grafts")); err == nil { // another way to say who the parents are
-		return nil, errAsk
-	}
-	b, err := r.read(filepath.Join(h.common, "shallow"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, errAsk
-	}
-	out := map[string]bool{}
-	for _, l := range strings.Fields(string(b)) {
-		out[l] = true
-	}
-	return out, nil
+	_, err = os.Stat(filepath.Join(h.common, "info", "grafts"))
+	return errors.Is(err, os.ErrNotExist)
 }
 
 // walk gives the commit id and those that it builds on, in the order of git log, until one of them is the last wanted.
 func (r *Real) walk(id string, last func(o object, n int) bool) ([]object, error) {
 	cut, err := r.cuts()
-	if err != nil {
-		return nil, err
+	if err != nil || !r.parentsPlain() {
+		return nil, errAsk
 	}
 	var q []object // git's queue: the newest commit last, and of two of one second the one that came first
 	seen := map[string]bool{}
@@ -265,4 +255,86 @@ func (r *Real) trailedOf(ref, key string) (cs []sio.Commit, from []string, err e
 		return nil, nil, errAsk
 	}
 	return cs, from, nil
+}
+
+// joinsMost is the most joins that the walk answers: each of them looks at the whole history again.
+const joinsMost = 200
+
+// joinsOf is Joins for commits that the walk read; errAsk where only git knows.
+func (r *Real) joinsOf(ref string) ([]sio.Join, error) {
+	ids, err := r.fixed(ref)
+	cut, cerr := r.cuts()
+	if err != nil || cerr != nil {
+		return nil, errAsk
+	}
+	a, b, isRange := strings.Cut(ids, "..")
+	if !isRange {
+		a, b = "", a
+	}
+	all, err := r.whole(b)
+	if err != nil {
+		return nil, errAsk
+	}
+	parents := map[string][]string{}
+	order := make([]string, len(all))
+	for i, o := range all {
+		parents[o.ID], order[i] = o.parents, o.ID
+	}
+	below := func(ids ...string) map[string]bool { // these commits, and what they build on
+		seen := map[string]bool{}
+		for len(ids) > 0 {
+			id := ids[len(ids)-1]
+			if ids = ids[:len(ids)-1]; !seen[id] {
+				seen[id] = true
+				ids = append(ids, parents[id]...)
+			}
+		}
+		return seen
+	}
+	outside := map[string]bool{}
+	if a != "" {
+		if parents[a] == nil && !slices.Contains(order, a) { // it is no part of this history: its own is another walk
+			behind, err := r.whole(a)
+			if err != nil {
+				return nil, errAsk
+			}
+			for _, o := range behind {
+				outside[o.ID] = true
+			}
+		} else {
+			outside = below(a)
+		}
+	}
+	var js []sio.Join
+	for _, o := range all {
+		if len(o.parents) < 2 || outside[o.ID] {
+			continue
+		}
+		if len(o.parents) > 2 || len(js) == joinsMost { // git compares the first parent with all the others at once
+			return nil, errAsk
+		}
+		one, two := below(o.parents[0]), below(o.parents[1])
+		j := sio.Join{ID: o.ID, Message: o.Message, Parents: slices.Clone(o.parents)}
+		held := map[string]bool{} // what a base holds: no base itself
+		for _, id := range order {
+			if !one[id] || !two[id] || held[id] {
+				continue
+			}
+			for q := range below(id) {
+				held[q] = true
+			}
+			j.Bases = append(j.Bases, id)
+		}
+		// By dates a base can come before one that it is held by, when a clock went back.
+		j.Bases = slices.DeleteFunc(slices.Clone(j.Bases), func(id string) bool {
+			return slices.ContainsFunc(j.Bases, func(o string) bool { return o != id && below(o)[id] })
+		})
+		for _, id := range order {
+			if cut[id] && (one[id] || two[id]) && !held[id] {
+				j.Cut = append(j.Cut, id)
+			}
+		}
+		js = append(js, j)
+	}
+	return js, nil
 }

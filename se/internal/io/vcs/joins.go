@@ -11,8 +11,16 @@ import (
 	sio "se/internal/io"
 )
 
-// Joins: see sio.VersionControl. One git log, and one git merge-base for each join; in a shallow clone one git rev-list more.
+// Joins: see sio.VersionControl. The walk answers it with no start of git.
 func (r *Real) Joins(ref string) ([]sio.Join, error) {
+	if js, err := r.joinsOf(ref); err == nil {
+		return js, nil
+	}
+	return r.joinsAsked(ref)
+}
+
+// joinsAsked is Joins by one git log, and one git merge-base for each join; in a shallow clone one git rev-list more.
+func (r *Real) joinsAsked(ref string) ([]sio.Join, error) {
 	out, err := r.git("", "log", "--merges", "--format=%x1e%H%x1f%P%x1f%B", ref, "--")
 	if err != nil {
 		return nil, noCommit(ref, err)
@@ -51,7 +59,7 @@ func (r *Real) cuts() (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := os.ReadFile(filepath.Join(h.common, "shallow"))
+	b, err := r.read(filepath.Join(h.common, "shallow"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

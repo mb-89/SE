@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -99,6 +100,30 @@ func same(t *testing.T, r *Real, ref string) {
 		if fmt.Sprint(ids(cs), from) != fmt.Sprint(ids(wcs), wfrom) || err != nil {
 			t.Errorf("%s: the walk says %v from %v; git log %v from %v, %v", x, ids(cs), from, ids(wcs), wfrom, err)
 		}
+	}
+	joined := 0
+	for _, x := range refs {
+		got, err := r.joinsOf(x)
+		if err != nil {
+			continue
+		}
+		joined++
+		if joined%7 != 1 && len(got) > 9 { // git starts once for each join
+			continue
+		}
+		want, err := r.joinsAsked(x)
+		for _, js := range [][]sio.Join{got, want} {
+			for i := range js {
+				slices.Sort(js[i].Bases)
+				slices.Sort(js[i].Cut)
+			}
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) || err != nil {
+			t.Errorf("%s: the walk finds the joins\n%v\ngit\n%v, %v", x, got, want, err)
+		}
+	}
+	if joined == 0 {
+		t.Errorf("%s: the walk answers no question for the joins", ref)
 	}
 	if sure == 0 || said == 0 {
 		t.Errorf("%s: the trailers of %d commits are sure, and the walk answers %d of %d questions; want some", ref, sure, said, len(refs))
