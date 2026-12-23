@@ -19,7 +19,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process"
@@ -87,9 +86,23 @@ func (p Place) owns(repo string) bool {
 	if repo == "" || p.VCS == nil {
 		return true
 	}
-	own, err := issues.Origin(p.VCS)
-	parts := strings.Split(strings.TrimSuffix(repo, ".git"), "/") // HOST/OWNER/REPO, or an address
-	return err != nil || own == "" || len(parts) < 2 || strings.EqualFold(own, strings.Join(parts[len(parts)-2:], "/"))
+	rs, err := p.VCS.Remotes()
+	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" })
+	if err != nil || i < 0 {
+		return true
+	}
+	own, ok := nameOf(rs[i].URL)
+	named, full := nameOf(repo)
+	return !ok || !full || strings.EqualFold(own, named)
+}
+
+// nameOf gives OWNER/REPO at the end of HOST/OWNER/REPO or of an address; false for a text without one.
+func nameOf(address string) (string, bool) {
+	parts := strings.FieldsFunc(strings.TrimSuffix(address, ".git"), func(r rune) bool { return r == '/' || r == ':' })
+	if len(parts) < 2 {
+		return "", false
+	}
+	return strings.Join(parts[len(parts)-2:], "/"), true
 }
 
 func (p Place) card() bool { return p.Card != nil && p.Card() }
