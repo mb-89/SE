@@ -38,6 +38,10 @@ func TestProjectProcessCUE(t *testing.T) {
 		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{}},
 	}
 	for i := range got {
+		if got[i].End != process.EndGreen { // no chapter: the checks end it
+			t.Errorf("step %s ends with %q", got[i].ID, got[i].End)
+		}
+		got[i].End = ""
 		// WQ1.1 W3: a step of a CUE process carries the hash of its definition.
 		if got[i].DefHash == "" {
 			t.Errorf("step %s has no definition hash", got[i].ID)
@@ -68,7 +72,7 @@ func TestProjectProcessCUE(t *testing.T) {
 	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old, nil)
-	inst, _ := installedModel(process.Small)
+	inst, _ := installedModel(files.NewFake(files.Rules{}), process.Small)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)
 	}

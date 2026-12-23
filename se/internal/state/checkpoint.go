@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/process"
 	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -22,13 +23,18 @@ import (
 // the step's owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
-// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). late is the review of the
-// gates that the step prepares, for a late change: the checkpoint says it, or what was said of the gate stands.
-func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
+// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). with says what the
+// end takes along: the reviews of the gates that the step prepares, and the yes of the person.
+func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
 	}
+	var end Ending
+	if len(with) > 0 {
+		end = with[0]
+	}
+	late := end.Late
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -62,9 +68,19 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
+	if a := yes(step, end); a != nil {
+		return *a
+	}
 	ran, a := runTests(x, step)
 	if a != nil {
 		return *a
+	}
+	file, undo, err := decide(x, step, end)
+	if err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write what the person decided ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	if file != "" && !slices.Contains(changed, file) {
+		changed = append(changed, file)
 	}
 	page, err := list(x, model, step, left)
 	if err != nil {
@@ -85,6 +101,7 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	}
 	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
+		undo()
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	var stands []string
@@ -235,6 +252,9 @@ func after(x sio.IO) []string {
 		return nil
 	}
 	if st.Flow {
+		if w := st.withYou(); w != "" {
+			return []string{w}
+		}
 		return []string{wstate.FlowNext, wstate.FlowRole}
 	}
 	var out []string
@@ -247,7 +267,7 @@ func after(x sio.IO) []string {
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
 	}
-	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID), HoldLines(*st.Next)...)
+	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
 }
 
 // changeLine says where a change of finished work comes in: at the first step it touches.
@@ -384,7 +404,8 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	return "", "", false
 }
 
-// GateNotes is the folder of the notes that the preparation of a gate settles (PS5.3), one file per preparation.
+// GateNotes is the folder of what a gate asks for: the notes that its preparation settles (PS5.3), one file per preparation, and what
+// the person decided, one file per step.
 const GateNotes = "docs/gates/"
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
@@ -393,7 +414,7 @@ const GateNotes = "docs/gates/"
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
-		!strings.HasPrefix(p, GateNotes) && // the notes that the preparation of a gate settles (PS5.3)
+		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, wstate.ChangesDir+"/") { // the change records of se change add (C34)
 		return false
@@ -422,6 +443,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if !held {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
+	}
+	if step.End == process.EndYes {
+		if ds, err := Decided(x, step); err != nil || len(ds) == 0 {
+			return *yes(step, Ending{})
+		}
 	}
 	ts, err := trailers(x, model, step)
 	if err != nil {
