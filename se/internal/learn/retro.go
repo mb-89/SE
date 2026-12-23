@@ -525,6 +525,9 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	o.Hotspots = retro.Hotspots(t, o.Limits)
 	src := principleSource(t.Files)
+	if len(principles.Names(src.Principles)) == 0 {
+		src.Principles = principles.Own
+	}
 	for _, h := range o.Hotspots {
 		if h.Kind != retro.Old {
 			f := h.Finding
@@ -536,9 +539,6 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	tables, broken := principles.Check(src)
 	o.Principles = tables
-	if tables == nil {
-		not("the design principles", "there is no PRINCIPLES.md with principles", "write one: - **<Name>.** <what holds>")
-	}
 	for _, p := range broken {
 		not("the principles in "+p, "the file does not parse", "fix the file")
 	}
