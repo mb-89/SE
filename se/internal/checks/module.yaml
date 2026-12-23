@@ -101,6 +101,10 @@ help:
     kind: term
     text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
     see: [cfg get]
+  - topic: lsp
+    kind: topic
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
+    see: [cfg get]
   - topic: guardrail
     kind: term
     text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
@@ -277,10 +281,11 @@ title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
 io: ["editor"]
 outside:
-  editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
+  editor: {what: "the editor, through SE's language server (8b)"}
 ports:
   findings: {port: out finding, name: findings/checks}
   faults: {port: out finding, name: findings/se}
+  shown: {port: in finding, name: "findings/*"}
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
@@ -312,5 +317,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/release, internal/testsel, internal/land, internal/testkit, tests]
+code: [internal/checks, internal/lsp, internal/release, internal/testsel, internal/land, internal/testkit, tests]
 part: true
