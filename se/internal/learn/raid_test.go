@@ -227,6 +227,8 @@ func TestRaidReadsTheFiles(t *testing.T) {
 	seed("R4", "open")
 	seed("R7", "'closed: Gate 3'")
 	_ = tree.Seed("raid/README.md", []byte("# No entry\n"))
+	b, _ := tree.Read("raid/R4.md")
+	_ = tree.Seed("raid/R4.md", []byte(strings.ReplaceAll(string(b), "\n", "\r\n"))) // as an editor of Windows writes it
 	high, err := HighRisks(tree)
 	if want := "R4 The process degenerates (P4 I5; tripwire: it's so)"; err != nil || len(high) != 1 || high[0] != want {
 		t.Errorf("%q %v; want %q", high, err, want)

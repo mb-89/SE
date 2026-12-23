@@ -1,6 +1,7 @@
 package vcs
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -39,7 +40,20 @@ func (r *Real) said(ref string, args, more []string) (string, error) {
 		return said, nil
 	}
 	return shared(r, asked, func() (string, error) {
-		said, err := r.git("", slices.Concat(args, []string{ids}, more)...)
+		file := ""
+		if !strings.Contains(asked, "\x00--since=") { // each such question is of another moment: nobody asks it again
+			file = r.toldFile(asked)
+		}
+		said, ok, err := "", false, error(nil)
+		if file != "" {
+			said, ok = readTold(file, asked)
+		}
+		if !ok {
+			said, err = r.git("", slices.Concat(args, []string{ids}, more)...)
+			if err == nil && len(said) <= toldSize && file != "" {
+				writeTold(file, asked, said)
+			}
+		}
 		if err == nil && len(said) <= toldSize {
 			k.mu.Lock()
 			defer k.mu.Unlock()
@@ -67,15 +81,17 @@ func (f *facts) answered(asked string) (string, bool) {
 	return a.said, true
 }
 
-// fixed gives ref with the ID of each commit in place of its name; an error when Git's files do not tell one.
+// fixed gives ref with the ID of each commit in place of its name; an error when neither Git's files nor the kept process
+// tell one.
 func (r *Real) fixed(ref string) (string, error) {
 	parts := strings.Split(ref, "..")
 	for i, p := range parts {
 		if isID(p) {
 			continue
 		}
-		id, err := r.tip(p)
-		if err != nil {
+		id, err := r.id(p)
+		if err != nil || !isID(id) {
+			err = cmp.Or(err, errAsk)
 			return "", err
 		}
 		parts[i] = id

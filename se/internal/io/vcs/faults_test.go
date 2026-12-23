@@ -13,33 +13,13 @@ import (
 	sio "se/internal/io"
 )
 
-// failingGit is a git that passes each call on, but fails the call number SE_FAIL: a full disk, a lock of another git.
-const failingGit = `#!/bin/sh
-n=$(($(cat "$SE_COUNT" 2>/dev/null || echo 0) + 1))
-echo $n > "$SE_COUNT"
-if [ $n = "$SE_FAIL" ]; then echo "fatal: the disk is full" >&2; exit 128; fi
-exec "$SE_GIT" "$@"
-`
-
 // Each call of the door starts git once or more. When one of them fails, the call gives an error or the right answer,
 // never a wrong one, and an uncommitted change of the person is in the tree or in the stash.
 func TestAFailingGitIsAnError(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(failingGit), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if now, _ := exec.LookPath("git"); now != filepath.Join(bin, "git") {
-		t.Skip("a shell script is no program on this machine")
-	}
-	t.Setenv("SE_GIT", git)
+	_, git := testGit(t) // it fails the start SE_FAIL: a full disk, a lock of another git
 	// world is a repository on main, with a commit on main and one on work since their base, a tag, a remote that has the
 	// base, a second working tree on side, and an uncommitted change of a.md.
 	base := t.TempDir()

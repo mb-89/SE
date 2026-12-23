@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 const (
@@ -44,7 +45,11 @@ func Handover(x sio.IO) cli.Answer {
 	if c, err := x.VCS.Head("HEAD"); err == nil {
 		head = c.ID
 	}
-	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head, byHand(x.Files))), owner); err != nil {
+	was, err := x.Files.Read(handoverPath)
+	if err == nil || errors.Is(err, sio.ErrNotFound) { // a note that cannot be read stays
+		err = keep.Replace(x.Files, handoverPath, owner, was, []byte(handoverText(st, head, byHand(was))))
+	}
+	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
 	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
@@ -60,25 +65,29 @@ func IsHandoverFile(p string) bool {
 	return strings.EqualFold(path.Base(p), "handover.md")
 }
 
-// before heads the text of the note that somebody wrote in the place of SE's own. It is kept once: the next note leaves it out.
+// before heads the text of the note that somebody wrote in the place of SE's own. It is kept once: the next note leaves it
+// out, when nobody changed the note in between.
 const before = "The note before this one:"
 
-// byHand gives the text of the note as it is now, when it is not as SE wrote it (sum); "" else.
-func byHand(f sio.Files) string {
-	b, err := f.Read(handoverPath)
-	if err != nil {
-		return "" // none, or none to be read
-	}
-	s := strings.ReplaceAll(string(b), "\r\n", "\n")
-	body := s
-	if rest, ok := strings.CutPrefix(s, "---\n"); ok {
-		front, text, _ := strings.Cut(rest, "\n---")
-		if body = strings.TrimSpace(text); slices.Contains(strings.Split(front, "\n"), "sum: "+sumOf(body)) {
-			return ""
+// byHand gives the text of the note b when it is not as SE wrote it (sum); "" else. A line of the front matter that is none
+// of SE's comes with it.
+func byHand(b []byte) string {
+	f, _ := keep.Cut(b)
+	body, mark, own := strings.TrimSpace(keep.LF(f.Body)), "", []string{}
+	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
+		k, v, _ := strings.Cut(l, ": ")
+		switch k {
+		case "", "format", "head":
+		case "sum":
+			mark = v
+		default:
+			own = append(own, l)
 		}
 	}
-	body, _, _ = strings.Cut(body, before)
-	return strings.TrimSpace(body)
+	if mark == sumOf(body) {
+		body = ""
+	}
+	return strings.TrimSpace(strings.Join(own, "\n") + "\n\n" + body)
 }
 
 // sumOf is the mark of a text that SE wrote.

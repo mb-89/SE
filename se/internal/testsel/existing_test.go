@@ -18,7 +18,7 @@ import (
 // The tests of a project that was there before SE may need what this machine lacks, or a runner that SE does not know. The
 // answer names the real reason, and a way that helps.
 func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
-	const command = `se config set tests.command "<command>"`
+	const command = `se cfg set tests.command "<command>"`
 	t.Run("an import is missing", func(t *testing.T) {
 		x, _, _ := feeWorld(t)
 		p := x.Programs.(*programs.Fake)

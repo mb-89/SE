@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 331
+most: 308
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -174,7 +174,6 @@ waiting:
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
-      - internal/sedoc.mapValue
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:

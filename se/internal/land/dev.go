@@ -224,9 +224,18 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 	if no := to.publish(x, id); no != nil {
 		return *no
 	}
+	a = shared(x, a, to.remote, id, id)
 	if err := x.VCS.FastForward(to.main, id); err != nil { // the remote has it: this is no refusal
 		no := stuck(to.main, err, "se push")
 		a = a.Warn(to.main+" here stays behind "+to.remote+"/"+to.main+": "+no.Note.Cause, no.Note.Remedy)
+	}
+	return a
+}
+
+// shared writes the passed tests of the trees beside the commit id, which is on the remote now.
+func shared(x sio.IO, a cli.Answer, remote, id string, trees ...string) cli.Answer {
+	if n := testsel.Share(x, remote, id, trees...); n != nil {
+		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return a
 }
@@ -353,9 +362,10 @@ type ownTests struct {
 // through.
 func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
-	command := testsel.Command(x)
+	command, code := testsel.Command(x), "" // code: the code on which the command passed
 	if command != "" {
-		ran, red, err := testsel.RunCommand(x, command)
+		ran, on, red, err := testsel.RunCommand(x, command)
+		code = on
 		switch {
 		case err != nil:
 			return stop(cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
@@ -406,8 +416,11 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
 		if passed {
-			if err := testsel.AllPass(x); err != nil {
+			switch moved, err := testsel.AllPass(x, code); {
+			case err != nil:
 				return stop(cli.Fail(errid.StateWrite, "cannot close the findings of the tests ("+err.Error()+")", "se push again"))
+			case moved != nil:
+				told = append(told, *moved)
 			}
 		}
 		return said, own, append(run.Quiet(), told...), nil

@@ -450,12 +450,12 @@ func SitePage(b []byte) bool {
 func FrontKeys(b []byte) iter.Seq2[string, string] {
 	return func(yield func(k, v string) bool) {
 		first, s, _ := strings.Cut(string(b), "\n")
-		if strings.TrimSuffix(first, "\r") != "---" {
+		if strings.TrimSuffix(first, "\r") != "---" { // an editor on Windows can write CRLF
 			return
 		}
 		s, _, _ = strings.Cut(s, "\n---")
-		s = strings.ReplaceAll(s, "\r", "") // the line breaks of Windows
-		own := false                        // in se:
+		s = strings.ReplaceAll(s, "\r", "")
+		own := false // in se:
 		for _, l := range strings.Split(s, "\n") {
 			if !strings.HasPrefix(l, " ") {
 				own = strings.TrimRight(l, " ") == "se:"

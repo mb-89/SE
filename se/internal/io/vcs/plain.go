@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -33,15 +34,26 @@ var errAsk = errors.New("ask git")
 // At gives the git of the repository that holds the folder dir, in its top folder; in dir where there is none.
 func At(dir string) *Real { return In(nil, dir) }
 
+// glance is how long a look at the folder of the repository counts: one act asks tens of times whether it is still the same.
+const glance = 100 * time.Millisecond
+
 // where asks git for the repository of r.Dir, the first time and when the repository is another one than before. A
 // refusal of git is asked again each time.
 func (r *Real) where() (home, error) {
 	k := r.facts()
-	holds := func(h home) bool { return h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top)) }
+	holds := func(h home) bool {
+		ok := h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top))
+		if ok {
+			k.mu.Lock()
+			k.seen = time.Now()
+			k.mu.Unlock()
+		}
+		return ok
+	}
 	k.mu.Lock()
-	h := k.home
+	h, seen := k.home, k.seen
 	k.mu.Unlock()
-	if holds(h) {
+	if h.dir != "" && r.Memory != nil && time.Since(seen) < glance || holds(h) {
 		return h, nil
 	}
 	h, err := shared(r, "home", r.whereNow)
@@ -53,6 +65,13 @@ func (r *Real) where() (home, error) {
 
 // whereNow is where with no answer of before.
 func (r *Real) whereNow() (home, error) {
+	file := r.keptFile()
+	if file != "" {
+		if h, ok := r.recalled(file); ok {
+			r.keepHome(h)
+			return h, nil
+		}
+	}
 	h := home{at: placeOf(r.Dir)}
 	out, err := r.git("", "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-toplevel")
 	ls := strings.SplitN(out, "\n", 3)
@@ -67,11 +86,26 @@ func (r *Real) whereNow() (home, error) {
 		h.common = filepath.Join(r.Dir, h.common)
 	}
 	h.tree = placeOf(h.top)
+	r.keepHome(h)
+	if file != "" {
+		r.remember(file, h)
+	}
+	return h, nil
+}
+
+func (r *Real) keepHome(h home) {
 	k := r.facts()
 	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.home = h
-	k.mu.Unlock()
-	return h, nil
+}
+
+// read gives the bytes of one of git's own files, which it opens when the file changed.
+func (r *Real) read(full string) ([]byte, error) {
+	if r.Memory == nil {
+		return files.ReadWhole(full)
+	}
+	return r.facts().disk.File(full)
 }
 
 // owner gives the user that a file belongs to: git refuses the repository of another one. Windows has no such number.
@@ -89,13 +123,13 @@ func isID(s string) bool {
 	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
 }
 
-// ref gives what the ref name holds: an ID, or "ref: <name>" for one that names another. errMissing: there is none.
-func (h home) ref(name string) (string, error) {
+// ref gives what the ref name holds, with read for the files: an ID, or "ref: <name>" for one that names another. errMissing: there is none.
+func (h home) ref(name string, read func(full string) ([]byte, error)) (string, error) {
 	dir := h.common
 	if !strings.HasPrefix(name, "refs/") {
 		dir = h.dir // HEAD: each working tree has its own
 	}
-	b, err := files.ReadWhole(filepath.Join(dir, filepath.FromSlash(name)))
+	b, err := read(filepath.Join(dir, filepath.FromSlash(name)))
 	if err == nil {
 		s := strings.TrimSpace(string(b))
 		if s == "ref: refs/heads/.invalid" || !isID(s) && !strings.HasPrefix(s, "ref: ") { // another store of the refs holds it
@@ -109,7 +143,7 @@ func (h home) ref(name string) (string, error) {
 	if _, err := os.Stat(filepath.Join(h.common, "reftable")); err == nil {
 		return "", errAsk
 	}
-	b, err = files.ReadWhole(filepath.Join(h.common, "packed-refs"))
+	b, err = read(filepath.Join(h.common, "packed-refs"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", errAsk
 	}
@@ -133,7 +167,7 @@ func (r *Real) tip(ref string) (string, error) {
 		return "", err
 	}
 	for range 5 { // git follows as many
-		s, err := h.ref(ref)
+		s, err := h.ref(ref, r.read)
 		if err != nil {
 			return "", err
 		}
@@ -152,6 +186,16 @@ type config struct {
 	files  map[string]string // each file that a setting came from or can come from, as it was then
 }
 
+// holds says whether each file that the settings rest on is as it was.
+func (c config) holds() bool {
+	for p, was := range c.files {
+		if stamp(p) != was {
+			return false
+		}
+	}
+	return c.files != nil
+}
+
 // stamp tells one state of a file from another; "" for no file.
 func stamp(p string) string {
 	fi, err := os.Stat(p)
@@ -164,35 +208,68 @@ func stamp(p string) string {
 // config gives the settings of the repository: git lists them once, and again when one of their files changed.
 func (r *Real) config() (config, error) {
 	k := r.facts()
-	holds := func(c config) bool {
-		for p, was := range c.files {
-			if stamp(p) != was {
-				return false
-			}
-		}
-		return c.files != nil
-	}
 	k.mu.Lock()
 	c := k.config
 	k.mu.Unlock()
-	if holds(c) {
+	if c.holds() {
 		return c, nil
 	}
 	c, err := shared(r, "config", r.configNow)
-	if err == nil && !holds(c) { // the answer to another part, from before the change
+	if err == nil && !c.holds() { // the answer to another part, from before the change
 		c, err = r.configNow()
 	}
 	return c, err
 }
 
-// configNow is config with no answer of before.
-func (r *Real) configNow() (config, error) {
+// environment is what git gets.
+func (r *Real) environment() map[string]string {
 	env := map[string]string{}
 	for _, kv := range r.command(nil, nil, "config").Env {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
-	person := sio.HomeOn("", env) // git takes HOME first, on each system
+	return env
+}
+
+// person is the home folder as git takes it: HOME first, on each system.
+func (r *Real) person() string { return sio.HomeOn("", r.environment()) }
+
+// settingsFiles gives the files that can hold the person's settings and those of the machine, also those that are not there.
+func (r *Real) settingsFiles() []string {
+	env, person := r.environment(), r.person()
+	out := []string{filepath.Join(person, ".gitconfig"), filepath.Join(person, ".config", "git", "config")}
+	if system := "/etc/gitconfig"; filepath.IsAbs(system) { // not on Windows: there git lists it when it is there
+		out = append(out, system)
+	}
+	if x := env["XDG_CONFIG_HOME"]; x != "" {
+		out = append(out, filepath.Join(x, "git", "config"))
+	}
+	for _, p := range []string{env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_SYSTEM"]} {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	for i, p := range out {
+		if !filepath.IsAbs(p) {
+			out[i] = filepath.Join(r.Dir, p)
+		}
+	}
+	return out
+}
+
+// configNow is config with no answer of before.
+func (r *Real) configNow() (config, error) {
+	person := r.person()
+	kept := r.keptFile()
+	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
+		kept = strings.TrimSuffix(kept, ".json") + configEnding
+		if c, ok := recalledConfig(kept); ok {
+			r.keepConfig(c)
+			return c, nil
+		}
+	} else {
+		kept = ""
+	}
 	c := config{values: map[string][]string{}, files: map[string]string{}}
 	add := func(p, from string) string { // a file that is not there counts too: it can come
 		if below, ok := strings.CutPrefix(p, "~/"); ok {
@@ -206,11 +283,8 @@ func (r *Real) configNow() (config, error) {
 		}
 		return p
 	}
-	for _, p := range []string{env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_SYSTEM"], "~/.gitconfig", "~/.config/git/config",
-		filepath.Join(env["XDG_CONFIG_HOME"], "git", "config")} {
-		if p != "" {
-			add(p, r.Dir)
-		}
+	for _, p := range r.settingsFiles() {
+		add(p, r.Dir)
 	}
 	out, err := r.git("", "config", "--list", "--show-origin", "-z")
 	if err != nil {
@@ -239,11 +313,18 @@ func (r *Real) configNow() (config, error) {
 		add("HEAD", h.dir)
 		add("config.worktree", h.dir)
 	}
+	r.keepConfig(c)
+	if kept != "" {
+		c.remember(kept)
+	}
+	return c, nil
+}
+
+func (r *Real) keepConfig(c config) {
 	k := r.facts()
 	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.config = c
-	k.mu.Unlock()
-	return c, nil
 }
 
 // get gives the value of a setting that counts, or "". The name is written as git lists it: small letters, but for a name

@@ -59,6 +59,9 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
+	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read
+	// follow it.
+	Linked(p string) bool
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
@@ -262,6 +265,12 @@ type VersionControl interface {
 	// When expect is not in the local branch, it answers ErrNotMerged and does not push. An empty expect: the
 	// remote has no such branch yet.
 	PushWithLease(remote, branch, expect string) error
+	// Annotations gives the notes name that the remote keeps beside the newest n commits of ref, newest first. A commit
+	// with none is left out, and so is a remote with none. No file and no branch changes.
+	Annotations(remote, name, ref string, n int) ([]string, error)
+	// Annotate adds text to the note name of the commit id on the remote. A note is no part of the commit: its id stays.
+	// Text of two machines for one commit is there twice, never lost.
+	Annotate(remote, name, id, text string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
@@ -369,6 +378,9 @@ type Programs interface {
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
+	// Where gives the absolute path of the program name on the PATH of this process, as a start finds it; false when it is
+	// not there. This runs nothing.
+	Where(name string) (path string, ok bool)
 	// File gives the file name of the program name on this system: name.exe on Windows, else name (CI1.2). Each
 	// place that names an installed program gets its file name here.
 	File(name string) string
@@ -523,6 +535,9 @@ type OS interface {
 	Install(pkg string) error
 	// Remove removes a package through the system package manager.
 	Remove(pkg string) error
+	// Users gives the other programs that a removal of the package would take along, because they need it. A package
+	// manager that keeps no such list (winget) gives none.
+	Users(pkg string) ([]string, error)
 	// Packages gives the packages on the machine with their versions.
 	Packages() (map[string]string, error)
 }

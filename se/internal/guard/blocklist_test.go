@@ -57,7 +57,7 @@ func unstated(m *resolve.Manifest) (out []string) {
 				out = append(out, c.Name+": "+name+" is no sentinel rule of "+m.Element)
 			case r.Level != resolve.LevelBlock:
 				out = append(out, c.Name+": "+name+" does not refuse: its level is "+r.Level)
-			case !strings.Contains(strings.ReplaceAll(r.Remedy, "_", " "), "se "+c.Name) && !strings.Contains(r.Remedy, "/se-config set"): // a person types that one
+			case !strings.Contains(strings.ReplaceAll(r.Remedy, "_", " "), "se "+c.Name) && !strings.Contains(r.Remedy, "/se:cfg set"): // a person types that one
 				out = append(out, c.Name+": the remedy of "+name+" does not name the command: "+r.Remedy)
 			}
 		}
@@ -350,9 +350,17 @@ func TestWhatTheToolCannotDoIsFree(t *testing.T) {
 	}
 	free("a read", byAgent(t, x, "Read", map[string]any{"file_path": "/w/proj/" + matrix}))
 	whole, _ := tree.Read(matrix)
-	for name, text := range map[string]string{
+	for name, text := range map[string]string{ // se doc patch keeps the words and the comments (keep), so a change of the data goes through it here too
 		"a text of the person":  string(whole) + "\n## Notes\n\nAsk the supplier.\n",
 		"a comment in the data": strings.Replace(string(whole), "title:", "# the short one\ntitle:", 1),
+	} {
+		_ = tree.Seed(matrix, []byte(text))
+		if a := edit("Edit", map[string]any{"old_string": "title: Which pump?", "new_string": "title: Which valve?"}); a.Kind != cli.Refusal {
+			t.Errorf("an edit of the data beside %s: %+v; want it refused", name, a)
+		}
+		free("words beside "+name, edit("Write", map[string]any{"content": text + "\nMore.\n"}))
+	}
+	for name, text := range map[string]string{
 		"a merge that is open":  "<<<<<<< HEAD\n---\nse:\n",
 		"a wrong value":         "---\nse:\n  template: se-std/pugh@1.0.0\n  id: DO-AAAAA\n  state: complete\n---\n\n```se:pugh\ntitle: 3\n```\n",
 		"a template of nobody":  "---\nse:\n  template: acme/x@1.0.0\n  id: DO-AAAAA\n  state: draft\n---\n\n```se:x\ntitle: a\n```\n",

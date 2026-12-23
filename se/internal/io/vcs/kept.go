@@ -67,8 +67,9 @@ func (p place) same(q place) bool {
 }
 
 // keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
-// moves or removes no folder above it: a person could not rename the project while SE's daemon runs.
-const keptIdle = 5 * time.Second
+// moves or removes no folder above it: a person could not rename the project while SE's daemon runs. A session asks more
+// often than this, so it keeps one process.
+const keptIdle = time.Minute
 
 // used notes an ask, and lets the process end once no other came for the idle time. The caller holds k.mu.
 func (k *kept) used() {
@@ -147,7 +148,7 @@ func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err 
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	defer k.used()
-	if now := placeOf(r.Dir); k.cmd != nil && !k.at.same(now) {
+	if k.cmd != nil && (r.Memory == nil || time.Since(k.last) >= glance) && !k.at.same(placeOf(r.Dir)) {
 		_ = k.stop()
 	}
 	for try := 0; try < 2; try++ {
