@@ -57,6 +57,8 @@ const (
 	BoundaryGit known = "chk-006"
 	// BoundaryImport: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
 	BoundaryImport known = "chk-005"
+	// BuildDeparts: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+	BuildDeparts known = "chk-107"
 	// ChecksAsk: A part of SE asked for a check in a form that does not work.
 	ChecksAsk known = "chk-070"
 	// ChecksFailed: The checks could not run to their end.
@@ -961,6 +963,7 @@ func Rules() []Entry {
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
+		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

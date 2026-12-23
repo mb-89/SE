@@ -118,7 +118,7 @@ uses: {
 	}]
 	"5.5": holds: [{
 		in:    "ch5/element-structure/"
-		items: {prefix: "E", says: "one element: what it does and what it hides", labels: [{name: "Files", says: "where its code is", short: true}]}
+		items: {prefix: "E", says: "one element: what it does and what it hides", labels: [{name: "Files", says: "where its code is", short: true}, {name: "Uses", says: "the elements it may use, or nothing", short: true}]}
 		names: [{prefix: "F", from: "ch3/functional-requirements/"}]
 	}]
 	"5.6": holds: [{
@@ -155,9 +155,9 @@ uses: {
 		names:    [{prefix: "W", from: "ch6/work-packages/"}]
 	}]
 	"6.6": holds: [{
-		in:       "ch6/integration-tests/"
-		sections: [{name: "Tests", says: "each test that needs more than one package, and what it shows"}]
-		skip:     true
+		in:    "ch6/integration-tests/"
+		items: {prefix: "IT", says: "one test that needs more than one package: what it shows", labels: [{name: "Test", says: "its id: <file>::<test>", short: true}, {name: "Needs", says: "the packages it needs", short: true}]}
+		skip:  true
 	}]
 	"6.7": holds: [{
 		in:       "ch6/work-plan/"
