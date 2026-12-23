@@ -899,21 +899,19 @@
    "Q4.b"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "IT36"
-   },
-   "call": "pending"
+   "story": "newcomer"
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "installed for claude",
+    "[status bar] SE "
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "TestANewcomerStartsASession in se/tests/stories runs it with a real agent, at releases: it also holds that SE's agent is open and asked or proposed something"
  },
  {
   "id": "IT37",
