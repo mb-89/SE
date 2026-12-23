@@ -752,6 +752,12 @@ errors:
     remedy: correct the field that the finding names, or restore the file from Git
     level: error
     expects: each release record holds what its template allows
+  - id: chk-107
+    name: build.departs
+    description: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+    remedy: change the code, or change the elements and run the step again
+    level: error
+    expects: the build has the structure of step 5.5 (F57.f)
 help:
   - topic: finding
     kind: term
