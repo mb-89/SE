@@ -18,12 +18,16 @@ import (
 )
 
 // TestRealWaitsAfterASessionStart measures how long an agent waits at each hook at the begin of a session: the start itself, the
-// first prompt, and the first edit of a text and of a Go file. It is a measurement, with no budget: SE_WAITS=<n> sessions of each
-// kind, with SE_REAL=1. In one kind the hub of SE runs already, in the other it does not.
+// first prompt, and the first edit of a text and of a Go file. It is a measurement of the overhaul, with no budget: SE_OVERHAUL=1 and
+// SE_REAL=1. SE_WAITS=<n> gives another number of sessions of each kind than 20. In one kind the hub of SE runs already, in the other
+// it does not.
 func TestRealWaitsAfterASessionStart(t *testing.T) {
-	n, _ := strconv.Atoi(os.Getenv("SE_WAITS"))
-	if n == 0 {
-		t.Skip("a measurement: SE_WAITS=<sessions of each kind>")
+	if os.Getenv("SE_OVERHAUL") != "1" {
+		t.Skip("timed test, overhaul tier: set SE_OVERHAUL=1")
+	}
+	n, err := strconv.Atoi(os.Getenv("SE_WAITS"))
+	if err != nil || n < 1 {
+		n = 20
 	}
 	d := newDay(t, os.Getenv("SE_COST_PROJECT"))
 	hook := real.Build(t, d.tmp, "se-hook", "se/cmd/se-hook")
