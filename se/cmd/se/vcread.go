@@ -8,6 +8,7 @@ import (
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/vc"
 )
@@ -54,7 +55,7 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		return func() {}
 	}
 	fs := disk(mem, env, top)
-	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(world.Table(mem).Owners).Owner("se.yaml"),
+	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
 			return items.AskUsed(h, vc.ModuleName, prefix, ids)

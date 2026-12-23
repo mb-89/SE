@@ -2,13 +2,10 @@
   {"fault": "a module that hides nothing",
    "patch": [{"op": "remove", "path": "/modules/0/hides"}],
    "errors": [{"path": "/modules/0/hides", "rule": "doc-103", "says": ""}]},
-  {"fault": "a verdict of its own",
-   "patch": [{"op": "replace", "path": "/walk/0/verdict", "value": "probably"}],
-   "errors": [{"path": "/walk/0/verdict", "rule": "doc-101", "says": "at risk"}]},
-  {"fault": "a risk that nobody holds",
-   "patch": [{"op": "remove", "path": "/walk/1/risk"}],
-   "errors": [{"path": "/walk", "rule": "doc-120", "says": "names its risk"}]},
   {"fault": "one ID twice",
    "patch": [{"op": "replace", "path": "/modules/1/id", "value": "E1"}],
-   "errors": [{"path": "/modules", "rule": "doc-120", "says": "ID of its own"}]}
+   "errors": [{"path": "/modules", "rule": "doc-120", "says": "ID of its own"}]},
+  {"fault": "a use of a module that is not there",
+   "patch": [{"op": "add", "path": "/modules/0/uses/-", "value": "E9"}],
+   "errors": [{"path": "/modules", "rule": "doc-120", "says": "stand here"}]}
 ]

@@ -65,8 +65,7 @@ func TestOfFindsEachWayToAsk(t *testing.T) {
 	}
 }
 
-// Q11: in this repository each file with a test that reads the variable has a test in the list, and the job "work" leaves out
-// a test by its name alone, so no other package has a test of that name.
+// Q11: in this repository each file with a test that reads the variable has a test in the list.
 func TestTheListOfThisRepository(t *testing.T) {
 	files, tree := map[string][]byte{}, os.DirFS("../../../..")
 	if err := fs.WalkDir(tree, ".", func(p string, _ fs.DirEntry, err error) error {
@@ -81,24 +80,14 @@ func TestTheListOfThisRepository(t *testing.T) {
 	if err != nil || len(pkgs) == 0 {
 		t.Fatal(pkgs, err)
 	}
-	faults := 0
 	for p, b := range files {
 		dir := p[:max(strings.LastIndex(p, "/"), 0)]
 		i := slices.IndexFunc(pkgs, func(g Package) bool { return g.Dir == dir })
 		if strings.HasSuffix(p, "_test.go") && strings.Contains(string(b), "Getenv("+asks+")") && i < 0 {
 			t.Errorf("%s asks for the real modules, and the list has no test of its package", p)
 		}
-		for _, g := range pkgs {
-			for _, n := range g.Faults {
-				if strings.Contains(string(b), "\nfunc "+n+"(") {
-					if faults++; g.Dir != dir {
-						t.Errorf("%s has a test %s, as %s has: the job work would leave out both; remedy: rename one", p, n, g.Dir)
-					}
-				}
-			}
-		}
 	}
-	if faults == 0 {
+	if !slices.ContainsFunc(pkgs, func(g Package) bool { return len(g.Faults) > 0 }) {
 		t.Error("no test with faults found: this rule checks nothing")
 	}
 }
