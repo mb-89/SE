@@ -116,9 +116,19 @@ func TestCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { // the cases that run side by side are done only now
+		for _, line := range l.Report(m, len(cases)) {
+			t.Log(line)
+		}
+		if m.Suite {
+			writeJudged(t, judged)
+		}
+	})
 	for _, c := range cases {
-		c := c
 		t.Run(c.ID, func(t *testing.T) {
+			if !m.Real && !m.Suite { // each case has a world of its own in memory; the real ones share a machine
+				t.Parallel()
+			}
 			var run Run
 			if err := json.Unmarshal(c.Run, &run); err != nil && c.Todo == "" {
 				l.Broken(c.ID, "run: "+err.Error())
@@ -203,12 +213,6 @@ func TestCases(t *testing.T) {
 				t.Errorf("want cannot fail: %s", why)
 			}
 		})
-	}
-	for _, line := range l.Report(m, len(cases)) {
-		t.Log(line)
-	}
-	if m.Suite {
-		writeJudged(t, judged)
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -370,7 +371,19 @@ func Answers(p string, data []byte) ([]string, error) {
 //
 // Load is for the manifests built into SE, so it leaves out the rules of #Module: a start of SE does not pay for them.
 // TestBuiltinManifestsMeetTheRules holds each of those files to the rules. A project's manifest goes through a Checker.
+//
+// The files built into SE never change, so a process reads them once. Every caller gets the same manifests: nobody changes one.
 func Load(fsys fs.FS, root string) ([]*Manifest, error) {
+	if own, at := Builtin(); fsys == own && root == at {
+		ms, err := builtin()
+		return slices.Clone(ms), err
+	}
+	return load(fsys, root)
+}
+
+var builtin = sync.OnceValues(func() ([]*Manifest, error) { return load(Builtin()) })
+
+func load(fsys fs.FS, root string) ([]*Manifest, error) {
 	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
@@ -456,7 +469,7 @@ func Items(ms []*Manifest) []*msg.Item {
 		c := *m
 		c.Commands = orEmpty(c.Commands)
 		c.Parameters = orEmpty(c.Parameters)
-		c.Sentinel = orEmpty(c.Sentinel)
+		c.Sentinel = orEmpty(slices.Clone(c.Sentinel))
 		for i := range c.Sentinel {
 			c.Sentinel[i].Match = orEmpty(c.Sentinel[i].Match)
 		}

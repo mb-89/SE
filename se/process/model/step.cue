@@ -78,6 +78,10 @@ package model
 // The uses, keyed by the use's id.
 uses: [string]: #StepDef
 
+// The form that a step makes its file from, by the use's id: the name of a template of se-std ("form/modules"). A complete
+// form says what the holds of its step ask in headings and items. A step with a file from before the forms goes on with it.
+forms: [string]: string & !=""
+
 // Each input names a use, or is a path (it holds a "/"). An unknown input is an undefined field of _useIDs, reported at
 // its use (PS1.3 C9).
 _useIDs: close({for id, _ in uses {(id): true}})

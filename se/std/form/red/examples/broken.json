@@ -1,0 +1,8 @@
+[
+  {"fault": "a test with no reason",
+   "patch": [{"op": "remove", "path": "/red/2/because"}],
+   "errors": [{"path": "/red/2/because", "rule": "doc-103", "says": ""}]},
+  {"fault": "one test twice",
+   "patch": [{"op": "replace", "path": "/red/1/tests/0", "value": "IT1"}],
+   "errors": [{"path": "/red", "rule": "doc-120", "says": "stands here once"}]}
+]
