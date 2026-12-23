@@ -407,9 +407,7 @@ func like(old, to *yaml.Node) *yaml.Node {
 func render(key, val *yaml.Node, col int, eol string) ([]string, error) {
 	n := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{val}}
 	if key != nil {
-		k := *key
-		k.HeadComment, k.LineComment, k.FootComment = "", "", ""
-		n = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{&k, val}}
+		n = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{key, val}}
 	}
 	return lines(n, col, eol)
 }

@@ -28,7 +28,7 @@ type Answered struct {
 // CanAsk says whether SE can read the issues of the repository "owner/name" by itself. Else no issue can give a yes: the project
 // has no GitHub, GitHub does not answer, or the repository is not public.
 func CanAsk(x sio.IO, repo string) bool {
-	return x.GitHub != nil && repo != "" && x.GitHub.Open(repo) == nil
+	return x.Forge != nil && repo != "" && x.Forge.Open(repo) == nil
 }
 
 // AskIssue gives the issue that ref names ("owner/name#n") as GitHub has it now. It takes an issue of the repository own alone:
@@ -41,10 +41,10 @@ func AskIssue(x sio.IO, own, ref string) (Answered, error) {
 		return Answered{}, fmt.Errorf("%q names no issue", ref)
 	case own == "" || !strings.EqualFold(own, repo):
 		return Answered{}, fmt.Errorf("%s is no issue of this project", ref)
-	case x.GitHub == nil:
+	case x.Forge == nil:
 		return Answered{}, errors.New("nothing here can read it")
 	}
-	i, err := x.GitHub.Issue(own, n)
+	i, err := x.Forge.Issue(own, n)
 	if err != nil {
 		return Answered{}, err
 	}

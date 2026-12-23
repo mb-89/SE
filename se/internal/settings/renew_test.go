@@ -118,3 +118,15 @@ func TestRenewTakesTheSwitchOfARule(t *testing.T) {
 		}
 	}
 }
+
+// The comments go along too where the setting leaves a map for one that is there already: here, the file itself.
+func TestRenewTakesTheCommentIntoAMapThatIsThere(t *testing.T) {
+	for _, eol := range []string{"\n", "\r\n"} {
+		in := strings.ReplaceAll("project:\n  name: demo\nfinding:\n  # above\n  # it\n  links.missing: warn   # ours\nx: 1 # mine\n", "\n", eol)
+		out, done, _, err := Renewed([]byte(in))
+		if err != nil || len(done) == 0 || !strings.Contains(string(out), "# above"+eol+"# it"+eol+"rule.chk-002.level: warning # ours"+eol) ||
+			!strings.Contains(string(out), "x: 1 # mine"+eol) || strings.Count(string(out), "#") != 4 {
+			t.Errorf("%v %v\n%q", done, err, out)
+		}
+	}
+}
