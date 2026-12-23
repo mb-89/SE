@@ -51,7 +51,8 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
+		// at gives the place of the folder cwd, whose workspace open gives.
+		at := func(cwd string, open func(top string) (hb sio.Hub, whole, ok bool)) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -71,8 +72,9 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 				}
 			}
 			var hb sio.Hub
+			var whole bool
 			if seen { // else git did not say in time which workspace it is, and the next event asks again
-				hb, ok = h.Workspace(top)
+				hb, whole, ok = open(top)
 			}
 			if !ok && top == "" {
 				return bridgehead.Place{}, false
@@ -96,6 +98,10 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
+			if !whole { // not cached: it has the guard, and the next event may need more
+				p.Hub = hb
+				return p, true
+			}
 			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 			p.Guide = &agent.Guide{}
 			p.Prompt = func(chat, prompt string) (string, bool) {
@@ -109,7 +115,12 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			places[cwd] = p
 			mu.Unlock()
 			return p, true
-		}}
+		}
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder,
+			At: func(cwd string) (bridgehead.Place, bool) {
+				return at(cwd, func(top string) (sio.Hub, bool, bool) { hb, ok := h.Workspace(top); return hb, ok, ok })
+			},
+			Guarded: func(cwd string) (bridgehead.Place, bool) { return at(cwd, h.Guarded) }}
 		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}

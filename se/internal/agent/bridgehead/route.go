@@ -72,6 +72,8 @@ type Bridge struct {
 	}
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
+	// Guarded is At for a tool call: it waits for the guard of the workspace, and for no other part of it. nil: At.
+	Guarded func(cwd string) (Place, bool)
 	// Holder gives the repository that holds a path; nil: each call is of the session's folder.
 	Holder func(abs string) (sio.Holder, bool)
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
@@ -197,6 +199,9 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	}
 	if b.Seen != nil && m.Cwd != "" {
 		go b.Seen(m.Hook, m.Cwd)
+	}
+	if m.Hook == "PreToolUse" && b.Guarded != nil {
+		b.At = b.Guarded
 	}
 	p, ok := b.At(m.Cwd)
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {

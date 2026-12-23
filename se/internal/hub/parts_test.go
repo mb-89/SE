@@ -22,13 +22,13 @@ func (nilHub) Close()                           {}
 // and one opened after; each stop runs when the daemon ends.
 func TestEachRunsForEveryWorkspace(t *testing.T) {
 	var s starts
-	s.opened("/w/a", nilHub{"a"})
+	s.opened("/w/a", nilHub{"a"}, nil)
 	var started, stopped []string
 	s.each(func(top string, h sio.Hub) func() {
 		started = append(started, top+"="+h.(nilHub).name)
 		return func() { stopped = append(stopped, top) }
 	})
-	s.opened("/w/b", nilHub{"b"})
+	s.opened("/w/b", nilHub{"b"}, nil)
 	if want := []string{"/w/a=a", "/w/b=b"}; !slices.Equal(started, want) {
 		t.Fatalf("started %v; want %v", started, want)
 	}
@@ -39,6 +39,40 @@ func TestEachRunsForEveryWorkspace(t *testing.T) {
 	slices.Sort(stopped)
 	if want := []string{"/w/a", "/w/b"}; !slices.Equal(stopped, want) {
 		t.Errorf("stopped %v; want %v", stopped, want)
+	}
+}
+
+// A tool call waits for the guard of its project and for no part after it: on a busy machine these start for longer than a hook
+// waits. Every other event waits for all of them.
+func TestAToolCallWaitsForTheGuardAlone(t *testing.T) {
+	r := newMachineRig(t)
+	guard, rest := make(chan struct{}), make(chan struct{})
+	r.ph.starts.first(func(string, sio.Hub) func() { <-guard; return nil })
+	r.ph.starts.each(func(string, sio.Hub) func() { <-rest; return nil })
+	type got struct{ whole, ok bool }
+	call, event := make(chan got, 1), make(chan bool, 1)
+	go func() { h, whole, ok := r.ph.guarded("/w/slow"); call <- got{whole, ok && h != nil} }()
+	go func() { _, ok := r.ph.workspace("/w/slow"); event <- ok }()
+	select {
+	case g := <-call:
+		t.Fatalf("a tool call before the guard is there: %+v", g)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(guard)
+	if g := <-call; g != (got{whole: false, ok: true}) {
+		t.Errorf("a tool call while other parts start: %+v; want the hub, and not whole", g)
+	}
+	select {
+	case ok := <-event:
+		t.Errorf("another event while parts still start: %v; want it to wait", ok)
+	default:
+	}
+	close(rest)
+	if !<-event {
+		t.Error("another event got no hub once each part was there")
+	}
+	if h, whole, ok := r.ph.guarded("/w/slow"); h == nil || !whole || !ok {
+		t.Errorf("a tool call once each part was there: %v %v; want all of it", whole, ok)
 	}
 }
 

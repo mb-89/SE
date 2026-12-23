@@ -48,9 +48,9 @@ type partHost struct {
 	once     sync.Once
 	c        Contracts
 	cerr     error
-	mu       sync.Mutex               // held for a moment only: no starter runs and no file is read under it
-	buses    map[string]*Bus          // by workspace, from its dial on
-	begun    map[string]chan struct{} // by workspace: closed once its starters ran
+	mu       sync.Mutex       // held for a moment only: no starter runs and no file is read under it
+	buses    map[string]*Bus  // by workspace, from its dial on
+	begun    map[string]begun // by workspace
 	machine  findings
 	starts   starts
 	sessions sessions
@@ -61,6 +61,9 @@ type partHost struct {
 	ofHost   []string                   // the critical findings that end when the module host serves again
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
+
+// begun is a workspace that opens: guard closes once its first starters ran (starts.first), and all once each did.
+type begun struct{ guard, all chan struct{} }
 
 // stuck is a part of the daemon that does not come back: the workspace it served, why, and a channel that closes when
 // it comes back after all.
@@ -228,6 +231,24 @@ func (p *partHost) waitOf(name string) time.Duration {
 // workspace gives the bus of the workspace of top once its starters ran, for no ask may reach the bus before. A
 // project that does not open in PartWait, as on a disk that does not answer, gives none: its start goes on by itself.
 func (p *partHost) workspace(top string) (sio.Hub, bool) {
+	return p.after(top, func(b begun) <-chan struct{} { return b.all })
+}
+
+// guarded is workspace for a tool call: it waits for the guard only, for on a busy machine the other parts start for longer
+// than a hook waits. whole says that all of them ran.
+func (p *partHost) guarded(top string) (h sio.Hub, whole, ok bool) {
+	var all <-chan struct{}
+	h, ok = p.after(top, func(b begun) <-chan struct{} { all = b.all; return b.guard })
+	select {
+	case <-all:
+		whole = ok
+	default:
+	}
+	return h, whole, ok
+}
+
+// after gives the bus of the workspace of top once the channel that until names is closed.
+func (p *partHost) after(top string, until func(begun) <-chan struct{}) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
 	}
@@ -246,24 +267,29 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 		return nil, false
 	}
 	p.mu.Lock()
-	ready, ok := p.begun[ws]
+	open, ok := p.begun[ws]
 	if !ok {
-		ready = make(chan struct{})
+		open = begun{guard: make(chan struct{}), all: make(chan struct{})}
 		if p.begun == nil {
-			p.begun = map[string]chan struct{}{}
+			p.begun = map[string]begun{}
 		}
-		p.begun[ws] = ready
-		go p.begin(ws, top, ready)
-		go p.late(top, ready, clock.Real{}.After(stuckWait))
+		p.begun[ws] = open
+		go p.begin(ws, top, open)
+		go p.late(top, open.all, clock.Real{}.After(stuckWait))
 	}
 	p.mu.Unlock()
+	ready := until(open)
 	select {
 	case <-ready:
 	case <-clock.Real{}.After(PartWait):
 		return nil, false
 	}
-	if !module.AtMost(PartWait, func() { p.starts.renew(top) }) { // no ask reaches the parts of the folder that was there
-		return nil, false
+	select {
+	case <-open.all: // else its starters still run
+		if !module.AtMost(PartWait, func() { p.starts.renew(top) }) { // no ask reaches the parts of the folder that was there
+			return nil, false
+		}
+	default:
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -271,9 +297,11 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	return keptBus{b}, ok
 }
 
-// begin opens the bus of the workspace ws and runs its starters, then closes ready.
-func (p *partHost) begin(ws, top string, ready chan struct{}) {
-	defer close(ready)
+// begin opens the bus of the workspace ws and runs its starters, and closes the channels of ready.
+func (p *partHost) begin(ws, top string, ready begun) {
+	defer close(ready.all)
+	guard := sync.OnceFunc(func() { close(ready.guard) })
+	defer guard()
 	open := p.open
 	if open == nil {
 		open = p.dial
@@ -287,7 +315,7 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	}
 	p.buses[ws] = b
 	p.mu.Unlock()
-	if err := module.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
+	if err := module.Caught(func() { p.starts.opened(top, keptBus{b}, func() { _ = b.conn.Flush(); guard() }) }); err != nil {
 		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
 	}
 	b.onReset(func() { p.starts.again(top) })
@@ -468,6 +496,7 @@ type starts struct {
 	mu     sync.Mutex // held for a moment only: no starter runs and no folder is read under it
 	fns    []func(top string, h sio.Hub) func()
 	opens  []*opened
+	guard  int                     // how many of fns ran when the guard is ready (first); 0: all of them
 	folder func(top string) string // Doors.Folder; nil: the folder is not followed
 }
 
@@ -478,16 +507,20 @@ type opened struct {
 	mu    sync.Mutex // held while the folder is read, and while its starters or its stops run
 	stamp string     // the stamp of the top folder that the starters saw
 	ran   int        // how many of starts.fns ran
+	ready func()     // called once the first starters ran; nil: nobody waits for them
 	stops []func()
 }
 
 // run runs the starters that did not run for o since its last stop (o.mu held).
 func (s *starts) run(o *opened) {
 	s.mu.Lock()
-	fns := slices.Clone(s.fns)
+	fns, guard := slices.Clone(s.fns), s.guard
 	s.mu.Unlock()
 	for ; o.ran < len(fns); o.ran++ {
 		o.stops = append(o.stops, fns[o.ran](o.top, o.h))
+		if o.ran+1 == guard && o.ready != nil {
+			o.ready()
+		}
 	}
 }
 
@@ -508,6 +541,14 @@ func (o *opened) stop() {
 			s()
 		}
 	}
+}
+
+// first is each for the starter of the guard: who waits for the guard alone waits for no starter after it.
+func (s *starts) first(start func(top string, h sio.Hub) func()) {
+	s.each(start)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.guard = len(s.fns)
 }
 
 // each adds start and runs it for every workspace that is open already.
@@ -531,9 +572,9 @@ func (s *starts) of(top string) []*opened {
 	return slices.DeleteFunc(slices.Clone(s.opens), func(o *opened) bool { return top != "" && o.top != top })
 }
 
-// opened runs every starter for the new workspace bus h of top.
-func (s *starts) opened(top string, h sio.Hub) {
-	o := &opened{top: top, h: h}
+// opened runs every starter for the new workspace bus h of top, and calls ready once the first ones ran.
+func (s *starts) opened(top string, h sio.Hub, ready func()) {
+	o := &opened{top: top, h: h, ready: ready}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	s.mu.Lock()

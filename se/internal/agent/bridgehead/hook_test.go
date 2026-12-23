@@ -297,6 +297,22 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	}
 }
 
+// A tool call gets the verdict of the guard while the other parts of its project still start; no other event takes that way.
+func TestAToolCallNeedsTheGuardAlone(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(&msg.Verdict{Guard: "git.force-push", Cause: "planted", Expectation: "no force push", Remedy: "push without force"})})
+	guard := Place{Hub: h.Hub(), Files: barWorld()}
+	b := Bridge{Env: idEnv(""), Guarded: func(string) (Place, bool) { return guard, true },
+		At: func(string) (Place, bool) { return Place{Files: barWorld()}, true }}
+	if got := string(b.Route("claude", pre("Bash", map[string]any{"command": "git push -f"}), noHeader)); !strings.Contains(got, `"deny"`) {
+		t.Errorf("a tool call: %s; want the refusal of the guard", got)
+	}
+	if got := string(b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"x"}`), noHeader)); !strings.Contains(got, "did not finish") {
+		t.Errorf("a prompt: %s; want it to say that the project still opens", got)
+	}
+	h.Done()
+}
+
 // A project whose workspace opens slowly, as on a machine where each start of a program takes long: a session start and a
 // typed command of SE ask again, for they have the time. A prompt does not wait, and says what can be missing.
 func TestASlowProjectIsAskedAgain(t *testing.T) {

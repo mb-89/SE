@@ -237,7 +237,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
-	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
+	host := Host{Workspace: ph.workspace, Guarded: ph.guarded, First: ph.starts.first, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	var hosted func(top string, h sio.Hub) func()

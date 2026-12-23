@@ -19,7 +19,7 @@ import (
 // local door; the hub names neither (DEC-U88). When MOD1's resolver starts the process module, that module starts the sentinel and this part goes.
 func sentinel(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() {
+		h.First(func(top string, hb sio.Hub) func() {
 			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{})
 			x := sync.OnceValue(func() sio.IO { return modules(top, env, new([]*vcs.Real), nil, h.Memory, way{}) })
 			stop := startSentinel(h.Memory, env, top, hb, follow, func(rule, match string) string { return byHand(x, rule, match) })

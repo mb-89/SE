@@ -28,6 +28,9 @@ type Host struct {
 	// Workspace gives the hub of the workspace whose top folder is top. A workspace the hub has not seen is
 	// registered first; false when that fails.
 	Workspace func(top string) (sio.Hub, bool)
+	// Guarded is Workspace for a tool call, which needs only the guard: it waits for the starters of First alone. whole says
+	// that all of them ran. nil in the module host.
+	Guarded func(top string) (h sio.Hub, whole, ok bool)
 	// Touch marks a call through the part as activity: the hub does not stop idle under it (AB1.5 H11).
 	Touch func()
 	// Finding keeps a finding of the machine, such as a taken port (DEC-U81, HUB1.9). The daemon writes its machine
@@ -42,6 +45,9 @@ type Host struct {
 	// The stop that start gives runs before start runs again for the workspace, whose folder or values are new, and in
 	// the daemon also at its end.
 	Each func(start func(top string, h sio.Hub) (stop func()))
+	// First is Each for the part that judges the tool calls: it comes before the other parts, and a tool call waits for no
+	// starter after it. nil in the module host.
+	First func(start func(top string, h sio.Hub) (stop func()))
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
