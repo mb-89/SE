@@ -289,13 +289,13 @@ func (t *checkRun) same(rule, id string) []string {
 }
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
-// read stops it.
+// read stops it. A project whose modules have a manifest each needs no list beside them: nothing is missing there.
 func (t *checkRun) modules(rule string) []Module {
 	if !t.modsRead {
 		t.modsRead = true
 		t.mods0, t.modsErr = Modules(t.x.Files)
 	}
-	if rule != "" || !errors.Is(t.modsErr, sio.ErrNotFound) {
+	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && len(t.elements()) == 0 {
 		t.miss(rule, t.modsErr)
 	}
 	return slices.Clone(t.mods0)
