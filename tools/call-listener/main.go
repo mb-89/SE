@@ -15,7 +15,7 @@ func main() {
 	pressed := make(chan os.Signal, 1)
 	signal.Notify(pressed, os.Interrupt, syscall.SIGTERM) // Windows sends the second when the window closes
 	go func() { <-pressed; close(breaks) }()
-	os.Exit(run(machine{goos: runtime.GOOS, open: open, station: place{}, breaks: breaks, ticks: func() (<-chan time.Time, func()) {
+	os.Exit(run(machine{goos: runtime.GOOS, stdin: os.Stdin, open: open, station: place{}, breaks: breaks, ticks: func() (<-chan time.Time, func()) {
 		t := time.NewTicker(turn)
 		return t.C, t.Stop
 	}}, os.Args[1:], os.Stdout, os.Stderr))

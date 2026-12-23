@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"call-listener/control"
 )
 
 // The words of the tool.
@@ -15,9 +17,13 @@ const (
 	wordStop   = "stop"
 	wordStatus = "status"
 	wordCheck  = "check"
+	wordMap    = "map"
+	wordTasks  = "tasks"
 )
 
-func words() []string { return []string{wordStart, wordStop, wordStatus, wordCheck} }
+func words() []string {
+	return []string{wordStart, wordStop, wordStatus, wordCheck, wordMap, wordTasks}
+}
 
 // The errors of the tool (DEC-U81): each ID stands once in the code.
 const (
@@ -36,7 +42,8 @@ const (
 // The exit codes.
 const (
 	exitDone    = 0
-	exitNoRoute = 1
+	exitNoRoute = 1 // check: no way is ready
+	exitSilent  = 1 // map: nobody spoke of an item
 	exitError   = 2
 )
 
@@ -86,12 +93,13 @@ type machine struct {
 	open    func() (sound, error)
 	station station
 	ticks   func() (tick <-chan time.Time, stop func())
+	stdin   io.Reader
 	// breaks closes when the person presses Ctrl+C or closes the window.
 	breaks <-chan struct{}
 }
 
-// run does one call of the tool, and gives the exit code. The system comes first, for each word: on another one than Windows
-// nothing else happens.
+// run does one call of the tool, and gives the exit code. For each word that needs the audio devices the system comes first:
+// on another one than Windows nothing else happens. The work on text runs on every system.
 func run(m machine, args []string, stdout, stderr io.Writer) int {
 	code, err := answer(m, args, stdout)
 	if err != nil {
@@ -102,6 +110,20 @@ func run(m machine, args []string, stdout, stderr io.Writer) int {
 }
 
 func answer(m machine, args []string, stdout io.Writer) (int, error) {
+	if len(args) > 0 && args[0] == wordTasks {
+		fmt.Fprint(stdout, control.Tasks)
+		return exitDone, nil
+	}
+	if len(args) > 0 && args[0] == wordMap {
+		silent, err := control.Run(args[1:], m.stdin, stdout)
+		if f := (control.Fault{}); errors.As(err, &f) {
+			return 0, fault{f.ID, f.What, f.Remedy}
+		}
+		if silent {
+			return exitSilent, err
+		}
+		return exitDone, err
+	}
 	if m.goos != "windows" {
 		return 0, fault{errSystem, "the call listener runs on Windows only, and this system is " + m.goos + "; it records the Windows audio devices",
 			"run it on a Windows computer"}
