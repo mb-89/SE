@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,7 +144,8 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 			t.Errorf("se %v: %s; want the lines of proj and rig", args, got)
 		}
 		for _, l := range strings.Split(strings.TrimSpace(got), "\n") {
-			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") {
+			flow := strings.HasPrefix(l, "theirs: ") && slices.Contains(args, "status") // the one that only se-flow manages
+			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") && !flow {
 				t.Errorf("se %v: the line %q names no project", args, l)
 			}
 		}
