@@ -89,13 +89,22 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
-	for _, d := range []string{"xdg", "home"} { // what the rig left: this machine is new
-		if err := os.RemoveAll(filepath.Join(tmp, d)); err != nil {
+	bin := filepath.Dir(r.se) // the installed SE is in the home folder; all else that the rig left goes: this machine is new
+	if err := os.Rename(bin, filepath.Join(tmp, "bin")); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{filepath.Join(tmp, "xdg"), filepath.Join(tmp, "home")} {
+		if err := os.RemoveAll(d); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Mkdir(filepath.Join(tmp, d), 0o700); err != nil {
+	}
+	for _, d := range []string{filepath.Join(tmp, "xdg"), filepath.Dir(bin)} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Rename(filepath.Join(tmp, "bin"), bin); err != nil {
+		t.Fatal(err)
 	}
 	put(filepath.Join(tmp, "home", ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n")
 	r.env = slices.DeleteFunc(r.env, func(kv string) bool { return strings.HasPrefix(kv, "GIT_") }) // of the machine of this test
@@ -168,7 +177,7 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		return func() {
 			t.Helper()
 			ev := `{"session_id":"` + id + `","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`
-			if said, ok := a.Run(r.proj, r.env, ev, filepath.Join(tmp, "se-hook"), "--harness", "claude"); !ok || said == "" {
+			if said, ok := a.Run(r.proj, r.env, ev, filepath.Join(bin, "se-hook"), "--harness", "claude"); !ok || said == "" {
 				t.Fatalf("the hook of the session: %s", said)
 			}
 			ask := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}` + "\n" + `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"
