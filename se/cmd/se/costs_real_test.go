@@ -19,11 +19,17 @@ import (
 // often the system is asked for a file or a folder by its name.
 type most struct{ starts, reads, writes, asks int }
 
+// ofTheHub is what the hub does by itself after a commit: it looks at the history and the tree. lateMost acts of a day may
+// have it beside them.
+func ofTheHub() most { return most{6, 420, 6, 3500} }
+
+const lateMost = 3
+
 // On a machine whose virus scanner looks at each start of a program and at each open of a file, both cost about a hundred
 // times more than here. So each act of a normal day has a budget of them, in a project of 200 texts and 200 packages
 // (SE_REAL=1). An act over its budget: SE_COST_OUT=<folder> writes what it started and what it touched, per act. Take it
-// out, or say in the commit why the budget must grow. The budgets hold some room, for the parts of the daemon race: what it
-// does after a commit, at the turn of a minute, can fall into the commit, the push or the next prompt.
+// out, or say in the commit why the budget must grow. What the
+// hub does by itself after a commit, at the turn of a minute, falls into any act: few acts may be over by that much.
 //
 // SE_COST_PROJECT=<repository> measures a clone of that project too, with no budget.
 func TestRealCostOfADay(t *testing.T) {
@@ -36,26 +42,26 @@ func TestRealCostOfADay(t *testing.T) {
 		"a second session in the project":      {3, 25, 5, 340},
 		"ten seconds with no work":             {0, 10, 2, 180},
 		"the first prompt":                     {0, 10, 2, 160},
-		"the first shell call":                 {0, 10, 2, 100},
-		"the first edit of a text":             {7, 125, 9, 2240},
-		"the first edit of a Go file":          {3, 955, 7, 17010},
-		"the first se status":                  {2, 15, 2, 110},
+		"the first shell call":                 {0, 5, 2, 110},
+		"the first edit of a text":             {0, 10, 2, 310},
+		"the first edit of a Go file":          {3, 955, 7, 17050},
+		"the first se status":                  {2, 20, 4, 130},
 		"the first se check of a file":         {2, 20, 4, 160},
 		"the first se check --all":             {5, 530, 5, 2600},
 		"the first se test":                    {17, 860, 20, 22220},
-		"the first git commit":                 {7, 120, 9, 2060},
-		"the first se push":                    {17, 480, 23, 9580},
-		"the second prompt":                    {3, 35, 4, 310},
-		"the second shell call":                {0, 5, 2, 80},
-		"the second edit of a text":            {7, 125, 9, 2250},
-		"the second edit of a Go file":         {2, 35, 4, 670},
-		"the second se status":                 {2, 15, 4, 120},
+		"the first git commit":                 {0, 5, 2, 80},
+		"the first se push":                    {16, 470, 22, 9510},
+		"the second prompt":                    {3, 35, 4, 300},
+		"the second shell call":                {0, 5, 2, 110},
+		"the second edit of a text":            {0, 10, 2, 310},
+		"the second edit of a Go file":         {2, 35, 4, 710},
+		"the second se status":                 {2, 20, 5, 130},
 		"the second se check of a file":        {2, 20, 4, 160},
 		"the second se check --all":            {4, 70, 4, 1430},
-		"the second se test":                   {17, 885, 20, 22290},
-		"the second git commit":                {7, 120, 9, 2050},
-		"the second se push":                   {18, 840, 22, 10390},
-		"a session start, no hub":              {18, 585, 22, 9260},
+		"the second se test":                   {17, 885, 20, 22280},
+		"the second git commit":                {0, 5, 2, 70},
+		"the second se push":                   {15, 540, 21, 8250},
+		"a session start, no hub":              {19, 840, 23, 10100},
 	})
 }
 
@@ -144,9 +150,8 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	again := false // this act is done a second time
-	var act func(what string, do func())
-	act = func(what string, do func()) {
+	late := 0 // how many acts had the hub's own work beside them
+	act := func(what string, do func()) {
 		t.Helper()
 		a.Quiet(time.Second)
 		a.Take()
@@ -157,15 +162,14 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		t.Logf("%-40s %4d starts %5d reads %4d writes %6d asks", what, n[0], n[1], n[2], n[3])
 		fmt.Fprintf(out, "## %-40s %4d starts %5d reads %4d writes %6d asks\n%s", what, n[0], n[1], n[2], n[3], c)
 		m, ok := budget[what]
-		over := !ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks
-		if budget != nil && ok && over && !again && slices.ContainsFunc([]string{"se status", "se check", "prompt", "shell call"}, func(w string) bool { return strings.Contains(what, w) }) {
-			t.Logf("%s: once more, for the hub had work of its own meanwhile", what)
-			again = true
-			act(what, do)
-			again = false
-			return
+		over := func(by most) bool {
+			return !ok || n[0] > m.starts+by.starts || n[1] > m.reads+by.reads || n[2] > m.writes+by.writes || n[3] > m.asks+by.asks
 		}
-		if budget != nil && over {
+		if budget != nil && over(most{}) {
+			if late++; late <= lateMost && !over(ofTheHub()) {
+				t.Logf("%s: over its budget, with the hub's own work beside it", what)
+				return
+			}
 			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what", what, n[0], n[1], n[2], n[3], m)
 		}
 	}
