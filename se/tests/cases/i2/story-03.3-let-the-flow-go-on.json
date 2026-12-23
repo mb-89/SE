@@ -392,7 +392,7 @@
   },
   "want": {
    "stdout_contains": [
-    "\"mb-89/se\":1",
+    "\"mb-89/SE\":1",
     "\"title\":\"worker mb-89/SE#2445\""
    ]
   },
@@ -486,7 +486,7 @@
   },
   "want": {
    "stdout_contains": [
-    "\"mb-89/se\":1",
+    "\"mb-89/SE\":1",
     "\"title\":\"integrator mb-89/SE\""
    ],
    "stdout_not_contains": [
