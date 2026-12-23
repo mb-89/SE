@@ -59,6 +59,8 @@ func TestTraces(t *testing.T) {
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
 		"story/S1.md":  "---\nid: S1\nkind: story\ntraces: []\n---\n",
 		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
+		"raid/A1.md":   "---\nid: A1\ntemplate: se-std/item/raid\ntype: assumption\nstate: open\n---\n\nIt holds.\n",
+		"reqs/F7.md":   "---\nid: F7\ntemplate: requirement\nfacets:\n  - letter: a\n    state: backlogged\ntraces: [none]\n---\n",
 		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n", // an id may hold a space
 		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [R1, R9]\n---\n",
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
@@ -79,7 +81,7 @@ func TestTraces(t *testing.T) {
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
-		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
+		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "raid/A1.md": "", "reqs/F7.md": "chk-028:F7 traces to nothing (no item none)", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
 		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line",
 		"src/b.go":               "chk-028:src/b.go has no serves line",

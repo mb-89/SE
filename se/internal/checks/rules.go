@@ -15,6 +15,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -89,10 +90,10 @@ var (
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
 )
 
-// item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
+// item is the front matter of a Markdown item (C30): id, kind, state, template, and what it traces to (`traces` or `serves`, D2).
 type item struct {
-	id, kind, state string
-	traces          []string
+	id, kind, state, template string
+	traces                    []string
 }
 
 // itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
@@ -106,13 +107,15 @@ func itemOf(b []byte) (item, bool) {
 	for _, l := range strings.Split(s, "\n") {
 		k, v, _ := strings.Cut(l, ":")
 		v = strings.TrimSpace(v)
-		switch strings.TrimSpace(k) {
+		switch strings.TrimRight(k, " ") { // an indented line is about a part of the item, such as a facet
 		case "id":
 			it.id = v
 		case "kind":
 			it.kind = v
 		case "state":
 			it.state = v
+		case "template":
+			it.template = v
 		case "traces", "serves":
 			it.traces = append(it.traces, state.List(v)...)
 		}
@@ -204,7 +207,7 @@ func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
 func tracesOf(p string, b []byte) (name string, to []string) {
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
-		if !ok || it.kind == "story" || it.state == "backlogged" {
+		if !ok || it.kind == "story" || it.state == "backlogged" || items.IsRaid(it.template) { // a risk serves nothing
 			return "", nil
 		}
 		return it.id, it.traces
