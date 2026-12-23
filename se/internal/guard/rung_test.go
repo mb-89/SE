@@ -76,8 +76,8 @@ func TestUnknownActorAndAct(t *testing.T) {
 	}
 }
 
-// The list and the catalog agree: the acts are the requests that contracts.cue reserves, and the close of an issue,
-// which is no request of SE.
+// The list and the catalog agree: the acts are the requests that contracts.cue reserves, and two that are no request of SE:
+// the close of an issue, and the move of the mark of the backlog.
 func TestActsAreTheReservedRequests(t *testing.T) {
 	var doc struct {
 		Requests map[string]struct{ Reserved bool }
@@ -85,7 +85,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{CloseIssue}
+	want := []string{CloseIssue, MoveMark}
 	for n, r := range doc.Requests {
 		if r.Reserved {
 			want = append(want, n)

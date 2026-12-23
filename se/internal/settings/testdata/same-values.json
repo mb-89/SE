@@ -743,13 +743,27 @@
  },
  {
   "Key": "rule.chk-110.level",
-  "Value": "info",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "rule.chk-111.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-112.level",
+  "Value": "info",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-113.level",
   "Value": "warning",
   "Source": "default",
   "By": "se",

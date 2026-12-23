@@ -89,7 +89,6 @@ waiting:
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
   - {card: "PS5.3 #2517", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
-  - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
   - card: "none: the owner decides what happens to the door to GitHub"
     parts:
@@ -162,6 +161,7 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
+  - {card: "PS5.1 #2515", parts: [internal/items.Without]}
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:
@@ -175,7 +175,6 @@ waiting:
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
       - internal/sedoc.mapValue
-      - internal/settings.texts
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
@@ -193,6 +192,5 @@ names:
   - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
-  - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}
   - {card: "LN1.6 #2662", names: [notes/mirror]}
   - {card: "PG3.3 #2562", names: [pages/import]}

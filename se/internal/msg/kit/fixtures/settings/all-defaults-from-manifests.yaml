@@ -641,9 +641,21 @@
   source: default
   type: settings
   v: 1
-  value: info
+  value: warning
 - by: se
   key: rule.chk-111.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-112.level
+  source: default
+  type: settings
+  v: 1
+  value: info
+- by: se
+  key: rule.chk-113.level
   source: default
   type: settings
   v: 1

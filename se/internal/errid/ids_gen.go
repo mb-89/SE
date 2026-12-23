@@ -194,7 +194,7 @@ const (
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
 	// HubModuleOther: A part of SE acted as a module that its program does not run.
-	HubModuleOther known = "hub-082"
+	HubModuleOther known = "hub-080"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
@@ -210,7 +210,7 @@ const (
 	// HubModulesNone: The install record of the project's own modules is there and cannot be read.
 	HubModulesNone known = "hub-046"
 	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
-	HubNameClient known = "hub-080"
+	HubNameClient known = "hub-082"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
 	// HubNameKind: The name is of another kind than the operation, such as a value that is called like a request.
@@ -614,7 +614,7 @@ const (
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
 	// ReportAnswer: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
-	ReportAnswer known = "chk-111"
+	ReportAnswer known = "chk-113"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
 	RequirementExample known = "chk-001"
 	// ResolveCommandPlace: A module declares a command and does not say where it can be typed.
@@ -772,7 +772,7 @@ const (
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
 	TestAffected known = "chk-003"
 	// TestBudget: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
-	TestBudget known = "chk-110"
+	TestBudget known = "chk-112"
 	// TestFailed: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it.
 	TestFailed known = "chk-034"
 	// TestFlaky: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
@@ -821,7 +821,7 @@ const (
 	ToolsNoGo known = "cli-003"
 	// ToolsNotBuilt: This copy of SE does not hold the side tool.
 	ToolsNotBuilt known = "cli-002"
-	// TraceClipped: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
+	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
 	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
 	TraceLook known = "chk-027"
@@ -829,8 +829,12 @@ const (
 	TraceNothing known = "chk-028"
 	// TraceOrphan: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
 	TraceOrphan known = "chk-045"
+	// TraceTestNotRequirement: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file and its tests without one. A file with no such line at all has the finding chk-028.
+	TraceTestNotRequirement known = "chk-110"
 	// TraceUnknown: Every ID in a trace names an item that exists.
 	TraceUnknown known = "chk-046"
+	// TraceUnserved: Each requirement is served by a design, by code or by a test, so that nothing you ask for is forgotten. The finding names the page and the requirements that nothing serves. It waits until the first requirement of the project is served.
+	TraceUnserved known = "chk-111"
 	// TrailerStep: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
 	TrailerStep known = "chk-040"
 	// ValuesBad: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
@@ -968,7 +972,7 @@ func Rules() []Entry {
 		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
-		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: TraceClipped, Name: "trace.clipped", Level: "error", Expects: "nothing outside a backlogged branch links into it"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
@@ -976,6 +980,8 @@ func Rules() []Entry {
 		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
 		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
 		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
+		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
+		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
@@ -1255,8 +1261,8 @@ func Errors() []Entry {
 		{ID: MsgRuleKind, Name: "msg.rule.kind", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

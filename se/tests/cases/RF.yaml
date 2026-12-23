@@ -2288,6 +2288,16 @@
 
           The sum is right.
     - file:
+        path: reqs/R1.md
+        text: |
+          ---
+          id: R1
+          kind: requirement
+          serves: [G1]
+          ---
+
+          Add gives the sum: 1 and 2 give 3.
+    - file:
         path: calc/calc.go
         text: |
           // traces: G1
@@ -2297,7 +2307,7 @@
     - file:
         path: calc/calc_test.go
         text: |
-          // traces: G1
+          // serves: R1
           package calc
 
           import "testing"

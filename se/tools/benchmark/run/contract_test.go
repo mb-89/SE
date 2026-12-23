@@ -89,7 +89,8 @@ func TestContractRunNoAsk(t *testing.T) {
 //
 // Contract: CT.benchmark.benchmark/run.3
 func TestContractRunFromTheAgent(t *testing.T) {
-	h, _ := served(t)
+	h, b := served(t)
+	b.o.Blessed = func(step string) (bool, error) { return step == "benchmark-0.4.0", nil } // the yes of the person
 	h.ScriptJSON([]byte(runCalls))
 	ask := &msg.Request{Type: "request", V: 1, Kind: RunName, Args: map[string]any{"no_ask": true},
 		Actor: "agent", Session: "s-41"}

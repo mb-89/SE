@@ -89,7 +89,7 @@ package msg
 }
 
 #requests: "work/bless": {
-	actions:  ["press \"Bless\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
+	actions:  ["press \"Bless\"", "press \"Backlog\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
 	examples: "the design input of WP-12": {
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: keep each switch at its proposal, then press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-input-waiting.yaml"}
@@ -108,6 +108,13 @@ package msg
 		acts: true
 		answer: allow: true
 		writes: "work/packages": "WP-12": state: "merged"
+	}
+	examples: "the issue that puts F12 into the backlog": {
+		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
+		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
+		ask:  {args: {part: "output", hashes: "F12": "b10c"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
 	}
 	examples: "the issue of gate 6": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, press \"Bless\""}
@@ -141,26 +148,6 @@ package msg
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		ask: {args: {package: "WP-12", part: "output", note: "The cold start case is missing"}, actor: "person", proof: "page button"}
 		writes: "work/packages": "WP-12": state: "sent back"
-	}
-}
-
-#requests: "work/backlog": {
-	actions:  ["press \"Backlog\""]
-	examples: "backlog F12": {
-		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
-		given: "trace/current": #Fixture & {fixture: "trace/f12-with-its-branch.yaml"}
-		ask:  {args: {item: "F12", reason: "not needed for the first customer"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-	}
-}
-
-#requests: "work/unbacklog": {
-	actions: ["press \"Work on it\""]
-	examples: "work on F12": {
-		given: "trace/current": #Fixture & {fixture: "trace/f12-backlogged.yaml"}
-		ask:  {args: item: "F12", actor: "person", proof: "page button"}
-		acts: true
 	}
 }
 
