@@ -12,6 +12,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 // TrailerRecord names the record that a record's commit holds (R6).
@@ -162,16 +163,34 @@ func Close(w Workspace, id, reason string) (Recorded, error) {
 			"name a change request of "+changesDir)
 	}
 	var f changeFile
-	body, err := front(b, &f)
-	if err != nil {
+	if _, err := front(b, &f); err != nil {
 		return Recorded{}, refuse(errid.StateFormat, p+" cannot be read: "+firstLine(err), "a change request is front matter, then text",
 			"fix the front matter of "+p)
 	}
 	if f.State == "closed" {
 		return Recorded{}, refuse(errid.StateChangeClosed, id+" is closed already", "Close takes an open change request", "nothing to do")
 	}
-	f.State, f.Closed = "closed", reason
-	return commitRecord(w, id, f, body, "close "+id+": "+f.Title)
+	now, err := closed(b, reason)
+	if err == nil {
+		err = keep.Replace(w.Files, p, w.By, b, now)
+	}
+	if err != nil {
+		return Recorded{}, refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "a close changes the state and the reason alone",
+			"repair "+p+" as the cause says, or close "+id+" again")
+	}
+	return commitRecord(w, id, "close "+id+": "+f.Title)
+}
+
+// closed gives the change request b with the state closed and the reason; all else in it stays.
+func closed(b []byte, reason string) ([]byte, error) {
+	f, _ := keep.Cut(b) // front has read it
+	h, err := keep.Set([]byte(f.Head), [2]string{"state", "closed"}, [2]string{"closed", reason})
+	var lost keep.Lost
+	if errors.As(err, &lost) {
+		return nil, lost.Below(1)
+	}
+	f.Head = string(h)
+	return f.Bytes(), err
 }
 
 // ReadDecision gives the decision id back from its file.
@@ -200,13 +219,7 @@ func record(w Workspace, prefix string, build func(id string) (head any, body, m
 		return Recorded{}, err
 	}
 	head, body, message := build(ids[0])
-	return commitRecord(w, ids[0], head, body, message)
-}
-
-// commitRecord writes the record and commits its path alone, with the trailer SE-Record (R6). Off a work branch the
-// file is written but not committed: it joins the next checkpoint (R7).
-func commitRecord(w Workspace, id string, head any, body, message string) (Recorded, error) {
-	p := recordPath(id)
+	p := recordPath(ids[0])
 	y, err := yaml.Marshal(head)
 	if err != nil {
 		return Recorded{}, err
@@ -215,15 +228,23 @@ func commitRecord(w Workspace, id string, head any, body, message string) (Recor
 	if body = strings.TrimSpace(body); body != "" {
 		text += "\n" + body + "\n"
 	}
-	if err := w.Files.Write(p, []byte(text), w.By); err != nil {
+	if err := keep.Replace(w.Files, p, w.By, nil, []byte(text)); err != nil {
 		return Recorded{}, refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "the caller owns "+path.Dir(p),
 			"call with the owner of "+path.Dir(p))
 	}
+	return commitRecord(w, ids[0], message)
+}
+
+// commitRecord commits the record id alone, with the trailer SE-Record (R6). Off a work branch the file is written but not
+// committed: it joins the next checkpoint (R7).
+func commitRecord(w Workspace, id, message string) (Recorded, error) {
+	p := recordPath(id)
 	r := Recorded{ID: id, Path: p}
 	if off := onDefault(w.VCS); off != nil {
 		r.Note = "written, not committed (" + off.Cause + "); it joins the next checkpoint"
 		return r, nil
 	}
+	var err error
 	r.Commit, err = w.VCS.Commit(message, sio.Trailers{{Key: TrailerRecord, Value: id}}, []string{p})
 	if err != nil {
 		return r, refuse(errid.VcGit, id+" is written, but its commit failed: "+firstLine(err),
@@ -242,13 +263,12 @@ func recordPath(id string) string {
 
 // front reads the front matter of b into v and gives the text after it.
 func front(b []byte, v any) (string, error) {
-	s, ok := strings.CutPrefix(string(b), "---\n")
-	if !ok {
+	f, ok := keep.Cut(b)
+	if !ok && !strings.HasPrefix(string(b), "---") {
 		return "", errors.New("no front matter")
 	}
-	head, body, ok := strings.Cut(s, "\n---\n")
 	if !ok {
 		return "", errors.New("the front matter has no end")
 	}
-	return strings.TrimSpace(body), yaml.Unmarshal([]byte(head), v)
+	return strings.TrimSpace(keep.LF(f.Body)), yaml.Unmarshal([]byte(f.Head), v)
 }

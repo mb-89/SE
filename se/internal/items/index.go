@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -28,6 +29,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/statedir"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -440,44 +442,22 @@ func firstLine(s string) string {
 	return l
 }
 
-const openFence = "---\n"
-
 // fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
 // gives its whole text as the body. Ported from quackitect (src/index/front.go).
 func fenced(text string) (head, body string, ok bool) {
-	said := strings.ReplaceAll(text, "\r\n", "\n")
-	if !strings.HasPrefix(said, openFence) {
-		return "", said, false
-	}
-	start := len(openFence)
-	end := strings.Index(said[start:], "\n---")
-	if end < 0 {
-		return "", said, false
-	}
-	head = said[start : start+end]
-	body = said[start+end+len("\n---"):]
-	if cut := strings.IndexByte(body, '\n'); cut >= 0 {
-		body = body[cut+1:]
-	} else {
-		body = ""
-	}
-	return head, body, true
+	f, ok := keep.Cut([]byte(text))
+	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.Plain(f.Body), ok
 }
+
+// quotes are the marks of a quotation at the start of a line.
+var quotes = regexp.MustCompile(`^(?:[ \t]*> ?)+`)
 
 // uncoded gives a Markdown text without its fenced code, and with a space for each code span.
 func uncoded(body string) string {
 	var out strings.Builder
-	marks := "" // those that began the block of code
+	var fence keep.Fence
 	for l := range strings.Lines(body) {
-		t := strings.Trim(l, "> \t\r\n")
-		if marks != "" {
-			if strings.HasPrefix(t, marks) && strings.Trim(t, marks[:1]) == "" {
-				marks = ""
-			}
-			continue
-		}
-		if m := fenceMarks.FindStringSubmatch(t); m != nil {
-			marks = m[1] + m[2]
+		if fence.In(quotes.ReplaceAllString(l, "")) { // also in a quotation
 			continue
 		}
 		out.WriteString(codeSpan.ReplaceAllString(l, " "))

@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 const (
@@ -149,20 +150,66 @@ func source(x sio.IO) string {
 	return x.Harness.Caller(x.Env).Said()
 }
 
+// uncoded gives the lines with an empty one for each of a block of code: what stands there is quoted, and no entry. open is the line, from 1,
+// of a block that never ends; 0: none.
+func uncoded(lines []string) (out []string, open int) {
+	out = slices.Clone(lines)
+	var fence keep.Fence
+	for i, l := range lines {
+		if fence.In(l) {
+			out[i] = ""
+		}
+	}
+	return out, fence.Open()
+}
+
 // insertRow puts the row after the last line of the table, so a list of closed entries below it stays below.
 func insertRow(b []byte, row string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
 	at := len(lines)
+	read, _ := uncoded(lines)
 	for i := len(lines) - 1; i >= 0; i-- {
-		if n := len(cellsOf(lines[i])); n == len(entry{}) || n == len(entry{})-1 {
+		if n := len(cellsOf(read[i])); n == len(entry{}) || n == len(entry{})-1 {
 			at = i + 1
 			break
 		}
 	}
-	if at == len(lines) && !strings.HasSuffix(string(b), "\n") {
-		row = "\n" + row
+	return insert(lines, at, row)
+}
+
+// insert puts the line l before lines[at] and changes nothing else: l has the line end of the file, and a file with none at
+// its end keeps none.
+func insert(lines []string, at int, l string) []byte {
+	eol := keep.EOL(strings.Join(lines, ""))
+	if at > 0 && !strings.HasSuffix(lines[at-1], "\n") { // behind the last line
+		l = eol + strings.ReplaceAll(l, "\n", eol)
+	} else {
+		l = strings.ReplaceAll(l, "\n", eol) + eol
 	}
-	return []byte(strings.Join(lines[:at], "") + row + "\n" + strings.Join(lines[at:], ""))
+	return []byte(strings.Join(lines[:at], "") + l + strings.Join(lines[at:], ""))
+}
+
+// insertClosed puts the line of a closed entry behind the last one of the list of closed entries, which is made at the end
+// of the file when there is none.
+func insertClosed(b []byte, l string) []byte {
+	lines := strings.SplitAfter(string(b), "\n")
+	read, _ := uncoded(lines)
+	at := slices.IndexFunc(read, func(l string) bool { return strings.TrimSpace(l) == closedHead })
+	if at < 0 {
+		for at = len(lines); at > 0 && strings.TrimSpace(lines[at-1]) == ""; at-- {
+		}
+		return insert(lines, at, "\n"+closedHead+"\n\n"+l)
+	}
+	last := -1
+	for i := at + 1; i < len(lines) && !strings.HasPrefix(read[i], "## "); i++ {
+		if strings.HasPrefix(read[i], "- ") || last >= 0 && strings.HasPrefix(read[i], "  ") { // an entry, or its next line
+			last = i
+		}
+	}
+	if last < 0 {
+		return insert(lines, at+1, "\n"+l)
+	}
+	return insert(lines, last+1, l)
 }
 
 // closeRaid is `se raid close <id> --reason "<why>"` (C09 error 2): the entry is closed, with the date, the caller
@@ -193,12 +240,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
 			return nil, nil
 		}
-		s := strings.TrimRight(string(old), "\n") + "\n"
-		if !slices.Contains(strings.Split(s, "\n"), closedHead) {
-			s += "\n" + closedHead + "\n\n"
-		}
-		line := fmt.Sprintf("- %s closed %s by %s: %s\n", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)
-		return []byte(s + line), nil
+		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
 	})
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, remedy)
@@ -229,7 +271,7 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	}
 	lines := strings.Split(string(b), "\n")
 	format := ""
-	if strings.TrimSpace(lines[0]) == "---" {
+	if strings.TrimSpace(strings.TrimPrefix(lines[0], keep.BOM)) == "---" {
 		for _, l := range lines[1:] {
 			if strings.TrimSpace(l) == "---" {
 				break
@@ -242,9 +284,13 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	if err := api.Format(raidPath, format, raidFormat); err != nil {
 		return nil, nil, err
 	}
+	read, open := uncoded(lines)
+	if open > 0 { // it would hide each entry below it
+		return nil, nil, fmt.Errorf("the block of code that begins at line %d has no end: %s", open, strings.TrimSpace(lines[open-1]))
+	}
 	var rows []entry
 	closed, inClosed := map[string]bool{}, false
-	for _, l := range lines {
+	for _, l := range read {
 		if strings.HasPrefix(l, "## ") {
 			inClosed = strings.TrimSpace(l) == closedHead
 		}

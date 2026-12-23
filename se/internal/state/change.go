@@ -7,10 +7,13 @@ import (
 	"strconv"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	wstate "se/internal/work/state"
 )
 
@@ -63,7 +66,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 	case len(args) == 4 && args[0] == "drop" && args[2] == "--reason" && strings.TrimSpace(args[3]) != "":
 		return drop(x, args[1], args[3])
 	case len(args) == 2 && (args[0] == "suspects" || args[0] == "gates"):
-		c, a, ok := readChange(x.Files, args[1])
+		c, _, a, ok := readChange(x.Files, args[1])
 		if !ok {
 			return a
 		}
@@ -113,7 +116,7 @@ func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
 		}
 	}
 	c := changeRequest{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: []string{}, Idea: idea}
-	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
+	if err := keep.Replace(x.Files, c.path(), owner, nil, c.text()); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change add again")
 	}
 	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")")
@@ -121,22 +124,30 @@ func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
 
 // drop closes a change request with the reason; the file stays (C34 use 5).
 func drop(x sio.IO, id, reason string) cli.Answer {
-	c, a, ok := readChange(x.Files, id)
+	c, old, a, ok := readChange(x.Files, id)
 	if !ok {
 		return a
 	}
 	if c.State == "closed" {
 		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed already", "nothing to do")
 	}
-	c.State, c.Reason = "closed", reason
-	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
+	f, _ := keep.Cut(old) // readChange read it
+	h, err := keep.Set([]byte(f.Head), [2]string{"state", "closed"}, [2]string{"reason", strings.Join(strings.Fields(reason), " ")})
+	if err != nil {
+		if l := (keep.Lost{}); errors.As(err, &l) {
+			err = l.Below(1)
+		}
+		return cli.Refuse(errid.StateWrite, "cannot close "+c.path()+" ("+err.Error()+")", "write state: closed and the reason there by hand")
+	}
+	f.Head = string(h)
+	if err := keep.Replace(x.Files, c.path(), owner, old, f.Bytes()); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change drop again")
 	}
 	return cli.Result("closed " + c.ID)
 }
 
-// readChange reads the change request id; else the refusal, with the closest names.
-func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
+// readChange reads the change request id, with its bytes; else the refusal, with the closest names.
+func readChange(f sio.Files, id string) (changeRequest, []byte, cli.Answer, bool) {
 	c := changeRequest{ID: id}
 	b, err := f.Read(c.path())
 	if errors.Is(err, sio.ErrNotFound) {
@@ -146,20 +157,20 @@ func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
 			known = append(known, strings.TrimSuffix(n, ".md"))
 		}
 		if len(known) == 0 {
-			return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
+			return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
 		}
-		return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
+		return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
 	}
 	if err != nil {
-		return c, cli.Fail(errid.StateRead, "cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
+		return c, nil, cli.Fail(errid.StateRead, "cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
 	}
 	keys, body := FrontMatter(b)
 	if err := api.Format(c.path(), keys["format"], changeFormat); err != nil {
-		return c, unreadable(err, "check "+c.path()), false
+		return c, nil, unreadable(err, "check "+c.path()), false
 	}
 	c.Enters, c.State, c.Reason = keys["enters"], keys["state"], keys["reason"]
 	c.Changes, c.Idea = List(keys["changes"]), strings.TrimSpace(body)
-	return c, cli.Answer{}, true
+	return c, b, cli.Answer{}, true
 }
 
 // suspects gives the items to rework, those that trace to a changed item, and the items to check, those that trace
@@ -261,20 +272,52 @@ func gateLines(later []Step, c changeRequest, rework, check map[string]bool, all
 	return strings.Join(lines, "\n")
 }
 
-// FrontMatter gives the keys of the front matter of a Markdown file ("key: value" lines between two "---" lines)
-// and the text after it. A file with no front matter gives no keys and the whole text.
+// FrontMatter gives the keys of the front matter of a Markdown file at its top level, each as a text without quotes and comments: a list of
+// texts as "[a, b]", and no map. It gives the text after it too. A file with no front matter gives no keys and the whole text. Where the
+// front matter is no YAML, as a note of a person can be, the lines "key: value" count.
 func FrontMatter(b []byte) (map[string]string, string) {
 	keys := map[string]string{}
-	head, rest, ok := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n")
-	if !strings.HasPrefix(string(b), "---\n") || !ok {
-		return keys, string(b)
+	f, ok := keep.Cut(b)
+	if !ok {
+		return keys, keep.Plain(f.Body)
 	}
-	for _, l := range strings.Split(head, "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok {
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
+		for i, m := 0, doc.Content[0].Content; i+1 < len(m); i += 2 {
+			switch v := m[i+1]; v.Kind {
+			case yaml.ScalarNode, yaml.AliasNode:
+				keys[m[i].Value] = strings.TrimSpace(strings.Join(texts(v), ""))
+			case yaml.SequenceNode:
+				keys[m[i].Value] = "[" + strings.Join(texts(v), ", ") + "]"
+			}
+		}
+		return keys, keep.LF(f.Body)
+	}
+	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
+		if k, v, ok := strings.Cut(l, ":"); ok && l[0] != ' ' && l[0] != '\t' { // an indented line belongs to the key above it
 			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
-	return keys, rest
+	return keys, keep.LF(f.Body)
+}
+
+// texts gives the texts of a value of YAML: those of a list in a list too, and an entry of a map as it is written, "F1: x".
+func texts(n *yaml.Node) (out []string) {
+	switch n.Kind {
+	case yaml.AliasNode: // it is not followed: an anchor can hold itself
+		return []string{"*" + n.Value}
+	case yaml.SequenceNode:
+		for _, e := range n.Content {
+			out = append(out, texts(e)...)
+		}
+		return out
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			out = append(out, n.Content[i].Value+": "+strings.Join(texts(n.Content[i+1]), " "))
+		}
+		return out
+	}
+	return []string{n.Value}
 }
 
 // List reads a front matter list, "[a, b]", as its items.

@@ -3,6 +3,7 @@ package sedoc
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -188,5 +189,90 @@ func TestHistoryLine(t *testing.T) {
 	}
 	if last, _ := s.last("docs/transport.md"); last.State != Complete {
 		t.Errorf("the last state is %s", last.State)
+	}
+}
+
+// A patch that cannot be written around what a person wrote changes nothing: it names the lines and the way on.
+func TestAPatchThatCannotKeepTheTextIsRefused(t *testing.T) {
+	s, fs := service(t)
+	const p = "docs/transport.md"
+	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := fs.Read(p)
+	title := transport(t).(map[string]any)["title"].(string)
+	home := strings.Replace(string(b), "\ntitle: "+title, "\ntitle: &t "+title, 1)
+	home = strings.Replace(home, "\nse:\n", "\nmine: 1\nse:\n", 1)
+	line := 1 + strings.Count(home[:strings.Index(home, "title: &t")], "\n")
+	// another field holds the same text through the anchor of the person
+	at := strings.Index(home, "criteria:")
+	label := strings.Index(home[at:], "label: ")
+	if label < 0 {
+		t.Fatalf("no label in\n%s", home)
+	}
+	end := at + label + strings.IndexByte(home[at+label:], '\n')
+	home = home[:at+label] + "label: *t" + home[end:]
+	_ = fs.Seed(p, []byte(home))
+	_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+	r, ok := err.(*msg.Refusal)
+	if !ok || !strings.Contains(r.Cause, fmt.Sprintf("line %d: title: &t", line)) || !strings.Contains(r.Cause, "nothing is written") || !strings.Contains(r.Remedy, "by hand") {
+		t.Errorf("%v; want a refusal that names line %d", err, line)
+	}
+	if now, _ := fs.Read(p); string(now) != home {
+		t.Errorf("the home changed:\n%s", now)
+	}
+}
+
+// A field may hold a block of code: the home reads back whole.
+func TestAFieldHoldsABlockOfCode(t *testing.T) {
+	tp := pugh(t)
+	v := clone(transport(t)).(map[string]any)
+	v["title"] = "Run\n```sh\nse test\n```\nthen look"
+	home, err := tp.Home(Doc{Template: tp.Ref(), ID: "x", State: Draft, Instance: v})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := ReadHome(home); err != nil || Hash(d.Instance) != Hash(v) {
+		t.Errorf("the home reads as another document: %v\n%s", err, home)
+	}
+}
+
+// The first block of a document is its data, as it always was. A document with a second one, an example or an older version, is read, and a
+// patch of it is refused with the lines of both.
+func TestASecondBlockIsNoGuess(t *testing.T) {
+	const p = "docs/transport.md"
+	for name, add := range map[string]string{
+		"an older version below": "\n## Before\n\n```se:pugh\ntitle: old\n```\n",
+		"an example below":       "\n````md\n```se:pugh\ntitle: an example\n```\n````\n",
+	} {
+		s, fs := service(t)
+		if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := fs.Read(p)
+		home := strings.Replace(string(b), "```se:pugh\n", "- ```sh\n  run\n  ```\n\n```se:pugh\n", 1) + add
+		_ = fs.Seed(p, []byte(home))
+		if d, err := ReadHome([]byte(home)); err != nil || Hash(d.Instance) != Hash(transport(t)) {
+			t.Errorf("%s: read as other data: %v", name, err)
+		}
+		_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+		r, ok := err.(*msg.Refusal)
+		if now, _ := fs.Read(p); !ok || strings.Count(r.Cause, "```se:pugh") != 2 || !strings.Contains(r.Cause, "more than one block") || string(now) != home {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A field may hold the line that begins the block of its own document: the next patch goes through.
+func TestAFieldHoldsTheMarkOfItsBlock(t *testing.T) {
+	const p = "docs/transport.md"
+	s, _ := service(t)
+	inst := transport(t).(map[string]any)
+	inst["title"] = "Two\n```se:pugh\ntitle: x\n```\n"
+	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": inst})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}})); err != nil {
+		t.Error(err)
 	}
 }
