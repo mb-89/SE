@@ -221,8 +221,9 @@ func (m *Local) gone(nc *nats.Conn) func() {
 		return func() {}
 	}
 	return func() {
-		for end := time.Now().Add(startWait); up.srv.GetClient(id) != nil && time.Now().Before(end); { // a hang guard only
-			time.Sleep(time.Millisecond)
+		c := clock.Real{}
+		for end := c.Now().Add(startWait); up.srv.GetClient(id) != nil && c.Now().Before(end); { // a hang guard only
+			c.Sleep(time.Millisecond)
 		}
 	}
 }

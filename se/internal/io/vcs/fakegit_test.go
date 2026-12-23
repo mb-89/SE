@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -109,8 +108,8 @@ func testGit(t *testing.T) (dir, git string) {
 	}
 	dir = t.TempDir()
 	name := filepath.Join(dir, "git")
-	if runtime.GOOS == "windows" {
-		name += ".exe"
+	if e := filepath.Ext(self); e == ".exe" { // of this test program on Windows
+		name += e
 	}
 	if err := os.WriteFile(name, b, 0o700); err != nil {
 		t.Fatal(err)
