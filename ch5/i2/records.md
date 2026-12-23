@@ -1053,7 +1053,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   overhaul tier only covered the case-file suite, and the can-fail runner (AT1.1) was not built yet. Cloud boxes
   share their host, so a fixed time limit there is noise. They also have no hardware counters, but Cachegrind counts
   instructions for Go binaries within about 0.1 % between runs.
-- **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit, `ch7/i2/night1/retro.md`.
+- **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit.
 
 ### DEC-U39 Broken links and the change message of Items
 

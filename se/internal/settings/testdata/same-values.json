@@ -91,6 +91,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.retro",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
@@ -617,6 +624,13 @@
  },
  {
   "Key": "rule.chk-099.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-100.level",
   "Value": "error",
   "Source": "default",
   "By": "se",

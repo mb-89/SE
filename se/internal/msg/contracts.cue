@@ -919,9 +919,9 @@ package msg
 		source: "learn" | "pages" | "process" | "benchmark"
 		args:   close({path: #Text, template: #Text, fields: {...}, body?: string})
 		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
-		if source == "learn" {args: path: =~"^docs/(findings|retro)/"}
+		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
 		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
-		if source == "process" {args: path: =~"^docs/" & !~"^docs/(findings|retro)/"}
+		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
 	}
 	guarantee: #Item
@@ -1031,7 +1031,7 @@ choices: [
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
