@@ -1,6 +1,8 @@
 package line
 
 import (
+	"cmp"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,6 +11,8 @@ import (
 )
 
 var (
+	// shortFile are short options of which the last one names the file of the message, as in -qaF.
+	shortFile = regexp.MustCompile(`^-[a-zA-Z]+[Ft]$`)
 	// recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can
 	// be written as \n, for printf.
 	recordLine = regexp.MustCompile(`(?m)(?:^|\\n|^-[a-zA-Z]+|^--[a-z-]+=)[ \t"']*(SE-[A-Za-z][A-Za-z-]*)[ \t]*[:=]`)
@@ -22,17 +26,24 @@ func messages() []string {
 // byHand is the trailer that a person or an agent writes: the decision of a retro that a commit builds.
 const byHand = "SE-Decision"
 
+// blessed is the trailer of the yes of the person (F61.d).
+const blessed = "SE-Blessed"
+
 // Record gives the name of the record of SE (SE-Fits, SE-Blessed, SE-Step) that a command of the line writes into the message
 // of a commit by hand, or "". SE reads such a line as its own word, or as the yes of the person. It looks at the words, at
 // the files that read can open, and at the whole line where the message comes on standard input.
 func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) string {
 	in := func(s string) string {
+		first := ""
 		for _, m := range recordLine.FindAllStringSubmatch(s, -1) {
+			if m[1] == blessed {
+				return blessed // the gravest of them, whatever stands before it
+			}
 			if m[1] != byHand {
-				return m[1]
+				first = cmp.Or(first, m[1])
 			}
 		}
-		return ""
+		return first
 	}
 	file := func(p string) string {
 		if p == "" || read == nil {
@@ -53,6 +64,7 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 			continue
 		}
 		piped := sub == "am"
+		dir, _ := gitFolder("", r.Words) // of git -C
 		for i, w := range rest {
 			if n := in(w); n != "" {
 				return n
@@ -66,7 +78,7 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 			case named && (from == "-" || from == "/dev/stdin"):
 				piped = true
 			case named, sub == "am" && !strings.HasPrefix(w, "-"):
-				if n := file(from); n != "" {
+				if n := cmp.Or(file(from), file(path.Join(dir, from)), in(text)); n != "" { // the line can write the file first
 					return n
 				}
 			}
@@ -89,7 +101,7 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 // messageFile gives the file that the word w names for a message, with before the word before it: -F x, -Fx, --file x,
 // --file=x, and the same for a template (-t).
 func messageFile(before, w string) (file string, ok bool) {
-	if slices.Contains([]string{"-F", "--file", "-t", "--template"}, before) {
+	if slices.Contains([]string{"-F", "--file", "-t", "--template"}, before) || shortFile.MatchString(before) {
 		return w, true
 	}
 	for _, p := range []string{"--file=", "--template=", "-F", "-t"} {

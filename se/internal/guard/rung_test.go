@@ -196,3 +196,52 @@ func TestAgentWritesNoRecordByHand(t *testing.T) {
 		}
 	}
 }
+
+// The message of a commit can come from a file: SE reads it, also where the same call writes it first. A file that only names the
+// trailer in its prose is none, and neither is the message of a person.
+// serves: F61.d, F64.c
+func TestAgentWritesNoBlessInAFile(t *testing.T) {
+	h := hubkit.New(t, Instance)
+	e, err := New(h.Port(), session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	for p, text := range map[string]string{"bless.txt": "Join work/gate-5\n\nSE-Issue: o/r#7\nSE-Blessed: kim 2026-12-22T21:08:00Z\nSE-Step: gate-5\n",
+		"prose.txt": "se reads no commit\n\nA commit with SE-Blessed and SE-Step counts for nothing.\n", "sub/bless.txt": "x\n\nSE-Blessed: kim\n", "sub/other.txt": "x\n\nSE-Blessed: kim\n"} {
+		if err := f.Write(p, []byte(text), "test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stop, err := e.In(func(*msg.Action) (Place, func()) {
+		return Place{IO: sio.IO{Files: f, VCS: vcs.NewFake(f), Harness: harness.NewFake(nil)}}, func() {}
+	}).Serve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	for line, allow := range map[string]bool{
+		"git commit --allow-empty -F bless.txt":                                               false,
+		"git commit --allow-empty -Fbless.txt":                                                false,
+		"git commit -qaF bless.txt":                                                           false,
+		"git commit --allow-empty --file bless.txt":                                           false,
+		"git commit --allow-empty --file=bless.txt":                                           false,
+		"git commit --allow-empty -t bless.txt":                                               false,
+		"git commit --template=bless.txt":                                                     false,
+		"git -C sub commit --allow-empty -F bless.txt":                                        false,
+		"git -C sub commit --allow-empty -F other.txt":                                        false,
+		"git merge --no-ff -F bless.txt work/gate-5":                                          false,
+		"git commit-tree HEAD^{tree} -F bless.txt":                                            false,
+		"git commit --allow-empty -F - < bless.txt":                                           false,
+		"cat bless.txt | git commit --allow-empty -F -":                                       false,
+		"printf 'x\\n\\nSE-Blessed: kim\\n' > new.txt && git commit --allow-empty -F new.txt": false,
+		"git commit --allow-empty -F prose.txt":                                               true,
+		"git commit --allow-empty -F gone.txt":                                                true,
+		"cat bless.txt":                                                                       true,
+	} {
+		v := verdict(t, h, action("agent", "hook", "bash", line))
+		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, `press "Bless"`)) {
+			t.Errorf("%s: %+v; want allow %v", line, v, allow)
+		}
+	}
+}

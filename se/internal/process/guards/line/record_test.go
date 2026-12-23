@@ -48,7 +48,7 @@ func TestRecord(t *testing.T) {
 		`grep "SE-Fits: " msg.txt && git commit -m x`:                        "",
 		`git log --format='%(trailers:key=SE-Fits)' && git commit -m "done"`: "",
 	} {
-		runs, err := shell.Runs(text, false, nil)
+		runs, err := shell.Runs(text, shell.Bash, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", text, err)
 		}

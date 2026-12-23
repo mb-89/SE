@@ -127,17 +127,35 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		if err != nil {
 			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
 		}
-		remedy := "the person types se " + s.ID + " in a terminal of their own and reads the texts there; fill " + notesPath(s.ID) + " with them"
-		for _, n := range open {
-			switch {
-			case !slices.Contains(blank, n.ID):
-			case ownTerminal(x, t): // a note is private: an agent gets its name only, as from se retro
-				texts, remedy = append(texts, n.ID+": "+strings.Join(strings.Fields(n.Text), " ")), "fill "+notesPath(s.ID)
-			default:
-				texts = append(texts, n.ID)
-			}
+	}
+	unread, err := unreadNotes(x, open)
+	if err != nil {
+		return refuse(shownPath+" cannot be read ("+err.Error()+")", "check the folder")
+	}
+	show := slices.DeleteFunc(slices.Clone(open), func(n notes.Open) bool { // what has no answer yet, or is dropped with nobody having read it
+		i := slices.IndexFunc(now.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
+		return !slices.Contains(blank, n.ID) && (!unread[n.ID] || now.Entries[i].Disposition != "" && now.Entries[i].Disposition != dropped)
+	})
+	switch {
+	case len(show) > 0 && ownTerminal(x, t): // a note is private: an agent gets its name only, as from se retro
+		for _, n := range show {
+			texts = append(texts, n.ID+": "+strings.Join(strings.Fields(n.Text), " "))
 		}
-		return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), remedy)
+		if err := readNow(x, show); err != nil {
+			return refuse("cannot write "+shownPath+" ("+err.Error()+")", "check the folder")
+		}
+		return refuse(count(len(show), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), "fill "+notesPath(s.ID))
+	case len(blank) > 0:
+		return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(blank, "; "),
+			"the person types se "+s.ID+" in a terminal of their own and reads the texts there; fill "+notesPath(s.ID)+" with them")
+	}
+	for _, e := range now.Entries {
+		if e.Disposition == dropped && unread[e.Note] {
+			texts = append(texts, e.Note)
+		}
+	}
+	if len(texts) > 0 {
+		return refuse(strings.Join(texts, ", ")+" is dropped, and nobody read its text", "the person types se "+s.ID+" in a terminal of their own and reads it there; then drop it, or give it another answer")
 	}
 	if fs := notes.Check(now, list); len(fs) > 0 {
 		var causes []string
@@ -157,12 +175,93 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		if a = same(a); a.Kind != cli.Done {
 			return a
 		}
+		if err := keepSettled(x, g, open, now); err != nil { // the store deletes each text for good
+			return a.Warn("the notes stay open: cannot keep what they said ("+err.Error()+")", "se "+s.ID+" names them again at the next preparation")
+		}
 		if err := settle(); err != nil {
 			return a.Warn("cannot close the settled notes ("+err.Error()+")", "se "+s.ID+" names them again at the next preparation")
 		}
-		a.Result += "\n" + count(len(open), "note") + " settled, " + count(len(asks), "open question") + " for " + g.ID
+		a.Result += "\n" + count(len(open), "note") + " settled, " + count(len(asks), "open question") + " for " + g.ID +
+			"; what they said stays on this machine, in " + settledPath
 		return a
 	}, nil
+}
+
+// The notes that a gate preparation settled, on this machine only, for a note is private: which of them a person has read, and
+// what each said, with its answer.
+const (
+	shownPath   = ".se/settled/read.txt"
+	settledPath = ".se/settled/notes.md"
+)
+
+// dropped is the disposition of a note that nobody does anything with (notes.Dispositions).
+const dropped = "dropped"
+
+// unreadNotes gives those of the notes whose text no person has read in a terminal.
+func unreadNotes(x sio.IO, open []notes.Open) (map[string]bool, error) {
+	b, err := x.Files.Read(shownPath)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, n := range open {
+		out[n.ID] = !slices.Contains(strings.Fields(string(b)), n.ID)
+	}
+	return out, nil
+}
+
+// readNow keeps that a person gets the texts of the notes to read.
+func readNow(x sio.IO, shown []notes.Open) error {
+	b, err := x.Files.Read(shownPath)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return err
+	}
+	for _, n := range shown {
+		if !slices.Contains(strings.Fields(string(b)), n.ID) {
+			b = append(b, n.ID+"\n"...)
+		}
+	}
+	return x.Files.Write(shownPath, b, process.ModuleName)
+}
+
+// keepSettled adds the text of each note to settledPath, with its answer, who gave it and when.
+func keepSettled(x sio.IO, g state.Step, open []notes.Open, r notes.Report) error {
+	b, err := x.Files.Read(settledPath)
+	if errors.Is(err, sio.ErrNotFound) {
+		b, err = []byte("# What the settled notes said\n\nOnly on this machine. The newest is the last.\n"), nil
+	}
+	if err != nil {
+		return err
+	}
+	c := x.Harness.Caller(x.Env)
+	by := strings.TrimSpace(c.Said() + " " + c.Chat)
+	for _, n := range open {
+		i := slices.IndexFunc(r.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
+		if i < 0 {
+			continue
+		}
+		e := r.Entries[i]
+		b = fmt.Appendf(b, "\n## %s\n\n%s\n\n- answer: %s\n- by: %s, before %s, %s\n", n.ID, strings.TrimSpace(n.Text), e.Disposition, by, g.ID, x.Clock.Now().UTC().Format("2006-01-02 15:04"))
+		if why := strings.TrimSpace(e.Fields["reason"]); why != "" {
+			b = append(b, "- why: "+why+"\n"...)
+		}
+	}
+	return x.Files.Write(settledPath, b, process.ModuleName)
+}
+
+// stepDone is se step done: the preparation of a gate still needs its open notes settled.
+func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
+	done := func(a cli.Answer) cli.Answer { return a }
+	if len(args) == 4 && args[0] == "done" && state.Mode(x) == "SE" {
+		model, err := state.Model(x.Files, x.VCS) // one that does not load is refused below
+		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[1] }); err == nil && i >= 0 {
+			var refused *cli.Answer
+			if done, refused = prepared(x, model[i], model, t); refused != nil {
+				return *refused
+			}
+		}
+	}
+	return done(state.StepCmd(x, args))
 }
 
 // why gives the cause of an error in words.
