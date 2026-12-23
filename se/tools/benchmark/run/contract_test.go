@@ -25,7 +25,7 @@ func served(t *testing.T) (*hubkit.Hub, *Benchmark) {
 	c := clock.NewFake(at)
 	o := &outcomes{clock: c, script: map[string]Outcome{}, mins: map[string]int{}}
 	b := New(h.Port(), Options{Suite: suite("t1-fix-the-typo", "Fix the typo."), Clock: c, Version: "0.4.0",
-		Model: "opus-4", Outcomes: o})
+		Model: "opus-4", Start: o.start, Outcomes: o})
 	stop, err := b.Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
@@ -37,8 +37,6 @@ func served(t *testing.T) (*hubkit.Hub, *Benchmark) {
 // runCalls are the calls of the examples "se benchmark run --no-ask" and "/se:benchmark".
 const runCalls = `[
  {"name": "items/query", "ask": {"args": {"template": "benchmark-run"}}, "reply": {"answer": []}},
- {"name": "session/start", "ask": {"args": {"role": "worker", "se": "on"}}, "reply": {"answer": {"type": "session", "v": 1, "event": "start", "session": "b-1", "role": "worker", "harness": "claude-code"}}},
- {"name": "session/start", "ask": {"args": {"role": "worker", "se": "off"}}, "reply": {"answer": {"type": "session", "v": 1, "event": "start", "session": "b-2", "role": "worker", "harness": "claude-code"}}},
  {"name": "items/put", "ask": {"source": "benchmark", "args": {"template": "benchmark-run"}}, "reply": {"answer": {"type": "item", "v": 1, "path": "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md", "template": "benchmark-run", "hash": "b1", "fields": {}, "body": ""}}}
 ]`
 

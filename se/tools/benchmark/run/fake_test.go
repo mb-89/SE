@@ -14,8 +14,8 @@ import (
 	"se/internal/msg"
 )
 
-// The fakes of the element tests: a hub port that answers items/query, items/put and session/start in memory, a
-// suite in a map file system, and scripted outcomes that move the fake clock.
+// The fakes of the element tests: a hub port that answers items/query and items/put in memory, a suite in
+// a map file system, and scripted sessions with outcomes that move the fake clock.
 
 // at is the fake time of the tests.
 var at = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
@@ -42,7 +42,6 @@ type port struct {
 	items       map[string]*msg.Item
 	calls       []msg.Message // the asks, in order
 	names       []string      // the names of the asks, in order
-	sessions    int
 	release     sio.Value
 	written     map[string][]msg.Message
 }
@@ -102,10 +101,6 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 			Hash: "h", Fields: fields, Body: body}
 		p.items[path] = it
 		return []msg.Message{it}, nil
-	case "session/start":
-		p.sessions++
-		return []msg.Message{&msg.Session{Type: "session", V: 1, Event: "start",
-			Session: fmt.Sprintf("b-%d", p.sessions), Role: "worker", Harness: "claude-code"}}, nil
 	case "log/append":
 		return []msg.Message{&msg.Answer{}}, nil
 	}
@@ -133,6 +128,18 @@ type outcomes struct {
 	mins   map[string]int
 	seen   []string // "<task>/<arm>/<session>"
 	change func()
+
+	starts  []string         // "<task>/<arm>" of each session that was asked for
+	noStart func() error     // why no session starts; nil: each does
+	faults  map[string]error // the harness fault at the outcome of <task>/<arm>
+}
+
+func (o *outcomes) start(t Task, arm string) (*msg.Session, error) {
+	o.starts = append(o.starts, t.ID+"/"+arm)
+	if o.noStart != nil {
+		return nil, o.noStart()
+	}
+	return &msg.Session{Type: "session", V: 1, Event: "start", Session: fmt.Sprintf("b-%d", len(o.starts)), Role: "worker", Harness: "claude-code"}, nil
 }
 
 func (o *outcomes) Outcome(t Task, arm string, s *msg.Session) (Outcome, error) {
@@ -148,6 +155,9 @@ func (o *outcomes) Outcome(t Task, arm string, s *msg.Session) (Outcome, error) 
 		o.change = nil
 		c()
 	}
+	if err := o.faults[key]; err != nil {
+		return Outcome{Passed: true, Tokens: 7}, err // what comes with a fault counts for nothing
+	}
 	if r, ok := o.script[key]; ok {
 		return r, nil
 	}
@@ -159,7 +169,7 @@ func bench(p *port, model string) (*Benchmark, *outcomes, fstest.MapFS) {
 	c := clock.NewFake(at)
 	o := &outcomes{clock: c, script: map[string]Outcome{}, mins: map[string]int{}}
 	s := twoTasks()
-	b := New(p, Options{Suite: s, Clock: c, Version: "0.4.0", Model: model, Outcomes: o,
+	b := New(p, Options{Suite: s, Clock: c, Version: "0.4.0", Model: model, Start: o.start, Outcomes: o,
 		Settings: map[string]any{"effort": "high"}})
 	return b, o, s
 }

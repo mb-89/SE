@@ -6,6 +6,6 @@
    "patch": [{"op": "remove", "path": "/tests/2/red_because"}],
    "errors": [{"path": "/tests", "rule": "doc-120", "says": "why it is red"}]},
   {"fault": "one ID twice",
-   "patch": [{"op": "replace", "path": "/tests/1/id", "value": "T1"}],
+   "patch": [{"op": "replace", "path": "/tests/1/id", "value": "IT1"}],
    "errors": [{"path": "/tests", "rule": "doc-120", "says": "ID of its own"}]}
 ]

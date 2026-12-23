@@ -9,6 +9,9 @@
       "files": [
         "src/sensor"
       ],
+      "uses": [
+        "nothing"
+      ],
       "carries": [
         "F1"
       ]
@@ -20,6 +23,10 @@
       "hides": "how long it waits",
       "files": [
         "src/brain"
+      ],
+      "uses": [
+        "E1",
+        "E3"
       ],
       "carries": [
         "F1",
@@ -34,6 +41,9 @@
       "files": [
         "src/lamp"
       ],
+      "uses": [
+        "nothing"
+      ],
       "carries": [
         "F1",
         "F3"
@@ -46,6 +56,9 @@
       "hides": "the mount",
       "files": [
         "case/"
+      ],
+      "uses": [
+        "nothing"
       ],
       "carries": [
         "F4",

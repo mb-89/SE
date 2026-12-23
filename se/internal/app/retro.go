@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/learn"
+	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/state"
@@ -58,7 +59,8 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	return cli.Result(strings.Join(append(lines, link), "\n"))
 }
 
-// asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides.
+// asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides. Without
+// se-flow no issue can be read, and the person decides in the chat.
 func asking(x sio.IO) []string {
 	n, ds, err := learn.Decisions(x.Files)
 	if err != nil {
@@ -68,6 +70,10 @@ func asking(x sio.IO) []string {
 	if len(ds) < 2 {
 		return lines // only the last question: nothing to decide
 	}
+	if !state.Flow(x.VCS) {
+		return append(lines, "Ask the person in the chat, and answer nothing for them:", retrospect.Questions(ds),
+			"Then call se_retro_answer with their own words, a line for each decision, such as 1 yes. The report says that they came through the session.")
+	}
 	return append(lines, "The person decides in an issue. Write one, with node .flow/flow.html new work-item <file>. Its open points are these rows, unchanged:",
 		retrospect.Rows(n, ds), "Once the person has answered on it, call se_retro_answer with its number.")
 }
@@ -76,15 +82,28 @@ func asking(x sio.IO) []string {
 // The agent names the issue and no answer: SE reads the answers from the issue itself, as se-flow read it from GitHub.
 func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 	number, _ := strconv.Atoi(fmt.Sprint(args["issue"]))
-	issue, err := work.ReadIssue(x, number)
-	var said []retrospect.Said
-	for _, c := range issue.Person {
-		said = append(said, retrospect.Said(c))
-	}
+	words, _ := args["words"].(string)
 	var out []learn.Outcome
 	var page string
-	if err == nil {
-		out, page, err = learn.Decide(x, issue.Body, said)
+	var err error
+	var issue work.SavedIssue
+	switch flow := state.Flow(x.VCS); {
+	case flow && (words != "" || number == 0):
+		err = msg.Refuse(errid.LearnRetroUnanswered, "an agent hands in no answer of the person here", "the number of the issue on which the person answered",
+			"the person answers on the issue; then give its number")
+	case !flow && (number != 0 || strings.TrimSpace(words) == ""):
+		err = msg.Refuse(errid.LearnRetroUnanswered, "this project has no se-flow, so SE reads no issue", "the words of the person, a line for each decision, such as 1 yes",
+			"ask the person in the chat, and give their words")
+	case flow:
+		if issue, err = work.ReadIssue(x, number); err == nil {
+			var said []retrospect.Said
+			for _, c := range issue.Person {
+				said = append(said, retrospect.Said(c))
+			}
+			out, page, err = learn.Decide(x, retrospect.ByPerson, issue.Body, said)
+		}
+	default:
+		out, page, err = learn.Decide(x, retrospect.BySession, "", []retrospect.Said{{Body: words, At: x.Clock.Now()}})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -104,14 +123,41 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 			continue
 		}
 		lines = append(lines, o.Title+": "+o.Text)
+		if o.Words != "" {
+			lines = append(lines, keepNote(x, o.Words))
+		}
 		if o.Brief != "" {
 			lines = append(lines, o.Brief)
+		}
+	}
+	if state.Flow(x.VCS) && slices.ContainsFunc(out, func(o learn.Outcome) bool { return o.Brief != "" }) {
+		lines = append(lines, "The issue goes to the project with node .flow/flow.html new work-item <file>.")
+	}
+	if _, ds, err := learn.Decisions(x.Files); err == nil {
+		if open := retrospect.Open(ds); len(open) > 0 {
+			lines = append(lines, "Still open: "+strings.Join(open, "; ")+".")
 		}
 	}
 	if page != "" {
 		lines = append(lines, "The report shows the answers: "+page)
 	}
 	return cli.Result(strings.Join(lines, "\n"))
+}
+
+// keepNote keeps the words of the person as a private note of this session, and says what became of them.
+func keepNote(x sio.IO, words string) string {
+	var session string
+	if x.Harness != nil {
+		session = x.Harness.Caller(x.Env).Chat
+	}
+	p, err := x.Hub.Port(cli.ModuleName)
+	if err == nil {
+		_, err = p.Call(notes.AddName, &msg.Request{Kind: notes.AddName, Actor: "agent", Session: session, Args: map[string]any{"text": words}})
+	}
+	if err != nil {
+		return "It is no note yet: " + err.Error()
+	}
+	return "It is a private note, too."
 }
 
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).

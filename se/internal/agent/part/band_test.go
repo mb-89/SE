@@ -1,4 +1,4 @@
-package main
+package part
 
 import (
 	"encoding/json"
@@ -6,11 +6,13 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/testkit/hubkit"
 )
 
 // feeds is a feed's files port that hands each look to the test: the feed that it wrote. It holds none, so each look
@@ -47,12 +49,30 @@ func (b feeds) none(t *testing.T, what string) {
 	}
 }
 
+// busHub is a sio.Hub over one bus.
+type busHub struct{ b *hub.Bus }
+
+func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
+func (h busHub) Close()                             {}
+
+// bus gives the bus of a workspace.
+func bus(t *testing.T) *hub.Bus {
+	t.Helper()
+	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	return b
+}
+
 // AB5.4: the band part looks at once, after a write of a value it shows, and after each Look with no write. Writes close
 // together bring one look, after Rest. After its stop it looks no more.
 func TestBandPartLooksWhenAValueIsWritten(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	fs := feeds(make(chan statusbar.Feed, 8))
-	_, b := live(t)
+	b := bus(t)
 	work, err := b.Port("work")
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +111,7 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	fs := feeds(make(chan statusbar.Feed, 8))
 	asked := make(chan bool, 8)
-	_, b := live(t)
+	b := bus(t)
 	stop := feeder(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return fs, false }, func(string, statusbar.Feed) error { return nil })("/work/other", busHub{b})
 	defer stop()
 	for look := 1; look <= 2; look++ {

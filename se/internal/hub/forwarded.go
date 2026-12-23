@@ -9,14 +9,14 @@ import (
 )
 
 // Forwarded gives the hub of the workspace at top as a part in the module host sees it (MOD1.9.2): each operation
-// goes through the subjects of the module host, on the hub of m, to the workspace's hub h. A test runs a part both
-// ways with it. stop ends the forwarding.
-func (m *Local) Forwarded(top string, h sio.Hub) (hb sio.Hub, stop func(), err error) {
-	return m.forwarded(top, h, func(c Conn) Conn { return c })
+// goes through the subjects of the module host, on the hub of m, to the workspace's hub h. The module host runs modules.
+// A test runs a part both ways with it. stop ends the forwarding.
+func (m *Local) Forwarded(top string, h sio.Hub, modules ...string) (hb sio.Hub, stop func(), err error) {
+	return m.forwarded(top, h, func(c Conn) Conn { return c }, modules)
 }
 
 // forwarded is Forwarded with each of the two connections as through gives it.
-func (m *Local) forwarded(top string, h sio.Hub, through func(Conn) Conn) (hb sio.Hub, stop func(), err error) {
+func (m *Local) forwarded(top string, h sio.Hub, through func(Conn) Conn, modules []string) (hb sio.Hub, stop func(), err error) {
 	if h, _ := m.running(); h == nil {
 		if err := m.Spawn(); err != nil {
 			return nil, nil, err
@@ -32,7 +32,7 @@ func (m *Local) forwarded(top string, h sio.Hub, through func(Conn) Conn) (hb si
 	}
 	f, err := newForward(ends[0], Host{Workspace: func(t string) (sio.Hub, bool) { return h, t == top },
 		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {},
-		Each: func(func(string, sio.Hub) func()) {}})
+		Each: func(func(string, sio.Hub) func()) {}}, modules)
 	if err != nil {
 		return nil, nil, err
 	}

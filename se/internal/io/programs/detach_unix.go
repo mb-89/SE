@@ -32,8 +32,11 @@ func LeadsSession(pid int) (bool, error) {
 }
 
 // passOn lets run, which is detached, have the handle f too, and gives its number there.
-func passOn(run *exec.Cmd, f *os.File) int {
-	detached(run).ExtraFiles = append(run.ExtraFiles, f)
+func passOn(run *exec.Cmd, f *os.File) int { return pass(detached(run), f) }
+
+// pass lets run have the handle f too, and gives its number there.
+func pass(run *exec.Cmd, f *os.File) int {
+	run.ExtraFiles = append(run.ExtraFiles, f)
 	return 2 + len(run.ExtraFiles)
 }
 

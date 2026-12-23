@@ -1,4 +1,4 @@
-package main
+package part
 
 import (
 	"errors"
@@ -27,7 +27,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	}
 	seed(sampleModel("a"))
 	h := hubkit.New(t, process.ModuleName)
-	stop := startSteps(tree, nil, h.Hub())
+	stop := Steps(tree, nil, h.Hub())
 	defer stop()
 	ids := func() []string {
 		var out []string
@@ -55,7 +55,7 @@ func TestTheStepsNameANewChangeRequest(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	_ = tree.Seed("process/model.cue", []byte(sampleModel("a")))
 	h := hubkit.New(t, process.ModuleName)
-	defer startSteps(tree, nil, h.Hub())()
+	defer Steps(tree, nil, h.Hub())()
 	at := func() []string { return h.Read("steps/resolved").Messages[0].(*msg.Step).Changes }
 	if got := at(); got != nil {
 		t.Fatalf("at open: %v", got)
@@ -86,7 +86,7 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 	}
 	size("small")
 	tell("project", "small")
-	defer startSteps(tree, nil, h.Hub())()
+	defer Steps(tree, nil, h.Hub())()
 	has := func(id string) bool {
 		return slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == id })
 	}
@@ -138,7 +138,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 			Value: "small", Source: source, By: "se", Why: "a test"})
 	}
 	tell("default")
-	defer startSteps(tree, g, h.Hub())()
+	defer Steps(tree, g, h.Hub())()
 	has := func(id string) bool {
 		return slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == id })
 	}
@@ -167,7 +167,7 @@ func TestABrokenModelHasNoSteps(t *testing.T) {
 		if err := tree.Seed("process/model.cue", []byte(c.src)); err != nil {
 			t.Fatal(err)
 		}
-		startSteps(tree, nil, h.Hub())()
+		Steps(tree, nil, h.Hub())()
 		steps, faults := h.Read("steps/resolved"), h.Read("findings/process")
 		if len(steps.Messages) != c.steps || len(faults.Messages) != c.faults {
 			t.Errorf("%.8q: %d steps, %d findings; want %d, %d", c.src, len(steps.Messages), len(faults.Messages), c.steps, c.faults)

@@ -128,6 +128,7 @@ package msg
 	type: "step"
 	id:   #Text @go(ID,type=string)
 	kind: "step" | "gate"
+	name?: #Text @go(,type=string) // what a person calls it, such as "User stories" (PG8)
 	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
 	// them in work/state. The rule per kind is in #types.
 	state?:       "not ready" | "open" | "passed"
@@ -746,9 +747,9 @@ package msg
 #requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none (F22.e)"
+	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
 	wait:    600 // it builds the page again
-	assume: args: close({issue: int & >0})
+	assume: args: close({issue: int & >0} | {words: #Text})
 	guarantee: #Answer
 }
 
@@ -855,8 +856,7 @@ package msg
 	asks:    "request"
 	answers: "session"
 	does:    "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	// se: the benchmark's arm (BM1.2): "off" starts a plain agent with SE switched off, the same harness and settings
-	assume: args: close({role: "main" | "worker", package?: #Text, se?: "on" | "off"})
+	assume: args: close({role: "main" | "worker", package?: #Text})
 	guarantee: #Session & {event: "start"}
 }
 

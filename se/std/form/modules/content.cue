@@ -2,7 +2,7 @@
 
 import "list"
 
-template: {name: "form/modules", version: "1.0.0", ancestry: ["se-std/form"], steps: ["5.5", "5.6"]}
+template: {name: "form/modules", version: "1.1.0", ancestry: ["se-std/form"], steps: ["5.5", "5.6"]}
 
 Modules: {
 	Form
@@ -14,6 +14,8 @@ Modules: {
 		hides!: #Text
 		// Where is its code?
 		files!: #Texts
+		// Which other modules may it use? Their IDs, or nothing.
+		uses!: [_, ...] & [...=~"^(E[0-9]+|nothing)$"]
 		// Which requirements does it carry?
 		carries!: #Refs
 	})]

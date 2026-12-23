@@ -240,7 +240,7 @@ func TestTwoSessionsShareOneAnswer(t *testing.T) {
 		t.Errorf("the sessions get %q and %q", next, other)
 	}
 	if _, err := exec.LookPath("pgrep"); err == nil {
-		if out, _ := exec.Command("pgrep", "-f", filepath.Join(m.Home, ".se", "bin", "se")+" hub").Output(); len(strings.Fields(string(out))) != 1 {
+		if out, _ := exec.Command("pgrep", "-f", filepath.Join(m.Home, ".se", "bin", "se")+"[- ]hub").Output(); len(strings.Fields(string(out))) != 1 {
 			t.Errorf("the hubs of the machine: %q; want one", out)
 		}
 	}
