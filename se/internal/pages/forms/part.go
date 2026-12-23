@@ -21,6 +21,7 @@ import (
 	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
+	"se/internal/pages/review"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/process/pages/form"
@@ -216,8 +217,16 @@ func (w *Workspace) snapshot(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	ps = append(ps, w.views()...)
+	if name, _ := r.Args["page"].(string); strings.HasSuffix(name, ".md") {
+		p, err := w.document(name)
+		if err != nil {
+			return nil, err
+		}
+		ps = append(ps, p)
+	}
 	list := &data.List{}
-	for _, p := range append(ps, w.views()...) {
+	for _, p := range ps {
 		if err := list.Register(p); err != nil {
 			return nil, err
 		}
@@ -244,6 +253,9 @@ func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 	b, err := w.Files.Read(file)
 	if err != nil {
 		return nil, msg.Refuse(errid.PagesFormNone, "the form cannot be read: "+err.Error(), "the file that came back", "check the path; it lies in the project, or in a folder of the person")
+	}
+	if p := review.CopyPage(b); strings.HasSuffix(p, ".md") {
+		return w.returned(r, p)
 	}
 	res, err := w.reader(r).Read(b, to)
 	if err != nil {

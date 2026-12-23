@@ -103,7 +103,13 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
 	if watches {
 		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top)) // the start of the workspace waits for this one
-		o.Source = func() (sio.Watcher, error) { return watch.Open(top) }
+		o.Source = func() (sio.Watcher, error) {
+			w, err := watch.Open(top)
+			if err != nil {
+				return nil, err
+			}
+			return world.Git(mem, top).Follow(w), nil // the parts then share a look at the tree
+		}
 	}
 	stop, err := items.Keep(o)
 	if err != nil {

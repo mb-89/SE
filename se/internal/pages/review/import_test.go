@@ -258,7 +258,7 @@ func TestLaterVersionWins(t *testing.T) {
 func TestEachNewEntryIsOneNote(t *testing.T) {
 	in, _, n := rig()
 	doImport(t, in, today, savedCopy(`"queue.md"`, snap, ana("c-ana-1", "n2")))
-	want := []string{"Outside comment, not checked. Ana Lima on queue: Ana on n2"}
+	want := []string{"Outside comment, not checked. Ana Lima on queue, at \"The second paragraph says hello.\": Ana on n2"}
 	if !reflect.DeepEqual(n.texts, want) {
 		t.Errorf("notes %q; want %q", n.texts, want)
 	}

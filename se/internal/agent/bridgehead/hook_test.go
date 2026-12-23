@@ -357,3 +357,27 @@ func TestAResumeSaysHowOldQIs(t *testing.T) {
 		t.Errorf("%q", out)
 	}
 }
+
+// A call in the moment in which the sentinel starts, such as right after se new, waits for it and is checked: a push by hand did
+// not go out unread.
+func TestACallWaitsForASentinelThatStarts(t *testing.T) {
+	h, b := static(t, Wait)
+	p, err := b.Port("process")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
+	started := make(chan error, 1)
+	go func() {
+		<-clock.Real{}.After(200 * time.Millisecond)
+		_, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{v}, nil })
+		started <- err
+	}()
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h, barWorld())
+	if err := <-started; err != nil {
+		t.Fatal(err)
+	}
+	if code != 2 || !strings.Contains(errs, v.Cause) {
+		t.Errorf("exit %d, stdout %q, stderr %q; want the refusal of the sentinel", code, out, errs)
+	}
+}

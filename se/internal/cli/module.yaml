@@ -171,6 +171,7 @@ ports:
   manifests: {port: in item, name: registry/manifests}
   status: {port: in state, name: work/state, relies: [values]}
   findings: {port: in finding, name: "findings/*"}
+  settings: {port: in settings, name: settings/effective}
   release: {port: in state, name: release/status}
   advice: {port: in answer, name: benchmark/advice}
   next: {port: call request answer, name: next/get}

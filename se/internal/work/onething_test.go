@@ -34,6 +34,7 @@ func TestEveryAnswerEndsWithTheNeed(t *testing.T) {
 	for name, a := range map[string]Answer{
 		"next":     {Next: "3.1", Then: []string{"3.2"}},
 		"done":     {Done: true},
+		"behind":   {Behind: "behind: origin/main has 2 commits", Next: "3.1"},
 		"broken":   {Broken: []Fault{{Cause: "x", Remedy: "y"}}},
 		"foreign":  {Foreign: "app"},
 		"flow":     {Flow: true, Broken: []Fault{{Cause: "x", Remedy: "y"}}},

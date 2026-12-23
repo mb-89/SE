@@ -302,9 +302,9 @@
  },
  {
   "Key": "learn.retro_every",
-  "Value": 20,
-  "Source": "default",
-  "By": "se",
+  "Value": 9,
+  "Source": "session",
+  "By": "person",
   "Why": ""
  },
  {
@@ -358,9 +358,9 @@
  },
  {
   "Key": "release.branch",
-  "Value": "next",
-  "Source": "session",
-  "By": "person",
+  "Value": "release",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {

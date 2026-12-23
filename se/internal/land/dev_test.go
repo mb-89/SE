@@ -1,6 +1,7 @@
 package land
 
 import (
+	"fmt"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/settings"
 	"se/internal/state"
 )
 
@@ -567,5 +569,29 @@ func TestGreenPointStopsThePush(t *testing.T) {
 		"src/util/x.rb: src/util/x.rb belongs to no element of 5.5, at green point IT2; remedy: move it, or name it in the Files of an element in ch5/element-structure/ and run se 5.5"}
 	if got := green("refused"); !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// F11, Q9: a rule that the person switched off for the chat stops no push of that chat. The answer names the finding as off, with who
+// and why; a release would still see it. In another chat the same finding stops the push.
+func TestAChatThatSwitchedARuleOffPushes(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("se.yaml", []byte("rule.chk-030.level: \"error\"\n"))
+	_ = tree.Seed("notes/a.md", []byte("See [the plan](plan.md).\n"))
+	if _, err := g.Commit("work: a link", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-030.level=error"}}, []string{"se.yaml", "notes/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-030") {
+		t.Fatalf("another chat: %+v", a)
+	}
+	_ = g.Checkout("work")
+	x.Env = map[string]string{"SE_CHAT": "s-9"}
+	_ = tree.Seed(settings.ChatFile(x.Harness.Caller(x.Env).Chat), []byte("rule.chk-030.level: {value: \"off\", why: \"the plan comes later\", by: \"person\"}\n"))
+	if a := checks.Findings(x, nil); strings.Contains(a.Result, "chk-030 error") || !strings.Contains(a.Result, "off: chk-030 in notes/a.md:1 (rule.chk-030.level off for the chat, by the person: the plan comes later)") {
+		t.Errorf("se findings: %q", a.Result)
+	}
+	a := Push(x, schema(), "")
+	if a.Kind != cli.Done || !strings.Contains(fmt.Sprint(a.Warnings), "this push counted settings of the chat: rule.chk-030.level = off (person: the plan comes later)") {
+		t.Errorf("the chat of the person: %+v", a)
 	}
 }

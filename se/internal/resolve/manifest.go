@@ -200,6 +200,8 @@ type Parameter struct {
 	// Core marks a setting of the core: it stays at the top of se.yaml. Every other setting sits under its module,
 	// components.se.config.<module> (MOD1.13).
 	Core bool `yaml:"core,omitempty" json:"core,omitempty"`
+	// Project marks a setting that counts for the project only: a chat cannot set it.
+	Project bool `yaml:"project,omitempty" json:"project,omitempty"`
 }
 
 // The levels of a sentinel rule (PS3.1). off lets the action through, warn lets it through and tells the agent why,

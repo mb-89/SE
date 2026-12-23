@@ -401,10 +401,10 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 		{[]checks.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
 		{[]checks.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
 	} {
-		got := report("1.2.0", "minor", "release", since, testsel.Outcome{}, nil, nil, c.open)
-		want := []string{"1.2.0 (minor) on release: 2 pushes to dev", c.want, "project settings off default: none",
+		got := report("1.2.0", "minor", "release", "main", since, testsel.Outcome{}, nil, nil, c.open)
+		want := []string{"1.2.0 (minor) on release: 2 pushes to main", c.want, "project settings off default: none",
 			"chat settings: ignored, checks run again with project settings",
-			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.chk-031.level=off)", "high risks: none"}
+			"pushes to main under chat settings since the last tag: 1 (push 4: rule.chk-031.level=off)", "high risks: none"}
 		if !slices.Equal(got, want) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}

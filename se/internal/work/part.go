@@ -35,6 +35,9 @@ func start(m *Module, top string, h sio.Hub) func() {
 		return func() {}
 	}
 	m.Port = p
+	if m.Behind == nil {
+		m.Behind = HubGit{p}.Behind
+	}
 	if top != "" {
 		m.Folder = filepath.Base(filepath.Clean(top))
 	}
