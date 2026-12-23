@@ -25,11 +25,6 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any {
-	return map[string]any{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""}
-}
-
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
 
@@ -173,7 +168,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
-	settings, found := state.OffDefault(x, schema)
+	settings := state.OffDefault(x, schema)
+	var found []api.Finding
 	o, err := checks.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")
@@ -204,14 +200,14 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			kind = bump(mustSemver(last), own)
 		}
 	}
-	items := report(version, kind, branch, since, suite, settings, risks, open)
+	items := report(version, kind, branch, main, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
 			items = append(items, "tested on: "+name)
 		}
 	}
 	if left := undone(x); len(left) > 0 {
-		items = append(items, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says")
+		items = slices.Insert(items, 1, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says") // before what passes
 	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
@@ -314,11 +310,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			fix += ", then se release"
 		}
 		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
+	} else {
+		a.Result += notesAt(x, remote, name)
 	}
 	if out != nil {
 		a = out.page(out.send(a), remote)
 	}
 	return a
+}
+
+// notesAt gives the address of the notes of the release: GitHub shows the message of its tag there. "" for another host.
+func notesAt(x sio.IO, remote, tag string) string {
+	rs, _ := x.VCS.Remotes()
+	for _, r := range rs {
+		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
+			return "; its notes: https://github.com/" + repo + "/releases/tag/" + tag
+		}
+	}
+	return ""
 }
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
@@ -457,7 +466,7 @@ func bump(a, b [3]int) string {
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
 // whose tests did not run (chk-042 switched off), the tests that skipped themselves, the project settings off their
 // defaults, the pushes to dev under chat settings and the open high risks.
-func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
+func report(version, kind, branch, main string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
 	var chat []string
 	for _, c := range since {
@@ -492,7 +501,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 		}
 		passes += ": " + strings.Join(each, ", ")
 	}
-	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), passes}
+	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to %s", version, kind, branch, pushes, plural, main), passes}
 	if suite.Selected > 0 {
 		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
 	}
@@ -508,7 +517,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	items = append(items,
 		"project settings off default: "+orNone(settings, "; "),
 		"chat settings: ignored, checks run again with project settings",
-		fmt.Sprintf("pushes to dev under chat settings since the last tag: %d", len(chat)),
+		fmt.Sprintf("pushes to %s under chat settings since the last tag: %d", main, len(chat)),
 	)
 	if len(chat) > 0 {
 		items[len(items)-1] += " (" + strings.Join(chat, "; ") + ")"

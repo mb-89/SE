@@ -24,7 +24,7 @@ import (
 // machine is a Linux machine with apt, the harness claude and the default release source.
 func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
 	p := programs.NewFake()
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
 	o := osdoor.NewFake("linux")
@@ -63,8 +63,8 @@ func TestRefusals(t *testing.T) {
 		args          []string
 		cause, remedy string
 	}{
-		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
-		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: " + releases.This()},
+		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup list says what else there is"},
+		{[]string{"install", "--version", "6.0.0"}, "this folder holds SE " + releases.This() + ", not 6.0.0", "take that version in the clone of SE: git switch --detach v6.0.0, then RUNME setup install in a terminal; git switch - goes back"},
 		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
@@ -91,6 +91,31 @@ func TestRepair(t *testing.T) {
 		t.Errorf("repair of a sound installation: %+v", a)
 	}
 	// A changed plugin file: TestRepairWritesThePluginAgain (plugin_test.go).
+}
+
+// The clone whose RUNME.cmd runs may lie anywhere, also outside the home folder: the setup reads its side tools there and
+// writes nothing into it. A clone that it may not read stops the setup: an installation without its tools is not whole.
+func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/src/se"}
+	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
+	x.Files = tree
+	if err := tree.Seed("/src/se/tools/listener/go.mod", []byte("module listener\n")); err != nil {
+		t.Fatal(err)
+	}
+	run(x, "", "install")
+	if _, err := x.Files.Read("/h/.se/tools/listener/go.mod"); err != nil {
+		t.Errorf("the installed tool: %v", err)
+	}
+	if err := x.Files.Write("/src/se/tools/listener/go.mod", nil, files.Installer); err == nil {
+		t.Error("the setup may write into the clone")
+	}
+	x, _ = machine(t)
+	x.Env = map[string]string{"here": "/src/se"}
+	x.Files = files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
+	if a, _ := run(x, "", "install"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "/src/se/tools") {
+		t.Errorf("a clone that cannot be read: %+v", a)
+	}
 }
 
 // TL1.1 L3: the installation holds the source of the side tools, so that se tool works from any folder. A file that a tool
@@ -361,6 +386,29 @@ func TestInstallOneTakesWhatIsThere(t *testing.T) {
 	o.Fail = nil
 	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "installed git 2.43 (apt)" {
 		t.Fatalf("install an older git: %+v", a)
+	}
+}
+
+// Story 3.1: the list says which components there are beside the installed ones, and how each is added or switched. A component that
+// came with SE is not unknown.
+func TestTheListNamesWhatCanBeAdded(t *testing.T) {
+	x, _ := machine(t)
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "came with SE: release-notes (a project switches one: se cfg set component.<name> off --project") ||
+		!strings.Contains(a.Result, "its se.yaml names under components:") || strings.Contains(a.Result, "to add: git") {
+		t.Errorf("the list: %q", a.Result)
+	}
+	run(x, "", "remove", "git")
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "to add: git (RUNME setup install git)") {
+		t.Errorf("without git: %q", a.Result)
+	}
+	if a, _ := run(x, "", "install", "release-notes"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "came with SE") {
+		t.Errorf("a component of SE: %+v", a)
+	}
+	if a, _ := run(x, "", "install", "foo"); !strings.Contains(a.Note.Remedy, "RUNME setup list") {
+		t.Errorf("an unknown one: %+v", a)
 	}
 }
 

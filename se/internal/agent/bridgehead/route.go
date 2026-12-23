@@ -37,7 +37,7 @@ func Caught(event string) bool { return filters()[event] }
 
 // Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
 // files port of the status band's feed (AB5; nil: no feed is written), the guide of its chats (AB1.4), and Prompt,
-// which applies a typed prompt that SE's shell commands answer (/se-config) and gives its text; false or nil: the
+// which gives what SE says to a typed prompt (where /se-config went, the open looks); false or nil: the
 // prompt is the agent's alone.
 type Place struct {
 	Top   string // the top folder of the workspace
@@ -63,7 +63,8 @@ type Place struct {
 	// Tools gives the commands that a person can type in the project; nil: those of SE alone.
 	Tools func() (*resolve.Registry, error)
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
-	// gives their answer; env is the environment of the event. nil: they do nothing.
+	// gives their answer. Before a prompt and a typed command of SE it brings back the settings of the chat; Block: they are not
+	// back, so the command does not run. env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
@@ -171,8 +172,7 @@ func unfinished(event, cause string, body []byte) sio.Answer {
 		a.Event = "pre-compact"
 	case "UserPromptSubmit":
 		a.Event = "prompt"
-		a.Context = "[SE] SE did not finish its work for this prompt (" + cause + "): a new step, an open look or the answer to " +
-			"/se-config can be missing here; remedy: run se status, which names the step and what is open"
+		a.Context = "[SE] SE did not finish its work for this prompt (" + cause + "): a new step or an open look can be missing here; remedy: run se status, which names the step and what is open"
 	case "UserPromptExpansion":
 		var m struct {
 			Command string `json:"command_name"`

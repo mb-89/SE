@@ -194,9 +194,10 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			if err := work.Write("work/state", s); err != nil {
 				t.Fatal(err)
 			}
-		}
-		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) == 2 }); err != nil {
-			t.Fatalf("the watcher got %d writes, want 2", len(got))
+			// It waits for each: two writes close together may reach a watcher as one, the last.
+			if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) == i+1 }); err != nil {
+				t.Fatalf("the watcher got no write %d", i+1)
+			}
 		}
 		mu.Lock()
 		defer mu.Unlock()

@@ -25,7 +25,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 		s.passed = passed(x.Files)
 	}
 	if !s.all {
-		s.walk = treeTests(x, cameOrWent(x, "HEAD", changed))
+		s.walk = walked(x, "HEAD", changed)
 	}
 	r, err := goTests(x, s)
 	if err != nil {

@@ -83,6 +83,13 @@ const snippetName = "se-band"
 
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
+// Own gives a path in the temp folder that no other page has, also one that another project makes at the same time.
+func (f Frame) Own() string {
+	var name [8]byte
+	_, _ = rand.Read(name[:]) // it never fails (crypto/rand)
+	return filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
+}
+
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
 func checkNote(n Note, seen map[string]bool) error {
@@ -238,11 +245,7 @@ func (f Frame) Build(p Page, out string) (err error) {
 	if err != nil {
 		return err
 	}
-	var name [8]byte
-	if _, err := rand.Read(name[:]); err != nil {
-		return err
-	}
-	tmp := filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
+	tmp := f.Own()
 	root := filepath.Join(tmp, "vault")
 	doc := filepath.Join(tmp, "document.json")
 	written := []string{doc}

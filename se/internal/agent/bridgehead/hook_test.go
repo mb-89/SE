@@ -282,7 +282,7 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	}
 	// Silence would look like an edit with no finding, and like a session that SE knows.
 	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": "",
-		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "/se-config"} {
+		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "se status"} {
 		m := answerOf(t, event, stuck.Route("claude", []byte(`{"session_id":"s-1","tool_name":"Edit","command_name":"se:new","hook_event_name":"`+event+`"}`), noHeader))
 		person, _ := m["systemMessage"].(string)
 		spec, _ := m["hookSpecificOutput"].(map[string]any)
@@ -355,5 +355,29 @@ func TestAResumeSaysHowOldQIs(t *testing.T) {
 		Place{Hub: h.Hub(), Files: barWorld(), Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))})
 	if !strings.Contains(out, "waiting for you: 5 items (Q is 4 days old)") {
 		t.Errorf("%q", out)
+	}
+}
+
+// A call in the moment in which the sentinel starts, such as right after se new, waits for it and is checked: a push by hand did
+// not go out unread.
+func TestACallWaitsForASentinelThatStarts(t *testing.T) {
+	h, b := static(t, Wait)
+	p, err := b.Port("process")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
+	started := make(chan error, 1)
+	go func() {
+		<-clock.Real{}.After(200 * time.Millisecond)
+		_, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{v}, nil })
+		started <- err
+	}()
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h, barWorld())
+	if err := <-started; err != nil {
+		t.Fatal(err)
+	}
+	if code != 2 || !strings.Contains(errs, v.Cause) {
+		t.Errorf("exit %d, stdout %q, stderr %q; want the refusal of the sentinel", code, out, errs)
 	}
 }

@@ -216,8 +216,8 @@ func TestRealWiringLoads(t *testing.T) {
 		t.Fatal(&resolve.Refused{Errors: errs})
 	}
 	w := plan.Wiring
-	if got := len(w.Instances()); got != 19 {
-		t.Errorf("%d instances, want 19", got)
+	if got := len(w.Instances()); got != 18 {
+		t.Errorf("%d instances, want 18", got)
 	}
 	for n := range names {
 		if msg.IsFamily(n) {

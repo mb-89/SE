@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/process"
-	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -29,6 +29,9 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
+	}
+	if a := formFaults(x, step); a != nil { // before all: it writes in the files of the step
+		return *a
 	}
 	var end Ending
 	if len(with) > 0 {
@@ -48,7 +51,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		}
 	}
 	changed = mine
-	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
+	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
 	if !slices.ContainsFunc(changed, step.owned) {
@@ -123,6 +126,9 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		n = "1 file"
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
+	if _, maybe, err := dropped(x, model, step); err == nil && len(maybe) > 0 { // the end stands: only a reader can say whether it belongs to it
+		done = done.Warn(strings.Join(maybe, "; "), "take it out where it belongs to what went; leave it where it is another thing, or says why it went")
+	}
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
@@ -165,7 +171,7 @@ func says(x sio.IO, model []Step, step Step) *cli.Answer {
 	}
 	if err == nil {
 		var left []string
-		left, err = dropped(x, model, step)
+		left, _, err = dropped(x, model, step)
 		missing = append(missing, left...)
 	}
 	if err != nil {
@@ -271,6 +277,9 @@ func after(x sio.IO) []string {
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
+	}
+	if ToForm(x.Files, *st.Next) {
+		return append(out, "next: "+st.Next.Label()+": se "+st.Next.ID+" makes its file from the form "+st.Next.Form)
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
 }
@@ -419,7 +428,7 @@ const GateNotes = "docs/gates/"
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
 // in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
-// may be the person's own file. The project settings file is never one: only se config commits it (C04).
+// may be the person's own file. The project settings file is never one: the person set it, and commits it (C04).
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided

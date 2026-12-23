@@ -43,6 +43,8 @@ type Module struct {
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
 	Queue func() Waiting
+	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
+	Behind func() (string, error)
 	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
 	Merges Merges
 	// Base is the branch the push merges into the package; "" means main.
@@ -436,6 +438,9 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	a.Flow = a.Foreign == "" && m.flow()
 	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
+		if m.Behind != nil {
+			a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
+		}
 	}
 	if a.Foreign == "" {
 		a.Unneeded = m.unneededText(m.unneeded())
@@ -534,22 +539,7 @@ func (m *Module) answer() (Answer, error) {
 // fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
 // It carries no reason. ok is false when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
-	if !v.Provided || len(v.Messages) != 1 {
-		return state.States{}, false
-	}
-	s, _ := v.Messages[0].(*msg.State)
-	if s == nil {
-		return state.States{}, false
-	}
-	of := map[string]string{}
-	switch m := s.Values["steps"].(type) {
-	case map[string]any:
-		for k, x := range m {
-			of[k], _ = x.(string)
-		}
-	case map[string]string:
-		of = m
-	}
+	of, _ := state.StepsOf(v)
 	if len(of) == 0 {
 		return state.States{}, false
 	}

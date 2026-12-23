@@ -637,6 +637,25 @@ package msg
 	guarantee: #SettingsSet
 }
 
+#requests: "cfg/reset": {
+	asks:     "request"
+	answers:  "settings"
+	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
+	reserved: true
+	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}]) // F64.a
+	assume: {
+		args: close({
+			key:    #Text
+			scope:  "session" | "project"
+			batch?: true
+			why?:   #Text
+			if key =~ "^guard\\." {why!: #Text...}
+		})
+		if args.scope == "session" {session!: #Text}
+	}
+	guarantee: #SettingsSet
+}
+
 #requests: "cfg/renew": {
 	asks:     "request"
 	answers:  "answer"
@@ -971,7 +990,7 @@ package msg
 	answers: "item"
 	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
-	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes" | "behind", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -1038,14 +1057,6 @@ package msg
 	guarantee: #Note
 }
 
-#requests: "programs/run": {
-	asks:    "request"
-	answers: "answer"
-	does:    "runs an outside program that no other I/O module owns (go, vale, jj) and returns its output"
-	assume: args: close({program: "go" | "vale" | "jj", args: [...string]})
-	guarantee: #Answer
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Not commands: words of the stories that look like commands and reach no name.
 
@@ -1104,6 +1115,7 @@ requests: {for n, r in #requests {
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
 		if r.stuck != _|_ {stuck: r.stuck}
+		if r.each != _|_ {each: r.each}
 	}
 }}
 

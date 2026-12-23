@@ -27,7 +27,7 @@ uses: {
 	}]
 	"1.6": holds: [{
 		in:    "ch1/top-risks/"
-		items: {prefix: "K", says: "one risk that can sink the project", labels: [{name: "Sign", says: "what shows that it happens"}, {name: "Answer", says: "what we do about it"}]}
+		items: {prefix: "K", says: "one risk that can sink the project", labels: [{name: "Tripwire", says: "the sign that it comes true"}, {name: "Fallback", says: "what we do then"}]}
 	}]
 	"1.7": holds: [{
 		in:       "ch1/scope-and-non-goals/"
@@ -123,8 +123,7 @@ uses: {
 	}]
 	"5.6": holds: [{
 		in:       "ch5/allocation-and-fit/"
-		sections: [{name: "Allocation", says: "each element with the requirements it carries"}, {name: "Walk", says: "each quality or failure walked through the elements, with its verdict"}]
-		names:    [{prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "E", from: "ch5/element-structure/"}]
+		sections: [{name: "Walk", says: "each quality or failure walked through the elements, with its verdict"}]
 	}]
 	"6.1": holds: [{
 		in:       "ch6/usage-in-the-stories/"

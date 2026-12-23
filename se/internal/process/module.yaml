@@ -16,7 +16,7 @@ commands:
     inputs:
       - name: name
         type: text
-        help: the project's name, in lower case with -; no name makes this repository an SE project
+        help: the project's name, in lower case with -; no name makes this repository an SE project. A sentence is no name - in an empty folder it is the goal of the project, which has the name of the folder
         positional: true
       - name: kind
         type: text
@@ -69,19 +69,19 @@ sentinel:
     help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
     level: warn
     match:
-      - {pattern: "git commit {dev}", cause: commit on dev by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
-      - {pattern: "git merge {dev}", cause: push to dev by hand}
-      - {pattern: "git pull {dev}", cause: push to dev by hand}
-      - {pattern: "git rebase {dev}", cause: push to dev by hand}
-      - {pattern: "git cherry-pick {dev}", cause: push to dev by hand}
-      - {pattern: "git revert {dev}", cause: push to dev by hand}
-      - {pattern: "git am {dev}", cause: push to dev by hand}
-      - {pattern: "git reset {dev}", cause: push to dev by hand}
-      - {pattern: "git branch {dev}", cause: push to dev by hand}
-      - {pattern: "git update-ref {dev}", cause: push to dev by hand}
-      - {pattern: "git checkout {dev}", cause: push to dev by hand}
-      - {pattern: "git switch {dev}", cause: push to dev by hand}
-      - {pattern: "git fetch {dev}", cause: push to dev by hand}
+      - {pattern: "git commit {dev}", cause: commit on the default branch by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
+      - {pattern: "git merge {dev}", cause: push to the default branch by hand}
+      - {pattern: "git pull {dev}", cause: push to the default branch by hand}
+      - {pattern: "git rebase {dev}", cause: push to the default branch by hand}
+      - {pattern: "git cherry-pick {dev}", cause: push to the default branch by hand}
+      - {pattern: "git revert {dev}", cause: push to the default branch by hand}
+      - {pattern: "git am {dev}", cause: push to the default branch by hand}
+      - {pattern: "git reset {dev}", cause: push to the default branch by hand}
+      - {pattern: "git branch {dev}", cause: push to the default branch by hand}
+      - {pattern: "git update-ref {dev}", cause: push to the default branch by hand}
+      - {pattern: "git checkout {dev}", cause: push to the default branch by hand}
+      - {pattern: "git switch {dev}", cause: push to the default branch by hand}
+      - {pattern: "git fetch {dev}", cause: push to the default branch by hand}
     expectation: the default branch moves only through se push
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
@@ -250,6 +250,49 @@ errors:
     level: error
     fixed: the command stopped here, and nothing after it ran
 help:
+  - topic: SE works
+    kind: topic
+    text: "SE leads you from the need to the accepted result, one step after the other: need, shape, red, build, acceptance. In a session you say what you want, and the agent does the steps. The need and the shape end with your yes. In a shell, se next proposes the step to do. Its own command, such as se need, says what it must hold and ends it."
+    see: [next]
+  - topic: add requirement
+    kind: topic
+    text: "Write it as the next R number in docs/need.md, with its check: what you do and what you must then see. Then end the step need again with se need. The later steps are out of date then, and se next proposes the first one. In a session, say it to the agent in your words."
+    see: [next]
+  - topic: drop requirement
+    kind: topic
+    text: "Take it out of docs/need.md and end the step need again. Each later step then waits until its part, its test, its code and its result are gone too."
+    see: [next]
+  - topic: checkpoint
+    kind: term
+    text: "A checkpoint is the commit that ends a step. se <step> makes it once the output holds what the step asks for. No checkpoint yet means that the step was never ended."
+    see: [next]
+  - topic: green
+    kind: term
+    text: "A step is green when it has its checkpoint and nothing that it rests on changed since. Else it is out of date."
+    see: [next]
+  - topic: continue work
+    kind: topic
+    text: "In a session, say that you go on. In a shell, se next proposes the next step, and se state shows each step with what changed. When a colleague pushed newer work, git fetch and git merge bring it in first."
+    see: [next]
+  - topic: undo
+    kind: topic
+    text: "SE has no command that undoes. Each step that ended is a commit, so Git has the state before: git restore <file> takes back a change that is not committed, and git revert <commit> a step."
+    see: [push]
+  - topic: leave SE
+    kind: topic
+    text: "A project is an SE project while se.yaml stands at its top. To take the project out of SE, delete se.yaml yourself in a terminal and commit that: an agent may not. The documents and the code stay. Your open notes are out of reach then, so read them first with se note list."
+    see: [mode]
+  - topic: worker
+    kind: term
+    text: "A worker is an agent session that does one issue. The flow tool, se-flow, starts workers in a project that it manages. SE alone starts none."
+  - topic: call listener
+    kind: term
+    text: "It plays your microphone and the sound of the call into one recording device, on Windows only. Start it with se tool call-listener start. Your dictation app listens there, and the agent reads its text. On any other system, write the answers down, or say them to the agent afterwards."
+    see: [form]
+  - topic: house rules
+    kind: term
+    text: "In a project that is not SE's, the project's own rules come first: its agent files, its guides such as CONTRIBUTING.md or HACKING.md, and what its history shows. SE names them to the agent at the start of a session."
+    see: [mode]
   - topic: need step
     kind: term
     text: "The step need of the process holds who needs what, and why. Each requirement has a check: what you do and what you must see. It is in docs/need.md."
@@ -313,6 +356,7 @@ ports:
   items: {port: in item, name: items/changed}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
+  states: {port: in state, name: work/state}
   guard: {port: answer action verdict, name: guard/check}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}
@@ -334,6 +378,8 @@ owns:
   - {path: "docs/decisions/", format: madr/4}
   - {path: "docs/gates/"}
   - {path: ".se/issues/", local: true}
+  # The pages that the reviewer of a gate reads without what is in the backlog (CK2.4).
+  - {path: ".se/review/", local: true}
   - {path: ".se/settled/", local: true}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 

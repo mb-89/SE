@@ -20,8 +20,9 @@ type most struct{ starts, reads, writes, asks int }
 // On a machine whose virus scanner looks at each start of a program and at each open of a file, both cost about a hundred
 // times more than here. So each act of a normal day has a budget of them, in a project of 200 texts and 200 packages
 // (SE_REAL=1). An act over its budget: SE_COST_OUT=<folder> writes what it started and what it touched, per act. Take it
-// out, or say in the commit why the budget must grow. The budgets hold some room, for the parts of the daemon race: what it
-// does after a commit, at the turn of a minute, can fall into the commit, the push or the next prompt.
+// out, or say in the commit why the budget must grow. The budgets hold some room, for the parts of the daemon race. After a
+// commit or a push it works out where the steps stand, at the turn of a minute or at once when a file of a step changes: both change one
+// here, so that this work falls into no other act.
 //
 // SE_COST_PROJECT=<repository> measures a clone of that project too, with no budget.
 func TestRealCostOfADay(t *testing.T) {
@@ -29,29 +30,29 @@ func TestRealCostOfADay(t *testing.T) {
 	costOfADay(t, "", map[string]most{
 		// Git reads each file of a fresh clone at each look, until SE told it that none changed: once more
 		// in the first check, when that is first.
-		"a session start, no hub, new machine": {18, 4000, 35, 11800},
-		"a session start":                      {3, 25, 5, 430},
-		"a second session in the project":      {3, 25, 5, 330},
-		"ten seconds with no work":             {0, 10, 2, 180},
-		"the first prompt":                     {0, 10, 2, 170},
-		"the first shell call":                 {0, 5, 2, 80},
-		"the first edit of a text":             {0, 10, 2, 250},
-		"the first edit of a Go file":          {3, 955, 7, 17000},
-		"the first se status":                  {2, 15, 2, 110},
-		"the first se check of a file":         {2, 20, 4, 160},
-		"the first se check --all":             {5, 530, 5, 2600},
-		"the first git commit":                 {7, 120, 9, 2050},
-		"the first se push":                    {56, 1620, 78, 34260},
-		"the second prompt":                    {8, 140, 11, 2250},
-		"the second shell call":                {0, 5, 2, 80},
-		"the second edit of a text":            {0, 10, 2, 260},
-		"the second edit of a Go file":         {2, 35, 4, 680},
-		"the second se status":                 {2, 15, 2, 110},
-		"the second se check of a file":        {2, 20, 5, 160},
-		"the second se check --all":            {4, 70, 4, 1430},
-		"the second git commit":                {7, 120, 9, 2050},
-		"the second se push":                   {59, 2005, 80, 35330},
-		"a session start, no hub":              {13, 515, 21, 9080},
+		"a session start, no hub, new machine": {16, 1110, 30, 4500},
+		"a session start":                      {3, 20, 4, 330},
+		"a second session in the project":      {3, 20, 4, 260},
+		"ten seconds with no work":             {0, 5, 2, 130},
+		"the first prompt":                     {0, 5, 2, 110},
+		"the first shell call":                 {0, 3, 2, 55},
+		"the first edit of a text":             {0, 6, 2, 235},
+		"the first edit of a Go file":          {3, 900, 6, 14500},
+		"the first se status":                  {2, 13, 2, 75},
+		"the first se check of a file":         {2, 15, 3, 95},
+		"the first se check --all":             {5, 500, 4, 2200},
+		"the first git commit":                 {6, 110, 7, 1700},
+		"the first se push":                    {52, 1550, 70, 30000},
+		"the second prompt":                    {0, 5, 2, 110},
+		"the second shell call":                {0, 3, 2, 55},
+		"the second edit of a text":            {0, 6, 2, 240},
+		"the second edit of a Go file":         {3, 42, 4, 680},
+		"the second se status":                 {2, 13, 2, 75},
+		"the second se check of a file":        {2, 15, 3, 95},
+		"the second se check --all":            {4, 65, 3, 1250},
+		"the second git commit":                {10, 200, 10, 2000},
+		"the second se push":                   {50, 1650, 70, 28500},
+		"a session start, no hub":              {12, 240, 20, 4700},
 	})
 }
 
@@ -114,7 +115,8 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		git("remote", "remove", "origin")
 		code, text = "se/internal/items/watch.go", "STORY.md"
 	} else {
-		put(in(".gitignore"), "/.se/\n")
+		put(in(".gitignore"), "/.se/\n/tests/now\n")
+		put(in("tests/now"), "start")
 		put(in("go.mod"), "module p\n\ngo 1.24\n")
 		put(in(code), "// traces: a\npackage a\n\nfunc A() int { return 1 }\n")
 		put(in("a/a_test.go"), "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n")
@@ -175,6 +177,11 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 			}
 		}
 	}
+	steps := func(now string) { // the file of a step
+		if from == "" {
+			put(in("tests/now"), now)
+		}
+	}
 	prompt := func() { r.post(r.proj, "UserPromptSubmit", "", nil) }
 	shell := func() { r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "ls a"}) }
 	edit := func(p, more string) func() {
@@ -203,9 +210,17 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		act("the "+n+" se status", run("Q ", "status"))
 		act("the "+n+" se check of a file", run("findings", "check", text))
 		act("the "+n+" se check --all", run("checked ", "check", "--all"))
-		act("the "+n+" git commit", func() { git("add", "-A"); git("commit", "-qm", "more") })
-		act("the "+n+" se push", run("holds every commit", "push"))
+		if s := time.Now().Second(); s > 45 && from == "" { // no turn of a minute in the commit
+			time.Sleep(time.Duration(61-s) * time.Second)
+		}
+		act("the "+n+" git commit", func() {
+			git("add", "-A")
+			git("commit", "-qm", "more")
+			steps(n + " commit")
+		})
+		act("the "+n+" se push", func() { run("holds every commit", "push")(); steps(n + " push") })
 	}
+	time.Sleep(6 * time.Second) // SE keeps what it knows once it is quiet: the next hub reads only what this one did not keep
 	real.StopHub(r.pid())
 	act("a session start, no hub", session("s-3"))
 }

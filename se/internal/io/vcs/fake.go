@@ -92,7 +92,6 @@ type Fake struct {
 	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	worktrees map[string]string   // the working trees: folder -> branch
-	occupied  map[string]bool     // folders that are there (Occupy)
 	index     []string            // the paths Stage named
 	tagged    map[string]string   // tag -> its message
 }
@@ -102,7 +101,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, mu: &sync.Mutex{}, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		worktrees: map[string]string{}, occupied: map[string]bool{}, tagged: map[string]string{}}
+		worktrees: map[string]string{}, tagged: map[string]string{}}
 }
 
 // lock holds the fake until the function it gives is called: defer f.lock()(). A call that holds it calls no exported
@@ -1280,14 +1279,14 @@ func (f *Fake) Release(url, tag string, tree map[string]string) string {
 	return id
 }
 
-// AddWorktree: see sio.VersionControl.
+// AddWorktree makes a new branch at base with a working tree in dir, as another program does.
 func (f *Fake) AddWorktree(dir, branch, base string) error {
 	defer f.lock()()
 	if !f.repo {
 		return ErrNoRepo
 	}
 	dir = filepath.Clean(dir)
-	if _, ok := f.worktrees[dir]; ok || f.occupied[dir] {
+	if _, ok := f.worktrees[dir]; ok {
 		return fmt.Errorf("fatal: '%s' already exists", dir)
 	}
 	if _, ok := f.refs["refs/heads/"+branch]; ok || branch == "" || branch == "HEAD" || strings.ContainsAny(branch, " ~^:") {
@@ -1302,28 +1301,11 @@ func (f *Fake) AddWorktree(dir, branch, base string) error {
 	return nil
 }
 
-// RemoveWorktree: see sio.VersionControl.
-func (f *Fake) RemoveWorktree(dir string) error {
-	defer f.lock()()
-	dir = filepath.Clean(dir)
-	if _, ok := f.worktrees[dir]; !ok {
-		return fmt.Errorf("fatal: '%s' is not a working tree", dir)
-	}
-	delete(f.worktrees, dir)
-	return nil
-}
-
 // Worktree gives the branch of the working tree in dir. For the test that reads the world.
 func (f *Fake) Worktree(dir string) (branch string, ok bool) {
 	defer f.lock()()
 	b, ok := f.worktrees[filepath.Clean(dir)]
 	return b, ok
-}
-
-// Occupy makes the folder dir one that is there already, as a folder another program made.
-func (f *Fake) Occupy(dir string) {
-	defer f.lock()()
-	f.occupied[filepath.Clean(dir)] = true
 }
 
 // inWorktree says whether a working tree is on the branch.

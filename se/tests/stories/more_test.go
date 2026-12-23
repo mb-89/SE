@@ -14,12 +14,7 @@ import (
 func project(t *testing.T) (*Machine, string) {
 	t.Helper()
 	m := machine(t, false)
-	setups.Lock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	setups.Unlock()
-	if code != 0 {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	dir := folder(t, m, "rig")
 	remote := filepath.Join(m.Home, "remote.git")
 	run := func(args ...string) {
@@ -80,10 +75,25 @@ func TestStory16UseAToolWithoutSE(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.github(t, node, dir)
+	m.browser(t)
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"remote", "add", "origin", "https://github.com/mb-89/rig.git"}} {
 		if out, code := m.Run(t, dir, "", append([]string{"git"}, args...)...); code != 0 {
 			t.Fatalf("git %v: %d\n%s", args, code, out)
 		}
 	}
 	Walk(t, m, dir, "story-16-use-a-tool-with-or-without-se")
+}
+
+// Story 3.2: a late idea is kept at once, enters at the need, and the step after it is the next one.
+func TestStory32FeedForwardALateIdea(t *testing.T) {
+	t.Parallel()
+	m, dir := project(t)
+	Walk(t, m, dir, "story-03.2-feed-forward-a-late-idea")
+}
+
+// Story 15: a page goes to two colleagues with no SE, and both copies come back. The call is outside SE.
+func TestStory15ShareForReview(t *testing.T) {
+	t.Parallel()
+	m, dir := project(t)
+	Walk(t, m, dir, "story-15-share-for-review-and-discuss-in-a-call")
 }

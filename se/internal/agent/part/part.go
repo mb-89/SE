@@ -7,6 +7,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/module"
@@ -48,8 +49,9 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}
 		h.Last(func() (func(), error) {
-			stop, err := c.openDoor(h, socket, above)
-			c.band(h, socket.Port, above)                // after the door: the feed names the one that opened
+			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port)
+			stop, err := c.openDoor(h, socket, above, notes)
+			band(h, notes, above)                        // after the door: the feed names the one that opened
 			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
 		})
 		return func() {}, nil

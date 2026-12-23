@@ -18,7 +18,6 @@ waiting:
   - card: "RD1.2 #2801"
     parts:
       - internal/io/harness.Load
-      - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.ReadInstallRaw]}
@@ -45,14 +44,6 @@ waiting:
     parts:
       - internal/log.Log.AppendRaw
       - internal/sedoc.Template.Render
-  - card: "SET1.6 #2769"
-    parts:
-      - internal/templates.Cache.Load
-      - internal/templates.NewCache
-      - internal/templates.NewProcessReporter
-      - internal/templates.Outputs
-      - internal/templates.Set.Data
-      - internal/templates.Union.Writes
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"
@@ -72,7 +63,7 @@ waiting:
       - internal/items.Index.Search
       - internal/items.Index.generation
       - internal/items.Index.stale
-      - internal/items.Reporter.Templates
+      - internal/items.Reporter.CheckItems
       - internal/items.Reporter.checks
       - internal/items.Server.Raw
       - internal/items.Server.Report
@@ -98,15 +89,6 @@ waiting:
       - internal/io/forge.Real.NewLabel
       - internal/io/forge.Real.Unlink
       - internal/io/forge.Real.Update
-  - card: "CK5.2 #2537"
-    parts:
-      - internal/io/vcs.Real.AddWorktree
-      - internal/io/vcs.Real.RemoveWorktree
-      - internal/io/programs.NewRunner
-      - internal/io/programs.Runner.Serve
-      - internal/release.Starter.Serve
-      - internal/testsel.SelectAsk
-      - internal/testsel.ViaHub
   - card: "WQ1.5 #2580"
     parts:
       - internal/vc.Commit
@@ -137,7 +119,7 @@ waiting:
       - internal/pages/view.resolve
       - internal/pages/view.text
       - internal/pages/view.title
-  - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
+  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -158,16 +140,11 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
-  - {card: "PS5.1 #2515", parts: [internal/items.Without]}
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:
-      - internal/process/vale
-      - internal/log.Notes.Serve
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
-      - internal/resolve.CompileSchema
-      - internal/resolve.Schema.Source
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
@@ -177,7 +154,6 @@ names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
-  - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "PS5.3 #2517", names: [notes/collect]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}

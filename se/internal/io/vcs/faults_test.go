@@ -76,7 +76,13 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		},
 		"Push": func(r *Real) (any, error) { return nil, r.Push("origin", "main") },
 		"Tags": func(r *Real) (any, error) { ts, err := r.Tags(); return len(ts), err },
-		"Tag":  func(r *Real) (any, error) { err := r.Tag("v2", "two"); ts, _ := clean(r).Tags(); return len(ts), err },
+		"Tag": func(r *Real) (any, error) {
+			err := r.Tag("v2", "two")
+			c := clean(r)
+			defer c.Close()
+			ts, _ := c.Tags()
+			return len(ts), err
+		},
 	} {
 		t.Run(n, func(t *testing.T) {
 			onClean := strings.HasPrefix(n, "Merge") || n == "Checkout" // these are for a clean tree
@@ -104,7 +110,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 				sh(dir, "commit", "-qm", "on main")
 				if n == "Unstash" {
 					put(t, dir, "a.md", "mine\n")
-					if err := (&Real{Dir: dir, Env: author}).Stash(); err != nil {
+					if err := real(t, &Real{Dir: dir, Env: author}).Stash(); err != nil {
 						t.Fatal(err)
 					}
 				} else if !onClean {
@@ -138,7 +144,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 
 func pair[T any](v T, err error) (any, error) { return v, err }
 
-// clean is the repository with a git that does not fail.
+// clean is the repository with a git that does not fail. Who takes it closes it: Windows removes no program that still runs.
 func clean(r *Real) *Real {
 	return &Real{Dir: r.Dir, Env: append([]string{"SE_COUNT=" + os.DevNull}, author...)}
 }
@@ -146,6 +152,8 @@ func clean(r *Real) *Real {
 func subject(r *Real) string { return tip(r, "HEAD") }
 
 func tip(r *Real, ref string) string {
-	c, err := clean(r).Head(ref)
+	g := clean(r)
+	defer g.Close()
+	c, err := g.Head(ref)
 	return fmt.Sprint(c.Message, err)
 }

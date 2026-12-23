@@ -30,7 +30,7 @@ func servedWithSettings(t *testing.T) *hubkit.Hub {
 		setting("guard.git.force-push", "off", "session", "agent", "the rebase of WP-12"),
 		setting("plan.deadline", "", "default", "se", ""),
 	})...)
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}

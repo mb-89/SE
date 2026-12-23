@@ -63,7 +63,7 @@ func history(t *testing.T, r *recorder, messages, branches []string) *vcs.Fake {
 // serves: IF9
 func TestReadsStayWithinIF9(t *testing.T) {
 	r := seed(t, map[string]string{"AGENTS.md": "x", "CLAUDE.md": "x", ".github/copilot-instructions.md": "x",
-		"CONTRIBUTING.md": "y", "docs/contributing-code.md": "z", "docs/CLAUDE.md": "x", "src/CONTRIBUTING.md": "x",
+		"CONTRIBUTING.md": "y", "docs/contributing-code.md": "z", "HACKING.md": "x", ".github/PULL_REQUEST_TEMPLATE.md": "x", "hack.sh": "x", "docs/CLAUDE.md": "x", "src/CONTRIBUTING.md": "x",
 		"main.go": "package main", ".env": "SECRET=1"})
 	rules, err := foreign.Read(r, nil)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestReadsStayWithinIF9(t *testing.T) {
 	if want := []string{".", ".github", "docs"}; !slices.Equal(r.reads, want) {
 		t.Errorf("read %v, want the folders of IF9 %v", r.reads, want)
 	}
-	want := []string{"AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", ".github/copilot-instructions.md", "docs/contributing-code.md"}
+	want := []string{"AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "HACKING.md", ".github/PULL_REQUEST_TEMPLATE.md", ".github/copilot-instructions.md", "docs/contributing-code.md"}
 	if !slices.Equal(rules.Written, want) {
 		t.Errorf("Written %v, want %v", rules.Written, want)
 	}

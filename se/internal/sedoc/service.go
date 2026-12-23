@@ -17,13 +17,13 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/settings"
-	"se/internal/templates"
 )
 
 // ownRecord is the record that a setup writes after it built the editable components of this clone: only then a change of
@@ -64,6 +64,7 @@ type Service struct {
 
 	mu        sync.Mutex
 	templates map[string]*Template
+	own       *ownSet   // the project's own templates; nil: not read yet (SET1.5)
 	reg       *Registry // the registry of the se.yaml read last
 	regSrc    string
 }
@@ -105,8 +106,14 @@ func (s *Service) template(ref string) (*Template, error) {
 	mod, name, version := splitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if mod == ProjectSet {
+		s.readOwn()
+	}
 	if version != "" && version != s.now(mod, name) { // a document stays on the version it started with (PS2.3)
 		if t, _ := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
+			return t, nil
+		}
+		if t := older(name, version, s.Std); t != nil && mod == Module {
 			return t, nil
 		}
 	}
@@ -115,6 +122,13 @@ func (s *Service) template(ref string) (*Template, error) {
 		if err != nil {
 			return nil, refuse(errid.DocTemplate, "no template "+ref+": "+err.Error(),
 				"a template of "+Module+", such as pugh", "name the template pugh")
+		}
+		return t, check(t, ref)
+	}
+	if mod == ProjectSet {
+		t, err := s.ownTemplate(name)
+		if err != nil {
+			return nil, err
 		}
 		return t, check(t, ref)
 	}
@@ -170,6 +184,9 @@ func splitRef(ref string) (mod, name, version string) {
 // registry gives the registry of the components in se.yaml; a changed se.yaml makes a new one, and the company
 // templates are read again.
 func (s *Service) registry() (*Registry, error) {
+	if s.Files == nil { // SE's own templates alone
+		return &Registry{Std: s.Std}, nil
+	}
 	b, _ := s.Files.Read("se.yaml")
 	local, _ := s.Files.Read(settings.LocalFile) // the folders that stand for a component in this clone (ST1.7)
 	record, _ := s.Files.Read(ownRecord)
@@ -193,7 +210,7 @@ func (s *Service) registry() (*Registry, error) {
 		}
 	}
 	for k := range s.templates {
-		if !strings.HasPrefix(k, Module+"/") {
+		if !strings.HasPrefix(k, Module+"/") && !strings.HasPrefix(k, ProjectSet+"/") {
 			delete(s.templates, k)
 		}
 	}
@@ -456,7 +473,7 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	page = templates.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
+	page = derived.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
 	if err := s.Files.Write(out, page, Owner); err != nil {
 		return nil, refuse(errid.DocWrite, "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
 			"give another path with out")

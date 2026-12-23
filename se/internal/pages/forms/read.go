@@ -5,8 +5,9 @@ package forms
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"html"
-	"io/fs"
 	"path"
 	"regexp"
 	"slices"
@@ -17,15 +18,13 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
 type Module struct {
-	Call  func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
-	Std   fs.FS                                                       // se-std, with the document templates
-	Items *templates.Set                                              // the item templates of the process
+	Call func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
+	Docs *sedoc.Service                                              // the templates of SE and of the project
 }
 
 // What a returned page may hold: more is no form that a person filled.
@@ -72,8 +71,33 @@ type bad struct {
 }
 
 // Read takes the answers of the returned form page. to is the file for a new document or item; "" takes the file that the
-// page names.
+// page names. A comment on the form has no place in a file: it is a note of the person, so se note list and the next retro have
+// it. Of a form that is refused SE keeps nothing, and the refusal says that there is a comment.
 func (m *Module) Read(page []byte, to string) (Result, error) {
+	res, err := m.read(page, to)
+	who, says := comment(page)
+	if says == "" {
+		return res, err
+	}
+	if err != nil {
+		var r *msg.Refusal
+		if errors.As(err, &r) {
+			no := *r
+			no.Cause += "; the file also has a comment of " + who + ", which is not kept yet"
+			return res, &no
+		}
+		return res, fmt.Errorf("%w; the file also has a comment of %s, which is not kept yet", err, who)
+	}
+	res.Comment = "Comment of " + who + `: "` + cut(says, maxComment) + `".`
+	if _, err := m.Call(notesAdd, map[string]any{"text": cmp.Or(res.Item, sedoc.Meta(page, sedoc.HomeMeta), "a form") + ": comment of " + who + ": " + says}); err != nil {
+		res.Comment += " It is kept nowhere (" + err.Error() + "): write it down."
+	} else {
+		res.Comment += " It is kept whole, as a note."
+	}
+	return res, nil
+}
+
+func (m *Module) read(page []byte, to string) (Result, error) {
 	if len(page) > maxPage {
 		return Result{}, msg.Refuse(errid.PagesFormNone, "the file is larger than any form of SE", "a form page that SE made, as it came back", "ask for the file again")
 	}
@@ -115,11 +139,11 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
 	}
 	order := func(string) []int { return nil }
-	if fields, err := widgets.Fields(k.schema, answers); err == nil {
+	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
 		order = func(p string) []int { return rank(fields, tokens(p)) }
 	}
 	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
-	res, keep, wrong := Result{Comment: comment(page), Problems: others}, answers, 0
+	res, keep, wrong := Result{Problems: others}, answers, 0
 	for _, p := range found {
 		res.Problems = append(res.Problems, p.Problem)
 		if p.wrong {
@@ -134,13 +158,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	if wrong > 0 {
 		left = k.check(keep)
 	}
-	if res.Comment != "" { // no file has a place for it: it is a note of the person, so se note list and the next retro have it
-		if _, err := m.Call(notesAdd, map[string]any{"text": cmp.Or(home, "the form") + ": " + res.Comment}); err != nil {
-			res.Comment += " It is kept nowhere (" + err.Error() + "): write it down."
-		} else {
-			res.Comment += " It is kept as a note."
-		}
-	}
+
 	open, stops := false, false
 	var before []bad
 	for i, p := range left {
@@ -154,7 +172,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	}
 	res.Item, res.Saved = home, changed(now.Instance, keep)
 	if res.Saved > 0 || now.isNew {
-		if err := k.write(m, home, d.Template, now, keep, open); err != nil {
+		if err := k.write(m, home, now, keep, open); err != nil {
 			return Result{}, err
 		}
 	}
@@ -169,8 +187,8 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, answers map[string
 	}
 	switch {
 	case home == "" && to == "":
-		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for a new "+k.name+", and no file is named for it", "a new document or item gets a file in the project",
-			"name the file with --to, such as --to docs/"+k.name+".md")
+		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for a new "+path.Base(k.Name)+", and no file is named for it", "a new document or item gets a file in the project",
+			"name the file with --to, such as --to docs/"+path.Base(k.Name)+".md")
 	case home != "" && to != "" && to != home:
 		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for "+home+", not for "+to, "the answers go into the file that the form was made for", "leave out --to")
 	case home != "":
@@ -240,9 +258,17 @@ const notesAdd = "notes/add"
 // maxComment is how much of a comment the answer shows.
 const maxComment = 2000
 
-// comment gives the comment of the page in one line, with who wrote it; "" for none.
-func comment(page []byte) string {
-	text := func(re *regexp.Regexp, most int) string {
+// cut gives the first signs of a text, with a mark where more follows.
+func cut(s string, most int) string {
+	if r := []rune(s); len(r) > most {
+		return string(r[:most]) + "…"
+	}
+	return s
+}
+
+// comment gives the comment of the page in one line, whole, and who wrote it; "" for none.
+func comment(page []byte) (who, says string) {
+	text := func(re *regexp.Regexp) string {
 		b := re.FindSubmatch(page)
 		if b == nil {
 			return ""
@@ -253,13 +279,9 @@ func comment(page []byte) string {
 			}
 			return ' '
 		}, html.UnescapeString(string(b[1]))))
-		return strings.Join(strings.Fields(string(r[:min(len(r), most)])), " ")
+		return strings.Join(strings.Fields(string(r)), " ")
 	}
-	says := text(commentField, maxComment)
-	if says == "" {
-		return ""
-	}
-	return "Comment of " + cmp.Or(text(whoField, 80), "somebody with no name") + `: "` + says + `".`
+	return cmp.Or(cut(text(whoField), 80), "somebody with no name"), text(commentField)
 }
 
 // changed counts the answers that differ from the document as it went out.

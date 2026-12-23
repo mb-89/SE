@@ -66,10 +66,12 @@ func TestFamilyReaderCases(t *testing.T) {
 	reads := []string{
 		"Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
 		`Reads example "a link that names no item" (MSG1 ` + "`Expects`)",
+		`Reads example "the Go tool is missing" (MSG1 ` + "`Expects`)",
 		`Reads example "the port of the local door is taken" (MSG1 ` + "`Expects`)",
 		`Reads example "the project needs SE 0.10" (MSG1 ` + "`Expects`)",
 		`Reads example "bad YAML in F12" (MSG1 ` + "`Expects`)",
 		`Reads example "an output of step 6.3 is missing" (MSG1 ` + "`Expects`)",
+		`Reads example "a value that SE cannot use" (MSG1 ` + "`Expects`)",
 		`Reads example "a tool file with another hash" (MSG1 ` + "`Expects`)",
 		"Refuses a newer major version: the example message with v: 2; a refusal with Q5",
 	}
@@ -79,7 +81,8 @@ func TestFamilyReaderCases(t *testing.T) {
 		}
 	}
 	for w, ex := range map[string]string{"checks": "a link that names no item", "items": "bad YAML in F12", "toolfile": "a tool file with another hash",
-		"process": "an output of step 6.3 is missing", "install": "the project needs SE 0.10"} {
+		"process": "an output of step 6.3 is missing", "install": "the project needs SE 0.10",
+		"settings": "a value that SE cannot use"} {
 		g := got[w+" findings/"+w]
 		if len(g) != 2 || !strings.Contains(g[0], `"`+ex+`"`) {
 			t.Errorf("%s writes findings/%s: %q; want its own example and the default", w, w, g)

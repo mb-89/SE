@@ -30,12 +30,10 @@ import (
 )
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
-// gives its stop.
-func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statusbar.Above) (func(), error) {
+// gives its stop. notes are the band's, also when a hook writes the feed (AB5.7).
+func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
-	// the band's notes, also when a hook writes the feed (AB5.7)
-	notes := c.bandNotes(h.Memory, env, clock.Real{}, socket.Port)
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 	tops := map[string]string{}             // by cwd, also for a folder of no workspace
 	desks := map[string]Desk{}              // by top folder: the sessions of a project share it

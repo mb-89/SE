@@ -17,19 +17,21 @@ import (
 	"se/internal/private"
 	"se/internal/process/guards/line"
 	"se/internal/release"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
 // call (its files, git, the harness and the environment), with the folder cwd of the call, and their close. The
-// levels of the rules come from settings/effective: WithSettings names its owner.
-func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.Element, error) {
-	e, err := guard.New(port, guard.Instance) // the log session of the element is its instance (LOG1.1)
+// levels of the rules come from settings/effective: WithSettings names its owner. ms are the manifests with the rules; nil:
+// SE's own.
+func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio.IO, func())) (*guard.Element, error) {
+	e, err := element(port, ms)
 	if err != nil {
 		return nil, err
 	}
-	keys := state.NewSchema(land.Settings())
+	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }
@@ -124,6 +126,14 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 		}
 		return vcs.At(filepath.FromSlash(dir))
 	}
+}
+
+// element gives the sentinel on port with the rules of ms, or of SE's own manifests. Its log session is its instance (LOG1.1).
+func element(port sio.HubPort, ms []*resolve.Manifest) (*guard.Element, error) {
+	if ms == nil {
+		return guard.New(port, guard.Instance)
+	}
+	return guard.NewFrom(port, guard.Instance, ms), nil
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (guard.Foreign), with the I/O parts x: nil when the

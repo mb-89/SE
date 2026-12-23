@@ -103,7 +103,7 @@ func keep(d Doors, m Marker, b []byte) (Result, error) {
 			strings.Join(loads, "; "), "a snapshot opens offline",
 			"embed the resource or remove it from the page")
 	}
-	path := ReviewDir + name + "-" + m.ID + ".html"
+	path := ReviewDir + strings.ReplaceAll(strings.TrimSuffix(name, ".md"), "/", "-") + "-" + m.ID + ".html" // a document has its path as its name
 	if err := d.VCS.Exclude(ReviewDir); err != nil {
 		return Result{}, err
 	}

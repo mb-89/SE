@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/state"
 )
 
 // messages is a repository that keeps the messages of its tags.
@@ -70,8 +71,10 @@ func TestNotesSinceLastTag(t *testing.T) {
 // Story 2: the notes of a small project say which requirements are new, changed or gone since the last release. Git has them.
 func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	m := &messages{Fake: g}
-	x.VCS = m
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
 	need := func(lines string) {
 		t.Helper()
 		_ = tree.Seed("docs/need.md", []byte("# Need\n\n"+lines))
@@ -80,17 +83,15 @@ func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 		}
 	}
 	need("- R1: It counts pumps. Check: run it and see `2 pumps`.\n- R2: It counts valves. Check: see `3`.\n")
-	release(x, "y\n")
-	need("- R1: It counts pumps. Check: run it and see `4 pumps`.\n- R3: It prints a table. Check: run it with `-t` and see `2 | pumps`.\n")
-	a, out := release(x, "y\n")
-	if len(m.tags) != 2 {
-		t.Fatalf("got %+v\n%s\ntags %q", a, out, m.tags)
+	if got, want := notes(nil, asChanged(g, model, "")), "- New: It counts pumps. (R1)\n- New: It counts valves. (R2)\n\n"; got != want {
+		t.Errorf("the first release: %q, want %q", got, want)
 	}
-	for i, want := range []string{"release 0.1.0\n\n- New: It counts pumps. (R1)\n- New: It counts valves. (R2)\n\n0.1.0 ",
-		"release 0.1.1\n\n- New: It prints a table. (R3)\n- Gone: It counts valves. (R2)\n\n0.1.1 "} {
-		if !strings.HasPrefix(m.tags[i], want) {
-			t.Errorf("tag %d says %q; want %q first", i, m.tags[i], want)
-		}
+	if err := g.Tag("v0.1.0", "x"); err != nil {
+		t.Fatal(err)
+	}
+	need("- R1: It counts each pump. Check: run it and see `4 pumps`.\n- R3: It prints a table. Check: run it with `-t` and see `2 | pumps`.\n")
+	if got, want := notes(nil, asChanged(g, model, "v0.1.0")), "- Changed: It counts each pump. (R1)\n- New: It prints a table. (R3)\n- Gone: It counts valves. (R2)\n\n"; got != want {
+		t.Errorf("the next release: %q, want %q", got, want)
 	}
 }
 

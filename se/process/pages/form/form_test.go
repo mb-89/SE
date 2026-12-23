@@ -2,9 +2,12 @@ package form_test
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 
 	"se/internal/errid"
 	"se/internal/msg"
@@ -59,13 +62,13 @@ func bytesOf(t *testing.T, p data.Page, item string) string {
 // F-1 (IF4.c): every template of both sets has one form page, with a widget for each of its fields.
 func TestEveryTemplateHasAFormPage(t *testing.T) {
 	ps, in := pagesOf(t), shipped(t)
-	for _, name := range []string{"form-requirement", "form-stepitem", "form-item", "form-se-std-item", "form-se-std-pugh"} {
+	for _, name := range []string{"form-requirement", "form-stepitem", "form-item", "form-raid", "form-card", "form-se-std-pugh"} {
 		if ps[name].Bytes == nil {
 			t.Errorf("no page %s", name)
 		}
 	}
-	if len(ps) != len(in.Docs)+3 {
-		t.Errorf("%d pages for %d documents and 3 items", len(ps), len(in.Docs))
+	if len(ps) != len(in.Docs)+5 {
+		t.Errorf("%d pages for %d documents and 5 items", len(ps), len(in.Docs))
 	}
 	if page := bytesOf(t, ps["form-stepitem"], form.New); !strings.Contains(page, "<h1>New step item</h1>") {
 		t.Error("the name of a template is not in words")
@@ -157,5 +160,39 @@ func TestOneShellAndNoMarkup(t *testing.T) {
 	page := bytesOf(t, pagesOf(t)["form-requirement"], "docs/f1.md")
 	if strings.Contains(page, "A </script>") || !strings.Contains(page, "<h1>F1 A &lt;/script&gt; title</h1>") {
 		t.Error("a title ends a script")
+	}
+}
+
+// A phone zooms in at a field with a text below 16 px, and a finger needs 44 px. The browser of the real suite measures it; this
+// reads the style: each field a person writes in stands in a part whose rule gives both, also a field outside the form.
+func TestEachFieldHasTheSizeForAPhone(t *testing.T) {
+	size := map[string]bool{} // ".part field" with a rule that gives both
+	for _, rule := range regexp.MustCompile(`(?m)^([^{}\n]+)\{([^{}\n]*)\}`).FindAllStringSubmatch(bytesOf(t, pagesOf(t)["form-requirement"], form.New), -1) {
+		text := strings.Contains(rule[2], "font: inherit") && !regexp.MustCompile(`font-size: (0|1[0-5]px)`).MatchString(rule[2])
+		if text && regexp.MustCompile(`min-height: (44px|2\.75rem)`).MatchString(rule[2]) {
+			for _, one := range strings.Split(rule[1], ",") {
+				size[strings.TrimSuffix(strings.TrimSpace(one), "[type=text]")] = true
+			}
+		}
+	}
+	for name, p := range pagesOf(t) {
+		doc, err := html.Parse(strings.NewReader(bytesOf(t, p, form.New)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for n := range doc.Descendants() {
+			if n.Data != "textarea" && n.Data != "select" && (n.Data != "input" || !slices.Contains(n.Attr, html.Attribute{Key: "type", Val: "text"})) {
+				continue
+			}
+			ok := false
+			for up := range n.Ancestors() {
+				for _, a := range up.Attr {
+					ok = ok || a.Key == "class" && slices.ContainsFunc(strings.Fields(a.Val), func(c string) bool { return size["."+c+" "+n.Data] })
+				}
+			}
+			if !ok {
+				t.Errorf("%s: no rule gives the %s %v 16 px of text and 44 px of height", name, n.Data, n.Attr)
+			}
+		}
 	}
 }

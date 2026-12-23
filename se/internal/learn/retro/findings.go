@@ -1,10 +1,12 @@
 package retro
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/learn/live"
 )
 
@@ -233,13 +235,22 @@ func overhaulClasses(o Overhaul) []Class {
 		out = append(out, Class{"Budgets that are exceeded", fs})
 	}
 	if len(o.NeverFired) > 0 {
-		var ids []string
-		for _, r := range o.NeverFired {
-			ids = append(ids, code(r))
-		}
-		out = append(out, Class{"Rules that never fired", []Finding{plan(strings.Join(ids, ", "), "no refusal and no open finding", "switch off each one that guards nothing")}})
+		out = append(out, Class{neverClass, []Finding{plan(count(len(o.NeverFired), "rule", "rules")+": [["+slug(neverClass)+"\\|the list]]", "no refusal and no open finding",
+			"nothing by itself; a rule of the list that has nothing to guard in this project can go off")}})
 	}
 	return out
+}
+
+const neverClass = "Rules that never fired"
+
+// ruleWords says in words what the rule id expects, or what it is about.
+func ruleWords(id string) string {
+	for _, e := range errid.Rules() {
+		if e.ID.String() == id {
+			return cmp.Or(e.Expects, strings.NewReplacer(".", " ", "-", " ").Replace(e.Name))
+		}
+	}
+	return "a rule of this project"
 }
 
 // toolable says whether one tool could do the sequence: at least two of its steps run a program. The agent's own

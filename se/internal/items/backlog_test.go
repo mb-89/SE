@@ -27,6 +27,16 @@ func TestTheMarkIsRead(t *testing.T) {
 	}
 }
 
+// A list on a page where the process of the project keeps its requirements is cut too, whatever the name of the page.
+func TestTheReviewKnowsThePlacesOfTheRequirements(t *testing.T) {
+	const page = "The list.\n\n- F1: It counts.\n- F2: It dims.\n"
+	for _, needs := range []string{"wishes/", "wishes/r.md"} {
+		if got, keep := Without("wishes/r.md", []byte(page), []string{"F2"}, needs); !keep || string(got) != "The list.\n\n- F1: It counts.\n" {
+			t.Errorf("%s: %v\n%s", needs, keep, got)
+		}
+	}
+}
+
 // F53.b: the reviewer of a gate reads a file without what is in the backlog.
 func TestTheReviewLeavesTheBranchOut(t *testing.T) {
 	const page = `# Requirements

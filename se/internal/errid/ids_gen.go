@@ -163,8 +163,6 @@ const (
 	GuardUnanswered known = "prc-008"
 	// HelpQuestion: SE takes one question at a time.
 	HelpQuestion known = "hlp-001"
-	// HelpTemplates: SE cannot read the forms of its documents, so it cannot explain their fields.
-	HelpTemplates known = "hlp-002"
 	// HubAgain: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
 	HubAgain known = "hub-004"
 	// HubAskInvalid: A request to the hub lacks a field that it needs.
@@ -427,7 +425,7 @@ const (
 	LearnRetroFinding known = "lrn-021"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
-	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro yet. An answer that an agent writes is none.
 	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
@@ -573,12 +571,6 @@ const (
 	ProcessPin known = "prc-005"
 	// ProcessRefused: SE does not let this through. The line says why.
 	ProcessRefused known = "prc-009"
-	// ProgramsAskInvalid: The request names a program that SE does not run, or gives its arguments in a wrong form.
-	ProgramsAskInvalid known = "prg-001"
-	// ProgramsAskNewer: The request is of another version than this se reads.
-	ProgramsAskNewer known = "prg-002"
-	// ProgramsRunFailed: The program did not start.
-	ProgramsRunFailed known = "prg-003"
 	// ProseBaseball: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f).
 	ProseBaseball known = "chk-020"
 	// ProseBluf: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early.
@@ -603,8 +595,6 @@ const (
 	ProseSte known = "chk-017"
 	// ProseTable: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
 	ProseTable known = "chk-031"
-	// ProseVale: SE checks prose with Vale and SE's style (DEC-8c).
-	ProseVale known = "chk-024"
 	// ProseWords: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
 	ProseWords known = "chk-011"
 	// ReleaseBadAsk: A part of SE asked for a release in a form that does not work.
@@ -689,8 +679,6 @@ const (
 	SettingsKeyMany known = "cfg-010"
 	// SettingsKeyMoved: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
 	SettingsKeyMoved known = "cfg-012"
-	// SettingsKeyOld: An older part of SE keeps this setting, and se cfg does not reach it.
-	SettingsKeyOld known = "cfg-009"
 	// SettingsKeyTwice: A settings file sets the same key two times, so nobody can tell which value counts.
 	SettingsKeyTwice known = "cfg-011"
 	// SettingsKeyUnknown: No setting has this name.
@@ -723,6 +711,8 @@ const (
 	SettingsParamSchema known = "cfg-015"
 	// SettingsPersonOnly: Only the person changes settings, never the agent.
 	SettingsPersonOnly known = "cfg-006"
+	// SettingsProjectOnly: The setting counts for the whole project, and a chat cannot have a value of its own.
+	SettingsProjectOnly known = "cfg-053"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
 	SettingsQuery known = "cfg-007"
 	// SettingsValue: The setting does not take this value, so it has no effect.
@@ -1102,7 +1092,6 @@ func Errors() []Entry {
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: SettingsPersonOnly, Name: "settings.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: SettingsQuery, Name: "settings.query", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: SettingsKeyOld, Name: "settings.key.old", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsKeyMany, Name: "settings.key.many", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsParamSchema, Name: "settings.param.schema", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsParamNoDefault, Name: "settings.param.no-default", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1137,10 +1126,10 @@ func Errors() []Entry {
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsProjectOnly, Name: "settings.project-only", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},
-		{ID: ProseVale, Name: "prose.vale", Level: "critical", Fixed: "no program checks this rule yet"},
 		{ID: LandPushBlocked, Name: "land.push.blocked", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandNothing, Name: "land.nothing", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandApart, Name: "land.apart", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1229,7 +1218,6 @@ func Errors() []Entry {
 		{ID: DocWrite, Name: "doc.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
 		{ID: DocDerived, Name: "doc.derived", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HelpQuestion, Name: "help.question", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: HelpTemplates, Name: "help.templates", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HubNone, Name: "hub.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubUnanswered, Name: "hub.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubRuns, Name: "hub.runs", Level: "error", Fixed: "the part that answers cannot go on"},
@@ -1386,9 +1374,6 @@ func Errors() []Entry {
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessGate, Name: "process.gate", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessModuleName, Name: "process.module.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolfileHash, Name: "toolfile.hash", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolfileRule, Name: "toolfile.rule", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: ToolfileVersion, Name: "toolfile.version", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

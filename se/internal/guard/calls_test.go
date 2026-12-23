@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -19,14 +20,13 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/state"
-	"se/internal/templates"
 	"se/internal/testkit/toolcall"
 )
 
 // Guard answers the tool call ev on the project x as the daemon does.
 func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
 	t.Helper()
-	a, _ := toolcall.Answer(t, x, ev)
+	a, _ := answer(t, x, ev)
 	return a
 }
 
@@ -116,6 +116,19 @@ func TestGuardFollowsFolders(t *testing.T) {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
 	}
+}
+
+// started gives the SE of the calls of the tests here, read once.
+var started = sync.OnceValues(toolcall.Read)
+
+// answer answers the tool call ev on the project x, with the lines of the log.
+func answer(t *testing.T, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+	t.Helper()
+	s, err := started()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s.Answer(t, x, ev)
 }
 
 // loaded gives the manifests built into SE, read once for all the tests here.
@@ -228,7 +241,7 @@ func TestGuardUnread(t *testing.T) {
 			{Kind: "pre-tool", Name: "Bash", Args: `{"command": "python tools/gen.py"}`},
 			{Kind: "pre-tool", Name: "Write", Args: `{"content": "no file"}`},
 		} {
-			if a, log := toolcall.Answer(t, x, ev); a.Kind != cli.Done || len(log) > 0 {
+			if a, log := answer(t, x, ev); a.Kind != cli.Done || len(log) > 0 {
 				t.Errorf("SE %v, %s %s: %+v, log %q", se, ev.Kind, ev.Name, a, log)
 			}
 		}
@@ -247,7 +260,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	var lines []string
 	for _, line := range []string{"cat < se.yaml", "wc -l < .se/sessions/c1.yaml", "cat <<'X'\nse.yaml\nX", "echo x > /etc/a", "cp x se.yaml"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
-		_, log := toolcall.Answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
+		_, log := answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
 		lines = append(lines, log...)
 	}
 	if want := []string{"finding files.outside bash echo x > /etc/a", "finding settings.files bash cp x se.yaml"}; !slices.Equal(lines, want) {
@@ -307,7 +320,7 @@ func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string 
 		Env: map[string]string{"HOME": "/home/p", "USER": "p"}, Dir: "/w/proj"}
 	for _, c := range cases {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a, l := toolcall.Answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		a, l := answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
@@ -991,7 +1004,7 @@ func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 			t.Errorf("%s: %+v; want refused %v", line, a, want)
 		}
 	}
-	page := templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
+	page := derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
 	_ = tree.Seed("docs/a.md", []byte("---\nid: A1\n---\n"))
 	refused("git add -A && git commit -m wip", false)
 	_ = tree.Seed("docs/a page.html", page)
@@ -1055,7 +1068,7 @@ func TestChatIDAdded(t *testing.T) {
 		return in.Command, a
 	}
 	for line, want := range map[string]string{
-		"se config show":                           "se --chat c1 config show",
+		"se cfg get tests.quiet":                   "se --chat c1 cfg get tests.quiet",
 		"git status":                               "",
 		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
 		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
@@ -1072,7 +1085,7 @@ func TestChatIDAdded(t *testing.T) {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
 	x.Files.(*files.Fake).Delete("se.yaml")
-	if got, a := sent("se config show"); got != "" {
+	if got, a := sent("se cfg get tests.quiet"); got != "" {
 		t.Errorf("foreign: %+v", a)
 	}
 }
