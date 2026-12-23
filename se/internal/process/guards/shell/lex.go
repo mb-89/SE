@@ -108,7 +108,11 @@ func lex(s string, ps bool) (line, error) {
 		case !ps && r == '\\' || ps && r == '`':
 			if i+1 < len(rs) {
 				i++
-				b.WriteRune(rs[i])
+				c := rs[i]
+				if ps {
+					c = pwshEscape(c)
+				}
+				b.WriteRune(c)
 			}
 			inWord = true
 		case r == '\'':
@@ -277,7 +281,7 @@ func double(rs []rune, i int, ps bool, b *strings.Builder, w *word) (int, bool) 
 			}
 			if ps && j+1 < len(rs) {
 				j++
-				b.WriteRune(rs[j])
+				b.WriteRune(pwshEscape(rs[j]))
 				continue
 			}
 		case !ps && r == '\\' && j+1 < len(rs) && strings.ContainsRune("\"\\$`\n", rs[j+1]):

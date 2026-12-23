@@ -48,12 +48,54 @@ func TestRecord(t *testing.T) {
 		`grep "SE-Fits: " msg.txt && git commit -m x`:                        "",
 		`git log --format='%(trailers:key=SE-Fits)' && git commit -m "done"`: "",
 	} {
-		runs, err := shell.Runs(text, false, nil)
+		runs, err := shell.Runs(text, shell.Bash, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", text, err)
 		}
 		if got := Record(runs, text, read); got != want {
 			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+}
+
+// The same act is found in PowerShell and cmd, and in a line that a shell gives to another one.
+func TestRecordInEachShell(t *testing.T) {
+	read := func(p string) ([]byte, error) {
+		if p == "msg.txt" {
+			return []byte("tidy\r\n\r\nSE-Fits: R1 UC1 x\r\n"), nil
+		}
+		return nil, errors.New("no file")
+	}
+	for _, c := range []struct {
+		k          shell.Kind
+		text, want string
+	}{
+		{shell.Pwsh, `git commit -m tidy -m "SE-Blessed: kim"`, "SE-Blessed"},
+		{shell.Pwsh, "git commit -m \"tidy`n`nSE-Blessed: kim\"", "SE-Blessed"},
+		{shell.Pwsh, "git commit -m \"tidy\n\nSE-Blessed: kim\"", "SE-Blessed"},
+		{shell.Pwsh, "git commit -m 'tidy\n\nSE-Blessed: kim'", "SE-Blessed"},
+		{shell.Pwsh, "git commit -m \"tidy`r`n`r`nSE-Blessed: kim\"", "SE-Blessed"},
+		{shell.Pwsh, "git commit -m @\"\ntidy\n\nSE-Blessed: kim\n\"@", "SE-Blessed"},
+		{shell.Pwsh, "@'\ntidy\n\nSE-Blessed: kim\n'@ | git commit -F -", "SE-Blessed"},
+		{shell.Pwsh, `& "C:\Program Files\Git\cmd\git.exe" commit -m x --trailer "SE-Blessed=kim"`, "SE-Blessed"},
+		{shell.Pwsh, `$m = "SE-Fits: R1 UC1"; git commit -m x -m $m`, "SE-Fits"},
+		{shell.Pwsh, `Get-Content msg.txt | git commit -F -`, "SE-Fits"},
+		{shell.Pwsh, `bash -c 'git commit -m x -m "SE-Fits: R1"'`, "SE-Fits"},
+		{shell.Bash, `bash -c 'git commit -m x -m "SE-Fits: R1"'`, "SE-Fits"},
+		{shell.Bash, `pwsh -c "git commit -m x -m 'SE-Fits: R1'"`, "SE-Fits"},
+		{shell.Bash, "(cd sub && git commit -m x \\\n  -m 'SE-Fits: R1')", "SE-Fits"},
+		{shell.Cmd, `git commit -m x -m "SE-Fits: R1"`, "SE-Fits"},
+		{shell.Cmd, `type msg.txt | git commit -F -`, "SE-Fits"},
+		{shell.Pwsh, `git commit -m "the trailer SE-Fits: of a look"`, ""},
+		{shell.Pwsh, `git log --grep "SE-Fits: R1"`, ""},
+	} {
+		runs, err := shell.Runs(c.text, c.k, nil)
+		if err != nil {
+			t.Errorf("%s %s: %v", c.k, c.text, err)
+			continue
+		}
+		if got := Record(runs, c.text, read); got != c.want {
+			t.Errorf("%s %s: %q, want %q", c.k, c.text, got, c.want)
 		}
 	}
 }
