@@ -21,7 +21,7 @@ func realDoor(t *testing.T) *forge.Real {
 	if token == "" {
 		t.Skip("R3 needs a GitHub token")
 	}
-	return &forge.Real{Base: forge.API, UploadBase: forge.UploadAPI, Token: token, Client: &http.Client{Timeout: 30 * time.Second}, Now: time.Now}
+	return &forge.Real{Web: forge.Web{Base: forge.API, Token: token, Client: &http.Client{Timeout: 30 * time.Second}, Now: time.Now}, UploadBase: forge.UploadAPI}
 }
 
 // R3 (VC3.2): read only. The pull requests of the project on GitHub are listed, a release of a tag that does not

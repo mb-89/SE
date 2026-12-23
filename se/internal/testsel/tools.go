@@ -24,14 +24,17 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 		args = append(args, "--ignore="+sio.ScriptsDir)
 	}
 	names, ok := askedFor(s.ask, "python")
-	if !ok {
+	if !ok || len(s.flags) > 0 && !hasTests(x, s, "python") { // the flags are those of another runner
 		return ran{}, nil
 	}
-	r, err := x.Programs.Run("pytest", append(args, names...), "")
+	r, err := x.Programs.Run("pytest", slices.Concat(args, s.flags, names), "")
 	if err := pytestStopped(r, err); err != nil {
 		return ran{}, err
 	}
 	out := pytestRan(r.Stdout)
+	if s.shows() {
+		out.printed = r.Stdout + r.Stderr
+	}
 	return out, unnamed("pytest", r.Exit, r.Stdout+"\n"+r.Stderr, out)
 }
 
@@ -103,12 +106,21 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		args = append(args, "--changedSince="+s.base)
 	}
 	names, ok := askedFor(s.ask, "javascript")
-	if !ok {
+	if !ok || len(s.flags) > 0 && !hasTests(x, s, "javascript") { // the flags are those of another runner
 		return ran{}, nil
 	}
 	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
 		n, _, _ = strings.Cut(n, "::")
 		args = append(args, n)
+	}
+	if !s.proves() { // some flags print beside the answer in JSON, so SE reads the exit alone
+		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
+		r, err := runJest(x, slices.Concat(args, s.flags)...)
+		out := ran{printed: r.Stdout + r.Stderr}
+		if err == nil {
+			out.total, out.tests = 1, []Result{{ID: "jest", Result: map[bool]string{true: "pass", false: "fail"}[r.Exit == 0]}}
+		}
+		return out, err
 	}
 	r, err := runJest(x, args...)
 	if err != nil {
@@ -128,6 +140,9 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		return ran{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, LastLine(r.Stderr))
 	}
 	out := ran{total: rep.NumTotalTests, skipped: map[string]string{}}
+	if s.shows() {
+		out.printed = r.Stderr // what Jest prints for a person
+	}
 	results := map[string]string{"passed": "pass", "failed": "fail"}
 	for _, f := range rep.TestResults {
 		name := f.Name
@@ -205,6 +220,9 @@ func LastLine(s string) string {
 // is the touched set; the names narrow it): folders, and files and test ids of that language. An ask for all gives
 // none; false when the ask names nothing of the language, so its runner does not run.
 func askedFor(a Ask, lang string) ([]string, bool) {
+	if len(a.Tests) > 0 { // the names of Go tests
+		return nil, false
+	}
 	if a.All || len(a.Names) == 0 {
 		return nil, true
 	}

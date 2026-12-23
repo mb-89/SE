@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -42,9 +41,11 @@ type Report struct {
 	MissedTests []string
 	SwitchedOff []string
 	Corrections []string    // the person's corrections that no check holds
+	Redone      []Redone    // what was corrected twice, or changed back and forth
 	Leftover    []string    // the branches whose every commit the default branch holds
 	Squashed    []string    // the branches whose content it holds without their commits, as after a merge by squash
 	Scripts     []Script    // the ad hoc scripts that came since the last retro
+	Unused      []Unused    // of an overhaul: the commands that nobody ran for a long time
 	Overhaul    *Overhaul   // nil: this retro is no overhaul
 	Live        []live.Test // the live tests of an overhaul
 }
@@ -161,7 +162,7 @@ func Count(cs []Class) string {
 				open++
 			}
 		}
-		if c.Name == scriptsClass && slices.ContainsFunc(c.Findings, func(f Finding) bool { return !strings.HasPrefix(f.Action, onYes+string(Freeze)) }) {
+		if asks(c) {
 			open++ // one decision for all of them
 		}
 	}
