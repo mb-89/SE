@@ -54,6 +54,13 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 			return nil, err
 		}
 		out = append(slices.Clone(t.lines), add...)
+	case from.Kind == yaml.MappingNode && len(from.Content) == 0: // {}: as an empty file
+		add, err := lines(to, 0, t.eol)
+		if err != nil {
+			return nil, err
+		}
+		at := from.Line - 1
+		out = slices.Concat(t.lines[:at], t.left(at, at+1, 0), t.lines[at+1:], add)
 	case !deep(from) || from.Kind != yaml.MappingNode || to.Kind != yaml.MappingNode:
 		return nil, Lost{Cause: "the text is no YAML map with a line for each key"}
 	default:

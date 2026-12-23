@@ -96,6 +96,8 @@ func TestTheEdges(t *testing.T) {
 	for _, c := range []struct{ from, to, want string }{
 		{"", "a: 1", "a: 1\n"},
 		{"# only this\n", "a: 1", "# only this\na: 1\n"},
+		{"{}\n", "a: 1", "a: 1\n"},
+		{"# c\n{} # d\n", "a: 1", "# c\n# d\na: 1\n"},
 		{"a: 1\n", "", ""},
 		{"a: 1", "a: 1\nb: 2", "a: 1\nb: 2"},
 		{"a:\n- x\n- y # c\n", "a: [x, z]", "a:\n- x\n- z # c\n"},
@@ -134,7 +136,7 @@ func TestWhatCannotStayIsRefused(t *testing.T) {
 	for _, c := range []struct{ from, to, line string }{
 		{"a: &x 1\nb: *x\n", "a: 2\nb: 1", "line 1: a: &x 1"},
 		{"a: 1\n---\nb: 2\n", "a: 2", "more than one document"},
-		{"{}\n", "a: 1", "no YAML map with a line for each key"},
+		{"{a: 1}\n", "a: 2", "no YAML map with a line for each key"},
 		{"a: 1\rb: 2\r", "a: 2", "an end of line that is neither"},
 		{"? a\n: 1\n", "a: 2", "line 1: ? a"},
 		{"a: {b: 1, # c\n  d: 2}\nz: 1\n", "a: \"x\\n\"\nz: 1", ""},
@@ -314,7 +316,9 @@ func TestFence(t *testing.T) {
 		"an end with words is none":   "1 ```\n1 ``` go\n1 ```  \n0 b",
 		"nobody closed it":            "1 ```\n1 a\n1 b",
 		"on the line of a bullet":     "1 - ```sh\n1   run\n1   ```\n0 b",
-		"at a number":                 "1 1. ~~~\n1 run\n1 ~~~\n0 b",
+		"a bullet never ended":        "1 - ```sh\n1   run\n1 \n0 ## Part\n1 ```\n1 x\n1 ```",
+		"in a deeper item":            "0 - a\n1   - ```\n1     run\n0   more",
+		"at a number":                 "1 1. ~~~\n1    run\n1    ~~~\n0 b",
 		"two marks":                   "0 ``\n0 a",
 		"in a list, on Windows":       "0 - a\r\n1   ```\r\n1   x\r\n1   ```\r\n0 b\r\n",
 	} {

@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"strings"
 	"testing"
 
 	"se/internal/cli"
@@ -13,6 +14,7 @@ func TestAnyRegisterKeepsItsText(t *testing.T) {
 	const table = "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n| I1 | issue | one | | | | | me | |\n"
 	quoted := []string{"```\n| I9 | issue | @ | | | | | me | |\n```\n", "~~~\n## Closed\n\n- I1 closed 2026-12-01 by @: x\n~~~\n", "- ```\n  ## Closed\n  ```\n"}
 	x, tree := project()
+texts:
 	for i := range 1500 {
 		m.Begin()
 		text := "---\n" + m.YAML() + "format: raid/1\n" + m.YAML() + "---\n" + m.Markdown(quoted...) + table + m.Markdown(quoted...)
@@ -22,7 +24,9 @@ func TestAnyRegisterKeepsItsText(t *testing.T) {
 		text = m.Form(text)
 		_ = tree.Seed(raidPath, []byte(text))
 		for _, args := range [][]string{{"add", "issue", "two"}, {"close", "I1", "--reason", "over"}} {
-			if a := Raid(x, args, ""); a.Kind != cli.Done {
+			if a := Raid(x, args, ""); a.Kind != cli.Done && strings.Contains(text, "no end") && strings.Contains(a.Note.Cause, "has no end: - ```sh") {
+				continue texts
+			} else if a.Kind != cli.Done {
 				t.Fatalf("text %d: %+v\n%s", i, a, text)
 			}
 		}
@@ -34,5 +38,22 @@ func TestAnyRegisterKeepsItsText(t *testing.T) {
 		if l, lost := wild.Lost(m.Said, string(b)); lost || wild.Mixed(string(b)) {
 			t.Fatalf("text %d\n%s\nbecomes\n%s\nwithout %q", i, text, b, l)
 		}
+	}
+}
+
+// A block of code with no end would hide the entries below it: the register is refused with the line, and no risk is left out in silence.
+func TestARegisterWithAnOpenBlockIsRefused(t *testing.T) {
+	x, tree := project()
+	text := "---\nformat: raid/1\n---\n\n```sh\nrun\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n| R1 | risk | big | 2 | 5 | x | | me | |\n"
+	_ = tree.Seed(raidPath, []byte(text))
+	const says = "the block of code that begins at line 5 has no end: ```sh"
+	if high, err := HighRisks(tree); err == nil || !strings.Contains(err.Error(), says) {
+		t.Errorf("the high risks: %v, %v", high, err)
+	}
+	if a := Raid(x, []string{"add", "issue", "two"}, ""); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, says) {
+		t.Errorf("%+v", a)
+	}
+	if b, _ := tree.Read(raidPath); string(b) != text {
+		t.Errorf("the register changed:\n%s", b)
 	}
 }

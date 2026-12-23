@@ -262,3 +262,17 @@ func TestASecondBlockIsNoGuess(t *testing.T) {
 		}
 	}
 }
+
+// A field may hold the line that begins the block of its own document: the next patch goes through.
+func TestAFieldHoldsTheMarkOfItsBlock(t *testing.T) {
+	const p = "docs/transport.md"
+	s, _ := service(t)
+	inst := transport(t).(map[string]any)
+	inst["title"] = "Two\n```se:pugh\ntitle: x\n```\n"
+	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": inst})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}})); err != nil {
+		t.Error(err)
+	}
+}

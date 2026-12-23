@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -448,12 +449,15 @@ func fenced(text string) (head, body string, ok bool) {
 	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.Plain(f.Body), ok
 }
 
+// quotes are the marks of a quotation at the start of a line.
+var quotes = regexp.MustCompile(`^(?:[ \t]*> ?)+`)
+
 // uncoded gives a Markdown text without its fenced code, and with a space for each code span.
 func uncoded(body string) string {
 	var out strings.Builder
 	var fence keep.Fence
 	for l := range strings.Lines(body) {
-		if fence.In(strings.TrimLeft(l, "> \t")) { // also in a quotation
+		if fence.In(quotes.ReplaceAllString(l, "")) { // also in a quotation
 			continue
 		}
 		out.WriteString(codeSpan.ReplaceAllString(l, " "))
