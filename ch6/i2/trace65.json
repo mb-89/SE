@@ -252,7 +252,7 @@
   "Q13": "Analysis",
   "Q14": "Inspection of a log",
   "Q15": "Test with a slow operation",
-  "Q17.a": "Test: add, remove and reorder a sample component through the setup command; no file of another component changes. Test: a sample module comes with its folder and one line under components in se.yaml, and then has its command, setting, help, rule, error and program; no other file names it.",
+  "Q17.a": "Test: add, remove and reorder a sample component through the setup command; no file of another component changes. Test: a sample module comes with its folder and one line in se.yaml. It then has its command, setting, help, rule, error and program. No other file names it.",
   "Q17.b": "Test: with every component removed, only the RUNME script and the folders in use remain.",
   "Q17.c": "Test: remove a component that another needs.",
   "Q17.d": "Test: the core builds with every module folder removed; inspection: no core package imports a module package. Test: every story command whose request has a running responder sends that request. Test: the list of commands that do not send their requests yet only gets shorter. Test: the command line imports a module package only for a command on that list. Test: the hub refuses a forwarded operation that acts as a module the module host does not run. Test: with the core program as the hub, a hook call meets the sentinel. Test: a hook that comes while the program of the door starts again gets its answer. Test: an installed module with a broken contract or description stops only itself.",
