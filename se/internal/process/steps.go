@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"sync"
 	"testing/fstest"
 
 	sio "se/internal/io"
@@ -120,8 +121,22 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	})
 }
 
-// Installed loads the process of the installation of the size, embedded in the binary (C42).
+// The two sizes of the installation's process. A program loads each once: it is embedded in the binary, so it never
+// changes while the program runs. A Model gives copies of its uses, so its callers can share it.
+var (
+	installedSmall = sync.OnceValues(func() (*Model, []msg.Finding) { return installed(Small) })
+	installedFull  = sync.OnceValues(func() (*Model, []msg.Finding) { return installed(Full) })
+)
+
+// Installed gives the process of the installation of the size (C42).
 func Installed(size string) (*Model, []msg.Finding) {
+	if size == Full {
+		return installedFull()
+	}
+	return installedSmall()
+}
+
+func installed(size string) (*Model, []msg.Finding) {
 	files, other := processfiles.Small, processfiles.Full
 	if size == Full {
 		files, other = other, files

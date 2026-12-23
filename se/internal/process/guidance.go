@@ -62,7 +62,7 @@ type Resolution struct {
 func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
 	m, fs := Installed(size)
 	r, more := Resolve(m, processfiles.Guidance)
-	return r, append(fs, more...)
+	return r, slices.Concat(fs, more)
 }
 
 // Resolve gives each use of m the notes of fsys (guidance/**/*.md) that its tags pick, and checks them against the

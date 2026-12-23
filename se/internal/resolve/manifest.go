@@ -21,6 +21,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -303,7 +304,13 @@ func (m Manifest) At(path, hash string) *Manifest {
 }
 
 // Builtin gives the manifests built into SE and the module root they are below (MOD1.3).
-func Builtin() (fs.FS, string) { return se.Modules(), "se" }
+func Builtin() (fs.FS, string) { return se.Modules(), builtinRoot }
+
+const builtinRoot = "se"
+
+// builtin reads the manifests built into SE once for a program: they never change while it runs, and one program loads
+// them many times.
+var builtin = sync.OnceValues(func() ([]*Manifest, error) { return load(Builtin()) })
 
 // Files gives the manifest files in fsys, sorted: each *.yaml at the top and each module.yaml of an element folder.
 func Files(fsys fs.FS) []string {
@@ -371,6 +378,22 @@ func Answers(p string, data []byte) ([]string, error) {
 // Load is for the manifests built into SE, so it leaves out the rules of #Module: a start of SE does not pay for them.
 // TestBuiltinManifestsMeetTheRules holds each of those files to the rules. A project's manifest goes through a Checker.
 func Load(fsys fs.FS, root string) ([]*Manifest, error) {
+	if own, top := Builtin(); root != top || fsys != own {
+		return load(fsys, root)
+	}
+	ms, err := builtin()
+	out := make([]*Manifest, len(ms))
+	for i, m := range ms { // a caller may set a field of its manifest, but its lists are the same for all: read them only
+		c := *m
+		out[i] = &c
+	}
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func load(fsys fs.FS, root string) ([]*Manifest, error) {
 	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
@@ -456,7 +479,7 @@ func Items(ms []*Manifest) []*msg.Item {
 		c := *m
 		c.Commands = orEmpty(c.Commands)
 		c.Parameters = orEmpty(c.Parameters)
-		c.Sentinel = orEmpty(c.Sentinel)
+		c.Sentinel = orEmpty(slices.Clone(c.Sentinel)) // the manifest keeps its own
 		for i := range c.Sentinel {
 			c.Sentinel[i].Match = orEmpty(c.Sentinel[i].Match)
 		}
