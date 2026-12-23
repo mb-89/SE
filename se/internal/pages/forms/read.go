@@ -134,6 +134,13 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	if wrong > 0 {
 		left = k.check(keep)
 	}
+	if res.Comment != "" { // no file has a place for it: it is a note of the person, so se note list and the next retro have it
+		if _, err := m.Call(notesAdd, map[string]any{"text": cmp.Or(home, "the form") + ": " + res.Comment}); err != nil {
+			res.Comment += " It is kept nowhere (" + err.Error() + "): write it down."
+		} else {
+			res.Comment += " It is kept as a note."
+		}
+	}
 	open, stops := false, false
 	var before []bad
 	for i, p := range left {
@@ -226,6 +233,9 @@ var (
 	whoField     = regexp.MustCompile(`<input id="se-who"[^>]*? value="([^"]*)"`)
 	commentField = regexp.MustCompile(`(?s)<textarea id="se-comment"[^>]*>(.*?)</textarea>`)
 )
+
+// notesAdd is the request that keeps a note.
+const notesAdd = "notes/add"
 
 // maxComment is how much of a comment the answer shows.
 const maxComment = 2000

@@ -32,7 +32,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- Some steps are done with the person: `se <step>` says so, and in the full process these are all steps of chapters 1 to 4, in the small one the need and the shape.
+- Some steps are done with the person: `se <step>` says so. In the small process these are the need
+  and the shape, in the full one all steps of chapters 1 to 4.
   Do them one at a time. Ask what you lack, with your proposed answers. Then show the output and name what the person
   decides with it. Go on only when they answer. End the step with their own words:
   `se <step> --decided "<what>" --yes "<their words>"`. Never write a yes that they did not say. A yes is for this step only.

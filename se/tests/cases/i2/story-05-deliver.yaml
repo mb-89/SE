@@ -40,7 +40,7 @@
     look:
       - ran: 4
   want:
-    stdout_contains: ['passes: all checks', 'Push and tag? [y/N]']
+    stdout_contains: ['passes: all checks', 'steps not done: red, build, acceptance', 'Push and tag? [y/N]']
   status: ready
   note: 'A project with no release before gets 0.1.0.'
 - id: S5.u3.e1
@@ -56,9 +56,9 @@
       - ran: 4
       - ran: 5
   want:
-    stdout_contains: ['tagged v0.1.0 on release', '- New: It gives the clamp force', 'docs/need.md']
+    stdout_contains: ['tagged v0.1.0 on release', 'steps not done: red, build, acceptance', 'docs/need.md']
   status: ready
-  note: 'The tag says what the project does now, and the branch release holds the work.'
+  note: 'The tag promises nothing that is not built, and the branch release holds the work.'
 - id: S5.u3.e2
   source: stories/story-05-deliver.md
   text: 'page: release confirmation: press "Release 1.2.0" # expect: the same, from a cloud session'

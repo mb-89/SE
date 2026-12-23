@@ -132,6 +132,10 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
+	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
+		t.Errorf("from RUNME itself: %q, want %q", got, want)
+	}
+	x.Env = nil
 	there := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	x.Folder = func(string) sio.Files { return there }
 	if got := Removal(x); !strings.HasPrefix(got, "clone SE's repository again") || !strings.HasSuffix(got, "it is no longer in /h/se") {

@@ -343,7 +343,18 @@ func TestTheSecondCopyComesInToo(t *testing.T) {
 	last := fmt.Sprintf("/criteria/%d/label", len(rows)-1)
 	page := string(copyOf(set(t, set(t, good, "/title", "From Ben"), last, "Bens label"))) +
 		`<textarea id="se-comment" rows="3">Too slow &amp; too dear.` + "\nBen</textarea><input id=\"se-who\" type=\"text\" value=\"Ben\">"
+	kept, call := "", w.Module.Call
+	w.Module.Call = func(name string, args map[string]any) (msg.Message, error) {
+		if name == notesAdd {
+			kept, _ = args["text"].(string)
+			return &msg.Answer{Text: "noted"}, nil
+		}
+		return call(name, args)
+	}
 	r := w.read([]byte(page), "")
+	if want := store + `: Comment of Ben: "Too slow & too dear. Ben".`; kept != want {
+		t.Errorf("the note %q, want %q", kept, want)
+	}
 	d, _ := w.doc(store).Instance.(map[string]any)
 	if want := set(t, set(t, set(t, good, "/title", "From Ann"), "/criteria/0/weight", 5.0), last, "Bens label"); sedoc.Hash(d) != sedoc.Hash(want) {
 		t.Errorf("the document: %v\nwant %v", d, want)
@@ -351,7 +362,7 @@ func TestTheSecondCopyComesInToo(t *testing.T) {
 	if !slices.Equal(places(r), []string{"/title"}) || !strings.Contains(r.Problems[0].Text, "From Ann") || !strings.Contains(r.Problems[0].Text, "From Ben") {
 		t.Errorf("%+v; want the title with both values", r.Problems)
 	}
-	if want := `Saved 1 answer in ` + store + `. Comment of Ben: "Too slow & too dear. Ben". 1 answer needs a look:`; r.Text() != want {
+	if want := `Saved 1 answer in ` + store + `. Comment of Ben: "Too slow & too dear. Ben". It is kept as a note. 1 answer needs a look:`; r.Text() != want {
 		t.Errorf("%q, want %q", r.Text(), want)
 	}
 }

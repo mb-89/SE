@@ -63,6 +63,9 @@ func Updates(x sio.IO) []string {
 // on each system. A clone that is gone is made again.
 func Removal(x sio.IO) string {
 	const again = "clone SE's repository again, then run RUNME.cmd setup remove in it"
+	if here := x.Env["here"]; here != "" { // RUNME.cmd runs this and says its folder
+		return "run in a terminal: " + here + "/RUNME.cmd setup remove"
+	}
 	l, err := readLock(x)
 	if err != nil || l.From == "" || x.Folder == nil {
 		return again

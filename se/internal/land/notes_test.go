@@ -94,6 +94,22 @@ func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 	}
 }
 
+// A release promises nothing that nobody built: while a step is not done, the notes name no requirement, and the report names
+// the steps.
+func TestTheNotesPromiseNothingUnbuilt(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	m := &messages{Fake: g}
+	x.VCS = m
+	_ = tree.Seed("docs/need.md", []byte("# Need\n\n- R1: It counts pumps. Check: run it and see `2 pumps`.\n"))
+	if _, err := g.Commit("step need", sio.Trailers{{Key: "SE-Step", Value: "need"}}, []string{"docs/need.md"}); err != nil {
+		t.Fatal(err)
+	}
+	a, out := release(x, "y\n")
+	if len(m.tags) != 1 || strings.Contains(m.tags[0]+out, "It counts pumps") || !strings.Contains(m.tags[0], "steps not done: ") || !strings.Contains(out, "build") {
+		t.Errorf("got %+v\n%s\ntags %q", a, out, m.tags)
+	}
+}
+
 // An issue has one line, its newest; a commit that was taken back has none, and has it again when the revert is taken back.
 func TestOneNoteForAnIssue(t *testing.T) {
 	a, b, r := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)

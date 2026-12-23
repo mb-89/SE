@@ -210,10 +210,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if left := undone(x); len(left) > 0 {
+		items = append(items, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says")
+	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
 	}
-	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
+	for _, l := range wants(x, last) { // the person reads what the release will promise before the question
+		fmt.Fprintln(t.Out, l)
+	}
+	fmt.Fprintln(t.Out, strings.Join(items, "\n"))  // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
 	}

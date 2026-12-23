@@ -16,13 +16,14 @@ import (
 const NoteLine = "Release-Note"
 
 // wants gives a line for each requirement of the small process that is new, changed or gone since the tag last; "" compares with
-// nothing. Git has both texts. The full process says what changed with NoteLine, for each issue.
+// nothing. Git has both texts. While a step is not done, nobody knows whether the project does what they say: then there are none,
+// and the report names the steps (undone). The full process says what changed with NoteLine, for each issue.
 func wants(x sio.IO, last string) []string {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil
 	}
 	model, err := state.Model(x.Files, x.VCS)
-	if err != nil {
+	if err != nil || len(undone(x)) > 0 {
 		return nil // the release goes on: its report says what is wrong with the process
 	}
 	var out []string
@@ -65,6 +66,18 @@ func wants(x sio.IO, last string) []string {
 		}
 	}
 	return out
+}
+
+// undone gives the steps of the small process that are not done, once one of its steps was.
+func undone(x sio.IO) []string {
+	if process.SizeOf(x.Files, x.VCS) != process.Small {
+		return nil
+	}
+	st, err := state.ReadStatus(x)
+	if err != nil || len(st.Done) == 0 {
+		return nil
+	}
+	return st.OutOfDate
 }
 
 // notes gives the release notes: the lines of wants, then those of the commits since the last tag, which come newest first: one
