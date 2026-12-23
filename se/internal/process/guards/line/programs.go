@@ -139,7 +139,7 @@ func copied(prog string, c command) effect {
 func folders(names []string, untracked bool, dirs ...string) []tree {
 	var out []tree
 	for _, d := range dirs {
-		out = append(out, tree{d, names, untracked})
+		out = append(out, tree{dir: d, names: names, untracked: untracked})
 	}
 	return out
 }
@@ -258,6 +258,7 @@ type tree struct {
 	dir       string
 	names     []string // -name and -iname patterns, the -iname ones in lower case
 	untracked bool
+	hint      string // how to write the line plainly
 }
 
 // takes says whether a file of the name n below the folder may go.
