@@ -68,6 +68,9 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 	cur, read := "", false
 	for _, h := range rd.Hits {
 		if h.branch == "" {
+			if h.Line == "" {
+				h.Line = strings.Join(h.words, " ")
+			}
 			out = append(out, h)
 			continue
 		}
@@ -723,11 +726,16 @@ func (rd *Reading) gits(t string) {
 // like: the folders that hold the paths, and their name tests). A file entry is a tracked file: a removal of untracked
 // files leaves it; a folder entry holds local files (C41).
 func (rd *Reading) guarded(written, astray []string, trees []tree) {
-	add := func(e Entry, p string) { rd.Hits = append(rd.Hits, Hit{Entry: e.At(p)}) }
+	add := func(e Entry, p, taken string) { rd.Hits = append(rd.Hits, Hit{Entry: e.At(p), Taken: taken}) }
 	for _, t := range written {
 		if p, ok := rd.rel(t); ok {
-			if e := Named(rd.paths, path.Clean(p)); e != nil && !(e.Edits && slices.Contains(rd.Gone, t)) {
-				add(*e, p)
+			if e := Named(rd.paths, path.Clean(p)); e != nil {
+				switch gone := slices.Contains(rd.Gone, t); {
+				case !gone:
+					add(*e, p, "")
+				case !e.Edits:
+					add(*e, p, t)
+				}
 			}
 		}
 	}
@@ -737,7 +745,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 			m := path.Clean(e.Match)
 			if !strings.HasSuffix(e.Match, "/") && path.Base(c) == path.Base(m) ||
 				strings.HasSuffix(e.Match, "/") && strings.Contains("/"+c+"/", "/"+m+"/") {
-				add(e, t)
+				add(e, t, "")
 			}
 		}
 	}
@@ -753,7 +761,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 				continue
 			}
 			if reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) {
-				add(e, e.Match)
+				add(e, e.Match, tr.dir)
 			}
 		}
 	}

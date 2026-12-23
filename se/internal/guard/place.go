@@ -55,7 +55,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
 	}
+	_, own := rel(".")
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
+		if h.Taken != "" && !own && at.scratch(at.Path(h.Taken)) {
+			continue
+		}
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Adds != nil {
@@ -88,6 +92,10 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 // document says whether se doc patch can change the file p of the SE project at top ("": the project of the call).
 func (p Place) document(top, file string) bool { return p.Document != nil && p.Document(top, file) }
 
+// scratch says whether the absolute path abs is in the temp folder. What an agent made there it may take away, also a whole
+// project of SE; in the project where the session works a removal stays judged.
+func (p Place) scratch(abs string) bool { return p.Files.Within(abs, nil) }
+
 // patched is the entry of a write to the document at the path p, which the refusal calls name.
 func patched(p, name string) line.Entry {
 	return line.Entry{Rule: document, Match: p, Cause: "se doc patch changes the data of a document of SE",
@@ -118,7 +126,7 @@ func (e *Element) outside(at Place, abs string, gone bool) *line.Entry {
 // one of the guarded paths.
 func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
 	x := line.Named(e.writes, path.Clean(h.Path))
-	if x != nil && x.Edits && gone {
+	if x != nil && gone && (x.Edits || at.scratch(path.Join(h.Top, h.Path))) {
 		return nil
 	}
 	if x == nil && h.SE && !gone && at.document(h.Top, h.Path) {

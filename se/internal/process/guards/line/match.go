@@ -36,6 +36,7 @@ type Hit struct {
 	made   []string
 	on     string
 	moved  bool
+	Taken  string // the path that the command takes away, with the guarded path in it; "": it writes the guarded path
 }
 
 // The placeholders of a match for the branches a git command writes: the dev branch (the default branch) and the

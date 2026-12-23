@@ -108,7 +108,7 @@ sentinel:
     expectation: each requirement has an example before a push
     remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
   - name: tests.direct
-    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
+    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). A run that se test has no form of passes, such as a benchmark, -race, a fuzzing, a profile or a coverage. The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
