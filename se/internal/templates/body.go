@@ -3,6 +3,8 @@ package templates
 import (
 	"strconv"
 	"strings"
+
+	"se/internal/keep"
 )
 
 // Parts reads a Markdown body into the value that the work item templates check (#Part, PS2.6). It only splits:
@@ -20,12 +22,9 @@ func parts(lines []string, level int) map[string]any {
 	var names []string
 	byName := map[string][]string{}
 	cur := ""
-	fence := false
+	var fence keep.Fence
 	for _, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-		}
-		if !fence && level <= 6 && strings.HasPrefix(l, mark) {
+		if !fence.In(l) && level <= 6 && strings.HasPrefix(l, mark) {
 			cur = strings.TrimSpace(l[len(mark):])
 			base, n := cur, 1
 			for _, seen := byName[cur]; seen; _, seen = byName[cur] {

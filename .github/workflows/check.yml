@@ -59,7 +59,8 @@ jobs:
         id: packages
         working-directory: se
         run: |
-          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u | tr '\n' ' ')
+          # and the package localdoor: its tests need no SE_REAL, but its sockets and locks are the system's own
+          pkgs=$( (grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname; echo ./internal/io/localdoor) | sort -u | tr '\n' ' ')
           echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
           echo "paths=$(echo "$pkgs" | sed 's#\./#se/#g')" >> "$GITHUB_OUTPUT"
       - id: leg

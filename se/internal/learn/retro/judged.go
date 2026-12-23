@@ -51,12 +51,12 @@ func (j judged) file(cs []Class) bool {
 func (f Finding) decision() bool { return strings.HasPrefix(f.Action, choiceMark) }
 
 // Unfiled counts the findings that go into an issue and have none: those with one good way (F22.d). The
-// ad hoc scripts wait for the person.
+// ad hoc scripts and what was done again wait for the person.
 func Unfiled(cs []Class) int {
 	n := 0
 	for _, c := range cs {
 		for _, f := range c.Findings {
-			if f.Issue == 0 && !f.decision() && !here(c.Name) && c.Name != scriptsClass {
+			if f.Issue == 0 && !f.decision() && !here(c.Name) && !waits(c.Name) {
 				n++
 			}
 		}

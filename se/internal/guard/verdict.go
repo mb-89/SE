@@ -382,7 +382,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		for _, c := range e.commands {
 			if x, ok := c.Meets(r.Words, r.Vars); ok {
 				if e.instead != nil {
-					x.Remedy = cmp.Or(e.instead(c.Rule, r.Words, at), x.Remedy)
+					if l := e.instead(c.Rule, r.Words, at); l != "" {
+						x.Remedy = l
+					}
 				}
 				add(x)
 			}
