@@ -15,7 +15,9 @@ import (
 const GuardName = "guard/check"
 
 // shells maps a shell tool of Claude Code to the shell of the action (SH1.1's finding).
-func shells() map[string]string { return map[string]string{"Bash": "bash", "PowerShell": "pwsh"} }
+func shells() map[string]string {
+	return map[string]string{"Bash": "bash", "Monitor": "bash", "PowerShell": "pwsh"}
+}
 
 // Action gives the action of a PreToolUse event, or false for any other event (A4).
 func Action(ev sio.Event) (*msg.Action, bool) {
