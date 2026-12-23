@@ -145,10 +145,10 @@ func sent(t *testing.T, answer, key string) string {
 // A call of se from the folder above is judged by the guard of the project that it is for, with that answer in the call, and
 // by no other. A call that nobody can place is judged by each. se then does what the call says.
 func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
-	const off = "se config set guard.git.force-push off --project --reason "
+	const off = "se cfg set guard.git.force-push off --project --why "
 	for _, c := range []struct{ last, line, judges, sent string }{
 		{"/w/bee", "se next", "bee", "se --chat s-1 --in bee next"},
-		{"/w/bee", off + "ant", "bee", ""}, {"", off + "ant", "", ""}, {"/w/bee", "se --in ant config set guard.x off", "ant", ""},
+		{"/w/bee", off + "ant", "bee", ""}, {"", off + "ant", "", ""}, {"/w/bee", "se --in ant cfg set guard.x off", "ant", ""},
 		{"/w/bee", "se check ant/a.md", "ant", "se --chat s-1 --in ant check ant/a.md"},
 		{"", "se check ant/a.md bee/b.md", "ant bee", "se --chat s-1 check ant/a.md bee/b.md"},
 		{"", "se status", "ant bee", "se --chat s-1 status"}, {"", "se next", "", ""}, {"/w/bee", "se version", "", ""},
@@ -161,7 +161,7 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 		b, last, hubs := three(t)
 		last["s-1"] = c.last
 		v := allow()
-		if strings.Contains(c.line, "config set") {
+		if strings.Contains(c.line, "cfg set") {
 			v = &msg.Verdict{Guard: "settings", Cause: "only the person changes settings", Expectation: "a person", Reason: "no", Remedy: "type it"}
 		}
 		for _, h := range hubs {
@@ -177,7 +177,7 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 		if strings.Join(judges, " ") != c.judges || sent(t, got, "command") != c.sent {
 			t.Errorf("%s after work in %q: judged by %v, sent %q; want %s and %q", c.line, c.last, judges, sent(t, got, "command"), c.judges, c.sent)
 		}
-		if strings.Contains(c.line, "config set") && c.judges != "" && !strings.Contains(got, "deny") {
+		if strings.Contains(c.line, "cfg set") && c.judges != "" && !strings.Contains(got, "deny") {
 			t.Errorf("%s: %s; want a refusal", c.line, got)
 		}
 	}
