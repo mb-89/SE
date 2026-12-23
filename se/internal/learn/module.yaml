@@ -43,7 +43,7 @@ commands:
         help: run an overhaul now, due or not
       - name: findings
         type: text
-        help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
+        help: "findings that an agent judged; they join the newest report, and no retro runs. A YAML list, each with class, what, evidence and action, such as - {class: Slow work, what: the tests take long, evidence: 31 % of the time, action: run the changed ones}. One that answers a note also has note: and its number. - {note: n-1a2b3c4d5e6f, what: it was a slip} closes a note that needs no finding"
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
   - name: bench
     purpose: time SE's overhead per use against its limits

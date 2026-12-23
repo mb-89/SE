@@ -211,7 +211,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 	}
 	if left := undone(x); len(left) > 0 {
-		items = append(items, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says")
+		items = slices.Insert(items, 1, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says") // before what passes
 	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))

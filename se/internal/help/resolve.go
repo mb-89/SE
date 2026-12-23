@@ -320,7 +320,7 @@ func DocumentEntries() []Entry {
 	var out []Entry
 	for _, d := range templates.Documents() {
 		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(d.Name), "-", " ") + " document", Kind: "document",
-			Text: d.Says + " se doc create " + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
+			Text: d.Says + " se doc create se-std/" + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
 	}
 	return out
 }

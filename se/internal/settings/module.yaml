@@ -446,7 +446,7 @@ errors:
 help:
   - topic: add flow tool
     kind: topic
-    text: "se-flow shows the issues of a project and lets agents work them. Take its one file, flow.html, into a folder outside the project. Run node flow.html setup in the project: it lists each step, and setup --write puts the tool, its workflows and its agents there. It is no dependency in se.yaml; its settings stand there under components: flow:."
+    text: "se-flow shows the issues of a project and lets agents work them. Take its one file, flow.html, into a folder outside the project. Run node flow.html setup in the project: it lists each step, and setup --write puts the tool, its workflows and its agents there. An SE project can take it as a tool file too: se help tool file says how."
   - topic: reset setting
     kind: topic
     text: "Type /se-config reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, set the value that you want with se cfg set <key> <value> --project --why \"<why>\" in a terminal."

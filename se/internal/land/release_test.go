@@ -87,7 +87,7 @@ func TestReleaseTags(t *testing.T) {
 	}
 	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.chk-029.on=false"}})
 	a, out := release(x, "n\n")
-	want := "0.1.0 (first release) on release: 1 push to main\npasses: all checks\nproject settings off default: " +
+	want := "0.1.0 (first release) on release: 1 push to main\nsteps not done: need, shape, red, build, acceptance; the release may not do what the need says\npasses: all checks\nproject settings off default: " +
 		"rule.chk-035.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
 		"again with project settings\npushes to main under chat settings since the last tag: 1 (push 1: rule.chk-029.on=false)\n" +
 		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
