@@ -19,17 +19,12 @@ import (
 // often the system is asked for a file or a folder by its name.
 type most struct{ starts, reads, writes, asks int }
 
-// ofTheHub is what the hub does by itself after a commit: it looks at the history and the tree. lateMost acts of a day may
-// have it beside them.
-func ofTheHub() most { return most{6, 420, 6, 3500} }
-
-const lateMost = 3
-
 // On a machine whose virus scanner looks at each start of a program and at each open of a file, both cost about a hundred
 // times more than here. So each act of a normal day has a budget of them, in a project of 200 texts and 200 packages
 // (SE_REAL=1). An act over its budget: SE_COST_OUT=<folder> writes what it started and what it touched, per act. Take it
-// out, or say in the commit why the budget must grow. What the
-// hub does by itself after a commit, at the turn of a minute, falls into any act: few acts may be over by that much.
+// out, or say in the commit why the budget must grow. The budgets hold some room, for the parts of the daemon race. After a
+// commit or a push it works out where the steps stand, at the turn of a minute or at once when a file of a step changes: both change one
+// here, so that this work falls into no other act.
 //
 // SE_COST_PROJECT=<repository> measures a clone of that project too, with no budget.
 func TestRealCostOfADay(t *testing.T) {
@@ -49,19 +44,20 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first se check of a file":         {2, 20, 4, 160},
 		"the first se check --all":             {5, 530, 5, 2600},
 		"the first se test":                    {17, 860, 20, 22220},
-		"the first git commit":                 {0, 5, 2, 80},
-		"the first se push":                    {16, 470, 22, 9510},
-		"the second prompt":                    {3, 35, 4, 300},
-		"the second shell call":                {0, 5, 2, 110},
-		"the second edit of a text":            {0, 10, 2, 310},
-		"the second edit of a Go file":         {2, 35, 4, 710},
-		"the second se status":                 {2, 20, 5, 130},
-		"the second se check of a file":        {2, 20, 4, 160},
-		"the second se check --all":            {4, 70, 4, 1430},
-		"the second se test":                   {17, 885, 20, 22280},
-		"the second git commit":                {0, 5, 2, 70},
-		"the second se push":                   {15, 540, 21, 8250},
-		"a session start, no hub":              {19, 840, 23, 10100},
+		"the first git commit":                 {4, 330, 4, 2100},
+		// One start of each push is the hub's, which looks at the file of a step that the test changes after it.
+		"the first se push":             {17, 720, 22, 10000},
+		"the second prompt":             {0, 10, 2, 170},
+		"the second shell call":         {0, 5, 2, 110},
+		"the second edit of a text":     {0, 10, 2, 310},
+		"the second edit of a Go file":  {2, 35, 4, 710},
+		"the second se status":          {2, 20, 5, 130},
+		"the second se check of a file": {2, 20, 4, 160},
+		"the second se check --all":     {4, 70, 4, 1430},
+		"the second se test":            {17, 885, 20, 22280},
+		"the second git commit":         {4, 350, 4, 2150},
+		"the second se push":            {16, 770, 21, 9000},
+		"a session start, no hub":       {19, 840, 23, 10100},
 	})
 }
 
@@ -124,7 +120,8 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		git("remote", "remove", "origin")
 		code, text = "se/internal/items/watch.go", "STORY.md"
 	} else {
-		put(in(".gitignore"), "/.se/\n")
+		put(in(".gitignore"), "/.se/\n/tests/now\n")
+		put(in("tests/now"), "start")
 		put(in("go.mod"), "module p\n\ngo 1.24\n")
 		put(in(code), "// traces: a\npackage a\n\nfunc A() int { return 1 }\n")
 		put(in("a/a_test.go"), "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n")
@@ -150,7 +147,6 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	late := 0 // how many acts had the hub's own work beside them
 	act := func(what string, do func()) {
 		t.Helper()
 		a.Quiet(time.Second)
@@ -162,14 +158,7 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		t.Logf("%-40s %4d starts %5d reads %4d writes %6d asks", what, n[0], n[1], n[2], n[3])
 		fmt.Fprintf(out, "## %-40s %4d starts %5d reads %4d writes %6d asks\n%s", what, n[0], n[1], n[2], n[3], c)
 		m, ok := budget[what]
-		over := func(by most) bool {
-			return !ok || n[0] > m.starts+by.starts || n[1] > m.reads+by.reads || n[2] > m.writes+by.writes || n[3] > m.asks+by.asks
-		}
-		if budget != nil && over(most{}) {
-			if late++; late <= lateMost && !over(ofTheHub()) {
-				t.Logf("%s: over its budget, with the hub's own work beside it", what)
-				return
-			}
+		if budget != nil && (!ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks) {
 			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what", what, n[0], n[1], n[2], n[3], m)
 		}
 	}
@@ -192,6 +181,11 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 			if said, ok := a.Run(r.proj, r.env, ask, r.se, "mcp"); !ok || !strings.Contains(said, `"se_help"`) {
 				t.Fatalf("the tools of the session: %.300s", said)
 			}
+		}
+	}
+	steps := func(now string) { // the file of a step
+		if from == "" {
+			put(in("tests/now"), now)
 		}
 	}
 	prompt := func() { r.post(r.proj, "UserPromptSubmit", "", nil) }
@@ -225,9 +219,17 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		if from == "" { // the tests of another project can take long, and cost what they cost
 			act("the "+n+" se test", run("selected", "test"))
 		}
-		act("the "+n+" git commit", func() { git("add", "-A"); git("commit", "-qm", "more") })
-		act("the "+n+" se push", run("holds every commit", "push"))
+		if s := time.Now().Second(); s > 45 && from == "" { // no turn of a minute in the commit
+			time.Sleep(time.Duration(61-s) * time.Second)
+		}
+		act("the "+n+" git commit", func() {
+			git("add", "-A")
+			git("commit", "-qm", "more")
+			steps(n + " commit")
+		})
+		act("the "+n+" se push", func() { run("holds every commit", "push")(); steps(n + " push") })
 	}
+	time.Sleep(6 * time.Second) // SE keeps what it knows once it is quiet: the next hub reads only what this one did not keep
 	real.StopHub(r.pid())
 	act("a session start, no hub", session("s-3"))
 }

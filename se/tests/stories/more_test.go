@@ -80,6 +80,7 @@ func TestStory16UseAToolWithoutSE(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.github(t, node, dir)
+	m.browser(t)
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"remote", "add", "origin", "https://github.com/mb-89/rig.git"}} {
 		if out, code := m.Run(t, dir, "", append([]string{"git"}, args...)...); code != 0 {
 			t.Fatalf("git %v: %d\n%s", args, code, out)

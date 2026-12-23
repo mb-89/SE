@@ -773,6 +773,9 @@ func (r *Real) Changed(base string) ([]string, error) {
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
 func (r *Real) Tags() ([]sio.Tag, error) {
+	if h, err := r.where(); err == nil && h.common != "" && h.none("refs/tags", r.read) {
+		return nil, nil
+	}
 	out, err := r.git("", "for-each-ref", "refs/tags", "--format=%(refname:short)%09%(*objectname)%09%(objectname)")
 	if err != nil {
 		return nil, err

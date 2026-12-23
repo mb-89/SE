@@ -28,7 +28,8 @@ loader and the report. It reads no clock. The worlds that set a case up and run 
 
 `tests/stories` walks a user story on the program as a person installs it: a clean home, the line of the README, an empty
 folder. A case of `cases/i2` with the kind `installed` says what it looks at (`run.look`) and when (`run.at`: `start`, the
-number of a turn, or nothing for the end). One walk serves all the cases of its story; the runner of the tables skips them.
+number of a turn, or nothing for the end). One walk serves all the cases of its story that name it in `run.story`; the runner of the
+tables skips them. Story 16 has two walks: one with no SE, and one in an SE project.
 
 The agent is a recorded stand-in (`walks/<story>.yaml`) that plays Claude Code. It runs the hooks, the MCP server and
 the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1`, `SE_PAID=1` and
@@ -156,7 +157,7 @@ SE (`se/internal/io/releases/VERSION`), so a new version changes no table. A mad
 | `{"sandbox": {}}` | The case folder is a clone of the SB1 sandbox at its seed (`tests/sandbox`). It has the seed files on `main`, `origin` at the sandbox, and the sandbox's `main` at the reset commit. In memory on the git fake; in real mode a bare repository in a temp folder |
 | `{"env": {"K": "V"}}` | Sets variables for the run. Only variables a contract names. |
 | `{"chat": "id"}` | Starts the chat as the harness does: sends the session start event (`session_id` = the id) to `se hook SessionStart`. The agent's runs of the case are in this chat (`by: agent`, below). |
-| `{"chat": {"id": "c1", "set": {"k": "v"}}}` | Also sets chat settings, as `/se-config set` leaves them |
+| `{"chat": {"id": "c1", "set": {"k": "v"}}}` | Also sets chat settings, as `/se:cfg set` leaves them |
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
@@ -178,8 +179,8 @@ setup put there.
 
 | Kind | Run |
 |---|---|
-| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`PreToolUse`). That is a Bash call with this command, in the chat of the `chat` step. If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`). The door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
-| `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
+| `cli` | `{"cmd": "se cfg get rule.chk-001.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`PreToolUse`). That is a Bash call with this command, in the chat of the `chat` step. If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`). The door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
+| `prompt` | `{"prompt": "/se:cfg set rule.chk-001.level warning"}`: the typed line, answered as SE's daemon answers it |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`; `PreToolUse` goes to the sentinel, as the daemon sends it. `{root}` stands for the case folder, `{tmp}` for the temp folder (C36). |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"`. As the agent, the call has the chat that the door gives an agent's `se` call (`se --chat <id>`, CR-13 #819) |
 | `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`), or of the rules on SE's own code (`boundary`, `contracts`). It runs in memory, against the fake (`TestFake/<test>`). The real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed. Exit 1: it failed or does not exist. Exit 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |

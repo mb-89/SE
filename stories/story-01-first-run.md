@@ -14,7 +14,7 @@ As someone curious about SE, I want to try it with one line and no setup, so tha
 |---|---|
 | Copy the line for your system from SE's README on GitHub |  |
 | Run it; it needs only the system's shell and package manager | Fetches itself, installs what is missing, and starts a session with your agent. The status bar shows that SE is there, says what comes next, and has a link to the help |
-| Later: run RUNME again, or name a version | Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes, or moves to the version you named |
+| Later: run RUNME again | Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes |
 
 Assumes: PowerShell and winget on Windows; bash and a package manager on Linux.
 
@@ -30,13 +30,13 @@ git clone --branch release https://github.com/<owner>/<repository>.git se && se/
 The same line runs in sh, cmd and PowerShell 7. `RUNME` is one file for all three (C14). Only the README writes the
 repository's real address; SE reads it from the clone's remote everywhere else.
 
-### Later: run RUNME again, or name a version
+### Later: run RUNME again
 ```shell
 se/RUNME setup install
 # expect: no output for what is installed; one progress line per missing part
 # expect: when older parts are found: lists the upgrades and asks "Upgrade? [y/N]"
 se/RUNME setup install --version 0.2.0
-# expect: says "SE 0.2.0 installed"
+# expect: installs nothing; names the commands that bring this folder to 0.2.0
 se/RUNME setup -h
 # expect: prints the help of setup and its commands
 ```

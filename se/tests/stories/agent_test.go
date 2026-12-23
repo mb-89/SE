@@ -31,7 +31,9 @@ type Turn struct {
 	Run    string `json:"run,omitempty"`
 	Older  string `json:"older,omitempty"`
 	Newer  bool   `json:"newer,omitempty"`
-	Agent  []Act  `json:"agent"`
+	// Refused says that the command of the person is refused: that is the right answer.
+	Refused bool  `json:"refused,omitempty"`
+	Agent   []Act `json:"agent"`
 }
 
 // Act is one act of the agent: words, or a call of a tool. Fails says that the call is refused, and the agent goes on.

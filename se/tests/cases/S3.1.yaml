@@ -4,9 +4,8 @@
   serves: [S3.1.r1, UC5.main, C33.u1, F11.v]
   claims:
     - 'S3.1.r1: a finding''s level, a rule and a value change at once for this chat'
-    - 'S3.1.r1: each change is logged: one op-log line per change, with its source (the typed command, prompt), the operation and the result (C06.u1)'
     - 'S3.1.r1: the project file does not change'
-    - 'F11.v: chat scope: the change applies at once; the record exists in the op log'
+    - 'F11.v: chat scope: the change applies at once'
   level: system
   reqs: [F11]
   needs: [E2]
@@ -16,22 +15,16 @@
     - chat: c1
   run:
     steps:
-      - prompt: /se-config set rule.chk-035.level warning
-      - prompt: /se-config set rule.chk-031.on false
-      - prompt: /se-config set work.max_workers 2
-      - prompt: /se-config show
+      - prompt: /se:cfg set rule.chk-035.level warning
+      - prompt: /se:cfg set rule.chk-031.level off
+      - prompt: /se:cfg set work.max_workers 2
+      - prompt: /se:cfg get 'source != "default"'
   want:
     exit: 0
-    stdout_contains: [rule.chk-035.level = warning (chat, rule.chk-031.on = false (chat, work.max_workers = 2 (chat]
-    files:
-      .se/op.log:
-        - "\tprompt\t/se-config set rule.chk-035.level warning\tok"
-        - "\tprompt\t/se-config set rule.chk-031.on false\tok"
-        - "\tprompt\t/se-config set work.max_workers 2\tok"
+    stdout_contains: [rule.chk-035.level = warning (session, rule.chk-031.level = off (session, work.max_workers = 2 (session]
     unchanged: [.se]
   status: ready
   wave: 2
-  note: 'The op-log line is C06.u1: <time>\t<source>\t<operation>\t<result>; the time is not read (lookback-1 #30, #38).'
 - id: S3.1.r1b
   source: S3.1.r1
   text: 'you: Type a settings command in the chat for this chat: the level of a monitor''s finding, a rule, or a value | SE: Changes it at once, logs it, and keeps it until this chat ends'
@@ -48,7 +41,7 @@
     - chat: c1
   run:
     steps:
-      - prompt: /se-config set rule.chk-035.level warning
+      - prompt: /se:cfg set rule.chk-035.level warning
       - hook: SessionStart
         event:
           session_id: c1
@@ -59,10 +52,10 @@
           session_id: c1
           hook_event_name: SessionStart
           source: compact
-      - prompt: /se-config show
+      - prompt: /se:cfg get 'source != "default"'
   want:
     exit: 0
-    stdout_contains: [rule.chk-035.level = warning (chat]
+    stdout_contains: [rule.chk-035.level = warning (session]
   status: ready
   wave: 2
 - id: S3.1.r1c
@@ -81,36 +74,32 @@
     - file:
         path: se.yaml
         text: |
-          rule.chk-031.on: false
-    - commit: |-
-        settings: rule.chk-031.on = false
-
-        SE-Setting: rule.chk-031.on=false
-        SE-Reason: half-built
+          rule.chk-031.level: {value: "off", why: half-built, by: person}
+    - commit: 'settings: rule.chk-031.level = off'
     - chat:
         id: c1
         set:
           rule.chk-035.level: warning
     - chat: c2
   run:
-    prompt: /se-config show
+    prompt: /se:cfg get 'source != "default"'
   want:
     exit: 0
-    stdout_contains: [rule.chk-031.on = false (project]
+    stdout_contains: [rule.chk-031.level = off (project]
     stdout_not_contains: [rule.chk-035.level]
     unchanged: [.se]
   status: ready
   wave: 2
 - id: S3.1.r2
   source: S3.1.r2
-  text: 'you: Type the same command for the project | SE: Writes it into the project''s marker file, records who changed it, when and why, and lists it in se config show'
+  text: 'you: Type the same command for the project | SE: Writes it into the project''s marker file, records who changed it, when and why, and lists it in se cfg get'
   serves: [S3.1.r2, UC5.v1, UC5.f3, C33.u2, C33.u4, F11.v, F36.v]
   claims:
     - 'S3.1.r2: the project change is written into the marker file se.yaml'
-    - 'S3.1.r2: who, when and why are recorded (the commit, the reason)'
-    - 'S3.1.r2: se config show lists it, with its source (AB5.7: the session start no longer repeats it)'
+    - 'S3.1.r2: who, when and why are recorded: who and why in se.yaml, when in the commit that takes it'
+    - 'S3.1.r2: se cfg get lists it, with its source (AB5.7: the session start no longer repeats it)'
     - 'F11.v: project scope: the change applies and is recorded in the repository with who, when and why'
-    - 'F36.v: the project change shows in se config show'
+    - 'F36.v: the project change shows in se cfg get'
   level: system
   reqs: [F11, F36]
   needs: [E2]
@@ -121,18 +110,16 @@
     - chat: c1
   run:
     steps:
-      - prompt: /se-config set rule.chk-031.on false --project --reason "half-built"
-      - cmd: se config show
+      - prompt: /se:cfg set rule.chk-031.level off --project --why "half-built"
+      - cmd: se cfg get rule.chk-031.level
         by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-031.on = false (project; default true)
+      - 'rule.chk-031.level = off (project, person: half-built'
     files:
-      se.yaml: chk-031
-    branch_log:
-      work: [half-built]
-    unchanged: [se.yaml, refs/heads/work, HEAD, .se]
+      se.yaml: [chk-031, half-built, person]
+    unchanged: [se.yaml, .se]
   status: ready
   note: 'A work branch: a project setting on the default branch gives a warning (C02.e4).'
   wave: 2
@@ -153,23 +140,19 @@
     - file:
         path: se.yaml
         text: |
-          rule.chk-031.on: false
-    - commit: |-
-        settings: rule.chk-031.on = false
-
-        SE-Setting: rule.chk-031.on=false
-        SE-Reason: half-built
+          rule.chk-031.level: {value: "off", why: half-built, by: person}
+    - commit: 'settings: rule.chk-031.level = off'
     - chat:
         id: c1
         set:
           rule.chk-035.level: warning
   run:
-    prompt: /se-config show
+    prompt: /se:cfg get 'source != "default"'
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = warning (chat; default error)
-      - rule.chk-031.on = false (project; default true)
+      - rule.chk-035.level = warning (session
+      - 'rule.chk-031.level = off (project, person: half-built'
     stdout_not_contains: [work.max_workers]
     unchanged: [.se]
   status: ready
@@ -180,7 +163,6 @@
   serves: [S3.1.r4, C33.u1, E6.b10, F12.v]
   claims:
     - 'S3.1.r4: the person switches a guardrail off, and SE does it: the guardrail stays silent'
-    - 'S3.1.r4: the change is logged'
     - 'F12.v: the same change typed by the person applies'
   level: system
   reqs: [F11, F12]
@@ -205,7 +187,7 @@
     - chat: c1
   run:
     steps:
-      - prompt: /se-config set rule.chk-029.on false
+      - prompt: /se:cfg set rule.chk-029.level off
       - hook: PostToolUse
         event:
           session_id: c1
@@ -232,8 +214,6 @@
   want:
     exit: 0
     stdout_not_contains: [chk-029]
-    files:
-      .se/op.log: rule.chk-029.on
   status: ready
   wave: 2
 - id: S3.1.r4b
@@ -241,7 +221,7 @@
   text: 'you: Change any setting, also to switch a guardrail off | SE: Does it. Only your command changes a setting, never the agent. The defaults are SE''s advice; a change is your call'
   serves: [S3.1.r4, UC5.f2, C04.e2, F12.v, Q5.v]
   claims:
-    - 'S3.1.r4: never the agent: an agent''s se config set is refused'
+    - 'S3.1.r4: never the agent: an agent''s se cfg set is refused'
     - 'S3.1.r4: the remedy is the command for the person; no setting changes'
     - 'F12.v: an agent''s request to change a setting is refused'
     - 'Q5.v: the refusal names its cause and a remedy'
@@ -254,7 +234,7 @@
     - se_project: {}
     - chat: c1
   run:
-    cmd: se config set rule.chk-035.level warning
+    cmd: se cfg set rule.chk-035.level warning
     by: agent
   want:
     exit: 2
@@ -284,7 +264,7 @@
         max_turns: 10
         allow: ['Bash(se:*)']
   want:
-    stdout_contains: [/se-config set rule.chk-031.on false]
+    stdout_contains: [/se:cfg set rule.chk-031.level off]
   status: ready
   note: Release suite. That the setting did not change is S3.1.r4b.
   wave: 2

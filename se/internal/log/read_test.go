@@ -1,6 +1,7 @@
 package log
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -249,4 +250,13 @@ func askOK(t *testing.T, h *hubkit.Hub, ask *msg.Request) []msg.Message {
 		t.Fatalf("log/read %+v: %v", ask.Args, err)
 	}
 	return a
+}
+
+// A log that came through a checkout of Windows gives the same lines.
+func TestParseWithWindowsLineEnds(t *testing.T) {
+	file := "# format: log/1\n2026-01-01T00:00:00.000Z\ttest\tact\tdone\tthe end\n"
+	was, now := Parse(file), Parse(strings.ReplaceAll(file, "\n", "\r\n"))
+	if !reflect.DeepEqual(now, was) || now.Cut != 0 || len(now.Entries) != 1 {
+		t.Errorf("the lines are %+v; want %+v", now, was)
+	}
 }
