@@ -31,42 +31,43 @@ def inside(g, p):
     return under(g['folders']) and not under(g.get('but', []))
 
 
-def reach_tool():
-    """The program of reach.go.txt, built once in the temp folder."""
-    d = os.path.join(tempfile.gettempdir(), 'overhaul-reach')
-    exe, src = os.path.join(d, 'reach'), open(os.path.join(HERE, 'reach.go.txt'), encoding='utf-8').read()
-    main = os.path.join(d, 'main.go')
-    if not os.path.exists(exe) or open(main, encoding='utf-8').read() != src:
+def analyzer():
+    """gopure, the analyzer of prelim/pure on provisional/pure (SE#3011), built once in the temp folder."""
+    d = os.path.join(tempfile.gettempdir(), 'overhaul-gopure')
+    exe, at = os.path.join(d, 'gopure'), 'prelim/pure/spike/go/gopure'
+    if not os.path.exists(exe):
+        ref = next((r for r in ('HEAD', 'origin/provisional/pure') if subprocess.run(['git', '-C', HERE, 'cat-file', '-e', f'{r}:{at}'], capture_output=True).returncode == 0), None)
+        if not ref:
+            sys.exit(f'{at} is not there; expected: the branch provisional/pure; remedy: git fetch origin provisional/pure:refs/remotes/origin/provisional/pure')
         os.makedirs(d, exist_ok=True)
-        open(main, 'w', encoding='utf-8').write(src)
-        if not os.path.exists(os.path.join(d, 'go.mod')):
-            subprocess.run(['go', 'mod', 'init', 'reach'], cwd=d, check=True, capture_output=True)
-            subprocess.run(['go', 'get', 'golang.org/x/tools@v0.54.0'], cwd=d, check=True, capture_output=True)
-            subprocess.run(['go', 'mod', 'tidy'], cwd=d, check=True, capture_output=True)
-        subprocess.run(['go', 'build', '-o', exe, '.'], cwd=d, check=True)
+        for f in ('go.mod', 'go.sum', 'main.go', 'std.go'):
+            open(os.path.join(d, f), 'wb').write(count.git(HERE, 'show', f'{ref}:{at}/{f}'))
+        subprocess.run(['go', 'build', '-o', exe, '.'], cwd=d, check=True, env={**os.environ, 'GOFLAGS': '-mod=mod'})
     return exe
 
 
+def go_functions(d):
+    """Each function of SE's program: path, lines, whether it is in a door, whether it touches the outside by itself, whether it calls a function that it was given."""
+    said = subprocess.run([analyzer(), '-dir', os.path.join(d, 'se'), '-json', '.', './internal/...', './cmd/...'], capture_output=True, text=True, check=True).stdout
+    out = []
+    for f in json.loads(said):
+        own = set(f['Own'].split('+'))
+        if not f['Package'].startswith('se/internal/testkit'):
+            out.append(('se/' + f['Place'].split(':')[0], f['Lines'], f['Package'].startswith('se/internal/io'), bool(own & {'io', 'time', 'random'}), 'function-value' in own))
+    return out
+
+
 def not_pure(d, files, g):
-    """[functions, lines] of the group and of all that are not pure by themselves."""
+    """Of the group and of all: the functions that touch the outside by themselves and stand in no door, and their lines. Then the lines of the doors, and
+    how many functions call one that was handed in."""
     if any(p.endswith('.go') for p in files):
-        out = yaml.safe_load(subprocess.run([reach_tool(), os.path.join(d, 'se')], capture_output=True, text=True, check=True).stdout)['pure']
-        rows = {k.strip(): v for k, v in walk(out)}
-        mine = [v for k, v in rows.items() if inside(g, k)]
-        return [sum(v[f][2] for v in mine) for f in ('functions', 'lines')], [rows['all'][f][2] for f in ('functions', 'lines')], rows.get('lines of the I/O modules', 0)
+        fs = go_functions(d)
+        hit = [f for f in fs if f[3] and not f[2]]
+        size = lambda x: [len(x), sum(f[1] for f in x)]
+        return size([f for f in hit if inside(g, f[0])]), size(hit), sum(f[1] for f in fs if f[2]), sum(f[4] for f in fs)
     fns = [(p, f) for p, f in debt.not_pure(d, files)[2] if f['out']]
     size = lambda x: [len(x), sum(f['end'] - f['start'] + 1 for _, f in x)]
-    return size([x for x in fns if inside(g, x[0])]), size(fns), 0
-
-
-def walk(y):
-    for k, v in y.items():
-        if isinstance(v, dict) and 'functions' in v:
-            yield str(k), v
-        elif isinstance(v, dict):
-            yield from walk(v)
-        else:
-            yield str(k), v
+    return size([x for x in fns if inside(g, x[0])]), size(fns), 0, 0
 
 
 def numbers(d, flow, g, log):
@@ -76,7 +77,7 @@ def numbers(d, flow, g, log):
     data = lambda ok: sum(n for p, (k, n, _) in kinds.items() if k not in ('program', 'texts') and p not in each and ok(p))
     lines = lambda kind, ok=lambda p: True: sum(n for p, (k, n) in each.items() if k == kind and ok(p))
     mine = lambda p: inside(g, p)
-    np, np_all, io = not_pure(d, files, g)
+    np, np_all, io, handed = not_pure(d, files, g)
     notes = sum(len(t.splitlines()) - count.code(p, t) for p, t in files.items() if mine(p))
     return {
         'group': {'code': lines('code', mine), 'reach_pct': debt.reach(d, files, log, mine)[0], 'not_pure': np[0], 'not_pure_lines': np[1], 'tests': lines('tests', mine), 'data': data(mine)},
@@ -85,6 +86,7 @@ def numbers(d, flow, g, log):
         'long_lines': sum(1 for t in files.values() for l in t.splitlines() if len(l) > 180),
         'unfinished': debt.unfinished(d)[0]['all'],
         'comments_and_blanks': notes,
+        'handed_in': handed,
     }
 
 
@@ -128,6 +130,10 @@ def measure(a, b, flow, name, stage):
         look.append(f'data grew by {grown} lines: is it moved code?')
     if now['long_lines'] > was['long_lines'] + 5:
         look.append(f'lines over 180 signs: {was["long_lines"]} before, {now["long_lines"]} now')
+    if now['handed_in'] > was['handed_in'] + 2:
+        look.append(f'{now["handed_in"] - was["handed_in"]} more functions call one that was handed in: is a read only passed along?')
+    if now['all']['io_lines'] > was['all']['io_lines']:
+        look.append(f'the doors grew by {now["all"]["io_lines"] - was["all"]["io_lines"]} lines: is each new one a door, or is it logic?')
     for f in ('se/go.mod', 'package.json'):
         if count.git(b, 'diff', '--name-only', count.git(a, 'rev-parse', 'HEAD').decode().strip(), 'HEAD', '--', f):
             look.append(f'{f} changed: a new library?')

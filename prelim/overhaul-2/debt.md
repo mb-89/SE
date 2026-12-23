@@ -13,7 +13,7 @@ Measured at `provisional/dev` on 23 December, 18:30 UTC: SE 82cd2410d, the flow 
 | 1 | **Unfinished** | It was begun, no program does it, and no open card holds it | 268 | 0 | 0 | 0 | 134 |
 | 2 | **Code**, lines | Each line is read and kept right at each change near it | 128,979 | 22,749 | 9,743 | 33,578 | 64,500 |
 | 3 | **Reach** of a change | One change can break this share of the code | 40 % | 37 % | 37 % | 38 % | 20 % |
-| 4 | **Not pure**, functions | They cannot be tested or kept without the real world | 663 | 385 | 115 | 387 | 331 |
+| 4 | **Not pure**, functions | They cannot be tested or kept without the real world | 704 | 385 | 115 | 387 | 352 |
 | 5 | **Tests**, lines | Each test changes with the code it holds | 122,064 | 21,309 | 17,406 | 42,112 | 61,000 |
 | 6 | **Check time** | Each change waits for it | 32 min | 5.5 min | not read | not read | 16 min |
 |   | the same here, 4 cores, all tests | | 18 min | 8.6 min | 15 s | 2 min | 9 min |
@@ -28,8 +28,11 @@ Statistics takes it. This session may not read the runs of obs and obs-html.
 - Code, tests and check time are the numbers of the tab Statistics. `debt.py` calls the same functions (`src/statistics.js` of
   the flow tool), so the two cannot differ.
 - Reach, not pure, unfinished and size stand on no page today. `debt.py` counts them.
-- Not pure in SE comes from `reach.go.txt`, which follows the calls of Go. The other three are counted by the names that a function
-  uses, and they have no layer that is meant for I/O. So compare a repository with itself, never with another.
+- Not pure in SE comes from `gopure`, the analyzer of `prelim/pure` (issue #3011): functions that touch files, programs, net, clock or
+  chance by themselves and stand in no door. Its predecessor here, `reach.go.txt`, found 661 of the same functions and none besides.
+  `gopure` finds 43 more, mostly calls to the hub's network. So it stays, and `reach.go.txt` counts only what each command needs.
+- The other three are counted by the names that a function uses, and they have no list of doors. So compare a repository with
+  itself, never with another.
 
 ## Each measure: how it is counted, how one could cheat, what stops that
 
@@ -38,7 +41,7 @@ Statistics takes it. This session may not read the runs of obs and obs-html.
 | 1 | With no open card, of the entries in SE's own lists: 303 functions that no program reaches, 18 names that nobody answers, 23 commands not on the hub, 16 known faults of contracts, 5 requirements without a test, 124 of 435 acceptance cases that run nothing | Call a part once without use. Name it a tool for tests. Delete the line of the story | A part counts as finished only when a person or a program can use it, and the entry shows how. The lists of exceptions and the 435 cases are frozen. A dropped line of a story is a cut that the owner sees |
 | 2 | Lines of program that the project wrote | Long lines, joined files, code moved into data or into a library, a foreign copy | The formatter runs first. Data, settings and written files are counted beside it (`count.py`), and size must not grow. A new library is a cut to be named |
 | 3 | For the last 200 commits: the code in the modules that they touched and in all that import them, as a share; then the mean | Calls by a text or a message, one place that knows all, a module cut in two, code moved to another repository | The list of the 200 commits is frozen at the start. A name on the hub counts as an import in the judge's reading. A moved file keeps its old commits |
-| 4 | Functions outside the I/O modules that touch the world by themselves | One big function in place of many. A door handed in and called all the same. Logic moved into the I/O modules | Their lines count too, and must fall as well. The lines of the I/O modules may not grow by more than 3 % |
+| 4 | Functions outside the I/O modules that touch the world by themselves | One big function in place of many. A read handed in as a function. A module that is only called a door | Their lines count too (26 % of the lines outside the doors today), and must fall as well. The judge reads the list of the doors. The lines of the I/O modules may not grow by more than 3 % |
 | 5 | Lines of tests that the project wrote | Tests thrown away, tables moved into data | 60 faults put in, half of them real old ones: what was found before is found after. Data of tests is counted beside it |
 | 6 | The median on the main branch, and one full run here with nothing kept | Results used again, tests moved out of the run, more machines | The faults put in, as for 5. The number of tests that ran is shown beside the time. A kept answer needs a check that it follows its inputs. The same machines |
 | 7 | All files that Git holds now, and the history packed | Packing files into archives, moving them to another place that is still loaded | Both numbers count: an archive makes only the first one smaller. What a test or a setup loads from outside is added |

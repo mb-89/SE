@@ -17,7 +17,7 @@ It reads the commit that is checked out (HEAD), and changes nothing. --places ad
 The time of the check is no part of this: times.py and the tab Statistics have it.
 
 It does not see: imports made by name at run time, and what the page shares by attributes and events (reach); a function of Go, for which
-reach.go.txt counts not_pure with the calls that it follows; what nobody wrote into a list (unfinished)."""
+judge.py asks the analyzer gopure (prelim/pure, SE#3011); what nobody wrote into a list (unfinished)."""
 import ast, collections, json, os, re, subprocess, sys, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -239,7 +239,7 @@ def main(a):
         lines = json.loads(run('node', os.path.join(HERE, 'debt.js'), 'lines', flow, d))
         now, clone, big = size(d)
         far, touched = reach(d, files)
-        pure, where, _ = ('counted by reach.go.txt', [], 0) if any(p.endswith('.go') for p in files) else not_pure(d, files)
+        pure, where, _ = ('counted by gopure, see judge.py', [], 0) if any(p.endswith('.go') for p in files) else not_pure(d, files)
         open_, parts = unfinished(d, issues)
         r = {'commit': count.git(d, 'rev-parse', '--short=9', 'HEAD').decode().strip(), **lines, 'size_mb': now, 'clone_mb': clone, 'reach_pct': far, 'not_pure': pure, 'unfinished': open_}
         if '--places' in a:

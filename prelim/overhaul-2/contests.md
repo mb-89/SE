@@ -117,7 +117,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 4. Half the functions that are not pure
 
-- **Number:** `not_pure`, in SE by `reach.go.txt`. At the start 663 functions with 17,813 lines in SE, and 385 in the flow tool. The lines
+- **Number:** `not_pure`, in SE by the analyzer `gopure`. At the start 704 functions with 26 % of the lines outside the doors in SE, and 385 in the flow tool. The lines
   must fall too.
 - **A door that moves into a caller helps** only when one place asks it and the rest computes.
 - **The flow tool names no layer for I/O yet.** Of its 385 functions 177 stand in `src/node`, 112 in the page and 53 in the commands. The

@@ -39,13 +39,13 @@ def facts(dirs, flow):
         each = json.loads(debt.run('node', os.path.join(HERE, 'debt.js'), 'lines', flow, d, 'each'))
         pure = None
         if repo == 'SE':
-            pure = {k.strip(): v for k, v in judge.walk(yaml.safe_load(debt.run(judge.reach_tool(), os.path.join(d, 'se')))['pure'])}
+            pure = [f for f in judge.go_functions(d) if f[3] and not f[2]]
         else:
             fns = [(p, f) for p, f in debt.not_pure(d, files)[2] if f['out']]
         mine = {n: g for n, g in gs.items() if g['repo'] == repo}
         for n, g in mine.items():
             lines = lambda k: sum(v for p, (x, v) in each.items() if x == k and judge.inside(g, p))
-            np = sum(v['functions'][2] for k, v in pure.items() if isinstance(v, dict) and judge.inside(g, k)) if pure else sum(1 for p, _ in fns if judge.inside(g, p))
+            np = sum(1 for f in pure if judge.inside(g, f[0])) if pure else sum(1 for p, _ in fns if judge.inside(g, p))
             rows[n] = {'code': lines('code'), 'tests': lines('tests'), 'not_pure': np, 'reach': debt.reach(d, files, log, lambda p: judge.inside(g, p))[0] if 1 in g['stages'] else 0}
         who = lambda p: next((n for n, g in mine.items() if judge.inside(g, p)), None)
         for a, to in debt.imports(files).items():

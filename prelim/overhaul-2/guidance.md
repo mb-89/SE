@@ -92,13 +92,14 @@ Each number is counted once, and all others read it:
 |---|---|---|
 | Lines of code, lines of tests, check time | The flow tool, `src/statistics.js` | Tab Statistics, and the overhaul |
 | Reach | SE, `Reach` in `se/internal/learn/retro/hotspots.go`: it knows already which package depends on which. New: the share for each commit | The overhaul |
-| Not pure | SE, the principle "Pure functions" in `se/internal/learn/principles`, which reports these functions already | The overhaul |
+| Not pure | SE, the analyzer of issue #3011; until then `prelim/pure` | The overhaul |
 | Unfinished, size | SE, new and small | The overhaul |
 
 - The overhaul must get the first three from the flow tool: one new command there, `numbers`, prints what the tab shows. Without the flow
   tool the report says "not counted".
-- `debt.py` is only for this first overhaul. It goes when the commands are there. Two counts of the functions that are not pure exist
-  today, the one in `principles` and `reach.go.txt`. Before the start both run on one commit, and one of them stays.
+- `debt.py` is only for this first overhaul. It goes when the commands are there.
+- Not pure is counted by the analyzer `gopure` (`prelim/pure`, issue #3011). SE's own check of the principle looks at the same thing in a
+  simpler way. When the analyzer comes into SE, that check asks it, and counts nothing itself.
 - The tab gets no new numbers from this. Its sign "Clean up" could later ask for an overhaul. That is a question for its own card.
 
 ## Decided here, open to a no

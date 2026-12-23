@@ -1,14 +1,11 @@
 // reach counts, for each way into SE (a command, a request of the hub, a rule of se check), the lines of program that it uses and
-// the lines that nothing else uses; and it says which functions outside the I/O modules are not pure.
+// the lines that nothing else uses.
 // It is a tool of the overhaul, no part of SE. It ends in .txt, for a second Go module here would join each se test.
 // Usage: put it as main.go into an empty folder outside the repository; go mod init reach; go mod tidy;
 // go run . <checkout>/se > ways.yaml; then entries.py ways.yaml > entries.yaml
 //
 // The graph of calls is that of golang.org/x/tools (VTA). It follows no call through the hub, for the name of a request is
 // only text there: so each request is a way in of its own.
-//
-// A function is not pure by itself when it calls a door (package se/internal/io and below), a function of Go that meets the
-// outside or the clock, or writes a variable of a package. It is not pure through others when it calls one that is not.
 package main
 
 import (
@@ -21,22 +18,12 @@ import (
 	"sort"
 	"strings"
 
-	"golang.org/x/tools/go/callgraph"
 	"golang.org/x/tools/go/callgraph/cha"
 	"golang.org/x/tools/go/callgraph/vta"
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
 	"golang.org/x/tools/go/ssa/ssautil"
 )
-
-var outside = map[string][]string{ // nil: each function of the package
-	"os": nil, "os/exec": nil, "os/signal": nil, "os/user": nil, "net": nil, "net/http": nil, "syscall": nil, "io/ioutil": nil, "math/rand": nil,
-	"math/rand/v2": nil, "crypto/rand": nil, "runtime": {"NumCPU", "GC", "ReadMemStats"}, "path/filepath": {"Walk", "WalkDir", "Glob", "Abs", "EvalSymlinks"},
-	"time": {"Now", "Since", "Until", "Sleep", "After", "AfterFunc", "NewTimer", "NewTicker", "Tick"},
-}
-
-// harmless are functions of the packages above that only compute.
-var harmless = map[string]bool{"os.IsNotExist": true, "os.IsExist": true, "os.Expand": true, "net.JoinHostPort": true, "net.ParseIP": true, "net/http.StatusText": true}
 
 func door(p string) bool {
 	return p == "se/internal/io" || strings.HasPrefix(p, "se/internal/io/")
@@ -251,157 +238,6 @@ func main() {
 		}
 		fmt.Printf("  %q: {uses: %d, alone: %d}\n", n, linesOf(reach[n]), linesOf(own))
 	}
-
-	// -- pure or not
-	direct := map[*ssa.Function]string{}
-	for f := range all {
-		p := pkg(f)
-		if !strings.HasPrefix(p, "se/") || kit(p) || door(p) {
-			continue
-		}
-		if why := meets(f, g, pkg); why != "" {
-			direct[f] = why
-		}
-	}
-	through := map[*ssa.Function]bool{}
-	var todo []*ssa.Function
-	for f := range direct {
-		todo = append(todo, f)
-	}
-	back := map[*ssa.Function][]*ssa.Function{}
-	for f := range all {
-		if ours(f) || f.Synthetic != "" {
-			for _, t := range next(f) {
-				back[t] = append(back[t], f)
-			}
-		}
-	}
-	for len(todo) > 0 {
-		f := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		{
-			for _, c := range back[f] {
-				if p := pkg(c); direct[c] == "" && !through[c] && strings.HasPrefix(p, "se/") && !kit(p) && !door(p) {
-					through[c] = true
-					todo = append(todo, c)
-				}
-			}
-		}
-	}
-	type sum struct{ n, lines [3]int }
-	mods, whole, reasons := map[string]*sum{}, &sum{}, map[string]int{}
-	doors := map[*ssa.Function]bool{}
-	for f := range all {
-		p := pkg(f)
-		s, ok := at(f)
-		if !ok || !strings.HasPrefix(p, "se/") || kit(p) || f.Parent() != nil || strings.HasPrefix(f.Name(), "init") {
-			continue
-		}
-		if door(p) {
-			doors[f] = true
-			continue
-		}
-		k, why := 0, map[string]bool{}
-		for h := range withInner(f) {
-			if direct[h] != "" {
-				k = 2
-				why[direct[h]] = true
-			} else if through[h] {
-				k = max(k, 1)
-			}
-		}
-		for w := range why { // a function with inner ones can have more than one reason
-			reasons[w]++
-		}
-		m := strings.Join(strings.Split(p, "/")[:min(3, len(strings.Split(p, "/")))], "/")
-		if mods[m] == nil {
-			mods[m] = &sum{}
-		}
-		for _, x := range []*sum{mods[m], whole} {
-			x.n[k]++
-			x.lines[k] += s.b - s.a + 1
-		}
-	}
-	show := func(x *sum) string {
-		return fmt.Sprintf("{functions: [%d, %d, %d], lines: [%d, %d, %d]}", x.n[0], x.n[1], x.n[2], x.lines[0], x.lines[1], x.lines[2])
-	}
-	fmt.Println("# Outside the I/O modules: [pure, not pure through what it calls, not pure by itself].")
-	fmt.Println("pure:\n  all:", show(whole))
-	fmt.Println("  lines of the I/O modules:", linesOf(doors))
-	fmt.Println("  why not pure by itself:")
-	for _, k := range byCount(reasons)[:min(14, len(reasons))] {
-		fmt.Printf("    %q: %d\n", k, reasons[k])
-	}
-	fmt.Println("  modules:")
-	ms := make([]string, 0, len(mods))
-	for m := range mods {
-		ms = append(ms, m)
-	}
-	sort.Slice(ms, func(i, j int) bool {
-		a, b := mods[ms[i]].lines[2], mods[ms[j]].lines[2]
-		return a > b || a == b && ms[i] < ms[j]
-	})
-	for _, m := range ms {
-		fmt.Printf("    %s: %s\n", m, show(mods[m]))
-	}
-}
-
-func byCount(m map[string]int) []string {
-	var out []string
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Slice(out, func(i, j int) bool { return m[out[i]] > m[out[j]] || m[out[i]] == m[out[j]] && out[i] < out[j] })
-	return out
-}
-
-func withInner(f *ssa.Function) map[*ssa.Function]bool {
-	out := map[*ssa.Function]bool{f: true}
-	for _, a := range f.AnonFuncs {
-		for h := range withInner(a) {
-			out[h] = true
-		}
-	}
-	return out
-}
-
-// meets says why f is not pure by itself, "" when it is.
-func meets(f *ssa.Function, g *callgraph.Graph, pkg func(*ssa.Function) string) string {
-	for _, b := range f.Blocks {
-		for _, in := range b.Instrs {
-			switch i := in.(type) {
-			case *ssa.Store:
-				if v, ok := i.Addr.(*ssa.Global); ok && f.Name() != "init" && v.Pkg != nil && strings.HasPrefix(v.Pkg.Pkg.Path(), "se/") {
-					return "writes a variable of a package"
-				}
-			case ssa.CallInstruction:
-				c := i.Common()
-				if c.IsInvoke() {
-					if o := c.Method.Pkg(); o != nil && o.Path() == "se/internal/io" {
-						recv := types.TypeString(c.Value.Type(), func(*types.Package) string { return "" })
-						return "door " + strings.TrimPrefix(recv, ".")
-					}
-					continue
-				}
-				h := c.StaticCallee()
-				if h == nil || h.Pkg == nil {
-					continue
-				}
-				p := h.Pkg.Pkg.Path()
-				if fs, ok := outside[p]; ok && h.Signature.Recv() == nil && !harmless[p+"."+h.Name()] {
-					if fs == nil {
-						return "Go: " + p
-					}
-					for _, n := range fs {
-						if n == h.Name() {
-							return "Go: " + p + "." + n
-						}
-					}
-				}
-			}
-		}
-	}
-	return ""
 }
 
 func text(v ssa.Value) string {

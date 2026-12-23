@@ -63,7 +63,7 @@ The agent `se-retro` judges and gives its findings back with the input `findings
 
 1. **The debt.** `Debt(tree, flow) []Measure` in the new file `debt.go` gives the seven numbers. Lines of code, lines of tests and
    the check time come from the flow tool, whose tab Statistics shows them, by its new command `numbers`. Reach uses `Reach`, and
-   not pure uses the principle "Pure functions": both are there. Unfinished and size are new. A number that nobody can count
+   not pure uses the analyzer of issue #3011: both are there. Unfinished and size are new. A number that nobody can count
    says so. The record of the retro keeps them all, and the next overhaul names the change.
 2. **The time here.** The overhaul reads it from the newest full run that `se test --all` kept. With none it names the command. It
    runs no test itself.

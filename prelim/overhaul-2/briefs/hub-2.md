@@ -8,7 +8,7 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 | Number | At the start | Goal |
 |---|---|---|
-| Functions that are not pure | 56 | 28 |
+| Functions that are not pure | 94 | 47 |
 | Lines of tests | 7,547 | 3,774 |
 
 **Ways:** each entry takes its own.
