@@ -382,6 +382,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if a := says(x, step); a != nil {
 		return *a
 	}
+	if want, _, err := wstate.TestCommand(step.Holds, x.Files); err != nil || want == "pass" { // the word of a person makes no test green
+		if _, no := runTests(x, step); no != nil {
+			return *no
+		}
+	}
 	held, err := held(x.VCS, step)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
