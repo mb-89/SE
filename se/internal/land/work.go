@@ -46,7 +46,10 @@ func scripts(x sio.IO) (string, []cli.Note) {
 	}
 	var notes []cli.Note
 	for _, h := range r.Held {
-		if h.Private {
+		switch {
+		case h.Link:
+			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is left alone: " + h.Why, Remedy: "put a copy there when it belongs to the scripts"})
+		case h.Private:
 			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is not committed: " + h.Why, Remedy: "take it out of the file, then se push; or delete the file"})
 		}
 	}
