@@ -7,6 +7,8 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	sio "se/internal/io"
 )
 
 // Follow keeps the MCP server of an open session the one of the installed SE. The harness starts `se mcp` once and keeps
@@ -16,6 +18,7 @@ type Follow struct {
 	Stamp func() string // of the installed program; "" while it is away
 	Runs  string        // the stamp of the build that this process runs
 	Every time.Duration // how often it looks
+	Clock sio.Clock
 	// Start runs the installed program as a server on in and out, until in ends.
 	Start func(in io.Reader, out io.Writer) error
 }
@@ -89,8 +92,7 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 	now := start(own, false)
 	runs := f.Runs
 	var hello [][]byte // the client's initialize and its notification that it is ready: a new server gets them again
-	tick := time.NewTicker(f.Every)
-	defer tick.Stop()
+	look := f.Clock.After(f.Every)
 	for {
 		select {
 		case line := <-lines:
@@ -106,7 +108,8 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 				err = e
 			}
 			return err
-		case <-tick.C:
+		case <-look:
+			look = f.Clock.After(f.Every)
 			s := f.Stamp()
 			if s == "" || s == runs || len(hello) == 0 {
 				continue
@@ -118,7 +121,7 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 			case <-next.first:
 			case <-next.ended:
 				continue
-			case <-time.After(ready):
+			case <-f.Clock.After(ready):
 				_ = next.in.Close()
 				continue
 			}

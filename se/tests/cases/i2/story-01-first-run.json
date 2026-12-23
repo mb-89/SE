@@ -224,7 +224,7 @@
  {
   "id": "S1.u3.e6",
   "source": "stories/story-01-first-run.md",
-  "text": "session: please update SE  # expect: SE builds and installs the new version, and this session works with it; the star goes",
+  "text": "session: > please update SE # expect: SE builds and installs the new version, and this session works with it; the star goes",
   "serves": [
    "S1.r3"
   ],

@@ -83,7 +83,7 @@ func main() {
 func follow() mcp.Follow {
 	start := self()
 	door := programs.Real{Tools: filepath.Dir(start)}
-	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second,
+	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
 		Start: func(in io.Reader, out io.Writer) error {
 			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
 			return err

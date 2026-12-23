@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"se/internal/io/clock"
 )
 
 // echo is a server that answers each line with its name and the line.
@@ -29,7 +31,7 @@ func TestAnOpenSessionGetsTheServerOfTheNewSE(t *testing.T) {
 	stamp.Store("a")
 	stopped := make(chan string, 3)
 	var programs atomic.Int32
-	f := Follow{Runs: "a", Stamp: func() string { return stamp.Load().(string) }, Every: 5 * time.Millisecond,
+	f := Follow{Runs: "a", Stamp: func() string { return stamp.Load().(string) }, Every: 5 * time.Millisecond, Clock: clock.Real{},
 		Start: func(in io.Reader, out io.Writer) error {
 			n := programs.Add(1)
 			if n == 2 {
