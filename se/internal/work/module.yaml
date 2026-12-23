@@ -5,6 +5,7 @@ short: wrk # the prefix of all that the module registers
 commands:
   - name: next
     purpose: propose the next step toward the goal, with its reason
+    replaces: ["read the process to find the step that is due"]
     help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
     places:
       shell: prints the proposed step and its reason
@@ -14,14 +15,15 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:next needs the agent's judgement or context
   - name: push
     purpose: push the committed work, once the checks pass
-    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
+    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The guard refuses a raw push of an agent to the default branch.
     places:
       shell: checks the committed work and pushes it to the remote
       tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
     request: push/package
-    replaces: [git push by the agent]
+    replaces: ["merge, check and push the work by hand"]
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
+    replaces: ["count the open steps and findings by hand"]
     help: "Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S."
     places:
       shell: prints the status summary as one line; with a filter, one line per count and item
@@ -54,6 +56,10 @@ help:
     kind: term
     text: A filter is a line that picks items. It finds the same items in the shell, in a session and on a page. It has words, name with a colon and a value, and, or, not, and brackets. A * stands for any text, and a pattern stands between two slashes, such as /^do/. In a pattern, these signs read the same everywhere - . * + ? ^ $ | [ ] ( ) and \w, \d and \s.
     see: [status]
+  - topic: handover
+    kind: term
+    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it when you clear the chat, and gives it to the agent after a clear or a compaction. When a line is missing, SE says which one.
+    see: [next]
   - topic: foreign project
     kind: term
     text: A repository with work in it and no marker of SE, the key project in its file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
@@ -85,7 +91,6 @@ ports:
   backlog: {port: answer request verdict, name: work/backlog}
   unbacklog: {port: answer request answer, name: work/unbacklog}
   plan-bless: {port: answer request verdict, name: plan/bless}
-  verdict: {port: call request verdict, name: checks/verdict}
   guard: {port: call action verdict, name: guard/check}
   start: {port: call request session, name: session/start}
   collect: {port: call request answer, name: notes/collect}

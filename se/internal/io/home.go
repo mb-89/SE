@@ -16,3 +16,8 @@ func HomeOn(goos string, env map[string]string) string {
 	}
 	return cmp.Or(env["HOME"], env["USERPROFILE"])
 }
+
+// Temp gives the folder of temporary files that env names, as the OS does: TMPDIR, TEMP or TMP, else /tmp.
+func Temp(env map[string]string) string {
+	return cmp.Or(env["TMPDIR"], env["TEMP"], env["TMP"], "/tmp")
+}

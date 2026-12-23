@@ -196,6 +196,7 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 }
 
 // F64: through the hook, an agent that closes an issue by hand is refused, and the refusal says where the person does it.
+// serves: C1.b, F64.c
 func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
 	x, _ := outsideWorld(t, "{}\n")
 	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "for n in 7 8; do gh issue close $n; done"}`})

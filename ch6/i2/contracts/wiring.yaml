@@ -123,9 +123,6 @@ wires:
   learn.accept: retro/accept
   agent.accept: retro/accept
   pages.accept: retro/accept
-  checks.verdict: checks/verdict
-  work.verdict: checks/verdict
-  process.checks: checks/verdict
   checks.start: release/start
   agent.release-start: release/start
   shell.release-start: release/start

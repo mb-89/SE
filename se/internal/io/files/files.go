@@ -188,12 +188,8 @@ func (r Rules) holder(p string, at func(dir string) (repo, se bool)) (sio.Holder
 	}
 }
 
-// abs says whether the cleaned path q is absolute: it starts with / or, on Windows, with a drive letter (C:/). On
-// any system: SE's paths come from the person's machine (CI1.1: a Windows install path read as a project path).
-func abs(q string) bool {
-	return path.IsAbs(q) || len(q) >= 3 && q[1] == ':' && q[2] == '/' &&
-		(q[0] >= 'a' && q[0] <= 'z' || q[0] >= 'A' && q[0] <= 'Z')
-}
+// abs says whether the cleaned path q is absolute, on any system: it starts with / or with a drive.
+func abs(q string) bool { return path.IsAbs(q) || sio.Drive(q) }
 
 // clean cleans a path with "/" for every separator.
 func clean(p string) string { return path.Clean(strings.ReplaceAll(p, "\\", "/")) }

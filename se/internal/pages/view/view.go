@@ -279,7 +279,7 @@ func Content(t Template, e items.Entry) (frame.Note, error) {
 	return n, nil
 }
 
-// Page is mode 1 (V6): a page with the item as its one view. SE serves it; its snapshot holds all (V16). It opens in
+// Page is mode 1 (V6): a page with the item as its one view. Its snapshot holds all (V16). It opens in
 // the document view by default; the reader can switch the view (V17, DEC-U56).
 func Page(t Template, e items.Entry) (ItemPage, error) {
 	n, err := Content(t, e)

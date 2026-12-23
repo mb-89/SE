@@ -155,6 +155,7 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 }
 
 // PS2.4 (F44.c): the checkpoint of a step takes no page that SE derived; nothing is committed until the page is gone.
+// serves: F44.c
 func TestCheckpointTakesNoDerivedPage(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed("ch6/goals.md", templates.Stamp("a.md", "docs/a.md", "note@1", []byte("# Goals\n")))

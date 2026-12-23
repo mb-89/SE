@@ -124,6 +124,7 @@ func host(p Part) frame.Page {
 }
 
 // V-1, the card's test: every template renders in each mode, and the frame takes each.
+// serves: IF4.c
 func TestEveryTemplateRendersInEachMode(t *testing.T) {
 	for name, tp := range templates(t) {
 		e := entryFor(tp)

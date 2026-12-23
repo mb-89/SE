@@ -1148,7 +1148,7 @@ package msg
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 		calls: [
 			{name: "log/read", ask: {args: {}}, reply: answer: [{type: "log", v: 1, session: "s-41", kind: "override", text: "guard.no-example off"}]},
-			{name: "items/put", ask: {source: "learn", args: {path: "docs/retro/retro-3.md", template: "retro-report"}}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
+			{name: "items/put", ask: {source: "learn", args: {path: ".se/retros/retro-3.md", template: "retro-report"}}, reply: answer: {path: ".se/retros/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		answer: link: #Text
@@ -1166,25 +1166,6 @@ package msg
 		from:  {story: "story-07-se-learns-from-its-own-work", line: "retro report: on proposal 2, press \"Accept\""}
 		calls: [{name: "programs/run", ask: {args: {program: "go", args: ["build", ...]}}, reply: answer: {text: "", needs_person: false}}]
 		ask:   {args: proposal: 2, actor: "person", proof: "page button"}
-	}
-}
-
-#requests: "checks/verdict": {
-	asks:    "request"
-	answers: "verdict"
-	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
-	assume: args: close({tree: #Text, target: "dev" | "release"})
-	guarantee: #Verdict
-	examples: "the merged tree of WP-12": {
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		ask: {args: {tree: "4f2a1c", target: "dev"}, actor: "agent", session: "w-12"}
-		answer: allow: true
-	}
-	errors: "an open error finding": {
-		given: "items/changed": #Fixture & {fixture: "item/plan-links-f99.yaml"}
-		ask:            {args: {tree: "4f2a1c", target: "dev"}, actor: "agent", session: "w-12"}
-		outside_assume: false
-		reply: answer: {allow: false, cause: =~"F99"}
 	}
 }
 
@@ -1328,7 +1309,7 @@ package msg
 	asks:     "request"
 	answers:  "verdict"
 	commands: ["push"]
-	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, asks checks/verdict for the merged tree, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75)"
+	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, checks the merged tree in its own process, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75)"
 	assume: args: close({})
 	guarantee: #Verdict
 	examples: "the agent pushes WP-12": {
@@ -1336,7 +1317,6 @@ package msg
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "push", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask:    {args: {}, actor: "agent", session: "w-12"}
@@ -1346,11 +1326,9 @@ package msg
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "push", branch: "main"}}, reply: refused: {cause: "the remote moved", expectation: "main is where it was", remedy: "fetch, merge, retest", detail: {remote: "origin", branch: "main", now: "7b3e90"}}},
 			{name: "vc/write", ask: {args: op: "fetch"}, reply: answer: {text: "", needs_person: false}},
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "5c1d22", needs_person: false}},
-			{name: "checks/verdict", ask: {args: {tree: "5c1d22", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "push", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
@@ -1361,7 +1339,6 @@ package msg
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: false, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", reason: "an open error"}},
 		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
@@ -1390,7 +1367,6 @@ package msg
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		calls: [
-			{name: "checks/verdict", ask: {args: target: "dev"}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 		]
 		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}
@@ -1553,7 +1529,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	commands: ["cockpit"]
-	does:     "gives the link of a page, the cockpit by default, and starts its server if needed"
+	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 	examples: "se cockpit": {
@@ -1638,9 +1614,9 @@ package msg
 		source: "learn" | "pages" | "process" | "benchmark"
 		args:   close({path: #Text, template: #Text, fields: {...}, body?: string})
 		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
-		if source == "learn" {args: path: =~"^docs/(findings|retro)/"}
+		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
 		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
-		if source == "process" {args: path: =~"^docs/" & !~"^docs/(findings|retro)/"}
+		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
 	}
 	guarantee: #Item
@@ -1860,7 +1836,7 @@ choices: [
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",

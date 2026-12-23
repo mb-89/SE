@@ -15,6 +15,7 @@ import (
 )
 
 // F64.b: every actor of an action is in the table, and only the person is at the top.
+// serves: F64.b
 func TestOnlyThePersonAtTheTop(t *testing.T) {
 	d := Defaults()
 	if len(d) != 3 {
@@ -29,6 +30,7 @@ func TestOnlyThePersonAtTheTop(t *testing.T) {
 
 // F64.a, F64.c: an agent and a worker are refused each reserved act, with and without a proof. The refusal names the
 // act, the rung and the place where the person does it; it names the setting that switches the rule off, and the log has one line.
+// serves: F51.c, F53.a, F56.e, F64.a, F64.c, Q20
 func TestAgentRefusedEachAct(t *testing.T) {
 	for _, act := range Acts() {
 		for _, actor := range []string{"agent", "worker"} {
@@ -50,6 +52,7 @@ func TestAgentRefusedEachAct(t *testing.T) {
 }
 
 // F64.a: the person's act applies with each proof.
+// serves: F64.a
 func TestPersonActApplies(t *testing.T) {
 	for _, act := range Acts() {
 		for _, proof := range []string{"page button", "shell prompt", "typed command"} {

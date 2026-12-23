@@ -3,6 +3,7 @@ package checks
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -37,7 +38,7 @@ type ReqVerdict struct {
 	Tests []string
 	Why   string
 	Look  Look
-	again []string // of a state "not run": the files that se test takes
+	again []string // of a state "not run": what se test takes
 }
 
 // verdicts gives each requirement with its tests: each listed one, and each other item that a test names. A suspect has
@@ -152,8 +153,12 @@ func (r *ReqVerdict) judge(tests []Node, results map[string]string) {
 			failed = append(failed, s.ID)
 		case !pass:
 			open = append(open, s.ID)
-			if !slices.Contains(files, s.Path) {
-				files = append(files, s.Path)
+			file := s.Path
+			if CaseOf(s.ID) != "" {
+				file = "--all" // the file of a case names no test that se test can take
+			}
+			if !slices.Contains(files, file) {
+				files = append(files, file)
 			}
 		}
 	}
@@ -163,24 +168,41 @@ func (r *ReqVerdict) judge(tests []Node, results map[string]string) {
 	case r.State == StateSuspect:
 	case len(open) > 0:
 		r.State, r.Why = StateNotRun, "no result of "+few(open)+" for the files as they are now"
-		r.again = files
+		if r.again = files; slices.Contains(files, "--all") {
+			r.again = []string{"--all"}
+		}
 	default:
 		r.State = StateFine
 	}
 }
 
-// nameless gives the ids that a test names and that nothing of the project has: a slip, or a requirement that is gone.
+// nameless gives one line for each ID that a test names and that nothing of the project has: a slip, or a requirement that
+// is gone. An ID that a case has is that of a story or of an integration test, which the case itself defines.
 func (t *checkRun) nameless(g *graph) []string {
-	var out []string
+	cases := map[string]bool{}
+	for _, n := range g.nodes {
+		if n.Kind == kindTest && CaseOf(n.ID) != "" {
+			cases[n.Name] = true
+		}
+	}
+	by := map[string][]string{}
 	for _, n := range g.nodes {
 		if n.Kind != kindTest {
 			continue
 		}
 		for _, l := range n.On {
-			if _, _, ok := g.find(l.ID); !ok && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
-				out = append(out, n.ID+" names "+l.ID+", which nothing in the project defines")
+			if _, _, ok := g.find(l.ID); !ok && !cases[l.ID] && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
+				by[l.ID] = append(by[l.ID], n.ID)
 			}
 		}
+	}
+	var out []string
+	for _, id := range slices.Sorted(maps.Keys(by)) {
+		word := "1 test names"
+		if n := len(by[id]); n > 1 {
+			word = fmt.Sprintf("%d tests name", n)
+		}
+		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", word, id, few(by[id])))
 	}
 	return out
 }
@@ -282,7 +304,10 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	if len(names) == 0 {
-		lines = append(lines, strange...)
+		lines = append(lines, strange[:min(len(strange), shownReqs)]...)
+		if n := len(strange) - shownReqs; n > 0 {
+			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))
+		}
 		if state.Mode(x) == "SE" {
 			said, err := AgentFits(x)
 			if err != nil {
