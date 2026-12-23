@@ -20,6 +20,7 @@ func sample() map[string][]byte {
 		"b/b_windows_test.go":               []byte("package b\n\nfunc TestRealOnWindows(t *testing.T) " + real),
 		"b/u_test.go":                       []byte("//go:build !windows\n\npackage b\n\nfunc TestRealOnUnix(t *testing.T) " + real),
 		"c/c_test.go":                       []byte("package c\n\nimport \"se/internal/testkit/faults\"\n\nfunc TestC(t *testing.T) {}\nfunc TestFaults(t *testing.T) { faults.Each() }\n"),
+		walks + "/s_test.go":                []byte("package s\n\nfunc TestWalk(t *testing.T) " + real),
 		alsoOnWindows + "/l_test.go":        []byte("package l\n\nfunc TestLock(t *testing.T) {}\n"),
 	}
 }
@@ -47,9 +48,9 @@ func TestMakeGivesEachTestItsKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	for kind, want := range map[string][]string{
-		Work:    {"a FuzzA", "a TestA1", "a TestA2", "b TestB", "b TestRealB", "b TestRealOnUnix", "c TestC", alsoOnWindows + " TestLock"},
+		Work:    {"a FuzzA", "a TestA1", "a TestA2", "b TestB", "b TestRealB", "b TestRealOnUnix", "c TestC", alsoOnWindows + " TestLock", walks + " TestWalk"},
 		Real:    {"b TestRealB", "b TestRealOnUnix", "c TestFaults"},
-		Windows: {"b TestB", "b TestRealB", "b TestRealOnWindows", "c TestC", "c TestFaults", alsoOnWindows + " TestLock"},
+		Windows: {"b TestB", "b TestRealB", "b TestRealOnWindows", "c TestC", "c TestFaults", alsoOnWindows + " TestLock", walks + " TestWalk"},
 	} {
 		if got := ofKind(p, kind); !slices.Equal(got, want) {
 			t.Errorf("%s: %q, want %q", kind, got, want)
@@ -185,6 +186,9 @@ func TestJudgeIsRedForWhatIsMissing(t *testing.T) {
 		}
 	}
 	v := p.Judge(good, passed)
+	if len(v.Twice) != 2 || !strings.Contains(v.Twice[0]+v.Twice[1], "b TestRealB: 3 s and 3 s") {
+		t.Errorf("passed in both: %q", v.Twice)
+	}
 	if v.Times[key(Work, "a", "TestA1")] != 3 || v.Times[key(Windows, "gone", "TestOld")] != 7 {
 		t.Errorf("the times: %v", v.Times)
 	}

@@ -195,6 +195,7 @@ func judge(from, folder, times string) error {
 	list("Red", v.Red)
 	list("Red on Windows, which holds up no merge", v.Beside)
 	list("Not run, though asked for", v.Skipped)
+	list("Passed with and without the real modules: does it do the same twice?", v.Twice)
 	if err := write(times, v.Times); err != nil {
 		return err
 	}

@@ -46,6 +46,10 @@ func kinds() []Kind {
 // alsoOnWindows has tests that ask for no real module, but its sockets and locks are the system's own.
 const alsoOnWindows = "internal/io/localdoor"
 
+// walks has the walks through the stories. They ask for the real modules only to take a real agent, and the machines of GitHub have
+// none: there they would do in Real what they did in Work.
+const walks = "tests/stories"
+
 const (
 	unknown  = 1.0 // the seconds of a test that no run has measured
 	overhead = 4.0 // the seconds to build and start the tests of a package
@@ -111,6 +115,9 @@ func Make(files map[string][]byte, times map[string]float64, windows bool) (Plan
 			case Work:
 				tests[r.Dir] = slices.DeleteFunc(tests[r.Dir], func(n string) bool { return slices.Contains(r.Faults, n) })
 			case Real: // a test in a file of another system is in the code, and not on this machine
+				if r.Dir == walks {
+					continue
+				}
 				tests[r.Dir] = slices.DeleteFunc(all[r.Dir], func(n string) bool { return !slices.Contains(r.Tests, n) })
 			case Windows:
 				tests[r.Dir], tests[alsoOnWindows] = all[r.Dir], all[alsoOnWindows]
@@ -260,6 +267,7 @@ func (u Unit) Read(kind, out string) (results []Result, why string) {
 type Verdict struct {
 	Red, Beside []string
 	Skipped     []string // each test that did not run where it should, with its reason
+	Twice       []string // each test of Work and of Real that passed in both, and took time: one of the two may be for nothing
 	Ran         int
 	Times       map[string]float64 // of this run, and of the last one for a kind that did not run now
 }
@@ -307,6 +315,9 @@ func (p Plan) Judge(results []Result, passed []string) Verdict {
 					bad(u.Dir + " " + t + " ran without the real modules: " + r.Why)
 				case r.Outcome == "skip" && part.Kind != Work:
 					v.Skipped = append(v.Skipped, k+": "+r.Why)
+				}
+				if w := got[key(Work, u.Dir, t)]; part.Kind == Real && w.Outcome == "pass" && r.Outcome == "pass" && w.Seconds >= 1 {
+					v.Twice = append(v.Twice, fmt.Sprintf("%s %s: %.0f s and %.0f s", u.Dir, t, w.Seconds, r.Seconds))
 				}
 				v.Ran++
 				v.Times[k] = r.Seconds
