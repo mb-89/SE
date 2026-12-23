@@ -439,6 +439,10 @@ help:
     kind: term
     text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
     see: [cfg get]
+  - topic: change request
+    kind: term
+    text: A change request is an idea that belongs to an earlier step. SE keeps it at once, and the work goes on. You say whether it goes in now or at the next gate. What rests on the changed text is then out of date, and only that is worked on again.
+    see: [change]
   - topic: component
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
