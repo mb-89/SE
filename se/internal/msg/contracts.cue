@@ -737,9 +737,9 @@ package msg
 #requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "writes what the person said to the decisions of the newest retro into its document, as answers of the session: bless, decline, ask or pick, each with the words; it is no act of the person (F22.e)"
+	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none (F22.e)"
 	wait:    600 // it builds the page again
-	assume: args: close({answers: #Text})
+	assume: args: close({issue: int & >0})
 	guarantee: #Answer
 }
 

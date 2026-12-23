@@ -44,8 +44,8 @@ The retro is agent-led, so it has no shell form.
 
 ### Bless a proposal
 ```session
-bless decision 2 of the retro, with the short name
-# expect: the report shows "Blessed." with your words; one issue of it waits for your bless, and once it is built the step runs through the tool
+I answered the retro on its issue
+# expect: the report shows "Blessed." with your words from the issue; one issue of it waits for your bless, and once it is built the step runs through the tool
 ```
 
 ### Every few retros, read the overhaul at the start of the retro

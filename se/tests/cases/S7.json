@@ -278,7 +278,7 @@
    }
   },
   "status": "ready",
-  "todo": "LN2: the retro writes its report and asks nothing. The answers come from the chat (se_retro_answer, PG12); a run with a real agent ports this case.",
+  "todo": "LN2: the retro writes its report and asks nothing. The answers come from the issue (se_retro_answer, PG12); a run with a real agent ports this case.",
   "wave": 2
  },
  {
