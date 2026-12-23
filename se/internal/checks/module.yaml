@@ -5,6 +5,7 @@ short: chk # the prefix of all that the module registers
 commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
+    replaces: ["merge into the release branch, tag and push by hand"]
     help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
     places:
       shell: runs the release; it is refused while anything fails, then asks y/N
@@ -663,6 +664,12 @@ errors:
     remedy: take the row off
     level: error
   - id: chk-100
+    name: retro.tracked
+    description: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+    remedy: take the file out with git rm --cached
+    level: error
+    expects: a retro report and its times stay out of the repository (F57.h)
+  - id: chk-101
     name: release.record
     description: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
     remedy: correct the field that the finding names, or restore the file from Git
@@ -700,7 +707,6 @@ ports:
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
-  verdict: {port: answer request verdict, name: checks/verdict}
   run-files: {port: answer request item, name: checks/run}
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}

@@ -110,6 +110,7 @@ func TestChangedStepAndItsReaders(t *testing.T) {
 }
 
 // S-2 (F43): a new definition hash makes the step out of date and its readers unknown; no file changed.
+// serves: F43
 func TestDefinitionChangeMakesUsesOutOfDate(t *testing.T) {
 	r := newRig(t)
 	for _, id := range []string{"a", "b", "c"} {

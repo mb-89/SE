@@ -221,6 +221,7 @@ func TestGuardUnread(t *testing.T) {
 
 // Finding 6 of the wave 3 review (C29 use 7): each refusal is logged with its rule; a line that only reads the
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
+// serves: F51.a
 func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -837,11 +838,12 @@ func TestGuardPushTag(t *testing.T) {
 
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
-// .se/, and a commit with no handover in it pass.
-func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
+// .se/, and a commit with no handover in it pass. The same holds for the report of a retro (F57.h).
+func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
+	_ = tree.Seed("ch7/retro.md", []byte("old\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -853,15 +855,18 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
 	}
 	_ = tree.Seed("HANDOVER.md", []byte("changed\n"))
+	_ = tree.Seed("ch7/retro.md", []byte("changed\n"))
+	_ = tree.Seed(".se/retros/retro-1/manifest.md", []byte("x\n"))
 	_ = tree.Seed(".se/handover.md", []byte("---\nformat: handover/1\n---\n"))
 	_ = tree.Seed("notes/a.md", []byte("a\n"))
 	if a := commit(); a.Kind == cli.Refusal {
-		t.Fatalf("no handover added: %+v", a)
+		t.Fatalf("no private file added: %+v", a)
 	}
-	for _, p := range []string{"docs/handover.md", "handover.md", "notes/HANDOVER.md"} {
+	for p, what := range map[string]string{"docs/handover.md": "a handover", "handover.md": "a handover", "notes/HANDOVER.md": "a handover",
+		"docs/retros/retro-1.md": "a retro", "ch8/retro.md": "a retro"} {
 		_ = tree.Seed(p, []byte("x\n"))
 		a := commit()
-		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover ("+p+")") {
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds "+what+" ("+p+")") {
 			t.Errorf("%s: %+v", p, a)
 		}
 		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git status"}`}); a.Kind == cli.Refusal {
@@ -873,6 +878,7 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 
 // PS2.4 (F44.c): a git commit that takes a page which SE derived is refused. A page that Git does not track and that the
 // line does not add stays out of the commit, so it stops none.
+// serves: F44.c
 func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

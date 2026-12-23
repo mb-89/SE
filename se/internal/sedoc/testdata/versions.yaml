@@ -19,6 +19,7 @@ se-std/form/value-propositions@1.0.0: 86bde0c1a745d0b3
 se-std/form/vision@1.0.0: 93cfbe8690c7974b
 se-std/form@1.0.0: d69d98cda45dd70a
 se-std/item/card@1.0.0: 5ee55bf80871484c
+se-std/item/raid@1.0.0: efd653c10761b05b
 se-std/item@1.0.0: fb99e6f71fff31d2
 se-std/pugh@1.0.0: 01c18c3b4a5efbec
 se-std/pugh@1.1.0: 70e170f04665ee6e

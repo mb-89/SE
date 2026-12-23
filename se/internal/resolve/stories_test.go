@@ -162,6 +162,7 @@ func (d declared) command(words []string) (string, []string) {
 }
 
 // S1: every se command of the stories is declared once, in the place the story uses, with each flag as an input.
+// serves: IF4.b, Q20
 func TestStoryCommandsAreInOneManifest(t *testing.T) {
 	lines, runme := storyLines(t)
 	_, d := builtinManifests(t)

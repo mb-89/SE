@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 476
+most: 447
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -90,7 +90,6 @@ waiting:
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
   - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
-  - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
   - card: "none: the owner decides what happens to the door to GitHub"
@@ -121,15 +120,15 @@ waiting:
       - internal/vc.Resume
   - {card: "WQ4.4 #2902", parts: [internal/private.List.Terms]}
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
-  - card: "PG1.6 #2661"
+  - card: "PG2.3 #2560"
     parts:
       - internal/pages/data.HoldsAll.Questions
       - internal/pages/data.List.Register
       - internal/pages/data.Module.Serve
-      - internal/pages/data.ReadBack
       - internal/pages/frame.Frame.Build
   - {card: "PG2.3 #2560", parts: [internal/pages/forms/widgets, internal/pages/view]}
-  - {card: "PG2.2 #2559", parts: [internal/pages/save]}
+  # The comments of a returned copy become notes: open point 1 of #2988, which has no issue of its own yet.
+  - {card: "none yet: OP1 of #2988", parts: [internal/pages/data.ReadBack]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
@@ -179,10 +178,10 @@ names:
   - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
-  - {card: "PG1.6 #2661", names: [pages/snapshot]}
+  - {card: "PG2.3 #2560", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
-  - {card: "PS3.3 #2510", names: [checks/verdict, vc/write]}
+  - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}

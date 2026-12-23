@@ -11,7 +11,7 @@ import (
 	"se/std"
 )
 
-// ReleaseProblems is chk-100 (F44.d): each place where b, the record of a release at p, is not what its template allows.
+// ReleaseProblems is chk-101 (F44.d): each place where b, the record of a release at p, is not what its template allows.
 // The version is the name of the file, which the template cannot see.
 func ReleaseProblems(p string, b []byte) []Finding {
 	bad := func(cause, remedy string) []Finding {

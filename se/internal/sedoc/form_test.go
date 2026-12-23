@@ -8,10 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	"cuelang.org/go/cue"
+
 	"se/internal/io/files"
 	"se/internal/process"
 	"se/internal/work/state"
 	processfiles "se/process"
+	"se/process/templates"
 	"se/std"
 )
 
@@ -191,5 +194,25 @@ func TestPughPageShowsItsReasons(t *testing.T) {
 		if !strings.Contains(string(page), want) {
 			t.Errorf("the page lacks %s", want)
 		}
+	}
+}
+
+// TPL1.14: the phases of the applicability matrix are those of the requirement template, which has its own list.
+func TestPhasesAreThoseOfARequirement(t *testing.T) {
+	src, err := fs.ReadFile(templates.FS(), "requirement/requirement.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var here []string
+	tps, _ := forms(t)
+	it, err := tps["applicability-matrix"].schema.LookupPath(cue.MakePath(cue.Hid("_names", "_"))).Fields()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for it.Next() {
+		here = append(here, `"`+it.Selector().Unquoted()+`"`)
+	}
+	if want := "#Phase: " + strings.Join(here, " | ") + "\n"; !strings.Contains(string(src), want) {
+		t.Errorf("the requirement template lacks the line %s", want)
 	}
 }

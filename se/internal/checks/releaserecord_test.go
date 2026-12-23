@@ -25,7 +25,7 @@ func TestBrokenReleaseRecord(t *testing.T) {
 		got := ReleaseProblems(p, []byte(c.text))
 		ok := len(got) == len(c.want)
 		for i := range got {
-			ok = ok && strings.Contains(got[i].Cause, c.want[i]) && got[i].Remedy != "" && got[i].Line > 0 && got[i].Path == p && got[i].Rule == "chk-100"
+			ok = ok && strings.Contains(got[i].Cause, c.want[i]) && got[i].Remedy != "" && got[i].Line > 0 && got[i].Path == p && got[i].Rule == "chk-101"
 		}
 		if !ok {
 			t.Errorf("%s: %+v; want %q", name, got, c.want)
@@ -33,11 +33,11 @@ func TestBrokenReleaseRecord(t *testing.T) {
 	}
 }
 
-// chk-100: se check reads each record; one that stood there broken is old.
+// chk-101: se check reads each record; one that stood there broken is old.
 func TestReleaseRecordOldPlaces(t *testing.T) {
 	const p = ".se/releases/0.4.0.yaml"
 	bare := strings.Replace(goodRecord, "branch: release\n", "", 1)
-	spares(t, "chk-100", []pastWorld{
+	spares(t, "chk-101", []pastWorld{
 		{"nothing changed", map[string]string{p: bare}, nil, map[string]string{p: "warning"}},
 		{"a field went", map[string]string{p: goodRecord}, map[string]string{p: bare}, map[string]string{p: "error"}},
 	}, nil)

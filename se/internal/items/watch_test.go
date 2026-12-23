@@ -252,6 +252,7 @@ func TestContractItemsChangedInvariant(t *testing.T) {
 }
 
 // W1 (Q21.d): an outside edit reaches the answers one window after the event, and not before.
+// serves: Q21.d
 func TestOutsideEditReachesTheAnswers(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/F12.md", item("F12", "Old", "See [[F13]]."))
@@ -454,6 +455,7 @@ func TestPutIsPublished(t *testing.T) {
 }
 
 // W6 (Q21.e): two state queries with no change between them compute once.
+// serves: Q21.e
 func TestStateComputesOnce(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/F12.md", item("F12", "One", ""))

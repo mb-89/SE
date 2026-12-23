@@ -42,20 +42,6 @@ package msg
 	}
 }
 
-#requests: "checks/verdict": {
-	examples: "the merged tree of WP-12": {
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		ask: {args: {tree: "4f2a1c", target: "dev"}, actor: "agent", session: "w-12"}
-		answer: allow: true
-	}
-	errors: "an open error finding": {
-		given: "items/changed": #Fixture & {fixture: "item/plan-links-f99.yaml"}
-		ask:            {args: {tree: "4f2a1c", target: "dev"}, actor: "agent", session: "w-12"}
-		outside_assume: false
-		reply: answer: {allow: false, cause: =~"F99"}
-	}
-}
-
 #requests: "checks/run": {
 	examples: "a link to a file that is not there": {
 		outside: "project-files": {"docs/plan.md": "See [the budget](budget.md)."}
