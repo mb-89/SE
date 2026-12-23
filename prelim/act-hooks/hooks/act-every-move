@@ -1,0 +1,44 @@
+#!/bin/sh
+# One script for each hook of Git that SE needs. Git runs it in the folder where it works, so the project, the branch and the target are
+# facts. A normal call ends with no start of a program: only words that the shell has itself stand before the first suspicion.
+name=${0##*/}
+g=${GIT_DIR:-.git}
+[ -f "$g/commondir" ] && read -r c < "$g/commondir" && g=$g/$c # a second working tree
+own=$g/hooks/$name # the hook that the repository has itself
+next() { if [ -x "$own" ] && [ "$own" != "$0" ]; then exec "$own" "$@"; fi; exit 0; }
+no() { echo "se: $1; remedy: $2" >&2; [ -n "$SE_HOOK_LOG" ] && echo "$1" >> "$SE_HOOK_LOG"; exit 1; }
+[ -n "$CLAUDECODE" ] || next "$@" # the person's own terminal, and SE's own Git
+zero=0000000000000000000000000000000000000000
+case $name in
+reference-transaction)
+  [ "$1" = prepared ] || next "$@"
+  while read -r old new ref; do
+    case $ref in refs/heads/main | refs/heads/master | refs/heads/release)
+      [ -f "$g/se-project" ] || [ -f se.yaml ] || [ -f "$g/../se.yaml" ] || break
+      at=$(git for-each-ref --count=1 --format='%(objectname)' "refs/remotes/*/${ref#refs/heads/}")
+      [ -n "$at" ] || continue # no remote has it: a project that begins
+      if [ "$new" = $zero ]; then git rev-parse -q --verify "$ref" >/dev/null || continue # nothing goes
+      else
+        [ "$(git rev-parse -q --verify "$ref")" = "$new" ] && continue
+        git merge-base --is-ancestor "$new" "$at" 2>/dev/null && continue # the remote has it already: a pull
+      fi
+      no "${ref#refs/heads/} moves by hand in $PWD" "commit on a work branch, then se push" ;;
+    esac
+  done ;;
+pre-push)
+  [ -f "$g/se-project" ] || [ -f se.yaml ] || [ -f "$g/../se.yaml" ] || next "$@"
+  while read -r from sha ref was; do
+    case $ref in
+    refs/heads/main | refs/heads/master | refs/heads/release) no "a push writes ${ref#refs/heads/} from $PWD" "call se push" ;;
+    refs/tags/*) no "a push of the tag ${ref#refs/tags/}" "se release" ;;
+    esac
+    [ "$was" = $zero ] || [ "$sha" = $zero ] || git merge-base --is-ancestor "$was" "$sha" 2>/dev/null ||
+      no "a push overwrites ${ref#refs/heads/} on the remote" "call se push, which never forces"
+  done ;;
+commit-msg)
+  [ -f "$g/se-project" ] || [ -f se.yaml ] || next "$@"
+  while read -r l || [ -n "$l" ]; do
+    case $l in SE-[A-Z]*:*) no "the message has a record of SE: $l" "leave the line out: SE writes its records itself" ;; esac
+  done < "$1" ;;
+esac
+next "$@"
