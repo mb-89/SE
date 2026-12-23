@@ -395,7 +395,7 @@ type Socket struct {
 	port atomic.Int32
 	born atomic.Int64                         // when this program opened the door
 	news atomic.Int64                         // how often News was called
-	open func(*os.File) (net.Listener, error) // nil: net.FileListener
+	open func(*os.File) (net.Listener, error) // nil: Listener
 }
 
 // Free lets the socket go.
@@ -423,7 +423,7 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 	if s.File != nil {
 		open := s.open
 		if open == nil {
-			open = net.FileListener
+			open = Listener
 		}
 		var err error
 		ln, err = open(s.File)

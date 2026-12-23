@@ -17,6 +17,7 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/resolve"
 	"se/internal/state"
 )
 
@@ -41,7 +42,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	if err != nil {
 		return func() {}
 	}
-	table, tree := world.Table(mem), world.Disk(mem, env, top)
+	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := files.Patient(tree), table.Local
 	owned, stopSteps := followSteps(p)

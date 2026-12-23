@@ -7,9 +7,6 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
-	"unsafe"
-
-	"golang.org/x/sys/windows"
 )
 
 // noWindow starts the starter with no console window.
@@ -61,12 +58,8 @@ func pass(run *exec.Cmd, f *os.File) int {
 	return int(h)
 }
 
-// inherited gives the handle of the starter, closed to the children of this program. A socket keeps the tie to the queue of the
-// last program that listened on it, also after its end, and Windows then lets no other program listen. So the tie goes first.
-// An error is no matter: a pipe has no tie, and for a socket the listener says what is wrong.
+// inherited gives the handle of the starter, closed to the children of this program.
 func inherited(h int) *os.File {
 	syscall.CloseOnExec(syscall.Handle(h))
-	var none [2]uintptr // FILE_COMPLETION_INFORMATION with no port and no key
-	_ = windows.NtSetInformationFile(windows.Handle(h), &windows.IO_STATUS_BLOCK{}, (*byte)(unsafe.Pointer(&none)), uint32(unsafe.Sizeof(none)), windows.FileReplaceCompletionInformation)
 	return os.NewFile(uintptr(h), "inherited")
 }

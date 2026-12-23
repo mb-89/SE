@@ -18,6 +18,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
+	"se/internal/resolve"
 )
 
 // Folder gives the folder in which SE keeps what it knows of the files of the workspace at top.
@@ -112,7 +113,7 @@ func keepMemory(mem *files.Memory, name string, env map[string]string, top strin
 	if _, err := statedir.Open(folder, top); err != nil {
 		return nil
 	}
-	stop := mem.Keep(folder, name, top, world.Table(mem).Local, clock.Real{})
+	stop := mem.Keep(folder, name, top, resolve.BuiltinTable().Local, clock.Real{})
 	if !sio.IsProject(world.Disk(mem, env, top)) { // the se.yaml of another tool
 		stop()
 		return nil

@@ -171,11 +171,17 @@ func TestNamesFromCUE(t *testing.T) {
 		t.Fatal(err)
 	}
 	defaults := c.Defaults()
-	if len(names) != len(want) {
-		t.Errorf("%d names, want %d", len(names), len(want))
+	for n, got := range names {
+		if _, ok := want[n]; !ok {
+			t.Errorf("testdata/names.json lacks the name %s of the contracts; add it: %+v", n, got)
+		}
 	}
 	for n, w := range want {
-		got := names[n]
+		got, ok := names[n]
+		if !ok {
+			t.Errorf("the contracts lack the name %s of testdata/names.json", n)
+			continue
+		}
 		if got.Kind != w.Kind || got.Type != w.Type || got.Answers != w.Answers {
 			t.Errorf("%s: %+v, want %+v", n, got, w)
 		}
@@ -207,9 +213,6 @@ func TestRealWiringLoads(t *testing.T) {
 	names, err := checker(t).Names()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(names) != 70 {
-		t.Errorf("%d names, want 20 values (one the family findings/*) and 50 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {

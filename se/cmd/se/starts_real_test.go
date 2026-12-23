@@ -148,7 +148,9 @@ func TestRealProgramStarts(t *testing.T) {
 	git("push", "-q", "-u", "origin", "main")
 	git("checkout", "-qb", "work")
 
-	// count runs the action do and gives the programs that it started, once the daemon is quiet.
+	// count runs the action do and gives the programs that it started, once the daemon is quiet. It is quiet from the end of one action to the
+	// begin of the next, so a start that comes later still counts, for the next one.
+	before := 0
 	count := func(do func() (commands int)) (int, []string) {
 		read := func() []string {
 			b, _ := os.ReadFile(log)
@@ -164,9 +166,13 @@ func TestRealProgramStarts(t *testing.T) {
 			}
 			return ls
 		}
-		before := len(quiet())
+		if before == 0 {
+			before = len(quiet())
+		}
 		n := do()
-		ls := quiet()[before:]
+		all := quiet()
+		ls := all[before:]
+		before = len(all)
 		return n + len(ls), ls
 	}
 	event := func(name, tool string, fields string) func() int {

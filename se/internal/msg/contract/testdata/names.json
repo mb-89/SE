@@ -30,6 +30,11 @@
     "Type": "request",
     "Answers": "settings"
   },
+  "checks/call": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
   "checks/run": {
     "Kind": "request",
     "Type": "request",

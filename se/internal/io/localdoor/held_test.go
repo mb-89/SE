@@ -52,7 +52,7 @@ func (s started) serve(t *testing.T, env map[string]string, name string) func() 
 
 // copyOf gives a handle of its own on the socket f, as a program that is started gets one.
 func copyOf(f *os.File) (*os.File, error) {
-	ln, err := net.FileListener(f)
+	ln, err := Listener(f)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package resolve_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -357,5 +358,29 @@ func TestParameterSchemaRefusalIDs(t *testing.T) {
 		if !errors.As(err, &r) || r.ID != c.id {
 			t.Errorf("%s: %v; want a refusal with the ID %s", c.schema, err, c.id)
 		}
+	}
+}
+
+// Q11: a process reads the built-in manifests once, and what a caller does with its answer reaches no other caller.
+func TestTheBuiltinManifestsAreReadOnce(t *testing.T) {
+	fsys, root := resolve.Builtin()
+	first, err := resolve.Load(fsys, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, _ := json.Marshal(first)
+	resolve.Items(first)
+	own := first[0]
+	first[0] = nil
+	again, err := resolve.Load(fsys, root)
+	if err != nil || again[0] != own {
+		t.Errorf("a second read, or the change of a caller: %v %v", again[0], err)
+	}
+	if now, _ := json.Marshal(again); !bytes.Equal(was, now) {
+		t.Error("Items changed the manifests that it was given")
+	}
+	other := fstest.MapFS{"internal/a/module.yaml": {Data: []byte("template: manifest/1\nelement: a\n")}}
+	if ms, err := resolve.Load(other, root); err != nil || len(ms) != 1 || ms[0].Element != "a" {
+		t.Errorf("the files of another place: %v %v", ms, err)
 	}
 }
