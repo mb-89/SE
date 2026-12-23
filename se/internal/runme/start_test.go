@@ -152,7 +152,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 			t.Errorf("RUNME install with the lockfile %s: exit %d, %q; want exit %d and %q", c.lock, exit, out, c.exit, c.want)
 		}
 	}
-	for _, p := range []string{"runme", "se", "se-hook"} {
+	for _, p := range []string{"runme", "se", "se-hub", "se-hook"} {
 		if _, err := os.Stat(filepath.Join(top, ".build", programs.Real{}.File(p))); err != nil {
 			t.Errorf("no build of %s: %v", p, err)
 		}
