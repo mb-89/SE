@@ -44,6 +44,7 @@ package msg
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string) // the chat the action comes from
+	words?: bool // an edit that leaves the data of a document as it is, and changes only the words around it
 }
 
 #Verdict: {

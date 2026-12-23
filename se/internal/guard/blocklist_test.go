@@ -324,6 +324,25 @@ func TestWhatTheToolCannotDoIsFree(t *testing.T) {
 	for _, line := range []string{"git checkout main -- .se/releases/0.1.0.yaml", "rm .se/ids.local", "rm -rf .se/retros"} {
 		free("no command of SE does it", bash(t, x, line))
 	}
+	page := map[string]any{"file_path": "/w/proj/" + matrix}
+	edit := func(tool string, more map[string]any) cli.Answer {
+		in := maps.Clone(page)
+		maps.Copy(in, more)
+		return byAgent(t, x, tool, in)
+	}
+	now, _ := tree.Read(matrix)
+	free("a paragraph below the block", edit("Write", map[string]any{"content": string(now) + "\nAsk the supplier.\n"}))
+	free("a paragraph below the block", edit("Edit", map[string]any{"old_string": "\n```\n", "new_string": "\n```\n\nAsk the supplier.\n"}))
+	for name, more := range map[string]map[string]any{
+		"the data":               {"old_string": "title: Which pump?", "new_string": "title: Which valve?"},
+		"the head":               {"old_string": "state: draft", "new_string": "state: complete"},
+		"the data and a word":    {"old_string": "title: Which pump?", "new_string": "title: Which valve?\n```\n\nWords.\n\n```se:pugh"},
+		"a second block of data": {"old_string": "\n```\n", "new_string": "\n```\n\n```se:pugh\ntitle: b\n```\n"},
+	} {
+		if a := edit("Edit", more); a.Kind != cli.Refusal {
+			t.Errorf("an edit of %s: %+v; want it refused", name, a)
+		}
+	}
 	for _, line := range []string{"rm " + matrix + "; cat a.txt > " + matrix, "mv " + matrix + " /tmp/se/t; sed s/a/b/ /tmp/se/t > " + matrix} {
 		if a := bash(t, x, line); a.Kind != cli.Refusal {
 			t.Errorf("%s: %+v; want it refused: the file is written again", line, a)

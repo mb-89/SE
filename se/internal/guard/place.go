@@ -71,7 +71,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		}
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Also) { // a document that goes, or gets another name, keeps its data
-		if p, in := rel(t); in && !slices.Contains(rd.Gone, t) && at.document("", p) {
+		if p, in := rel(t); in && !a.Words && !slices.Contains(rd.Gone, t) && at.document("", p) {
 			out = append(out, patched(p, p))
 		}
 	}
@@ -99,7 +99,7 @@ func (p Place) scratch(abs string) bool { return p.Files.Within(abs, nil) }
 // patched is the entry of a write to the document at the path p, which the refusal calls name.
 func patched(p, name string) line.Entry {
 	return line.Entry{Rule: document, Match: p, Cause: "se doc patch changes the data of a document of SE",
-		Remedy: "se doc patch " + p + " --patch <JSON Patch>; se doc get " + p + " gives its data now"}.At(name)
+		Remedy: "se doc patch " + p + " --patch <JSON Patch>; se doc get " + p + " gives its data now; its words around the data change with the Edit tool"}.At(name)
 }
 
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges
