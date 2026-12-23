@@ -109,7 +109,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return natsConn{nc: c}, nil
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
-	var stand Left // what the daemon has open at a handover
+	var stand Left             // what the daemon has open at a handover
 	modules := d.Modules.now() // first: a new one can come at any time
 	contracts, installed, err := d.installed()
 	if err != nil {

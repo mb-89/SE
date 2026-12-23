@@ -464,10 +464,6 @@ func Kept(b *Bus) sio.Hub { return keptBus{b} }
 func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(instance) }
 func (keptBus) Close()                                      {}
 
-// Conn gives the daemon's connection to the workspace, for a part that keeps records on disk (the Log's notes, LOG1.4).
-// The module host has none: its hub is forwarded.
-func (k keptBus) Conn() Conn { return k.b.conn }
-
 // starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
 // opens, before the bus is given out, and its stop runs when the daemon ends. They run again when another build resets
 // the values of the workspace: a writer writes only what changed since its last write. They run again too when the top

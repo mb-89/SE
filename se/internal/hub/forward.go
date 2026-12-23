@@ -98,7 +98,8 @@ type forward struct {
 	stops   map[string]func()   // the id of a watch or a responder -> its stop
 	subs    map[string][]func() // workspace -> the stops of its subscriptions
 	names   map[string]string   // the id of a responder -> its workspace and name
-	gone    chan struct{}       // closed when the module host's process ended
+	records openRecords
+	gone    chan struct{} // closed when the module host's process ended
 }
 
 // newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
@@ -191,7 +192,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	var stops []func()
 	for _, op := range module.Ops() {
 		serve := f.conn.Subscribe
-		if op == module.OpCall { // a call can take minutes: it does not hold the calls behind it
+		if op == module.OpCall || op == module.OpRecord { // a call can take minutes: it does not hold the calls behind it
 			serve = func(subject string, fn func([]byte) []byte) (func(), error) { return answerEach(f.conn, subject, fn) }
 		}
 		stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h))
@@ -254,6 +255,9 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 		return module.OpReply{}, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
 			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
+	}
+	if op == module.OpRecord {
+		return f.record(ws, o, h)
 	}
 	p, err := h.Port(o.Instance)
 	if err != nil {

@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	sio "se/internal/io"
 )
 
 // Bucket is one key-value bucket of the hub. Each key holds its last entry only.
@@ -38,7 +40,7 @@ type Bucket interface {
 }
 
 // ErrNoKey is the error of Bucket.Get for a key the bucket does not hold.
-var ErrNoKey = errors.New("the bucket holds no such key")
+var ErrNoKey = sio.ErrNoKey
 
 // ErrMoved is the error of Bucket.Swap when the entry has another revision.
 var ErrMoved = errors.New("another writer wrote the key")

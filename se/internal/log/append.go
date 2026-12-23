@@ -33,6 +33,11 @@ func NotesBucket(workspace string) string { return "notes_" + workspace }
 // Subject is the subject of the log of session in the stream.
 func Subject(session string) string { return "log." + session }
 
+// Records names what the module keeps in workspace: the notes and the log.
+func Records(workspace string) sio.RecordNames {
+	return sio.RecordNames{Bucket: NotesBucket(workspace), Stream: StreamName(workspace), Subjects: []string{"log.>"}, MaxBytes: StreamLimit}
+}
+
 // OpenStream opens the log stream of workspace on the connection conn, or makes it (LOG1.4 L1).
 func OpenStream(conn hub.Conn, workspace string) (hub.Stream, error) {
 	return conn.Stream(StreamName(workspace), []string{"log.>"}, hub.StreamLimits{MaxBytes: StreamLimit})
@@ -49,7 +54,7 @@ var flat = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)
 
 // Log is the Log element's append: it turns each log message into one line, one entry of its session's subject.
 type Log struct {
-	stream hub.Stream
+	stream sio.Stream
 	clock  sio.Clock
 
 	mu   sync.Mutex       // one line at a time, so the file order is the time order
@@ -63,7 +68,7 @@ type loss struct {
 }
 
 // New gives the element on the log stream of its workspace and the clock port.
-func New(stream hub.Stream, clock sio.Clock) *Log {
+func New(stream sio.Stream, clock sio.Clock) *Log {
 	return &Log{stream: stream, clock: clock, lost: map[string]*loss{}}
 }
 
