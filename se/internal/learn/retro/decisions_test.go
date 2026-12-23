@@ -2,6 +2,7 @@ package retro
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -52,29 +53,29 @@ func TestDecideWritesTheAnswer(t *testing.T) {
 	if s := answer(t, ds, "decision-01", Answer{Act: AskBack, Text: "Which tool?"}); s != "Your question is with the session." || ds[0].Decided() {
 		t.Errorf("a question: %q %+v", s, ds[0].Answer)
 	}
-	for range 2 { // the second Send changes nothing
-		if s := answer(t, ds, "decision-01", Answer{Act: Bless, Text: " With a short name. ", By: "Kim"}); s != "Blessed." || !ds[0].Decided() || ds[0].Answer.Text != "With a short name." {
+	for range 2 { // the same answer again changes nothing
+		if s := answer(t, ds, "decision-01", Answer{Act: Bless, Text: " With a short name. ", By: "session:s-41"}); s != "Blessed." || !ds[0].Decided() || ds[0].Answer.Text != "With a short name." {
 			t.Errorf("a bless: %q %+v", s, ds[0].Answer)
 		}
 	}
-	if s := answer(t, ds, "decision-02", Answer{Act: Pick, Option: "B"}); s != "Picked." {
+	if s := answer(t, ds, "decision-02", Answer{Act: Pick, Option: "B", Text: "at night"}); s != "Picked." {
 		t.Errorf("a pick: %q", s)
 	}
 	if o, _ := ds[1].Chosen(); o.ID != "B" {
 		t.Errorf("the chosen option: %+v", o)
 	}
-	if s := answer(t, ds, AnythingElse, Answer{Text: "The report is long."}); s != "Your comment is kept." || ds[2].Decided() {
+	if s := answer(t, ds, AnythingElse, Answer{Text: "The report is long."}); s != "Your words are kept." || ds[2].Decided() {
 		t.Errorf("a comment: %q", s)
 	}
 	files := Answered(3, ds)
-	if s := files["the-person-decides.md"]; !strings.Contains(s, "Nothing waits for your decision.") || !strings.Contains(s, "[[decision-02|Slow checks]]: Picked. check at night") {
+	if s := files["the-person-decides.md"]; !strings.Contains(s, "Nothing waits for your decision.") || !strings.Contains(s, "[[decision-02|2. Slow checks]]: Picked. check at night") {
 		t.Errorf("the chapter:\n%s", s)
 	}
 	if s := files["decision-01.md"]; !strings.Contains(s, "**Blessed.** “With a short name.”") {
 		t.Errorf("the decision:\n%s", s)
 	}
 	ds = three()
-	answer(t, ds, "decision-02", Answer{Act: Bless})
+	answer(t, ds, "decision-02", Answer{Act: Bless, Text: "yes"})
 	if o, ok := ds[1].Chosen(); !ok || o.ID != "A" {
 		t.Errorf("a bless takes the recommended option: %+v", o)
 	}
@@ -96,9 +97,10 @@ func TestDecideRefuses(t *testing.T) {
 		"an unknown act":         {"decision-01", Answer{Act: "accept", Version: now(0)}, "accept"},
 		"a decline, no words":    {"decision-01", Answer{Act: Decline, Version: now(0)}, "no words"},
 		"nothing":                {"decision-01", Answer{Version: now(0), Text: "  "}, "no words"},
-		"an option it lacks":     {"decision-02", Answer{Act: Pick, Option: "C", Version: now(1)}, "no option"},
-		"a bless without advice": {"decision-02", Answer{Act: Bless, Version: now(1)}, "no option"},
-		"a pick of nothing":      {"decision-02", Answer{Act: Pick, Version: now(1)}, "an option goes with a pick"},
+		"a bless, no words":      {"decision-01", Answer{Act: Bless, Version: now(0)}, "no words"},
+		"an option it lacks":     {"decision-02", Answer{Act: Pick, Option: "C", Text: "x", Version: now(1)}, "no option"},
+		"a bless without advice": {"decision-02", Answer{Act: Bless, Text: "x", Version: now(1)}, "no option"},
+		"a pick of nothing":      {"decision-02", Answer{Act: Pick, Text: "x", Version: now(1)}, "an option goes with a pick"},
 		"no to anything else":    {AnythingElse, Answer{Act: Decline, Text: "x", Version: now(2)}, "decline"},
 	} {
 		_, err := Decide(3, ds, c.id, c.a)
@@ -127,8 +129,8 @@ func TestBriefComesFromTheBlessedDecision(t *testing.T) {
 		t.Error("an open decision has a brief")
 	}
 	answer(t, ds, "decision-01", Answer{Act: Bless, Text: "With a short name."})
-	answer(t, ds, "decision-02", Answer{Act: Pick, Option: "B"})
-	answer(t, ds, AnythingElse, Answer{Act: Bless})
+	answer(t, ds, "decision-02", Answer{Act: Pick, Option: "B", Text: "at night"})
+	answer(t, ds, AnythingElse, Answer{Text: "The report is long."})
 	for i, wants := range [][]string{
 		{"blessed: retro-3/decision-01, Steps that repeat", "the person's words: With a short name.", "`git add` → `git commit`: 5 times", "`gh api` → `jq`: 4 times", "`replaces:`", "F22.e",
 			"SE-Decision: retro-3/decision-01"},
@@ -148,5 +150,21 @@ func TestBriefComesFromTheBlessedDecision(t *testing.T) {
 	answer(t, ds, "decision-01", Answer{Act: Decline, Text: "no"})
 	if Brief(3, ds[0]) != "" {
 		t.Error("a declined decision has a brief")
+	}
+}
+
+// serves: F22.e
+// A person names a decision by its number, which stands before its title, in the list and at the decision.
+func TestReportNumbersItsDecisions(t *testing.T) {
+	ds := three()
+	v := Renewed("", "The facts.", 3, nil, ds)
+	for i, d := range ds[:len(ds)-1] {
+		title := strconv.Itoa(i+1) + ". " + d.Title
+		if IDOf(strconv.Itoa(i+1)) != d.ID || !strings.Contains(v[d.ID+".md"], "\n# "+title+"\n") || !strings.Contains(v["the-person-decides.md"], "|"+title+"]]: open\n") || !strings.Contains(v["manifest.md"], "|"+title+"]]\n") {
+			t.Errorf("decision %d: %s\n%s", i+1, d.ID, v[d.ID+".md"])
+		}
+	}
+	if !strings.Contains(v[AnythingElse+".md"], "\n# Anything else?\n") || IDOf(AnythingElse) != AnythingElse {
+		t.Errorf("the last question has a number:\n%s", v[AnythingElse+".md"])
 	}
 }

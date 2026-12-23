@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,7 +43,8 @@ type Criterion struct {
 	Weight int    `yaml:"weight"`
 }
 
-// Answer is what the person said to one version of a decision. With no act it is a comment alone.
+// Answer is what the person said in a session to one version of a decision. By names the session: the answer is never an
+// act of the person, for their bless of the issue is the proof (PG12). With no act it is a comment alone.
 type Answer struct {
 	Act     string    `yaml:"act,omitempty"`
 	Option  string    `yaml:"option,omitempty"`
@@ -59,6 +61,16 @@ const (
 	AskBack = "ask"
 	Pick    = "pick"
 )
+
+// IDOf gives the ID of the decision that a person knows by its number: "decision-02" for "2".
+func IDOf(number string) string {
+	if n, err := strconv.Atoi(number); err == nil {
+		return fmt.Sprintf(idForm, n)
+	}
+	return number
+}
+
+const idForm = "decision-%02d"
 
 // AnythingElse is the last decision of every retro.
 const AnythingElse = "anything-else"
@@ -117,7 +129,7 @@ func (d Decision) Chosen() (Option, bool) {
 func Decide(retro int, ds []Decision, id string, a Answer) (string, error) {
 	i := slices.IndexFunc(ds, func(d Decision) bool { return d.ID == id })
 	if i < 0 {
-		return "", msg.Refuse(errid.LearnRetroDecision, "the retro has no decision "+id, "a decision of the newest retro", "open the retro again")
+		return "", msg.Refuse(errid.LearnRetroDecision, "the retro has no decision "+id, "a decision of the newest retro", "read the report of the newest retro again")
 	}
 	d := &ds[i]
 	a.Text = strings.TrimSpace(a.Text)
@@ -129,13 +141,13 @@ func Decide(retro int, ds []Decision, id string, a Answer) (string, error) {
 	}
 	switch {
 	case a.Version != d.Version(retro):
-		return no("it has changed since you read it", "an answer to the text as it is now", "read it again, then answer")
+		return no("it has changed since you read it", "an answer to the text as it is now", "read the report of the newest retro again, then answer")
 	case d.Decided():
-		return no("it is decided already: "+d.Answer.said(), "one decision", "say it in the chat when you decide otherwise")
-	case !slices.Contains([]string{"", Bless, Decline, AskBack, Pick}, a.Act), d.ID == AnythingElse && a.Act != "" && a.Act != Bless:
-		return no("the answer "+a.Act+" is not one of it", "bless, decline, ask or pick; only bless on the last question", "press one of its buttons")
-	case a.Text == "" && (a.Act == "" || a.Act == Decline || a.Act == AskBack):
-		return no("the answer has no words", "your words with a decline, a question or a comment", "write them, then send again")
+		return no("it is decided already: "+d.Answer.said(), "one answer to each decision", "change the issue that came of it; the next retro asks again when it finds it again")
+	case !slices.Contains([]string{"", Bless, Decline, AskBack, Pick}, a.Act), d.ID == AnythingElse && a.Act != "":
+		return no("the answer "+a.Act+" is not one of it", "bless, decline, ask or pick; words alone on the last question", "give one of them")
+	case a.Text == "":
+		return no("the answer has no words", "the words of the person", "ask the person, and give their words with it")
 	case (a.Act == Pick) != (a.Option != ""):
 		return no("an option goes with a pick", "a pick that names one option", "pick one option")
 	}
@@ -150,7 +162,7 @@ func Decide(retro int, ds []Decision, id string, a Answer) (string, error) {
 
 // said gives the answer in words.
 func (a Answer) said() string {
-	return map[string]string{Bless: "Blessed.", Decline: "Declined.", AskBack: "Your question is with the session.", Pick: "Picked.", "": "Your comment is kept."}[a.Act]
+	return map[string]string{Bless: "Blessed.", Decline: "Declined.", AskBack: "Your question is with the session.", Pick: "Picked.", "": "Your words are kept."}[a.Act]
 }
 
 // Trailer is the key of the last lines of the commit that builds a blessed decision: "SE-Decision: retro-3/decision-02".
@@ -188,13 +200,19 @@ func Brief(retro int, d Decision) string {
 	return s.String()
 }
 
+// Titled gives the title of the decision with its number.
+func Titled(number int, d Decision) string { return fmt.Sprintf("%d. %s", number, d.Title) }
+
 // decide gives the last chapters of the vault: what the person decides, with a chapter for each decision.
 func decide(retro int, ds []Decision) []note {
 	var under []note
 	var rows strings.Builder
 	open := 0
-	for _, d := range ds {
+	for i, d := range ds {
 		n := note{slug: d.ID, title: d.Title, under: true}
+		if d.ID != AnythingElse {
+			n.title = Titled(i+1, d) // the person names it by this number in the chat
+		}
 		var s strings.Builder
 		if d.ID != AnythingElse {
 			s.WriteString(bluf(d.Says))
@@ -231,7 +249,7 @@ func decide(retro int, ds []Decision) []note {
 		}
 		n.body = s.String()
 		under = append(under, n)
-		fmt.Fprintf(&rows, "- [[%s|%s]]: %s\n", d.ID, d.Title, state)
+		fmt.Fprintf(&rows, "- [[%s|%s]]: %s\n", d.ID, n.title, state)
 	}
 	line := "Nothing waits for your decision."
 	if open > 0 {

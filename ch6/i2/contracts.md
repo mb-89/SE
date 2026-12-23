@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 8 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 10 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 26 error cases, 745 generated tests (184 responder, 281 caller, 54 writer, 226 reader), and 137 checks that are always on.
+Counts: 116 examples, 25 error cases, 732 generated tests (177 responder, 275 caller, 54 writer, 226 reader), and 135 checks that are always on.
 
 ## Check
 
@@ -19,6 +19,8 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - warning: the command "doc render" (doc/render) is in no story
 - warning: the command "form" (pages/form) is in no story
 - warning: the command "id" (ids/take) is in no story
+- warning: the command "retro answer" (retro/decide) is in no story
+- warning: the command "snapshot" (pages/snapshot) is in no story
 - warning: the command "trust" (doc/trust) is in no story
 - known error: benchmark/history example "the history": from "se benchmark history" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
 - known error: benchmark/history example "the last three runs": from "se benchmark history --head 3" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
@@ -96,7 +98,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/process` | value | finding | process | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/se` | value | finding | checks | agent, checks, pages, shell, work | 0 | 0 |
 | `findings/settings` | value | finding | settings | agent, checks, pages, shell, work | 0 | 0 |
-| `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
@@ -132,7 +133,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
-| `retro/decide` | request (act) | request → answer | learn | agent, pages | 1 | 0 |
+| `retro/decide` | request | request → answer | learn | agent | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
@@ -143,7 +144,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `vc/read` | request | request → item | vc | checks, install, items, sedoc, work | 2 | 1 |
 | `vc/write` | request | request → answer | vc | checks, process, work | 2 | 4 |
 | `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
-| `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
+| `work/bless` | request (act) | request → verdict | work | pages | 5 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
 | `work/send-back` | request | request → answer | work | pages | 1 | 0 |
 | `work/state` | value | state | work | agent, pages, shell | 1 | 0 |
@@ -685,7 +686,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 39 tests
+### learn (Learn): 38 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -739,7 +740,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail
 - `retro/decide`
   - Answers example "bless decision 2": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "bless decision 2" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on decision 2, press "Bless", then "Send"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `retro/run`
   - Answers example "/se:retro": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -766,7 +766,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 115 tests
+### pages (Pages): 109 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -810,13 +810,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
   - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `gate/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "bless gate 6": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate 6 passed with fixes": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate 6 failed": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "an item has no answer": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
@@ -887,10 +880,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "row 4 of story 3 passes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/decide`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "bless decision 2": the fake responder gives it; the caller does not fail
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -920,6 +909,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "the design input of WP-12": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the output of WP-12": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the issue of gate 6": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail
 - `work/packages`
@@ -939,21 +929,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### process (Process steps): 52 tests
+### process (Process steps): 44 tests
 
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `gate/verdict`
-  - Answers example "bless gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Answers example "gate 6 passed with fixes": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Answers example "gate 6 failed": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Refuses error case "an item has no answer": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Answers example "a force push by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "a bless by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1135,7 +1116,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 100 tests
+### work (Work queue): 102 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1249,10 +1230,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `work/bless`
   - Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Answers example "the output of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
+  - Answers example "the issue of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the issue of gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -1333,7 +1316,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Fixtures
 
-The examples name 37 fixture files (MSG1 D4). They are written with the kit.
+The examples name 36 fixture files (MSG1 D4). They are written with the kit.
 
 - `finding/i2-w1.yaml`
 - `item/clean-tree.yaml`
@@ -1362,7 +1345,6 @@ The examples name 37 fixture files (MSG1 D4). They are written with the kit.
 - `step/blessed-plan-two-streams.yaml`
 - `step/brake-test-rig-iteration-2-step-3.2.yaml`
 - `step/cr-4-at-chapter-3.yaml`
-- `step/every-gate-not-ready.yaml`
 - `step/plan-two-fronts.yaml`
 - `step/plan-with-wp-12-input-waiting.yaml`
 - `step/plan-with-wp-12-output-waiting.yaml`
@@ -1453,7 +1435,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Learn | Command line | notes/add (answer), retro/run (answer) |
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |
-| Learn | Pages | notes/add (answer), notes/list (answer), notes/open, retro/decide (answer) |
+| Learn | Pages | notes/add (answer), notes/list (answer), notes/open |
 | Learn | Process steps | notes/collect (answer), notes/open |
 | Learn | Programs | programs/run |
 | Learn | Version control | host/issues |
@@ -1474,9 +1456,8 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Command line | pages/form (answer), pages/import (answer), pages/open (answer), pages/snapshot (answer) |
 | Pages | Documents | doc/create, doc/get, doc/patch |
 | Pages | Items | items/get, items/put, items/query |
-| Pages | Learn | notes/add, notes/list, retro/decide |
+| Pages | Learn | notes/add, notes/list |
 | Pages | Log | log/append |
-| Pages | Process steps | gate/verdict |
 | Pages | Settings | cfg/get, cfg/set |
 | Pages | Work queue | plan/bless, work/backlog, work/bless, work/send-back, work/unbacklog |
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), registry/manifests, steps/resolved |
@@ -1486,7 +1467,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Items | items/put, items/query, steps/resolved |
 | Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
-| Process steps | Pages | findings/process, gate/verdict (answer), steps/gates, steps/resolved |
+| Process steps | Pages | findings/process, steps/gates, steps/resolved |
 | Process steps | Settings | guard/check (answer), registry/manifests |
 | Process steps | Version control | vc/write |
 | Process steps | Work queue | findings/process, guard/check (answer), steps/gates, steps/resolved |
@@ -1544,7 +1525,7 @@ New against 5.5 (63), from each element to the elements listed:
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 
-Dropped against 5.5 (39), from each element to the elements listed:
+Dropped against 5.5 (40), from each element to the elements listed:
 
 - Agent binding to Installation, Items, Undo
 - Benchmark to Learn, Work queue
@@ -1553,7 +1534,7 @@ Dropped against 5.5 (39), from each element to the elements listed:
 - Items to Undo
 - Learn to Checks, Help, Undo
 - Log to Help, Undo
-- Pages to Benchmark, Help, Installation, Undo, Version control
+- Pages to Benchmark, Help, Installation, Process steps, Undo, Version control
 - Process steps to Benchmark
 - Settings to Undo, Version control
 - Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue

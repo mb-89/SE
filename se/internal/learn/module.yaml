@@ -47,6 +47,18 @@ commands:
       shell: writes the entry
     words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
     replaces: ["edit the list of risks by hand"]
+  - name: retro answer
+    purpose: write what the person said to the decisions of the retro
+    replaces: ["edit the report of the retro by hand"]
+    help: Writes the person's answers to the decisions of the newest retro into its report. The person says them in the chat, in their own words. An answer counts as the session's, never as an act of the person. Say each decision back with its title first. The answer holds what the issue of each blessed decision must say. Words for "Anything else?" become a private note.
+    places:
+      tool: writes the answers of the person into the report, and gives what each issue must say
+    request: retro/decide
+    inputs:
+      - name: answers
+        type: text
+        help: 'JSON text, a list with one entry for each decision, such as [{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "yes, with the short name"}]. decision is its number or anything-else; act is bless, decline, ask or pick; a pick names its option; text is what the person said. The last question takes the text alone.'
+        required: true
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
@@ -156,21 +168,15 @@ errors:
     level: error
     fixed: what the command needs is not there
   - id: lrn-018
-    name: learn.retro.person-only
-    description: A decision of a retro is for the person alone. An agent does not answer it.
-    remedy: the person answers on the page of the retro
-    level: error
-    fixed: only the person decides this
-  - id: lrn-019
     name: learn.retro.decision
-    description: The newest retro has no decision of this name.
-    remedy: open the retro again
+    description: The newest retro has no decision of this number.
+    remedy: read the report of the newest retro again
     level: error
     fixed: what the command needs is not there
-  - id: lrn-020
+  - id: lrn-019
     name: learn.retro.answer
     description: The answer does not fit the decision, so SE did not write it.
-    remedy: do what the line says, then send the answer again
+    remedy: do what the line says, then give the answer again
     level: error
     fixed: the command stopped here, and nothing after it ran
 help:

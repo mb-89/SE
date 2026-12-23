@@ -230,7 +230,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 		}
 		if j.Decision != nil {
 			if was < 0 {
-				was, open = len(open), append(open, Decision{ID: fmt.Sprintf("decision-%02d", next(open))})
+				was, open = len(open), append(open, Decision{ID: fmt.Sprintf(idForm, next(open))})
 			}
 			open[was] = j.asDecision(open[was].ID)
 			j.Action = choiceMark + open[was].ID + "\\|your decision]]"

@@ -209,6 +209,8 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
 	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1}
+	r.NotChecked = append(r.NotChecked, retro.Missing{What: "the field reports", Why: "each one stands in the issue of its work, and SE does not read GitHub",
+		Remedy: "read the last chapter of each issue that is done"})
 	taken := readNotes(x, &r, clean)
 	for _, p := range bad {
 		r.Missing = append(r.Missing, retro.Missing{What: "the record " + p, Why: "it cannot be read", Remedy: "remove the folder of that retro"})
@@ -827,13 +829,11 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	return out, nil
 }
 
-// Who is the one who answers: the actor and its proof, as a request carries them, and the name for the record.
-type Who struct{ Actor, Proof, Name string }
-
-// Outcome is what became of one answer: Text for the person, or the refusal.
+// Outcome is what became of one answer: Text for the person with the title of the decision and what its issue must say,
+// or the refusal.
 type Outcome struct {
-	ID, Text string
-	Refusal  *msg.Refusal
+	ID, Title, Text, Brief string
+	Refusal                *msg.Refusal
 }
 
 // Reply is an answer to one decision of the newest retro.
@@ -848,46 +848,43 @@ func Decisions(f sio.Files) (int, []retro.Decision, error) {
 	return n, r.Decisions, err
 }
 
-// Decide writes the answers of a person into the document of the newest retro (LN2.4, F22.e): each good one, and for a bad
-// one why not. Nobody but a person answers. The chapters of the decisions and the page follow the document.
-func Decide(x sio.IO, by Who, replies []Reply) ([]Outcome, error) {
-	if by.Actor != "person" || by.Proof == "" {
-		return nil, msg.Refuse(errid.LearnRetroPersonOnly, "a decision of a retro is a reserved act of a person",
-			"only a person does a reserved act (F64)", "the person answers on the page of the retro")
-	}
+// Decide writes what the person said in the session into the document of the newest retro (LN2.4, F22.e): each good answer,
+// and for a bad one why not. An answer stands there as the session's, never as an act of the person. The chapters of the
+// decisions and the page follow the document. page is the report to show again.
+func Decide(x sio.IO, session string, replies []Reply) (out []Outcome, page string, err error) {
 	n, last, err := newest(x.Files)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	clean, err := cleaner(x)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	var out []Outcome
 	wrote := false
 	for _, r := range replies {
-		r.By, r.At, r.Text = by.Name, x.Clock.Now().UTC(), clean(r.Text)
+		r.By, r.At, r.Text = "session:"+session, x.Clock.Now().UTC(), clean(r.Text)
 		o := Outcome{ID: r.ID}
 		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
-			return nil, err
+			return nil, "", err
 		}
 		wrote = wrote || o.Refusal == nil
+		if i := slices.IndexFunc(last.Decisions, func(d retro.Decision) bool { return d.ID == r.ID }); i >= 0 && o.Refusal == nil {
+			o.Title, o.Brief = last.Decisions[i].Title, retro.Brief(n, last.Decisions[i])
+		}
 		out = append(out, o)
 	}
-	if !wrote {
-		return out, nil
-	}
 	dir := fmt.Sprintf("%s/retro-%d", retrosDir, n)
+	if !wrote {
+		return out, page, nil
+	}
 	if err := writeRecord(x.Files, dir, last); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := writeAll(x.Files, dir, retro.Answered(n, last.Decisions)); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	if x.Programs != nil {
-		buildPage(x, dir)
-	}
-	return out, nil
+	page, _ = buildPage(x, dir)
+	return out, cmp.Or(page, dir+"/manifest.md"), nil
 }
 
 // writeAll writes the files of a vault below dir.

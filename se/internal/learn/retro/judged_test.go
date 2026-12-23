@@ -47,13 +47,13 @@ func TestOnlyContestedFindingsAsk(t *testing.T) {
 		t.Errorf("the class of before: %+v", fs)
 	}
 	files := Renewed("- [[what-we-change|What we change]]\n- [[time|Where the time went]]\n- [[the-person-decides|The person decides]]\n  - [[anything-else|Anything else?]]\n", "The facts.", 3, cs, ds)
-	if m := files["manifest.md"]; m != "- [[what-we-change|What we change]]\n- [[time|Where the time went]]\n- [[the-person-decides|The person decides]]\n  - [[decision-01|the check of the texts takes long]]\n  - [[anything-else|Anything else?]]\n" {
+	if m := files["manifest.md"]; m != "- [[what-we-change|What we change]]\n- [[time|Where the time went]]\n- [[the-person-decides|The person decides]]\n  - [[decision-01|1. the check of the texts takes long]]\n  - [[anything-else|Anything else?]]\n" {
 		t.Errorf("the manifest:\n%s", m)
 	}
 	for file, wants := range map[string][]string{
 		"what-we-change.md": {"The facts. 4 findings in 2 classes. 1 is a decision of yours. 3 have no issue yet.",
 			"| the check of the texts takes long | 31 % of the time \\| one run | [[decision-01\\|your decision]] |", "| the start | a note | start less |"},
-		"the-person-decides.md": {"1 decision waits for you.", "[[decision-01|the check of the texts takes long]]: open"},
+		"the-person-decides.md": {"1 decision waits for you.", "[[decision-01|1. the check of the texts takes long]]: open"},
 		"decision-01.md":        {"- **A** (recommended): Changed: check what changed", "- **B**: Nightly: check at night", "```pugh\n", "prefer:\n        - today", "Today: every text is checked"},
 	} {
 		for _, want := range wants {

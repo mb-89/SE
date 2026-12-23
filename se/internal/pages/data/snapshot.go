@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"slices"
 	"strings"
 	"time"
@@ -66,6 +67,14 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 		return Result{Questions: open}, nil
 	}
 	m := Marker{Page: name, Rule: p.Rule.Name(), Made: d.Clock.Now()}
+	if p.Kind == Ready {
+		b, err := p.Bytes(ask, choices)
+		if err != nil {
+			return Result{}, err
+		}
+		m.ID = id(m.Made, b)
+		return keep(d, m, before(b, "</main", `<p class="marker">`+html.EscapeString(m.Line())+"</p>\n"))
+	}
 	content, err := p.Content(ask)
 	if err != nil {
 		return Result{}, err
@@ -83,7 +92,12 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 	if err != nil {
 		return Result{}, err
 	}
-	page := stamp(m, b)
+	return keep(d, m, b)
+}
+
+// keep checks the page b of the snapshot m and writes it, with its dictation, into the review folder, out of Git.
+func keep(d Doors, m Marker, b []byte) (Result, error) {
+	name, page := m.Page, Dictate(stamp(m, b))
 	if loads := frame.Offline(page); len(loads) > 0 {
 		return Result{}, msg.Refuse(errid.PagesSnapshotLoads, "the snapshot of "+name+" loads from outside its file: "+
 			strings.Join(loads, "; "), "a snapshot opens offline",

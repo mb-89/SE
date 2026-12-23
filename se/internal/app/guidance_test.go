@@ -19,7 +19,7 @@ func TestASessionHoldsTheGuidanceOfItsStep(t *testing.T) {
 	if len(fs) > 0 {
 		t.Fatalf("the installed process: %v", fs)
 	}
-	steps := installed.Steps(nil)
+	steps := installed.Steps()
 	b := busOf(t, x)
 	write := func(module, name string, ms ...msg.Message) {
 		t.Helper()

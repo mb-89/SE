@@ -1,11 +1,15 @@
 package guard
 
 import (
+	"slices"
+	"strings"
+
 	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
+	"se/internal/vc"
 )
 
 // Rung is a rung of the autonomy scale of the method, lowest first.
@@ -52,8 +56,6 @@ func Acts() []Act {
 		{"work/unbacklog", cockpit + `press "Work on it" on the item`},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},
-		{"gate/verdict", cockpit + `press "Bless" on the gate`},
-		{"retro/decide", `on the page of the retro, press "Send"`},
 		{"release/confirm", "se release in a terminal, with the answer y"},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}
@@ -105,7 +107,7 @@ func place(act string) string {
 }
 
 // reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
-// that one of its commands runs does. nil: it has none, or the act applies. A person's act without a proof is a refusal
+// or a bless that one of its commands writes into a commit. nil: it has none, or the act applies. A person's act without a proof is a refusal
 // of the ask.
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	var r *msg.Refusal
@@ -116,11 +118,20 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
+	case slices.ContainsFunc(runs, writesBless):
+		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {
 		return nil, nil
 	}
 	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
+}
+
+// writesBless says whether the command makes a commit with the trailer of a bless by hand: only the flow tool writes it, when
+// it merges what the person blessed (F61.d).
+func writesBless(r shell.Run) bool {
+	return shell.Program(r.Words[0]) == "git" && (slices.Contains(r.Words, "commit") || slices.Contains(r.Words, "commit-tree")) &&
+		(strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed))
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

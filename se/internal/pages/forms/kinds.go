@@ -195,6 +195,8 @@ func problem(e sedoc.Error, allowed string) bad {
 	switch {
 	case e.Path == "":
 		text = "These answers do not go together."
+	case e.Rule == sedoc.RuleMissing && allowed == "": // an entry of a list that has none yet
+		text = "This answer is missing."
 	case e.Rule == sedoc.RuleMissing:
 		text = "This answer is missing: " + allowed + "."
 	case e.Rule == sedoc.RuleUnknown || allowed == "":

@@ -67,11 +67,9 @@ package msg
 }
 
 #requests: "retro/decide": {
-	actions: ["on decision 2, press \"Bless\", then \"Send\""]
+	commands: ["retro answer"]
 	examples: "bless decision 2": {
-		from: {story: "story-07-se-learns-from-its-own-work", line: "retro report: on decision 2, press \"Bless\", then \"Send\""}
-		ask: {args: answers: [{decision: "decision-02", version: "1f2e3d4c5b6a7988", act: "bless", text: "with the short name"}], actor: "person", proof: "page button"}
-		acts: true
-		answer: text: "decision-02: Blessed."
+		ask: {args: answers: #"[{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "with the short name"}]"#, actor: "agent", session: "s-41"}
+		answer: text: =~"Blessed"
 	}
 }

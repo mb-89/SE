@@ -33,6 +33,7 @@ func shellSmoke() map[string][]string {
 		"doc render": {"docs/pump.md"},
 		"findings":   {"--open"},
 		"fits":       {"R1", "--why", "the pump is the same"},
+		"form":       {"docs/pump.md"},
 		"help":       {"step"},
 		"id":         {"REQ"},
 		"mode":       {},
@@ -45,6 +46,7 @@ func shellSmoke() map[string][]string {
 		"release":    {},
 		"showcase":   {},
 		"state":      {},
+		"snapshot":   {"form-requirement"},
 		"status":     {},
 		"step":       {"done", "need", "--reason", "it is written elsewhere"},
 		"test":       {},
@@ -60,29 +62,34 @@ func person() []string { return []string{"cfg set", "cfg renew", "trust"} }
 // toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
-		"se_cfg_get":    {"query": "process.size"},
-		"se_cfg_set":    {"key": "tests.quiet", "value": "6"},
-		"se_cockpit":    {},
-		"se_doc_create": {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
-		"se_doc_get":    {"path": "docs/tool.md"},
-		"se_doc_patch":  {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
-		"se_doc_render": {"path": "docs/tool.md"},
-		"se_help":       {"question": "step"},
-		"se_id":         {"prefix": "RSK"},
-		"se_new":        {},
-		"se_next":       {},
-		"se_note":       {"text": "the pump is loud"},
-		"se_push":       {},
-		"se_retro":      {},
-		"se_release":    {},
+		"se_cfg_get":      {"query": "process.size"},
+		"se_cfg_set":      {"key": "tests.quiet", "value": "6"},
+		"se_cockpit":      {},
+		"se_doc_create":   {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
+		"se_doc_get":      {"path": "docs/tool.md"},
+		"se_doc_patch":    {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
+		"se_doc_render":   {"path": "docs/tool.md"},
+		"se_form":         {"file": "docs/tool.md"},
+		"se_help":         {"question": "step"},
+		"se_id":           {"prefix": "RSK"},
+		"se_new":          {},
+		"se_next":         {},
+		"se_note":         {"text": "the pump is loud"},
+		"se_push":         {},
+		"se_retro":        {},
+		"se_release":      {},
+		"se_snapshot":     {"page": "form-requirement"},
+		"se_retro_answer": {"answers": "yes"},
 	}
 }
 
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
-// documents of this test trace to nothing. Nothing changed that rests on something, and the test works on main.
+// documents of this test trace to nothing; and they are no forms. Nothing changed that rests on something, and the test works on main.
 func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
-		"fits": "R1 has no open look", "step": "switch to a work branch"}
+		"form": "is no form of SE", "se_form": "is no form of SE",
+		"se_retro_answer": "a JSON list",
+		"fits":            "R1 has no open look", "step": "switch to a work branch"}
 }
 
 // dead says that nobody answers.

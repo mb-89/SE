@@ -10,7 +10,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
 	"se/internal/testsel"
 )
@@ -429,7 +428,7 @@ func TestSeveralStepsWrittenAtOnce(t *testing.T) {
 // one after the step before it, and each gate stands open, then passed.
 func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	x, tree := worldWith(t, false, false)
-	if err := tree.Seed("se.yaml", []byte("project: {}\nprocess:\n  size: full\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml"}); err != nil {
@@ -437,6 +436,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	p := programs.NewFake()
 	x.Programs = p
+	localNotes(t, x, nil)
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
@@ -445,6 +445,20 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
+		}
+		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
+			code, out, _ := run(x, "", s.ID)
+			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context, and give it only this:")
+			n := strings.TrimPrefix(s.ID, "gate-")
+			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "round 1 understand", "round 8 verdict", "Write the report into ch" + n + "/gate/"} {
+				ok = ok && strings.Contains(brief, w)
+			}
+			for m := '1'; m <= '7'; m++ {
+				ok = ok && (string(m) == n || !strings.Contains(brief, "ch"+string(m)+"/"))
+			}
+			if code != 0 || !ok {
+				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
+			}
 		}
 		exit := 0
 		for _, h := range s.Holds {
@@ -463,38 +477,15 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
+		if s.Gate {
+			if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
+				t.Fatalf("%s passed with no bless of the person: next is %+v, %v", s.ID, st.Next, err)
+			}
+			blesses(t, x, s.ID)
+		}
 	}
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
-	}
-	// a gate whose review failed is not passed
-	if err := tree.Seed("ch1/gate/out.md", []byte("Verdict: failed, by Kim\n")); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
-		t.Errorf("a failed gate: %d %q", code, errs)
-	}
-}
-
-// The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
-// serves: F61.d
-func TestAgentsVerdictIsAProposal(t *testing.T) {
-	for _, by := range []string{"agent", "person"} {
-		x, tree := worldWith(t, true, false)
-		_ = tree.Seed(fivesteps.Path, []byte(`package model
-uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
-`))
-		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
-			t.Fatal(err)
-		}
-		if by == "agent" {
-			x.Env["SE_CHAT"] = "c1"
-		}
-		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
-		code, _, errs := run(x, "", "g")
-		if code != 0 || strings.Contains(errs, "a proposal until the person") != (by == "agent") {
-			t.Errorf("%s: %d %q", by, code, errs)
-		}
 	}
 }
 
@@ -506,7 +497,7 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
 		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
 		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
-		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
+		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\ncomponents: {se: {config: {process: {process.size: small}}}}\n", process.Small},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x, write, _ := small(t)
@@ -543,7 +534,7 @@ func TestFromSmallToFull(t *testing.T) {
 	if code, _, errs := run(x, "", "need"); code != 0 {
 		t.Fatal(errs)
 	}
-	write("se.yaml", "project: {}\nprocess:\n  size: full\n")
+	write("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
 	code, out, errs := run(x, "", "state")
 	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "chk-040") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))

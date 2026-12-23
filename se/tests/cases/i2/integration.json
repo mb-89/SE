@@ -583,21 +583,22 @@
    "IF5.b"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "suite",
   "setup": [],
   "run": {
-   "args": {
-    "case": "IT24"
-   },
-   "call": "pending"
+   "steps": [
+    {
+     "suite": "forms",
+     "test": "TestRealFormFilledOffline"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0
   },
+  "real_only": true,
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "a real browser fills the form with the network off, and SE reads the saved file (PG2.2, PG2.3)"
  },
  {
   "id": "IT25",

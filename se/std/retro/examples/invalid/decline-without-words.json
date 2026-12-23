@@ -1,1 +1,1 @@
-{"format": "retro/1", "retro": 1, "at": "x", "overhaul": false, "decisions": [{"id": "decision-01", "title": "t", "says": "s", "answer": {"act": "decline", "version": "v", "by": "", "at": "x"}}]}
+{"format": "retro/1", "retro": 1, "at": "x", "overhaul": false, "decisions": [{"id": "decision-01", "title": "t", "says": "s", "answer": {"act": "decline", "version": "v", "by": "session:s-41", "at": "x"}}]}

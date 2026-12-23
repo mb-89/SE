@@ -18,10 +18,13 @@ func served(t *testing.T) (*fakehub.Hub, *world) {
 	h := fakehub.New(t, instance)
 	w := newWorld(t)
 	must(t, w.list.Register(Page{Name: "plan", Kind: Vault, Content: threeNotes}))
-	m := &Module{List: w.list, Workspace: "ws", Repo: "acme/app", Snap: w.doors()}
-	stop, err := m.Serve(h.Port())
-	must(t, err)
-	t.Cleanup(stop)
+	m := &Module{List: w.list, Workspace: "ws", Snap: w.doors()}
+	for name, answer := range map[string]func(msg.Message) ([]msg.Message, error){SnapshotName: m.Snapshot,
+		OpenName: func(ask msg.Message) ([]msg.Message, error) { return AnswerOpen("acme/app", ask) }} {
+		stop, err := h.Port().Answer(name, answer)
+		must(t, err)
+		t.Cleanup(stop)
+	}
 	return h, w
 }
 

@@ -11,7 +11,7 @@
       "title": "Steps that repeat",
       "says": "Fix every instance of it: build one tool for it.",
       "findings": [{"what": "git add, then git commit", "evidence": "5 times", "action": "build one tool for it"}],
-      "answer": {"act": "bless", "text": "With a short name.", "version": "1f2e3d4c5b6a7988", "by": "Kim", "at": "2026-12-22T10:00:00Z"}
+      "answer": {"act": "bless", "text": "With a short name.", "version": "1f2e3d4c5b6a7988", "by": "session:s-41", "at": "2026-12-22T10:00:00Z"}
     },
     {
       "id": "decision-02",
@@ -21,7 +21,7 @@
       "criteria": [{"key": "speed", "label": "Speed", "weight": 3}],
       "options": [{"id": "A", "text": "check what changed", "marks": {"speed": 2}}, {"id": "B", "text": "check at night", "marks": {"speed": 1}}],
       "suggest": "A",
-      "answer": {"act": "pick", "option": "B", "version": "2f2e3d4c5b6a7988", "by": "Kim", "at": "2026-12-22T10:00:00Z"}
+      "answer": {"act": "pick", "option": "B", "text": "At night is enough.", "version": "2f2e3d4c5b6a7988", "by": "session:s-41", "at": "2026-12-22T10:00:00Z"}
     },
     {"id": "anything-else", "title": "Anything else?", "says": "This report read 2 session logs."}
   ]
