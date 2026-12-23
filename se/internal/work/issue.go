@@ -103,6 +103,7 @@ var written = regexp.MustCompile(`(?s)<!--\s*(?:se:answer\s*\{[^>]*"by"\s*:|flow
 type comment struct {
 	URL  string    `json:"html_url"`
 	At   time.Time `json:"created_at"`
+	Last time.Time `json:"updated_at"`
 	Role string    `json:"author_association"`
 	User struct{ Type string }
 	App  *struct{ Slug string } `json:"performed_via_github_app"`
