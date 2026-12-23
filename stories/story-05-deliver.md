@@ -44,7 +44,7 @@ y
 release confirmation: press "Release 1.2.0"
 # expect: the same, from a cloud session
 ```
-Confirming a release is a reserved act (F64): the person answers in the shell or on the release confirmation page,
+Confirming a release is a reserved act (F64): the person answers in the terminal, or blesses the issue of the release,
 never the agent. There is no `--yes`.
 
 ### A day later, open the project's pages
