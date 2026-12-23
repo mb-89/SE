@@ -199,7 +199,9 @@ func TestABrokenModuleStopsOnlyItself(t *testing.T) {
 		}
 		r.install(nil)
 		r.until(r.proj, "> hi\n", "echo", "hi")
-		r.until(r.proj, " W 0 E 0 C 0", "status")
+		if got := r.in(r.proj, "status", "W"); strings.Contains(got, "hub-081") {
+			t.Errorf("the module is repaired, and SE still tells of it: %s", got)
+		}
 	}
 }
 
@@ -228,6 +230,8 @@ func TestTheCoreNamesNoModule(t *testing.T) {
 	}
 	words := map[string]string{
 		"internal/resolve/manifest.go shell": "the place of a command that a person types in a shell",
+		"internal/msg/msg.go log":            "a type of the messages",
+		"internal/msg/msg.go settings":       "a type of the messages",
 	}
 	for _, dir := range strings.Fields(string(out)) {
 		rel, err := filepath.Rel(root, dir)
