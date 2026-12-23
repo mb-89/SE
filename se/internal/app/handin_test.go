@@ -1,0 +1,181 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/state"
+	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/outputs"
+)
+
+// twoGates is a process of two chapters, each a step with its gate preparation and its gate.
+const twoGates = `package model
+uses: {
+	"5.1": #Step & {owns: ["ch5/a/"]}
+	"5.2": #Step & {inputs: ["5.1"], owns: ["ch5/gate-prep/"]}
+	"gate-5": #Step & {kind: "gate", inputs: ["5.2"], owns: ["ch5/gate/"], holds: [{in: "ch5/gate/", verdict: true}]}
+	"6.1": #Step & {inputs: ["5.1"], owns: ["ch6/a/"]}
+	"6.2": #Step & {inputs: ["6.1"], owns: ["ch6/gate-prep/"]}
+	"gate-6": #Step & {kind: "gate", inputs: ["6.2"], owns: ["ch6/gate/"], holds: [{in: "ch6/gate/", verdict: true}]}
+}
+`
+
+// gates gives a project of twoGates, with the flow tool or not, and the writer of its files.
+func gates(t *testing.T, flow bool) (x sio.IO, write func(p, text string)) {
+	t.Helper()
+	x, tree := worldWith(t, true, false)
+	x.Identity = x.VCS.(*vcs.Fake)
+	write = func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(fivesteps.Path, twoGates)
+	paths := []string{fivesteps.Path}
+	if flow {
+		write(".flow/flow.html", "the flow tool")
+		paths = append(paths, ".flow/flow.html")
+	}
+	if _, err := x.VCS.Commit("process", nil, paths); err != nil {
+		t.Fatal(err)
+	}
+	return x, write
+}
+
+// ends runs `se <step>` and wants it done, with the answer out in the result.
+func ends(t *testing.T, x sio.IO, stdin, step, out string) {
+	t.Helper()
+	code, got, errs := run(x, stdin, step)
+	if code != 0 || !strings.Contains(got, out) {
+		t.Fatalf("se %s: %d %q %q; want %q", step, code, got, errs, out)
+	}
+}
+
+// blesses merges the branch of the gate as the flow tool does, once the person blessed its issue.
+func blesses(t *testing.T, x sio.IO, gate string) {
+	t.Helper()
+	ts, err := outputs.Blessed(x.VCS, gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.VCS.CommitEmpty("Merge work/"+gate, ts); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := state.ReadStatus(x); err != nil || st.Gate[gate] != "passed" {
+		t.Fatalf("%s is %q after its bless, %v", gate, st.Gate[gate], err)
+	}
+}
+
+// serves: F61.d
+// The text of the issue has all that the person decides on: what the reviewer says, and a choice for each open point with its place.
+// The flow tool takes it (se-flow, template step).
+func TestTheIssueOfAGate(t *testing.T) {
+	x, write := gates(t, true)
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review("passed", "who pays | when?", "chapter 6"))
+	for _, in := range []string{"", "y\n"} { // no answer in the terminal passes a gate
+		ends(t, x, in, "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md with the flow tool")
+	}
+	b, err := x.Files.Read(".se/issues/gate-5.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
+		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`,
+		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
+		if !strings.Contains(string(b), w) {
+			t.Errorf("the text lacks %q:\n%s", w, b)
+		}
+	}
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || len(st.Open) > 0 {
+		t.Errorf("the gate is %q, open steps %v, %v; want it to wait, and the text to be no change", st.Gate["gate-5"], st.Open, err)
+	}
+	blesses(t, x, "gate-5")
+	write("ch5/a/a.md", "another text")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over again")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", "Once more. "+review("passed"))
+	ends(t, x, "", "gate-5", ":work/gate-5.2, then new step .se/issues/gate-5.2.md with the flow tool")
+	if b, err := x.Files.Read(".se/issues/gate-5.2.md"); err != nil || !strings.HasPrefix(string(b), "---\ntemplate: step\nid: gate-5.2\nstep: gate-5\nestimate_min: 15\n---\n# gate-5.2 ") {
+		t.Errorf("%v, the text of the second issue:\n%s", err, b)
+	}
+}
+
+// serves: F61.d, Q9.b
+// Without the flow tool there is no issue: the person answers y in a terminal of their own, and the commit says who and when. An
+// agent, a person inside a session, a pipe, a no and a Git with no name pass nothing. A later change opens the gate again.
+func TestAGateWithoutIssues(t *testing.T) {
+	x, write := gates(t, false)
+	p, g := programs.NewFake(), x.VCS.(*vcs.Fake)
+	x.Programs = p
+	if err := g.SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	handOver := func(n string) {
+		t.Helper()
+		write("ch5/a/a.md", "the text of the chapter "+n)
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "the chapter is handed over "+n)
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", n+" "+review("passed"))
+		ends(t, x, "", "gate-5", "the reviewer says passed; the report is in ch5/gate/")
+	}
+	gate := func(when, want string) {
+		t.Helper()
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != want {
+			t.Fatalf("%s: the gate is %q, %v; want %s", when, st.Gate["gate-5"], err, want)
+		}
+	}
+	handOver("one")
+	x.Env["SE_CHAT"] = "c1"
+	if code, _, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "types se gate-5 in a terminal of their own") {
+		t.Errorf("an agent: %d %q", code, errs)
+	}
+	gate("an agent answers y", "open")
+	delete(x.Env, "SE_CHAT")
+	p.Headless = true
+	ends(t, x, "y\n", "gate-5", "the reviewer says passed")
+	gate("a pipe", "open")
+	p.Headless = false
+	ends(t, x, "n\n", "gate-5", "no bless: gate-5 waits")
+	gate("a no", "open")
+	g.NoIdentity()
+	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
+		t.Errorf("no name: %d %q", code, errs)
+	}
+	gate("no name", "open")
+	if err := g.SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
+	gate("a yes", "passed")
+	if st, _ := state.ReadStatus(x); st.Blessed["gate-5"].By != "Kim Lee" || x.Clock.Now().Sub(st.Blessed["gate-5"].At).Abs() > time.Minute {
+		t.Errorf("%+v; want who and when", st.Blessed["gate-5"])
+	}
+	handOver("two")
+	gate("a second report", "open")
+	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
+	gate("a second yes", "passed")
+}
+
+// review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.
+func review(word string, points ...string) string {
+	var ps []msg.OpenPoint
+	for i := 0; i < len(points); i += 2 {
+		ps = append(ps, msg.OpenPoint{ID: fmt.Sprintf("OP%d", i/2+1), Point: points[i], Problem: "it is not settled", Needs: "decision",
+			WhyNot: "this or that", Proposal: "this", Criticality: "medium", Disposition: points[i+1]})
+	}
+	return "The review.\n\n## Open points\n\n" + msg.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
+}

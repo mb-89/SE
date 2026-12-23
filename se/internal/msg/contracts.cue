@@ -129,7 +129,7 @@ package msg
 	kind: "step" | "gate"
 	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
 	// them in work/state. The rule per kind is in #types.
-	state?:       "not ready" | "open" | "passed" | "failed"
+	state?:       "not ready" | "open" | "passed"
 	inputs?:      [...#Text]        @go(,type=[]string)      // the ids of the steps it reads from
 	owns?:        [...#Text]        @go(,type=[]string)      // its owned paths: files, or folders that end in /
 	def_hash?:    #Text             @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
@@ -170,7 +170,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -278,7 +278,7 @@ package msg
 	step: #Step & {
 		kind: _
 		if kind == "step" {state?: _|_}
-		if kind == "gate" {state?: "not ready" | "open" | "passed" | "failed"}
+		if kind == "gate" {state?: "not ready" | "open" | "passed"}
 		// A gate that passed has no point without a place to go (PS2.12).
 		state?: _
 		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
@@ -521,7 +521,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
-		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
@@ -846,21 +846,6 @@ package msg
 	reserved: true
 	act:      {}
 	assume: args: close({})
-	guarantee: #Verdict
-}
-
-#requests: "gate/verdict": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)"
-	reserved: true
-	act:      {}
-	assume: args: close({
-		gate:    #Text
-		verdict: "passed" | "passed with fixes" | "failed"
-		fixes?:  [...#Text]
-		if verdict == "passed with fixes" {fixes!: [#Text, ...#Text]}
-	})
 	guarantee: #Verdict
 }
 
