@@ -491,7 +491,7 @@ func (w *walk) judge(at spots) (turns [][]string, ends []*state) {
 			return
 		}
 		for _, v := range used[0].values {
-			if v, ok := expand(v, looks(w.vars, w.kind)); ok {
+			if v, ok := w.rd.value(v, looks(w.vars, w.kind), 1); ok {
 				w.vars[used[0].name] = v
 			} else {
 				delete(w.vars, used[0].name)

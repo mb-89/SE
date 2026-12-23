@@ -56,6 +56,7 @@ type Reading struct {
 	calls     map[string]spots          // the functions whose body is read now, with the places of their call
 	named     map[string]string         // the aliases that the line made
 	left      int                       // the work that the guard still does for the line
+	size      int                       // the text that is read and not yet counted as work
 	straight  bool                      // it had too much: the guard reads its commands one after the other (walk.straight)
 }
 
@@ -221,21 +222,29 @@ func looks(vars map[string]string, k shell.Kind) func(string) (string, bool) {
 	}
 }
 
+// value expands the word w, as expand does, for a command in n places. It is the one way to a value here, for a line grows there: each
+// text counts as work.
+func (rd *Reading) value(w string, lookup func(string) (string, bool), n int) (string, bool) {
+	v, ok := expand(w, lookup)
+	rd.grow(len(w)+len(v)+32, n)
+	return v, ok
+}
+
+// grow counts a text that comes into the line, for a command in n places.
+func (rd *Reading) grow(text, n int) {
+	if rd.size += text; rd.size >= bytesOfWork {
+		rd.work(rd.size / bytesOfWork * n)
+		rd.size %= bytesOfWork
+	}
+}
+
 // one reads the simple command c in each of the places h. It gives its words as the program gets them, and the state after it when it is
 // a line that this shell runs (eval), else nil.
 func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h spots, depth int) ([]string, *state) {
 	h = h.folders()
 	rd.work(len(h))
 	lookup := looks(vars, k)
-	size := 0
-	value := func(w string) (string, bool) {
-		v, ok := expand(w, lookup)
-		if size += len(w) + len(v) + 32; size >= bytesOfWork {
-			rd.work(size / bytesOfWork * len(h))
-			size %= bytesOfWork
-		}
-		return v, ok
-	}
+	value := func(w string) (string, bool) { return rd.value(w, lookup, len(h)) }
 	for _, w := range slices.Concat(c.Words, c.Redirects) { // the shell runs their substitutions first
 		for _, in := range shell.Substitutions(w) {
 			rd.line(Line{in, k}, maps.Clone(vars), h, depth+1)
@@ -260,6 +269,7 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 		v, _ := value(w)
 		v = temporary(v, k, vars)
 		if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
+			rd.grow(len(v), len(h))
 			args, split = append(args, fs...), true
 			continue
 		}
@@ -276,6 +286,7 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 		rd.judge(args, nil, k, vars, h, depth) // a shell with no terminal takes the word as it stands
 		for range 3 {                          // an alias may name another one
 			if as := rd.named[args[0]]; as != "" {
+				rd.grow(3*len(as), len(h))
 				args, split = append(strings.Fields(as), args[1:]...), true
 			}
 		}
