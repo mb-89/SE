@@ -759,6 +759,14 @@ package msg
 	guarantee: #Note
 }
 
+#requests: "notes/done": {
+	asks:    "request"
+	answers: "answer"
+	does:    "closes the open notes that ids names, with what became of them; with one wrong number it closes none"
+	assume: args: close({ids: #Text, why: #Text})
+	guarantee: #Answer
+}
+
 #requests: "notes/collect": {
 	asks:    "request"
 	answers: "answer"

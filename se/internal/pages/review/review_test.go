@@ -52,12 +52,12 @@ type notes struct {
 	fail  bool
 }
 
-func (n *notes) Add(text string) error {
+func (n *notes) Add(text string) (string, error) {
 	if n.fail {
-		return errors.New("the notes store is gone")
+		return "", errors.New("the notes store is gone")
 	}
 	n.texts = append(n.texts, text)
-	return nil
+	return "", nil
 }
 
 func fixture(t *testing.T, name string) []byte {
@@ -99,7 +99,7 @@ func TestEveryPageKeepsItsLayout(t *testing.T) {
 	}
 	in, s, _ := rig()
 	take(t, in, fixture(t, "ana-one.json"))
-	files, err := Feed(s)
+	files, err := feed(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,8 +254,7 @@ func TestCommentOnItem(t *testing.T) {
 		"Outside comment, not checked. Ana Lima replied on queue, item PG3.1: I meant the second one.",
 		"Outside comment, not checked. Ana Lima on queue, item PG1.2: Wrong estimate.",
 		"Outside comment, not checked. Ana Lima on queue: Same for all three.",
-		"Outside comment, not checked. Ana Lima accepted a change on queue, item PG3.1.",
-		"Outside comment, not checked. Ana Lima resolved a comment on queue.",
+		"Outside comment, not checked. Ana Lima accepted what stands on queue, item PG3.1, at \"paged\".",
 	}
 	if !reflect.DeepEqual(n.texts, want) {
 		t.Errorf("notes:\n%s\nwant:\n%s", strings.Join(n.texts, "\n"), strings.Join(want, "\n"))
@@ -284,7 +283,7 @@ func TestFeedGivesOverlayFiles(t *testing.T) {
 	in, s, _ := rig()
 	take(t, in, fixture(t, "ana-one.json"))
 	take(t, in, fixture(t, "ben-one.json"))
-	files, err := Feed(s)
+	files, err := feed(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +309,7 @@ func TestSnapshotCarriesStoredComments(t *testing.T) {
 	in, s, _ := rig()
 	take(t, in, fixture(t, "ana-all.json"))
 	take(t, in, fixture(t, "ben-one.json"))
-	files, err := Feed(s)
+	files, err := feed(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,4 +351,9 @@ func keys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// feed gives the stored comments of a page where each one still waits.
+func feed(s Store) (map[string]string, error) {
+	return (&Intake{Store: s}).Shown(queue, func(string) bool { return true })
 }

@@ -76,6 +76,11 @@ func Questions(ds []Decision) string {
 			continue
 		}
 		s.WriteString(Titled(i+1, d) + ": " + strings.Join(append([]string{d.Says}, d.ways()...), " ") + "\n")
+		for _, f := range d.Findings {
+			if len(d.Options) == 0 { // the options say what is done
+				s.WriteString("  - " + f.What + ": " + f.Evidence + "; " + f.Action + "\n")
+			}
+		}
 	}
 	return s.String()
 }

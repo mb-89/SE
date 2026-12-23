@@ -29,7 +29,24 @@ import (
 }
 
 // #Set: the rules across the entries of one set, or of several sets together (CheckSets).
-#Set: {
+#Set: #Own & {
+	comments: [...]
+	_states:  [...]
+	_comments: {for c in comments {(c.id): true}}
+	// A reply answers a comment of the set.
+	_answers: {for c in comments if c.inReplyTo != _|_ {
+		(c.id): (_comments[c.inReplyTo] & true)
+	}}
+	// A state entry names a comment of the set.
+	_stateOf: {for s in _states {
+		(s.id): (_comments[s.target] & true)
+	}}
+	...
+}
+
+// #Own: the rules of one author's stored file alone: a reply and a state there can point to the comment of another author, which
+// stands in the file of that one (CheckSets looks at all of them together).
+#Own: {
 	comments:  [...]
 	decisions: [...]
 	states?:   [...]
@@ -45,15 +62,6 @@ import (
 		for i, d in decisions {(d.id): "decisions[\(i)]"}
 		for i, s in _states {(s.id): "states[\(i)]"}
 	}
-	_comments: {for c in comments {(c.id): true}}
-	// A reply answers a comment of the set.
-	_answers: {for c in comments if c.inReplyTo != _|_ {
-		(c.id): (_comments[c.inReplyTo] & true)
-	}}
-	// A state entry names a comment of the set.
-	_stateOf: {for s in _states {
-		(s.id): (_comments[s.target] & true)
-	}}
 	// A reviewer decides a target once: a second decision conflicts on the key of reviewer and target.
 	_decided: {
 		for d in decisions {

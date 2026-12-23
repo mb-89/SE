@@ -200,6 +200,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "notes/done": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "notes/list": {
     "Kind": "request",
     "Type": "request",

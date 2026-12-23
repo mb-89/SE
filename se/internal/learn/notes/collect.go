@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -23,6 +24,7 @@ import (
 const (
 	CollectName = "notes/collect"
 	ListName    = "notes/list"
+	DoneName    = "notes/done"
 )
 
 // Collector answers notes/collect and notes/list for the note capture l.
@@ -239,6 +241,41 @@ func ListLocal(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 		out = append(out, &msg.Note{ID: id, Session: "unknown"}) // a note message names a session
 	}
 	return out, nil
+}
+
+// Done answers notes/done from the store of this machine: it closes the open notes that ids names, once somebody says what became of
+// them (F54.c). The log keeps the words, and with one wrong number it closes none.
+func Done(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
+	r, err := request(DoneName, ask)
+	if err != nil {
+		return nil, err
+	}
+	why, _ := r.Args["why"].(string)
+	ids, _ := r.Args["ids"].(string)
+	open, _, err := Read(p)
+	if err != nil {
+		return nil, err
+	}
+	var closing []Open
+	for _, id := range strings.FieldsFunc(ids, func(c rune) bool { return c == ',' || unicode.IsSpace(c) }) {
+		i := slices.IndexFunc(open, func(n Open) bool { return n.ID == id })
+		if i < 0 {
+			return nil, msg.Refuse(errid.NotesUnknown, "no open note has the number "+id+"; none is closed", "the number of an open note, such as n-1a2b3c4d5e6f",
+				"the person finds it with se note list; an agent has the number from the answer that made the note, or from se retro")
+		}
+		closing = append(closing, open[i])
+	}
+	if len(closing) == 0 || strings.TrimSpace(why) == "" {
+		return nil, msg.Refuse(errid.NotesUnknown, "no note is named, or nothing says what became of it", "the number of an open note, and what became of it",
+			`se note done <number> --why "<what became of it>"`)
+	}
+	if err := Taken(p, closing); err != nil {
+		return nil, err
+	}
+	for _, n := range closing { // unbatched: one line of the log for each note
+		_, _ = p.Call(LogName, &msg.Log{Session: n.Session, Kind: "note", Text: n.ID + " done: " + strings.Join(strings.Fields(why), " ")})
+	}
+	return []msg.Message{&msg.Answer{Text: count(len(closing), "note is", "notes are") + " done; " + count(len(open)-len(closing), "stays", "stay") + " open"}}, nil
 }
 
 // text gives n with its text from the notes artifact, else from notes/local, else without its text.

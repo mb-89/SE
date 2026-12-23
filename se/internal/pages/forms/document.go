@@ -4,8 +4,10 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -29,10 +31,25 @@ func (w *Workspace) document(p string) (data.Page, error) {
 	}
 	return data.Page{Name: p, Kind: data.Vault, Document: true, Rule: data.HoldsAll{}, Content: func(data.Ask) (frame.Page, error) {
 		page := review.Document(p, string(b))
-		var err error
-		page.Files, err = review.Feed(w.comments(p))
+		waits, err := w.waits()
+		if err != nil {
+			return page, err
+		}
+		page.Files, err = (&review.Intake{Store: w.comments(p)}).Shown(review.Page{Name: p}, waits)
 		return page, err
 	}}, nil
+}
+
+// waits says whether the note with the text is still open. The value of the open notes has their numbers and no text, and a number
+// comes from the text. While nobody knows the open notes, each one waits.
+func (w *Workspace) waits() (func(text string) bool, error) {
+	v, err := w.Port.Read("notes/open")
+	return func(text string) bool {
+		return !v.Provided || slices.ContainsFunc(v.Messages, func(m msg.Message) bool {
+			n, ok := m.(*msg.Note)
+			return ok && n.ID == api.NoteID(n.Session, text)
+		})
+	}, err
 }
 
 // today gives the document p as it is now, with the places that a comment can have. Without obs the places are not known, and each

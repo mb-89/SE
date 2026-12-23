@@ -134,7 +134,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		case state.Flow(x.VCS):
 			lines = append(lines, keepNote(x, o.Words))
 		default: // the session heard them, and a note of them would only come back in the next retro
-			lines = append(lines, "They stand in the report. Do now what they ask for; keep what is for later with se_note.")
+			lines = append(lines, "They stand in the report. Do now what they ask for; an idea for later is a change request: se change add.")
 		}
 		if o.Brief != "" {
 			lines = append(lines, o.Brief)

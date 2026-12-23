@@ -17,6 +17,14 @@ func HomeOn(goos string, env map[string]string) string {
 	return cmp.Or(env["HOME"], env["USERPROFILE"])
 }
 
+// ObsStyleEnv names a folder with the style of the pages that obs-html makes.
+const ObsStyleEnv = "SE_OBS_STYLE"
+
+// ObsStyle gives the folder of that style: the one that env names, else the folder obs-style of the installation.
+func ObsStyle(env map[string]string) string {
+	return cmp.Or(env[ObsStyleEnv], Home(env)+"/.se/obs-style")
+}
+
 // Temp gives the folder of temporary files that env names, as the OS does: TMPDIR, TEMP or TMP, else /tmp.
 func Temp(env map[string]string) string {
 	return cmp.Or(env["TMPDIR"], env["TEMP"], env["TMP"], "/tmp")

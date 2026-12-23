@@ -2,13 +2,9 @@ package forms
 
 import (
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/pages/frame"
 )
-
-// StyleEnv names a folder with the style of the pages; without it the style is the folder obs-style of the installation.
-const StyleEnv = "SE_OBS_STYLE"
 
 // getObs installs what makes a page of notes: obs, obs-html and their style.
 const getObs = `uv tool install "git+https://github.com/mb-89/obs-html@` + frame.StyleBranch + `" --with-executables-from obs, ` +
@@ -36,12 +32,4 @@ func builder(f frame.Frame, onPath func(program string) bool) func(frame.Page) (
 		}
 		return f.Files.Read(out)
 	}
-}
-
-// styleOf gives the folder of the style.
-func styleOf(env map[string]string) string {
-	if s := env[StyleEnv]; s != "" {
-		return s
-	}
-	return sio.Home(env) + "/.se/obs-style"
 }

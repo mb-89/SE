@@ -55,4 +55,4 @@ func Document(p, text string) frame.Page {
 
 // howTo tells a reader who does not know SE how a comment gets into the file and back.
 const howTo = "> [!tip] To comment\n> Open ☰ at the top right, and in the line Comments press →. Write your name in the first field of that bar. Then press 💬 beside a paragraph, and write. " +
-	"Save, in the same bar, gives you the file to send back. It works without a network.\n\n"
+	"✓ and ✗ say only that you agree, or not. Save, in the same bar, gives you the file to send back. It works without a network.\n\n"

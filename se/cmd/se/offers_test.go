@@ -125,7 +125,7 @@ func TestOffersAnswer(t *testing.T) {
 		app.Run(words, strings.NewReader(stdin), &out, &errs, x)
 		return out.String() + errs.String()
 	}
-	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render", "notes/add", "notes/list", "pages/form", "pages/snapshot"} // the module host and the store on disk
+	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render", "notes/add", "notes/list", "notes/done", "pages/form", "pages/snapshot"} // the module host and the store on disk
 	check := func(o offer, got string) {
 		t.Helper()
 		if m := deadEnd().FindString(got); got == "" || m != "" && !(strings.HasPrefix(m, "no ") && slices.Contains(hosted, o.tool.Request)) {

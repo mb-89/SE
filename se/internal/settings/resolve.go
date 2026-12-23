@@ -399,6 +399,9 @@ func Closest(keys []string, name string) []string {
 	return cli.Near(name, keys)
 }
 
+// setCommand is where a value comes from that a person sets with the command.
+const setCommand = "se cfg set"
+
 // take checks a value of a layer against the parameter's schema and gives it in its type, or a refusal that names
 // what the schema allows. A guard away from its default needs a reason.
 func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
@@ -410,10 +413,11 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	got, err := sc.Check(v)
 	if err != nil {
 		want := sc.Allowed()
-		return nil, msg.Refuse(errid.SettingsValue,
-			fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
-			p.Key+" takes "+want,
-			"set "+p.Key+" to a value it takes ("+want+") in "+where+"; until then the layer below applies")
+		remedy := "set " + p.Key + " to a value it takes (" + want + ") in " + where + "; until then the layer below applies"
+		if where == setCommand { // nothing is in a file yet
+			remedy = "give " + want + "; what was set before stays"
+		}
+		return nil, msg.Refuse(errid.SettingsValue, fmt.Sprintf("%s sets %s to %v", where, p.Key, v), p.Key+" takes "+want, remedy)
 	}
 	if NeedsReason(p.Key, got, sc.Default(), why) {
 		return nil, msg.Refuse(errid.SettingsNoReason,

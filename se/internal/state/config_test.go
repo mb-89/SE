@@ -105,7 +105,7 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"compact", "clear"} {
 		a := Start(x, schema, startEvent(src))
-		if a.Kind != cli.Done || a.Result != "no steps done; out of date: kickoff, 6.1-6.3; next: kickoff" {
+		if a.Kind != cli.Done || a.Result != "no steps done; to do: kickoff, 6.1-6.3; next: kickoff" {
 			t.Errorf("%s: got %+v; want the state line only", src, a)
 		}
 	}

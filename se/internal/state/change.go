@@ -188,8 +188,11 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 	if a, ok := writeChange(x, c, nil, c.Text(), "add"); !ok {
 		return a
 	}
-	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")\n" + says +
-		"ask the person: now, or at the next gate? then se change enter " + c.ID + " now, or se change enter " + c.ID + " gate")
+	ask := "ask the person: now, or at the next gate? then se change enter " + c.ID + " now, or se change enter " + c.ID + " gate"
+	if !slices.ContainsFunc(model, func(s Step) bool { return s.Gate }) { // the small process has none
+		ask = "ask the person when it goes in; on their word, se change enter " + c.ID + " now"
+	}
+	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")\n" + says + ask)
 }
 
 // writeChange writes now over the file of the request, which was was.
