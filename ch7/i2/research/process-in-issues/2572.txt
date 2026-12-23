@@ -89,8 +89,8 @@ blessed decision, and the session writes the issues.
 report gets a row in "Not checked": "the field reports", with the reason and the remedy. #2834 reads them from the
 issues and names each issue that has none; the row points there.
 
-**Out.** The keys Bless, Decline, Ask and Pick, the comment field, **Send**, and the form of #2563. Of the branch `work/PG12` only
-the merge of `work/LN2.4` is needed. Start again from `main` when #2614 is in it.
+**Out.** The keys Bless, Decline, Ask and Pick, the comment field, **Send**, and the form of #2563. Nothing of the branch
+`work/PG12` is needed. Start again from `main` when #2614 is in it.
 
 **Tests**, in memory, red first: `TestReportNumbersItsDecisions` and `TestReportNamesItsGaps` in
 `se/internal/learn/retro/report_test.go`; `TestBriefReachesTheSession`, `TestAnythingElseBecomesANote` and
