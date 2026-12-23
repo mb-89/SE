@@ -103,6 +103,13 @@ func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
+	if far.ID != "" {
+		lost, err := checks.LostInJoins(x, far.ID, head.ID)
+		if err != nil {
+			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+vcs.Line(err)+")", "se push again")
+		}
+		r.Blocking = append(r.Blocking, lost...)
+	}
 	if len(r.Blocking) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
 	}

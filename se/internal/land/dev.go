@@ -264,6 +264,10 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
+	lost, err := checks.LostInJoins(x, base, id)
+	if err != nil {
+		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+vcs.Line(err)+")", "se push again"), ""
+	}
 	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer
 	var not sio.NotChecked
@@ -277,6 +281,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
 	said, own, notes, no := tested(x, main, work, base, id, changed)
+	stop = append(stop, blocking(lost)...)
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}

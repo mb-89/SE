@@ -121,6 +121,11 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 			return *no
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
+		if isBranch {
+			if no := losses(x, remote, main, f[1], f[3]); no != nil {
+				return *no
+			}
+		}
 		if !isBranch || branch != main && branch != release {
 			continue
 		}
@@ -129,6 +134,28 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 	}
 	return cli.Result("")
+}
+
+// losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
+// a branch that the remote does not have, the commits count that its default branch main lacks.
+func losses(x sio.IO, remote, main, id, far string) *cli.Answer {
+	if _, err := x.VCS.Head(far); strings.Trim(far, "0") == "" || err != nil {
+		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
+		if err != nil { // nothing to compare with
+			return nil
+		}
+		far = c.ID
+	}
+	fs, err := checks.LostInJoins(x, far, id)
+	if err != nil {
+		a := unchecked(err)
+		return &a
+	}
+	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
+		return nil
+	}
+	a := cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", blocking(fs))
+	return &a
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,
