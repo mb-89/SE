@@ -22,6 +22,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn"
@@ -797,7 +798,7 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 // temp folder they get none, for a project inside the person's would load that one's rules.
 func TestLiveTestsGetAScratchProject(t *testing.T) {
 	x, _ := world(t, true)
-	if ask := liveAsk(x); ask.Scratch != nil || ask.Version != state.Version || len(ask.Never) != 2 {
+	if ask := liveAsk(x); ask.Scratch != nil || ask.Version != releases.This() || len(ask.Never) != 2 {
 		t.Errorf("no temp folder: %+v", ask)
 	}
 	there, tree := world(t, false)
