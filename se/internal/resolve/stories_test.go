@@ -15,7 +15,7 @@ import (
 )
 
 // The tests of MF1.2: each command and parameter of the stories is in one manifest. The stories are read as
-// ch6/i2/usage61.py reads them: the "## Usage" section of each stories/story-*.md that is not backlogged, and in it
+// the generator of the cases reads them (se/tests/cases/casegen): the "## Usage" section of each stories/story-*.md that is not backlogged, and in it
 // the fenced blocks. A `shell` block line `se ...` and a `session` block line `/se:...` are commands of SE.
 
 const storiesDir = "../../../stories/"

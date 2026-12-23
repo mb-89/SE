@@ -1,13 +1,11 @@
 // Command write writes the page of the contracts, ch6/i2/contracts.md, and the table of the contract test cases (AT1.4),
 // se/tests/contracts/cases.yaml, from the contracts that SE runs. Run it in se/: go run ./tests/contracts/write. It keeps
 // each written case whose text is the same, puts a changed case back to pending, and removes the cases that are gone
-// (AT1.2's rules). It ends with 1 on a new error of the contracts. With -view it writes only the concrete view of the
-// contracts, to standard output.
+// (AT1.2's rules). It ends with 1 on a new error of the contracts.
 package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -20,25 +18,16 @@ import (
 )
 
 func main() {
-	view := flag.Bool("view", false, "write the concrete view of the contracts as JSON to standard output, and no file")
-	flag.Parse()
 	disk := files.Real{Root: ".."} // the repository, from se/
-	if err := run(disk, *view); err != nil {
+	if err := run(disk); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(disk files.Real, view bool) error {
+func run(disk files.Real) error {
 	s, err := contracts.Load(disk)
 	if err != nil {
-		return err
-	}
-	if view {
-		b, err := contracts.View(s)
-		if err == nil {
-			_, err = os.Stdout.Write(b)
-		}
 		return err
 	}
 	read := func(p string) ([]byte, error) {

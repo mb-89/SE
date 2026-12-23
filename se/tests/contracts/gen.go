@@ -9,7 +9,6 @@
 // an error. A test file that claims a case imports no other element's package and not the real hub (Q11.b).
 //
 //	go run ./tests/contracts/write          writes the page and the table cases.yaml (run it in se/)
-//	go run ./tests/contracts/write -view    writes the concrete view of the contracts to standard output, and no file
 package contracts
 
 import (
@@ -526,4 +525,9 @@ func Table(cs []Case, old []byte) ([]byte, error) {
 	}
 	b, _, err := casegen.Merge(lines, old)
 	return b, err
+}
+
+// names gives the names of s with no family: a family stands as its members.
+func (s Source) names() []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(s.Contracts)), msg.IsFamily)
 }

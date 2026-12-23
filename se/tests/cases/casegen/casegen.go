@@ -49,7 +49,7 @@ var (
 	reFence   = regexp.MustCompile("(?ms)^```(\\S*)\n(.*?)^```")
 )
 
-// Story reads the lines of one story file, with the rules of ch6/i2/usage61.py, which it replaces. name is the file
+// Story reads the lines of one story file. name is the file
 // name without ".md". Each row of the story's table has one usage under "## Usage", with the row's "You do" text as
 // its heading; a row where SE does nothing needs none. A usage with a fenced block gives one line per "# expect:"
 // line, a usage with no block (prose) one line. A story with "backlogged:" in its front matter gives none.
