@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -119,7 +120,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if len(paths) > 0 || all { // no path stands for every path
 		res, err = run(x, chat, paths)
 	}
-	var nw state.Newer
+	var nw api.Newer
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()

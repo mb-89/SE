@@ -1,8 +1,6 @@
 package state
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -129,42 +127,6 @@ func steps(f sio.Files, m *process.Model) []Step {
 			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, End: u.End(with, flow), Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
 	}
 	return out
-}
-
-// StepCall is the call E2.step: {"id"} -> the step of the process model (C42).
-func StepCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ ID string }
-	if err := json.Unmarshal(args, &a); err != nil || a.ID == "" {
-		return nil, errors.New("step needs an id")
-	}
-	model, err := Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
-	}
-	if s, ok := findStep(model, a.ID); ok {
-		return s, nil
-	}
-	return nil, fmt.Errorf("no step %s in the process model", a.ID)
-}
-
-// Gates gives the ids of the gates of the process model, in model order: the steps with `gate: true` (C42).
-func Gates(model []Step) []string {
-	ids := []string{}
-	for _, s := range model {
-		if s.Gate {
-			ids = append(ids, s.ID)
-		}
-	}
-	return ids
-}
-
-// GatesCall is the call E2.gates: {} -> the gate ids of the process model (C42).
-func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
-	model, err := Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
-	}
-	return Gates(model), nil
 }
 
 // Judged says whether the person decides on the step by its report: it is a gate.

@@ -167,17 +167,6 @@ func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 	}
 }
 
-// C42 use 2: the gates are the steps with gate = true, in model order.
-func TestGates(t *testing.T) {
-	model := []Step{{ID: "G1", Gate: true}, {ID: "S1"}, {ID: "G2", Gate: true}}
-	if got := Gates(model); !slices.Equal(got, []string{"G1", "G2"}) {
-		t.Fatalf("%v", got)
-	}
-	if got := Gates(nil); got == nil || len(got) != 0 {
-		t.Fatalf("no gates: %#v", got)
-	}
-}
-
 // DEC-U82 (VC2.3): a step commits and never pushes, a gate step neither: the gate's bless pushes (vc.PushGate).
 // se state then says "not pushed". se step done of a gate pushes nothing either.
 func TestStepsNeverPush(t *testing.T) {

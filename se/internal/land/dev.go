@@ -275,7 +275,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+vcs.Line(err)+")", "se push again"), ""
 	}
 	r, err := checks.Blocking(asked, changed)
-	var nw state.Newer
+	var nw api.Newer
 	var not sio.NotChecked
 	switch {
 	case errors.As(err, &nw):

@@ -276,7 +276,7 @@ func (s Schema) entries(ls []layer) []entry {
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
 func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	in := Read(x, schema, chat)
-	var nw Newer
+	var nw api.Newer
 	if errors.As(errors.Join(in.errs...), &nw) {
 		id, cause, remedy := nw.Refusal()
 		return cli.Refuse(id, cause, remedy)

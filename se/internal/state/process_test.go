@@ -51,11 +51,6 @@ func TestProjectProcessCUE(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("steps\n got %+v\nwant %+v", got, want)
 	}
-	step, err := StepCall(sio.IO{Files: tree}, json.RawMessage(`{"id": "plan"}`))
-	if b, _ := json.Marshal(step); err != nil || !strings.Contains(string(b), `"inputs":[]`) {
-		t.Errorf("E2.step: %s %v", b, err)
-	}
-
 	_ = tree.Seed("process/steps.cue", []byte(strings.Replace(projectSteps, `repeatable: true`, `repeatable: true, colour: "red"`, 1)))
 	_, err = Model(tree, nil)
 	if _, cause, _, ok := api.AsRefusal(err); !ok || !strings.HasPrefix(cause, "process/steps.cue cannot be read (line ") ||

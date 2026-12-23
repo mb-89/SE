@@ -9,3 +9,4 @@ Start: cc12e4c1d. Each cut has a commit of its own; `git revert` of it brings th
 | The end of a step that waits until nothing names a dropped requirement (F53, F37.d) | 84, and 20 in work/state | A step can end while its output still names an item that an earlier step dropped. `se check --trace` still names what no requirement needs any more. |
 | Chat settings that come back from the transcript after a restart of the machine (F11, C04 error 4) | 75 | Who loses the chat file, on a new machine in the cloud, types the `/se-config` commands of that chat again. The project settings stay. One acceptance case goes: F11.vb. |
 | The empty lists of findings that a read of the settings handed on (nothing made one since CR-11) | 20 | Nobody. |
+| The calls E2.step and E2.gates, and the second names of api.Newer and api.CheckFormat | 45 | Nobody: no part of SE made these calls. |
