@@ -1,0 +1,24 @@
+{
+  "title": "Contracts of the bike light",
+  "contracts": [
+    {
+      "from": "E1 Sensor",
+      "to": "E2 Brain",
+      "passes": "dark and rides, each yes or no, ten times a second",
+      "example": "dark: yes, rides: no",
+      "when_it_fails": "no news for 1 s: the Brain keeps the light on"
+    },
+    {
+      "from": "E2 Brain",
+      "to": "E3 Lamp",
+      "passes": "on, off or blink",
+      "example": "blink",
+      "when_it_fails": "the Lamp stays as it is"
+    },
+    {
+      "from": "E3 Lamp",
+      "to": "E4 Case",
+      "in_code": "case/lamp-seat.step"
+    }
+  ]
+}
