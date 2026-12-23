@@ -39,6 +39,7 @@ type Reading struct {
 	chats    []int   // where each se of the line ends (in runes): WithChat puts the chat ID after it
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
+	made     []string // the tags that the line made, for the pushes after it
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -53,7 +54,7 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
 // command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push refuses then. In a project that se-flow manages (flow) each usual name of one stands for it.
+// stands: se push refuses then. An entry with {tag} stands when the command writes a tag of the remote (writesTag). In a project that se-flow manages (flow) each usual name of one stands for it.
 func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
 	var defs []string
@@ -61,6 +62,13 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 	for _, h := range rd.Hits {
 		if h.branch == "" {
 			out = append(out, h)
+			continue
+		}
+		if h.branch == anyTag {
+			if i := slices.IndexFunc(h.names, func(n string) bool { return writesTag(g, n, h.made) }); i >= 0 {
+				h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + tagText(h.names[i])
+				out = append(out, h)
+			}
 			continue
 		}
 		if !read {
@@ -337,18 +345,31 @@ func WithChat(line string, env map[string]string, chat string) string {
 	return string(rs)
 }
 
-// git reads a git command in the repository: the entries with {dev} or {release} it matches, with the branches it
-// writes, and the branch it switches to.
+// git reads a git command in the repository: the entries with {dev}, {release} or {tag} it matches, with the branches
+// or the tags it writes, the branch it switches to, and the tag it makes.
 func (rd *Reading) git(args []string, vars map[string]string) {
 	sub, rest, _ := gitSub(args[1:])
 	names := landed(sub, rest)
 	for _, e := range rd.commands {
-		if ok, branch, _ := Match(e.Match, args, vars); ok && branch != "" && len(names) > 0 {
-			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: names, on: rd.branch, moved: rd.moved})
+		ok, branch, _ := Match(e.Match, args, vars)
+		if !ok || branch == "" {
+			continue
+		}
+		writes := names
+		if branch == anyTag {
+			writes = tagged(sub, rest)
+		}
+		if len(writes) > 0 {
+			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: writes, made: slices.Clone(rd.made), on: rd.branch, moved: rd.moved})
 		}
 	}
 	if sub == "commit" {
 		rd.Commits = true
+	}
+	if sub == "tag" && gitWritesIn(args) {
+		if c := landGrammar(sub).read(rest); len(c.plain) > 0 && !c.has("d", "delete") {
+			rd.made = append(rd.made, c.plain[0])
+		}
 	}
 	if b, ok := switched(sub, rest); ok {
 		rd.branch, rd.moved = b, true

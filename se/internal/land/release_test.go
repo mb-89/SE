@@ -62,6 +62,21 @@ func release(x sio.IO, answer string) (cli.Answer, string) {
 	return a, out.String()
 }
 
+// VC2.7 (F15.e): an agent cannot say yes to a release: with no terminal of a person there is no question, and no tag.
+func TestReleaseNeedsAPerson(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	var out bytes.Buffer
+	a := Release(x, schema(), cli.Term{Out: &out})
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal" ||
+		strings.Contains(out.String(), "Push and tag?") {
+		t.Fatalf("got %+v\n%q", a, out.String())
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Fatalf("tags %v", tags)
+	}
+}
+
+// VC2.7 (F15.e): the yes of a person releases a project with no tag.
 // C32 uses 1 to 3: the report, the question, and on yes the release branch with the record (.se/releases/), and a
 // tag on its tip.
 func TestReleaseTags(t *testing.T) {
