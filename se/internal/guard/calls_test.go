@@ -497,6 +497,13 @@ func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Ans
 // guardProject answers the line on the branch on of a project with the settings toml and a remote; flow: se-flow manages it.
 func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 	t.Helper()
+	args, _ := json.Marshal(map[string]string{"command": line})
+	return Guard(t, flowProject(t, on, toml, flow), sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+}
+
+// flowProject gives the project of guardProject.
+func flowProject(t *testing.T, on, toml string, flow bool) sio.IO {
+	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte(toml))
 	if flow {
@@ -514,10 +521,8 @@ func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 			t.Fatal(err)
 		}
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
-	args, _ := json.Marshal(map[string]string{"command": line})
-	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
 
 // devLine is a command line on the branch on; lands says whether it writes the default branch.

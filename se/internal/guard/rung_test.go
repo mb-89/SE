@@ -166,12 +166,32 @@ func TestAgentWritesNoBlessByHand(t *testing.T) {
 		`git commit --allow-empty -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z"`:               false,
 		`git commit --allow-empty -m x --trailer "SE-Blessed=kim"`:                              false,
 		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Blessed: kim 2026-12-22T21:08:00Z\nEOF": false,
-		"git log --grep SE-Blessed":     true,
-		"git commit -m 'the verdict'":   true,
-		"grep -rn SE-Blessed internal/": true,
+		`git merge --no-ff -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z" work/gate-5`:          false,
+		`git revert HEAD --edit -m "SE-Blessed: kim"`:                                           false,
+		"git log --grep SE-Blessed":                                                             true,
+		"git commit -m 'the verdict'":                                                           true,
+		"grep -rn SE-Blessed internal/":                                                         true,
 	} {
 		v := verdict(t, h, action("agent", "hook", "bash", line))
 		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, `press "Bless"`)) {
+			t.Errorf("%s: %+v; want allow %v", line, v, allow)
+		}
+	}
+}
+
+// A record of SE in a commit is the word of SE or the yes of the person: no agent writes one by hand (SE-Fits closed a look so).
+func TestAgentWritesNoRecordByHand(t *testing.T) {
+	h := served(t, "")
+	for line, allow := range map[string]bool{
+		`git commit --allow-empty -m tidy -m "SE-Fits: R1 UC1 4decda102c8f"`: false,
+		"git commit -F - <<'EOF'\nx\n\nSE-Fits-By: person\nEOF":              false,
+		`git merge -m x -m "SE-Step: 5.2" work/12`:                           false,
+		"git log --grep SE-Fits":                                             true,
+		"git commit -m 'the look at UC1'":                                    true,
+		`git commit -m x -m "SE-Decision: retro-3/decision-02"`:              true,
+	} {
+		v := verdict(t, h, action("agent", "hook", "bash", line))
+		if v.Allow != allow || !allow && (v.Guard != record || !strings.Contains(v.Remedy, "se fits")) {
 			t.Errorf("%s: %+v; want allow %v", line, v, allow)
 		}
 	}

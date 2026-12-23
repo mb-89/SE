@@ -597,7 +597,7 @@ func (h *past) said(at, on Node, n int) (lookSaid, error) {
 			if w.what == "" {
 				continue
 			}
-			if c.Trailers.Get(SaidBy) != "agent" {
+			if c.Trailers.Get(SaidBy) == "person" { // only a record that says so is the person's
 				return w, nil
 			}
 			if agents.what == "" {

@@ -112,6 +112,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.record",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.retro",
   "Value": "block",
   "Source": "default",

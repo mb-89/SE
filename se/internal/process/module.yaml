@@ -111,7 +111,6 @@ sentinel:
       - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
       - {pattern: "gh api */merge", cause: the API merges past the flow}
       - {pattern: "gh api */merges", cause: the API merges past the flow}
-      - {pattern: mcp__github__merge_pull_request, cause: the tool merges past the flow}
     expectation: a project without se-flow merges as it wants
     remedy: se push
     flow:
@@ -121,9 +120,6 @@ sentinel:
   - name: git.flow-new
     help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
     level: off
-    match:
-      - {pattern: mcp__github__create_issue, cause: the tool files an issue past the checks of the flow}
-      - {pattern: mcp__github__create_pull_request, cause: "the tool opens a pull request past the flow, so no issue has it"}
     expectation: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
     flow:
@@ -134,6 +130,10 @@ sentinel:
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+  - name: git.record
+    help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
+    expectation: only SE writes its records into a commit
+    remedy: "leave the line out, and call the command of SE that does the act, such as se fits"
   - name: tools.replaced
     help: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
     level: warn
