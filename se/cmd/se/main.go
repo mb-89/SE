@@ -36,6 +36,7 @@ import (
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/toolfile"
 	"se/internal/tools"
 	"se/internal/vc"
 	"se/internal/work"
@@ -59,7 +60,7 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
-	mem := files.NewMemory()
+	mem := newMemory(env)
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
 	code := 0
@@ -80,6 +81,20 @@ func main() {
 		_ = g.Close()
 	}
 	os.Exit(code)
+}
+
+// newMemory gives the memory of this process. It keeps what git said, for the next process (vcs.Keep): in the state folder,
+// or for a test or development hub in the folder of that one.
+func newMemory(env map[string]string) *files.Memory {
+	mem := files.NewMemory()
+	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
+	if env[hub.DirEnv] == "" {
+		dir, err = statedir.Root(osdoor.Real{}, "git")
+	}
+	if err == nil {
+		vcs.Keep(mem, dir)
+	}
+	return mem
 }
 
 // follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
@@ -145,6 +160,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Home:     home,
 		Install:  install,
 		Modules:  world.Modules(env),
+		Calls:    sio.Calls{toolfile.Call: toolfile.Of(seHas)},
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
@@ -192,7 +208,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				processpart.Steps(disk(mem, env, top), gitOf(mem, top), b)
-				_, _ = hub.ServeServices(b, releases.This())
+				_, _ = hub.ServeServices(b, releases.This(), nil)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
 					startAnswers(mem, env, top, b, a)
@@ -215,7 +231,7 @@ const updatesEvery = time.Hour
 
 // updatesPart is the part of the module install: it asks RUNME for a new version of SE, for the star on the band. A test or
 // development hub (SE_HUB_DIR) has no installation.
-func updatesPart(h module.Host) (func(), error) {
+func updatesPart(h module.Host, looked func()) (func(), error) {
 	done := make(chan struct{})
 	stop := func() { close(done) }
 	if h.Env[hub.DirEnv] != "" {
@@ -230,6 +246,7 @@ func updatesPart(h module.Host) (func(), error) {
 				return
 			case <-clock.Real{}.After(next):
 				_ = install.Look(x)
+				looked()
 			}
 		}
 	}()

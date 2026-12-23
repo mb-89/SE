@@ -258,7 +258,7 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
-	green := map[string]bool{}
+	green, f := map[string]bool{}, sio.Still(f) // many steps read the same files
 	for _, s := range steps {
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {

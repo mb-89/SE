@@ -118,3 +118,26 @@ func TestAToolCallLooksForANewProject(t *testing.T) {
 	looks("one project", "/w", "new", false, false)
 	looks("one project", "/w", "new", true, true)
 }
+
+// A band opens its files only when it hears of news: so each change of what a band shows is one, and a look that changes
+// nothing is none.
+func TestTheNewsFollowWhatTheBandsShow(t *testing.T) {
+	news := 0
+	a := &Above{Files: files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"}), Path: "/h/.se/" + FoldersFile, Date: func() string { return "" },
+		Door: func() int { return 1 }, On: func() bool { return true }, News: func() { news++ }}
+	step := func(what string, want bool, do func()) {
+		t.Helper()
+		was := news
+		if do(); (news != was) != want {
+			t.Errorf("%s: %d news; want some: %v", what, news-was, want)
+		}
+	}
+	one := func() { _ = a.Take("/p", Feed{V: 1, Counts: map[string]int{"N": 1}}) }
+	step("the start", true, func() { _ = a.Start() })
+	step("a feed", true, one)
+	step("the same feed", false, one)
+	step("another count", true, func() { _ = a.Take("/p", Feed{V: 1, Counts: map[string]int{"N": 2}}) })
+	step("a folder above it", true, func() { _ = a.Watch("/", []Below{{Top: "/p", Name: "p"}}) })
+	step("the same folder", false, func() { _ = a.Watch("/", []Below{{Top: "/p", Name: "p"}}) })
+	step("a project that left", true, func() { a.Left("/p") })
+}

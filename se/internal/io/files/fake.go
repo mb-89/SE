@@ -121,6 +121,13 @@ func (f *Fake) Holder(p string) (sio.Holder, bool) {
 }
 
 func (f *Fake) Folder(p string) bool {
+	if q, err := f.at(p); err == nil {
+		f.disk.RLock()
+		defer f.disk.RUnlock()
+		if _, file := f.m[q]; file {
+			return false
+		}
+	}
 	return !slices.ContainsFunc(f.Missing, func(m string) bool { return strings.HasPrefix(p+"/", m+"/") })
 }
 

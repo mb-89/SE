@@ -67,6 +67,9 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	v := s.of[e.Service]
 	if v == nil {
 		v = &service{ends: map[string]*endpoint{}}
+		// Micro stops a whole service when one of its subscriptions loses a message to a slow responder. The connection's
+		// own handler stays, so only the message is lost and the service answers on.
+		defer nc.SetErrorHandler(nc.ErrorHandler())
 		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: semantic(s.version),
 			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
 			return nil, err
@@ -152,10 +155,15 @@ type Served struct {
 func (b *Bus) count(module, name string, took time.Duration, refused bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s := b.served[name]
+	countAsk(b.served, module, name, took, refused)
+}
+
+// countAsk counts one ask of the request name in served.
+func countAsk(served map[string]*Served, module, name string, took time.Duration, refused bool) {
+	s := served[name]
 	if s == nil {
 		s = &Served{Module: module, Name: name}
-		b.served[name] = s
+		served[name] = s
 	}
 	s.Asks++
 	s.Took += took
@@ -193,19 +201,28 @@ func (b *Bus) Services() []Served {
 		s.Module = l.Instance
 		out = append(out, s)
 	}
-	slices.SortStableFunc(out, func(x, y Served) int { return strings.Compare(x.Module, y.Module) })
-	return out
+	return byModule(out)
 }
 
-// ServeServices answers ServicesName on the bus b of a workspace, with the services of b: the daemon answers every
-// request of the workspace there. version is the version of SE.
-func ServeServices(b *Bus, version string) (stop func(), err error) {
+// byModule sorts ss, which is in the order of the names, by module.
+func byModule(ss []Served) []Served {
+	slices.SortStableFunc(ss, func(x, y Served) int { return strings.Compare(x.Module, y.Module) })
+	return ss
+}
+
+// ServeServices answers ServicesName on the bus b of a workspace, with the services of b and those of the module
+// programs (nil: none), which the supervisor answers. version is the version of SE.
+func ServeServices(b *Bus, version string, programs func() []Served) (stop func(), err error) {
 	p, err := b.Port(ModuleName)
 	if err != nil {
 		return nil, err
 	}
 	return p.Answer(ServicesName, func(msg.Message) ([]msg.Message, error) {
-		return []msg.Message{&msg.Answer{Text: servicesText(b.Services(), version)}}, nil
+		ss := b.Services()
+		if programs != nil {
+			ss = byModule(append(ss, programs()...))
+		}
+		return []msg.Message{&msg.Answer{Text: servicesText(ss, version)}}, nil
 	})
 }
 
@@ -261,13 +278,13 @@ func short(d time.Duration) string {
 }
 
 // servicesPart answers ServicesName in each workspace of the daemon.
-func servicesPart(version string) func(string, sio.Hub) func() {
+func servicesPart(version string, sup *Supervisor) func(string, sio.Hub) func() {
 	return func(_ string, h sio.Hub) func() {
 		k, ok := h.(keptBus)
 		if !ok {
 			return nil
 		}
-		stop, err := ServeServices(k.b, version)
+		stop, err := ServeServices(k.b, version, func() []Served { return sup.Services(k.b.workspace) })
 		if err != nil {
 			return nil
 		}

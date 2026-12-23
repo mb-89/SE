@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -20,8 +21,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/settings"
 	"se/internal/templates"
 )
+
+// ownRecord is the record that a setup writes after it built the editable components of this clone: only then a change of
+// their templates counts.
+const ownRecord = ".se/modules/components.json"
 
 // The names of the requests.
 const (
@@ -50,6 +56,7 @@ type Service struct {
 	Files sio.Files
 	Clock sio.Clock
 	Std   fs.FS   // the data module se-std
+	Top   string  // the project's top folder, absolute: a relative editable tag begins there
 	Fetch Fetcher // fetches a module of se.yaml's components; GitFetch when nil (SET1.3)
 	// Changed gives the files that differ from the last commit, new ones too, as Git sees them; nil: there is no Git.
 	Changed func() ([]string, error)
@@ -166,19 +173,33 @@ func splitRef(ref string) (mod, name, version string) {
 // templates are read again.
 func (s *Service) registry() (*Registry, error) {
 	b, _ := s.Files.Read("se.yaml")
-	if s.reg != nil && s.regSrc == string(b) {
+	local, _ := s.Files.Read(settings.LocalFile) // the folders that stand for a component in this clone (ST1.7)
+	record, _ := s.Files.Read(ownRecord)
+	src := string(b) + "\x00" + string(local) + "\x00" + string(record)
+	if s.reg != nil && s.regSrc == src {
 		return s.reg, nil
 	}
 	cs, err := ReadComponents(b)
 	if err != nil {
 		return nil, refuse(errid.SettingsComponentList, err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
+	if tags, bad := settings.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
+		for name, p := range tags {
+			if c, ok := cs[name]; ok {
+				if !filepath.IsAbs(filepath.FromSlash(p)) && s.Top != "" {
+					p = filepath.Join(s.Top, filepath.FromSlash(p))
+				}
+				c.Dev, c.Path = true, p
+				cs[name] = c
+			}
+		}
+	}
 	for k := range s.templates {
 		if !strings.HasPrefix(k, Module+"/") {
 			delete(s.templates, k)
 		}
 	}
-	s.reg, s.regSrc = &Registry{Std: s.Std, Components: cs, Fetch: s.Fetch}, string(b)
+	s.reg, s.regSrc = &Registry{Std: s.Std, Components: cs, Fetch: s.Fetch}, src
 	return s.reg, nil
 }
 
@@ -291,7 +312,11 @@ func (t *Template) next(d Doc) string {
 	if d.State != Draft {
 		return ""
 	}
-	open := slices.DeleteFunc(t.Check(clone(d.Instance), Complete), func(e Error) bool { return e.Rule != RuleMissing })
+	all := t.Check(clone(d.Instance), Complete)
+	open := slices.DeleteFunc(slices.Clone(all), func(e Error) bool { return e.Rule != RuleMissing })
+	if len(open) == 0 && len(all) > 0 { // a rule over several fields: each has its value, and they do not fit together
+		return "; every field has a value, but not this yet: " + all[0].Path + ": " + all[0].Allowed + "; " + all[0].Remedy
+	}
 	if len(open) == 0 {
 		return "; nothing is open: doc/patch with the state complete ends it"
 	}

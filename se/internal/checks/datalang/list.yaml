@@ -12,9 +12,13 @@ rows:
   - {path: ch6/i2/trace65.json, kind: generated, reason: ch6/i2/verify65.py writes it}
   - {path: se/internal/agent/bridgehead/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}
   - {path: se/internal/agent/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}
+  - {path: se/internal/learn/live/testdata/*.jsonl, kind: protocol, reason: a transcript as Claude Code writes it}
   - {path: se/internal/agent/typed/testdata/*.json, kind: protocol, reason: recorded hook events of Claude Code}
   - {path: se/tests/events/claude/*.json, kind: protocol, reason: recorded hook events of Claude Code}
   - {path: "se/internal/**/testdata/*.golden.json", kind: generated, reason: a golden test writes it with se test --update}
+  - {path: "tools/**/testdata/*.golden.json", kind: generated, reason: a golden test writes it with se test --update}
+  - {path: tools/call-listener/control/tasks.json, kind: protocol, reason: the format of the tasks of VS Code}
+  - {path: tools/call-listener/control/testdata/items.json, kind: protocol, reason: the input of the word map as an agent writes it}
   - {path: se/internal/settings/testdata/same-values.json, kind: generated, reason: a golden test writes it with se test --update}
   - {path: se/internal/msg/contract/testdata/replies.json, kind: generated, reason: a golden test writes it with se test --update}
   - {path: se/internal/msg/contract/testdata/names.json, kind: generated, reason: written from the code that CUE replaced}
