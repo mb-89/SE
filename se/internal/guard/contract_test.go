@@ -145,7 +145,7 @@ func TestContractLogAppend(t *testing.T) {
 	if l[0].Text != "git.force-push git push --force origin main" {
 		t.Errorf("the log text: %q", l[0].Text)
 	}
-	kit.Sends(t, l[0], "log/a-program-run.yaml")
+	kit.Sends(t, l[0], "log/a-refused-action.yaml")
 	h.Done()
 }
 

@@ -1,6 +1,6 @@
-// Package release is the release of Checks (CK5). merge.go is CK5.1: `se release` answers at once and starts the
-// run in the background; the run merges the committed default branch into the release branch with no checkout, so
-// the person's branch, files and uncommitted work stay as they are (F15.a). The result goes into release/status.
+// Package release is the release of Checks (CK5). merge.go is CK5.1, the run `se release-run`:
+// it merges the committed default branch into the release branch with no checkout, so the person's branch, files and
+// uncommitted work stay as they are (F15.a). The result goes into release/status.
 // Nothing is pushed: the push comes at the confirmed release (DEC-U82).
 package release
 
@@ -28,11 +28,8 @@ const (
 	DefaultBranch = "release"
 )
 
-// RunCommand is the hidden command of SE that runs the merge in the background: `se release-run`.
+// RunCommand is the hidden command of SE that runs the merge: `se release-run`.
 const RunCommand = "release-run"
-
-// running says whether a release runs in the phase: a second start is refused (R4).
-func running(phase string) bool { return phase == "merged" || phase == "suite running" }
 
 // link is where the rules of the release merge are written.
 const link = "ch7/i2/packages/CK5.1.md"
@@ -46,66 +43,6 @@ func refusal(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
 type Git interface {
 	DefaultBranch() (branch, remote string, err error)
 	MergeInto(branch, into, message string, trailers sio.Trailers) (id string, conflicts []string, err error)
-}
-
-// Starter answers release/start. Detach starts SE in the background (Programs.Detach).
-type Starter struct {
-	Detach func(args []string) error
-}
-
-// Serve answers release/start on the port of the instance checks until stop.
-func (s Starter) Serve(p sio.HubPort) (stop func(), err error) {
-	return p.Answer(StartName, func(ask msg.Message) ([]msg.Message, error) { return s.Ask(p, ask) })
-}
-
-// Ask checks the ask and the phase, starts the run in the background and answers at once.
-func (s Starter) Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
-	r, ok := ask.(*msg.Request)
-	if !ok || (r.Kind != "" && r.Kind != StartName) {
-		return nil, refusal(errid.MsgType, "the ask is not a request of "+StartName,
-			"Checks answers "+StartName+" here", "ask the element that answers it")
-	}
-	for k := range r.Args {
-		return nil, refusal(errid.ReleaseBadAsk, StartName+" takes no arg "+k, "se release takes no arguments",
-			"leave out "+k)
-	}
-	v, err := p.Read(StatusName)
-	if err != nil {
-		return nil, err
-	}
-	phase, err := ReadPhase(v)
-	if err != nil {
-		return nil, err
-	}
-	if running(phase) {
-		return nil, refusal(errid.ReleaseRunning, "a release is running (phase "+phase+")",
-			"one release at a time", "wait for release/status, then se release again")
-	}
-	if err := s.Detach([]string{RunCommand}); err != nil {
-		return nil, refusal(errid.ReleaseNoStart, "the release could not start: "+err.Error(),
-			"SE starts the release merge in the background", "run se release again; if it fails again, run se release-run")
-	}
-	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"),
-		Text: "release started; see release/status"}}, nil
-}
-
-// ReadPhase gives the phase of a release/status value, "" for none. A state of a newer major version, or of
-// another kind, is refused with Q5.
-func ReadPhase(v sio.Value) (string, error) {
-	if len(v.Messages) == 0 {
-		return "", nil
-	}
-	s, ok := v.Messages[0].(*msg.State)
-	if !ok || s.Kind != "release" {
-		return "", refusal(errid.ReleaseBadStatus, "release/status holds no release state",
-			"release/status is a state of kind release", "start se release again; the hub resets the value")
-	}
-	if s.V > msg.Version("state") {
-		return "", refusal(errid.ReleaseNewerStatus, fmt.Sprintf("release/status is a state of version %d", s.V),
-			fmt.Sprintf("this se reads state version %d", msg.Version("state")), "update se on this machine")
-	}
-	phase, _ := s.Values["phase"].(string)
-	return phase, nil
 }
 
 // Branch gives the release branch: release.branch from the project or the default, never a chat's (Q9).

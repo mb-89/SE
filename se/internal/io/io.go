@@ -298,14 +298,6 @@ type VersionControl interface {
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
 
-	// Worktree (WE1.1).
-
-	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
-	// folder or a branch that is there already is refused, and nothing changes.
-	AddWorktree(dir, branch, base string) error
-	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
-	RemoveWorktree(dir string) error
-
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
 	RemoteTags(url string) ([]Tag, error)

@@ -55,7 +55,7 @@ func serveNotes(t *testing.T, b *hub.Bus, store hub.Bucket) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := log.NewNotes(store).Serve(p)
+	stop, err := p.Answer(log.NotesName, log.NewNotes(store).Local)
 	if err != nil {
 		t.Fatal(err)
 	}

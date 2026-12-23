@@ -76,12 +76,16 @@ package msg
 	}
 	errors: "the package branch moved": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
+		calls:          [{name: "vc/write", ask: {args: op: "push"}, reply: refused: {cause: "the remote moved", expectation: "work/WP-12 is at 3a9f01 on origin", remedy: "fetch, merge, retest"}}]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
 		reply: answer: {allow: false, cause: "origin/work/WP-12 has commits that work/WP-12 lacks", expectation: "the branch of the card holds every commit that the remote has", remedy: "git merge origin/work/WP-12, then se push"}
 	}
 	errors: "an open error finding": {
-		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
+		given: {
+			"session/events":  {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
+			"findings/checks": #Fixture & {fixture: "finding/a-link-that-names-no-item.yaml"}
+		}
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
 		reply: answer: {allow: false, cause: =~"F99"}
