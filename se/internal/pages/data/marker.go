@@ -59,3 +59,12 @@ func after(page []byte, open, text string) []byte {
 	b.Write(page[at:])
 	return []byte(b.String())
 }
+
+// before inserts text before the last tag that starts with open, or at the end without one.
+func before(page []byte, open, text string) []byte {
+	at := len(page)
+	if i := bytes.LastIndex(page, []byte(open)); i >= 0 {
+		at = i
+	}
+	return slices.Concat(page[:at], []byte(text), page[at:])
+}

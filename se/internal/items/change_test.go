@@ -49,6 +49,7 @@ func f12With(value string) string {
 }
 
 // C-1 (the card, F63.c): a change reaches both uses; no other item goes out of date.
+// serves: F63.c
 func TestChangeReachesBothUses(t *testing.T) {
 	r := changeRig(t, valueProject())
 	before := map[string]string{}
@@ -86,6 +87,7 @@ func TestChangeReachesBothUses(t *testing.T) {
 }
 
 // C-2 (the card, F63.d): a guess shows ~ at each use.
+// serves: F63.d
 func TestGuessShowsTildeAtEachUse(t *testing.T) {
 	p := valueProject()
 	p["docs/F12.md"] = f12With("{value: 300, unit: bar, guess: true}")

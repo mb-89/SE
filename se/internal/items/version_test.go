@@ -19,6 +19,7 @@ func moduleAt(v string) string {
 
 // PS2.3 (F44.b): a document whose template changed is one warning that names the move; a version that nobody has is
 // an error; an edited archive is named. The document that moved has no finding.
+// serves: F44.b
 func TestVersionFindings(t *testing.T) {
 	w := newWorldWith(t, sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)))
 	w.seed("se.yaml", moduleAt("v1.0.0"))

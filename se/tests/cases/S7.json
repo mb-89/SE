@@ -209,7 +209,7 @@
  {
   "id": "S7.r3",
   "source": "S7.r3",
-  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "text": "you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "UC9.main",
@@ -274,17 +274,17 @@
   "want": {
    "exit": 0,
    "files": {
-    "docs/retros/retro-1.md": "accepted"
+    ".se/retros/retro-1/manifest.md": "accepted"
    }
   },
   "status": "ready",
-  "todo": "LN2: the retro writes its report and asks nothing. The package that builds retro/accept (LN2.4, PG12) ports this case.",
+  "todo": "LN2: the retro writes its report and asks nothing. The answers come from the issue (se_retro_answer, PG12); a run with a real agent ports this case.",
   "wave": 2
  },
  {
   "id": "S7.r3b",
   "source": "S7.r3",
-  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "text": "you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "UC9.main",
@@ -350,7 +350,7 @@
  {
   "id": "S7.r3c",
   "source": "S7.r3",
-  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "text": "you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "C28.u6",

@@ -27,7 +27,8 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	var rd line.Reading
 	switch {
 	case a.Tool == "bash" && len(a.Args) > 0:
-		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands)
+		there := func(t string) bool { return at.Files.Folder(at.Path(cmp.Or(t, "."))) }
+		rd = line.Read(a.Args[0], at.Env, rel, there, e.writes, e.commands)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		rd = line.Written(a.Paths[0], rel, e.writes)
 	default:
@@ -41,10 +42,8 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
 		out = append(out, h.Entry)
 	}
-	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
-		if cause := at.Handover(); cause != "" {
-			out = append(out, line.Entry{Rule: handover, Cause: cause})
-		}
+	if rd.Commits && at.Adds != nil {
+		out = append(out, at.Adds()...)
 	}
 	if rd.Commits && at.Home != nil {
 		if cause, remedy := at.Home(rd); cause != "" {
@@ -98,17 +97,22 @@ func (e *Element) held(h sio.Holder) *line.Entry {
 }
 
 // Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
-// that holds one of them judges the action.
-func Where(a *msg.Action, env map[string]string) []string {
+// that holds one of them judges the action. there says whether an absolute path is a folder; nil: each is.
+func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []string {
 	var out []string
+	x := sio.IO{Dir: a.Cwd}
+	in := func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) }
 	switch {
-	case a.Tool == "bash" && len(a.Args) > 0:
-		rd := line.Read(a.Args[0], env, func(string) (string, bool) { return "", false }, nil, nil)
+	case (a.Tool == "bash" || a.Tool == "pwsh") && len(a.Args) > 0:
+		text := a.Args[0]
+		if a.Tool == "pwsh" {
+			text = line.FromPwsh(text)
+		}
+		rd := line.Read(text, env, func(string) (string, bool) { return "", false }, in, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)
 	}
-	x := sio.IO{Dir: a.Cwd}
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
 	}
@@ -116,13 +120,13 @@ func Where(a *msg.Action, env map[string]string) []string {
 }
 
 // Foreign judges the action a from a folder of no SE project, at the place at: the SE project that holds a file the
-// action writes guards it (#2943), so its settings stay the person's. The folder has no rules of its own, so any other
-// call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
+// action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
+// folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	var writes []string
 	switch {
 	case a.Tool == "bash" && len(a.Args) > 0:
-		writes = line.Read(a.Args[0], at.Env, func(string) (string, bool) { return "", false }, nil, nil).Targets
+		writes = line.Read(a.Args[0], at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Targets
 	case slices.Contains(writeTools(), a.Tool):
 		writes = a.Paths
 	}
@@ -134,6 +138,11 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 				return v
 			}
 		}
+	}
+	if x := e.sends(a, at); x != nil {
+		v := e.refusal(*x, at)
+		v.Override = ""
+		return v
 	}
 	return nil
 }

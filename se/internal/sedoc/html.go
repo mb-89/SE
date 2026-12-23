@@ -29,35 +29,58 @@ func htmlAdapter() *Adapter {
 	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure}, Table: htmlTable, Page: htmlPage}
 }
 
-// htmlPage writes the page: metas, inline CSS with the tokens, the body, the coverage report in the footer, and the
-// data block.
+// htmlPage writes the page of a document: the body, and the coverage report in the footer.
 func htmlPage(t *Template, d Doc, body []byte, report []Coverage) ([]byte, error) {
-	data, err := json.Marshal(d.Instance) // Marshal escapes <, > and &: no <!--, <script or </script in the block
-	if err != nil {
-		return nil, err
-	}
-	var b bytes.Buffer
 	title := ""
 	if p, err := get(d.Instance, t.Layout.Title); err == nil {
 		title, _ = p.(string)
 	}
-	b.WriteString("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-	for _, m := range [][2]string{{"se-template", d.Template}, {"se-id", d.ID}, {"se-state", d.State}, {"se-hash", Hash(d.Instance)}} {
-		fmt.Fprintf(&b, "<meta name=%q content=\"%s\">\n", m[0], html.EscapeString(m[1]))
-	}
-	fmt.Fprintf(&b, "<title>%s</title>\n<style>\n%s%s</style>\n</head>\n<body>\n", html.EscapeString(title), t.cssTokens(), css)
-	b.Write(body)
+	b := bytes.NewBuffer(slices.Clone(body))
 	if len(report) > 0 {
 		b.WriteString("<footer class=\"se-coverage\">\n")
 		for _, c := range report {
-			fmt.Fprintf(&b, "<p>%s</p>\n", html.EscapeString(c.String()))
+			fmt.Fprintf(b, "<p>%s</p>\n", html.EscapeString(c.String()))
 		}
 		b.WriteString("</footer>\n")
 	}
+	return Shell{Doc: d, Title: title, Tokens: t.Tokens, CSS: css, Body: b.Bytes()}.Page()
+}
+
+// Shell is the one shell of SE's own pages: a standalone file with its CSS inline and its document in the data block
+// se-instance, which Pull reads back.
+type Shell struct {
+	Doc
+	Home   string // the file of the document, for a form that comes back; "" for none
+	Title  string
+	Tokens json.RawMessage // the style tokens of se-std
+	CSS    string
+	Body   []byte
+}
+
+// Page writes the page: the metas, the CSS with the tokens, the body and the data block.
+func (s Shell) Page() ([]byte, error) {
+	data, err := json.Marshal(s.Instance) // Marshal escapes <, > and &: no <!--, <script or </script in the block
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	b.WriteString("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+	metas := [][2]string{{"se-template", s.Template}, {"se-id", s.ID}, {"se-state", s.State}, {"se-hash", Hash(s.Instance)}}
+	if s.Home != "" {
+		metas = append(metas, [2]string{HomeMeta, s.Home})
+	}
+	for _, m := range metas {
+		fmt.Fprintf(&b, "<meta name=%q content=\"%s\">\n", m[0], html.EscapeString(m[1]))
+	}
+	fmt.Fprintf(&b, "<title>%s</title>\n<style>\n%s%s</style>\n</head>\n<body>\n", html.EscapeString(s.Title), cssTokens(s.Tokens), s.CSS)
+	b.Write(s.Body)
 	fmt.Fprintf(&b, "<script type=\"application/json\" id=\"se-instance\">%s</script>\n</body>\n</html>\n", data)
 	return b.Bytes(), nil
 }
+
+// HomeMeta names the head entry of a form page with the file of its document or item.
+const HomeMeta = "se-home"
 
 // htmlTable draws the field table (A4).
 func htmlTable(b *bytes.Buffer, label string, rows []Row) {
@@ -68,7 +91,8 @@ func htmlTable(b *bytes.Buffer, label string, rows []Row) {
 	b.WriteString("</tbody>\n</table>\n")
 }
 
-const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: break-word; }
+table { display: block; max-width: 100%; overflow-x: auto; }
 table.pugh-matrix { border-collapse: collapse; }
 table.pugh-matrix th, table.pugh-matrix td { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: center; }
 table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align: left; }
@@ -81,9 +105,9 @@ dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--c
 `
 
 // cssTokens gives the style tokens as CSS custom properties: --<group>-<name>.
-func (t *Template) cssTokens() string {
+func cssTokens(tokens json.RawMessage) string {
 	var groups map[string]map[string]json.RawMessage
-	if json.Unmarshal(t.Tokens, &groups) != nil {
+	if json.Unmarshal(tokens, &groups) != nil {
 		return ""
 	}
 	var lines []string
@@ -273,4 +297,14 @@ func Pull(page []byte) (Doc, error) {
 		return Doc{}, fmt.Errorf("the data block's hash is %s; the page names %s", Hash(inst), h)
 	}
 	return Doc{Template: meta["se-template"], ID: meta["se-id"], State: meta["se-state"], Instance: inst}, nil
+}
+
+// Meta gives the head entry name of a page, such as se-home, or "".
+func Meta(page []byte, name string) string {
+	for _, x := range metaTag.FindAllSubmatch(page, -1) {
+		if string(x[1]) == name {
+			return html.UnescapeString(string(x[2]))
+		}
+	}
+	return ""
 }

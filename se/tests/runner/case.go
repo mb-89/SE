@@ -61,6 +61,8 @@ type Run struct {
 	MaxTurns int      `json:"max_turns"`
 	Model    string   `json:"model"`
 	Allow    []string `json:"allow"`
+	// Goes: the prompt is the person's next message in the session of the agent step before it
+	Goes bool `json:"goes_on"`
 	// File: an edit between two commands of the steps. {install} is the installed SE, {home} the scratch home
 	File map[string]any `json:"file"`
 	// Shell: a command line outside se, real mode only. NoSE: se is not on its PATH

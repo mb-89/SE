@@ -65,7 +65,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	defer unlock()
 	b, _ := files.Read(bookFile)
-	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
+	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
 	// store folder is not emptied at a start: it holds the records. d.Store names it; without one it is jsFolder in
 	// the runtime folder.
@@ -77,7 +77,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	s, err := server.NewServer(&server.Options{
-		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
+		Host: "127.0.0.1", Port: server.RANDOM_PORT, DontListen: d.inside != nil, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
 		JetStream: true, StoreDir: store, JetStreamMaxStore: noLimit, JetStreamMaxMemory: noLimit,
 	})
@@ -85,7 +85,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	a.srv = s
-	go s.Start()
+	url := s.ClientURL
+	if d.inside == nil {
+		go s.Start()
+	} else { // with no port to serve, the start comes back when the server is ready
+		s.Start()
+		d.inside.up.Store(&localUp{srv: s, acc: a})
+		url = func() string { return d.inside.url }
+	}
 	defer func() { s.Shutdown(); s.WaitForShutdown() }()
 	if !ready(s, c) {
 		return errors.New("the hub did not get ready in " + startWait.String())
@@ -100,14 +107,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer stopClaims()
-	into := func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
-		c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
-			nats.InProcessServer(s))
-		if err != nil {
-			return nil, err
-		}
-		return natsConn{nc: c}, nil
-	}
+	into := func(account string) (Conn, error) { return into(s, a, account) }
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left // what the daemon has open at a handover
 	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
@@ -141,7 +141,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	var fwd atomic.Pointer[forward] // the parts of the module host
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read,
+		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
@@ -161,6 +161,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
+	if d.inside != nil {
+		d.inside.supervises(sup)
+	}
 	sup.Start()
 	ph.register = func(data []byte) []byte {
 		return a.register(data, func(changed bool) error {
@@ -184,9 +187,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)
 	}
+	ph.starts.each(servicesPart(d.Version))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+	if _, err := (natsConn{nc: nc}).subscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -216,7 +220,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
+	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -228,13 +232,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	var hosted func(top string, h sio.Hub) func()
 	if len(d.ModuleHost) > 0 {
-		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
-			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
+		hc, err := into(ModuleAccount(module.HostName, hostVersion))
 		if err != nil {
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(natsConn{nc: hc}, host)
+		f, err := newForward(hc, host)
 		if err != nil {
 			return err
 		}
@@ -311,6 +314,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 		}
 	}
+}
+
+// into gives the hub's own connection into account: it counts as no client (S14).
+func into(s *server.Server, a *auth, account string) (Conn, error) {
+	c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
+		nats.InProcessServer(s))
+	if err != nil {
+		return nil, err
+	}
+	return natsConn{nc: c, services: &services{version: a.version}}, nil
 }
 
 // filled gives the workspaces that have values here, also those that came over and that nobody used since.
@@ -399,6 +412,7 @@ type auth struct {
 	*accounts // its mu also guards imported
 	srv       *server.Server
 	sys       string          // the token of the daemon's own connection to the system account (HUB1.7)
+	version   string          // the version of SE, for the services
 	imported  map[string]bool // the workspace accounts that import the claims
 }
 
@@ -406,18 +420,22 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
 	t := o.Token
 	acc, ok := a.of(t)
+	var may *server.Permissions
+	if strings.HasPrefix(acc, "ws-") { // a client asks and does not answer: only the hub hears a request (MOD1 D15)
+		may = &server.Permissions{Subscribe: &server.SubjectPermission{Deny: []string{Requests}}}
+	}
 	if t == a.sys && a.sys != "" {
 		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
 		return true
 	}
 	if own, found := strings.CutPrefix(o.Username, hubUser); found && o.Password == a.admin && own != "" {
-		acc, ok = own, true
+		acc, ok, may = own, true, nil
 	}
 	if !ok {
 		return false
 	}
 	account, _ := a.srv.LookupOrRegisterAccount(acc)
-	c.RegisterUser(&server.User{Username: acc, Account: account})
+	c.RegisterUser(&server.User{Username: acc, Account: account, Permissions: may})
 	return true
 }
 

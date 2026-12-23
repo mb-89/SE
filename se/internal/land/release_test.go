@@ -39,7 +39,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake)
 	_ = g.Checkout("main")
 	p := programs.NewFake()
 	return sio.IO{Files: tree, VCS: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: fakeHub(t)}, tree, g, p
+		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: testHub(t)}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.
@@ -118,12 +118,18 @@ func TestReleaseTags(t *testing.T) {
 	}
 }
 
-// C32 error 1 (F16): an open warning gives no tag, with the finding.
-func TestReleaseOpenWarning(t *testing.T) {
-	x, _, g, _ := releaseWorld(t)
+// openWarning opens one warning, which no check closes.
+func openWarning(t *testing.T, x sio.IO) {
+	t.Helper()
 	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// C32 error 1 (F16): an open warning gives no tag, with the finding.
+func TestReleaseOpenWarning(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	openWarning(t, x)
 	a, out := release(x, "y\n")
 	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: chk-031 warning in se.yaml:1 (main point late)" ||
 		a.Note.Remedy != "put the main point first; then se release" {
@@ -131,6 +137,17 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
 		t.Fatalf("tags %v", tags)
+	}
+}
+
+// An open information stops no release.
+func TestReleaseWithAnInformation(t *testing.T) {
+	x, _, _, _ := releaseWorld(t)
+	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "info", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+		t.Fatal(err)
+	}
+	if a, out := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(out, "passes: all checks") {
+		t.Errorf("got %+v %q", a, out)
 	}
 }
 
@@ -345,5 +362,33 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o.Tests[0].Result = "pass"
 	if a := refuseRelease(nil, o); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// F54.d (WQ4.4): se release refuses a private term in a commit, and pushes no branch and no tag then.
+func TestSeededWorkRefusedByRelease(t *testing.T) {
+	for _, message := range []string{"feat: a", "feat: as Jane Roe said"} {
+		x, tree, g, _ := releaseWorld(t)
+		_ = tree.Seed(".se/private.local", []byte("Jane Roe\n"))
+		const far = "git@github.com:o/r.git"
+		bare := g.InitBare(far)
+		if err := g.AddRemote("origin", far); err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range []string{"main", "release"} {
+			if err := g.Push("origin", b); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := bare.Refs["release"]
+		commit(t, tree, g, "notes/a.txt", message)
+		a, _ := release(x, "y\n")
+		clean := message == "feat: a"
+		if (a.Kind == cli.Done) != clean || (bare.Refs["release"] != before) != clean || (len(bare.Tags) > 0) != clean {
+			t.Errorf("%q: %+v, the remote at %s with the tags %v", message, a, bare.Refs["release"], bare.Tags)
+		}
+		if tags, _ := g.Tags(); !clean && (len(tags) > 0 || strings.Contains(a.Note.Cause, "Roe") || !strings.HasSuffix(a.Note.Remedy, "then se release")) {
+			t.Errorf("%q: tags %v, %+v", message, tags, a.Note)
+		}
 	}
 }

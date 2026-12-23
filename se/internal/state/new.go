@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -98,7 +99,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
-	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: Version}, {Key: LookLine, Value: Here}}, paths)
+	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: LookLine, Value: Here}}, paths)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}

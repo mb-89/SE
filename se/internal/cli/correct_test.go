@@ -8,7 +8,7 @@ import (
 	"se/internal/cli"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.4 in the shell: the generated parser corrects a near miss and reports it.
@@ -38,9 +38,9 @@ func TestShellCorrectsAndReports(t *testing.T) {
 		{[]string{"cfg", "set", "k", "v", "--scop", "session"}, "se: corrected: --scop -> --scope\n"},
 		{[]string{"cfg", "set", "k", "v", "--scope", "sesion"}, "se: corrected: --scope sesion -> session\n"},
 	} {
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		reply, _ := sample(t, "settings")
-		h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+		h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 		l := cli.Line{Tools: reg, Hub: h.Hub()}
 		code, out, errs := run(l, c.words...)
 		h.Done()

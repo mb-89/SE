@@ -15,7 +15,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // busHub is a sio.Hub over one bus.
@@ -35,7 +35,7 @@ func live(t *testing.T) (bridgehead.Bridge, *hub.Bus) {
 func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,22 +100,20 @@ func TestHookForcePushRefused(t *testing.T) {
 // T3 (PS3.7, the person's change): git push --no-verify is refused at the shipped level; at warn it passes and
 // the agent learns why.
 func TestHookNoVerifyRefused(t *testing.T) {
-	br, b := live(t)
+	br, _ := live(t)
 	d, reason, _ := decision(t, br.Route("claude", bash("git push --no-verify origin main"), noHeader))
 	if d != "deny" || !strings.Contains(reason, "git.no-verify") {
 		t.Errorf("--no-verify: decision %q, reason %q; want a deny by git.no-verify", d, reason)
 	}
-	p, err := b.Port("settings")
-	if err != nil {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	if err := tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        guard.git.no-verify: {value: warn, why: a test}\n"+
+		"        guard.private.send: {value: off, why: no Git here tells what the push sends}\n")); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Write("settings/effective", &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project",
-		By: "person"}); err != nil {
-		t.Fatal(err)
-	}
-	d, _, ctx := decision(t, br.Route("claude", bash("git push --no-verify origin main"), noHeader))
+	br, _ = liveOn(t, tree)
+	d, why, ctx := decision(t, br.Route("claude", bash("git push --no-verify origin main"), noHeader))
 	if d == "deny" || !strings.Contains(ctx, "git.no-verify warns") {
-		t.Errorf("--no-verify at warn: decision %q, context %q; want a pass with the reason", d, ctx)
+		t.Errorf("--no-verify at warn: decision %q (%s), context %q; want a pass with the reason", d, why, ctx)
 	}
 }
 
@@ -134,7 +132,8 @@ func forcePush(t *testing.T, br bridgehead.Bridge) (string, string) {
 // the force push through, block refuses it again. A set for the chat holds in that chat only.
 func TestSettingIsInForceAtTheNextCall(t *testing.T) {
 	yaml := func(level string) []byte {
-		return []byte("components:\n  se:\n    config:\n      process:\n        guard.git.force-push: {value: " + level + ", why: a test}\n")
+		return []byte("components:\n  se:\n    config:\n      process:\n        guard.git.force-push: {value: " + level + ", why: a test}\n" +
+			"        guard.private.send: {value: off, why: no Git here tells what the push sends}\n")
 	}
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", yaml("off")); err != nil {

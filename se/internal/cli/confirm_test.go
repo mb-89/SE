@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.6: a reserved act from the shell runs only after a person's y at a prompt on a terminal.
@@ -24,11 +24,11 @@ var projectSetting = []string{"cfg", "set", "rule.chk-001.level", "warn", "--pro
 // setting asks nothing.
 func TestReservedActNeedsThePrompt(t *testing.T) {
 	for _, answer := range []string{"y\n", "yes\n", "n\n", "\n", ""} {
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		reply, _ := sample(t, "settings")
 		yes := answer == "y\n" || answer == "yes\n"
 		if yes {
-			h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+			h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 		}
 		l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 			Stdin: strings.NewReader(answer), Terminal: terminal}
@@ -49,9 +49,9 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 			t.Errorf("%q: %d %q %q; want the ask with the proof shell prompt", answer, code, out, errs)
 		}
 	}
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	reply, _ := sample(t, "settings")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 		Stdin: strings.NewReader(""), Terminal: piped}
 	code, _, errs := run(l, "cfg", "set", "rule.chk-001.level", "warn")
@@ -69,7 +69,7 @@ func TestPipedInputIsRefused(t *testing.T) {
 		"no stdin": {Terminal: terminal},
 		"no check": {Stdin: strings.NewReader("y\n")},
 	} {
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		l.Tools, l.Hub = tools(t), h.Hub()
 		var out, errs strings.Builder
 		code, _ := l.Run(projectSetting, &out, &errs)
@@ -97,7 +97,7 @@ func TestReservedMatchesTheContracts(t *testing.T) {
 			}
 		}
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	n := 0
@@ -127,9 +127,9 @@ func TestReservedMatchesTheContracts(t *testing.T) {
 
 // An agent's call of se in a shell is the agent's, with its chat: SE never takes it for the person's.
 func TestAnAgentsShellCallIsTheAgents(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	reply, _ := sample(t, "settings")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 		Caller: func() sio.Caller { return sio.Caller{By: "agent", Chat: "c-1"} }}
 	run(l, "cfg", "set", "rule.chk-001.level", "warn")

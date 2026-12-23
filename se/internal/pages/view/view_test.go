@@ -124,6 +124,7 @@ func host(p Part) frame.Page {
 }
 
 // V-1, the card's test: every template renders in each mode, and the frame takes each.
+// serves: IF4.c
 func TestEveryTemplateRendersInEachMode(t *testing.T) {
 	for name, tp := range templates(t) {
 		e := entryFor(tp)
@@ -195,8 +196,9 @@ func TestBottomLineFirst(t *testing.T) {
 	}
 }
 
-// V-3: the fields follow the schema order, each with its help, "required" and the enum values, once.
-func TestFieldsInTemplateOrderWithHelp(t *testing.T) {
+// V-3: the fields follow the schema order, each with its value. What the template says of them is not in the item: a filter
+// for "waiting" would then find each item of the template (PG5).
+func TestFieldsInTemplateOrder(t *testing.T) {
 	tp := load(t, "work-package.schema.json")
 	want := []string{"state", "estimate_min", "blessed", "serves", "due", "owner", "budget"}
 	var got []string
@@ -222,14 +224,15 @@ func TestFieldsInTemplateOrderWithHelp(t *testing.T) {
 		}
 		last = at
 	}
-	for _, s := range []string{"Where the item is in the queue.", "Required.", "One of: waiting, design input, build, output, done.",
-		"The agent's own guess of the build time.", "Who builds it.", "- **State:** design input", "- **Serves:** IF4.c, F44.c"} {
-		if n := strings.Count(fields, s); n != 1 && s != "Required." {
+	for _, s := range []string{"- **State:** design input", "- **Serves:** IF4.c, F44.c"} {
+		if n := strings.Count(fields, s); n != 1 {
 			t.Errorf("%q appears %d times; want once:\n%s", s, n, fields)
 		}
 	}
-	if n := strings.Count(fields, "Required."); n != 2 {
-		t.Errorf("Required appears %d times; want 2 (state, estimate_min)", n)
+	for _, s := range []string{"Where the item is in the queue.", "equired", "waiting"} {
+		if strings.Contains(fields, s) {
+			t.Errorf("the page of an item holds %q of its template:\n%s", s, fields)
+		}
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/process"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
@@ -62,12 +63,16 @@ type Place struct {
 	sio.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
-	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
-	Handover func() string
+	// Adds gives the private files that a commit now adds: a handover (HND1), a retro (F57.h).
+	Adds func() []line.Entry
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
+	// a call sends is not read (send.go).
+	Private func() (*private.List, error)
+	Repo    func(dir string) sio.VersionControl
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
@@ -89,7 +94,6 @@ func (e *Element) WithSettings(follow func() error) *Element {
 const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
-	handover = "git.handover"
 	home     = "templates.home"
 	replaced = "tools.replaced"
 )
@@ -250,7 +254,7 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
 	if !shell.Shell(a.Tool) {
-		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+		return []shell.Run{{Words: append([]string{a.Tool}, quietly(a.Args)...)}}
 	}
 	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
 	return runs
@@ -291,6 +295,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, x := range e.read(a, at) {
 		add(x)
 	}
+	if x := e.sends(a, at); x != nil {
+		add(*x)
+	}
 	return out
 }
 
@@ -330,7 +337,7 @@ func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 // (" (warn)" or none), the tool and its arguments. The verdict does not wait on the log: a line the log refuses is
 // lost, and log/append marks the gap.
 func (e *Element) log(kind, rule, mark string, a *msg.Action) {
-	text := strings.Join(append([]string{rule + mark, a.Tool}, a.Args...), " ")
+	text := strings.Join(append([]string{rule + mark, a.Tool}, quietly(a.Args)...), " ")
 	_, _ = e.port.Call(LogName, &msg.Log{Session: e.session, Kind: kind, Text: text})
 }
 

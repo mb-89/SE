@@ -122,18 +122,20 @@ ports:
   note: {port: call request answer, name: notes/add}
   notes-list: {port: call request note, name: notes/list}
   retro: {port: call request answer, name: retro/run}
-  accept: {port: call request answer, name: retro/accept}
+  decide: {port: call request answer, name: retro/decide}
   release-start: {port: call request answer, name: release/start}
   benchmark: {port: call request answer, name: benchmark/run}
   history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
   cockpit: {port: call request answer, name: pages/open}
+  services: {port: call request answer, name: hub/services}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
+  form: {port: call request answer, name: pages/form}
   id: {port: call request answer, name: ids/take}
   log: {port: call log answer, name: log/append}
 
@@ -151,6 +153,7 @@ hooks:
   - {event: UserPromptExpansion, door: true}
   - {event: UserPromptSubmit, door: true}
   - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", door: true}
+  - {event: PostToolUse, matcher: "Bash|PowerShell|mcp__.*__se_new", door: true} # it can have made a project, which the bar shows then
   - {event: PreCompact, door: true}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.

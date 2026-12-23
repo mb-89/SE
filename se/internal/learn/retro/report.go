@@ -3,11 +3,22 @@ package retro
 import (
 	"encoding/csv"
 	"fmt"
+	"path"
+	"regexp"
 	"strings"
 	"time"
 
 	"se/internal/learn/principles"
 )
+
+// IsFile says whether p is a report of a retro, which no commit adds (F57.h): a file in docs/retros/ or docs/retro/, or one
+// named retro.md or retro-<n>.md in any folder. The reports that SE keeps in .se/ are none: Git ignores them.
+func IsFile(p string) bool {
+	p = strings.ToLower(path.Clean(strings.ReplaceAll(p, "\\", "/")))
+	return !strings.HasPrefix(p, ".se/") && (strings.HasPrefix(p, "docs/retros/") || strings.HasPrefix(p, "docs/retro/") || reportName.MatchString(path.Base(p)))
+}
+
+var reportName = regexp.MustCompile(`^retro(-\d+)?\.md$`)
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
 type Report struct {
@@ -63,6 +74,10 @@ type note struct {
 	under             bool // a part of the chapter before it
 }
 
+func (n note) file() string {
+	return "---\ntitle: " + n.title + "\n---\n# " + n.title + "\n\n" + strings.TrimSpace(n.body) + "\n"
+}
+
 // Vault gives the files of the report as an obs vault, by path: the cover with its two title lines, the chapters
 // with the actions first and the record last, and the whole of each cut table as a file in rows/.
 func Vault(r Report) map[string]string {
@@ -76,7 +91,8 @@ func Vault(r Report) map[string]string {
 	if len(r.Noted) > 0 {
 		notes = append(notes, b.noted(r))
 	}
-	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r), anything(r))
+	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
+	notes = append(notes, decide(r.Number, Decisions(r))...)
 	var list strings.Builder
 	for _, n := range notes {
 		indent := ""
@@ -84,7 +100,7 @@ func Vault(r Report) map[string]string {
 			indent = "  "
 		}
 		fmt.Fprintf(&list, "%s- [[%s|%s]]\n", indent, n.slug, n.title)
-		files[n.slug+".md"] = "---\ntitle: " + n.title + "\n---\n# " + n.title + "\n\n" + strings.TrimSpace(n.body) + "\n"
+		files[n.slug+".md"] = n.file()
 	}
 	files["manifest.md"] = fmt.Sprintf("---\ntitle: \"SE: %s #%d\"\ndocument type: %s report\n---\n\n%s", r.Kind(), r.Number, r.Kind(), list.String())
 	return files
@@ -185,7 +201,7 @@ func (b *book) actions(r Report, cs []Class) note {
 		return note{slug: "what-we-change", title: "What we change", body: s.String()}
 	}
 	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
-		"No finding has two good options, so there is nothing to decide here. This report changed nothing.\n")
+		"This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]].\n")
 	for _, c := range cs {
 		var rows [][]string
 		for _, f := range c.Findings {
@@ -496,15 +512,13 @@ func (b *book) unchecked(r Report) note {
 	return note{slug: "not-checked", title: "Not checked", body: bluf(line) + b.missing(r.NotChecked, "")}
 }
 
-// anything is the last chapter of every retro and overhaul (PG12.1). Its sentence names only what the run counted.
-func anything(r Report) note {
-	var s strings.Builder
-	s.WriteString("This report read " + sources(r) + ".")
+// anything is the last question of every retro and overhaul (PG12.1). Its sentence names only what the run counted.
+func anything(r Report) string {
+	s := "This report read " + sources(r) + "."
 	for _, m := range r.Missing {
-		s.WriteString(" Missing: " + m.What + ".")
+		s += " Missing: " + m.What + "."
 	}
-	s.WriteString("\n\nThe answer is **Nothing else**, unless you write a comment on this chapter.\n")
-	return note{slug: "anything-else", title: "Anything else?", body: s.String()}
+	return s + "\n\nThe answer is **Nothing else**, unless you write more on the issue."
 }
 
 // sources names what the run read, with its counts. A source with count 0 is left out.

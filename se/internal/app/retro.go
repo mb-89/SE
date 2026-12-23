@@ -1,8 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/checks"
@@ -10,8 +13,10 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/learn"
+	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/work"
 )
 
 // retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
@@ -36,11 +41,67 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 			lines = append(lines, "note "+n.ID+" ("+n.Session+"): "+strings.Join(strings.Fields(n.Text), " "))
 		}
 	}
-	link := r.Page
-	if link == "" {
-		link = r.Dir + "/manifest.md"
+	link := cmp.Or(r.Page, r.Dir+"/manifest.md")
+	if t.In == nil {
+		lines = append(lines, asking(x)...)
 	}
 	return cli.Result(strings.Join(append(lines, link), "\n"))
+}
+
+// asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides.
+func asking(x sio.IO) []string {
+	n, ds, err := learn.Decisions(x.Files)
+	if err != nil {
+		return nil // the report of this run says what is broken
+	}
+	lines := []string{"Show the report to the person, as a file or beside the chat."}
+	if len(ds) < 2 {
+		return lines // only the last question: nothing to decide
+	}
+	return append(lines, "The person decides in an issue. Write one, with node .flow/flow.html new work-item <file>. Its open points are these rows, unchanged:",
+		retrospect.Rows(n, ds), "Once the person has answered on it, call se_retro_answer with its number.")
+}
+
+// retroAnswer is the agent's se_retro_answer (PG12): it writes the answers of the person into the report of the newest retro.
+// The agent names the issue and no answer: SE reads the answers from the issue itself, as se-flow read it from GitHub.
+func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
+	number, _ := strconv.Atoi(fmt.Sprint(args["issue"]))
+	issue, err := work.ReadIssue(x, number)
+	var said []retrospect.Said
+	for _, c := range issue.Person {
+		said = append(said, retrospect.Said(c))
+	}
+	var out []learn.Outcome
+	var page string
+	if err == nil {
+		out, page, err = learn.Decide(x, issue.Body, said)
+	}
+	var refused *msg.Refusal
+	switch {
+	case errors.As(err, &refused):
+		cause := refused.Cause
+		if refused.ID == errid.LearnRetroUnanswered && issue.Others > 0 {
+			cause += fmt.Sprintf("; %d of its comments are of agents or tools, and count for nothing here", issue.Others)
+		}
+		return cli.Refuse(refused.ID, cause, refused.Remedy)
+	case err != nil:
+		return cli.Fail(errid.LearnRetroFailed, "the answers are not written: "+err.Error(), "repair what the cause names, then call again")
+	}
+	var lines []string
+	for _, o := range out {
+		if o.Refusal != nil {
+			lines = append(lines, o.ID+": "+o.Refusal.Error())
+			continue
+		}
+		lines = append(lines, o.Title+": "+o.Text)
+		if o.Brief != "" {
+			lines = append(lines, o.Brief)
+		}
+	}
+	if page != "" {
+		lines = append(lines, "The report shows the answers: "+page)
+	}
+	return cli.Result(strings.Join(lines, "\n"))
 }
 
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).

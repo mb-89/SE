@@ -121,6 +121,7 @@ func constraint(t *testing.T, tm *Template, field string) cue.SelectorType {
 }
 
 // T-1, the card: a child that changes one field resolves to the parent with that change.
+// serves: F44.a
 func TestChildChangesOneField(t *testing.T) {
 	set := mustLoad(t, map[string]string{"item.cue": base, "children.cue": children})
 	item, req := get(t, set, "Item"), get(t, set, "#Requirement")
@@ -153,6 +154,7 @@ func TestChildWidensAndReplaces(t *testing.T) {
 }
 
 // T-2: a SIPOC inside a step is in the step's value and schema.
+// serves: F44.a
 func TestNestedTemplateChecksAsPart(t *testing.T) {
 	set, fs := Load(Default())
 	if len(fs) > 0 {
@@ -247,8 +249,8 @@ func TestSchemaAcceptedWithDescriptions(t *testing.T) {
 		tmpl, item string
 		errs       int
 	}{
-		{"Requirement", `{"id": "F43", "title": "Steps", "status": "review", "verification": "test", "rationale": "r"}`, 0},
-		{"Requirement", `{"id": "F44", "title": "Templates", "status": 3, "verfication": "test"}`, 3},
+		{"Requirement", `{"id": "F43", "title": "Steps", "status": "review", "statement": "s", "kind": "functional", "phases": ["5a"], "facets": [{"verification": {"methods": ["test"], "pass": "p"}}], "why": "w", "traces": ["UC1"]}`, 0},
+		{"Requirement", `{"id": "F44", "title": "Templates", "status": 3, "statment": "s", "kind": "functional", "phases": ["5a"], "facets": [{"verification": {"methods": ["test"], "pass": "p"}}], "why": "w", "traces": ["UC1"]}`, 3},
 		{"StepItem", `{"id": "S1", "title": "Design review", "role": "reviewer", "sipoc": {"suppliers": ["designer"], "inputs": ["design input"], "process": "", "outputs": [], "customers": ["builder"], "owner": "me"}}`, 3},
 	}
 	for _, c := range cases {

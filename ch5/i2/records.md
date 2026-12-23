@@ -848,6 +848,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   push (DEC26). The pre-push hook asks for the same verdict and reuses it for the same tree.
 - **Why:** PS3, Story 3 and WQ4 named two flows and two owners (C62-13). One verdict per tree runs the slow part
   once (R22).
+- **Now:** The push asks the checks in its own process (`checks.Blocking`), and a Git hook asks the same. The request
+  is gone: nothing answered it.
 - **Applies to:** DEC26, DEC-U10, PS3, WQ4, CK1.
 
 ### DEC-U25 The command line is an actor element
@@ -1051,7 +1053,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   overhaul tier only covered the case-file suite, and the can-fail runner (AT1.1) was not built yet. Cloud boxes
   share their host, so a fixed time limit there is noise. They also have no hardware counters, but Cachegrind counts
   instructions for Go binaries within about 0.1 % between runs.
-- **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit, `ch7/i2/night1/retro.md`.
+- **Applies to:** HANDOVER (Timing), the benchmark (BM1), the test kit.
 
 ### DEC-U39 Broken links and the change message of Items
 
@@ -1265,6 +1267,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
   not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
   we are doing."
+- **Now:** SE serves no page (DEC-U90 replaces "served first"). The one snapshot mechanism stays.
 - **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served. Its snapshot is per template), PG3.1 (the
   review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
 
@@ -1728,3 +1731,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   bless."
 - **Applies to:** the cockpit, `check.cjs`, `tools/cards.py`, SE's issue writer, the design output check, the worker
   brief, `HANDOVER.md`, the integrator.
+
+### DEC-U90 SE serves no page
+
+- **Change:** SE has no web server for pages and opens no browser. This replaces "served first" in DEC-U54, and the
+  served half of DEC-U55 and DEC-U56.
+  - What waits for the person is an issue, and the cockpit of se-flow shows it. `se cockpit` gives its link.
+  - A page of SE is a file. `pages/snapshot` makes it, with the one mechanism for all pages, and the page saves itself.
+  - The one HTTP server of SE is the local port for the hooks (DEC-U86). It shows no page.
+- **Why:** The person: "if everything becomes issues, then we don't need a web server anymore ... You can remove the
+  web server."
+- **Applies to:** Pages, PG1.2, PG1.3, PG1.6, PG2.2, DEP6.

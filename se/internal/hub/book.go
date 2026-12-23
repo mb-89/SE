@@ -1,11 +1,11 @@
 package hub
 
 import (
-	"sync"
-
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"sync"
 
 	"se/internal/errid"
 	"se/internal/msg"
@@ -63,6 +63,15 @@ func (k book) register(ask []byte, newToken func() string) (reply []byte, change
 	return r, !ok
 }
 
+// newToken gives 32 random bytes in hex (HUB1 D3).
+func newToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
+}
+
 // accountOf gives the account of workspace ws: "ws-" and a hash of ws.
 func accountOf(ws string) string {
 	h := sha256.Sum256([]byte(ws))
@@ -79,7 +88,7 @@ func workspaceOf(ask []byte) string {
 }
 
 // accounts are the accounts of one hub: the token book, the admin token and the grants of module tokens. The
-// daemon's auth and the fake hub both bind a token to its account by them.
+// daemon's auth binds a token to its account by them.
 type accounts struct {
 	mu     sync.Mutex
 	admin  string

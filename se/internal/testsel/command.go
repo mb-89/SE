@@ -41,13 +41,8 @@ func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
 	if was, err := x.Files.Read(commandGreen); err == nil && slices.Equal(was, key) {
 		return false, nil, nil
 	}
-	// a test gets no hub of the person, as with every other runner
-	r, err := x.Programs.Run("sh", []string{"-c", "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n" + command}, "")
-	if err != nil || r.Exit == 126 || r.Exit == 127 {
-		why := lastLine(r.Stdout + "\n" + r.Stderr)
-		if err != nil {
-			why = err.Error()
-		}
+	r, why := InShell(x, command)
+	if why != "" {
 		return true, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
 			Remedy: "install what the command needs, or correct it: " + SetCommand}, nil
 	}
@@ -55,10 +50,23 @@ func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
 		if err := x.Files.Write(commandOutput, []byte(r.Stdout+r.Stderr), owner); err != nil {
 			return true, nil, err
 		}
-		return true, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, lastLine(r.Stdout+"\n"+r.Stderr)),
+		return true, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, LastLine(r.Stdout+"\n"+r.Stderr)),
 			Remedy: "read " + commandOutput + ", make the tests pass"}, nil
 	}
 	return true, nil, x.Files.Write(commandGreen, key, owner)
+}
+
+// InShell runs a command that the project declares, as a person types it. why says why it cannot run at all, "" when it ran. It
+// gets no hub of the person, as with every other runner.
+func InShell(x sio.IO, command string) (r sio.Result, why string) {
+	r, err := x.Programs.Run("sh", []string{"-c", "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n" + command}, "")
+	switch {
+	case err != nil:
+		return r, err.Error()
+	case r.Exit == 126 || r.Exit == 127:
+		return r, LastLine(r.Stdout + "\n" + r.Stderr)
+	}
+	return r, ""
 }
 
 // covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.

@@ -3,8 +3,9 @@ package testsel
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
@@ -55,8 +56,8 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/c"})), sio.Result{Stdout: `{"ImportPath": "m/c"}`}) // no test compiles c
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c) // the open findings live in the hub (CK1.5)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return m.Own(c, "test", hubkit.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
 }
@@ -181,8 +182,8 @@ FAILED tests/test_z.py::test_z - assert 0
 SKIPPED [1] tests/test_s.py:3: no db
 1 failed, 1 passed, 1 skipped, 2 deselected in 0.03s
 `)
-	if r.total != 5 || len(r.tests) != 2 || r.tests[0] != (Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
-		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
+	if r.total != 5 || len(r.tests) != 2 || !reflect.DeepEqual(r.tests[0], Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
+		!reflect.DeepEqual(r.tests[1], Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
 		r.skipped["tests/test_s.py:3"] != "no db" {
 		t.Fatalf("%+v", r)
 	}
@@ -196,7 +197,7 @@ func TestJest(t *testing.T) {
   {"fullName": "a adds", "status": "passed"}, {"fullName": "a subtracts", "status": "failed"},
   {"fullName": "a later", "status": "todo"}]}]}`})
 	r, err := jestTests(x, selection{base: "HEAD"})
-	if err != nil || r.total != 3 || len(r.tests) != 3 || r.tests[1] != (Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
+	if err != nil || r.total != 3 || len(r.tests) != 3 || !reflect.DeepEqual(r.tests[1], Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
 		r.tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
 		t.Fatalf("%+v %v", r, err)
 	}

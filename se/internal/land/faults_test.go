@@ -32,7 +32,7 @@ func TestPushWithAFault(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
-		}, func(x sio.IO) cli.Answer { return Push(x, schema()) })
+		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") })
 	}
 }
 
@@ -71,7 +71,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 	} {
 		x, _, g := world(t)
 		x = stop(x, g)
-		if a := Push(x, schema()); a.Kind != cli.Refusal {
+		if a := Push(x, schema(), ""); a.Kind != cli.Refusal {
 			t.Fatalf("%s, with no fault: %+v", name, a)
 		}
 		faults.Each(t, func(d *faults.Doors) {
@@ -79,7 +79,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 			b := far(t, g)
 			x = stop(x, g)
 			was := b.Refs["main"]
-			a := Push(d.Wrap(x), schema())
+			a := Push(d.Wrap(x), schema(), "")
 			if a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}

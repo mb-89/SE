@@ -16,7 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // events gives the recorded session of testdata/session.jsonl, one event per line.
@@ -59,7 +59,7 @@ func pre(tool string, in map[string]any) []byte {
 func static(t *testing.T, w time.Duration) (sio.Hub, *hub.Bus) {
 	t.Helper()
 	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
-		fakehub.Contracts(t), hub.Options{Wait: w})
+		hubkit.Contracts(t), hub.Options{Wait: w})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,11 +76,11 @@ func (h busHub) Close()                             {}
 // T1 (card): a recorded session passes through: each event passes, the tool calls reach guard/check in order,
 // and session/events reads each session event.
 func TestARecordedSessionPassesThrough(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Script(
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	var seen []string
 	for _, ev := range events(t) {
@@ -108,9 +108,9 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 
 // T2: a refusing verdict is the answer: exit 2 with cause and remedy.
 func TestARefusalIsTheAnswer(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
-	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
 	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h.Hub(), barWorld())
 	if code != 2 || out != "" || !strings.Contains(errs, v.Cause) || !strings.Contains(errs, v.Remedy) {
 		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
@@ -121,11 +121,11 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 // T2b (PS3.1): a verdict that lets the call through with a warning passes, and its reason reaches the agent as the
 // context of the tool event.
 func TestAWarningReachesTheAgent(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	v := &msg.Verdict{Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
 		Expectation: "every push runs the pre-push checks", Remedy: "call se push",
 		Reason: "sentinel rule git.no-verify warns and lets the action through: --no-verify skips the pre-push checks"}
-	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
 	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --no-verify"}), withBar(nil), h.Hub(), barWorld())
 	var a struct {
 		Spec struct {
@@ -225,8 +225,8 @@ func allowingBus(t *testing.T) sio.Hub {
 // and a workspace that does not open are alike.
 func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 	h, _ := static(t, Wait)
-	f := fakehub.New(t, Instance)
-	f.Script(fakehub.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
+	f := hubkit.New(t, Instance)
+	f.Script(hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
 	for _, c := range []struct {
 		what, cause string
 		hub         sio.Hub
@@ -300,7 +300,7 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 // A project whose workspace opens slowly, as on a machine where each start of a program takes long: a session start and a
 // typed command of SE ask again, for they have the time. A prompt does not wait, and says what can be missing.
 func TestASlowProjectIsAskedAgain(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status",
 		Values: map[string]any{"Q": 0, "N": 0, "S": 0, "I": 0, "W": 0, "E": 0, "C": 0, "step": "red"}})
 	for _, c := range []struct {
@@ -343,7 +343,7 @@ func (d due) After(time.Duration) <-chan time.Time {
 
 // The state that a resumed session gets back says how old Q is, by the clock of the place.
 func TestAResumeSaysHowOldQIs(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status", Values: map[string]any{"Q": 5, "queued": "2026-12-10T09:00:00Z"}})
 	_, out, _ := RunAt([]byte(`{"session_id":"s-41","hook_event_name":"SessionStart","source":"resume"}`), withBar(nil),
 		Place{Hub: h.Hub(), Files: barWorld(), Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))})
