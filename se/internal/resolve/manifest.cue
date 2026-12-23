@@ -126,6 +126,8 @@ import (
 	level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for block")
 	match?:  [...#Pattern]
 	writes?: [...#Pattern]
+	// The rule that held the patterns of this one before (PartOf in manifest.go).
+	"part-of"?: #Key
 	expectation!: #Text @remedy("give expectation a text")
 	remedy!:      #Text @remedy("give remedy a text")
 	// What the rule has instead in a project that se-flow manages (state.Flow).
