@@ -875,6 +875,14 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "pages/form": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that changed since the form went out is refused (PG2.2)"
+	assume: args: close({file: #Text, to?: #DocPath})
+	guarantee: #Answer & {text: =~"^Saved "}
+}
+
 #requests: "pages/import": {
 	asks:     "request"
 	answers:  "answer"

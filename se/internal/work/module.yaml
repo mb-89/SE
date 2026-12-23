@@ -20,6 +20,7 @@ commands:
       shell: checks the committed work and pushes it to the remote
       tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
     request: push/package
+    replaces: ["merge, check and push the work by hand"]
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
     replaces: ["count the open steps and findings by hand"]

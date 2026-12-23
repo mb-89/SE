@@ -127,7 +127,7 @@ waiting:
       - internal/pages/frame.Frame.Build
   # The comments of a returned copy become notes: open point 1 of #2988, which has no issue of its own yet.
   - {card: "none yet: OP1 of #2988", parts: [internal/pages/data.ReadBack]}
-  - {card: "PG2.1 #2558", parts: [internal/pages/view]}
+  - {card: "PG2.3 #2560", parts: [internal/pages/view]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:

@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 7 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 8 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 117 examples, 25 error cases, 732 generated tests (181 responder, 271 caller, 54 writer, 226 reader), and 132 checks that are always on.
+Counts: 118 examples, 26 error cases, 745 generated tests (184 responder, 281 caller, 54 writer, 226 reader), and 137 checks that are always on.
 
 ## Check
 
@@ -17,6 +17,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - warning: the command "doc get" (doc/get) is in no story
 - warning: the command "doc patch" (doc/patch) is in no story
 - warning: the command "doc render" (doc/render) is in no story
+- warning: the command "form" (pages/form) is in no story
 - warning: the command "id" (ids/take) is in no story
 - warning: the command "trust" (doc/trust) is in no story
 - known error: benchmark/history example "the history": from "se benchmark history" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
@@ -81,9 +82,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
-| `doc/create` | request | request → answer | sedoc | agent, shell | 1 | 1 |
-| `doc/get` | request | request → answer | sedoc | agent, shell | 1 | 1 |
-| `doc/patch` | request | request → answer | sedoc | agent, shell | 1 | 1 |
+| `doc/create` | request | request → answer | sedoc | agent, pages, shell | 1 | 1 |
+| `doc/get` | request | request → answer | sedoc | agent, pages, shell | 1 | 1 |
+| `doc/patch` | request | request → answer | sedoc | agent, pages, shell | 1 | 1 |
 | `doc/render` | request | request → answer | sedoc | agent, shell | 1 | 0 |
 | `doc/trust` | request (act) | request → answer | sedoc | shell | 1 | 0 |
 | `files/changed` | value | state | items | checks, settings | 1 | 0 |
@@ -116,6 +117,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `notes/local` | request | note → note | log | learn | 2 | 0 |
 | `notes/mirror` | value | note | agent | learn | 1 | 0 |
 | `notes/open` | value | note | learn | agent, pages, process, work | 1 | 0 |
+| `pages/form` | request | request → answer | pages | agent, shell | 1 | 1 |
 | `pages/import` | request | request → answer | pages | agent, shell | 1 | 1 |
 | `pages/open` | request | request → answer | pages | agent, shell | 2 | 0 |
 | `pages/snapshot` | request | request → answer | pages | agent, shell | 1 | 1 |
@@ -149,7 +151,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 106 tests
+### agent (Agent binding): 108 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -255,6 +257,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `pages/form`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se form form-pugh.html --to docs/store.md": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no file for a new document": its cause, expectation and remedy reach the output unchanged (Q5)
 - `pages/import`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "se review import a.html b.html": the fake responder gives it; the caller does not fail
@@ -429,7 +435,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 88 tests
+### shell (Command line): 90 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -525,6 +531,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a note on the climate chamber": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
+- `pages/form`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se form form-pugh.html --to docs/store.md": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no file for a new document": its cause, expectation and remedy reach the output unchanged (Q5)
 - `pages/import`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "se review import a.html b.html": the fake responder gives it; the caller does not fail
@@ -756,7 +766,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 106 tests
+### pages (Pages): 115 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -779,6 +789,18 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/create`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a mark the template does not allow": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/get`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the agent reads the matrix": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a home a person broke": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/patch`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an agent fixes a mark on its base": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a stale base": its cause, expectation and remedy reach the output unchanged (Q5)
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
@@ -827,6 +849,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `pages/form`
+  - Answers example "se form form-pugh.html --to docs/store.md": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses error case "no file for a new document": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `pages/import`
   - Answers example "se review import a.html b.html": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "no copy names its page": a refusal with Q5 that meets the case. Nothing is written
@@ -1359,7 +1385,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Help | help/ask |
 | Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
-| Agent binding | Pages | pages/import, pages/open, pages/snapshot |
+| Agent binding | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
 | Agent binding | Settings | cfg/get, cfg/set |
 | Agent binding | Version control | ids/take |
@@ -1386,13 +1412,14 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Documents | doc/create, doc/get, doc/patch, doc/render, doc/trust |
 | Command line | Help | help/ask |
 | Command line | Learn | notes/add, retro/run |
-| Command line | Pages | pages/import, pages/open, pages/snapshot |
+| Command line | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |
 | Command line | Settings | cfg/get, cfg/renew, cfg/set |
 | Command line | Version control | ids/take |
 | Command line | Work queue | next/get, push/package |
 | Documents | Agent binding | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer) |
 | Documents | Command line | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer), doc/trust (answer) |
+| Documents | Pages | doc/create (answer), doc/get (answer), doc/patch (answer) |
 | Documents | Version control | vc/read |
 | Help | Agent binding | help/ask (answer) |
 | Help | Command line | help/ask (answer) |
@@ -1442,9 +1469,10 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Log | Settings | log/append (answer) |
 | Log | Version control | log/append (answer) |
 | Log | Work queue | log/append (answer) |
-| Pages | Agent binding | pages/import (answer), pages/open (answer), pages/snapshot (answer) |
+| Pages | Agent binding | pages/form (answer), pages/import (answer), pages/open (answer), pages/snapshot (answer) |
 | Pages | Checks | release/confirm |
-| Pages | Command line | pages/import (answer), pages/open (answer), pages/snapshot (answer) |
+| Pages | Command line | pages/form (answer), pages/import (answer), pages/open (answer), pages/snapshot (answer) |
+| Pages | Documents | doc/create, doc/get, doc/patch |
 | Pages | Items | items/get, items/put, items/query |
 | Pages | Learn | notes/add, notes/list, retro/decide |
 | Pages | Log | log/append |
@@ -1495,21 +1523,21 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (61), from each element to the elements listed:
+New against 5.5 (63), from each element to the elements listed:
 
 - Agent binding to Documents
 - Benchmark to Command line, Items
 - Checks to Benchmark, Command line, Log, Programs
 - Clock to Checks, Work queue
 - Command line to Benchmark, Checks, Documents, Help, Learn, Pages, Process steps, Settings, Version control, Work queue
-- Documents to Agent binding, Command line, Version control
+- Documents to Agent binding, Command line, Pages, Version control
 - Help to Command line, Items
 - Hub to Agent binding, Checks, Command line, Pages, Work queue
 - Installation to Command line, Settings, Version control
 - Items to Benchmark, Command line, Learn, Log, Settings
 - Learn to Command line, Log, Programs
 - Log to Programs, Settings
-- Pages to Command line
+- Pages to Command line, Documents
 - Process steps to Command line, Help, Items, Version control
 - Programs to Checks, Learn, Log
 - Settings to Command line, Hub, Learn, Log

@@ -281,9 +281,8 @@ commands:
 	}
 }
 
-// F8.b, C5: each hand step that a command of a built-in manifest replaces and that begins with a program is a command that the
-// guard can meet. The others are plain words for the help of the command, such as "edit se.yaml by hand". A sample manifest
-// shows that the check tells them apart.
+// F8.b: a hand step of a built-in manifest that begins as a command is one that the guard can meet, never prose about it such as
+// "git push by the agent". A step in plain words is for the help alone. A sample manifest shows that the check tells them apart.
 func TestEachHandStepIsReal(t *testing.T) {
 	built := manifests(t)
 	for _, step := range unreal(t, built, built) {
@@ -296,8 +295,8 @@ func TestEachHandStepIsReal(t *testing.T) {
 	}
 }
 
-// unreal gives the hand steps of the manifests ms that begin with a program that a rule of the built-in manifests watches, and
-// that no command line of an agent meets: a word is prose (by hand, by the agent), or the step does not meet its own entry.
+// unreal gives the hand steps of the manifests ms that begin with a program which a rule of the built-in manifests watches, and that
+// no command line of an agent meets: a word is prose (by hand, by the agent), or the step does not meet its own entry.
 func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
 	t.Helper()
 	programs := map[string]bool{}
