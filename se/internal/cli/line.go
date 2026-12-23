@@ -152,11 +152,14 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if l.Caller != nil {
 		caller = l.Caller()
 	}
+	if caller.Within && proof == ProofTyped { // a session started this shell: that a command was typed there is no proof of a person
+		proof = ""
+	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: actor(caller),
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
 			Proof: proof, Session: caller.Chat})
 		return err
 	})
@@ -182,13 +185,6 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	return 0, true
 }
 
-// actor says who asks: an agent's own shell is the agent's, also where only the harness says that a session started it.
-func actor(c sio.Caller) string {
-	if c.By == "" {
-		return "person"
-	}
-	return c.Said()
-}
 
 // Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):
 // warning: <guard>: <reason>, without the guard where it has none. It gives "" for any other verdict. Every door

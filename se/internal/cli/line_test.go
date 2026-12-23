@@ -793,7 +793,7 @@ func TestWordsCommandTakesItsWords(t *testing.T) {
 }
 
 // Words after a command that takes none are the text of the shorter command: se note list shows the notes, and se note list the
-// pumps is a note. A shell that a session started asks as the agent, also where the session is not named.
+// pumps is a note. A shell that a session started proves no person, so it reads no note; it still takes one.
 func TestWordsAfterAListAreANote(t *testing.T) {
 	for line, want := range map[string]string{"note list": "notes/list", "note list the pumps": "notes/add list the pumps", "note a pump": "notes/add a pump"} {
 		h := &heardHub{}
@@ -807,8 +807,8 @@ func TestWordsAfterAListAreANote(t *testing.T) {
 	}
 	h := &heardHub{}
 	run(cli.Line{Tools: tools(t), Hub: h, Caller: func() sio.Caller { return sio.Caller{By: "person", Within: true} }}, "note", "list")
-	if h.ask.Actor != "agent" {
-		t.Errorf("a shell within a session asks as %s", h.ask.Actor)
+	if h.ask.Proof != "" {
+		t.Errorf("a shell within a session proves a person: %q", h.ask.Proof)
 	}
 }
 
