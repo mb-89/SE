@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"runtime"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -18,11 +18,11 @@ import (
 	"se/internal/testkit/cost"
 )
 
+// copyDir is the folder of SE's copy as the system writes a full path: on Windows with a drive, for the programs door takes a
+// tool from no other path.
 func copyDir() string {
-	if runtime.GOOS == "windows" { // there a path with no drive names no fixed place, and the programs door refuses it
-		return "C:/opt/se"
-	}
-	return "/opt/se"
+	p, _ := filepath.Abs("/opt/se") // it fails only for a relative path
+	return filepath.ToSlash(p)
 }
 
 // rig is SE's copy in memory: the source of the tools demo and call-listener, a fake go and the fake Programs door.
