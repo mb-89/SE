@@ -14,12 +14,7 @@ import (
 func project(t *testing.T) (*Machine, string) {
 	t.Helper()
 	m := machine(t, false)
-	setups.Lock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	setups.Unlock()
-	if code != 0 {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	dir := folder(t, m, "rig")
 	remote := filepath.Join(m.Home, "remote.git")
 	run := func(args ...string) {
