@@ -18,7 +18,6 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process"
@@ -86,7 +85,7 @@ func (p Place) owns(repo string) bool {
 	if repo == "" || p.VCS == nil {
 		return true
 	}
-	own, err := issues.Origin(p.VCS)
+	own, err := sio.Origin(p.VCS)
 	parts := strings.Split(strings.TrimSuffix(repo, ".git"), "/") // HOST/OWNER/REPO, or an address
 	return err != nil || own == "" || len(parts) < 2 || strings.EqualFold(own, strings.Join(parts[len(parts)-2:], "/"))
 }
