@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"se/internal/errid"
 	"slices"
 	"strings"
 	"testing"
@@ -87,6 +88,28 @@ func TestTraces(t *testing.T) {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
 		}
+	}
+}
+
+// trc-001: a manifest of a newer SE has a key that this SE does not know. Its module still owns its code, and its errors
+// are still registered: an installed SE is often older than the tree.
+func TestANewerManifestStillOwnsItsCode(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"docs/S1.md": "---\nid: S1\nkind: story\n---\n",
+		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n" +
+			"errors:\n  - {id: pump.dry, description: No water., remedy: fill it, later: yes}\nlater: [a key of tomorrow]\n",
+		"app/internal/pump/p.go": "package pump\n", "app/internal/valve/v.go": "package valve\n",
+		"app/internal/tank/t.go": "package tank\n",
+	})
+	for p, want := range map[string]string{"app/internal/pump/p.go": "", "app/internal/valve/v.go": "",
+		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no serves line"} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+	r := newRun(x)
+	if r.elements(); !r.errs[errid.Name("pump.dry")] {
+		t.Error("the error of the newer manifest is not registered")
 	}
 }
 
