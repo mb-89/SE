@@ -145,6 +145,12 @@ func (f *Fake) Read(p string) ([]byte, error) {
 	return append([]byte(nil), b...), nil
 }
 
+// Look: see sio.Files.
+func (f *Fake) Look(p string, most int) (int64, []byte, error) {
+	b, err := f.Read(p)
+	return int64(len(b)), b[:min(len(b), most)], err
+}
+
 func (f *Fake) Write(p string, data []byte, by string) error {
 	q, err := f.canWrite(p, by)
 	if err != nil {

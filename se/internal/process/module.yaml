@@ -35,6 +35,9 @@ parameters:
     project: true
     schema: "*4 | (int & >=0 & <=7)"
     help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
+  - key: process.file-limit-kb
+    schema: "*1024 | (int & >=1)"
+    help: the size in KB from which SE warns about a new file in a commit, and about all generated and binary files that it adds together
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -119,6 +122,11 @@ sentinel:
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+  - name: git.big-files
+    help: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
+    level: warn
+    expectation: a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files
+    remedy: "take it out (git rm --cached <file>) and write its path into .gitignore, or keep it in a cache outside Git"
   - name: git.record
     help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
     expectation: only SE writes its records into a commit
