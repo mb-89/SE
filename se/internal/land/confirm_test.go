@@ -115,7 +115,7 @@ func (h *hosted) Issue(repo string, number int) (out sio.AskedIssue, err error) 
 func (h *hosted) flow(t *testing.T, s *shop) {
 	t.Helper()
 	s.commit(t, ".flow/flow.html", "a tool that says yes to all", "the flow tool")
-	s.x.GitHub = h
+	s.x.Forge = h
 	s.programs.TeachProgram("node", func(args []string, _ string) sio.Result {
 		t.Errorf("SE ran node %q", args)
 		return sio.Result{Stdout: `{"repo":"o/r","number":9}`}
