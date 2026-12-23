@@ -547,6 +547,8 @@ const (
 	ReleaseNewerStatus known = "chk-090"
 	// ReleaseNoStart: The release could not start.
 	ReleaseNoStart known = "chk-088"
+	// ReleaseRecord: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+	ReleaseRecord known = "chk-100"
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
@@ -899,6 +901,7 @@ func Rules() []Entry {
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
