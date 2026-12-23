@@ -1,6 +1,7 @@
 package process
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"se/internal/msg"
 	"se/internal/testkit/outputs"
 	"se/internal/work/state"
+	processfiles "se/process"
 )
 
 func usesOfSize(t *testing.T, size string) []Use {
@@ -19,6 +21,22 @@ func usesOfSize(t *testing.T, size string) []Use {
 		t.Fatalf("the %s process gives findings: %v", size, fs)
 	}
 	return m.Uses()
+}
+
+// Q11: the installed process is a model of its own. The one that Load gave stays as it is, also for another reader of it.
+func TestTheStepsOfTheOtherSizeLeaveTheModelAsItIs(t *testing.T) {
+	m, fs := Load(processfiles.Small)
+	if len(fs) > 0 {
+		t.Fatal(fs)
+	}
+	was := m.Uses()
+	got := knowsSteps(m, []string{"of-the-other"}).Uses()
+	if !slices.Contains(got[0].RenamedFrom, "of-the-other") {
+		t.Errorf("the first step does not take the other step: %v", got[0].RenamedFrom)
+	}
+	if now := m.Uses(); !reflect.DeepEqual(was, now) {
+		t.Errorf("the model that was given changed: %v, was %v", now[0].RenamedFrom, was[0].RenamedFrom)
+	}
 }
 
 // The small process keeps the chain with five steps; the full one ends each chapter with its preparation and gate.
