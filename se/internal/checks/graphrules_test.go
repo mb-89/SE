@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/testkit/golden"
 )
 
@@ -315,5 +316,24 @@ func TestWhatEveryPackageMeets(t *testing.T) {
 	}
 	if a := Trace(w.x, []string{"C12"}).Result; !strings.Contains(a, "plan        plan/packages.yaml: serves C12") {
 		t.Errorf("se trace C12:\n%s", a)
+	}
+}
+
+// F31.b: a module is the trace of its tests. So a test with no line warns only outside of one, also beside a test that has one.
+// A test that names a requirement whose ID a contract has too is fine.
+func TestAModuleIsTheTraceOfItsTests(t *testing.T) {
+	fs := map[string]string{"docs/requirements.md": "# Requirements\n\n- R1: a day costs at most 15 euros\n",
+		"m/a_test.go": "package m\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n"}
+	g := graphOf(fs)
+	if got := testsWithoutRequirement(g); len(got) != 1 {
+		t.Errorf("outside a module: %+v; want TestB", got)
+	}
+	g.inModule = func(p string) bool { return strings.HasPrefix(p, "m/") }
+	if got := testsWithoutRequirement(g); len(got) != 0 {
+		t.Errorf("in a module: %+v; want none", got)
+	}
+	g = newGraph(append(g.nodes, Node{ID: "R1", Kind: items.KindDesign, Path: "ch6/contracts.md"}))
+	if got := testsWithoutRequirement(g); len(got) != 1 || strings.Contains(got[0].Cause, "TestA") {
+		t.Errorf("an ID of two items: %+v; want TestB alone", got)
 	}
 }

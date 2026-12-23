@@ -249,6 +249,9 @@ func (o *Owner) judge() error {
 		return nil
 	}
 	g := newGraph(o.nodes())
+	t := newRun(o.x)
+	t.project = o.project
+	g.inModule = t.inModule
 	found := g.judged()
 	now := atLevel(o.layers(), found)
 	if o.kept == nil || !slices.Equal(o.kept, now) {

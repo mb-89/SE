@@ -147,10 +147,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	code := path.Ext(p) != ".md"
-	inModule := func() bool {
-		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
-		return in
-	}
+	inModule := func() bool { return t.inModule(p) }
 	bare := func() []Finding { // no line of the code names an item
 		if inModule() {
 			return nil
@@ -201,6 +198,12 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
 	return []Finding{{Cause: cause, Remedy: remedy}}
+}
+
+// inModule says whether a module of the project holds the file p: it is the trace of its files.
+func (t *checkRun) inModule(p string) bool {
+	_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
+	return in
 }
 
 // noItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.

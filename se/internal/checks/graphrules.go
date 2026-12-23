@@ -125,12 +125,12 @@ func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 
 // testsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement. A
 // test that names what the graph does not know is silent: chk-028 and nameless tell of it, and chk-035 of a contract use.
-// So is one that names an item of no kind, for it can be a requirement.
+// So is one that names an item of no kind, for it can be a requirement, and one with no line in a module, which is its trace.
 func testsWithoutRequirement(g *graph) []Finding {
 	names := func(n Node) (others []string, bare bool) {
 		for _, l := range n.On {
 			i, _, ok := g.find(l.ID)
-			if !ok || g.nodes[i].Kind == "" || g.nodes[i].Kind == items.KindRequirement {
+			if !ok || g.nodes[i].Kind == "" || g.requires(g.nodes[i].ID) {
 				return nil, false
 			}
 			others = append(others, l.ID)
@@ -140,6 +140,9 @@ func testsWithoutRequirement(g *graph) []Finding {
 	var bare []Node
 	for _, n := range g.nodes {
 		if n.Kind != kindTest {
+			continue
+		}
+		if len(n.On) == 0 && g.inModule != nil && g.inModule(n.Path) {
 			continue
 		}
 		if _, is := names(n); is {
@@ -165,6 +168,11 @@ func testsWithoutRequirement(g *graph) []Finding {
 		return Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, few(said)),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
+}
+
+// requires says whether a requirement has the ID, also when another item, such as a contract, has it too.
+func (g *graph) requires(id string) bool {
+	return slices.ContainsFunc(g.nodes, func(n Node) bool { return n.ID == id && n.Kind == items.KindRequirement })
 }
 
 // unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that

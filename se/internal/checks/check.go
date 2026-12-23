@@ -367,6 +367,7 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	now := []Finding{}
 	if slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
 		g := t.graph()
+		g.inModule = t.inModule
 		if _, on := level(in, lookRule, ""); on {
 			open, _, err := looks(t, g)
 			if err != nil {

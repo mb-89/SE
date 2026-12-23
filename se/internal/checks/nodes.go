@@ -268,6 +268,8 @@ type graph struct {
 	at    map[string]int
 	above [][]edge // of a node: what it rests on
 	below [][]edge // of a node: what rests on it
+
+	inModule func(p string) bool // whether a module holds the file p, which is then the trace of its tests; nil: no module
 }
 
 // edge is a link that reaches a node.
