@@ -1,7 +1,6 @@
-// The form se-std/form/user-story (TPL1.11, with TPL1.26): what a person does, and what the product does. Step 6.1 adds the
-// usage.
+// The form se-std/form/user-story (TPL1.11): what a person does, and what the product does.
 
-template: {name: "form/user-story", version: "1.0.0", ancestry: ["se-std/form"], steps: ["2.1", "6.1"]}
+template: {name: "form/user-story", version: "2.0.0", ancestry: ["se-std/form"], steps: ["2.1"]}
 
 UserStory: {
 	Form
@@ -19,11 +18,6 @@ UserStory: {
 	})]
 	// Which risks and assumptions does it rely on?
 	relies_on?: #Refs
-	// How does a reader try it?
-	usage?: [_, ...] & [...close({
-		try_this!: #Text
-		see_this!: #Text
-	})]
 }
 
 #UserStory: UserStory
