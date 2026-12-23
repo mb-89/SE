@@ -4,7 +4,7 @@ package model
 
 pins: {
 	"1.10": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-1": {
 		"review of a change": "6aaaa0f0200e"
@@ -18,7 +18,7 @@ pins: {
 		"round 8 verdict": "3876994bbe55"
 	}
 	"2.4": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-2": {
 		"review of a change": "6aaaa0f0200e"
@@ -32,7 +32,7 @@ pins: {
 		"round 8 verdict": "3876994bbe55"
 	}
 	"3.5": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-3": {
 		"review of a change": "6aaaa0f0200e"
@@ -46,7 +46,7 @@ pins: {
 		"round 8 verdict": "3876994bbe55"
 	}
 	"4.5": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-4": {
 		"review of a change": "6aaaa0f0200e"
@@ -60,7 +60,7 @@ pins: {
 		"round 8 verdict": "3876994bbe55"
 	}
 	"5.7": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-5": {
 		"review of a change": "6aaaa0f0200e"
@@ -80,7 +80,7 @@ pins: {
 		"interfaces": "b9788f03389c"
 	}
 	"6.9": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-6": {
 		"review of a change": "6aaaa0f0200e"
@@ -94,7 +94,7 @@ pins: {
 		"round 8 verdict": "3876994bbe55"
 	}
 	"7.5": {
-		"gate preparation": "6ec0b7e3e2f4"
+		"gate preparation": "870ea2e0ad4f"
 	}
 	"gate-7": {
 		"review of a change": "6aaaa0f0200e"
