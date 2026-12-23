@@ -237,7 +237,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(hc, host)
+		f, err := newForward(hc, host, d.ModuleHost[1:])
 		if err != nil {
 			return err
 		}
