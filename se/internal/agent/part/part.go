@@ -8,6 +8,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -44,11 +45,12 @@ func Run(c Commands, news func(h module.Host) func()) module.Part {
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: news(h)}
-		b, editors := c.bridge(h, port, above), languageServer(h)
+		notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, port)
+		b, editors := c.bridge(h, above, notes), languageServer(h)
 		if err := h.Take(door.Taker(b, editors.Route)); err != nil {
 			return nil, err
 		}
-		c.band(h, port, above)
+		band(h, notes, above)
 		return editors.Close, nil
 	}
 }

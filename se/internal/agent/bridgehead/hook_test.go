@@ -308,7 +308,7 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	}
 	// Silence would look like an edit with no finding, and like a session that SE knows.
 	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": "",
-		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "/se-config"} {
+		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "se status"} {
 		m := answerOf(t, event, stuck.Route("claude", []byte(`{"session_id":"s-1","tool_name":"Edit","command_name":"se:new","hook_event_name":"`+event+`"}`), noHeader))
 		person, _ := m["systemMessage"].(string)
 		spec, _ := m["hookSpecificOutput"].(map[string]any)

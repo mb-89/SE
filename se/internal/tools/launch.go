@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -96,7 +97,7 @@ func (l Launcher) Launch(name string, args []string, stdin io.Reader, stdout, st
 }
 
 // abs gives the absolute path of a path of the copy.
-func (l Launcher) abs(p string) string { return filepath.Join(l.Copy, filepath.FromSlash(p)) }
+func (l Launcher) abs(p string) string { return path.Join(filepath.ToSlash(l.Copy), p) }
 
 // source gives a hash over the sorted relative paths and contents of the files below src (L4).
 func (l Launcher) source(src string) (string, error) {
@@ -134,8 +135,8 @@ func (l Launcher) source(src string) (string, error) {
 }
 
 // CopyOf gives the folder of SE's copy from the path of the running se program: the folder above the program's
-// folder, where RUNME puts se in bin/ or .build/ (L3).
-func CopyOf(exe string) string { return filepath.Dir(filepath.Dir(exe)) }
+// folder, where RUNME puts se in bin/ or .build/ (L3), with slashes as each path of SE.
+func CopyOf(exe string) string { return path.Dir(path.Dir(filepath.ToSlash(exe))) }
 
 // notBuiltErr is a refusal that is also sio.ErrNotImplemented: the command line gives it as "not built yet", exit 3.
 type notBuiltErr struct{ *msg.Refusal }

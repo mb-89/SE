@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"reflect"
 	"se/internal/errid"
 	"slices"
 	"strings"
@@ -249,5 +250,19 @@ func TestARetroReportInTheRepository(t *testing.T) {
 	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before, also when it changes
 	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-100" || r.Blocking[0].Path != "ch8/retro.md" {
 		t.Errorf("a push: %+v %v; want chk-100 for the new retro alone", r.Blocking, err)
+	}
+}
+
+// A file with the line ends of Windows is read as the same file: the item with its traces, and the place of a finding.
+func TestRulesTakeWindowsLineEnds(t *testing.T) {
+	page := "---\nid: R1\nkind: requirement\nstate: done\nserves: [F1, F2]\n---\n# T\n"
+	win := strings.ReplaceAll(page, "\n", "\r\n")
+	was, ok := itemOf([]byte(page))
+	if now, here := itemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
+		t.Errorf("the item is %+v %v; want %+v", now, here, was)
+	}
+	found := []Finding{{Cause: "old"}}
+	if a, b := byFile(nil, "", []byte(page), found), byFile(nil, "", []byte(win), found); !slices.Equal(a, b) {
+		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}
 }

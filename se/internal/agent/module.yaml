@@ -117,6 +117,7 @@ ports:
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
+  cfg-reset: {port: call request settings, name: cfg/reset}
   help: {port: call request answer, name: help/ask}
   new: {port: call request answer, name: project/new}
   note: {port: call request answer, name: notes/add}

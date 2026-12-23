@@ -129,9 +129,9 @@ func TestSettingsReadOnce(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.yaml", []byte("rule.chk-031.on: false\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.chk-031.level: \"off\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": ["A"]}}}`)) // a finding asks Git what stood there before
-	if _, err := g.CommitAll("settings\n\nSE-Setting: rule.chk-031.on=false", false); err != nil {
+	if _, err := g.CommitAll("settings", false); err != nil {
 		t.Fatal(err)
 	}
 	c := &counting{VersionControl: g}

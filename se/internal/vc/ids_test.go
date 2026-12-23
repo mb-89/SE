@@ -348,3 +348,11 @@ func TestItemIDOfAPage(t *testing.T) {
 		}
 	}
 }
+
+// A checkout on Windows can have each line end as CR LF: an item stays an item.
+func TestAnItemWithWindowsLineEnds(t *testing.T) {
+	page := "---\nid: R1\nkind: requirement\n---\n# T\n"
+	if got := ItemID([]byte(strings.ReplaceAll(page, "\n", "\r\n"))); got != "R1" {
+		t.Errorf("the ID is %q; want R1", got)
+	}
+}

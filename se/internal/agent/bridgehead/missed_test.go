@@ -91,6 +91,9 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	}}
 	var worked []string
 	work := func(ev sio.Event, _ map[string]string) sio.Answer {
+		if ev.Kind == "prompt" { // it brings back the settings of the chat
+			return sio.Answer{Event: ev.Kind}
+		}
 		if ev.Kind != "post-tool" || ev.Name != "Edit" || ev.Chat != "s-1" || ev.Cwd != "/work/proj" {
 			t.Errorf("work on %+v; want that of an edit in the session", ev)
 		}

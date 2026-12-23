@@ -320,9 +320,22 @@ func TestWhatIsKnownStartsNoGit(t *testing.T) {
 	if l, err := r.Log("HEAD..HEAD"); err != nil || len(l) != 0 {
 		t.Errorf("the log of an empty range: %v %v", l, err)
 	}
+	if ts, err := r.Tags(); err != nil || len(ts) != 0 {
+		t.Errorf("the tags of a repository with none: %v %v", ts, err)
+	}
 	if ls := n(); len(ls) != 0 {
 		t.Errorf("git started:\n%s", strings.Join(ls, "\n"))
 	}
+	for _, pack := range []bool{false, true} { // a tag in a file of its own, and in the one file of all refs
+		run(t, r.Dir, "tag", "-f", "one/v1")
+		if pack {
+			run(t, r.Dir, "pack-refs", "--all")
+		}
+		if ts, err := r.Tags(); err != nil || len(ts) != 1 || ts[0].Name != "one/v1" || ts[0].ID != head.ID {
+			t.Errorf("one tag, packed %v: %v %v", pack, ts, err)
+		}
+	}
+	n()
 	run(t, r.Dir, "branch", "dev")
 	id, err := r.CommitEmpty("next", nil)
 	if err != nil {

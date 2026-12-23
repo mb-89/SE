@@ -67,7 +67,7 @@ type freshPort struct {
 }
 
 func (p freshPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
-	if name != GetName && name != SetName { // the owner answers these, and looks itself
+	if name != GetName && name != SetName && name != ResetName { // the owner answers these, and looks itself
 		p.f.look()
 	}
 	return p.HubPort.Call(name, ask)

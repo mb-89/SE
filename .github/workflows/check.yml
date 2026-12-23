@@ -184,8 +184,11 @@ jobs:
           PART: ${{ matrix.part.name }}
           KIND: ${{ matrix.part.kind }}
         run: |
-          if [ "$KIND" != plain ]; then export SE_REAL=1; fi
-          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          limit=10m # as go has it: a test that hangs ends then, and go says where it hangs
+          if [ "$KIND" != plain ]; then
+            export SE_REAL=1
+            limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          fi
           go build -o "$RUNNER_TEMP/parts.exe" ./internal/testkit/parts/cmd
           "$RUNNER_TEMP/parts.exe" run "$RUNNER_TEMP/plan.json" "$PART" "$RUNNER_TEMP/results.json" "$limit"
       - uses: actions/upload-artifact@v4

@@ -61,7 +61,7 @@ func TestProseFindings(t *testing.T) {
 	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "chk-011 error") || !strings.Contains(a.Result, "chk-009 warning") {
 		t.Fatalf("level error: %+v", a)
 	}
-	x, _ = proseWorld(t, "rule.chk-011.on: false\n", text)
+	x, _ = proseWorld(t, "rule.chk-011.level: \"off\"\n", text)
 	if a := Check(x, []string{"docs/a.md"}); !strings.HasPrefix(a.Result, "1 finding\n") || strings.Contains(a.Result, "chk-011") {
 		t.Fatalf("off: %+v", a)
 	}
@@ -223,16 +223,6 @@ func TestProseClosesToolFinding(t *testing.T) {
 	}
 	if open := openOf(x); len(open) != 0 {
 		t.Fatalf("open: %+v", open)
-	}
-}
-
-// Review r2 #9 (C04: no setting is locked): each of SE's rules has rule.<id>.on and rule.<id>.level.
-func TestEveryRuleHasSettings(t *testing.T) {
-	s := Settings()
-	for _, id := range []string{"chk-034", "chk-035", "chk-036", "chk-033", "chk-028", "chk-043", "chk-044"} {
-		if _, ok := s["rule."+id+".on"]; !ok {
-			t.Errorf("no rule.%s.on", id)
-		}
 	}
 }
 

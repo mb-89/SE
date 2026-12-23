@@ -47,12 +47,12 @@ func Sender(ev sio.Event) (sio.Answer, bool) {
 		Remedy: "ask the person to type the command in the session, or send the text without the command at a line's start"}, true
 }
 
-// typedLine gives the first line of a string in v that starts with /se: or /se-config, blanks before it allowed.
+// typedLine gives the first line of a string in v that starts with /se:, blanks before it allowed.
 func typedLine(v any) (string, bool) {
 	switch x := v.(type) {
 	case string:
 		for _, l := range strings.Split(x, "\n") {
-			if l = strings.TrimSpace(l); strings.HasPrefix(l, "/"+prefix) || strings.HasPrefix(l, "/se-config") {
+			if l = strings.TrimSpace(l); strings.HasPrefix(l, "/"+prefix) {
 				return l, true
 			}
 		}

@@ -1,5 +1,5 @@
 # SE project file (DEC-U13): this repository is an SE project.
-# Settings go here; `se config` lists the keys. A key not set takes its default.
+# Settings go here; `se cfg get '*'` lists the keys. A key not set takes its default.
 project:
   name: SE
 

@@ -23,13 +23,11 @@ import (
 	"se/internal/state"
 )
 
-// bridge gives the hook route of the module host: it does all that a hook needs, but for the verdict of a tool call. port gives
-// the port of the local door.
-func (c Commands) bridge(h module.Host, port func() int, above *statusbar.Above) bridgehead.Bridge {
+// bridge gives the hook route of the module host: it does all that a hook needs, but for the verdict of a tool call. notes are
+// the band's, also when a hook writes the feed (AB5.7).
+func (c Commands) bridge(h module.Host, above *statusbar.Above, notes func(top string) func() statusbar.Notes) bridgehead.Bridge {
 	env := h.Env
 	var mu sync.Mutex
-	// the band's notes, also when a hook writes the feed (AB5.7)
-	notes := c.bandNotes(h.Memory, env, clock.Real{}, port)
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 	tops := map[string]string{}             // by cwd, also for a folder of no workspace
 	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
