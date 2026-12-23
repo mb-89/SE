@@ -429,7 +429,9 @@ func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]
 	prog, args := program(t, line)
 	if prog == "RUNME" {
 		var o, e bytes.Buffer
-		code := runme.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
+		x := m.io(c, vars)
+		x.Dir = memRoot // the program gives the setup the folder that the person stands in
+		code := runme.Run(args, strings.NewReader(stdin), &o, &e, x)
 		return result{Exit: code, Stdout: o.String(), Stderr: e.String()}
 	}
 	return m.se(c, vars, stdin, args)

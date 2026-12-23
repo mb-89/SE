@@ -3,17 +3,27 @@
   text: 'shell: git clone https://github.com/<owner>/<repository> se && cd se / se/RUNME setup install --editable . # expect: SE is built from this working tree; `se/RUNME setup list` shows SE as "editable, from ."'
   serves: [S9.r1]
   level: system
-  kind: api
-  setup: []
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - terminal: false
+    - se_project: {}
+    - file: {path: component.yaml, text: "name: se\n"}
   run:
-    args:
-      case: S9.u1.e1
-    call: pending
+    steps:
+      - cmd: RUNME setup install --editable .
+      - cmd: RUNME setup list
   want:
-    result:
-      written: true
+    exit: 0
+    stdout_contains:
+      - 'se {version} ('
+      - 'se editable, from . (for every project of this machine)'
+    files:
+      se.local.yaml: 'editable: .'
+      '{install}/apm.lock': '"se": "{version}"'
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The clone is the project of the case, with the mark of SE. RUNME.cmd builds the SE of its own folder before it installs: TestTheSectionStartsSE in internal/runme does that on a copy of SE.'
 - id: S9.u1.e2
   source: stories/story-09-develop-and-release-se.md
   text: 'shell: claude # expect: SE starts as in any SE project; the status bar shows the project "se" and the step in work'
