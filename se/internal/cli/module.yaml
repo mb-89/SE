@@ -29,7 +29,6 @@ ports:
   benchmark: {port: call request answer, name: benchmark/run}
   history: {port: call request answer, name: benchmark/history}
   retro: {port: call request answer, name: retro/run}
-  scripts: {port: call request answer, name: scripts/record}
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}

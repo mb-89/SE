@@ -73,14 +73,20 @@ func TestPushCommitsTheScripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	long := strings.Repeat("a sentence that has very many words in it and that does not end ", 9) + ".\n"
-	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n"} {
+	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n", "key.py": "open('/home/" + "pat/data.csv')\n"} {
 		_ = tree.Seed(".se/scratch/"+p, []byte(s))
 	}
 	a := PushWork(x, schema())
-	for _, want := range []string{"committed first", "Scripts: `docs/scripts/work/scripts.md` (1 script)", "every file is committed"} {
+	for _, want := range []string{"committed first", "Scripts: `docs/scripts/work/scripts.md` (1 script, 1 file stays on this machine)", "every file is committed"} {
 		if a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 			t.Errorf("no %q in %+v", want, a)
 		}
+	}
+	if said := fmt.Sprint(a.Warnings); !strings.Contains(said, ".se/scratch/key.py is not committed: line 1 holds a user-profile-path") || !strings.Contains(said, "then se push") {
+		t.Errorf("no warning names the private script: %s", said)
+	}
+	if ps, _ := g.Files("origin/main"); strings.Contains(strings.Join(ps, " "), "key.py") {
+		t.Errorf("the private script is pushed: %v", ps)
 	}
 	if b, err := g.Show("origin/main", "docs/scripts/work/test_a.py"); err != nil || len(b) == 0 {
 		t.Errorf("not pushed: %v", err)

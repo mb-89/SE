@@ -249,10 +249,6 @@
         name:
           - pages/import
         port: call request answer
-      scripts:
-        name:
-          - scripts/record
-        port: call request answer
       settings:
         name:
           - settings/effective
@@ -277,7 +273,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: f438b743881e
+  hash: 7be39747aa03
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1328,10 +1324,6 @@
         name:
           - pages/import
         port: call request answer
-      scripts:
-        name:
-          - scripts/record
-        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -1347,7 +1339,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 5ab13093f90c
+  hash: bcad59602bdd
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -2473,13 +2465,6 @@
           tool: runs the retro for the agent
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
-      - help: Commits each file of the scratch folder .se/scratch/ under docs/scripts/, in a folder for the branch, with a list that names them. A script goes with its output, the files that have its name and another ending. Private data is removed first. A binary file or a file over 1 MB stays on this machine, and the list names it. The answer is the line for the field report. se push does the same by itself.
-        name: scripts
-        places:
-          shell: commits the scripts and prints the line for the field report
-          tool: commits the scripts of the scratch folder .se/scratch/ with their output and gives the line for the field report
-        purpose: commit the one-off scripts of the session with their output
-        request: scripts/record
     element: learn
     errors:
       - description: The note is empty.
@@ -2515,9 +2500,6 @@
       - description: The benchmark could not time its task with the agent.
         id: learn.bench.failed
         remedy: check that the agent runs by itself, then run se bench --agent again
-      - description: SE could not commit the one-off scripts. They are still in the scratch folder.
-        id: scripts.failed
-        remedy: do what the line says, then run se scripts again
       - description: The entry for the list of risks lacks something, or has a wrong value.
         id: learn.raid.entry
         remedy: add what the line names; the line shows the form
@@ -2537,9 +2519,6 @@
       - kind: command
         text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
-      - kind: command
-        text: Commits each file of the scratch folder .se/scratch/ under docs/scripts/, in a folder for the branch, with a list that names them. A script goes with its output, the files that have its name and another ending. Private data is removed first. A binary file or a file over 1 MB stays on this machine, and the list names it. The answer is the line for the field report. se push does the same by itself.
-        topic: scripts
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
@@ -2577,9 +2556,6 @@
         text: 'The benchmark could not time its task with the agent. Remedy: check that the agent runs by itself, then run se bench --agent again.'
         topic: learn.bench.failed
       - kind: error
-        text: 'SE could not commit the one-off scripts. They are still in the scratch folder. Remedy: do what the line says, then run se scripts again.'
-        topic: scripts.failed
-      - kind: error
         text: 'The entry for the list of risks lacks something, or has a wrong value. Remedy: add what the line names; the line shows the form.'
         topic: learn.raid.entry
       - kind: error
@@ -2604,8 +2580,8 @@
         topic: retro
       - kind: term
         see:
-          - scripts
-        text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. se scripts and se push commit what is in it under docs/scripts/, so that you can find later what made a result.
+          - push
+        text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. se push commits what is in it under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and se push names it.
         topic: scratch
     owns:
       - format: bench/1
@@ -2686,10 +2662,6 @@
         name:
           - programs/run
         port: call request answer
-      scripts:
-        name:
-          - scripts/record
-        port: answer request answer
       sessions:
         name:
           - session/events
@@ -2708,7 +2680,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 3683a3c9fc0c
+  hash: 8cc9ead2ca1c
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -3119,9 +3091,6 @@
         text: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
         topic: guard.tools.replaced
       - kind: guard
-        text: A script in the temp folder of the machine is lost, and nobody can find later what made a result. SE commits the scripts of the scratch folder with their output (se scripts).
-        topic: guard.scripts.scratch
-      - kind: guard
         text: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         topic: guard.shell.nested
       - kind: guard
@@ -3471,12 +3440,6 @@
         match: []
         name: tools.replaced
         remedy: use the tool that the cause names
-      - expectation: a one-off script stands in the scratch folder .se/scratch/, or in a repository
-        help: A script in the temp folder of the machine is lost, and nobody can find later what made a result. SE commits the scripts of the scratch folder with their output (se scripts).
-        level: warn
-        match: []
-        name: scripts.scratch
-        remedy: put the script and its output into .se/scratch/ and run it there; se scripts or se push commits them
       - expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
         help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         level: block
@@ -3538,7 +3501,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9ede523f9cbf
+  hash: 5c4f0e78f7da
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

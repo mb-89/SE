@@ -31,7 +31,10 @@ type Script struct {
 }
 
 // Held is a file that stays in the scratch folder, and why.
-type Held struct{ File, Why string }
+type Held struct {
+	File, Why string
+	Private   bool // it holds private data: no list names it, for the list is committed
+}
 
 // Record is what one record of the scratch folder committed.
 type Record struct {
@@ -42,10 +45,10 @@ type Record struct {
 	Commit  string // "" when all of it was committed before
 }
 
-// Line is the line that the field report holds.
+// Line is the line for the field report; "" when nothing was committed.
 func (r Record) Line() string {
-	if r.Index == "" {
-		return "no scripts in " + scratchDir
+	if r.Commit == "" {
+		return ""
 	}
 	files := func(n int, one, many string) string {
 		if n == 1 {
@@ -78,46 +81,64 @@ func recordOwner(x sio.IO) string {
 }
 
 // RecordScripts commits each file of the scratch folder below docs/scripts/<branch>/ (F54.e): a script with its output,
-// and a list that names them. The private data is removed first. The commit takes only that folder, and the files leave
-// the scratch folder only after it. A file that stays on the machine is named in the list.
+// and a list that names them. The commit takes only that folder, and the files leave the scratch folder only after it. A
+// file in which the private check finds something stays, and so does the output of such a script: a repository may be
+// public, and a commit is for good (F54.d). A binary file and a large one stay too, and the list names them.
 func RecordScripts(x sio.IO) (Record, error) {
 	names := scratchFiles(x.Files, scratchDir)
 	if len(names) == 0 {
 		return Record{}, nil
 	}
-	clean, err := cleaner(x)
+	private, err := privateList(x)
 	if err != nil {
 		return Record{}, err
 	}
 	dir := scriptsDir + recordOwner(x) + "/"
 	r := Record{Index: dir + scriptsFile}
 	texts := map[string][]byte{}
-	for _, n := range names {
-		b, err := x.Files.Read(scratchDir + n)
-		switch name := clean(n); {
-		case err != nil:
-			r.Held = append(r.Held, Held{name, "SE cannot read it"})
-		case name != n:
-			r.Held = append(r.Held, Held{name, "its name is private"})
-		case bytes.IndexByte(b, 0) >= 0:
-			r.Held = append(r.Held, Held{n, "binary"})
-		case len(b) > mostBytes:
-			r.Held = append(r.Held, Held{n, fmt.Sprintf("%.1f MB, over 1 MB", float64(len(b))/mostBytes)})
-		default:
-			texts[n] = []byte(clean(string(b)))
+	var groups [][]string
+	for _, g := range grouped(names) {
+		var kept []string
+		closed := false
+		for _, n := range g {
+			b, err := x.Files.Read(scratchDir + n)
+			_, inName := private.Scrub(n)
+			_, hits := private.Scrub(string(b))
+			switch {
+			case closed:
+				r.Held = append(r.Held, Held{n, "it goes with " + g[0], true})
+			case err != nil:
+				r.Held = append(r.Held, Held{n, "SE cannot read it", true})
+			case len(inName) > 0:
+				r.Held = append(r.Held, Held{n, "its name holds a " + inName[0].Label, true})
+			case len(hits) > 0:
+				r.Held = append(r.Held, Held{n, fmt.Sprintf("line %d holds a %s", hits[0].Line, hits[0].Label), true})
+			case bytes.IndexByte(b, 0) >= 0:
+				r.Held = append(r.Held, Held{File: n, Why: "binary"})
+			case len(b) > mostBytes:
+				r.Held = append(r.Held, Held{File: n, Why: fmt.Sprintf("%.1f MB, over 1 MB", float64(len(b))/mostBytes)})
+			default:
+				texts[n] = b
+				kept = append(kept, n)
+			}
+			closed = closed || n == g[0] && len(kept) == 0 && r.Held[len(r.Held)-1].Private
+		}
+		if len(kept) > 0 {
+			groups = append(groups, kept)
 		}
 	}
 	old, err := x.Files.Read(r.Index)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return Record{}, err
 	}
-	list := cmp.Or(string(old), "---\nformat: "+scriptsFormat+"\n---\n\n# Scripts\n\nEach one ran once in a session, and its output is beside it.\n\n")
+	first := "---\nformat: " + scriptsFormat + "\n---\n\n# Scripts\n\nEach one ran once in a session, and its output is beside it.\n\n"
+	list := cmp.Or(string(old), first)
 	add := func(line string) {
 		if !strings.Contains(list, line+"\n") {
 			list += line + "\n"
 		}
 	}
-	for _, g := range grouped(texts) {
+	for _, g := range groups {
 		mark, err := free(x.Files, dir, g, texts)
 		if err != nil {
 			return Record{}, err
@@ -142,7 +163,12 @@ func RecordScripts(x sio.IO) (Record, error) {
 		}
 	}
 	for _, h := range r.Held {
-		add("- `" + h.File + "`, not committed: " + h.Why)
+		if !h.Private {
+			add("- `" + h.File + "`, not committed: " + h.Why)
+		}
+	}
+	if list == first {
+		return Record{Held: r.Held}, nil // nothing to keep
 	}
 	if err := x.Files.Write(r.Index, []byte(list), owner); err != nil {
 		return Record{}, err
@@ -200,17 +226,15 @@ func marked(p, stem, mark string) string { return stem + mark + strings.TrimPref
 
 // grouped gives the files in groups: a script with its output after it, or any other file alone. The output of a script
 // starts with the stem of the script and a dot; the longest stem wins.
-func grouped(texts map[string][]byte) [][]string {
+func grouped(names []string) [][]string {
 	var scripts, rest []string
-	for n := range texts {
+	for _, n := range names {
 		if shell.IsScript(n) {
 			scripts = append(scripts, n)
 		} else {
 			rest = append(rest, n)
 		}
 	}
-	slices.Sort(scripts)
-	slices.Sort(rest)
 	out := make([][]string, len(scripts))
 	for i, s := range scripts {
 		out[i] = []string{s}

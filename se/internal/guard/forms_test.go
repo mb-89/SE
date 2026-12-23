@@ -94,7 +94,6 @@ func guarded() map[string][]string {
 		"settings.agent-change": {"se config set rule.x off"},
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
-		"scripts.scratch":       {"python3 /tmp/se/x.py"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},
 		"acts.reserved":         {"gh issue close 7", "gh api graphql -F query=@close.graphql"},
 		"shell.nested":          {"bash -c ls"},

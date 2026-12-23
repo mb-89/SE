@@ -66,14 +66,6 @@ package msg
 	}
 }
 
-#requests: "scripts/record": {
-	commands: ["scripts"]
-	examples: "the end of a session with one script": {
-		ask: {args: {}, actor: "agent", session: "s-41"}
-		answer: text: =~"^Scripts: "
-	}
-}
-
 #requests: "retro/accept": {
 	actions: ["on proposal 2, press \"Accept\""]
 	examples: "accept proposal 2": {

@@ -465,8 +465,6 @@ const (
 	ResolveTypeMismatch known = "resolve.type.mismatch"
 	// ResolveWriterTwo: Two modules give the same value, or answer the same request. Only one may.
 	ResolveWriterTwo known = "resolve.writer.two"
-	// ScriptsFailed: SE could not commit the one-off scripts. They are still in the scratch folder.
-	ScriptsFailed known = "scripts.failed"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "se.unexpected"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.

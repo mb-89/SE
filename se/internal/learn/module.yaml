@@ -29,13 +29,6 @@ commands:
         type: bool
         help: run an overhaul now, due or not
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
-  - name: scripts
-    purpose: commit the one-off scripts of the session with their output
-    help: Commits each file of the scratch folder .se/scratch/ under docs/scripts/, in a folder for the branch, with a list that names them. A script goes with its output, the files that have its name and another ending. Private data is removed first. A binary file or a file over 1 MB stays on this machine, and the list names it. The answer is the line for the field report. se push does the same by itself.
-    places:
-      shell: commits the scripts and prints the line for the field report
-      tool: commits the scripts of the scratch folder .se/scratch/ with their output and gives the line for the field report
-    request: scripts/record
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
@@ -51,8 +44,8 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. se scripts and se push commit what is in it under docs/scripts/, so that you can find later what made a result.
-    see: [scripts]
+    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. se push commits what is in it under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and se push names it.
+    see: [push]
 
 # The errors of the module (ER1.0): each ID starts with a word of the module.
 errors:
@@ -89,9 +82,6 @@ errors:
   - id: learn.bench.failed
     description: The benchmark could not time its task with the agent.
     remedy: check that the agent runs by itself, then run se bench --agent again
-  - id: scripts.failed
-    description: SE could not commit the one-off scripts. They are still in the scratch folder.
-    remedy: do what the line says, then run se scripts again
   - id: learn.raid.entry
     description: The entry for the list of risks lacks something, or has a wrong value.
     remedy: add what the line names; the line shows the form
@@ -118,7 +108,6 @@ ports:
   list: {port: answer request note, name: notes/list}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
-  scripts: {port: answer request answer, name: scripts/record}
   accept: {port: answer request answer, name: retro/accept}
   store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}

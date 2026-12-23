@@ -7,7 +7,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
-	"se/internal/process/guards/shell"
 )
 
 // writeTools are the harness tools that write the file their input names; any other tool with a path reads it.
@@ -80,33 +79,6 @@ func (e *Element) outside(at Place, abs string) *line.Entry {
 		return nil
 	}
 	return &line.Entry{Rule: Outside, Cause: abs + " is outside the repository"}
-}
-
-// lost finds the first script that the simple commands runs run from the temp folder of the machine (scripts.scratch):
-// there it is lost with its session. A script that a repository holds is none, this project's included. A cd leads the
-// commands after it.
-func lost(runs []shell.Run, at Place) *line.Entry {
-	if at.Files == nil {
-		return nil
-	}
-	for _, r := range runs {
-		if len(r.Words) == 2 && r.Words[0] == "cd" {
-			at.Dir = at.Path(r.Words[1])
-			continue
-		}
-		p := shell.ScriptOf(r.Words)
-		if p == "" {
-			continue
-		}
-		abs := at.Path(p)
-		if _, err := at.Files.Rel(abs); err == nil || !at.Files.Within(abs, nil) {
-			continue
-		}
-		if _, ok := at.Files.Holder(abs); !ok {
-			return &line.Entry{Rule: scratch, Cause: "the script " + abs + " is in the temp folder, where it is lost"}
-		}
-	}
-	return nil
 }
 
 // held judges a write to the place h in the repository that holds it: nil unless that is an SE project and the place is

@@ -107,11 +107,6 @@ sentinel:
     level: warn
     expectation: a step that a tool replaces runs through the tool
     remedy: use the tool that the cause names
-  - name: scripts.scratch
-    help: A script in the temp folder of the machine is lost, and nobody can find later what made a result. SE commits the scripts of the scratch folder with their output (se scripts).
-    level: warn
-    expectation: a one-off script stands in the scratch folder .se/scratch/, or in a repository
-    remedy: put the script and its output into .se/scratch/ and run it there; se scripts or se push commits them
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
     expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"

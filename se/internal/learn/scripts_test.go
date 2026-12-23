@@ -83,25 +83,62 @@ func TestNoScratchNoRecord(t *testing.T) {
 	x, _ := scripted(t, nil)
 	before, _ := x.VCS.Head("HEAD")
 	r := recorded(t, x)
-	if after, _ := x.VCS.Head("HEAD"); r.Index != "" || after.ID != before.ID || r.Line() != "no scripts in .se/scratch/" {
+	if after, _ := x.VCS.Head("HEAD"); r.Index != "" || after.ID != before.ID || r.Line() != "" {
 		t.Errorf("%+v %q", r, r.Line())
 	}
 }
 
-// F54.d, F54.e: private data is removed from a script, its output and the names in the list.
-func TestScriptScrubbed(t *testing.T) {
-	x, tree := scripted(t, map[string]string{"a.py": "who = 'zebra corp'\nhome = '/home/pat/x'\n", "a.txt": "zebra corp\n", "zebra corp.txt": "x\n"})
-	x.Home = "/home/pat"
-	x.Files = homed{tree}
+// F54.d, F54.e: a file with a secret or other private data, in each form that the private check knows, is not committed; no
+// commit and no list names it, and neither does its output. The other files are.
+func TestPrivateScriptStays(t *testing.T) {
+	forms := map[string]string{
+		"token": "t = '" + "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8" + "'\n",
+		"flag":  "run --password " + "Tr0ub4dor" + "\n",
+		"login": "curl https://pat:" + "Tr0ub4dor" + "@example.org\n",
+		"key":   "-----BEGIN " + "PRIVATE KEY-----\nabc\n",
+		"mail":  "to = 'pat.smith" + "@corp-mail.com'\n",
+		"home":  "open('/home/" + "pat/data.csv')\n",
+		"term":  "who = 'zebra corp'\n",
+	}
+	scratch := map[string]string{"fine.py": "print(1)\n", "zebra corp.txt": "x\n"}
+	for n, s := range forms {
+		scratch[n+".py"], scratch[n+".txt"] = "import os\n"+s, "output of "+n+"\n"
+	}
+	x, tree := scripted(t, scratch)
+	x.Home, x.Files = "/home/pat", homed{tree}
 	r := recorded(t, x)
-	for _, p := range []string{"a.py", "a.txt", "scripts.md"} {
-		b, err := tree.Read("docs/scripts/work-LN-9/" + p)
-		if err != nil || strings.Contains(string(b), "zebra") || strings.Contains(string(b), "/home/pat") {
-			t.Errorf("%s: %q %v", p, b, err)
+	all, _ := x.VCS.Files("HEAD")
+	if want := []string{"a.md", "docs/scripts/work-LN-9/fine.py", "docs/scripts/work-LN-9/scripts.md"}; !slices.Equal(all, want) {
+		t.Errorf("committed: %v", all)
+	}
+	list, _ := tree.Read(r.Index)
+	c, _ := x.VCS.Head("HEAD")
+	for n := range forms {
+		i := slices.IndexFunc(r.Held, func(h Held) bool { return h.File == n+".py" })
+		if i < 0 || !r.Held[i].Private || !strings.HasPrefix(r.Held[i].Why, "line 2 holds a ") {
+			t.Errorf("%s: %+v", n, r.Held)
+		}
+		if strings.Contains(string(list)+c.Message, n+".") {
+			t.Errorf("%s is named in public:\n%s", n, list)
 		}
 	}
-	if len(r.Held) != 1 || strings.Contains(r.Line(), "zebra") {
-		t.Errorf("a file with a private name: %+v", r)
+	if left := scratchFiles(tree, scratchDir); len(left) != 2*len(forms)+1 {
+		t.Errorf("left: %v", left)
+	}
+	put(t, tree, map[string]string{"term.py": "who = 'somebody'\n"}) // repaired: the next push takes it, with its output
+	if r := recorded(t, x); len(r.Scripts) != 1 || !slices.Equal(r.Scripts[0].Outputs, []string{"term.txt"}) {
+		t.Errorf("repaired: %+v", r)
+	}
+}
+
+// With private files alone nothing is written into the project.
+func TestOnlyPrivateScripts(t *testing.T) {
+	x, tree := scripted(t, map[string]string{"a.py": "open('/home/" + "pat/data.csv')\n"})
+	if r := recorded(t, x); r.Commit != "" || r.Line() != "" || len(r.Held) != 1 {
+		t.Errorf("%+v", r)
+	}
+	if _, err := tree.List("docs/scripts"); err == nil {
+		t.Error("a list of nothing")
 	}
 }
 
@@ -119,7 +156,7 @@ func (h homed) Read(p string) ([]byte, error) {
 func TestHeldFiles(t *testing.T) {
 	x, tree := scripted(t, map[string]string{"a.py": "a\n", "a.png": "\x89PNG\x00", "a.log": strings.Repeat("x", 1<<20+400<<10)})
 	r := recorded(t, x)
-	if want := []Held{{"a.log", "1.4 MB, over 1 MB"}, {"a.png", "binary"}}; !slices.Equal(r.Held, want) {
+	if want := []Held{{File: "a.log", Why: "1.4 MB, over 1 MB"}, {File: "a.png", Why: "binary"}}; !slices.Equal(r.Held, want) {
 		t.Errorf("held: %+v", r.Held)
 	}
 	list, _ := tree.Read(r.Index)

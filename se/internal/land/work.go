@@ -34,19 +34,25 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 
 // scripts commits the one-off scripts of the session before the push (F54.e), and gives the line for the answer; "" for
 // none. In a project that se-flow manages it does so only on the branch of a card. Scripts that it cannot commit stay
-// where they are, and stop no push.
+// where they are and stop no push; a warning names each file that holds private data.
 func scripts(x sio.IO) (string, []cli.Note) {
 	if branch, err := x.VCS.Branch(); err != nil || state.Flow(x.VCS) && !state.CardBranch(branch) {
 		return "", nil
 	}
 	r, err := learn.RecordScripts(x)
 	if err != nil {
-		return "", []cli.Note{{Cause: "the one-off scripts of the session are not committed (" + vcs.Line(err) + ")", Remedy: "repair what the cause names, then se scripts"}}
+		return "", []cli.Note{{Cause: "the one-off scripts of the session are not committed (" + vcs.Line(err) + ")", Remedy: "repair what the cause names, then se push"}}
+	}
+	var notes []cli.Note
+	for _, h := range r.Held {
+		if h.Private {
+			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is not committed: " + h.Why, Remedy: "take it out of the file, then se push; or delete the file"})
+		}
 	}
 	if r.Commit == "" {
-		return "", nil
+		return "", notes
 	}
-	return "committed first, for the field report: " + r.Line(), nil
+	return "committed first, for the field report: " + r.Line(), notes
 }
 
 // pushWork is PushWork for the commits that are there.

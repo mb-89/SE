@@ -29,7 +29,7 @@ var (
 )
 
 // The folders of the one-off scripts of a session (F54.e). ScratchDir is where a session writes and runs them, with their
-// output: each checkout has its own, and Git ignores it. ScriptsDir is where se scripts and se push commit them. No check
+// output: each checkout has its own, and Git ignores it. ScriptsDir is where se push commits them. No check
 // and no test run reads that folder: a script stays as it ran.
 const (
 	ScratchDir = ".se/scratch/"

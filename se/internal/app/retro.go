@@ -56,19 +56,3 @@ func switchable() []string {
 	slices.Sort(rules)
 	return rules
 }
-
-// scripts is `se scripts` and the agent's se_scripts (F54.e): it commits the one-off scripts of the session and gives the
-// line for the field report.
-func scripts(x sio.IO) cli.Answer {
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE keeps no scripts here", "")
-	}
-	if branch, _ := x.VCS.Branch(); state.Flow(x.VCS) && !state.CardBranch(branch) {
-		return cli.Refuse(errid.LandBranchCard, "se-flow manages this project, and SE commits the scripts only on the branch of a card", state.ToCard+", then se scripts")
-	}
-	r, err := learn.RecordScripts(x)
-	if err != nil {
-		return cli.Fail(errid.ScriptsFailed, "the scripts are not committed: "+err.Error(), "repair what the cause names, then se scripts again")
-	}
-	return cli.Result(r.Line())
-}
