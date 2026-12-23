@@ -977,6 +977,18 @@
         level: error
         name: datalang.stale
         remedy: take the row off
+      - description: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
+        expects: each operation with a budget of cost stays within it
+        id: chk-100
+        level: info
+        name: test.budget
+        remedy: make the operation cheaper, or change the budget of the test and say why
+      - description: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
+        expects: a research report opens with its answer and asks at most three questions
+        id: chk-101
+        level: warning
+        name: report.answer
+        remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself
     help:
       - kind: command
         text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
@@ -999,6 +1011,9 @@
       - kind: parameter
         text: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
         topic: tests.exit
+      - kind: parameter
+        text: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history (a project setting)
+        topic: tests.baseline
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
@@ -1536,6 +1551,16 @@
         topic: chk-099
         was:
           - datalang.stale
+      - kind: rule
+        text: 'A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes. Remedy: make the operation cheaper, or change the budget of the test and say why.'
+        topic: chk-100
+        was:
+          - test.budget
+      - kind: rule
+        text: 'A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions. Remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself.'
+        topic: chk-101
+        was:
+          - report.answer
       - kind: term
         see:
           - cfg get
@@ -1588,6 +1613,9 @@
         schema: string | *""
       - help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
         key: tests.exit
+        schema: '*"off" | "on"'
+      - help: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history (a project setting)
+        key: tests.baseline
         schema: '*"off" | "on"'
     part: true
     ports:
@@ -1716,7 +1744,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 4f9d88532ed6
+  hash: 1ed33a35d4fa
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

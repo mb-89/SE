@@ -66,6 +66,6 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 			return *no
 		}
 		a.Result = fmt.Sprintf("pushed %.6s to %s", head.ID, work) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main))
-		return a
+		return shared(x, a, remote, head.ID, id, head.ID)
 	})
 }

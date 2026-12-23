@@ -82,7 +82,8 @@ func Why() string {
 	return ""
 }
 
-// AtMost fails t when op runs more instructions than budget converts to (Budget). It runs as the subtest label:
+// AtMost notes it when op runs more instructions than budget converts to (Budget): the test passes, and se test makes a
+// finding of the line (Over). A budget advises, it never stops a push or a release. It runs as the subtest label:
 // a copy of the test binary runs the test again under Callgrind and counts op alone. It skips the subtest, with
 // the reason, where no count can run. The count runs in parallel, after the test's body: op must not depend on
 // what the test does after AtMost, and the test must not set environment variables (t.Setenv).
@@ -144,8 +145,15 @@ func measure(t *testing.T, label string, op func(), parallel bool, then func(*te
 	return n
 }
 
+// teller is what check needs of a test: it can tell, and it has no way to fail the test.
+type teller interface {
+	Helper()
+	Log(args ...any)
+	Logf(format string, args ...any)
+}
+
 // check holds n against the budget.
-func check(t *testing.T, n uint64, budget time.Duration) {
+func check(t teller, n uint64, budget time.Duration) {
 	t.Helper()
 	f := ReadFactor()
 	limit := Budget(budget)
@@ -156,9 +164,14 @@ func check(t *testing.T, n uint64, budget time.Duration) {
 	t.Logf("%s instructions; budget %s = %v x %.0f instructions per ms%s", group(n), group(limit), budget,
 		f.InstructionsPerMs, mark)
 	if n > limit {
-		t.Errorf("%s instructions; want at most %s (%v on the reference machine)", group(n), group(limit), budget)
+		t.Log(over(fmt.Sprintf("%s instructions, at most %s (%v on the reference machine)", group(n), group(limit), budget)))
 	}
 }
+
+// Over begins the line that a test over its budget prints. The adapter of Go in testsel reads it (testsel.overBudget).
+const Over = "cost: over budget: "
+
+func over(what string) string { return Over + what }
 
 // child says whether this process is a copy that counts. In the copy that counts t, it counts each op
 // by the client requests, and ends the process.
@@ -211,7 +224,7 @@ func callgrind(out string) []string {
 	return []string{"--tool=callgrind", "--cache-sim=no", "--callgrind-out-file=" + out}
 }
 
-// AtMostCommand fails t when the program of cmd, run once under Callgrind, runs more instructions than budget
+// AtMostCommand notes it, as AtMost does, when the program of cmd, run once under Callgrind, runs more instructions than budget
 // converts to. The count holds the program's own process from its start, without its children. It gives the
 // program's exit code, standard output and standard error for the test's own checks.
 func AtMostCommand(t *testing.T, label string, budget time.Duration, cmd *exec.Cmd) (code int, stdout, stderr string) {

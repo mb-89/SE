@@ -17,7 +17,7 @@ import (
 
 // proseRules are the prose rules (F32), each with its own level.
 func proseRules() []string {
-	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable)}
+	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable), string(errid.ReportAnswer)}
 }
 
 // maxWords is the most words a sentence has (ASD-STE100).
@@ -38,11 +38,13 @@ var (
 	// may stand before a closing mark: "(It ran.)", "**Want.**".
 	proseToken = regexp.MustCompile("\\w+(?:['’./_-]+\\w+)*" + `|[.!?]+[*_"'”’)\]]*(\s|$)`)
 	// codeFence begins a code block, also in a quote or a list item. Marks that close on their line are a code span.
-	codeFence   = regexp.MustCompile("^(?:[\\s>]|[-*+]\\s|\\d+[.)]\\s)*(?:(`{3,})[^`]*|(~{3,}).*)$")
-	listItem    = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s+`)
-	headingLine = regexp.MustCompile(`^\s*#{1,6}\s+`)
-	quoteMark   = regexp.MustCompile(`^\s*>\s?`)
-	tableRow    = regexp.MustCompile(`^\s*\|`)
+	codeFence = regexp.MustCompile("^(?:[\\s>]|[-*+]\\s|\\d+[.)]\\s)*(?:(`{3,})[^`]*|(~{3,}).*)$")
+	// researchReport is the line of the front matter that makes a document a research report.
+	researchReport = regexp.MustCompile(`(?m)^template:\s*["']?research\b`)
+	listItem       = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s+`)
+	headingLine    = regexp.MustCompile(`^\s*#{1,6}\s+`)
+	quoteMark      = regexp.MustCompile(`^\s*>\s?`)
+	tableRow       = regexp.MustCompile(`^\s*\|`)
 	// delimiterRow is the second line of a table with a header: dashes in each cell, with a colon at either end or none.
 	delimiterRow = regexp.MustCompile(`^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$`)
 	codeSpan     = regexp.MustCompile("```.+?```|``.+?``|`[^`]*`")
@@ -59,6 +61,8 @@ type listWord struct {
 	use string
 }
 
+// compileWords is commonWords with its patterns compiled. A text asks once, not once for each line: se check --cost shows
+// what that costs.
 func compileWords() []listWord {
 	var out []listWord
 	for _, w := range commonWords() {
@@ -118,15 +122,16 @@ type at struct {
 }
 
 // Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
-// line where it starts), each word of SE's list, and a table without its header row (on its first line). Code is not
-// prose. The findings have their rule and no severity (the level in force sets it).
+// line where it starts), each word of SE's list, a table without its header row (on its first line), and a research report
+// that does not answer first. Code is not prose. The findings have their rule and no severity (the level in force sets it).
 func Prose(b []byte) []Finding {
 	lines, ok := codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
+	words := compileWords()
 	for i, l := range lines {
 		l = blank(linkTarget, l)
 		lines[i] = l
-		for _, w := range compileWords() {
+		for _, w := range words {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
 				found = append(found, at{Finding{Rule: string(errid.ProseWords), Line: i + 1,
@@ -135,6 +140,7 @@ func Prose(b []byte) []Finding {
 			}
 		}
 	}
+	found = append(found, answerFirst(b, lines, ok)...)
 	found = append(found, sentences(lines, ok)...)
 	slices.SortStableFunc(found, func(a, b at) int {
 		if a.Line != b.Line {
@@ -199,6 +205,50 @@ func tables(raw, lines []string, ok []bool) []at {
 			continue
 		}
 		out = append(out, at{Finding{Rule: string(errid.ProseTable), Line: i + 1, Cause: cause, Remedy: remedy}, 0})
+	}
+	return out
+}
+
+// maxAsked is the most questions a research report asks before the work can go on.
+const maxAsked = 3
+
+// answerFirst gives a finding for a research report (template: research) whose first paragraph ends with a question, and
+// one when its sections of questions ask more than maxAsked, on the first question too many.
+func answerFirst(b []byte, lines []string, ok []bool) []at {
+	front, _, _ := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n"), "\n---")
+	if !strings.HasPrefix(string(b), "---") || !researchReport.MatchString(front) {
+		return nil
+	}
+	var out []at
+	add := func(line int, cause, remedy string) {
+		out = append(out, at{Finding{Rule: string(errid.ReportAnswer), Line: line + 1, Cause: cause, Remedy: remedy}, 0})
+	}
+	asks := func(l string) bool { return strings.HasSuffix(strings.TrimRight(l, " *_\"”)"), "?") }
+	first, last, opened := -1, "", false // the first paragraph: where it starts, and its last line
+	asked, inQuestions := 0, false
+	for i, l := range append(slices.Clone(lines), "") {
+		blankLine := i == len(lines) || !ok[i] || strings.TrimSpace(l) == ""
+		heading := !blankLine && headingLine.MatchString(l)
+		if heading {
+			inQuestions = strings.Contains(strings.ToLower(l), "question")
+		}
+		switch {
+		case opened:
+		case first >= 0 && (blankLine || heading):
+			if opened = true; asks(last) {
+				add(first, "the report opens with a question", "open with the answer that the evidence gives, and ask after it")
+			}
+		case !blankLine && !heading:
+			if first < 0 {
+				first = i
+			}
+			last = l
+		}
+		if !blankLine && !heading && inQuestions && listItem.MatchString(l) && asks(l) {
+			if asked++; asked == maxAsked+1 {
+				add(i, fmt.Sprintf("the report asks more than %d questions", maxAsked), "keep the questions that stop the work, and answer the others from the evidence")
+			}
+		}
 	}
 	return out
 }

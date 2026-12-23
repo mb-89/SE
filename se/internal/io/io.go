@@ -225,6 +225,12 @@ type VersionControl interface {
 	// When expect is not in the local branch, it answers ErrNotMerged and does not push. An empty expect: the
 	// remote has no such branch yet.
 	PushWithLease(remote, branch, expect string) error
+	// Annotations gives the notes name that the remote keeps beside the newest n commits of ref, newest first. A commit
+	// with none is left out, and so is a remote with none. No file and no branch changes.
+	Annotations(remote, name, ref string, n int) ([]string, error)
+	// Annotate adds text to the note name of the commit id on the remote. A note is no part of the commit: its id stays.
+	// Text of two machines for one commit is there twice, never lost.
+	Annotate(remote, name, id, text string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.

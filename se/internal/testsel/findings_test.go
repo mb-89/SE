@@ -11,6 +11,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/settings"
+	"se/internal/testkit/cost"
 	"se/internal/testkit/fakehub"
 )
 
@@ -59,6 +60,43 @@ func TestDeliberatelyFlakyIsNote(t *testing.T) {
 	}
 	if got := openOf(t, x, TestRule); len(got) != 0 {
 		t.Fatalf("chk-034 after the pass: %q", got)
+	}
+}
+
+// F10.a: a test over its budget of cost passes, and gives one note with the count and the budget; no error, so it stops
+// no push and no release. A run within the budget closes the note.
+func TestOverBudgetIsANote(t *testing.T) {
+	if overBudget != cost.Over {
+		t.Fatalf("the line of a test over its budget: read as %q, written as %q", overBudget, cost.Over)
+	}
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	run := sequence(&runs, "pass")
+	line := `{"Action": "output", "Package": "m/b", "Test": "TestB/read", "Output": "    cost.go:9: ` + cost.Over + `12 instructions, at most 10\\n"}` + "\n"
+	p.TeachProgram("go", func(args []string, in string) sio.Result {
+		r := run(args, in)
+		if strings.Contains(strings.Join(args, " "), "test -json") {
+			r.Stdout = line + r.Stdout
+		}
+		return r
+	})
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	if a := Test(x, nil, nil); a.Exit != 0 || !strings.Contains(a.Result, "1 passed") {
+		t.Fatalf("over the budget: %+v", a)
+	}
+	open, err := checks.Open(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(open.Findings) != 1 || open.Findings[0].Rule != BudgetRule || open.Findings[0].Severity != "info" ||
+		!strings.Contains(open.Findings[0].Cause, "TestB is over its budget: read: 12 instructions, at most 10") {
+		t.Fatalf("the note: %+v", open.Findings)
+	}
+	line = ""
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C is cheaper.\n"))
+	Test(x, nil, nil)
+	if got := openOf(t, x, BudgetRule); len(got) != 0 {
+		t.Fatalf("within the budget again: %q", got)
 	}
 }
 

@@ -30,10 +30,13 @@ type Result struct {
 	// test needs a pass with the same rest.
 	Rest string `json:"rest,omitempty"`
 	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
-	Flaky bool    `json:"flaky,omitempty"`
-	line  int     // the line of the test in its file, for its finding
-	out   string  // what a failed test printed
-	took  float64 // the seconds that go gives for it
+	Flaky bool `json:"flaky,omitempty"`
+	// Part says that a case of the test skipped itself: the pass is of the other cases, and it holds in this checkout alone.
+	Part bool    `json:"part,omitempty"`
+	line int     // the line of the test in its file, for its finding
+	out  string  // what a failed test printed
+	took float64 // the seconds that go gives for it
+	over string  // the budgets of cost that it is over, "; " between them: what it counted, and the budget
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -146,7 +149,7 @@ func passedIn(kept []Results) map[Result]bool {
 	for _, r := range kept {
 		for _, t := range r.Tests {
 			no := t.Result == "fail" || t.Flaky
-			t.Flaky = false
+			t.Flaky, t.Part = false, false
 			alone := t
 			alone.Rest = ""
 			switch {

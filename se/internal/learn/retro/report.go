@@ -43,6 +43,7 @@ type Overhaul struct {
 	Hotspots   []Hotspot
 	Principles []principles.Table
 	NeverFired []string
+	OverBudget []string // the tests that pass over their budget of cost, each with what it counted
 	Limits     Limits
 }
 
@@ -441,6 +442,14 @@ func (b *book) guards(r Report) note {
 	list("Refusals", "refusals", "Guard", "No guard refused a call.", refusals)
 	if len(refusals) > 0 {
 		s.WriteString("A refusal that is wrong becomes a test.\n\n")
+	}
+	if ws := Worths(r.Chats); len(ws) > 0 {
+		s.WriteString("## What the refusals cost\n\nThe time lost goes from the refused call to the start of the next one. A refused call that ran later in the same words was not kept away.\n\n")
+		var rows [][]string
+		for _, w := range ws {
+			rows = append(rows, []string{code(w.Name), fmt.Sprint(w.Refusals), took(w.Lost), fmt.Sprint(w.Same), fmt.Sprint(w.Again)})
+		}
+		s.WriteString(b.table("refusal-cost", []string{"Guard", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
 	}
 	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
 	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)

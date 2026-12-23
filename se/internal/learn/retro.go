@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/learn/notes"
@@ -457,6 +458,17 @@ func neverFired(x sio.IO, rules []string) []string {
 	return out
 }
 
+// overBudget names each test with an open note of a budget (F10.a): what it counted, and the budget.
+func overBudget(x sio.IO) []string {
+	var open []struct{ Path, Cause string }
+	_ = callInto(x, "E6.open_findings", `{"rule": "`+errid.TestBudget.String()+`"}`, &open)
+	var out []string
+	for _, f := range open {
+		out = append(out, f.Path+": "+f.Cause)
+	}
+	return out
+}
+
 // releasesDir holds the release records (C41 release/1, E8's): each names the tests the impact check missed.
 const releasesDir = ".se/releases"
 
@@ -491,7 +503,7 @@ func count(n int, one, more string) string {
 // overhaul measures what an overhaul adds (F22.g): the hotspots, the design principles and the rules that never
 // fired. It reads the committed files once, for both measures.
 func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
-	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules)}
+	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules), OverBudget: overBudget(x)}
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}

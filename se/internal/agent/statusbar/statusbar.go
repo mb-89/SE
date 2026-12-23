@@ -143,19 +143,29 @@ func allGreen(v any) bool {
 	return false
 }
 
-// Notes are what the band shows beside the values (AB5.7): a retro is due. The daemon's part
+// Notes are what the band shows beside the values (AB5.7): a retro or a release is due. The daemon's part
 // reads them from the machine and the project, which the band's writer does not reach.
 type Notes struct {
-	RetroDue bool   // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
-	Door     int    // Feed.Door; 0: the daemon has no local door
-	Date     string // Feed.Date
+	RetroDue bool // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
+	// ReleaseDue: a major change waits and the last release is a week old: "; release due" on line 2.
+	ReleaseDue bool
+	Door       int    // Feed.Door; 0: the daemon has no local door
+	Date       string // Feed.Date
 }
 
-// apply adds the notes to the feed. A foreign project gets no retro.
+// apply adds the notes to the feed. A foreign project gets neither.
 func (n Notes) apply(f *Feed) {
 	f.Door, f.Date = n.Door, n.Date
-	if n.RetroDue && f.Step != msg.NoMarker {
-		f.Step = strings.TrimPrefix(f.Step+"; retro due", "; ")
+	if f.Step == msg.NoMarker {
+		return
+	}
+	for _, due := range []struct {
+		on   bool
+		what string
+	}{{n.ReleaseDue, "release due"}, {n.RetroDue, "retro due"}} {
+		if due.on {
+			f.Step = strings.TrimPrefix(f.Step+"; "+due.what, "; ")
+		}
 	}
 }
 

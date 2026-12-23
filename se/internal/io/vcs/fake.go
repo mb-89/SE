@@ -51,6 +51,7 @@ type graph struct {
 type Bare struct {
 	Refs    map[string]string // branch -> commit
 	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
+	Notes   map[string]string // "<name> <commit>" -> the note
 	refused bool
 	reason  string
 }

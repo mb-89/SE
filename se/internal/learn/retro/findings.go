@@ -95,6 +95,15 @@ func Classes(r Report) []Class {
 	add("Guards that refuse again and again", fs)
 
 	fs = nil
+	for _, w := range Worths(r.Chats) {
+		if w.Costs() {
+			fs = append(fs, Finding{code(w.Name), fmt.Sprintf("%d of %s ran later in the same words; %s lost", w.Same, count(w.Refusals, "refused call", "refused calls"), took(w.Lost)),
+				"narrow its pattern, with these calls as its tests; leave it on"})
+		}
+	}
+	add("Guards that cost more than they save", fs)
+
+	fs = nil
 	for _, g := range overrides {
 		fs = append(fs, Finding{code(g.Name), count(g.Count, "override", "overrides"), "fix the guard, or switch it on again"})
 	}
@@ -148,6 +157,13 @@ func overhaulClasses(o Overhaul) []Class {
 	}
 	if len(fs) > 0 {
 		out = append(out, Class{"Design principles", fs})
+	}
+	if len(o.OverBudget) > 0 {
+		fs = nil
+		for _, w := range o.OverBudget {
+			fs = append(fs, Finding{w, "the note of its test", "one work item: make it cheaper, or change the budget and say why"})
+		}
+		out = append(out, Class{"Budgets that are exceeded", fs})
 	}
 	if len(o.NeverFired) > 0 {
 		var ids []string

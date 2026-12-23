@@ -1,10 +1,13 @@
 package checks
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
@@ -245,5 +248,40 @@ func TestAfterRunsProse(t *testing.T) {
 	}
 	if open := openOf(x); len(open) != 2 {
 		t.Fatalf("open: %+v", open)
+	}
+}
+
+// F32.a: a research report answers from the evidence first, and asks at most three questions after it. No other document
+// has the rule.
+func TestResearchReportAnswersFirst(t *testing.T) {
+	const report = "---\ntemplate: research\n---\n# Which cache?\n\n"
+	four := "- One?\n- Two?\n1. **Three?**\n- Four?\n- Five?\n"
+	for name, c := range map[string]struct {
+		text string
+		want []string
+	}{
+		"answers first":              {report + "Take B. It costs least.\n\n## Open questions\n\n- Do we keep A?\n", nil},
+		"opens with a question":      {report + "The evidence is thin.\nShall we\ntake B?\n\nB costs least.\n", []string{"6 opens"}},
+		"a heading ends it":          {report + "Shall we take B?\n## Why\n\nIt costs least.\n", []string{"6 opens"}},
+		"asks too many":              {report + "Take B.\n\n## Blocking questions\n\n" + four, []string{"13 asks"}},
+		"questions of another kind":  {report + "Take B.\n\n## What we asked\n\n" + four, nil},
+		"another document":           {"# A\n\nShall we take B?\n\n## Questions\n\n" + four, nil},
+		"another template":           {"---\ntemplate: use-case\n---\nShall we?\n", nil},
+		"only the title":             {report, nil},
+		"the end of the file is one": {report + "Shall we take B?", []string{"6 opens"}},
+	} {
+		var got []string
+		for _, f := range Prose([]byte(c.text)) {
+			if f.Rule == string(errid.ReportAnswer) {
+				word := "opens"
+				if strings.Contains(f.Cause, "asks") {
+					word = "asks"
+				}
+				got = append(got, strconv.Itoa(f.Line)+" "+word)
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q; want %q", name, got, c.want)
+		}
 	}
 }
