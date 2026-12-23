@@ -32,8 +32,8 @@ git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 ```
 The status bar under the prompt shows that SE runs; there is no start report. From left to right:
 - `SE 0`: SE and its major version, as one link: a click prints the versions of SE and of each installed component,
-  as `se/RUNME setup list` does. A `*` behind it marks an update, and the list then shows what is out of date. The
-  upgrade itself runs from outside, with `se/RUNME setup upgrade`.
+  as `se/RUNME setup list` does. A `*` behind it marks an update, and the list then shows what is new. Ask for it
+  in your words: the agent runs `se update`, and the session goes on with the new version.
 - `Q3`: the items that wait for you, only while the work has a queue for you.
 - `N2`: the open notes, as a link that opens them.
 - `S4`: the specification issues up to the step in work: trace errors, suspects and what no requirement needs; a link

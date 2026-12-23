@@ -31,6 +31,7 @@ type Input struct {
 	Tools   []resolve.Tool    // the registry's tools
 	Version string            // SE's version
 	Install string            // SE's installed folder
+	Updates string            // the file with what RUNME would take now (install.UpdatesFile)
 	Agents  map[string][]byte // the modules' agent files, by file name (MOD1.7)
 	Door    Door              // the local door the HTTP hooks post to (AB1.5)
 	Hooks   []resolve.Hook    // the rows of the hook table: the modules' hooks: (MOD1.7)
@@ -88,7 +89,8 @@ func Generate(in Input) (map[string][]byte, error) {
 		if err == nil && !d.IsDir() {
 			b, _ := fs.ReadFile(statusbar.Mod(), p)
 			// the band names SE's version, and says that there is no marker, also in a folder with no feed
-			for name, v := range map[string]string{"VERSION": in.Version, "NO_MARKER": msg.NoMarker, "MARKER": sio.MarkLine} {
+			for name, v := range map[string]string{"VERSION": in.Version, "NO_MARKER": msg.NoMarker, "MARKER": sio.MarkLine,
+				"UPDATES": in.Updates} {
 				b = bytes.Replace(b, []byte("const "+name+" = ''"), []byte("const "+name+" = '"+v+"'"), 1)
 			}
 			out[p] = b

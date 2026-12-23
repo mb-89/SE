@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/hub"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -30,6 +32,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/log"
+	"se/internal/mcp"
 	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -55,12 +58,36 @@ func main() {
 	}
 	mem := files.NewMemory()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now())))
+	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
+	code := 0
+	run := func(in io.Reader, out io.Writer) error {
+		code = app.Run(os.Args[1:], in, out, os.Stderr, x)
+		return nil
+	}
+	if len(os.Args) == 2 && os.Args[1] == "mcp" {
+		if err := follow().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
+			fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
+			code = 1
+		}
+	} else {
+		_ = run(os.Stdin, os.Stdout)
+	}
 	mem.End()
 	for _, g := range opened {
 		_ = g.Close()
 	}
 	os.Exit(code)
+}
+
+// follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
+func follow() mcp.Follow {
+	start := self()
+	door := programs.Real{Tools: filepath.Dir(start)}
+	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second,
+		Start: func(in io.Reader, out io.Writer) error {
+			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
+			return err
+		}}
 }
 
 // environ gives the environment of this process.
@@ -224,6 +251,7 @@ func serveHub(env map[string]string) int {
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
+	go lookForUpdates(env, done)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, remembers(mem))...)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
@@ -270,6 +298,28 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
+}
+
+// updatesEvery is how often the hub asks RUNME for a new version of SE, after the one time at its start.
+const updatesEvery = time.Hour
+
+// lookForUpdates asks RUNME for a new version of SE until done, for the star on the band. A test or development hub
+// (SE_HUB_DIR) has no installation.
+func lookForUpdates(env map[string]string, done <-chan struct{}) {
+	if env[hub.DirEnv] != "" {
+		return
+	}
+	home := sio.Home(env)
+	x := sio.IO{Install: home + "/.se", Programs: programs.Real{},
+		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
+	for {
+		_ = install.Look(x)
+		select {
+		case <-done:
+			return
+		case <-clock.Real{}.After(updatesEvery):
+		}
+	}
 }
 
 // nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.

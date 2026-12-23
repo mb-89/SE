@@ -5,22 +5,20 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel/part"
 )
 
-// notesEvery is how long the band's notes of a workspace stay: an upgrade and a due retro change rarely. It is shorter
+// notesEvery is how long the band's notes of a workspace stay: a due retro changes rarely. It is shorter
 // than Look, so each slow look of the band reads them.
 const notesEvery = Look / 2
 
-// bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer, a due retro, and the port
-// that door gives. The first two are read at most once per notesEvery and kept between; one workspace does not wait for
+// bandNotes gives, for the workspace at top, the band's notes (AB5.7): a due retro, and the port
+// that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
 // the disk of another. A foreign project has none of them.
 func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func() int) func(top string) func() statusbar.Notes {
 	return func(top string) func() statusbar.Notes {
@@ -50,7 +48,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func(
 func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 	x, ok := part.WorkspaceIO(mem, env, top)
 	home := sio.Home(env)
-	x.Releases, x.Home, x.Install = releases.Real{}, home, home+"/.se"
+	x.Home, x.Install = home, home+"/.se"
 	return x, ok
 }
 
@@ -76,5 +74,5 @@ func readNotes(x sio.IO, pushes *learn.Pushes) statusbar.Notes {
 		}
 	}
 	due, _ := pushes.RetroDue(x, every)
-	return statusbar.Notes{Update: len(install.Upgrades(x)) > 0, RetroDue: due}
+	return statusbar.Notes{RetroDue: due}
 }

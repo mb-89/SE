@@ -21,6 +21,7 @@ import (
 	"se/internal/delegate"
 	"se/internal/errid"
 	"se/internal/guidance"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/land"
@@ -48,6 +49,7 @@ func commands() map[string]command {
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
+		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(sio.IO, []string, cli.Term) cli.Answer { return cli.Result(state.Version) },

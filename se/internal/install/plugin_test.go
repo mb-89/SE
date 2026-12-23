@@ -39,7 +39,7 @@ func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: files, Hooks: resolve.BuiltinTable().Hooks,
+	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Updates: "/h/.se/updates", Agents: files, Hooks: resolve.BuiltinTable().Hooks,
 		Door: plugin.Door{Port: c.Port, Token: c.Token}})
 	if err != nil {
 		t.Fatal(err)

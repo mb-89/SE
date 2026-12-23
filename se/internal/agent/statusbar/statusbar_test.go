@@ -65,7 +65,7 @@ func TestFeedFromExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]int{"Q": 0, "N": 2, "S": 0, "I": 1, "W": 1, "E": 0, "C": 0}
-	if f.V != 1 || f.Version != releases.This || f.Update || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
+	if f.V != 1 || f.Version != releases.This || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
 		t.Errorf("feed %+v; want v 1, version %s, counts %v, step 6.3", f, releases.This, want)
 	}
 }
@@ -148,14 +148,14 @@ func TestEveryStepGreen(t *testing.T) {
 	}
 }
 
-// T7: the version and whether a newer SE is out come from install/record; "?" counts stay out of the feed.
+// T7: the version comes from install/record; "?" counts stay out of the feed.
 func TestInstallRecord(t *testing.T) {
 	rec := &msg.Item{Type: "item", V: 1, Path: "install/record", Template: "install-record/1",
-		Fields: map[string]any{"version": "7.3.1", "update": true, "components": map[string]any{}}}
+		Fields: map[string]any{"version": "7.3.1", "components": map[string]any{}}}
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": 2, "N": "?"})}, Provided: true},
 		sio.Value{Name: "install/record", Messages: []msg.Message{rec}, Provided: true})
-	if err != nil || f.Version != "7.3.1" || !f.Update || !maps.Equal(f.Counts, map[string]int{"Q": 2}) {
-		t.Errorf("feed %+v, %v; want version 7.3.1, update, Q 2 only", f, err)
+	if err != nil || f.Version != "7.3.1" || !maps.Equal(f.Counts, map[string]int{"Q": 2}) {
+		t.Errorf("feed %+v, %v; want version 7.3.1, Q 2 only", f, err)
 	}
 }
 
@@ -213,7 +213,7 @@ func TestModEmbedded(t *testing.T) {
 		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
 	}
 	b, _ := fs.ReadFile(m, "hooks/register.tsx")
-	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "const UPDATES = ''", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("register.tsx has no %q", want)
 		}
@@ -262,17 +262,17 @@ func TestNoIteration(t *testing.T) {
 	}
 }
 
-// AB5.7 T1 and T2: the band's notes. An upgrade on offer sets update (the band shows *); a due retro adds
+// AB5.7 T2: the band's notes. A due retro adds
 // "; retro due" to the state text, and nothing in a foreign project.
 func TestRetroDueOnTheBand(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	fs := newTape()
 	h.GivenMessages("work/state", state(map[string]any{"Q": 1, "step": "3.2"}))
-	if err := (&Writer{Files: fs, Clock: fixed{refreshAt}, Notes: func() Notes { return Notes{Update: true, RetroDue: true} }}).Refresh(h.Hub()); err != nil {
+	if err := (&Writer{Files: fs, Clock: fixed{refreshAt}, Notes: func() Notes { return Notes{RetroDue: true} }}).Refresh(h.Hub()); err != nil {
 		t.Fatal(err)
 	}
-	if len(fs.writes) != 1 || !strings.Contains(fs.writes[0], `"update":true`) || !strings.Contains(fs.writes[0], `"step":"3.2; retro due"`) {
-		t.Errorf("feed %q; want update and \"3.2; retro due\"", fs.writes)
+	if len(fs.writes) != 1 || !strings.Contains(fs.writes[0], `"step":"3.2; retro due"`) {
+		t.Errorf("feed %q; want \"3.2; retro due\"", fs.writes)
 	}
 	f, _ := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"foreign": "their-app"})}, Provided: true}, sio.Value{})
 	Notes{RetroDue: true}.apply(&f)

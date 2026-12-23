@@ -31,6 +31,7 @@ func oldHelp() map[string]string {
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",
 		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] (which faults no test sees)",
 		"release-run": "merge the default branch into the release branch in the background: se release starts it",
+		"update":      "take the new version of SE and install it; an open session goes on with it: se update",
 		"trace":       "tell what an item, a code file or a test rests on, and what a change of it touches: se trace <id>",
 		"fits":        `say that what rests on a changed text still fits it: se fits <id>... --why "<reason>"`,
 		"version":     "show the version of SE",

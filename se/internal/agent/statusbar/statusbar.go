@@ -48,7 +48,6 @@ func Letters() []string { return []string{"Q", "N", "S", "I", "W", "E", "C"} }
 type Feed struct {
 	V       int            `json:"v"`
 	Version string         `json:"version,omitempty"` // the full SE version
-	Update  bool           `json:"update,omitempty"`  // a newer SE is out: the band shows *
 	Counts  map[string]int `json:"counts"`            // the known counts, by letter
 	Part    bool           `json:"part,omitempty"`    // the findings are not of the whole tree with every rule: the band shows + after them
 	Step    string         `json:"step,omitempty"`    // the state text of line 2
@@ -74,7 +73,6 @@ func Render(state, record sio.Value) (Feed, error) {
 				if v, ok := it.Fields["version"].(string); ok && v != "" {
 					f.Version = v
 				}
-				f.Update, _ = it.Fields["update"].(bool)
 			}
 		}
 	}
@@ -139,10 +137,9 @@ func allGreen(v any) bool {
 	return false
 }
 
-// Notes are what the band shows beside the values (AB5.7): a newer SE is out, and a retro is due. The daemon's part
+// Notes are what the band shows beside the values (AB5.7): a retro is due. The daemon's part
 // reads them from the machine and the project, which the band's writer does not reach.
 type Notes struct {
-	Update   bool // a newer SE or package is on offer (install.Upgrades): the band shows *
 	RetroDue bool // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
 	Door     int  // Feed.Door; 0: the daemon has no local door
 }
@@ -150,9 +147,6 @@ type Notes struct {
 // apply adds the notes to the feed. A foreign project gets no retro.
 func (n Notes) apply(f *Feed) {
 	f.Door = n.Door
-	if n.Update {
-		f.Update = true
-	}
 	if n.RetroDue && f.Step != msg.NoMarker {
 		f.Step = strings.TrimPrefix(f.Step+"; retro due", "; ")
 	}

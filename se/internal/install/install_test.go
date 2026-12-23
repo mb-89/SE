@@ -119,23 +119,6 @@ func TestListFirstLine(t *testing.T) {
 	}
 }
 
-// An older installation: the list says what is on offer, and the command that installs it.
-func TestListNamesTheUpgrade(t *testing.T) {
-	x, _ := machine(t)
-	run(x, "", "install")
-	l, err := readLock(x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	l.SE = "7.1.0"
-	if err := writeLock(x, l); err != nil {
-		t.Fatal(err)
-	}
-	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "upgrades: se 7.1.0 -> ") || !strings.HasSuffix(a.Result, "; RUNME setup upgrade installs them") {
-		t.Fatalf("list: %+v", a)
-	}
-}
-
 // A progress line comes once a minute of a long operation (Q15), on the progress stream.
 func TestProgress(t *testing.T) {
 	x, o := machine(t)
@@ -423,9 +406,6 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 	}
 	old, _ := x.Files.Read("/h/.se/bin/se")
 	x.Releases.(*releases.Fake).Build = " 2"
-	if a, _ := run(x, "", "list"); !strings.HasSuffix(a.Result, "upgrades: se 7.2.0 -> another build of it; RUNME setup upgrade installs them") {
-		t.Errorf("the list does not name the other build: %q", a.Result)
-	}
 	a, out := run(x, "", "install")
 	if a.Kind != cli.Done {
 		t.Fatalf("install of the new build: %+v", a)
@@ -436,9 +416,6 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 		if string(now) != string(want) {
 			t.Errorf("%s after another build of %s: %q; want the new build %q", p, releases.This, now, want)
 		}
-	}
-	if a, _ := run(x, "", "list"); strings.Contains(a.Result, "upgrades") {
-		t.Errorf("the list after the install names an upgrade: %q", a.Result)
 	}
 	if string(old) == string(want(x)) {
 		t.Fatal("the test's two builds are the same")

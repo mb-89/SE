@@ -2,6 +2,7 @@ package stories
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/install"
 	"se/tests/runner"
 )
 
@@ -97,6 +99,9 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 		if c, ok := a.(*commands); ok {
 			if turn.Older != "" {
 				m.older(t, turn.Older)
+			}
+			if turn.Newer {
+				m.newer(t)
 			}
 			if turn.Run == "session" {
 				c.session(t, m, dir, i+1)
@@ -247,8 +252,8 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 	c.log = append(c.log, Event{turn, "ran", out})
 }
 
-// session makes a project in a new folder and opens an agent session there. Its log gets what the status bar reads, once
-// the update is in it or after 20 s.
+// session makes a project in a new folder and opens an agent session there. Its log gets what the status bar reads of
+// the updates, once it is there or after 20 s.
 func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
 	t.Helper()
 	dir = filepath.Join(dir, "later")
@@ -261,10 +266,45 @@ func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
 	a := newStandIn(t, m, dir, nil)
 	defer a.End(t)
 	var b []byte
-	for end := time.Now().Add(20 * time.Second); !strings.Contains(string(b), `"update"`) && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-		b, _ = os.ReadFile(filepath.Join(dir, ".se", "status.json"))
+	for end := time.Now().Add(20 * time.Second); len(b) == 0 && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		b, _ = os.ReadFile(filepath.Join(m.Home, ".se", install.UpdatesFile))
 	}
-	c.log = append(c.log, Event{turn, "ran", string(b)})
+	c.log = append(c.log, Event{turn, "ran", "the bar reads: " + string(b)})
+}
+
+// newer puts a clone in the home as the one that SE was installed from. Its install is that of the SE under test, and its
+// branch has a newer version. The next hub asks its RUNME what is new.
+func (m *Machine) newer(t testing.TB) {
+	t.Helper()
+	top, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(top, "RUNME.cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, clone := filepath.Join(m.Home, "origin"), filepath.Join(m.Home, "clone")
+	section := "runme:\n  need: git\n  prepare: test -z \"$RUNME_WORD\" || " + filepath.ToSlash(filepath.Join(top, ".build", "runme"+exe)) + " setup upgrade\n  run: true\n"
+	for p, text := range map[string]string{"RUNME.cmd": string(b), "se.yaml": section, "v": "1"} {
+		if err := errors.Join(os.MkdirAll(src, 0o755), os.WriteFile(filepath.Join(src, p), []byte(text), 0o755)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(dir string, args ...string) {
+		if out, code := m.Run(t, dir, "", append([]string{"git", "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...); code != 0 {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git(src, "init", "-q", "-b", "main")
+	git(src, "add", ".")
+	git(src, "commit", "-q", "-m", "1")
+	git(m.Home, "clone", "-q", src, clone)
+	git(src, "commit", "-q", "--allow-empty", "-m", "2")
+	if out, code := m.Run(t, clone, "", "sh", "RUNME.cmd", "install"); code != 0 {
+		t.Fatalf("RUNME install: %s", out)
+	}
+	m.stopHub()
 }
 
 // older makes the release the installed one, as the lock of the installation names it.

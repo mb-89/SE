@@ -1947,6 +1947,12 @@
       - description: SE cannot add itself to the settings of your AI agent.
         id: install.register
         remedy: close the agent, then run RUNME setup repair
+      - description: SE does not know the RUNME.cmd that installed it, and only that one can update it.
+        id: install.update.folder
+        remedy: run RUNME.cmd install in a clone of SE
+      - description: SE did not take its new version. The installed one stays.
+        id: install.update.failed
+        remedy: do what the line says, then update SE again
       - description: SE could not remove everything.
         id: install.remove
         remedy: do what the line says, then run RUNME setup remove again
@@ -1988,6 +1994,12 @@
         text: 'SE cannot add itself to the settings of your AI agent. Remedy: close the agent, then run RUNME setup repair.'
         topic: install.register
       - kind: error
+        text: 'SE does not know the RUNME.cmd that installed it, and only that one can update it. Remedy: run RUNME.cmd install in a clone of SE.'
+        topic: install.update.folder
+      - kind: error
+        text: 'SE did not take its new version. The installed one stays. Remedy: do what the line says, then update SE again.'
+        topic: install.update.failed
+      - kind: error
         text: 'SE could not remove everything. Remedy: do what the line says, then run RUNME setup remove again.'
         topic: install.remove
     io:
@@ -2014,7 +2026,7 @@
         port: call request item
     sentinel: []
     title: Installation
-  hash: 044edce311d6
+  hash: 90c1b485929a
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item

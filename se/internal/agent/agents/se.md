@@ -75,6 +75,8 @@ How you use SE:
   call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
+- A star in the status bar (`SE7*`) says that a newer SE is there. When the person asks for the update, in any words, run
+  `se update` alone in one call, with a timeout of ten minutes, and do what its answer says. Update only when they ask.
 - In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
   command to enter: `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
   A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;

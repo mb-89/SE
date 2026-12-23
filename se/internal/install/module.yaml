@@ -39,6 +39,12 @@ errors:
   - id: install.register
     description: SE cannot add itself to the settings of your AI agent.
     remedy: close the agent, then run RUNME setup repair
+  - id: install.update.folder
+    description: SE does not know the RUNME.cmd that installed it, and only that one can update it.
+    remedy: run RUNME.cmd install in a clone of SE
+  - id: install.update.failed
+    description: SE did not take its new version. The installed one stays.
+    remedy: do what the line says, then update SE again
   - id: install.remove
     description: SE could not remove everything.
     remedy: do what the line says, then run RUNME setup remove again

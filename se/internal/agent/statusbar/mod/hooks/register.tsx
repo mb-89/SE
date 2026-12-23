@@ -18,9 +18,11 @@ const HELP = '/se:help'
 const NO_PROJECT = 'no project here yet: say what you want to build'
 const NO_MARKER = '' // the plugin's generator writes the sentence here (msg.NoMarker)
 const MARKER = '' // the plugin's generator writes the pattern of the line that marks an SE project here (sio.MarkLine)
+const UPDATES = '' // the plugin's generator writes the path here: what RUNME would take now (install.UpdatesFile)
 const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
 const theirs = atom({ plugin: 'se', key: 'theirs' } as const, false) // a repository with no feed of SE
 const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
+const updates = atom({ plugin: 'se', key: 'updates' } as const, [] as string[])
 
 const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
 // The same words as `se status <letter>` (kinds() in se/internal/cli/line.go).
@@ -60,12 +62,11 @@ const silent = async ($: any, door: unknown): Promise<boolean> => {
 }
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
 
-const newer = (s: Status) => s.update === true
 const version = (s: Status) => s.version || VERSION
 const major = (s: Status) => (/^\d+/.test(version(s)) ? version(s).split('.')[0] : '??')
 const noProject = (s: Status) => Object.keys(s).length === 0
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
-const head = (s: Status) => `SE${major(s)}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
+const head = (s: Status, isOld: boolean) => `SE${major(s)}${isOld ? '*' : ' '}`.padEnd(5).slice(0, 5)
 
 // parse reads the words file; a file that is missing or not JSON gives {}: every slot ??.
 export const parse = (raw: string): Status => {
@@ -104,6 +105,9 @@ export const register: Register = on => {
       } finally { asking = false }
     }
     const load = async () => {
+      let news: string[] = [] // also in a folder with no feed: SE belongs to the machine
+      try { news = String(await $.fs.read(UPDATES)).split('\n').filter(l => l.trim()) } catch { news = [] }
+      if (news.join() !== (await read($, updates)).join()) await update($, updates, () => news)
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
       if (first && raw && !(await marked($))) old = raw
@@ -132,6 +136,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e) // a survey holds the band
     const s = await read($, status)
+    const news = await read($, updates)
     const open = await read($, isOpen)
     const isDown = await read($, hubDown)
     const foreign = await read($, theirs)
@@ -159,7 +164,7 @@ export const register: Register = on => {
       </Box>
     )
     const versionText = version(s)
-      ? `SE ${version(s)}${newer(s) ? ', a newer SE is out' : ''}`
+      ? `SE ${version(s)}`
       : 'SE version not known'
 
     // The question is the person's: help only begins the line, and never writes over a draft.
@@ -173,7 +178,7 @@ export const register: Register = on => {
       <Box key="se-band" mono flexDirection="column">
         <Box key="line1" flexDirection="row">
           <Box flexGrow={1} flexShrink={1} minWidth={0}>
-            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
+            <Text wrap="truncate-end"><Text weight="semibold">{head(s, news.length > 0)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
           {atRight(<Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />)}
         </Box>
@@ -188,7 +193,8 @@ export const register: Register = on => {
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
             {row('h', '[?]', 'ask about a word, a letter or a number of SE', HELP)}
-            {row('v', head(s).trimEnd(), versionText, '/se:status')}
+            {row('v', head(s, news.length > 0).trimEnd(), versionText, '/se:status')}
+            {news.map((l, i) => row(`u${i}`, '', l, 'say: update SE'))}
             {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : MEANING[k], `/se:status ${k}`))}
           </Box>
         ) : null}

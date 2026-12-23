@@ -21,7 +21,7 @@ does not replace an installed SE of the same version) is fixed.
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
-| D1 | The project's settings item names `se.version` (a range); a session with a different installed version says so at start and names `se/RUNME setup upgrade`; a session never updates SE | F4.d, F1.e (no silent updates), DEC-U11 (no install in a session) | Use whatever SE is installed |
+| D1 | The project's settings item names `se.version` (a range); a session with a different installed version says so at start and names `se/RUNME update`; a session updates SE only when the person asks for it (`se update`) | F4.d, F1.e (no silent updates), DEC-U11 (no install in a session) | Use whatever SE is installed |
 | D2 | Answers file: every answer a person gave to a template (filled forms, decisions) is kept with the template version. On an update with changed templates, SE replays the answers into the new templates and lists what needs a new answer | DEC-4e; Q6 (no manual migration) | Ask every question again |
 | D3 | Outside tools installed by RUNME through the package manager or the tool's official release: Git, Go (exists), Vale (CK4), git-cliff (CK5). jj only when the undo tool is installed | Q7 (official sources only); DEC-U11 (only `RUNME setup` installs) | Install everything up front |
 | D4 | `RUNME setup` reinstalls when the installed files' hashes differ from the release's, even at the same version | Pilot finding: a same-version SE was not replaced | Compare version strings only |

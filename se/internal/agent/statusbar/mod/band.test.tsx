@@ -17,9 +17,10 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // start raises session.start with the words file given (undefined: no file), as the engine does. git: the folder is a
 // repository; se: it is an SE project, or the text of its se.yaml.
-const start = async ($: any, on: any, file?: string, now = 0, git = false, se: boolean | string = file !== undefined) => {
+const start = async ($: any, on: any, file?: string, now = 0, git = false, se: boolean | string = file !== undefined, updates = '') => {
   on('clock.now', () => ({ value: now }))
   on('fs.read', (_: unknown, e: any) => {
+    if (String(e?.path ?? e).endsWith('/updates')) return { value: updates }
     if (String(e?.path ?? e).includes('.git')) return { value: git ? 'ref: refs/heads/main' : '' }
     if (String(e?.path ?? e).includes('se.yaml')) return { value: typeof se === 'string' ? se : se ? 'project:\n  name: demo\n' : '' }
     if (file === undefined) throw new Error('ENOENT: no such file or directory')
@@ -89,7 +90,7 @@ test('a project of SE from before the marker: the feed shows once the program wr
   let feed = '{ "version": "7.2.0", "step": "an old step" }'
   on('fs.read', (_: unknown, e: any) => {
     const path = String(e?.path ?? e)
-    return { value: path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'steps: {}\n' : feed }
+    return { value: path.endsWith('/updates') ? '' : path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'steps: {}\n' : feed }
   })
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
@@ -220,12 +221,20 @@ test('[?] puts /se:help in the prompt box, on every surface, and keeps a draft',
   await ui.unmount()
 })
 
-test('a newer SE is out (install/record update): * after the major version, and the dashboard says so', async ($, on) => {
-  await start($, on, '{ "v": 1, "version": "7.2.0", "update": true, "counts": {"Q": 0} }')
+test('RUNME would take a newer SE: * after the major version, and the dashboard says what', async ($, on) => {
+  await start($, on, '{ "v": 1, "version": "7.2.0", "counts": {"Q": 0} }', 0, false, true, 'a newer version (a here, b there)\n')
   const ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
   expect((await ui.find({ type: 'Text', text: /^SE7/ }))?.text).toBe('SE7*  Q00 N?? S?? I?? W?? E?? C??')
   await ui.press({ key: 'more' })
-  expect(await ui.find({ type: 'Text', text: 'SE 7.2.0, a newer SE is out' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'a newer version (a here, b there)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'say: update SE' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the star stands in a folder with no project too: SE belongs to the machine', async ($, on) => {
+  await start($, on, undefined, 0, false, false, 'a newer version\n')
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^SE/ }))?.text).toMatch(/^SE(\d+|\?\?)\* +Q\?\?/)
   await ui.unmount()
 })
 
@@ -239,7 +248,7 @@ const meet = async ($: any, on: any, feed: string, answer: () => any) => {
   const asked: string[] = []
   on('fs.read', (_: unknown, e: any) => {
     const path = String(e?.path ?? e)
-    return { value: path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'project:\n  name: demo\n' : feed }
+    return { value: path.endsWith('/updates') ? '' : path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'project:\n  name: demo\n' : feed }
   })
   on('http.fetch', (_: unknown, e: any) => { asked.push(e.url); return answer() })
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))

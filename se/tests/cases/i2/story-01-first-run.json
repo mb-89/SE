@@ -193,7 +193,7 @@
  {
   "id": "S1.u3.e5",
   "source": "stories/story-01-first-run.md",
-  "text": "session:  # expect: the status bar shows \"SE 0*\"; a click lists what is out of date and names `se/RUNME setup upgrade`",
+  "text": "session:  # expect: the status bar shows \"SE 0*\"; a click lists what is new",
   "serves": [
    "S1.r3"
   ],
@@ -213,12 +213,47 @@
   },
   "want": {
    "stdout_contains": [
-    "\"update\":true",
-    "upgrades: se 7.1.0 -> 7.2.0",
-    "setup upgrade"
+    "the bar reads: RUNME: this tool has a newer version (",
+    "tested on: linux\ngit 2",
+    "to take it: RUNME.cmd update"
    ]
   },
   "status": "ready",
-  "note": "The status bar is drawn by the harness; SE's status file tells it to draw the star, and the list is what the click shows."
+  "note": "The status bar is drawn by the harness; a line in SE's file of updates tells it to draw the star, and the list is what the click shows."
+ },
+ {
+  "id": "S1.u3.e6",
+  "source": "stories/story-01-first-run.md",
+  "text": "session: please update SE  # expect: SE builds and installs the new version, and this session works with it; the star goes",
+  "serves": [
+   "S1.r3"
+  ],
+  "level": "system",
+  "kind": "installed",
+  "setup": [],
+  "run": {
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 8
+    },
+    {
+     "ran": 9
+    }
+   ]
+  },
+  "want": {
+   "stdout_contains": [
+    "SE builds its new version",
+    "RUNME: this tool is at ",
+    "This session works with it now",
+    "tested on: linux"
+   ],
+   "stdout_not_contains": [
+    "to take it: RUNME.cmd update"
+   ]
+  },
+  "status": "ready",
+  "note": "The clone of the walk is a small one, whose install is the one of the SE under test. The hub, the hooks and the tools of an open session follow the installed program: HUB1.10, and mcp.Follow."
  }
 ]
