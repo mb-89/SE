@@ -571,6 +571,9 @@ func devLines() []devLine {
 		{"git pull --rebase origin main", "main", false},
 		{"git -C /w/proj pull --ff-only", "main", false},
 		{"git pull origin work", "main", true},
+		{"git pull fork main", "main", true}, // main of another remote is work of another one
+		{"git pull https://host/x.git main", "main", true},
+		{"git pull fork", "work", false},
 		{"git pull origin work:main", "work", true},
 		{"git rebase work", "main", true},
 		{"git rebase work main", "work", true},
@@ -622,6 +625,29 @@ func devLines() []devLine {
 		{"git fetch origin main:refs/remotes/origin/main", "work", false},
 		// git in another repository
 		{"git -C /tmp/se/other commit -m x", "main", false},
+	}
+}
+
+// A pull with no words takes in the upstream of the branch: main of origin only catches up, any other is work by hand.
+func TestAPullOfAnotherUpstream(t *testing.T) {
+	for _, c := range []struct {
+		line, remote, branch string
+		lands                bool
+	}{
+		{"git pull", "origin", "main", false},
+		{"git pull origin", "origin", "main", false},
+		{"git pull", "origin", "work", true},
+		{"git pull --ff-only origin", "origin", "work", true},
+		{"git pull", "fork", "main", true},
+		{"git pull", "", "", false},
+	} {
+		x := flowProject(t, "main", "", true)
+		g := x.VCS.(*vcs.Fake)
+		g.SetConfig("branch.main.remote", c.remote)
+		g.SetConfig("branch.main.merge", "refs/heads/"+c.branch)
+		if a := call(t, x, c.line); a.Kind != cli.Done || (len(a.Warnings) > 0) != c.lands {
+			t.Errorf("%s with the upstream %s %s: %+v; want a warning %v", c.line, c.remote, c.branch, a, c.lands)
+		}
 	}
 }
 

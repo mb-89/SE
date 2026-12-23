@@ -13,7 +13,8 @@ func PersonActs() []string { return []string{"bless", "send-back", "park", "urge
 
 // PersonAct gives the act of the person that the simple command does with a flow tool, "" for none: the tool's file run by a
 // program for scripts, from any folder and under any name, the package of the tool, and a tool of an MCP server with the name
-// of the act. The project that the act is for, such as --repo, does not matter.
+// of the act. The act is the first word after the file that is no flag and no value of one: help bless does nothing. The
+// project that the act is for, such as --repo, does not matter.
 func PersonAct(words []string) string {
 	if len(words) == 0 {
 		return ""
@@ -32,11 +33,18 @@ func PersonAct(words []string) string {
 	if from < 0 {
 		return ""
 	}
-	i := slices.IndexFunc(words[from+1:], func(w string) bool { return slices.Contains(PersonActs(), strings.ToLower(w)) })
-	if i < 0 {
-		return ""
+	for i, w := range words[from+1:] {
+		if strings.HasPrefix(w, "-") {
+			continue
+		}
+		if w = strings.ToLower(w); slices.Contains(PersonActs(), w) {
+			return w
+		}
+		if before := words[from+i]; i == 0 || !strings.HasPrefix(before, "-") || strings.Contains(before, "=") {
+			return "" // the command of the tool: a later word is its argument
+		} // else the word can be the value of the flag before it
 	}
-	return strings.ToLower(words[from+1+i])
+	return ""
 }
 
 // flowFile says whether the word can be the flow tool: a tool in one HTML file, also under another name, or its package.
