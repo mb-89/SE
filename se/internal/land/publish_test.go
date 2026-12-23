@@ -207,7 +207,7 @@ func TestReleaseStopsBeforeTheQuestion(t *testing.T) {
 func TestReleaseWithoutPlaces(t *testing.T) {
 	s := newShop(t, "")
 	a, out := s.release("y\n")
-	if a.Kind != cli.Done || s.builds > 0 || strings.Contains(a.Result+out, "publish") || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release") {
+	if a.Kind != cli.Done || s.builds > 0 || strings.Contains(a.Result+out, "publish") || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release; its notes: https://github.com/o/r/releases/tag/v0.1.0") {
 		t.Errorf("%+v %q, %d builds", a, out, s.builds)
 	}
 }
