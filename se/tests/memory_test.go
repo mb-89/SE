@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"se/internal/api"
@@ -127,9 +129,23 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	}
 	_ = m.settings.Follow() // as the daemon does; what it cannot write, the command reads as missing
 	x := sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
-		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub}
+		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub, Modules: m.installed()}
 	m.answer(x)
 	return x
+}
+
+// installed gives the folder of the installed modules, {install}/modules, or nil where the case installs none.
+func (m *memory) installed() fs.FS {
+	out := fstest.MapFS{}
+	for p, b := range m.files.Snapshot() {
+		if in, ok := strings.CutPrefix(p, memInstall+"/"+resolve.ModulesFolder+"/"); ok {
+			out[in] = &fstest.MapFile{Data: b}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // answer runs the answers that the daemon runs in a workspace (app.Answerers), over the modules of x.
