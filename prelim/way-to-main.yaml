@@ -4293,3 +4293,163 @@ numbers:
   decisions that somebody sees: 331
   decisions that touch a word of the owner: 84
   without any use: 1
+walk:
+- is: An update that moves old files
+  words: '"We''re not building machinery for stuff that is maybe used twice ever. If we need something old upgraded, we just tell the agent."'
+  built: se new moves the documents and settings of a project to the newer SE.
+  proposal: change
+  why: say what is behind, and let the agent port it.
+  issues:
+  - IN1.6
+- is: Pages that SE draws itself
+  words: '"the system that we have in OBS", "Don''t reinvent this stuff"'
+  built: forms, documentation and process view come from SE's own code, for obs is not installed with SE.
+  proposal: change
+  why: 'choose once for all three: SE installs obs-html, or the rule goes.'
+  issues:
+  - PG2.3
+  - PG8
+  - PG15
+- is: Rules for this repository alone
+  words: '"All rules that apply to SE obviously apply to all the other things that is written by SE, right?"'
+  built: '"Derive, do not store" and the standing rules hold here only.'
+  proposal: change
+  why: the general ones go to every project; "One language" stays here.
+  issues:
+  - '1990'
+  - '2819'
+- is: Keep or change for each decision
+  words: a design goes in whole or not at all (as told to me)
+  built: an issue built before your yes has Keep and Change at each decision.
+  proposal: change
+  why: one answer for the issue; a change sends it back whole.
+  issues:
+  - flow-mechanism
+- is: Your yes after a conflict
+  words: '"The more dependencies it has, or the more deviations or open points, we should know."'
+  built: your yes to a result stands when an agent solved a conflict in code that shows you nothing.
+  proposal: keep
+  why: one line on the issue tells you.
+  issues:
+  - flow-52
+- is: Half of a benchmark issue
+  words: '"its literally two things. also: why is th ehub off with workers"'
+  built: a fault stops the run; the run with the hub off is taken out again.
+  proposal: keep
+  why: no command works without the hub; F55.e loses that half.
+  issues:
+  - BM1.3
+- is: Where you answer a retro
+  words: no command to accept; you bless in the document of the retro (as the issue tells it)
+  built: you answer on an issue, and the document shows it.
+  proposal: keep
+  why: 'your later word: each step goes through the issues.'
+  issues:
+  - PG12
+  - LN2.4
+- is: An old retro in the history
+  words: '"Retros and timeline information never go into version control."'
+  built: new retros are refused; the one that is in the history stays there.
+  proposal: keep
+  why: taking it out breaks every branch.
+  issues:
+  - '2903'
+groups:
+  Cockpit and status bar:
+    most: a change comes back as "does it still hold?"; steps stand in the list before they are done; the Plan has streams.
+    issues:
+    - flow-47
+    - flow-51
+    - flow-52
+    - flow-CK2.6
+    - flow-PG7
+    - flow-PS2.11
+    - flow-WQ5.2
+    - flow-mechanism
+    - flow-T97
+    - flow-1817
+    - flow-1820
+    - flow-2172
+    - PG7
+    - AB5.6
+    - '2989'
+    - MOD1.12
+  Texts and process:
+    most: a gate is one small issue; four chapters go step by step with you; a late idea asks "now, or at the next gate?".
+    issues:
+    - PS2.12
+    - PS5.1
+    - PS5.2
+    - PS5.3
+    - PS5.4
+    - PS5.5
+    - '2985'
+    - CK2.6
+    - TPL1.34
+    - DOC1.2
+    - LN2.7
+    - LN2.11
+    - LN2.13
+    - PG12
+    - '2024'
+    - '2382'
+    - BD1.1
+    - BD1.2
+    - BD1.3
+    - PS2.7
+    - '2819'
+    - '2996'
+    - WQ7.2
+    - CK3.5
+    - '2993'
+    - '2990'
+    - '2359'
+  Forms and pages:
+    most: 17 forms with the bike light; a form is one file with Save; one filter language.
+    issues:
+    - TPL1
+    - PG2.2
+    - PG2.3
+    - PG5
+    - PG8
+    - PG15
+    - '1833'
+    - '1668'
+    - CK6.1
+    - CK6.2
+  Guard:
+    most: what SE can do, no agent does by hand; a raw push or issue is refused; a remark waits for your go.
+    issues:
+    - '1823'
+    - '2356'
+    - '2368'
+    - PS3.3
+    - PS3.8
+    - block-lists
+    - '2903'
+    - PS2.14
+  Release and push:
+    most: your bless on an issue releases; a release without your newest work is refused; --bump raises the version.
+    issues:
+    - '2573'
+    - '2994'
+    - CK5.6
+    - stories
+    - review-1
+    - BM1.3
+  Setup and modules:
+    most: one folder and one line for a new module; the call listener; a component from your own folder.
+    issues:
+    - IN1.6
+    - ST1.7
+    - MOD1.15
+    - MOD2
+    - '2960'
+    - HUB1.6
+    - TL2.1
+    - TL2.2
+    - TL2.3
+    - live-settings
+    - RG1.8
+    - '2992'
+    - '3002'

@@ -6,6 +6,8 @@ Reads way-to-main.yaml next to this file. A person or an agent writes the fields
 needless, note, also_needs (what git does not see) and way (commits, branch, joins or as it stands: which one is whole) there.
 This script writes all the rest. Where only an upper bound of the needs is known (at_most), the files in conflict say more.
 
+It also writes walk-over.md, the two pages for the owner.
+
 Usage: way-to-main.py [--flow <checkout of se-flow>] [--fresh] [--try [<jobs>]] [<id>...]
   without --try: the commits of each issue, and what each stands on, by git alone and in memory
   --fresh: takes the branches as they are now; without it, the heads that stand in the file
@@ -484,6 +486,28 @@ def order(d):
         'without any use': sum(str(e.get('needless', 'In part')).split()[0] != 'In' for e in es.values())}
 
 
+def walk(d):
+    """The walk-over for the owner, on two pages of a phone: what goes against their words, what they see, one line for the rest.
+    walk (is, words, built, proposal, why, issues) and sees (a group and its issues) stand in the file, by hand."""
+    es = {e['id']: e for e in d['issues']}
+    out = ['# Walk-over', '', f"{len(d['walk'])} points go against your own words. Say drop, change or keep for each; my proposal is in bold.", '', '## Against your words', '']
+    for n, w in enumerate(d['walk'], 1):
+        out += [f"**{n}. {w['is']}** ({', '.join(w['issues'])})", f"You: {w['words']}", f"Built: {w['built']}", f"**{w['proposal']}**: {w['why']}", '']
+    out += ['## What you will see', '']
+    seen = 0
+    for g, x in d['groups'].items():
+        n = sum('visible' in k for i in x['issues'] for k in es[i].get('decisions', []))
+        seen += n
+        out.append(f"- **{g}** ({n}): {x['most']}")
+    n = d['numbers']['decisions']
+    out += ['', '## The rest', '', f'{n - seen} decisions change nothing that you see. The file way-to-main.yaml has each one with its alternative.', '']
+    left = [i for i in es if any('visible' in k for k in es[i].get('decisions', [])) and not any(i in x['issues'] for x in d['groups'].values())]
+    if left:
+        print('visible, and in no group:', left)
+    with open(os.path.join(HERE, 'walk-over.md'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(out))
+
+
 def main(a):
     d = load()
     if '--fresh' in a:
@@ -533,6 +557,8 @@ def main(a):
         save(d)
     for k, v in d['numbers'].items():
         print(k + ':', v)
+    if d.get('walk'):
+        walk(d)
 
 
 if __name__ == '__main__':
