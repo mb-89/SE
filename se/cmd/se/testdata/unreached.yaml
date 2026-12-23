@@ -65,7 +65,6 @@ waiting:
       - internal/hub.Claims.Count
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
-  - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:

@@ -177,3 +177,45 @@ func TestCardItemChecksThroughTheGate(t *testing.T) {
 		q5(t, f)
 	}
 }
+
+// L12 of CK6.1 (DEC-8b): what the editor checks of a text is what the Reporter finds of the file, for each kind of fault.
+func TestCheckTextIsTheReportersCheck(t *testing.T) {
+	texts := map[string]string{
+		"docs/F1.md": "---\nid: F1\ntitle: 7\ncolor: red\ntemplate: requirement\n---\nBody.\n",
+		"docs/F2.md": "---\nid: F2\ntitle: Pump\nverification: test\ntemplate: requirement\n---\n",
+		"docs/F3.md": "---\nid: [\n---\n",
+		"docs/F4.md": "---\nid: F4\ntemplate: pump\n---\n",
+		"docs/F5.md": "# No front matter\n",
+		"docs/F6.md": "---\nid: F6\ntemplate: se-std/none\n---\n",
+	}
+	w := newWorld(t)
+	for p, s := range texts {
+		w.seed(p, s)
+	}
+	w.commit()
+	x, _ := w.start()
+	set := requirementTemplates(t, "!")
+	rep := NewReporter(w.port)
+	rep.Templates(set)
+	fs, _ := watchWith(t, w, x, rep).findings()
+	n := 0
+	for p, s := range texts {
+		got := CheckText(p, []byte(s), set, nil)
+		n += len(got)
+		for _, f := range got {
+			o := fs[f.ID]
+			if o != nil { // the stamps of the hub
+				f.Type, f.V, f.At, f.Source = o.Type, o.V, o.At, o.Source
+			}
+			if o == nil || *o != f {
+				t.Errorf("%s\n the text says %+v\n the reporter %+v", p, f, fs[f.ID])
+			}
+		}
+		if p == "docs/F3.md" && len(CheckText(p, []byte(s), nil, nil)) != 1 || p == "docs/F1.md" && CheckText(p, []byte(s), nil, nil) != nil {
+			t.Errorf("%s with no set", p)
+		}
+	}
+	if n != len(fs) || n < 5 {
+		t.Errorf("the texts have %d findings, the reporter %d", n, len(fs))
+	}
+}
