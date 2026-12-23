@@ -1,0 +1,11 @@
+[
+  {"fault": "a verdict of its own",
+   "patch": [{"op": "replace", "path": "/walk/0/verdict", "value": "probably"}],
+   "errors": [{"path": "/walk/0/verdict", "rule": "doc-101", "says": "at risk"}]},
+  {"fault": "a risk that nobody holds",
+   "patch": [{"op": "remove", "path": "/walk/1/risk"}],
+   "errors": [{"path": "/walk", "rule": "doc-120", "says": "names its risk"}]},
+  {"fault": "a walk with no way",
+   "patch": [{"op": "remove", "path": "/walk/0/way"}],
+   "errors": [{"path": "/walk/0/way", "rule": "doc-103", "says": ""}]}
+]

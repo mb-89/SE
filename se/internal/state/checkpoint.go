@@ -30,6 +30,9 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if refused != nil {
 		return *refused
 	}
+	if a := formFaults(x, step); a != nil { // before all: it writes in the files of the step
+		return *a
+	}
 	var end Ending
 	if len(with) > 0 {
 		end = with[0]
@@ -266,6 +269,9 @@ func after(x sio.IO) []string {
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
+	}
+	if ToForm(x.Files, *st.Next) {
+		return append(out, "next: "+st.Next.Label()+": se "+st.Next.ID+" makes its file from the form "+st.Next.Form)
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
 }
