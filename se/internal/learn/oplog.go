@@ -12,6 +12,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 const (
@@ -95,7 +96,7 @@ func logLines(x sio.IO) ([]string, error) {
 	case err != nil:
 		return nil, err
 	}
-	ls := strings.Split(string(b), "\n")
+	ls := strings.Split(keep.LF(string(b)), "\n")
 	if err := checkFormat(ls[0]); err != nil {
 		return nil, err
 	}

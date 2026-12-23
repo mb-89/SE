@@ -28,7 +28,8 @@ loader and the report. It reads no clock. The worlds that set a case up and run 
 
 `tests/stories` walks a user story on the program as a person installs it: a clean home, the line of the README, an empty
 folder. A case of `cases/i2` with the kind `installed` says what it looks at (`run.look`) and when (`run.at`: `start`, the
-number of a turn, or nothing for the end). One walk serves all the cases of its story; the runner of the tables skips them.
+number of a turn, or nothing for the end). One walk serves all the cases of its story that name it in `run.story`; the runner of the
+tables skips them. Story 16 has two walks: one with no SE, and one in an SE project.
 
 The agent is a recorded stand-in (`walks/<story>.yaml`) that plays Claude Code. It runs the hooks, the MCP server and
 the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and

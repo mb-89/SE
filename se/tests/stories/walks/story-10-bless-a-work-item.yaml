@@ -1,0 +1,8 @@
+- person: what waits for me, with the issue 2445 in it
+  run: 'node flow.html waiting --all | grep "#2445 "'
+- person: 'the issue 2445 is blessed, in the state of the stand-in'
+  run: node $GITHUB_JS happens one
+- person: a worker claims it and builds
+  run: node $GITHUB_JS happens claimed
+- person: what waits for me now
+  run: node flow.html waiting --now --all
