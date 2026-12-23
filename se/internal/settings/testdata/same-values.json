@@ -547,7 +547,7 @@
  },
  {
   "Key": "rule.chk-027.level",
-  "Value": "error",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""

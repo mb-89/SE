@@ -32,7 +32,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	if err != nil {
 		return unread(main, err)
 	}
-	to := target{main: main, base: cmp.Or(onMain, near), version: versionFile(x, schema), blessed: true}
+	to := target{main: main, base: cmp.Or(onMain, near), version: versionFile(x, schema)}
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
 	}

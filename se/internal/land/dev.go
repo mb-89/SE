@@ -139,12 +139,8 @@ func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) 
 func mergeMessage(work string) string { return "push " + work + " to dev" }
 
 // target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
-// commit from which the work starts. version is the file with the project's version, "" for none. blessed says that the person
-// blesses the work after this push, as with a card.
-type target struct {
-	main, remote, far, base, from, version string
-	blessed                                bool
-}
+// commit from which the work starts. version is the file with the project's version, "" for none.
+type target struct{ main, remote, far, base, from, version string }
 
 // publish pushes the commit id to the remote's dev branch, or answers why it is not there.
 func (to target) publish(x sio.IO, id string) *cli.Answer {
@@ -298,20 +294,40 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	case no != nil:
 		stop = append(stop, cli.Note{Cause: cmp.Or(no.Note.Cause, "the tests of the merged tree did not run"), Remedy: cmp.Or(no.Note.Remedy, "se test")})
 	}
-	if r.Waits != "" && !to.blessed { // after this push the look is forgotten: so the person says yes before it
-		stop = append(stop, cli.Note{Cause: r.Waits, Remedy: "the person reads them and runs se fits --yes in a terminal of their own"})
-	}
 	if len(stop) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
 	a := cli.Result(line(id, main, r, said) + own.line)
-	if r.Waits != "" {
-		a = a.Warn(r.Waits, "the person reads them with the work; the bless of the card is the yes, or se fits --yes")
+	if head, rows, err := checks.AgentFits(x); err != nil {
+		return cli.Fail(errid.VcGit, "cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
+	} else if len(rows) > 0 {
+		a.Result += "\n" + head + "; se check --trace lists them"
+	}
+	if n, ok := unlooked(r, main); ok {
+		a = a.Warn(n.Cause, n.Remedy)
 	}
 	for _, n := range notes {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
+}
+
+// unlooked tells of the looks that nobody did. They stop no push, and SE counts from the last push: so this is the last word on them.
+func unlooked(r checks.Report, main string) (cli.Note, bool) {
+	open := slices.DeleteFunc(slices.Clone(r.Found), func(f checks.Finding) bool { return f.Rule != string(errid.TraceLook) })
+	if len(open) == 0 {
+		return cli.Note{}, false
+	}
+	cause := open[0].Cause
+	it := "it"
+	if n := len(open) - 1; n > 0 {
+		cause, it = fmt.Sprintf("%s; and %d more", cause, n), "them"
+	}
+	_, short, ok := strings.Cut(main, "/")
+	if !ok {
+		short = main
+	}
+	return cli.Note{Cause: cause + ". SE asks for " + it + " no more once " + short + " has this", Remedy: open[0].Remedy}, true
 }
 
 // compared is Git with its answer to what differs from the commit base: the merge stays as it is while the checks read it.

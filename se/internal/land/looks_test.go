@@ -10,10 +10,10 @@ import (
 	"se/internal/io/clock"
 )
 
-// A look that an agent prepared waits for the person. The push of a card takes it along, for the bless of the card is the yes.
-// Nobody blesses a push to the dev branch, and after it the look is forgotten: so that push stops until the person said yes.
+// A look stops no push, to the dev branch or of a card. The push names the looks that nobody did, for SE asks for them no more
+// after it. What an agent looked at is one line, and only the place that does not fit has a name in it, with its issue.
 // serves: F37.c, F64.c
-func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
+func TestALookStopsNoPush(t *testing.T) {
 	for _, flow := range []bool{false, true} {
 		x, tree, g := world(t)
 		x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
@@ -31,7 +31,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		if err := g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		const reqs, needs = "docs/requirements.md", "- R1: the pump is quiet (serves UC1)\n"
+		const reqs, needs = "docs/requirements.md", "- R1: the pump is quiet (serves UC1)\n- R2: the pump has a chair (serves UC1)\n- R3: the pump is warm (serves UC1)\n"
 		seed(reqs, needs)
 		seed("docs/use-cases.md", "- UC1: a person rests beside the pump\n")
 		if flow {
@@ -47,29 +47,15 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		}
 		seed("docs/use-cases.md", "- UC1: a person sleeps beside the pump\n")
 		save("a new word")
-		if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+a.Note.Remedy+notesOf(a), "look again at R1") {
-			t.Fatalf("flow %v, an open look: %+v", flow, a)
-		}
 		x.Env = map[string]string{"SE_CHAT": "c1"}
-		if a := checks.Fits(x, []string{"R1", "--why", "quiet is quiet"}); a.Kind != cli.Done {
+		if a := checks.Fits(x, []string{"R1", "--why", "quiet is quiet", "R2", "--issue", "12"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
 		a := Push(x, schema(), "")
-		if flow {
-			if a.Kind != cli.Done || !strings.Contains(notesOf(a), "1 look waits for the yes of the person: R1 still fits UC1: quiet is quiet") {
-				t.Errorf("the push of a card: %+v", a)
-			}
-			continue
-		}
-		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+notesOf(a), "1 look waits for the yes of the person: R1 still fits UC1: quiet is quiet") {
-			t.Errorf("the push to main: %+v", a)
-		}
-		x.Env = map[string]string{}
-		if a := checks.Fits(x, []string{"--yes"}); a.Kind != cli.Done {
-			t.Fatalf("%+v", a)
-		}
-		if a := Push(x, schema(), ""); a.Kind != cli.Done {
-			t.Errorf("after the yes: %+v", a)
+		const line = "\n2 looks by an agent, each with its reason; for the person: R2 does not fit UC1, see issue #12; se check --trace lists them"
+		if said := notesOf(a); a.Kind != cli.Done || !strings.Contains(a.Result, line) || strings.Contains(a.Result+said, "quiet is quiet") ||
+			!strings.Contains(said, "look again at R3") || !strings.Contains(said, "SE asks for it no more once main has this") {
+			t.Errorf("flow %v: %+v", flow, a)
 		}
 	}
 }

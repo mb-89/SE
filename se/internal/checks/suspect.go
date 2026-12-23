@@ -296,7 +296,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	}
 	var lines []string
 	if len(names) == 0 {
-		lines = lookLines(slices.DeleteFunc(todo(open), func(l Look) bool { return l.At.Kind == kindTest }), looksAsked) // a requirement tells of its tests
+		lines = lookLines(slices.DeleteFunc(slices.Clone(open), func(l Look) bool { return l.At.Kind == kindTest }), looksAsked) // a requirement tells of its tests
 	}
 	if len(vs) > 0 {
 		lines = append(lines, headOf(vs))
@@ -322,9 +322,12 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))
 		}
 		if state.Mode(x) == "SE" {
-			head, rows := preparedLines(open)
+			head, rows, err := AgentFits(x)
+			if err != nil {
+				return cli.Fail(errid.ChecksTraceUnread, "cannot read who closed the looks ("+err.Error()+")", "se check --trace")
+			}
 			if len(rows) > 0 {
-				lines = append(lines, head+", with se fits "+yesOption+" or the bless of the work; the agent says:")
+				lines = append(lines, head+":")
 			}
 			for _, r := range rows {
 				lines = append(lines, "  "+r)
@@ -495,7 +498,7 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 			lines = append(lines, v.lines()...)
 		}
 	}
-	if ls := slices.DeleteFunc(todo(open), func(l Look) bool { return l.At.Kind == kindTest }); len(ls) > 0 {
+	if ls := slices.DeleteFunc(open, func(l Look) bool { return l.At.Kind == kindTest }); len(ls) > 0 {
 		lines = append(lines, lookLines(ls, looksTests)...)
 	}
 	return lines, fs, nil
@@ -514,11 +517,11 @@ func LookText(x sio.IO) string {
 		return ""
 	}
 	res, ok := askOwner(x, "", map[string]any{"looks": true})
-	if !ok || len(todo(res.Looks)) == 0 { // what waits for the person is no work of the agent
+	if !ok || len(res.Looks) == 0 {
 		return ""
 	}
 	return "se: a text changed, and what rests on it was not looked at again. Do these with what the person asks for, one after the " +
-		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(todo(res.Looks), looksPrompt), "\n")
+		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(res.Looks, looksPrompt), "\n")
 }
 
 // few names the first three of the ids and counts the rest.

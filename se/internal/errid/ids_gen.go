@@ -948,7 +948,7 @@ func Rules() []Entry {
 		{ID: ErrShape, Name: "err.shape", Level: "error", Expects: "each error of SE has an ID that a manifest declares, and a remedy", Was: "err.shape"},
 		{ID: IdTwice, Name: "id.twice", Level: "error", Expects: "each ID names one item of the project", Was: "ids-001"},
 		{ID: IdByHand, Name: "id.by-hand", Level: "warning", Expects: "each item ID was taken from the ID service (se id)", Was: "ids-002"},
-		{ID: TraceLook, Name: "trace.look", Level: "error", Expects: "what rests on a text was looked at after the text changed", Was: "trc-002"},
+		{ID: TraceLook, Name: "trace.look", Level: "warning", Expects: "what rests on a text was looked at after the text changed", Was: "trc-002"},
 		{ID: TraceNothing, Name: "trace.nothing", Level: "warning", Expects: "every item, code file and test names an item it serves", Was: "trc-001"},
 		{ID: ContractUnused, Name: "contract.unused", Level: "error", Expects: "every contract of the project is used by an element", Was: "des-004"},
 		{ID: LinkBroken, Name: "link.broken", Level: "warning", Expects: "every Markdown link resolves to a file of the repository", Was: "doc-001"},

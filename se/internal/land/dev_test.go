@@ -376,8 +376,8 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	}
 }
 
-// Every open error stops a push, and the answer names all of them at once, each with its own remedy: a handover, a
-// use case whose requirement was not looked at, and a contract with no user.
+// Every open error stops a push, and the answer names all of them at once, each with its own remedy: a handover and
+// a contract with no user. A use case whose requirement was not looked at is no error.
 func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 15 euros\n"))
@@ -388,7 +388,7 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 20 euros\n"))
 	_ = tree.Seed("docs/handover.md", []byte("Next: b.\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
-	if _, err := g.CommitAll("work: three errors", false); err != nil {
+	if _, err := g.CommitAll("work: two errors", false); err != nil {
 		t.Fatal(err)
 	}
 	a := Push(x, schema(), "")
@@ -396,10 +396,9 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	if code := a.Write("se push", &out, &out); code != 2 {
 		t.Errorf("exit %d", code)
 	}
-	want := []string{"se: refused: chk-048: 3 errors stop the push; remedy: fix each one below, commit, then se push",
+	want := []string{"se: refused: chk-048: 2 errors stop the push; remedy: fix each one below, commit, then se push",
 		"  1. the commit adds a handover (docs/handover.md)",
-		"  2. error chk-027 in docs/requirements.md:1: look again at R1: it serves UC1, whose text changed from",
-		"  3. error chk-029 in ch6/contracts.json:1: "}
+		"  2. error chk-029 in ch6/contracts.json:1: "}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(lines) != len(want) {
 		t.Fatalf("got\n%s", out.String())

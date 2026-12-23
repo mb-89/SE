@@ -122,7 +122,6 @@ func old(f msg.Finding) Finding {
 type Report struct {
 	Result
 	Blocking []Finding
-	Waits    string // the looks that wait for the yes of the person, with what the agent says of each; "" for none
 }
 
 // Count gives the number of findings of the severity.
@@ -169,23 +168,16 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if err != nil {
 		return r, err
 	}
-	// Every open look stops a push, also on a file that the push does not hold: it is open because of this push. The kept
+	// A push tells every open look, also on a file that it does not hold: it is open because of this push. The kept
 	// findings of the rule can be of the tree before the merge.
 	o.Findings = slices.DeleteFunc(o.Findings, func(f Finding) bool { return f.Rule == lookRule })
 	open, err := Looks(x)
 	if err != nil {
 		return r, err
 	}
-	if head, rows := preparedLines(open); len(rows) > 0 {
-		r.Waits = head + ": " + strings.Join(rows, "; ")
-	}
 	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
 		for _, l := range open {
 			f := l.finding()
-			if l.Prepared != "" { // it waits for the person, who reads it with the work
-				r.Found = append(r.Found, f)
-				continue
-			}
 			f.Severity = severity
 			if severity == "error" || severity == "critical" {
 				r.Blocking = append(r.Blocking, f)
@@ -296,9 +288,7 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, er
 			if !on {
 				continue
 			}
-			if f.Rule != lookRule || f.Severity != "info" { // a prepared look waits for the person, at no other level
-				f.Severity = severity
-			}
+			f.Severity = severity
 			s, err := Shape(f)
 			if err != nil {
 				return nil, err
