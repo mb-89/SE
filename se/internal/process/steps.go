@@ -133,15 +133,16 @@ func Installed(size string) (*Model, []msg.Finding) {
 	}
 	m, fs := Load(files)
 	if !hasError(fs) {
-		knowsSteps(m, ids(other))
+		m = knowsSteps(m, ids(other))
 	}
 	return m, fs
 }
 
-// knowsSteps lets the first step of m take the checkpoints of the steps others of the other size: a project that grew keeps
-// its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
-// is not in it.
-func knowsSteps(m *Model, others []string) {
+// knowsSteps gives m with a first step that takes the checkpoints of the steps others of the other size: a project that grew
+// keeps its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
+// is not in it. The model m stays as it is.
+func knowsSteps(m *Model, others []string) *Model {
+	m = &Model{uses: m.Uses()}
 	known := map[string]bool{}
 	for _, u := range m.uses {
 		known[u.ID] = true
@@ -156,6 +157,7 @@ func knowsSteps(m *Model, others []string) {
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)
 		}
 	}
+	return m
 }
 
 // ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in
