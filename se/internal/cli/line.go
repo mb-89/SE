@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items/filter"
@@ -96,6 +98,14 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			"one of "+strings.Join(names, ", "), "se "+prefix+" -h lists them")), true
 	}
 	t, _ := l.Tools.Get(name)
+	if n := len(strings.Fields(name)); n > 1 && len(args) > n && len(t.Inputs) == 0 && !strings.HasPrefix(args[n], "-") {
+		// a command that takes no words got some: they are the text of the shorter command, as in se note list the pumps
+		if short, ok := l.Find(args[:n-1]); ok {
+			if s, _ := l.Tools.Get(short); s.In(resolve.PlaceShell) && slices.ContainsFunc(s.Inputs, func(i resolve.Input) bool { return i.Positional }) {
+				name, t = short, s
+			}
+		}
+	}
 	rest := args[len(strings.Fields(name)):]
 	if !t.In(resolve.PlaceShell) {
 		return refuse(stderr, elsewhere(t)), true
@@ -149,6 +159,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	var caller sio.Caller
 	if l.Caller != nil {
 		caller = l.Caller()
+	}
+	if caller.Within && proof == ProofTyped { // a session started this shell: that a command was typed there is no proof of a person
+		proof = ""
 	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
@@ -635,6 +648,9 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if err := wstate.Critical(p, s); err != nil {
 		return refuse(stderr, err)
 	}
+	if err := l.inChat(p, s); err != nil {
+		return refuse(stderr, err)
+	}
 	age := ""
 	if l.Clock != nil {
 		age, _ = wstate.QueueAge(s, l.Clock.Now())
@@ -642,7 +658,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if sel == nil {
 		fmt.Fprintln(stdout, summary(s, age, l.Theirs != nil && l.Theirs()))
 	} else {
-		fs, err := readFindings(p)
+		fs, err := l.readFindings(p)
 		if err != nil {
 			return refuse(stderr, err)
 		}
@@ -817,21 +833,57 @@ func letter(severity string) string {
 }
 
 // readFindings reads the findings family (findings/*, every writer) and sorts the findings by letter, then by ID.
-func readFindings(p sio.HubPort) (map[string][]msg.Finding, error) {
+func (l Line) readFindings(p sio.HubPort) (map[string][]msg.Finding, error) {
 	v, err := p.Read(findingsName)
+	if err != nil {
+		return nil, err
+	}
+	own, err := l.chatLevels(p)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string][]msg.Finding{}
 	for _, m := range v.Messages {
 		if x, ok := m.(*msg.Finding); ok {
-			out[letter(x.Severity)] = append(out[letter(x.Severity)], *x)
+			f := *x
+			if f.Severity = cmp.Or(own[api.LevelKey(f.Rule)], f.Severity); f.Severity != "off" {
+				out[letter(f.Severity)] = append(out[letter(f.Severity)], f)
+			}
 		}
 	}
 	for _, l := range out {
 		slices.SortFunc(l, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
 	}
 	return out, nil
+}
+
+// chatLevels gives the levels that the chat which asks has of its own (F11).
+func (l Line) chatLevels(p sio.HubPort) (map[string]string, error) {
+	if l.Caller == nil || l.Caller().Chat == "" {
+		return nil, nil
+	}
+	v, err := p.Read("settings/effective")
+	return api.ChatLevels(v, l.Caller().Chat), err
+}
+
+// inChat puts the counts of the findings into s at the levels of the chat that asks: work/state has those of the project, for each
+// chat reads it. It reads the findings only for a chat with levels of its own.
+func (l Line) inChat(p sio.HubPort, s *msg.State) error {
+	own, err := l.chatLevels(p)
+	if err != nil || len(own) == 0 {
+		return err
+	}
+	fs, err := l.readFindings(p)
+	if err != nil {
+		return err
+	}
+	s.Values = maps.Clone(s.Values)
+	for _, k := range []string{"I", "W", "E", "C"} {
+		if n := len(fs[k]); s.Values[k] != "?" || n > 0 {
+			s.Values[k] = n
+		}
+	}
+	return nil
 }
 
 // place gives where a finding is: its file and line, else the writer it came from, else "this machine".

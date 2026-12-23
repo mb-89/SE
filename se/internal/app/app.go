@@ -331,7 +331,11 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 		names := append(line.Names(), steps...)
 		fixed, ok := caseFix(args[0], names)
 		if !ok && slices.Contains([]string{"remove", "uninstall", "setup"}, strings.ToLower(args[0])) { // the start file does that
-			return cli.Refuse(errid.CliCommandUnknown, "se does not remove itself; what installed SE removes it", install.Removal(x)).Write(cmd, stdout, stderr)
+			says, way := "se does not remove itself; what installed SE removes it", install.Removal(x)
+			if strings.EqualFold(args[0], "setup") {
+				says, way = "se has no setup of its own: RUNME.cmd, which installed SE, has it", strings.Replace(way, "setup remove", "setup -h", 1)
+			}
+			return cli.Refuse(errid.CliCommandUnknown, says, way).Write(cmd, stdout, stderr)
 		}
 		if !ok {
 			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+

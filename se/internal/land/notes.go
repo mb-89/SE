@@ -26,6 +26,11 @@ func wants(x sio.IO, last string) []string {
 	if err != nil || len(undone(x)) > 0 {
 		return nil // the release goes on: its report says what is wrong with the process
 	}
+	return asChanged(x.VCS, model, last)
+}
+
+// asChanged compares the requirements of HEAD with those of the tag last.
+func asChanged(g sio.VersionControl, model []state.Step, last string) []string {
 	var out []string
 	for _, s := range model {
 		for _, h := range s.Holds {
@@ -34,7 +39,7 @@ func wants(x sio.IO, last string) []string {
 			}
 			at := func(ref string) (ids []string, texts map[string]string) {
 				texts = map[string]string{}
-				b, _ := x.VCS.Show(ref, h.In) // none there: every requirement is new
+				b, _ := g.Show(ref, h.In) // none there: every requirement is new
 				for _, i := range wstate.ItemTexts(h, string(b)) {
 					t := i.Text
 					for _, l := range h.Items.Labels {
@@ -68,13 +73,13 @@ func wants(x sio.IO, last string) []string {
 	return out
 }
 
-// undone gives the steps of the small process that are not done, once one of its steps was.
+// undone gives the steps of the small process that are not done.
 func undone(x sio.IO) []string {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil
 	}
 	st, err := state.ReadStatus(x)
-	if err != nil || len(st.Done) == 0 {
+	if err != nil {
 		return nil
 	}
 	return st.OutOfDate

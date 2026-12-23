@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,7 +85,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if no != nil {
 		return *no
 	}
-	return saysVersion(number, aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) }))
+	return saysVersion(number, aside(x, work, main, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) }))
 }
 
 // history gives the commits of ref, newest first, with no files: a push asks who came first and what the trailers say.
@@ -118,12 +119,12 @@ func (to *target) leave(g sio.VersionControl, work string) (onMain []sio.Commit,
 
 // aside runs do, which merges work onto the commit base, with the tracked changes that are not committed put aside: the
 // committed state is checked and pushed (C18 use 4). do gets the untracked files. inTree gives the changes back.
-func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) cli.Answer {
+func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.Answer) cli.Answer {
 	untracked, dirty, err := local(x.VCS)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again")
 	}
-	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work), Aside: dirty}); err != nil {
+	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work, main), Aside: dirty}); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 {
@@ -142,8 +143,11 @@ func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) 
 	return a
 }
 
-// mergeMessage is the message of the merge commit of a push.
-func mergeMessage(work string) string { return "push " + work + " to dev" }
+// mergeMessage is the message of the merge commit of a push into the branch main.
+func mergeMessage(work, main string) string { return "push " + work + " to " + main }
+
+// ofAPush says that the record is of a push, into whichever branch.
+func ofAPush(u state.UnderWay) bool { return strings.HasPrefix(u.Making, mergeMessage(u.Branch, "")) }
 
 // target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
 // commit from which the work starts. version is the file with the project's version, "" for none. blessed says that the person
@@ -203,7 +207,7 @@ func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.
 	} else if !recorded { // once, in the history: from here on it is the same on every machine
 		trailers = append(trailers, sio.Trailer{Key: state.LookLine, Value: line})
 	}
-	if id, done, err := over(x.VCS, to.base, work, mergeMessage(work), trailers); done && err != nil {
+	if id, done, err := over(x.VCS, to.base, work, mergeMessage(work, to.main), trailers); done && err != nil {
 		return cli.Fail(errid.VcGit, "cannot check out the merge of "+work+" ("+vcs.Line(err)+")", "se push again"), ""
 	} else if done {
 		return checked(x, work, to, id, untracked)
@@ -254,7 +258,7 @@ func shared(x sio.IO, a cli.Answer, remote, id string, trees ...string) cli.Answ
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
 	main := to.main
-	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work), trailers)
+	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work, main), trailers)
 	switch {
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+vcs.Line(err)+")", "se push again"), ""
@@ -355,7 +359,30 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	for _, n := range notes {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
+	if set := chatRules(x); len(set) > 0 {
+		a = a.Warn("this push counted settings of the chat: "+strings.Join(set, "; ")+". The merge commit names them, and a release counts only the settings of the project",
+			"repair what they hide before the release, or let the person set the rule for the project, with --project")
+	}
 	return r.Tell(a), id
+}
+
+// chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.
+func chatRules(x sio.IO) []string {
+	in := state.Read(x, checks.Settings(), x.Harness.Caller(x.Env).Chat)
+	var out []string
+	for _, key := range slices.Sorted(maps.Keys(checks.Settings())) {
+		scope, by, why := in.Who(key)
+		if scope != "chat" {
+			continue
+		}
+		v, _ := in.Get(key)
+		s := fmt.Sprintf("%s = %v", key, v.Value)
+		if who := strings.Join(slices.DeleteFunc([]string{by, why}, func(s string) bool { return s == "" }), ": "); who != "" {
+			s += " (" + who + ")"
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 // compared is Git with its answer to what differs from the commit base: the merge stays as it is while the checks read it.

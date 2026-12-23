@@ -147,6 +147,18 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 	}
 }
 
+// A path with no blank stands bare, for PowerShell takes a path in quotes for a text. With a blank the line says what PowerShell needs.
+func TestTheStartFileInEachShell(t *testing.T) {
+	x, _ := machine(t)
+	for here, want := range map[string]string{"/h/se": "run in a terminal: /h/se/RUNME.cmd setup remove",
+		"/h/my se": "run in a terminal: (in PowerShell with & before it) \"/h/my se/RUNME.cmd\" setup remove"} {
+		x.Env = map[string]string{"here": here}
+		if got := Removal(x); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 // Story 1: the installer says how a person gets se in a terminal whose PATH lacks it, and says nothing where it is there.
 func TestInstallSaysHowToTypeSE(t *testing.T) {
 	for path, want := range map[string]bool{"/usr/bin:/bin": true, "/usr/bin:/h/.se/bin": false, "": false} {

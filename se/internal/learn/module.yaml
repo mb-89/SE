@@ -23,7 +23,7 @@ commands:
     purpose: show the open notes with their text
     by-hand: {free: "it only reads"}
     replaces: ["open the files of the notes"]
-    help: Shows each open note with its number and its text. They are for the person alone, so an agent gets no text. The next retro takes them in.
+    help: Shows each open note with its number and its text. They are for the person alone, so an agent gets no text. A note stays open until a retro or a gate says what became of it.
     places:
       shell: prints a line for each open note
     request: notes/list
@@ -43,7 +43,7 @@ commands:
         help: run an overhaul now, due or not
       - name: findings
         type: text
-        help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
+        help: "findings that an agent judged; they join the newest report, and no retro runs. A YAML list, each with class, what, evidence and action, such as - {class: Slow work, what: the tests take long, evidence: 31 % of the time, action: run the changed ones}. One that answers a note also has note: and its number. - {note: n-1a2b3c4d5e6f, what: it was a slip} closes a note that needs no finding"
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
   - name: bench
     purpose: time SE's overhead per use against its limits
@@ -63,7 +63,7 @@ commands:
   - name: retro answer
     purpose: write the person's answers into the report of the retro
     replaces: ["copy the answers of the person into the report of the retro"]
-    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. A project without se-flow has no such issue. There it takes the words of the person from the chat, and the report says that they came through the session. It gives what the issue of each blessed decision must say.
+    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. A project without se-flow has no such issue. There it takes the words of the person from the chat, with the number of the decision or of the note that they answer, and the report says that they came through the session. A note with an answer is closed. It gives what the issue of each blessed decision must say.
     by-hand: {refused-by: [retro.report]}
     places:
       tool: writes the answers of the person into the report, names what is still open, and gives what each new issue must say
@@ -74,7 +74,7 @@ commands:
         help: the number of the issue in which the person decides
       - name: words
         type: text
-        help: only in a project without se-flow - the words of the person, a line for each decision, such as 1 yes
+        help: only in a project without se-flow - the words of the person, a line for each decision, such as 1 yes, and for each note, such as note 1 put it into the need
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
@@ -218,8 +218,8 @@ errors:
     fixed: the command stopped here, and nothing after it ran
   - id: lrn-020
     name: learn.retro.unanswered
-    description: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
-    remedy: answer on the issue, in the cockpit or with a comment of your own
+    description: The person did not answer the decisions of the retro yet. An answer that an agent writes is none.
+    remedy: answer on the issue, in the cockpit or with a comment of your own; in a project without se-flow, say it to the agent in the chat
     level: error
     fixed: what the command needs is not there
   - id: lrn-021
@@ -245,7 +245,7 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It waits for your yes.
+    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
     see: [push]
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
@@ -283,7 +283,6 @@ ports:
   issues: {port: call request item, name: host/issues}
   put: {port: call request item, name: items/put}
   ask: {port: call request answer, name: person/ask}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

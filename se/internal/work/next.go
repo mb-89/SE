@@ -32,6 +32,8 @@ type Answer struct {
 	Below string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
+	// Behind is the line on the commits that the remote had more at the last fetch; "" for none.
+	Behind string
 	// Due is the line on the change requests that waited for a gate that is open now, or passed; "" for none (F37.b).
 	Due string
 	// Need is the one decision that waits for the person: the last line of each answer (F7.e).
@@ -210,6 +212,9 @@ func (a Answer) lines() []string {
 			lines = append(lines, a.Due)
 		}
 		return lines
+	}
+	if a.Behind != "" && a.Foreign == "" { // first: what is next may be done there already
+		lines = append(lines, a.Behind)
 	}
 	switch {
 	case a.Foreign != "" && a.Below != "":

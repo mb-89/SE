@@ -7,6 +7,7 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
@@ -310,6 +312,18 @@ func write(h sio.Hub, s *msg.Session) error {
 	return p.Write(EventsName, s)
 }
 
+// How long a tool call waits for a sentinel that starts, and how often it asks: well under the wait of the hook.
+const (
+	guardWait  = time.Second
+	guardEvery = 50 * time.Millisecond
+)
+
+// starting says whether nobody answers the request yet. An answer that comes late is another matter: it is not asked again.
+func starting(err error) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder")
+}
+
 // check asks guard/check for the verdict of a.
 func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if h == nil {
@@ -319,7 +333,13 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The part that answers starts a moment after the workspace opens, or after se new made it a project: a call of that moment
+	// waits for it and does not go unchecked. No responder means that nobody has the request, so to ask again is safe.
+	c := clock.Real{}
 	ms, err := p.Call(GuardName, a)
+	for end := c.Now().Add(guardWait); starting(err) && c.Now().Before(end); ms, err = p.Call(GuardName, a) {
+		<-c.After(guardEvery)
+	}
 	if err != nil {
 		return nil, err
 	}

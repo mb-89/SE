@@ -88,3 +88,17 @@ func TestStory16UseAToolWithoutSE(t *testing.T) {
 	}
 	Walk(t, m, dir, "story-16-use-a-tool-with-or-without-se")
 }
+
+// Story 3.2: a late idea is kept at once, enters at the need, and the step after it is the next one.
+func TestStory32FeedForwardALateIdea(t *testing.T) {
+	t.Parallel()
+	m, dir := project(t)
+	Walk(t, m, dir, "story-03.2-feed-forward-a-late-idea")
+}
+
+// Story 15: a page goes to two colleagues with no SE, and both copies come back. The call is outside SE.
+func TestStory15ShareForReview(t *testing.T) {
+	t.Parallel()
+	m, dir := project(t)
+	Walk(t, m, dir, "story-15-share-for-review-and-discuss-in-a-call")
+}

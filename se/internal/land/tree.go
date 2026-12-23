@@ -120,7 +120,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
 		// With nothing put aside no local change can be in the way of one: git moves no file that has a change, and says so.
-		if len(u.Aside) > 0 || u.Making != mergeMessage(u.Branch) || x.VCS.Checkout(u.Branch) != nil {
+		if len(u.Aside) > 0 || !ofAPush(u) || x.VCS.Checkout(u.Branch) != nil {
 			var no *cli.Answer
 			if left, no = backWith(x, u, again); no != nil {
 				return refuse(*no)

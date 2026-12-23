@@ -40,7 +40,7 @@ const sameValuesGolden = "testdata/same-values.json"
 func snapshot(t *testing.T) []byte {
 	t.Helper()
 	given, probs := ParseProject([]byte(sampleProject))
-	ss, more := Resolve(builtinParams(t), nil, given, []Override{{Key: "release.branch", Value: "next", By: "person"}})
+	ss, more := Resolve(builtinParams(t), nil, given, []Override{{Key: "learn.retro_every", Value: 9, By: "person"}})
 	if probs = append(probs, more...); len(probs) > 0 {
 		t.Fatal(probs)
 	}

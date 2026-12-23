@@ -251,3 +251,42 @@ func TestTheListNamesWhatIsThere(t *testing.T) {
 		}
 	}
 }
+
+// namedPath finds each path of SE's code that a workflow names, from the top or from se/.
+var namedPath = regexp.MustCompile(`(?:^|[\s'"(\[:])(?:\./)?((?:se/)?(?:internal|cmd|tests|std|process)/[\w./-]*\w)`)
+
+// goneFrom gives each path that the workflow b names and the repository at top does not have. Such a step ends every job, and
+// no test in the code shows it.
+func goneFrom(b []byte, top string) (gone []string, seen int) {
+	for _, m := range namedPath.FindAllSubmatch(b, -1) {
+		seen++
+		p := strings.TrimPrefix(string(m[1]), "se/")
+		if _, err := os.Stat(filepath.Join(top, "se", filepath.FromSlash(p))); err != nil {
+			gone = append(gone, string(m[1]))
+		}
+	}
+	return gone, seen
+}
+
+// Each path of the code that a file of GitHub's checks names is there.
+func TestTheWorkflowsNameWhatIsThere(t *testing.T) {
+	top, seen := filepath.Join("..", ".."), 0
+	err := filepath.WalkDir(filepath.Join(top, ".github"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		gone, n := goneFrom(b, top)
+		seen += n
+		for _, g := range gone {
+			t.Errorf("%s names %s, which is gone", p, g)
+		}
+		return err
+	})
+	if err != nil || seen < 10 {
+		t.Errorf("%d paths found: %v", seen, err)
+	}
+	if gone, _ := goneFrom([]byte("key: ${{ hashFiles('se/internal/no/such.go') }}\nrun: go test ./cmd/none\n"), top); len(gone) != 2 {
+		t.Errorf("two paths that are gone: %v", gone)
+	}
+}

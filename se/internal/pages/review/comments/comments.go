@@ -109,12 +109,6 @@ func New() (*Checker, error) {
 	return c, nil
 }
 
-// Defines tells whether CUE gave the definition def (for example "#comment") from obs's schema.
-func (c *Checker) Defines(def string) bool {
-	v := c.schema.LookupPath(cue.ParsePath(def))
-	return v.Exists() && v.Validate() == nil
-}
-
 func refuse(f Form, cause string) error {
 	return &sio.Refused{Msg: cause + "; expected " + f.expected() + "; " + remedy}
 }

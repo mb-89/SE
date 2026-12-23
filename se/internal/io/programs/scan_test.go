@@ -16,8 +16,7 @@ import (
 // doors are the files outside this package that may start a process (PR1 P2), each with its reason. A new start
 // elsewhere fails TestNoProcessOutsidePrograms; a door that no longer starts one fails it too, so the list shrinks.
 var doors = map[string]string{
-	"internal/io/vcs/real.go": "the version control door owns git (contracts.cue programs/run: only programs no other I/O " +
-		"module owns)",
+	"internal/io/vcs/real.go": "the version control door owns git",
 	"internal/io/vcs/kept.go": "the kept git cat-file process of VC1.1 needs a long-lived pipe, which request and " +
 		"answer cannot carry",
 	"internal/io/osdoor/real.go": "the OS door owns the package manager and the system name (C44); open: move " +
@@ -121,8 +120,8 @@ func TestNoProcessOutsidePrograms(t *testing.T) {
 			continue
 		}
 		if _, ok := doors[p]; !ok {
-			t.Errorf("%s %s: only se/internal/io/programs starts processes; run the program through it (or "+
-				"programs/run), or name a door with its reason in scan_test.go", p, found[p])
+			t.Errorf("%s %s: only se/internal/io/programs starts processes; run the program through it, "+
+				"or name a door with its reason in scan_test.go", p, found[p])
 		}
 	}
 	for p := range doors {

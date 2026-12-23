@@ -52,6 +52,8 @@ type Param struct {
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
+	// Project marks a setting that counts for the project only: a chat has no value of it.
+	Project bool
 
 	compiled *resolve.Schema // the schema, compiled by Params or by Resolve
 }
@@ -123,11 +125,12 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 				continue
 			}
 			core, _ := p["core"].(bool)
+			project, _ := p["project"].(bool)
 			if _, err := schemas.Compile(text(p["schema"])); err != nil {
 				return nil, schemaRefusal(key, err)
 			}
 			add(Param{Key: key, Schema: text(p["schema"]), Guard: IsGuard(key),
-				Module: text(it.Fields["element"]), Core: core})
+				Module: text(it.Fields["element"]), Core: core, Project: project})
 		}
 		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
 			r, _ := raw.(map[string]any)
@@ -331,7 +334,9 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 		if e, ok := project[k]; ok {
 			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
 		}
-		if o, ok := sess[k]; ok {
+		if o, ok := sess[k]; ok && p.Project {
+			probs = append(probs, projectOnly(k, "the session"))
+		} else if ok {
 			apply(o.Value, o.By, o.Why, "the session", FromSession)
 		}
 		out = append(out, s)
