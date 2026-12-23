@@ -364,6 +364,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	var st Status
 	var err, herr, serr error
+	var handover string
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files, x.VCS)
@@ -374,7 +375,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
 		}
-		var handover string
 		handover, herr = LastHandover(x.Files)
 		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
@@ -400,6 +400,10 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
+	}
+	if no := handoverLacks(handover); handover != "" && len(no) > 0 {
+		a = a.Warn("the last handover does not say all that the next session needs: no "+strings.Join(no, ", no "),
+			"write a line for each into "+handoverPath+", such as \""+no[0]+": <what is so now>\"; a handover has the lines "+strings.Join(handoverParts(), ", "))
 	}
 	return a
 }

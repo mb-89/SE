@@ -109,7 +109,6 @@ package msg
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		calls: [
-			{name: "checks/verdict", ask: {args: target: "dev"}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 		]
 		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}

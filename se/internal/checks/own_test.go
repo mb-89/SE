@@ -41,14 +41,11 @@ func inOwn(t *testing.T, has func(p string) bool, fn func(p string, b []byte)) {
 // noTestYet are the requirements of SE that no test names, each with its reason. Take a line off once a test does.
 func noTestYet() map[string]string {
 	return map[string]string{
-		"C5":  "an inspection: no tool of SE states which steps by hand it replaces",
-		"F58": "the streams are not built",
-		"F60": "the call listener is not built",
-		"F65": "the tool files are not built",
-		"F66": "the wrapper of tool files is not built",
-		"F67": "the settings of tool files are not built",
-		"IF8": "the call listener is not built",
-		"Q1":  "an analysis of the benchmark runs of an overhaul",
+		"F58": "the plan is issues now, and SE makes no streams of them",
+		"F60": "not built: it needs the audio devices of Windows",
+		"F66": "not built: its design waits for the person",
+		"IF8": "not built: it is the audio of F60",
+		"Q1":  "an analysis of benchmark runs, which cost money",
 		"Q22": "no rewrite target names a package now",
 	}
 }

@@ -1,5 +1,4 @@
-# items/changed, given by checks/verdict example "the merged tree of WP-12": a plan and two requirements whose links
-# all name an item.
+# items/changed, a clean tree: a plan and two requirements whose links all name an item.
 - type: item
   v: 1
   path: docs/plan.md

@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/learn/retro"
 	"se/internal/state"
 )
 
@@ -340,6 +341,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 // unfolded is paths with a finding for each code file of a project with no item: the caller folds them (fold).
 func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	t := newRun(x)
+	t.whole = whole
 	res, err := t.checkAll(chat, ps, tree)
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))
@@ -543,6 +545,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
+		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byFile},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},

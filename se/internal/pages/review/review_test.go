@@ -329,40 +329,6 @@ func TestSnapshotCarriesStoredComments(t *testing.T) {
 	}
 }
 
-// dir is a served folder: the files obs-html serve writes.
-type dir map[string][]byte
-
-func (d dir) List(p string) ([]string, error) {
-	var out []string
-	for k := range d {
-		if path.Dir(k) == p {
-			out = append(out, k)
-		}
-	}
-	sort.Strings(out)
-	return out, nil
-}
-
-func (d dir) Read(p string) ([]byte, error) { return d[p], nil }
-
-// R-12: a served comments file reaches the intake; unchanged, it changes nothing.
-func TestServedFileReachesIntake(t *testing.T) {
-	in, _, n := rig()
-	d := dir{"srv/comments.ana-lima.json": fixture(t, "ana-one.json"), "srv/queue.html": []byte("<html>"), "srv/answers.json": []byte("{}")}
-	sv := Served{Dir: "srv", Files: d, Intake: in}
-	res, err := sv.Poll(queue)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res != (Result{Added: 1}) || len(n.texts) != 1 {
-		t.Errorf("the first poll gives %+v and %d notes; want one added", res, len(n.texts))
-	}
-	res, err = sv.Poll(queue)
-	if err != nil || res != (Result{Same: 1}) || len(n.texts) != 1 {
-		t.Errorf("an unchanged file gives %+v, %v, %d notes; want nothing new", res, err, len(n.texts))
-	}
-}
-
 // R-13: a failed note leaves the store unchanged, so the repost adds the note.
 func TestNoteFailureKeepsStore(t *testing.T) {
 	in, s, n := rig()

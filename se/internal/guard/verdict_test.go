@@ -281,8 +281,9 @@ commands:
 	}
 }
 
-// F8.b: each hand step that a command of a built-in manifest replaces is a command that the guard can meet, never prose
-// such as "edit se.yaml by hand". A sample manifest shows that the check tells the two apart.
+// F8.b, C5: each hand step that a command of a built-in manifest replaces and that begins with a program is a command that the
+// guard can meet. The others are plain words for the help of the command, such as "edit se.yaml by hand". A sample manifest
+// shows that the check tells them apart.
 func TestEachHandStepIsReal(t *testing.T) {
 	built := manifests(t)
 	for _, step := range unreal(t, built, built) {
@@ -290,14 +291,13 @@ func TestEachHandStepIsReal(t *testing.T) {
 	}
 	sample := &resolve.Manifest{Element: "sample", Commands: []resolve.Command{{Name: "vet-build",
 		Places: map[string]string{resolve.PlaceShell: "vets"}, Replaces: []string{"go vet ./...", "edit se.yaml by hand", "git push by the agent"}}}}
-	if got := unreal(t, built, []*resolve.Manifest{sample}); !slices.Equal(got, sample.Commands[0].Replaces[1:]) {
+	if got := unreal(t, built, []*resolve.Manifest{sample}); !slices.Equal(got, sample.Commands[0].Replaces[2:]) {
 		t.Errorf("the steps that are no command: %q", got)
 	}
 }
 
-// unreal gives the hand steps of the manifests ms that no command line of an agent meets: the first word is no program
-// that a rule of the built-in manifests watches, a word is prose (by hand, by the agent), or the step does not meet
-// its own entry.
+// unreal gives the hand steps of the manifests ms that begin with a program that a rule of the built-in manifests watches, and
+// that no command line of an agent meets: a word is prose (by hand, by the agent), or the step does not meet its own entry.
 func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
 	t.Helper()
 	programs := map[string]bool{}
@@ -315,7 +315,7 @@ func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
 			continue
 		}
 		words := strings.Fields(c.Match)
-		if _, ok := c.Meets(words, nil); !ok || !programs[words[0]] || slices.Contains(words, "by") {
+		if _, ok := c.Meets(words, nil); programs[words[0]] && (!ok || slices.Contains(words, "by")) {
 			out = append(out, c.Match)
 		}
 	}

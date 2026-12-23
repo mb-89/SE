@@ -2616,78 +2616,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.checks.checks/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks checks/verdict: Answers example \"the merged tree of WP-12\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.checks/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.checks/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks checks/verdict: Answers error case \"an open error finding\": the answer meets guarantee and the case",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.checks/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.checks/verdict.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks checks/verdict: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.checks/verdict.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.checks.clock/minute.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "checks clock/minute: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -11520,54 +11448,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.process.checks/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process checks/verdict: Takes the answer of example \"the merged tree of WP-12\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.checks/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.checks/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process checks/verdict: Takes the answer of error case \"an open error finding\"",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.checks/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.process.findings/process.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "process findings/process: Writes example \"an output of step 6.3 is missing\": the value holds a message that meets then and the invariant",
@@ -14676,54 +14556,6 @@
   "run": {
    "args": {
     "case": "CT.vc.vc/write.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.checks/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work checks/verdict: Takes the answer of example \"the merged tree of WP-12\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.checks/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.checks/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work checks/verdict: Takes the answer of error case \"an open error finding\"",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.checks/verdict.2"
    },
    "call": "pending"
   },

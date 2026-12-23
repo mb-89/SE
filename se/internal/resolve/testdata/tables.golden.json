@@ -1,8 +1,5 @@
 {
   "doors": {
-    "browser": [
-      "browser"
-    ],
     "clock": [
       "clock"
     ],
@@ -64,9 +61,9 @@
     "internal/io/osdoor/real.go": "the OS door probes the installed Git version with git --version for the install element (C44, CR-13 #828); open: move the probe into the version control port"
   },
   "items": {
+    ".se/retros/": "learn",
     "docs/": "process",
     "docs/findings/": "learn",
-    "docs/retro/": "learn",
     "tools/benchmark/history/": "benchmark"
   },
   "local": [
@@ -81,6 +78,7 @@
     "se.local.yaml"
   ],
   "nodoor": {
+    "browser": "SE starts no browser; a page saves itself",
     "jj": "Undo is a side tool outside SE's program (DEC-U32)",
     "vale": "SE runs no Vale yet; it needs an adapter in the programs door first"
   },

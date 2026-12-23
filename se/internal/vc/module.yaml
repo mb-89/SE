@@ -240,6 +240,7 @@ title: "Version control"
 commands:
   - name: id
     purpose: take new unique IDs of a prefix, such as REQ or RSK
+    replaces: ["look for the last ID in the files and add one"]
     help: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
     places:
       shell: prints the new IDs, one per line

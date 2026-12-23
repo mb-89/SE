@@ -6,6 +6,7 @@ short: cfg # the prefix of all that the module registers
 commands:
   - name: cfg get
     purpose: show settings with their value and source
+    replaces: ["read se.yaml and the defaults of the code"]
     help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
     places:
       shell: prints the project's settings and their sources
@@ -48,6 +49,7 @@ commands:
       - name: why
         type: text
         help: the reason; a project setting and a guard need it
+    replaces: [edit se.yaml by hand]
     reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
       - scope: project
       - key: guard.*

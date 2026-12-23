@@ -5,9 +5,16 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/learn/retro"
 	"se/internal/process/guards/line"
 	"se/internal/state"
 	"se/internal/templates"
+)
+
+// The rules of the guard for the private files that no commit adds.
+const (
+	GuardHandover = "git.handover"
+	GuardRetro    = "git.retro"
 )
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
@@ -15,9 +22,18 @@ import (
 // (state.IsHandoverFile). changed are the files that differ from the commit base. One that is gone, or that base
 // already holds, is no addition.
 func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
+	return added(x, changed, base, state.IsHandoverFile)
+}
+
+// Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
+func Retros(x sio.IO, changed []string, base string) ([]string, error) {
+	return added(x, changed, base, retro.IsFile)
+}
+
+func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
 	var out []string
 	for _, p := range changed {
-		if state.IsHandoverFile(p) && exists(x.Files, p) {
+		if is(p) && exists(x.Files, p) {
 			out = append(out, p)
 		}
 	}
@@ -35,6 +51,19 @@ func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
 func HandoverRefusal(ps []string) (cause, remedy string) {
 	return "the commit adds a handover (" + strings.Join(ps, ", ") + "): a handover is private and never committed (HND1)",
 		"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores"
+}
+
+// RetroRefusal gives the cause and the remedy of a commit that adds the retro reports ps.
+func RetroRefusal(ps []string) (cause, remedy string) {
+	return "the commit adds a retro (" + strings.Join(ps, ", ") + "): a retro and its times are private and never committed (F57.h)", retroOut
+}
+
+// retroOut is the remedy for a retro report in the repository.
+const retroOut = "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"
+
+// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
+func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
+	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
 }
 
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.

@@ -244,10 +244,9 @@ func TestFlowDoors(t *testing.T) {
 				}
 			}
 		}},
-		{door: "the ask checks/verdict for dev judges and merges nothing", do: func(t *testing.T, p flowProject) {
-			fs := checks.Judge(p.git("rev-parse", "HEAD"), "dev", nil)
-			if !fs.Allow {
-				t.Errorf("%+v", fs)
+		{door: "the checks of a push judge and merge nothing", do: func(t *testing.T, p flowProject) {
+			if r, err := checks.Blocking(p.x, []string{"README.md"}); err != nil || len(r.Blocking) > 0 {
+				t.Errorf("%+v %v", r, err)
 			}
 		}},
 		{door: "the checkpoint of a step on main", do: func(t *testing.T, p flowProject) {

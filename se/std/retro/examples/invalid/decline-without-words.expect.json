@@ -1,7 +1,7 @@
 [
   {
     "path": "/decisions/0/answer/text",
-    "rule": "doc.missing",
+    "rule": "doc-103",
     "observed": "nothing",
     "allowed": "!=\"\""
   }

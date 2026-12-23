@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 7 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 7 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 26 error cases, 739 generated tests (184 responder, 275 caller, 54 writer, 226 reader), and 134 checks that are always on.
+Counts: 117 examples, 25 error cases, 732 generated tests (181 responder, 271 caller, 54 writer, 226 reader), and 132 checks that are always on.
 
 ## Check
 
@@ -60,7 +60,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
-- items/put owners: learn writes docs/findings/ and docs/retro/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
+- items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
 - vc/read gives its result as an item: `fields` hold the log, the files or the remotes.
 - An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).
 - log/append: the fake hub answers it for every caller; a listed log/append call must happen.
@@ -80,7 +80,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `cfg/renew` | request (act) | request → answer | settings | shell | 1 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
-| `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
 | `doc/create` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/get` | request | request → answer | sedoc | agent, shell | 1 | 1 |
@@ -321,15 +320,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 75 tests
+### checks (Checks): 72 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "the item index does not answer": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `checks/verdict`
-  - Answers example "the merged tree of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers error case "an open error finding": the answer meets guarantee and the case
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -918,12 +913,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### process (Process steps): 54 tests
+### process (Process steps): 52 tests
 
-- `checks/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the merged tree of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of error case "an open error finding"
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -1118,12 +1109,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 102 tests
+### work (Work queue): 100 tests
 
-- `checks/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the merged tree of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of error case "an open error finding"
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "09:12" (MSG1 `Expects`)
@@ -1388,10 +1375,10 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Checks | Items | files/since, items/ids, items/query |
 | Checks | Log | log/append |
 | Checks | Pages | findings/checks, findings/se, release/confirm (answer), release/status, results/tests, trace/current |
-| Checks | Process steps | checks/verdict (answer), guard/check |
+| Checks | Process steps | guard/check |
 | Checks | Programs | programs/run |
 | Checks | Version control | vc/read, vc/write |
-| Checks | Work queue | checks/verdict (answer), findings/checks, findings/se, results/tests, trace/current |
+| Checks | Work queue | findings/checks, findings/se, results/tests, trace/current |
 | Clock | Checks | clock/minute |
 | Clock | Work queue | clock/minute |
 | Command line | Benchmark | benchmark/history, benchmark/run |
@@ -1465,7 +1452,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Settings | cfg/get, cfg/set |
 | Pages | Work queue | plan/bless, work/backlog, work/bless, work/send-back, work/unbacklog |
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), registry/manifests, steps/resolved |
-| Process steps | Checks | checks/verdict, findings/process, guard/check (answer) |
+| Process steps | Checks | findings/process, guard/check (answer) |
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer), registry/manifests |
 | Process steps | Help | registry/manifests |
 | Process steps | Items | items/put, items/query, steps/resolved |
@@ -1500,7 +1487,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Version control | Process steps | vc/write (answer) |
 | Version control | Work queue | host/issues (answer), vc/read (answer), vc/write (answer) |
 | Work queue | Agent binding | next/get (answer), push/package (answer), session/start, work/state |
-| Work queue | Checks | checks/verdict |
 | Work queue | Command line | next/get (answer), push/package (answer), work/state |
 | Work queue | Items | items/query |
 | Work queue | Learn | notes/collect |
@@ -1530,7 +1516,7 @@ New against 5.5 (61), from each element to the elements listed:
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 
-Dropped against 5.5 (38), from each element to the elements listed:
+Dropped against 5.5 (39), from each element to the elements listed:
 
 - Agent binding to Installation, Items, Undo
 - Benchmark to Learn, Work queue
@@ -1544,4 +1530,4 @@ Dropped against 5.5 (38), from each element to the elements listed:
 - Settings to Undo, Version control
 - Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue
 - Version control to Help, Pages, Undo
-- Work queue to Benchmark, Help, Installation, Settings, Undo
+- Work queue to Benchmark, Checks, Help, Installation, Settings, Undo
