@@ -59,7 +59,7 @@ package msg
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 		calls: [
 			{name: "log/read", ask: {args: {}}, reply: answer: [{type: "log", v: 1, session: "s-41", kind: "override", text: "guard.no-example off"}]},
-			{name: "items/put", ask: {source: "learn", args: {path: "docs/retro/retro-3.md", template: "retro-report"}}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
+			{name: "items/put", ask: {source: "learn", args: {path: ".se/retros/retro-3.md", template: "retro-report"}}, reply: answer: {path: ".se/retros/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		answer: link: #Text

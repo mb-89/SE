@@ -41,10 +41,8 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
 		out = append(out, h.Entry)
 	}
-	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
-		if cause := at.Handover(); cause != "" {
-			out = append(out, line.Entry{Rule: handover, Cause: cause})
-		}
+	if rd.Commits && at.Adds != nil {
+		out = append(out, at.Adds()...)
 	}
 	if rd.Commits && at.Home != nil {
 		if cause, remedy := at.Home(rd); cause != "" {
