@@ -23,7 +23,7 @@ does not replace an installed SE of the same version) is fixed.
 |---|---|---|---|
 | D1 | The project's settings item names `se.version` (a range); a session with a different installed version says so at start and names `se/RUNME update`. A session updates SE only when the person asks for it (`se update`) | F4.d, F1.e (no silent updates), DEC-U11 (no install in a session) | Use whatever SE is installed |
 | D2 | Answers file: every answer a person gave to a template (filled forms, decisions) is kept with the template version. On an update with changed templates, SE replays the answers into the new templates and lists what needs a new answer | DEC-4e; Q6 (no manual migration) | Ask every question again |
-| D3 | Outside tools installed by RUNME through the package manager or the tool's official release: Git, Go (exists), Vale (CK4), git-cliff (CK5). jj only when the undo tool is installed | Q7 (official sources only); DEC-U11 (only `RUNME setup` installs) | Install everything up front |
+| D3 | Outside tools installed by RUNME through the package manager or the tool's official release: Git, Go (exists), Vale (CK4), git-cliff (CK5). jj only when the undo tool is installed | Q7 (official sources only); DEC-U11 (only RUNME installs) | Install everything up front |
 | D4 | `RUNME setup` reinstalls when the installed files' hashes differ from the release's, even at the same version | Pilot finding: a same-version SE was not replaced | Compare version strings only |
 | D5 | Removal (F17) also removes the generated harness plugin and the hub's local state; it names each leftover with how to remove it | F17.b, F17.c | Leave the plugin |
 
@@ -52,7 +52,7 @@ F1 (a to e), F17, Q4, Q6, Q7, Q12, C14, IF2, IF10, DEC-4e, `RUNME`, `RUNME.ps1`,
 ## Story
 
 A colleague's project needs SE 0.10. The person's machine has 0.9. At session start SE says "this project needs SE
-0.10; you have 0.9; run `se/RUNME setup upgrade`". The person runs it. RUNME updates SE, finds two changed templates, replays the project's answers into
+0.10; you have 0.9; run `se/RUNME update`". The person runs it, or asks the agent for it. RUNME updates SE, finds two changed templates, replays the project's answers into
 them, and asks one new question that the new template added.
 
 ## Example

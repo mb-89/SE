@@ -649,8 +649,8 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U3 Every act of a person is reachable without a shell (from the 6.1 walk)
 
-- **Change:** Every act of a person is reachable as `/se:<command>` or on a page. Where a page exists, the page is the
-  person's place. The shell keeps what is local to the machine.
+- **Change:** Every act of a person is reachable as `/se:<command>`, on a page or, where it is not reserved, in plain
+  words to the agent. Where a page exists, the page is the person's place. The shell keeps what is local to the machine.
 - **Why:** In a cloud session the person has no shell.
 - **Open for 6.4:** how a person opens an SE page from a cloud session (SP5 assumes a local server).
 - **Applies to:** IF4, F11, F64.
@@ -729,11 +729,12 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U11 Components from the remotes, with dependencies and an editable mode (from the 6.1 walk)
 
-- **Change:** SE finds component repositories on the clone's Git remotes, `origin` first. Only `RUNME setup` installs
-  or removes one, never a session. Dependencies reuse old SE's design (`docs/components.md` on old SE's `main`) in
+- **Change:** SE finds component repositories on the clone's Git remotes, `origin` first. Only RUNME installs, updates
+  or removes one. A session updates SE itself when the person asks (`se update` calls RUNME). Dependencies reuse old SE's design (`docs/components.md` on old SE's `main`) in
   YAML: a `component.yaml` mark, a `components:` list in `se.yaml` with pins, `optional`, `dev`, and a lock file.
   `--editable <path>` builds against a local source through a Go workspace, per clone.
-- **Why:** Reuse of a working design. An install may need a build, which does not belong in a session. A record per
+- **Why:** Reuse of a working design. An install may need a build, which does not belong in a session. The update of SE is the one
+  exception: the person asked, and a cloud session has no other place for it. A record per
   clone lets several clones on one machine run different builds (SP1 checks it).
 - **Rejected:** One version per machine (old SE).
 - **Applies to:** F1, F11, Q17, Installation, Story 3.1, Story 9.
@@ -789,7 +790,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** `work/state` holds the counts of the status bar of Story 3 (Q, N, S, I, W, E, C). It also holds the step
   in work or a foreign project, and the out-of-date steps. The status bar, `se status` and the cockpit only render it.
-  The version mark comes from the install record; the agent's own short text stays inside Agent binding.
+  The version comes from the install record, and its star from what RUNME last said is new. The agent's own short text
+  stays inside Agent binding.
 - **Why:** Four surfaces showed the same counts with no owner (C62-19). The Work queue already derives the project
   state from findings, the trace and the queue.
 - **Applies to:** DEC-U4, F10.a, IF4.a, IF4.c, SP6.
@@ -1370,10 +1372,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - Line 2: `STATE` and the state text, in the same column as line 1's counts, and `[?]` (help) at the right, under
     `[+]`. A long state text is cut before it.
   - Monospaced, and every slot reserved, so nothing moves when a value changes.
-  - Nothing opens on hover. Only `[+]` (a tap on the phone) opens more. It opens a separator line and a small dashboard,
-    with one line per item, with the full version and the slash command that gives more.
+  - Nothing opens on hover. Only `[+]` (a tap on the phone) opens more. It opens a separator line and a small dashboard.
+    The dashboard has one line per item, with the full version, the day of the installed code and the slash command that
+    gives more.
+  - In a folder above several projects the counts are the sums. Line 2 names one project with its state, and shows the
+    next one every 10 seconds.
   - No badge, no image and no update counter.
-  - Every command it names is a slash command (`/se:…`), because the person works through an agent.
+  - Every command it names is a slash command (`/se:…`), because the person works through an agent. A newer SE has the
+    words to say in place of a command: `say: update SE`.
 - **Why:** The try showed that the band draws in the desktop app, VS Code and a cloud session in the Claude app.
   The cloud showed both rows, and the person keeps only the band. Copilot draws no plugin rows and is not a goal.
 - **Next:** `/se:status` with a filter (`/se:status S` lists only the specification issues). A modular band, where

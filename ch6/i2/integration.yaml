@@ -48,7 +48,7 @@ tests:
     serves: F4.d
     kind: test
     given: "a new project made with SE 0.4.0"
-    when: "the project is made; then the person runs `se/RUNME setup upgrade` to 0.4.1"
+    when: "the project is made; then the person runs `se/RUNME update`, which takes 0.4.1"
     then: "after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1"
 
   IT7:
@@ -247,7 +247,7 @@ tests:
     kind: test
     needs: [PG5, PG6, PG7, PG8, PG9, PG10, PG11, PG12, PG14]
     given: "a cloud session with no shell, and the command manifests"
-    when: "each act of a person in the stories is made once, through a session command or a page; the agent tries each reserved act"
+    when: "each act of a person in the stories is made once, through a session command, a page or plain words. The agent tries each reserved act"
     then: "each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page"
 
   IT35:

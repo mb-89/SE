@@ -127,7 +127,7 @@
  {
   "id": "IT6",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT6 (F4.d): given a new project made with SE 0.4.0; when the project is made; then the person runs `se/RUNME setup upgrade` to 0.4.1; then after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1",
+  "text": "IT6 (F4.d): given a new project made with SE 0.4.0; when the project is made; then the person runs `se/RUNME update`, which takes 0.4.1; then after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1",
   "serves": [
    "IT6",
    "F4.d"
@@ -843,7 +843,7 @@
  {
   "id": "IT34",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT34 (Q20): given a cloud session with no shell, and the command manifests; when each act of a person in the stories is made once, through a session command or a page; the agent tries each reserved act; then each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page",
+  "text": "IT34 (Q20): given a cloud session with no shell, and the command manifests; when each act of a person in the stories is made once, through a session command, a page or plain words. The agent tries each reserved act; then each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page",
   "serves": [
    "IT34",
    "Q20"
