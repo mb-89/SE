@@ -120,6 +120,17 @@ def mark(root, path, title):
     return 'covered' if any(n and n in text for n in names) else 'empty'
 
 
+NOT_RETIRED = 'Retired: not yet. When you retire the board, write the date and your name here.'
+
+
+def retired_of(path):
+    """The line about the end of the board that stands in the list now: the person writes it, so each run keeps it."""
+    if not os.path.exists(path):
+        return NOT_RETIRED
+    with open(path, encoding='utf-8') as f:
+        return next((line for line in f.read().splitlines() if line.startswith('Retired:')), NOT_RETIRED)
+
+
 def rows_of(root, views):
     out = []
     for kind, name in views:
@@ -128,7 +139,7 @@ def rows_of(root, views):
     return out
 
 
-def page(rows, source, note=''):
+def page(rows, source, note='', retired=NOT_RETIRED):
     count = lambda m: sum(r[3] == m for r in rows)
     left = [r for r in rows if r[3] != 'covered']
     cell = lambda s: re.sub(r', \d+ \w{3} .*', '', s.replace('|', '/'))[:90]   # no dates, and the start of a long head
@@ -138,13 +149,13 @@ def page(rows, source, note=''):
         f'{count("covered")} of {len(rows)} views are covered. {len(left)} need your decision: accept the loss, or name a home.', '',
         *([note, ''] if note else []),
         '## Your decision', '', *(table(left) if left else ['Nothing is open.']), '',
-        'Retired: not yet. When you retire the board, write the date and your name here.', '',
+        retired, '',
         '## Covered', '', *table([r for r in rows if r[3] == 'covered']), '',
         f'Written by `tools/board_coverage.py` from {source}. The tool changes nothing on the board.', ''])
 
 
 def main(root, args):
-    note = ''
+    note, exported = '', not args
     if args:
         with open(args[0], encoding='utf-8') as f:
             views, source = of_elements(f.read()), 'the elements file of the board'
@@ -159,8 +170,12 @@ def main(root, args):
     if not views:
         sys.exit('no view found; expected the file that db_list(collection="elements", as_file=true) saves')
     rows = rows_of(root, views)
-    with open(os.path.join(root, 'ch7', 'board-retirement.md'), 'w', encoding='utf-8') as f:
-        f.write(page(rows, source, note))
+    if exported:   # the export cannot prove that it holds itself
+        rows = [(k, n, h, 'not checked' if m == 'covered' and h.startswith('board-export/') else m) for k, n, h, m in rows]
+    out = os.path.join(root, 'ch7', 'board-retirement.md')
+    retired = retired_of(out)
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(page(rows, source, note, retired))
     print(f'{len(rows)} views, {sum(r[3] == "covered" for r in rows)} covered')
 
 
