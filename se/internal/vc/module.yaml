@@ -3,6 +3,13 @@ template: manifest/1
 element: vc
 short: vc # the prefix of all that the module registers
 
+sentinel:
+  - name: ids.ledger
+    help: The file .se/ids.local names the IDs that SE gave on this machine, so that no ID comes twice. Only se id writes it.
+    writes:
+      - {pattern: .se/ids.local, edits: true, cause: only se id writes the list of the IDs that it gave}
+    expectation: a new ID comes from se id, which gives none twice
+    remedy: se id <prefix>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -242,6 +249,7 @@ commands:
     purpose: say whether a push by hand may go
     replaces: ["check your work before a push by hand"]
     help: With --on Git asks SE before each push of this clone. Only a person switches it on.
+    by-hand: {free: "Git runs it at each push"}
     places:
       shell: prints what stops the push, or nothing
     words: '[<remote>] [--refs -] | --on'
@@ -249,6 +257,7 @@ commands:
     purpose: take new unique IDs of a prefix, such as REQ or RSK
     replaces: ["look for the last ID in the files and add one"]
     help: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
+    by-hand: {refused-by: [ids.ledger]}
     places:
       shell: prints the new IDs, one per line
       tool: gives the agent new IDs of the prefix

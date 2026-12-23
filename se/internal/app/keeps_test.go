@@ -101,7 +101,7 @@ func writers(t *testing.T) []writer {
 		id := strings.TrimSuffix(name, ".json")
 		s := made(pugh, id, v)
 		s = strings.Replace(s, "---\nse:\n", "---\n# mine\ntags: [a, b]   # two\n\nse:\n", 1)
-		s = strings.Replace(s, "\n---\n\n# "+title(v)+"\n\n", "\nowner: 'me'\n---\n\nWords before the title.\n\n# "+title(v)+"\n\nWhy we ask.  \n\n\n- a list\n\n", 1)
+		s = strings.Replace(s, "\n---\n\n# "+title(v)+"\n\n", "\nowner: 'me'\n---\n\nWords before the title.\n\n```md\n# "+title(v)+"\n```\n\n# "+title(v)+"\n\nWhy we ask.  \n\n\n- a list\n\n```\n# "+title(v)+"\n```\n\n", 1)
 		s = strings.Replace(s, "criteria:\n", "\n# the criteria come from the person\ncriteria:\n", 1)
 		s = strings.TrimSuffix(s, "```\n") + "# the end of the block\n```\n\n## What follows\n\n```go\ncode\n```\n\nLast words.\n"
 		if strings.Count(s, "mine")+strings.Count(s, "Words before")+strings.Count(s, "the person\ncriteria") != 3 {
@@ -208,6 +208,7 @@ func TestAWriterChangesOnlyItsFields(t *testing.T) {
 		}{
 			{"LF", func(s string) string { return s }},
 			{"CRLF", func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }},
+			{"a mark of the byte order", func(s string) string { return "\ufeff" + s }},
 			{"no end of line", func(s string) string { return strings.TrimRight(s, "\n") }},
 		} {
 			t.Run(w.name+", "+form.name, func(t *testing.T) {

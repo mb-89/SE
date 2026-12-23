@@ -19,7 +19,7 @@ func samples() map[string]Message {
 	return map[string]Message{
 		"session": &Session{At: at, Source: src, Event: "start", Session: "s1", Role: "worker", Package: "MSG1.1", Harness: "claude"},
 		"action": &Action{At: at, Source: src, Actor: "agent", Via: "hook", Tool: "Bash", Args: []string{"go", "test"},
-			Paths: []string{"se/"}, Act: "push", Proof: "typed command",
+			Paths: []string{"se/"}, Act: "push", Proof: "typed command", Words: true,
 			Cwd: "/w/sub", Session: "s1"},
 		"verdict": &Verdict{At: at, Source: src, Allow: false, Cause: "a shell pipe", Expectation: "a plain command",
 			Remedy: "write a file and run it", Reason: "shell rule 3", Guard: "shell", Override: "o1"},

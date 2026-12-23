@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	sio "se/internal/io"
 	"se/internal/keep"
 )
@@ -123,26 +125,37 @@ func (st States) Due(rs []Request, steps []Step) []Request {
 	return out
 }
 
-// FrontMatter gives the keys of the front matter of a Markdown file ("key: value" lines between two "---" lines)
-// and the text after it. A file with no front matter gives no keys and the whole text.
+// FrontMatter gives the keys of the front matter of a Markdown file at its top level, each as a text without quotes and comments: a list of
+// texts as "[a, b]", and no map. It gives the text after it too. A file with no front matter gives no keys and the whole text. Where the
+// front matter is no YAML, as a note of a person can be, the lines "key: value" count.
 func FrontMatter(b []byte) (map[string]string, string) {
 	keys := map[string]string{}
 	f, ok := keep.Cut(b)
 	if !ok {
 		return keys, string(b)
 	}
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
+		for i, m := 0, doc.Content[0].Content; i+1 < len(m); i += 2 {
+			switch v := m[i+1]; v.Kind {
+			case yaml.ScalarNode:
+				keys[m[i].Value] = strings.TrimSpace(v.Value)
+			case yaml.SequenceNode:
+				var es []string
+				for _, e := range v.Content {
+					es = append(es, e.Value)
+				}
+				keys[m[i].Value] = "[" + strings.Join(es, ", ") + "]"
+			}
+		}
+		return keys, keep.LF(f.Body)
+	}
 	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
-		if k, v, ok := KeyOf(l); ok {
-			keys[k] = v
+		if k, v, ok := strings.Cut(l, ":"); ok && l[0] != ' ' && l[0] != '\t' { // an indented line belongs to the key above it
+			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
 	return keys, keep.LF(f.Body)
-}
-
-// KeyOf gives the key and the value of a line of a front matter. An indented line belongs to the key above it: it is none.
-func KeyOf(l string) (key, value string, ok bool) {
-	key, value, ok = strings.Cut(l, ":")
-	return strings.TrimSpace(key), strings.TrimSpace(value), ok && l[0] != ' ' && l[0] != '\t'
 }
 
 // List reads a front matter list, "[a, b]", as its items.

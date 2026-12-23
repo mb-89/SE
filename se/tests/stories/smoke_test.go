@@ -40,6 +40,7 @@ func shellSmoke() map[string][]string {
 		"new":                       {}, // in a repository with no name: the files that an SE project lacks
 		"next":                      {},
 		"note":                      {"the pump is loud"},
+		"note list":                 {},
 		"pre-push":                  {},
 		"push":                      {},
 		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},

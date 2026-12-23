@@ -1,0 +1,13 @@
+- person: a page with a wrong link is in the way
+  run: 'printf ''# Plan\n\nSee [the pump](pump.md).\n'' > docs/plan.md && git add -A && git commit -q -m ''the plan'' && if se release; then echo ''it is out''; else echo "it stops with $?"; fi'
+- person: the link leads somewhere now, and the work is on main
+  run: 'printf ''# Pump\n'' > docs/pump.md && git add -A && git commit -q -m ''the pump'' && se push'
+- person: /se:release
+  agent:
+    - tool: mcp__plugin_se_se__se_release
+      input: {}
+    - says: Every check passes. You make the release yourself, for it needs your yes. Run `se release` in a terminal and answer y.
+- person: the person at a terminal
+  run: 'printf ''y\n'' | script -qec ''se release'' /dev/null'
+- person: a day later
+  run: git tag -n20 && git ls-tree -r --name-only origin/release

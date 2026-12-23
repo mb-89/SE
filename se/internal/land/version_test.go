@@ -204,3 +204,15 @@ func TestReleaseTakesTheVersion(t *testing.T) {
 		t.Fatalf("no number: %+v", a)
 	}
 }
+
+// IF4.b: a number that the person typed and did not commit is not lost: the raise is refused, and the file stays.
+func TestBumpKeepsATypedNumber(t *testing.T) {
+	x, tree, g := versionWorld(t)
+	_ = tree.Seed("VERSION", []byte("5.0.0\n"))
+	was, _ := g.Tip("work")
+	a := Push(x, versioned(), "patch")
+	b, _ := tree.Read("VERSION")
+	if now, _ := g.Tip("work"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "VERSION") || string(b) != "5.0.0\n" || now != was {
+		t.Errorf("%+v, the file holds %q; want a refusal and 5.0.0", a, b)
+	}
+}
