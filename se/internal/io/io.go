@@ -320,6 +320,9 @@ type Programs interface {
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
+	// Where gives the absolute path of the program name on the PATH of this process, as a start finds it; false when it is
+	// not there. This runs nothing.
+	Where(name string) (path string, ok bool)
 	// File gives the file name of the program name on this system: name.exe on Windows, else name (CI1.2). Each
 	// place that names an installed program gets its file name here.
 	File(name string) string
@@ -474,6 +477,9 @@ type OS interface {
 	Install(pkg string) error
 	// Remove removes a package through the system package manager.
 	Remove(pkg string) error
+	// Users gives the other programs that a removal of the package would take along, because they need it. A package
+	// manager that keeps no such list (winget) gives none.
+	Users(pkg string) ([]string, error)
 	// Packages gives the packages on the machine with their versions.
 	Packages() (map[string]string, error)
 }
