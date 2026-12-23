@@ -114,7 +114,7 @@ func TestThePersonReadsTheOpenNotes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p, err := b.Port("cli")
+	p, err := b.Port("shell")
 	if err != nil {
 		t.Fatal(err)
 	}
