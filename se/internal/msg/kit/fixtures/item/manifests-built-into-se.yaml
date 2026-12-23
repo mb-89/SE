@@ -4582,7 +4582,7 @@
       - internal/guidance
       - process
     commands:
-      - help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
+      - help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
         inputs:
           - help: the project's name, in lower case with -; no name makes this repository an SE project
             name: name
@@ -4595,6 +4595,9 @@
             values:
               - project
               - module
+          - help: the person agreed to the changes that se new listed; without it, se new asks in a terminal, and lists them in a session
+            name: "yes"
+            type: bool
         name: new
         places:
           session: makes the project here, or in a new folder
@@ -4690,7 +4693,7 @@
         remedy: start the next step with se next, then run se explain
     help:
       - kind: command
-        text: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
+        text: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
         topic: new
       - kind: parameter
         text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
@@ -5158,7 +5161,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: aa57a866db65
+  hash: db8253ae5e3c
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -5520,6 +5523,10 @@
         name:
           - doc/get
         port: answer request answer
+      move:
+        name:
+          - doc/move
+        port: answer request answer
       patch:
         name:
           - doc/patch
@@ -5545,7 +5552,7 @@
         remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     short: doc
     title: Documents
-  hash: 41fb970c43d8
+  hash: 01b22fc068d5
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -5940,6 +5947,9 @@
         text: the project's name, as the status bar and se status show it; empty shows no name
         topic: project.name
       - kind: parameter
+        text: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
+        topic: project.se
+      - kind: parameter
         text: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         topic: component.release-notes
       - kind: guard
@@ -6235,6 +6245,10 @@
         help: the project's name, as the status bar and se status show it; empty shows no name
         key: project.name
         schema: string | *""
+      - core: true
+        help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
+        key: project.se
+        schema: string | *""
       - help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         key: component.release-notes
         schema: '*"on" | "off"'
@@ -6271,6 +6285,10 @@
         name:
           - registry/manifests
         port: in item
+      move:
+        name:
+          - doc/move
+        port: call request answer
       renew:
         name:
           - cfg/renew
@@ -6311,7 +6329,7 @@
         remedy: tell the person to type /se-config
     short: cfg
     title: Settings
-  hash: 0db3f66465b5
+  hash: eefc52059358
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

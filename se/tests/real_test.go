@@ -26,6 +26,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/tests/sandbox"
@@ -121,7 +122,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			err = w.git("commit", "-q", "--allow-empty", "-m", "start")
 		}
 		if err == nil && step == "se_project" {
-			if err = w.write("se.yaml", "project: {}\n"); err == nil {
+			if err = w.write("se.yaml", "project: {se: "+releases.This+"}\n"); err == nil {
 				if err = w.git("add", "se.yaml"); err == nil {
 					err = w.git("commit", "-q", "-m", "se project")
 				}

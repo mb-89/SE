@@ -187,6 +187,12 @@
   v: 1
   value: ""
 - by: se
+  key: project.se
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: release.branch
   source: default
   type: settings

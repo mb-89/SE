@@ -217,6 +217,13 @@
   "Why": ""
  },
  {
+  "Key": "project.se",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.branch",
   "Value": "next",
   "Source": "session",
