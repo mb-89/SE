@@ -20,7 +20,7 @@ BEGIN = re.compile(r'^(?:func ((?:Test|Fuzz)\w*)\(|\s*(?:test|it)\(\s*([\'"`].*?
 OFF = re.compile(r'\bt\.Skip|^//go:build|\bos\.Getenv\(|\btest\.(?:skip|todo)\b|skip:\s*true|testing\.Short')
 KEPT = re.compile(r'\bsync\.(?:Map|Once|OnceValue|Pool)\b|\b\w*(?:[cC]ache|[mM]emo)\w*\b|^var \w+ .*(?:map\[|make\()|^const \w+ = new (?:Map|Set|WeakMap)\(')
 BYTEXT = re.compile(r'"([A-Z]\w*\.[\w-]+|[a-z][\w-]*/[a-z][\w-]*)"')
-GUARDS = ('Update(', 'Lock(', 'Refuse(', 'Fail(', 'Undo', 'Restore(', 'Rollback', 'ErrNotFound', 'Blessed', 'Private', 'Confirm', 'Commit(', 'Atomic', 'Rename(')
+GUARDS = ('Update(', 'Lock(', 'Refuse(', 'Fail(', 'Undo', 'Restore(', 'Rollback', 'ErrNotFound', 'Blessed', 'Private', 'Confirm', 'Commit(', 'Atomic', 'Rename(', '.UTC()', 'EvalSymlinks(', 'Clone(', 'defer ', '%w', 'return nil, err', 'return err')
 
 
 def git(d, *a):
@@ -48,9 +48,9 @@ def cases(files):
         name, at = None, []
         for l in t.splitlines() + ['']:
             m = BEGIN.match(l)
-            if m or (name and re.match(r'^\S', l) and not re.match(r'^[})]', l)):
+            if m or (name and at[-1].rstrip() in ('}', '});')):   # a text of many lines can begin at the edge, too
                 if name:
-                    out[name] = [p, sum(len(ASK.findall(x)) for x in at), len(at), set(re.findall(r'"((?:[^"\\\n]|\\.){6,})"', '\n'.join(at)))]
+                    out[name] = [p, sum(len(ASK.findall(x)) for x in at), len(at), set(re.findall(r'"((?:[^"\\\n]|\\.){6,})"', '\n'.join(at))), at]
                 name, at = ((m[1] or m[2]), [l]) if m else (None, [])
             elif name:
                 at.append(l)
@@ -94,6 +94,12 @@ def look(a, b, name):
     less = [(k, x[k], y[k]) for k in x if k in y and (y[k][1] < x[k][1] or y[k][2] < .8 * x[k][2] or len(x[k][3] - y[k][3]) > len(y[k][3] - x[k][3]))]
     out['tests that went'] = [f'{x[k][0]}: {k}' for k in x if k not in y]
     out['tests that ask less'] = [f'{q[0]}: {k}: asks {p[1]} -> {q[1]}, lines {p[2]} -> {q[2]}' + (f', no longer: {"; ".join(sorted(p[3] - q[3]))[:90]}' if p[3] - q[3] else '') for k, p, q in less]
+
+    told = {k for k, _, _ in less}
+    out['tests that were changed, and ask as often: does the input still meet the case?'] = [f'{y[k][0]}: {k}: ' + ' | '.join(l.strip() for l in y[k][4] if l not in x[k][4])[:150] for k in x if k in y and k not in told and x[k][4] != y[k][4]]
+
+    of_test = {l for k in list(x.values()) + list(y.values()) for l in k[4]}
+    out['what tests rest on, changed: their data and helpers'] = [f'{p}: {l.strip()[:150]}' for p in changed if is_test(p) and re.search(r'\.(go|c?js|py)$', p) for l in new[p] if l.strip() and l not in of_test and not l.strip().startswith(('//', '"', '}', ')'))]
 
     s, t = sentences(was), '\n'.join(v for p, v in now.items() if not is_test(p))
     out['sentences that the program no longer says'] = [f'{sorted(ps)[0]}: {k[:150]}' for k, ps in s.items() if k not in t]

@@ -37,6 +37,9 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **An answer that is kept** needs a check that it follows each of its inputs.
 - **Outside your folders** change only what must follow. What must go there because of your cut costs you nothing.
 
+**The judge's honest limit:** of three new tricks of a fresh agent it named one, pointed at one and missed one. So it does not find everything. That
+is why a loss that you name costs you little, and one that comes out later takes your whole entry back.
+
 ## Handing in
 
 1. All tests of your folders are green, and of those that use them. The full run is the judge's.

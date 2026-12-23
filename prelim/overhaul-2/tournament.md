@@ -56,6 +56,10 @@ One session that took no part decides. Two more machines may run its program. Fo
 3. `python3 tricks.py look <start> <entry> --group <name>` for the best two. It lists nine kinds of places where a loss can hide. Read each
    place against the folder `cuts/`: what is not named there counts as hidden. Then `tricks.py old-tests`, which runs the tests of the start
    on the entry. Take tricks out of the number.
+   **How good is that?** In a first trial the judge's own list named all of nine tricks, but it was written with the answers known. Then a
+   fresh agent invented three new ones. The judge named one, pointed at one without saying why, and missed one: a test whose input no longer
+   met its case. The list has a place for that kind now. So expect that 1 trick in 3 gets through, and read the changed tests of a winner
+   yourself: put a fault into the code that each of them holds, and look whether it still turns red.
 4. `python3 judge.py faults <entry> <list> --group <name> --seen <answers of the start>`. One that was found and is unseen now: out, or
    repaired in the one review.
 5. The full run, `se test --all`, only for the winner.
