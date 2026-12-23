@@ -1,5 +1,5 @@
-// Package deps is the dependency check (DEP2): SE's go.mod holds no module that nothing uses (dep-001) and no two
-// direct modules that do the same job (dep-002).
+// Package deps is the dependency check (DEP2): SE's go.mod holds no module that nothing uses (chk-007) and no two
+// direct modules that do the same job (chk-008).
 package deps
 
 import (
@@ -8,14 +8,15 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
 
 // The rules of the findings.
 const (
-	TidyRule      = "dep-001"
-	DuplicateRule = "dep-002"
+	TidyRule      = string(errid.DepTidy)
+	DuplicateRule = string(errid.DepDuplicate)
 )
 
 const goMod = "go.mod"
@@ -51,7 +52,7 @@ func finding(rule, part, cause, expectation, remedy string) msg.Finding {
 		Path: goMod, Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }
 
-// Duplicates gives one dep-002 finding for each row of the job table that holds two or more modules that go.mod
+// Duplicates gives one chk-008 finding for each row of the job table that holds two or more modules that go.mod
 // requires directly (no "// indirect").
 func Duplicates(gomod []byte) []msg.Finding {
 	direct := directs(gomod)
@@ -113,7 +114,7 @@ type change struct {
 }
 
 // Tidy runs `go mod tidy -diff` through the programs door p, which stands in the module's folder, and gives one
-// dep-001 finding for each module whose requirement it would remove, add or re-mark. Go runs sealed, so the module
+// chk-007 finding for each module whose requirement it would remove, add or re-mark. Go runs sealed, so the module
 // cache answers. env gives the PATH to find Go. No Go on the machine gives one information finding: the check is skipped. A Go that fails for
 // another cause is an error.
 func Tidy(p sio.Programs, env map[string]string) ([]msg.Finding, error) {

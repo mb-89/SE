@@ -61,7 +61,80 @@ func TestRealTheBandAboveProjects(t *testing.T) {
 	if p := f.Projects; p[0].Name != "proj" || p[1].Name != "rig" || p[2].Name != "theirs" || p[2].Step != statusbar.Flow || f.Counts["I"] != p[0].Counts["I"]+p[1].Counts["I"] {
 		t.Error("the feed is not the sum of its projects")
 	}
+	link := filepath.Join(folder, "run", "up") // the person's name of the folder is not the one that git gives
+	if os.Symlink(folder, link) == nil {       // Windows may refuse it
+		r.post(link, "SessionStart", "", nil)
+		r.until("the feed under the other name has the same counts", 30*time.Second, func() bool {
+			b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
+			all := map[string]statusbar.Feed{}
+			_ = json.Unmarshal(b, &all)
+			return all[link].Counts["Q"] == 7 && all[folder].Counts["Q"] == 7
+		})
+	}
 	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {
 		t.Error("SE wrote in the folder above the projects")
+	}
+}
+
+// SE_REAL=1: in a session above the projects each call is of the project whose folder it works in or writes to: that
+// project's sentinel judges it, and its checks answer an edit. A call that touches none of them has no rule of SE.
+func TestRealACallAboveProjectsIsOfItsProject(t *testing.T) {
+	r, folder := aboveRig(t)
+	bash := func(cwd, line string) string {
+		return r.post(cwd, "PreToolUse", "Bash", map[string]any{"command": line})
+	}
+	for _, c := range []struct {
+		cwd, line string
+		denied    bool
+	}{
+		{folder, "cd proj && git push --force origin main", true},
+		{folder, "git -C proj push --force origin main", true},
+		{folder, "cd " + filepath.Join(folder, "rig") + "; git push --force origin main", true},
+		{r.proj, "cd ../rig && git push --force origin main", true},
+		{folder, "cd theirs && git push --force origin main", false},
+		{folder, "git push --force origin main", false},
+		{folder, "ls proj", false},
+	} {
+		if got := bash(c.cwd, c.line); strings.Contains(got, "deny") != c.denied {
+			t.Errorf("in %s, %s: %s; want denied %v", c.cwd, c.line, got, c.denied)
+		}
+	}
+	for _, cwd := range []string{folder, r.proj} {
+		p := filepath.Join(folder, "rig", "b.md")
+		if err := os.WriteFile(p, []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.post(cwd, "PostToolUse", "Write", map[string]any{"file_path": p, "content": "x"}); !strings.Contains(got, "REQ-CCCCC") {
+			t.Errorf("a session in %s writes a file of rig with an error: %s; want its finding", cwd, got)
+		}
+	}
+}
+
+// SE_REAL=1: in the folder above the projects se status, se check and se findings answer for each of them, with its name on
+// each line. One project of its own answers as before.
+func TestRealTheStatusAboveProjects(t *testing.T) {
+	r, folder := aboveRig(t)
+	in := func(dir string, args ...string) string {
+		c := exec.Command(r.se, args...)
+		c.Dir, c.Env = dir, r.env
+		out, _ := c.CombinedOutput()
+		return string(out)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "rig", "b.md"), []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"status"}, {"--chat", "s-1", "status"}, {"status", "E"}, {"check", "--all"}, {"findings", "--open"}} {
+		got := in(folder, args...)
+		if !strings.Contains(got, "rig: ") || args[0] != "findings" && !strings.Contains(got, "proj: ") {
+			t.Errorf("se %v: %s; want the lines of proj and rig", args, got)
+		}
+		for _, l := range strings.Split(strings.TrimSpace(got), "\n") {
+			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") {
+				t.Errorf("se %v: the line %q names no project", args, l)
+			}
+		}
+	}
+	if got := in(r.proj, "status"); strings.HasPrefix(got, "proj: proj") || !strings.HasPrefix(got, "proj") {
+		t.Errorf("in the project: %s", got)
 	}
 }

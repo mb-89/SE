@@ -3,6 +3,6 @@ type: log
 v: 1
 session: s-41
 kind: operation
-text: cfg set finding.no-example warn
+text: cfg set rule.chk-001.level warn
 step: "6.3"
 tokens: 1200

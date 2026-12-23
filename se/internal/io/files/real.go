@@ -60,7 +60,7 @@ func (r Real) rules() Rules {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
-	if r.Rules.real == nil { // a test of the door gives its own: it makes no link (tst-006)
+	if r.Rules.real == nil { // a test of the door gives its own: it makes no link (test.link)
 		r.Rules.real = realPath
 	}
 	return r.Rules
@@ -89,6 +89,13 @@ func realPath(p string) string {
 		}
 		dir, rest = up, filepath.Join(filepath.Base(dir), rest)
 	}
+}
+
+// Same says whether a and b are names of one folder or file that is there.
+func Same(a, b string) bool {
+	x, err := os.Stat(filepath.FromSlash(a))
+	y, no := os.Stat(filepath.FromSlash(b))
+	return err == nil && no == nil && os.SameFile(x, y)
 }
 
 func (r Real) full(q string, a area) string {

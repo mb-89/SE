@@ -52,7 +52,7 @@ F1 (a to e), F17, Q4, Q6, Q7, Q12, C14, IF2, IF10, DEC-4e, `RUNME`, `RUNME.ps1`,
 ## Story
 
 A colleague's project needs SE 0.10. The person's machine has 0.9. At session start SE says "this project needs SE
-0.10; you have 0.9; run `se/RUNME setup upgrade`". The person runs it. RUNME updates SE, finds two changed templates, replays the project's answers into
+0.10; you have 0.9; run `se/RUNME update`". The person runs it. RUNME updates SE, finds two changed templates, replays the project's answers into
 them, and asks one new question that the new template added.
 
 ## Example

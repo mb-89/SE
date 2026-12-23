@@ -1,4 +1,4 @@
-// nolinks.go is tst-006 (CK3.6): no test makes a link. Windows gives a normal user no right to make a symbolic link,
+// nolinks.go is the rule test.link (CK3.6): no test makes a link. Windows gives a normal user no right to make a symbolic link,
 // so a test that makes one fails there or skips. Go is parsed; the other languages are read line by line, without
 // their comments. A link that another program makes for a Go or Python test is not seen: such text stands in many
 // tests that make no link.
@@ -15,15 +15,16 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
 // noLinkRule is the rule that no test makes a link.
-const noLinkRule = "tst-006"
+const noLinkRule = string(errid.TestLink)
 
 const noLinkRemedy = "copy the file, or use a stand-in: a normal user on Windows cannot make a link"
 
-// language is how tst-006 reads the file p, by its ending; "" for a language it does not read.
+// language is how test.link reads the file p, by its ending; "" for a language it does not read.
 func language(p string) string {
 	switch path.Ext(p) {
 	case ".go":
@@ -42,7 +43,7 @@ func language(p string) string {
 	return ""
 }
 
-// testsLink says whether tst-006 reads p: a test file, a file that helps tests (conftest.py, a folder testkit), or a
+// testsLink says whether test.link reads p: a test file, a file that helps tests (conftest.py, a folder testkit), or a
 // script with the path of a test.
 func testsLink(p string) bool {
 	if language(p) == "" {
@@ -54,7 +55,7 @@ func testsLink(p string) bool {
 	return testPath.MatchString(p)
 }
 
-// testLinks is tst-006: a finding for each call of the file p that makes a link.
+// testLinks is test.link: a finding for each call of the file p that makes a link.
 func testLinks(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	var out []Finding
 	found := func(line int, call string) {

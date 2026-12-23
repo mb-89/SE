@@ -390,7 +390,7 @@ func TestReal(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	// the links of the suite are those of a fake, which is asked before the disk: no test makes a link (tst-006)
+	// the links of the suite are those of a fake, which is asked before the disk: no test makes a link (test.link)
 	links := NewFake(Rules{})
 	through := func(p string) string { return realPath(links.resolve(p)) }
 	suite(t, func(t *testing.T) (sio.Files, Rules) {

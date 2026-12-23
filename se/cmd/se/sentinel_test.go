@@ -176,7 +176,7 @@ func TestNoSettingsIsSaid(t *testing.T) {
 // A key that SE itself writes in se.yaml is no unknown key: se id adds the prefix of a project there.
 func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.trc-001.on: false\nnope: 1\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.chk-028.on: false\nnope: 1\n")); err != nil {
 		t.Fatal(err)
 	}
 	_, b := liveOn(t, tree)
@@ -231,7 +231,7 @@ func TestUntilYes(t *testing.T) {
 // DEC-U84: the calls with no verdict are a machine finding, so se status shows their number.
 func TestUnansweredFinding(t *testing.T) {
 	f := unanswered(3)
-	if f.Rule != "guard.unanswered" || f.ID == "" || f.Severity != "warning" || !strings.HasSuffix(f.Cause, ": 3") || !strings.Contains(f.Remedy, "(3 calls ") || f.Link == "" {
+	if f.Rule != "prc-008" || f.ID == "" || f.Severity != "warning" || !strings.HasSuffix(f.Cause, ": 3") || !strings.Contains(f.Remedy, "(3 calls ") || f.Link == "" {
 		t.Errorf("%+v", f)
 	}
 }

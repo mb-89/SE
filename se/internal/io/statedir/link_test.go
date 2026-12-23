@@ -7,7 +7,7 @@ import (
 )
 
 // Outside follows a link of the disk into the repository. /proc/self/cwd is one that Linux keeps itself, so the test
-// makes none (tst-006).
+// makes none (test.link).
 func TestOutsideFollowsALink(t *testing.T) {
 	if _, err := os.Readlink("/proc/self/cwd"); err != nil {
 		t.Skip("no link that the system keeps itself here")

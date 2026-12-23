@@ -60,7 +60,7 @@ func Outside(dir, repo, what string) error {
 }
 
 // outsideBy is Outside with eval, which says where an existing path leads: a test gives its own, for it makes no link
-// (tst-006).
+// (test.link).
 func outsideBy(dir, repo, what string, eval func(string) (string, error)) error {
 	if err := outside(filepath.Clean(dir), filepath.Clean(repo), what); err != nil {
 		return err

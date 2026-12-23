@@ -192,7 +192,7 @@ func TestRealSealed(t *testing.T) {
 	}
 }
 
-// tst-006: the sealed run makes no link, which a normal user on Windows cannot do. A sealed Go test reads its PATH: no
+// test.link: the sealed run makes no link, which a normal user on Windows cannot do. A sealed Go test reads its PATH: no
 // folder of it holds a link to the program, and none holds git.
 func TestSealedMakesNoLink(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {

@@ -3,7 +3,7 @@
 // without a record: with a file <name>.version next to it, with that text (the setup step {"fake": {"name",
 // "version"}}). With a file <name>.target next to it, the copy stands in for a real program: it runs the program that
 // the file names, with its own arguments, streams and environment, and ends with its exit code. A link would do the
-// same, and a normal user on Windows cannot make one (tst-006).
+// same, and a normal user on Windows cannot make one (test.link).
 package main
 
 import (

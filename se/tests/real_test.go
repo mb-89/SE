@@ -88,7 +88,7 @@ func realMain(m *testing.M) int {
 }
 
 // standIn makes at a copy of the stand-in program fake that runs the program target (tests/fake). No link does
-// that: a normal user on Windows cannot make one (tst-006).
+// that: a normal user on Windows cannot make one (test.link).
 func standIn(fake, at, target string) error {
 	b, err := os.ReadFile(fake)
 	if err != nil {

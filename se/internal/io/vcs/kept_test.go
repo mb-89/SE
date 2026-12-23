@@ -339,7 +339,7 @@ func TestAFileThatIsBackWithAnotherMode(t *testing.T) {
 }
 
 // A file that a commit removed and that is back as a link: git tells it from the file with the same bytes. The index
-// says that it is a link, and the disk keeps the plain file, as on a system with core.symlinks off (tst-006).
+// says that it is a link, and the disk keeps the plain file, as on a system with core.symlinks off (test.link).
 func TestAFileThatIsBackAsALink(t *testing.T) {
 	r := keptRepo(t)
 	base := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD"))

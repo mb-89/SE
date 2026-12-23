@@ -10,7 +10,7 @@ import (
 	"se/internal/io/files"
 )
 
-// tst-006 (Q12): each call of a test that makes a link gives one finding with its line. A copy, a call in a string or
+// test.link (Q12): each call of a test that makes a link gives one finding with its line. A copy, a call in a string or
 // a comment, and a call outside a test give none.
 func TestNoLinksInTests(t *testing.T) {
 	for _, c := range []struct {

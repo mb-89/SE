@@ -229,7 +229,7 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 func TestListFallsBackToLocal(t *testing.T) {
 	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"})
 	ask, _ := json.Marshal(map[string]any{"op": "return", "id": "n-1"})
-	refused, _ := json.Marshal(map[string]any{"refused": map[string]any{"cause": noArtifacts,
+	refused, _ := json.Marshal(map[string]any{"refused": map[string]any{"id": refusedID(noArtifacts), "cause": noArtifacts,
 		"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": "n-1",
 		"session": "s-41", "text": "the local text"}})

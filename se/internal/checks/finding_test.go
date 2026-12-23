@@ -38,6 +38,9 @@ func everyFinding(t *testing.T) map[string][]msg.Finding {
 	rules := mapsKeys(levels())
 	slices.Sort(rules)
 	for _, rule := range rules {
+		if _, ok := Expectation(rule); !ok { // a rule of another element, which shapes its findings itself
+			continue
+		}
 		f, err := Shape(Finding{Rule: rule, Path: "docs/a.md", Line: 3, Severity: levels()[rule],
 			Cause: "a planted cause of " + rule, Remedy: "a planted remedy of " + rule})
 		if err != nil {
@@ -95,19 +98,21 @@ func fixtureOf(f msg.Finding) string {
 	return "finding/a-design-input-without-for-the-person.yaml"
 }
 
-// T2: each old rule has an expectation; an unknown rule and a closed finding are refused.
-func TestEveryOldRuleHasAnExpectation(t *testing.T) {
-	if len(levels()) != 28 {
-		t.Errorf("%d rules; the design input counts 17, VC2.5 adds ids-001, VC2.6 ids-002, VC3.3 issuerefs.defers and issuerefs.bare, CK3.4 tst-004 and tst-005, the verdict trc-002, PS5.1 step.output-says, story 3 no-example, ER1.0 err.shape, CK3.6 tst-006", len(levels()))
-	}
-	for rule := range levels() {
-		if e, ok := Expectation(rule); !ok || strings.TrimSpace(e) == "" {
-			t.Errorf("the rule %s has no expectation", rule)
+// T2: each rule that reads files has an expectation; an unknown rule and a closed finding are refused.
+func TestEveryRuleHasAnExpectation(t *testing.T) {
+	n := 0
+	for _, r := range fileRules(nil) {
+		if e, ok := Expectation(r.id); !ok || strings.TrimSpace(e) == "" {
+			t.Errorf("the rule %s has no expectation", r.id)
 		}
+		n++
+	}
+	if n < 10 {
+		t.Errorf("%d rules of files", n)
 	}
 	_, err := Shape(Finding{Rule: "zzz-999", Path: "a", Severity: "error", Cause: "c", Remedy: "r"})
 	kit.Refused(t, err)
-	if _, err := Shape(Finding{Rule: "doc-001", Path: "a"}); err == nil {
+	if _, err := Shape(Finding{Rule: "chk-030", Path: "a"}); err == nil {
 		t.Errorf("a closed finding (no cause) is shaped")
 	}
 }
@@ -120,27 +125,27 @@ func TestIDRule(t *testing.T) {
 		part    string
 		want    string
 	}{
-		{"links.missing", "docs/plan.md", 14, "", "links.missing@docs/plan.md:14"},
+		{"chk-002", "docs/plan.md", 14, "", "chk-002@docs/plan.md:14"},
 		{"design-input.section", "prelim/design-input/X1.md", 0, "story", "design-input.section@prelim/design-input/X1.md#story"},
 		{"items.template", "docs/F12.md", 0, "", "items.template@docs/F12.md"},
-		{"se-006", "", 0, "", "se-006"},
-		{"links.missing", "docs/plan.md", 14, "f99", "links.missing@docs/plan.md#f99"},
+		{"chk-041", "", 0, "", "chk-041"},
+		{"chk-002", "docs/plan.md", 14, "f99", "chk-002@docs/plan.md#f99"},
 	} {
 		if got := ID(c.rule, c.p, c.line, c.part); got != c.want {
 			t.Errorf("ID(%q, %q, %d, %q) = %q; want %q", c.rule, c.p, c.line, c.part, got, c.want)
 		}
 	}
-	f := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
-	if f.ID != "links.missing@docs/plan.md:14" || f.Link != "se help links.missing" || kit.Check(t, &f) != nil {
+	f := New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
+	if f.ID != "chk-002@docs/plan.md:14" || f.Link != "se help chk-002" || kit.Check(t, &f) != nil {
 		t.Errorf("New: %+v %v", f, kit.Check(t, &f))
 	}
 }
 
 // T5: a write refuses a finding out of the shape and two findings with one id; nothing is written.
 func TestAWriteRefusesABrokenFinding(t *testing.T) {
-	good := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
+	good := New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	noExpectation := good
-	noExpectation.ID, noExpectation.Expectation = "links.missing@docs/plan.md:15", ""
+	noExpectation.ID, noExpectation.Expectation = "chk-002@docs/plan.md:15", ""
 	for name, fs := range map[string][]msg.Finding{
 		"no expectation":  {good, noExpectation},
 		"two with one id": {good, good},
@@ -154,12 +159,12 @@ func TestAWriteRefusesABrokenFinding(t *testing.T) {
 }
 
 // MS1.1: two pairs of findings with one rule and one cause, on two lines, give four ids. The second of each pair
-// gets a part from a hash; the two parts must differ, or the set is refused (live: doc-003 in board-export/work.md).
+// gets a part from a hash; the two parts must differ, or the set is refused (live: chk-031 in board-export/work.md).
 func TestShapeAllKeepsEachIDOnce(t *testing.T) {
 	cause := "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100)."
 	var fs []Finding
 	for _, line := range []int{10, 10, 20, 20} {
-		fs = append(fs, Finding{Rule: "doc-003", Severity: "warning", Path: "board-export/work.md", Line: line, Cause: cause})
+		fs = append(fs, Finding{Rule: "chk-031", Severity: "warning", Path: "board-export/work.md", Line: line, Cause: cause})
 	}
 	out, err := ShapeAll(fs)
 	if err != nil {
