@@ -61,6 +61,9 @@ func TestTraces(t *testing.T) {
 		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
 		"raid/A1.md":   "---\nid: A1\ntemplate: se-std/item/raid\ntype: assumption\nstate: open\n---\n\nIt holds.\n",
 		"reqs/F7.md":   "---\nid: F7\ntemplate: requirement\nfacets:\n  - letter: a\n    state: backlogged\ntraces: [none]\n---\n",
+		"docs/pump.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: pump\n  state: draft\n---\n", // a document of SE has its fields below se:
+		"docs/tank.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: tank\n  state: backlogged\n---\n",
+		"docs/hose.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: hose\ntraces: [R1]\n---\n",
 		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n", // an id may hold a space
 		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [R1, R9]\n---\n",
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
@@ -81,6 +84,7 @@ func TestTraces(t *testing.T) {
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
+		"docs/pump.md": "chk-028:pump traces to nothing", "docs/tank.md": "", "docs/hose.md": "",
 		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "raid/A1.md": "", "reqs/F7.md": "chk-028:F7 traces to nothing (no item none)", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
 		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line",
@@ -222,5 +226,27 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "chk-028") {
 		t.Fatal(a.Result)
+	}
+}
+
+// chk-100 (F57.h): a retro report in the repository is an error, so a new one stops a push too. The code of the retro is none.
+func TestARetroReportInTheRepository(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/retros/retro-1.md": "# Retro\n", "ch7/retro.md": "# Retro\n", "a/retro.txt": "x\n"})
+	for p, want := range map[string]string{"docs/retros/retro-1.md": "chk-100:a retro report is in the repository",
+		"ch7/retro.md": "chk-100:a retro report is in the repository", "a/retro.txt": ""} {
+		if got := rulesOf(t, x, p); !strings.Contains(got, want) || want == "" && strings.Contains(got, "chk-100") {
+			t.Errorf("%s: %s; want %q", p, got, want)
+		}
+	}
+	if err := x.VCS.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = x.Files.(*files.Fake).Seed("ch8/retro.md", []byte("# Retro\n"))
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("a retro", true); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before
+	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-100" || r.Blocking[0].Path != "ch8/retro.md" {
+		t.Errorf("a push: %+v %v; want chk-100 for the new retro alone", r.Blocking, err)
 	}
 }

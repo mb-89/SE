@@ -144,6 +144,13 @@ help:
     text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
 
+# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
+sentinel:
+  - name: git.retro
+    help: A retro and its times are private, so no commit adds a retro report.
+    expectation: a commit adds no retro report (F57.h)
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Learn"
@@ -173,8 +180,8 @@ owns:
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
+  - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
-  - {path: "docs/retro/", items: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/learn]

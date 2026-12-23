@@ -104,7 +104,7 @@ func learning(id string) Entry {
 func TestOpenNoteCollectedByNextGate(t *testing.T) {
 	f := files{}
 	h, _ := collectorOn(t, f, &msg.Note{ID: "n-1", Session: "s-41"})
-	path := "docs/retro/notes-3.2.md"
+	path := ".se/retros/notes-3.2.md"
 	h.Script(putAt(t, path, "finding"))
 	text := collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	if !strings.Contains(text, path) || !strings.Contains(text, "1 entry to fill") {
@@ -137,7 +137,7 @@ func TestNoteCollectedByNextRetro(t *testing.T) {
 		t.Fatalf("notes/add: %v", err)
 	}
 	id := ID("s-41", textOf(ask))
-	path := "docs/retro/notes-retro-3.md"
+	path := ".se/retros/notes-retro-3.md"
 	h.Script(putAt(t, path, "finding"))
 	collected(t, h, "work", collectAsk("retro-3", "", "s-41"))
 	f[path] = Report{At: "retro-3", Entries: []Entry{{Note: id, Disposition: OpenPoint, Fields: pointFields()}}}.Render()
@@ -161,7 +161,7 @@ func TestNoteCollectedByNextRetro(t *testing.T) {
 func TestFailingCollectLeavesEveryNote(t *testing.T) {
 	f := files{}
 	h, _ := collectorOn(t, f, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-2", Session: "s-41"})
-	path := "docs/retro/notes-3.2.md"
+	path := ".se/retros/notes-3.2.md"
 	h.Script(putAt(t, path, "finding"))
 	collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	f[path] = Report{At: "3.2", Entries: []Entry{learning("n-1")}}.Render()
@@ -178,7 +178,7 @@ func TestFailingCollectLeavesEveryNote(t *testing.T) {
 // C-T3: a note in both stores counts once.
 func TestNoteInBothStoresCountsOnce(t *testing.T) {
 	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-1", Session: "s-41"})
-	h.Script(putAt(t, "docs/retro/notes-3.2.md", "finding"))
+	h.Script(putAt(t, ".se/retros/notes-3.2.md", "finding"))
 	if text := collected(t, h, "process", collectAsk("3.2", "", "s-41")); !strings.Contains(text,
 		"1 entry to fill") {
 		t.Errorf("the collect answered %q; want 1 entry to fill", text)

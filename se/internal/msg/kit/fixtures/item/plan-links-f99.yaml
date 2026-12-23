@@ -1,5 +1,4 @@
-# items/changed, given by checks/verdict error "an open error finding": the clean tree, with a plan that links F99,
-# which no item has.
+# items/changed, the clean tree with a plan that links F99, which no item has.
 - type: item
   v: 1
   path: docs/plan.md

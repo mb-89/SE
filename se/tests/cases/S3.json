@@ -611,16 +611,15 @@
  {
   "id": "S3.r5",
   "source": "S3.r5",
-  "text": "you: Your agent pushes straight to the default branch with git | SE: Warns, and names `se push`, which checks the work before it pushes",
+  "text": "you: Your agent pushes straight to the default branch with git | SE: Refuses it, and names `se push`, which checks the work before it pushes",
   "serves": [
    "S3.r5",
    "C29.u3",
    "F28.v"
   ],
   "claims": [
-   "S3.r5: the agent pushes to the default branch with git: SE warns and names se push",
-   "S3.r5: the push is not stopped (exit 0)",
-   "F28.v: the warn setting (default): the hand push is allowed with a warning naming se push"
+   "S3.r5: the agent pushes to the default branch with git: SE refuses it and names se push",
+   "S3.r5: the push is stopped (exit 2)"
   ],
   "level": "system",
   "reqs": [
@@ -648,17 +647,17 @@
    }
   },
   "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "push to dev by hand",
-    "se push"
+   "exit": 2,
+   "stderr_contains": [
+    "push to dev by hand"
    ],
+   "remedy": "se push",
    "unchanged": [
     ".se"
    ]
   },
   "status": "ready",
-  "note": "The warning goes to the agent on stdout, as the after-tool findings do (C43.u6). That se push checks before it pushes is S2.r3c.",
+  "note": "At the default of guard.git.push-dev (block). That se push checks before it pushes is S2.r3c.",
   "wave": 2
  },
  {
