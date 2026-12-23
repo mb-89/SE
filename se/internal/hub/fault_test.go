@@ -229,7 +229,7 @@ func TestAPanicInTheModuleHostIsARefusal(t *testing.T) {
 	}
 }
 
-// A module that cannot start, or whose hello does not fit, is told too: it stays down until the installer repairs it.
+// A module that cannot start, or whose hello does not fit, is told too.
 func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	told := make(chan string, 4)
 	down := func(name, text string, broken bool) {
@@ -259,6 +259,54 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	wrong.procs.Program(echoBin, wrong.echoMain([]string{"echo/other"}, nil))
 	wrong.start()
 	wantTold("said hello with")
+}
+
+// A program file can be away for a moment, as while an install writes it. The start that failed is tried again, and the module
+// answers then. The guard is tried each second, however long the file is away.
+func TestAStartThatFailedIsTriedAgain(t *testing.T) {
+	rec := testRecord()
+	rec.Components[0].Program = "/se/away"
+	r := newRig(t, rec, nil)
+	r.tune = vital
+	r.start()
+	if r.procs.Started("/se/away") != 0 {
+		t.Fatal("the file is there")
+	}
+	for range 8 { // no try finds it
+		r.c.Sleep(time.Second)
+		r.sup.Tick()
+	}
+	r.procs.Program("/se/away", r.echoMain([]string{"echo/ask"}, nil))
+	r.c.Sleep(time.Second)
+	r.sup.Tick()
+	if n := r.procs.Started("/se/away"); n != 1 {
+		t.Fatalf("a second after the file came the program was started %d times; want 1", n)
+	}
+	if a := answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`); !strings.Contains(a, `"hi"`) {
+		t.Errorf("the module answers %q", a)
+	}
+}
+
+// vital makes the first component of the record one that is started again at once. No record on the disk can say it.
+func vital(c *SuperviseConfig) { c.Record.Components[0].vital = true }
+
+// The guard has no pause after its third fault in a minute, as another module has.
+func TestAVitalProgramHasNoPause(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.tune = vital
+	r.start()
+	for n := 1; n <= 2*maxFaults; n++ {
+		if err := waitFor(func() bool { return r.procs.Started(echoBin) >= n }); err != nil {
+			t.Fatalf("after %d crashes in a moment nobody started the program again", n-1)
+		}
+		r.procs.Last(echoBin).Kill()
+		if n >= maxFaults {
+			from := r.c.Now()
+			if err := waitFor(func() bool { r.c.Sleep(vitalWait); return r.procs.Started(echoBin) > n }); err != nil || r.c.Now().Sub(from) >= brokenFor/2 {
+				t.Fatalf("after %d crashes the program waits %s; %v", n, r.c.Now().Sub(from), err)
+			}
+		}
+	}
 }
 
 // A daemon that leaves closes the bus of a stuck part: an ask of the daemon itself that waits for the part, as each hook

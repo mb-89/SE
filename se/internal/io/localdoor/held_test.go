@@ -153,6 +153,41 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	stop()
 }
 
+// failing is a starter whose program does not start.
+type failing struct{}
+
+func (failing) Start(string, []string, map[string]string, func(int, string)) (sio.Proc, error) {
+	return nil, os.ErrNotExist
+}
+
+// A program that does not start serves nobody, and no process ends that would free its socket: the port closes, so a hook hears at
+// once that nobody checks it. The next start opens it again.
+func TestAStartThatFailsFreesTheSocket(t *testing.T) {
+	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
+	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+		Modules: func(*os.File) sio.Procs { return failing{} }}, nil)
+	if _, err := h.Start("se", nil, nil, func(int, string) {}); err == nil {
+		t.Fatal("the program started")
+	}
+	b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * awayFor); Answers(c.Port); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the port stays open, and nobody serves it")
+		}
+	}
+	if f, _ := h.open(); f == nil || !Answers(c.Port) {
+		t.Error("the next start gets no socket on the port")
+	}
+	h.socket.Free()
+}
+
 // hookTo posts a hook to the door of c and gives the body of the answer.
 func hookTo(c Config) (string, error) {
 	h := http.Header{}

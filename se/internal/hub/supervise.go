@@ -239,7 +239,11 @@ func (s *Supervisor) start(m *mod) {
 	if err != nil {
 		m.run = nil
 		m.held++ // the file may be away for a moment, as while an install writes it: it is tried again
-		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
+		wait := heldWait(m.held)
+		if m.comp.vital { // it costs no process: the file is not there
+			wait = 0
+		}
+		m.retry, m.next = true, s.c.Clock.Now().Add(wait) // at the next Tick, or later
 		m.refusal = refused(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.close()
