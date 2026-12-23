@@ -66,7 +66,7 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	got := make(chan started, 1)
 	hold := func(f *os.File) *Held {
 		return Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(env map[string]string) bool { return env["M"] == "host" },
-			Modules: func(door *os.File) Starter { return starter{door, got} }}, f)
+			Modules: func(door *os.File) sio.Procs { return starter{door, got} }}, f)
 	}
 	h := hold(nil)
 	start := func(h *Held, module string) started {

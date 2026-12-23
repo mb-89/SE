@@ -53,7 +53,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(programs.Process{}.Door()), os.Args[2:], reviveHub(self())))
+		os.Exit(module.MainHost(hostParts(&localdoor.Socket{File: programs.Process{}.Door()}), os.Args[2:], reviveHub(self())))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
@@ -187,7 +187,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				processpart.Steps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
-				for _, a := range answerers() {
+				for _, a := range append(app.Answerers(), daemonAnswers()...) {
 					startAnswers(mem, env, top, b, a)
 				}
 				startItems(mem, env, top, b, false)
@@ -210,7 +210,7 @@ const IdleEnv = "SE_HUB_IDLE"
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, keeps func(hub.Part) hub.Part) []hub.Part {
 	parts := []hub.Part{settingsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
-	for _, a := range answerers() {
+	for _, a := range daemonAnswers() {
 		parts = append(parts, answers(env, a))
 	}
 	for i, p := range parts {
@@ -222,9 +222,10 @@ func daemonParts(env map[string]string, keeps func(hub.Part) hub.Part) []hub.Par
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
-	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
-	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
-	door := heldDoor(env, handle)
+	start, runs := self(), programs.Process{}.Stamp()                                                       // first: a new install can take the file at any time
+	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
+		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
@@ -301,13 +302,6 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
-}
-
-// heldDoor holds the socket of the local door, which the module host serves; file is the one of the last hub, nil: none.
-func heldDoor(env map[string]string, file *os.File) *localdoor.Held {
-	return localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate,
-		Modules: func(door *os.File) localdoor.Starter { return programs.Modules{Door: door} },
-		Runs:    func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, file)
 }
 
 // disk is the files port of the repository at top, or of no repository when top is "".

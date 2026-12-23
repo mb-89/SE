@@ -1919,6 +1919,7 @@
       - format: component/1
         path: registry/
     parameters: []
+    part: true
     ports:
       advice:
         name:
@@ -2044,7 +2045,7 @@
     sentinel: []
     short: cli
     title: Command line
-  hash: e476a2f98b36
+  hash: 3b678861e30d
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -3017,7 +3018,7 @@
     note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
     outside:
       local-door:
-        what: the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)
+        what: 'the loopback port of SE''s local door, from hook.json: the hub holds its socket, and the module host answers on it (AB1.5)'
     parameters: []
     ports:
       findings:
@@ -3031,7 +3032,7 @@
     sentinel: []
     short: hub
     title: Hub
-  hash: 46394509d7ec
+  hash: 6e2e72b09868
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

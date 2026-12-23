@@ -286,6 +286,13 @@ type Proc interface {
 	Kill()
 }
 
+// Procs is the port that starts the module programs of the hub (S17): os/exec in the door, goroutines in the fake.
+type Procs interface {
+	// Start runs program with the variables env. exited is called once, when the process ends, with its exit
+	// code and the last lines it wrote to its error stream.
+	Start(program string, args []string, env map[string]string, exited func(code int, text string)) (Proc, error)
+}
+
 // Process is this program as a process (C38, DEC-U63): its path and id, and the start of a program that outlives
 // it. The hub starts its daemon through it.
 type Process interface {

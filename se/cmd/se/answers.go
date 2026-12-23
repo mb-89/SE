@@ -8,25 +8,37 @@ import (
 	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/help"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module"
 	"se/internal/pages"
 	"se/internal/pages/data"
 )
 
-// answerers gives the answers that the daemon runs: those of the command line, of the pages and of the help.
-func answerers() []app.Answerer {
-	return append(app.Answerers(),
+// daemonAnswers gives the answers that the daemon runs: those of the pages and of the help. The ones of the command line run
+// in the module host (cliPart).
+func daemonAnswers() []app.Answerer {
+	return []app.Answerer{
 		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }))
+		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })}
 }
 
-// answers is the part of the daemon that runs the answers a of one element in each workspace it opens. They run once,
-// in the daemon, whatever number of sessions and shells ask.
-func answers(env map[string]string, a app.Answerer) hub.Part {
-	return func(h hub.Host) (func(), error) {
+// cliPart is the part of the command line in the module host: its answers in each workspace. The hook door runs commands
+// there too, and they ask the other modules in the name of the command line.
+func cliPart(h module.Host) (func(), error) {
+	for _, a := range app.Answerers() {
+		if _, err := answers(h.Env, a)(h); err != nil {
+			return nil, err
+		}
+	}
+	return func() {}, nil
+}
+
+// answers is the part that runs the answers a of one element in each workspace the hub opens. They run once, whatever
+// number of sessions and shells ask.
+func answers(env map[string]string, a app.Answerer) module.Part {
+	return func(h module.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, env, top, hb, a) })
 		return func() {}, nil
 	}
@@ -40,7 +52,7 @@ func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hu
 	x.Hub = h
 	stop, err := a.Serve(x)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "se hub: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
+		fmt.Fprintf(os.Stderr, "se: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
 		stop = func() {}
 	}
 	return func() {
