@@ -44,6 +44,14 @@ func passOn(run *exec.Cmd, f *os.File) int {
 	if run.SysProcAttr == nil {
 		run.SysProcAttr = &syscall.SysProcAttr{CreationFlags: noWindow}
 	}
+	return pass(run, f)
+}
+
+// pass lets run have the handle f too, and gives its number there.
+func pass(run *exec.Cmd, f *os.File) int {
+	if run.SysProcAttr == nil {
+		run.SysProcAttr = &syscall.SysProcAttr{}
+	}
 	h := syscall.Handle(f.Fd())
 	_ = syscall.SetHandleInformation(h, syscall.HANDLE_FLAG_INHERIT, syscall.HANDLE_FLAG_INHERIT) // else run does not start
 	run.SysProcAttr.AdditionalInheritedHandles = append(run.SysProcAttr.AdditionalInheritedHandles, h)

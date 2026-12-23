@@ -1,4 +1,4 @@
-package main
+package settings_test
 
 import (
 	"fmt"
@@ -6,12 +6,19 @@ import (
 	"time"
 
 	"se/internal/checks"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/settings"
+	"se/internal/testkit/hubkit"
 )
+
+// busHub is a sio.Hub over one bus.
+type busHub struct{ *hub.Bus }
+
+func (h busHub) Port(i string) (sio.HubPort, error) { return h.Bus.Port(i) }
 
 // A command right after a hand edit of se.yaml sees the new setting, though nobody told the owner of the edit yet: the
 // first read of settings/effective or call of a request asks for a look. The calls just after it ask for none.
@@ -23,8 +30,22 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		}
 	}
 	put(1)
-	_, b := liveOn(t, fs)
-	raw, err := busHub{b}.Port(checks.ModuleName)
+	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	owner, err := b.Port(settings.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := (&settings.Service{Port: owner, Files: fs}).Serve(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	raw, err := b.Port(checks.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,8 +60,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 		}
 		return fmt.Sprint(in["tests.quiet"].Value)
 	}
-	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	p, err := (&fresh{Hub: busHub{b}, clock: c}).Port(checks.ModuleName)
+	p, err := settings.Fresh(busHub{b}, "agent", c).Port(checks.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +72,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 	if is := quiet(p); is != "2" {
 		t.Errorf("a read just after a look: %s; want 2 with no second look", is)
 	}
-	c.Advance(lookEvery)
+	c.Advance(time.Second)
 	_, _ = p.Call("items/query", &msg.Request{Kind: "items/query", Args: map[string]any{"filter": "*"}}) // nobody answers it here
 	if is := quiet(raw); is != "3" {
 		t.Errorf("after a call: %s; want 3", is)

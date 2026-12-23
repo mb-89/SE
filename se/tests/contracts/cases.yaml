@@ -7710,48 +7710,32 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.process.files/changed.1
+- id: CT.process.cfg/get.1
   source: se/internal/msg/contracts.cue
-  text: 'process files/changed: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
+  text: 'process cfg/get: Takes the answer of example "one key": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
   setup: []
   run:
     args:
-      case: CT.process.files/changed.1
+      case: CT.process.cfg/get.1
     call: pending
   want:
     result:
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.process.files/changed.2
+- id: CT.process.cfg/get.2
   source: se/internal/msg/contracts.cue
-  text: 'process files/changed: Reads example "an edit of a.go" (MSG1 `Expects`)'
+  text: 'process cfg/get: Takes the answer of example "every key": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
   setup: []
   run:
     args:
-      case: CT.process.files/changed.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.process.files/changed.3
-  source: se/internal/msg/contracts.cue
-  text: 'process files/changed: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.process.files/changed.3
+      case: CT.process.cfg/get.2
     call: pending
   want:
     result:

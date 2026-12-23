@@ -193,12 +193,16 @@ const (
 	HubModuleDown known = "hub-003"
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
+	// HubModuleOther: A part of SE acted as a module that its program does not run.
+	HubModuleOther known = "hub-082"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
 	HubModuleStarting known = "hub-044"
 	// HubModuleStopped: The module stopped while it answered.
 	HubModuleStopped known = "hub-043"
+	// HubModuleUnfit: An installed module does not fit SE or another module, so SE runs without it.
+	HubModuleUnfit known = "hub-081"
 	// HubModuleUnknown: The project has no module of this name.
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
@@ -549,8 +553,6 @@ const (
 	ProcessGuidance known = "prc-004"
 	// ProcessModel: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
 	ProcessModel known = "prc-002"
-	// ProcessModuleInstalled: The manifest of an installed module that se.yaml names can be read, and declares nothing that another module has. SE leaves out the settings and the help of a module that breaks this.
-	ProcessModuleInstalled known = "prc-016"
 	// ProcessModuleName: The name does not work for a module.
 	ProcessModuleName known = "prc-013"
 	// ProcessParam: A step gets only the parameters that it declares.
@@ -978,6 +980,7 @@ func Rules() []Entry {
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
 		{ID: HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
+		{ID: HubModuleUnfit, Name: "hub.module.unfit", Level: "warning", Expects: "each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has"},
 		{ID: ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: ItemsUnreadable, Name: "items.unreadable", Level: "error"},
@@ -1003,7 +1006,6 @@ func Rules() []Entry {
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
-		{ID: ProcessModuleInstalled, Name: "process.module.installed", Level: "error", Expects: "each installed module has a manifest that SE can read, and declares only its own"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
 		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
 		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning", Was: "vc/gate-not-pushed/not-merged"},
@@ -1246,6 +1248,7 @@ func Errors() []Entry {
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

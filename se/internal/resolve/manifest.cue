@@ -49,6 +49,8 @@ import (
 	hooks?:  [...#Hook]
 	agents?: [...string]
 	part?:   bool
+	// The places whose commands it offers, so that it may ask their requests (MOD1.15).
+	shows?: [..."shell" | "session" | "tool"]
 
 	// Each command is declared once, each error, and each setting key: a parameter's key or guard. and a rule's name.
 	"command names": list.UniqueItems() & [for c in *commands | [] {c.name}]                                                                @remedy("declare each command once")

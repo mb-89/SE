@@ -57,6 +57,7 @@ waiting:
       - internal/templates.Set.Data
       - internal/templates.Union.Writes
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
+  - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"
     parts:
       - internal/hub.Bus.Claims
@@ -64,7 +65,7 @@ waiting:
       - internal/hub.Claims.Count
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
-  - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
+  - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:
       - internal/items.Index.Backlinks

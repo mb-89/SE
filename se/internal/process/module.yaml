@@ -118,20 +118,6 @@ sentinel:
       level: block
       expectation: "only the merge of the flow writes the default branch, after the person's yes"
       remedy: *flow
-  - name: git.flow-new
-    help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
-    level: off
-    match:
-      - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
-      - {pattern: mcp__github__create_issue, cause: the tool files an issue past the checks of the flow}
-      - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
-      - {pattern: mcp__github__create_pull_request, cause: "the tool opens a pull request past the flow, so no issue has it"}
-    expectation: a project without se-flow files its issues and pull requests as it wants
-    remedy: go on
-    flow:
-      level: block
-      expectation: "an issue comes from the flow's new, and a pull request from the flow's push"
-      remedy: "for an issue, fill the template and call the flow's new (mcp__flow__new); for a pull request, hand the card in with the flow's push (mcp__flow__push), which opens it"
   - name: git.handover
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
@@ -264,12 +250,6 @@ errors:
     remedy: use small letters, digits and -, and start with a letter, such as my-module
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: prc-016
-    name: process.module.installed
-    description: The manifest of an installed module that se.yaml names can be read, and declares nothing that another module has. SE leaves out the settings and the help of a module that breaks this.
-    remedy: do what the line says, or take the module out of components in se.yaml
-    level: error
-    expects: each installed module has a manifest that SE can read, and declares only its own
 help:
   - topic: need step
     kind: term
@@ -329,7 +309,6 @@ ports:
   manifests: {port: out item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
-  files: {port: in state, name: files/changed}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: answer action verdict, name: guard/check}
@@ -338,6 +317,7 @@ ports:
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
   vc-write: {port: call request answer, name: vc/write}
+  cfg-get: {port: call request settings, name: cfg/get}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
@@ -355,6 +335,7 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/process, internal/guard, process]
+part: true
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

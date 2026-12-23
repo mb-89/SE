@@ -45,7 +45,7 @@ type partHost struct {
 	register func(ask []byte) []byte       // the daemon's answer on hub.register
 	open     func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
 	once     sync.Once
-	c        Contracts
+	c        Contracts // of the installed modules too; none: those of SE alone, at the first use
 	cerr     error
 	mu       sync.Mutex               // held for a moment only: no starter runs and no file is read under it
 	buses    map[string]*Bus          // by workspace, from its dial on
@@ -53,12 +53,12 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
-	hosted   func(ws, name string) bool // says whether the module host answers name in ws
-	endHost  func()                     // ends the module host, which then starts again
-	telling  sync.Mutex                 // held while tell runs: the last word is what is open now
-	tell     func(Left)                 // tells the module host what is open, for the hub after a crash; nil: nobody
-	ofHost   []string                   // the critical findings that end when the module host serves again
-	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
+	hosted   func(ws, name string) string // gives the program of parts that answers name in ws, "" for this daemon
+	endHost  func(program string)         // ends the program, which then starts again
+	telling  sync.Mutex                   // held while tell runs: the last word is what is open now
+	tell     func(Left)                   // tells the module host what is open, for the hub after a crash; nil: nobody
+	ofHost   map[string][]string          // by program: the critical findings that end when it serves again
+	again    chan stuck                   // the parts of this daemon that are stuck: it starts again
 }
 
 // stuck is a part of the daemon that does not come back: the workspace it served, why, and a channel that closes when
@@ -90,10 +90,12 @@ func (p *partHost) fault(ws string) func(Fault) {
 		}
 		why := part + " is stuck: " + f.Cause
 		told := faultFinding(string(errid.HubPartStuck), id, "critical", why)
-		if p.hosted != nil && p.hosted(ws, f.Name) {
-			p.untilUp(told) // before the end of the process: the next one takes the finding back
-			p.endHost()
-			return
+		if p.hosted != nil {
+			if program := p.hosted(ws, f.Name); program != "" {
+				p.untilUp(program, told) // before the end of the process: the next one takes the finding back
+				p.endHost(program)
+				return
+			}
 		}
 		p.finding(told)
 		go func() {
@@ -114,14 +116,14 @@ func (p *partHost) down(name, text string, broken bool) {
 		p.finding(faultFinding(string(errid.HubModuleDown), name, "warning", name+" ended and was started again: "+text))
 		return
 	}
-	p.untilUp(faultFinding(string(errid.HubModuleDown), name, "critical", "the parts of "+name+" do not answer now: "+text))
+	p.untilUp(name, faultFinding(string(errid.HubModuleDown), name, "critical", "the parts of "+name+" do not answer now: "+text))
 }
 
-// up tells that the module host serves again: what was critical because of it is a warning now, for it did happen.
-func (p *partHost) up() {
+// up tells that the program serves again: what was critical because of it is a warning now, for it did happen.
+func (p *partHost) up(program string) {
 	p.mu.Lock()
-	ids := p.ofHost
-	p.ofHost = nil
+	ids := p.ofHost[program]
+	delete(p.ofHost, program)
 	p.mu.Unlock()
 	if len(ids) == 0 {
 		return
@@ -136,10 +138,13 @@ func (p *partHost) up() {
 	}, p.starts.hubs())
 }
 
-// untilUp keeps f, a critical finding that ends when the module host serves again.
-func (p *partHost) untilUp(f msg.Finding) {
+// untilUp keeps f, a critical finding that ends when the program serves again.
+func (p *partHost) untilUp(program string, f msg.Finding) {
 	p.mu.Lock()
-	p.ofHost = append(p.ofHost, f.ID)
+	if p.ofHost == nil {
+		p.ofHost = map[string][]string{}
+	}
+	p.ofHost[program] = append(p.ofHost[program], f.ID)
 	p.mu.Unlock()
 	p.finding(f)
 }
@@ -211,7 +216,11 @@ func (p *partHost) drop(broken []stuck) {
 
 // compile compiles the contracts once, at the first use (DEC-U84).
 func (p *partHost) compile() error {
-	p.once.Do(func() { p.c, p.cerr = Embedded() })
+	p.once.Do(func() {
+		if p.c.Checker == nil {
+			p.c, p.cerr = Embedded()
+		}
+	})
 	return p.cerr
 }
 
@@ -452,10 +461,6 @@ func Kept(b *Bus) sio.Hub { return keptBus{b} }
 
 func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(instance) }
 func (keptBus) Close()                                      {}
-
-// Conn gives the daemon's connection to the workspace, for a part that keeps records on disk (the Log's notes, LOG1.4).
-// The module host has none: its hub is forwarded.
-func (k keptBus) Conn() Conn { return k.b.conn }
 
 // starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
 // opens, before the bus is given out, and its stop runs when the daemon ends. They run again when another build resets

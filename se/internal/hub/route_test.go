@@ -755,7 +755,7 @@ func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
 		return machine{m: f, c: f.Clock, kill: f.Kill}
 	}, Options{})
 	waits := map[string]time.Duration{}
-	hb, stop, err := x.m.(*Local).forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} })
+	hb, stop, err := x.m.(*Local).forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} }, []string{"learn", "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}

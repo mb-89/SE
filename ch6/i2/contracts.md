@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 11 warnings. 25 values, 50 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 25 error cases, 735 generated tests (181 responder, 277 caller, 54 writer, 223 reader), and 137 checks that are always on.
+Counts: 118 examples, 25 error cases, 734 generated tests (181 responder, 279 caller, 54 writer, 220 reader), and 138 checks that are always on.
 
 ## Check
 
@@ -80,7 +80,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `benchmark/advice` | value | answer | benchmark | agent, pages, shell | 1 | 0 |
 | `benchmark/history` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
-| `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
+| `cfg/get` | request | request → settings | settings | agent, pages, process, shell | 2 | 0 |
 | `cfg/renew` | request (act) | request → answer | settings | shell | 1 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
@@ -91,7 +91,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `doc/patch` | request | request → answer | sedoc | agent, pages, shell | 1 | 1 |
 | `doc/render` | request | request → answer | sedoc | agent, shell | 1 | 0 |
 | `doc/trust` | request (act) | request → answer | sedoc | shell | 1 | 0 |
-| `files/changed` | value | state | items | checks, process, settings | 1 | 0 |
+| `files/changed` | value | state | items | checks, settings | 1 | 0 |
 | `files/since` | request | request → item | items | checks | 1 | 0 |
 | `findings/checks` | value | finding | checks | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/hub` | value | finding | hub | agent, checks, pages, shell, work | 1 | 0 |
@@ -936,12 +936,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### process (Process steps): 47 tests
+### process (Process steps): 46 tests
 
-- `files/changed`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "an edit of a.go" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `cfg/get`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "every key": the fake responder gives it; the caller does not fail
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -1443,7 +1443,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Learn | items/put (answer) |
 | Items | Log | log/append |
 | Items | Pages | findings/items, items/changed, items/get (answer), items/put (answer), items/query (answer) |
-| Items | Process steps | files/changed, items/changed, items/put (answer), items/query (answer) |
+| Items | Process steps | items/changed, items/put (answer), items/query (answer) |
 | Items | Settings | files/changed |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
@@ -1484,7 +1484,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
 | Process steps | Pages | findings/process, steps/gates, steps/resolved |
-| Process steps | Settings | guard/check (answer), registry/manifests |
+| Process steps | Settings | cfg/get, guard/check (answer), registry/manifests |
 | Process steps | Version control | vc/write |
 | Process steps | Work queue | findings/process, guard/check (answer), steps/gates, steps/resolved |
 | Programs | Checks | programs/run (answer) |
@@ -1500,7 +1500,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Settings | Learn | settings/effective |
 | Settings | Log | log/append |
 | Settings | Pages | cfg/get (answer), cfg/set (answer), findings/settings, settings/effective |
-| Settings | Process steps | guard/check, settings/effective |
+| Settings | Process steps | cfg/get (answer), guard/check, settings/effective |
 | Settings | Work queue | findings/settings, settings/effective |
 | Version control | Agent binding | ids/take (answer) |
 | Version control | Checks | vc/read (answer), vc/write (answer) |
