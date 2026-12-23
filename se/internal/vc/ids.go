@@ -449,12 +449,13 @@ func SitePage(b []byte) bool {
 // front matter.
 func FrontKeys(b []byte) iter.Seq2[string, string] {
 	return func(yield func(k, v string) bool) {
-		s, ok := strings.CutPrefix(string(b), "---\n")
-		if !ok {
+		first, s, _ := strings.Cut(string(b), "\n")
+		if strings.TrimSuffix(first, "\r") != "---" {
 			return
 		}
 		s, _, _ = strings.Cut(s, "\n---")
-		own := false // in se:
+		s = strings.ReplaceAll(s, "\r", "") // the line breaks of Windows
+		own := false                        // in se:
 		for _, l := range strings.Split(s, "\n") {
 			if !strings.HasPrefix(l, " ") {
 				own = strings.TrimRight(l, " ") == "se:"

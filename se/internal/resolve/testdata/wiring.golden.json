@@ -114,7 +114,6 @@
   "port log.notes-local answer note note relies [] names [notes/local]",
   "port log.read answer request log relies [] names [log/read]",
   "port pages.advice in answer  relies [] names [benchmark/advice]",
-  "port pages.backlog call request verdict relies [] names [work/backlog]",
   "port pages.bless call request verdict relies [] names [work/bless]",
   "port pages.cfg-get call request settings relies [] names [cfg/get]",
   "port pages.cfg-set call request settings relies [] names [cfg/set]",
@@ -146,7 +145,6 @@
   "port pages.status in state  relies [] names [work/state]",
   "port pages.step in step  relies [] names [steps/resolved]",
   "port pages.trace in trace  relies [] names [trace/current]",
-  "port pages.unbacklog call request answer relies [] names [work/unbacklog]",
   "port process.cfg-get call request settings relies [] names [cfg/get]",
   "port process.collect call request answer relies [] names [notes/collect]",
   "port process.findings out finding  relies [] names [findings/process]",
@@ -220,7 +218,6 @@
   "port vc.read answer request item relies [] names [vc/read]",
   "port vc.take answer request answer relies [] names [ids/take]",
   "port vc.write answer request answer relies [] names [vc/write]",
-  "port work.backlog answer request verdict relies [] names [work/backlog]",
   "port work.bless answer request verdict relies [] names [work/bless]",
   "port work.clock in state  relies [] names [clock/minute]",
   "port work.collect call request answer relies [] names [notes/collect]",
@@ -246,7 +243,6 @@
   "port work.status out state  relies [] names [work/state]",
   "port work.steps in step  relies [] names [steps/resolved]",
   "port work.trace in trace  relies [] names [trace/current]",
-  "port work.unbacklog answer request answer relies [] names [work/unbacklog]",
   "port work.vc-read call request item relies [] names [vc/read]",
   "port work.vc-write call request answer relies [] names [vc/write]",
   "name benchmark/advice lead benchmark.advice followers [agent.advice shell.advice pages.advice]",
@@ -319,10 +315,8 @@
   "name trace/current lead checks.trace followers [pages.trace work.trace]",
   "name vc/read lead vc.read followers [checks.vc-read install.vc-read items.vc-read sedoc.vc-read work.vc-read]",
   "name vc/write lead vc.write followers [checks.vc-write process.vc-write work.vc-write]",
-  "name work/backlog lead work.backlog followers [pages.backlog]",
   "name work/bless lead work.bless followers [pages.bless]",
   "name work/packages lead work.packages followers [pages.packages work.queue]",
   "name work/send-back lead work.send-back followers [pages.send-back]",
-  "name work/state lead work.status followers [agent.status shell.status pages.status]",
-  "name work/unbacklog lead work.unbacklog followers [pages.unbacklog]"
+  "name work/state lead work.status followers [agent.status shell.status pages.status]"
 ]
