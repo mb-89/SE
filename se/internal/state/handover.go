@@ -1,6 +1,8 @@
 package state
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"path"
 	"slices"
@@ -42,7 +44,7 @@ func Handover(x sio.IO) cli.Answer {
 	if c, err := x.VCS.Head("HEAD"); err == nil {
 		head = c.ID
 	}
-	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head)), owner); err != nil {
+	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head, byHand(x.Files))), owner); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
 	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
@@ -58,13 +60,45 @@ func IsHandoverFile(p string) bool {
 	return strings.EqualFold(path.Base(p), "handover.md")
 }
 
-// handoverText gives the note: its format line and the commit it was written at, then its body.
-func handoverText(st Status, head string) string {
+// before heads the text of the note that somebody wrote in the place of SE's own. It is kept once: the next note leaves it out.
+const before = "The note before this one:"
+
+// byHand gives the text of the note as it is now, when it is not as SE wrote it (sum); "" else.
+func byHand(f sio.Files) string {
+	b, err := f.Read(handoverPath)
+	if err != nil {
+		return "" // none, or none to be read
+	}
+	s := strings.ReplaceAll(string(b), "\r\n", "\n")
+	body := s
+	if rest, ok := strings.CutPrefix(s, "---\n"); ok {
+		front, text, _ := strings.Cut(rest, "\n---")
+		if body = strings.TrimSpace(text); slices.Contains(strings.Split(front, "\n"), "sum: "+sumOf(body)) {
+			return ""
+		}
+	}
+	body, _, _ = strings.Cut(body, before)
+	return strings.TrimSpace(body)
+}
+
+// sumOf is the mark of a text that SE wrote.
+func sumOf(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:4])
+}
+
+// handoverText gives the note: its format line, the commit it was written at and its mark, then its body, and the text
+// kept of the note before it.
+func handoverText(st Status, head, kept string) string {
+	body := handoverBody(st)
+	if kept != "" {
+		body += "\n\n" + before + "\n\n" + kept
+	}
 	front := "format: " + handoverFormat + "\n"
 	if head != "" {
 		front += "head: " + head + "\n"
 	}
-	return "---\n" + front + "---\n\n" + handoverBody(st) + "\n"
+	return "---\n" + front + "sum: " + sumOf(body) + "\n---\n\n" + body + "\n"
 }
 
 // handoverParts are what a handover must hold for the next session: each is a line of its own, "Next: 6.1.". The help entry
