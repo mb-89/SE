@@ -134,11 +134,6 @@ func (r Real) Holder(p string) (sio.Holder, bool) {
 	})
 }
 
-func (r Real) Folder(p string) bool {
-	fi, err := os.Stat(filepath.FromSlash(p))
-	return err == nil && fi.IsDir()
-}
-
 func (r Real) Read(p string) ([]byte, error) {
 	q, a, err := r.rules().where(p)
 	if err != nil {

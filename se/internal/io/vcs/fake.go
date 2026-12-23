@@ -800,15 +800,6 @@ func (f *Fake) parents(id string) []string {
 	return f.graph.commits[id].parents
 }
 
-// Upstream: see sio.VersionControl.
-func (f *Fake) Upstream(b string) (string, string, error) {
-	defer f.lock()()
-	if !f.repo {
-		return "", "", ErrNoRepo
-	}
-	return f.config["branch."+b+".remote"], strings.TrimPrefix(f.config["branch."+b+".merge"], "refs/heads/"), nil
-}
-
 // DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
 	defer f.lock()()

@@ -535,26 +535,19 @@ type devLine struct {
 	lands    bool
 }
 
-// devLines are the lines of Git that write the default branch, and their neighbours that do not.
+// devLines are the lines of Git that name the default branch as the target of a push, and their neighbours that do not.
 func devLines() []devLine {
 	return []devLine{
-		// a push whose target is the default branch, in every refspec form
+		{"git push origin main", "work", true},
 		{"git push origin HEAD:main", "work", true},
 		{"git push origin w2:main", "work", true},
 		{"git push origin HEAD:refs/heads/main", "work", true},
 		{"git push origin +HEAD:main", "work", true},
 		{"git push -f origin main", "work", true},
-		{"git push --force origin main", "work", true},
 		{"git push --force-with-lease=main:abc origin HEAD:main", "work", true},
-		{"git push --mirror", "work", true},
-		{"git push --all origin", "work", true},
-		{"git push origin 'refs/heads/*:refs/heads/*'", "work", true},
 		{"git push origin :main", "work", true},
 		{"git push origin --delete main", "work", true},
 		{"git push -o ci.skip origin HEAD:main", "work", true},
-		{"git push", "main", true},
-		{"git push origin", "main", true},
-		{"git push -u origin HEAD", "main", true},
 		{"git -C . push origin HEAD:main", "work", true},
 		{"env GIT_TRACE=1 git push origin HEAD:main", "work", true},
 		{"sh -c 'git push origin HEAD:main'", "work", true},
@@ -564,97 +557,20 @@ func devLines() []devLine {
 		{"git push", "work", false},
 		{"git push origin HEAD:refs/heads/mainline", "work", false},
 		{"git push origin main:work", "work", false},
-		// a commit, merge or branch move of the default branch while it is checked out
-		{"git commit -m x", "main", true},
-		{"git commit --no-verify -am x", "main", true},
-		{"git merge w2", "main", true},
-		{"git pull", "main", false}, // it only catches up with the remote
-		{"git pull --rebase origin main", "main", false},
-		{"git -C /w/proj pull --ff-only", "main", false},
-		{"git pull origin work", "main", true},
-		{"git pull fork main", "main", true}, // main of another remote is work of another one
-		{"git pull https://host/x.git main", "main", true},
-		{"git pull fork", "work", false},
-		{"git pull origin work:main", "work", true},
-		{"git rebase work", "main", true},
-		{"git rebase work main", "work", true},
-		{"git rebase main work", "work", false},
-		{"git push origin --tags", "main", false}, // a tag is no branch: TestGuardPushTag
 		{"git push origin HEAD:refs/tags/main", "work", false},
 		{"git push origin HEAD:refs/for/refs/heads/main", "work", false},
-		{"git cherry-pick abc123", "main", true},
-		{"git revert HEAD", "main", true},
-		{"git reset --hard HEAD~1", "main", true},
-		{"git reset --soft abc123", "main", true},
-		{"git commit -m x", "work", false},
-		{"git merge main", "work", false},
-		{"git pull origin main", "work", false},
-		{"git rebase main", "work", false},
-		{"git cherry-pick abc123", "work", false},
-		{"git reset --hard HEAD~1", "work", false},
-		{"git reset", "main", false},
-		{"git reset --hard", "main", false},
-		{"git reset HEAD a.md", "main", false},
-		{"git reset -- a.md", "main", false},
-		{"git status && git log", "main", false},
-		{"git checkout main", "work", false},
-		// after a switch to the default branch in the same line, and back
-		{"git checkout main && git merge w2", "work", true},
-		{"git switch main && git pull origin work", "work", true},
-		{"git checkout -q main; git commit -m x", "work", true},
-		{"git checkout main && git reset --hard w2", "work", true},
-		{"cd sub && git switch main && git cherry-pick abc", "work", true},
-		{"git checkout work && git merge main", "main", false},
-		{"git switch -c fix && git commit -m x", "main", false},
-		{"git checkout -b fix && git commit -m x", "main", false},
-		{"git checkout --detach && git commit -m x", "main", false},
-		{"git checkout main -- a.md && git commit -m x", "work", false},
-		// a move of the default branch from any branch
-		{"git branch -f main HEAD", "work", true},
-		{"git branch --force main w2", "work", true},
-		{"git branch -M w2 main", "work", true},
-		{"git update-ref refs/heads/main HEAD", "work", true},
-		{"git update-ref -d refs/heads/main", "work", true},
-		{"git update-ref HEAD abc", "main", true},
-		{"git checkout -B main w2", "work", true},
-		{"git switch -C main", "work", true},
-		{"git fetch . w2:main", "work", true},
-		{"git branch -f fix HEAD", "work", false},
-		{"git branch fix", "work", false},
-		{"git update-ref refs/heads/fix HEAD", "work", false},
 		{"git fetch origin main", "work", false},
-		{"git fetch origin main:refs/remotes/origin/main", "work", false},
-		// git in another repository
-		{"git -C /tmp/se/other commit -m x", "main", false},
-	}
-}
-
-// A pull with no words takes in the upstream of the branch: main of origin only catches up, any other is work by hand.
-func TestAPullOfAnotherUpstream(t *testing.T) {
-	for _, c := range []struct {
-		line, remote, branch string
-		lands                bool
-	}{
-		{"git pull", "origin", "main", false},
-		{"git pull origin", "origin", "main", false},
-		{"git pull", "origin", "work", true},
-		{"git pull --ff-only origin", "origin", "work", true},
-		{"git pull", "fork", "main", true},
-		{"git pull", "", "", false},
-	} {
-		x := flowProject(t, "main", "", true)
-		g := x.VCS.(*vcs.Fake)
-		g.SetConfig("branch.main.remote", c.remote)
-		g.SetConfig("branch.main.merge", "refs/heads/"+c.branch)
-		if a := call(t, x, c.line); a.Kind != cli.Done || (len(a.Warnings) > 0) != c.lands {
-			t.Errorf("%s with the upstream %s %s: %+v; want a warning %v", c.line, c.remote, c.branch, a, c.lands)
-		}
+		{"git pull origin main", "main", false},
+		{"git merge main", "work", false},
+		{"git -C /tmp/se/other push origin main", "main", false}, // another repository
+		{"cd /tmp/se/other && git push origin main", "main", false},
 	}
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
 // allowed with a warning naming se push, or refused naming it, as guard.git.dev-branch sets (default warn). The
-// default branch is found as se push finds it.
+// default branch is found as se push finds it. A line is judged by the target that it names; the hooks of Git judge every other way to
+// the default branch (TestGitHookJudgesTheAct).
 func TestGuardPushDev(t *testing.T) {
 	for _, c := range devLines() {
 		want := map[bool]string{true: "warn", false: "allow"}[c.lands]
@@ -687,8 +603,8 @@ func TestGuardPushDevDefault(t *testing.T) {
 		args, _ := json.Marshal(map[string]string{"command": line})
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 	}
-	if a := guard("git commit -m x"); len(a.Warnings) > 0 {
-		t.Errorf("a commit on main, the default branch is trunk: %+v", a)
+	if a := guard("git push origin HEAD:main"); len(a.Warnings) > 0 {
+		t.Errorf("a push to main, the default branch is trunk: %+v", a)
 	}
 	if a := guard("git push origin HEAD:trunk"); len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "trunk, the default branch") {
 		t.Errorf("a push to trunk: %+v", a)
@@ -758,116 +674,6 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
-}
-
-// F28, C29 use 1 (guard.git.push-release, default block): a hand push of the release branch (release.branch)
-// is refused naming se release; at warn, it is a warning. Another branch is not the release branch.
-func TestGuardPushRelease(t *testing.T) {
-	for _, c := range []struct{ line, toml, want string }{
-		{"git push origin release", "", "refuse"},
-		{"git push origin HEAD:release", "", "refuse"},
-		{"git push origin stable", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "refuse"},
-		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
-		{"git push origin release", level("process", "git.push-release", "warn"), "warn"},
-	} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-		_ = tree.Seed("se.yaml", []byte(c.toml))
-		g := vcs.NewFake(tree)
-		g.Init("main")
-		if _, err := g.CommitAll("first", true); err != nil {
-			t.Fatal(err)
-		}
-		_ = g.CheckoutNew("work")
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
-		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
-		got := "allow"
-		switch {
-		case a.Kind == cli.Refusal && a.Note.Remedy == "se release" && strings.HasPrefix(a.Note.Cause, "git.push-release: push to release by hand"):
-			got = "refuse"
-		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se release" }):
-			got = "warn"
-		case a.Kind != cli.Done:
-			got = "other"
-		}
-		if got != c.want {
-			t.Errorf("%q %q: %s, want %s: %+v", c.line, c.toml, got, c.want, a)
-		}
-	}
-}
-
-// VC2.7 (F26.e): an agent's push of a tag, in each form of a push, is refused naming se release: a tag is a release. A
-// push of a branch passes, also of one that has the name of a version.
-func TestGuardPushTag(t *testing.T) {
-	const tag, all = "writes the tag v0.1.0", "writes tags"
-	for _, c := range []struct{ line, want string }{
-		{"git push origin v0.1.0", tag},
-		{"git push origin tag v0.1.0", tag},
-		{"git push origin refs/tags/v0.1.0", tag},
-		{"git push origin tags/v0.1.0", tag}, // git reads the short ref as the tag
-		{"git push origin HEAD:refs/tags/v0.1.0", tag},
-		{"git push origin HEAD:v0.1.0", tag},
-		{"git push origin work v0.1.0", tag},
-		{"git push -f origin +v0.1.0", tag},
-		{"git push origin :v0.1.0", tag}, // a delete changes the tag of the remote too
-		{"git push origin --delete v0.1.0", tag},
-		{"git push origin tag v9", "writes the tag v9"},
-		{"git push --repo=origin v0.1.0", tag},
-		{"sh -c 'git push origin v0.1.0'", tag},
-		{"git push --tags", all},
-		{"git push origin --tags", all},
-		{"git push --tag", all}, // git takes the start of an option
-		{"git push --follow-tags", all},
-		{"git push --mirror", all},
-		{"git push origin 'refs/tags/*'", all},
-		{"git push origin 'refs/*:refs/*'", all},
-		{"git tag v0.3.0 && git push origin v0.3.0", "writes the tag v0.3.0"},
-		{"git tag -a -m 'the third' v0.3.0; git push origin v0.3.0", "writes the tag v0.3.0"},
-		{"git push origin work", ""},
-		{"git push", ""},
-		{"git push origin HEAD", ""},
-		{"git push origin v0.2.0", ""}, // only a branch
-		{"git push origin HEAD:refs/heads/v0.1.0", ""},
-		{"git push origin 'refs/heads/*'", ""},
-		{"git push origin v0.3.0", ""}, // no tag: git refuses it
-		{"git tag -l v0.3.0; git push origin v0.3.0", ""},
-		{"git push --force-if-includes origin work", ""},
-		{"git push -o v0.1.0 origin work", ""},
-		{"git tag v0.3.0", ""},
-		{"git -C /tmp/se/other push origin v0.1.0", ""}, // another repository
-	} {
-		for _, lvl := range []string{"block", "warn"} {
-			tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
-			g := vcs.NewFake(tree)
-			g.Init("main")
-			if _, err := g.CommitAll("first", true); err != nil {
-				t.Fatal(err)
-			}
-			if err := g.Tag("v0.1.0", "the first"); err != nil {
-				t.Fatal(err)
-			}
-			_, _ = g.CheckoutNew("v0.2.0"), g.CheckoutNew("work")
-			x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-				Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
-			args, _ := json.Marshal(map[string]string{"command": c.line})
-			a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
-			var told []cli.Note
-			if a.Kind == cli.Refusal {
-				told = append(told, a.Note)
-			}
-			told = append(told, a.Warnings...)
-			ok := c.want == "" && a.Kind == cli.Done && len(told) == 0
-			if c.want != "" {
-				ok = (a.Kind == cli.Refusal) == (lvl == "block") && len(told) == 1 && told[0].Remedy == "se release" &&
-					strings.Contains(told[0].Cause, "push of a tag by hand: ") && strings.Contains(told[0].Cause, c.want)
-			}
-			if !ok {
-				t.Errorf("%s at %s: want %q: %+v", c.line, lvl, c.want, a)
-			}
-		}
-	}
 }
 
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,

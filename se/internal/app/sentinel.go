@@ -1,12 +1,16 @@
 package app
 
 import (
+	"fmt"
+	"io"
 	"slices"
 	"sync"
 
+	"se/internal/agent/bridgehead"
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/release"
@@ -23,19 +27,17 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 		return nil, err
 	}
 	keys := schemaOf(ms)
+	var hooks sync.Once
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
+		hooks.Do(func() { setHooks(x, a.Session) }) // a call can work in a project where no session starts
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
 			u, c, err := x.VCS.Uncommitted()
 			return open{u, c}, err
 		})
 		return guard.Place{IO: x,
-			Release: func() string {
-				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-				branch, _ := v.Value.(string)
-				return branch
-			},
+			Release: func() string { return releaseBranch(x, keys, a.Session) },
 			Handover: func() string {
 				o, err := uncommitted()
 				var ps []string
@@ -58,6 +60,41 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			},
 			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
+}
+
+// releaseBranch gives the release branch in the chat, by the settings of x.
+func releaseBranch(x sio.IO, keys state.Schema, chat string) string {
+	v, _ := state.Read(x, keys, chat).Get(release.BranchKey)
+	branch, _ := v.Value.(string)
+	return branch
+}
+
+// setHooks makes SE's hooks of Git in the SE project of x, and gives the line that says what is missing, "" for nothing.
+func setHooks(x sio.IO, chat string) string {
+	if state.Mode(x) != "SE" {
+		return ""
+	}
+	return guard.SetHooks(x, releaseBranch(x, schema(), chat))
+}
+
+// gitHook answers a hook of Git (guard.SetHooks): it asks the sentinel about the act in args. 1 refuses it, 2 says that nobody
+// judged it, and Git goes on.
+func gitHook(x sio.IO, args []string, stderr io.Writer) int {
+	if state.Mode(x) != "SE" {
+		return 0
+	}
+	v, err := bridgehead.Check(x.Hub, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: guard.GitTool, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
+	switch {
+	case err != nil:
+		fmt.Fprintln(stderr, "se: "+err.Error())
+		return 2
+	case !v.Allow:
+		fmt.Fprintln(stderr, "se: "+v.Guard+": "+v.Cause+"; expected: "+v.Expectation+"; remedy: "+v.Remedy)
+		return 1
+	case v.Guard != "" && v.Cause != "":
+		fmt.Fprintln(stderr, "se: warning: "+v.Reason)
+	}
+	return 0
 }
 
 // element gives the sentinel on port with the rules of ms, the manifests built into SE; nil: it reads them. Its log session is its

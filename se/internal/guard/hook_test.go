@@ -1,0 +1,335 @@
+package guard
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/resolve"
+	"se/internal/testkit/fakehub"
+)
+
+// site is a real repository with a real remote and SE's hooks of Git. The program se of it writes what it is asked into a file, and
+// ends as the test wants.
+type site struct {
+	t    *testing.T
+	dir  string // the work tree, on the branch work
+	log  string
+	exit string // the file with the exit code of se
+	env  []string
+}
+
+func newSite(t *testing.T) site {
+	t.Helper()
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real git: SE_REAL=1")
+	}
+	root := t.TempDir()
+	s := site{t: t, dir: filepath.Join(root, "proj"), log: filepath.Join(root, "asked"), exit: filepath.Join(root, "exit")}
+	s.env = append(os.Environ(), "CLAUDECODE=1", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
+		"GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid")
+	bin := filepath.Join(root, "se home", "bin") // a name with a space
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(p, text string, mode os.FileMode) {
+		if err := os.WriteFile(p, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(bin, "se"), "#!/bin/sh\necho \"$*\" >> '"+s.log+"'\nexit $(cat '"+s.exit+"')\n", 0o755)
+	s.answers("0")
+	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
+	s.git(root, "init", "-q", "-b", "main", "proj")
+	s.git(s.dir, "remote", "add", "origin", "../origin.git")
+	for _, a := range [][]string{{"commit", "-q", "--allow-empty", "-m", "first"}, {"commit", "-q", "--allow-empty", "-m", "second"}, {"push", "-q", "origin", "main"},
+		{"checkout", "-q", "-b", "w2"}, {"commit", "-q", "--allow-empty", "-m", "of w2"}, {"checkout", "-q", "-b", "work", "main"}, {"commit", "-q", "--allow-empty", "-m", "of work"}, {"tag", "v1"}} {
+		s.git(s.dir, a...)
+	}
+	r := vcs.At(s.dir)
+	t.Cleanup(func() { _ = r.Close() })
+	if missing := SetHooks(sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(root, "se home"))}, "stable"); missing != "" {
+		t.Fatal(missing)
+	}
+	return s
+}
+
+func (s site) answers(code string) {
+	s.t.Helper()
+	if err := os.WriteFile(s.exit, []byte(code), 0o600); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// git runs git for the test itself: it must work.
+func (s site) git(dir string, args ...string) string {
+	s.t.Helper()
+	c := exec.Command("git", args...)
+	c.Dir, c.Env = dir, s.env
+	b, err := c.CombinedOutput()
+	if err != nil {
+		s.t.Fatalf("git %v: %v\n%s", args, err, b)
+	}
+	return string(b)
+}
+
+// run runs a line of a shell as an agent does. It gives what the hooks asked SE, the text of the line and whether it worked.
+func (s site) run(line string, env ...string) (asked []string, out string, ok bool) {
+	s.t.Helper()
+	_ = os.Remove(s.log)
+	c := exec.Command("sh", "-c", line)
+	c.Dir, c.Env = s.dir, append(slices.Clone(s.env), env...)
+	b, err := c.CombinedOutput()
+	log, _ := os.ReadFile(s.log)
+	return strings.Split(strings.TrimSpace(string(log)), "\n"), string(b), err == nil
+}
+
+// The hooks ask SE about each act on a shared branch or a tag, whatever way the line takes to it, and about no other act.
+func TestGitHookJudgesTheAct(t *testing.T) {
+	for line, want := range map[string]string{
+		"git push -q origin HEAD:main": "hook pre-push push refs/heads/main",
+		"git push -q --all origin":     "",
+		"git checkout -q main && git commit -q --allow-empty -m x && git push -q --all": "hook commit-msg commit refs/heads/main,hook pre-push push refs/heads/main",
+		"B=main; git push -q origin HEAD:$B":                                            "hook pre-push push refs/heads/main",
+		// four ordinary lines that a large reader of the folders of a line let through
+		"D=$PWD; cd ..; ls >/dev/null; cd \"$D\"; git push -q origin HEAD:main":                                   "hook pre-push push refs/heads/main",
+		"cd ..; ls >/dev/null; cd \"$OLDPWD\"; git push -q origin HEAD:main":                                      "hook pre-push push refs/heads/main",
+		"P=$PWD; cd ..; tar xf a.tgz 2>/dev/null || { cd \"$P\"; git push -q origin HEAD:main; }":                 "hook pre-push push refs/heads/main",
+		"main() { log() { echo \"$1\"; }; cd ..; log x; }; git push -q origin HEAD:main":                          "hook pre-push push refs/heads/main",
+		"printf 'git push -q origin HEAD:main' > ../x.sh; sh ../x.sh":                                             "hook pre-push push refs/heads/main",
+		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable",
+		"git push -q origin v1":                                                                                   "hook pre-push push refs/tags/v1",
+		"git push -q origin --tags":                                                                               "hook pre-push push refs/tags/v1",
+		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main",
+		"git push -q origin work; git commit -q --amend --allow-empty -m y; git push -qf origin work":             "hook pre-push force refs/heads/work",
+		"git checkout -q main; git merge -q w2":                                                                   "hook post-merge merge refs/heads/main",
+		"git checkout -q main; git merge -q --squash w2":                                                          "",
+		"git checkout -q main; git pull -q origin main":                                                           "",
+		"git push -q origin HEAD:main; git reset -q --hard HEAD~1; git checkout -q main; git pull -q origin main": "hook pre-push push refs/heads/main",
+		"git commit -q --allow-empty -m x -m 'SE-Fits: R1 UC1 4decda102c8f'":                                      "hook commit-msg record SE-Fits: R1 UC1 4decda102c8f",
+		"printf 'x\\n\\nSE-Step: build' | git commit -q --allow-empty -F -":                                       "hook commit-msg record SE-Step: build",
+		"git commit -q --allow-empty -m 'the look at SE-Fits'":                                                    "",
+		"git push -q origin work; git commit -q --allow-empty -m z; git push -q origin work":                      "",
+		"git push -q origin w2:work2; git push -q origin :work2":                                                  "",
+		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                            "",
+		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                            "hook commit-msg commit refs/heads/main",
+	} {
+		s := newSite(t)
+		asked, out, ok := s.run(line)
+		if strings.Join(asked, ",") != want || !ok {
+			t.Errorf("%s:\nasked %q, want %q; it worked: %v\n%s", line, asked, want, ok, out)
+		}
+	}
+}
+
+// 1 of SE stops the act, and nothing else does: with no answer of SE, or no SE, Git goes on and says that nobody judged it. The person's
+// own terminal and SE's own Git are never asked about.
+func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
+	const line = "git push -q origin HEAD:main"
+	s := newSite(t)
+	before := s.git(s.dir, "ls-remote", "origin", "main")
+	s.answers("1")
+	if _, out, ok := s.run(line); ok || s.git(s.dir, "ls-remote", "origin", "main") != before {
+		t.Errorf("refused, and the push went on: %s", out)
+	}
+	if asked, out, ok := s.run(line, "CLAUDECODE="); !ok || asked[0] != "" {
+		t.Errorf("the person's terminal: asked %q, %v: %s", asked, ok, out)
+	}
+	for _, c := range []struct{ name, code, says string }{{"no answer", "2", "SE gave no answer"}, {"no program", "", "SE is not there"}} {
+		s := newSite(t)
+		if s.answers(c.code); c.code == "" {
+			if err := os.RemoveAll(filepath.Join(filepath.Dir(s.dir), "se home")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, out, ok := s.run(line); !ok || !strings.Contains(out, "not checked: "+c.says) || !strings.Contains(out, "remedy: ") {
+			t.Errorf("%s: the push worked: %v: %s", c.name, ok, out)
+		}
+	}
+	s = newSite(t)
+	s.answers("1")
+	r := vcs.At(s.dir)
+	defer r.Close()
+	t.Setenv("CLAUDECODE", "1")
+	if err := r.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	r.Env = s.env
+	if _, err := r.CommitEmpty("a step", sio.Trailers{{Key: "SE-Step", Value: "build"}}); err != nil {
+		t.Errorf("SE's own commit is judged as the agent's: %v", err)
+	}
+}
+
+// A repository keeps its own hooks: SE says in one line what nobody judges then.
+func TestGitHooksOfTheRepositoryStay(t *testing.T) {
+	g := vcs.NewFake(files.NewFake(files.Rules{Repo: "/w/proj"}))
+	g.Init("main")
+	x := sio.IO{VCS: g, Install: "/h/.se"}
+	g.SetConfig("hook.pre-push", "#!/bin/sh\nnpx lefthook run pre-push\n")
+	if got := SetHooks(x, ""); !strings.Contains(got, ".git/hooks/pre-push") || !strings.Contains(got, "a push to the default branch") || strings.Contains(got, "a merge") || strings.Contains(got, "\n") {
+		t.Errorf("one hook of its own: %q", got)
+	}
+	g.SetConfig("core.hooksPath", ".husky")
+	if got := SetHooks(x, ""); !strings.Contains(got, ".husky") || !strings.Contains(got, "a merge on the default branch") {
+		t.Errorf("a folder of its own: %q", got)
+	}
+}
+
+// The acts of Git meet the rules at their levels: the project's settings switch them off as any other rule, and a clone of the flow
+// that does not know the default branch takes both usual names for it.
+func TestTheActsOfGitMeetTheRules(t *testing.T) {
+	for _, c := range []struct {
+		act, ref string
+		flow     bool
+		guard    string
+		allow    bool
+	}{
+		{"push", "refs/heads/main", false, "git.dev-branch", true}, // the rule warns
+		{"push", "refs/heads/main", true, "git.flow-merge", false},
+		{"push", "refs/heads/release", false, "git.push-release", false},
+		{"push", "refs/tags/v1", false, "git.push-release", false},
+		{"push", "refs/heads/master", true, "", true}, // the default branch is main
+		{"force", "refs/heads/work", false, "git.force-push", false},
+		{"commit", "refs/heads/main", false, "git.dev-branch", true},
+		{"commit", "refs/heads/master", false, "", true},
+		{"merge", "refs/heads/main", false, "git.dev-branch", true},
+		{"record", "SE-Fits: R1", false, "git.record", false},
+	} {
+		x := newTable(t, "work")
+		x.place.Flow = func() bool { return c.flow }
+		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: GitTool, Args: []string{c.act, c.ref}, Paths: []string{}})
+		if v.Allow != c.allow || v.Guard != c.guard || !v.Allow && (v.Remedy == "" || v.Cause == "") {
+			t.Errorf("%s %s, flow %v: %+v; want allow %v by %q", c.act, c.ref, c.flow, v, c.allow, c.guard)
+		}
+	}
+}
+
+// verdict gives the one verdict of the action a in the project of the table.
+func (x table) verdict(t *testing.T, a *msg.Action) *msg.Verdict {
+	t.Helper()
+	out, err := x.e.In(func(*msg.Action) (Place, func()) { return x.place, func() {} }).Check(a)
+	if err != nil || len(out) != 1 {
+		t.Fatalf("%v: %v, %v", a.Args, out, err)
+	}
+	return out[0].(*msg.Verdict)
+}
+
+// A word that switches the hooks off is refused wherever it stands in a line, and a line that only shows or searches it passes.
+func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
+	x := newTable(t, "work")
+	for line, want := range map[string]string{
+		"git commit --no-verify -m x":                         "git.no-verify",
+		"nobody-knows-it git push --no-verify":                "git.no-verify",
+		"N=--no-verify; git push $N":                          "git.no-verify",
+		"ls | xargs git push --no-verify":                     "git.no-verify",
+		"git -c core.hooksPath=/dev/null push":                "git.hooks-path",
+		"env -u CLAUDECODE git push":                          "git.hooks-path",
+		"env -uCLAUDECODE git push":                           "git.hooks-path",
+		"env --unset=CLAUDECODE git push":                     "git.hooks-path",
+		"env -i git push":                                     "git.hooks-path",
+		"env - git push":                                      "git.hooks-path",
+		"CLAUDECODE= git push":                                "git.hooks-path",
+		"unset CLAUDECODE; git push":                          "git.hooks-path",
+		"export CLAUDECODE=; git push":                        "git.hooks-path",
+		"git send-pack ../o.git main":                         "git.hooks-path",
+		"env -u CLAUDECODE claude -p x":                       "",
+		"grep -rn -e --no-verify -e core.hooksPath . | head":  "",
+		"git log --grep --no-verify":                          "",
+		"git commit -m 'the word --no-verify is refused now'": "",
+		"env -u HOME git push":                                "",
+		"echo $CLAUDECODE; git push":                          "",
+	} {
+		if got := x.rules("bash", line); got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+	for _, line := range []string{"$env:CLAUDECODE = ''; git push", "$env:CLAUDECODE = $null; git push", `Remove-Item Env:\CLAUDECODE; git push`, "Remove-Item Env:CLAUDECODE; git push"} {
+		if got := x.rules("pwsh", line); got != "git.hooks-path" {
+			t.Errorf("PowerShell: %s: %q", line, got)
+		}
+	}
+}
+
+// watched gives a project with a sentinel that keeps its looks from call to call, and its files.
+func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake) {
+	t.Helper()
+	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	e, err := New(fakehub.New(t, "process").Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	return func(act, line string) *msg.Verdict {
+		a := action("agent", "hook", "bash", line)
+		a.Act, a.Session = act, "c1"
+		return x.verdict(t, a)
+	}, tree
+}
+
+// What a program that nobody knows writes into a guarded file is taken back after the call, and its text is kept.
+func TestTheLookAfterACallTakesItsChangeBack(t *testing.T) {
+	read := func(tree *files.Fake, p string) string { b, _ := tree.Read(p); return string(b) }
+	for _, c := range []struct{ line, path, text string }{
+		{"python3 set.py se.yaml", "se.yaml", "a: 2\n"},
+		{"perl -pi -e s/1/2/ se.yaml", "se.yaml", "a: 2\n"},
+		{"tool .se/sessions/", ".se/sessions/c1.yaml", "b: 2\n"},
+		{"tool .se/sessions/", ".se/sessions/new.yaml", "c: 2\n"},
+	} {
+		call, tree := watched(t)
+		was := read(tree, c.path)
+		if v := call("", c.line); !v.Allow {
+			t.Fatalf("%s: %+v", c.line, v)
+		}
+		_ = tree.Seed(c.path, []byte(c.text))
+		v := call(After, c.line)
+		if v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path) || !strings.Contains(v.Cause, "put "+c.path+" back") {
+			t.Errorf("%s: %+v", c.line, v)
+		}
+		kept := ".se/refused/" + filepath.Base(c.path)
+		if read(tree, c.path) != was || read(tree, kept) != c.text || !strings.Contains(v.Cause, kept) {
+			t.Errorf("%s: %q is there, and %q kept", c.line, read(tree, c.path), read(tree, kept))
+		}
+	}
+	call, tree := watched(t) // a file that is gone comes back
+	call("", "python3 set.py se.yaml")
+	_ = tree.Remove("se.yaml", "settings")
+	if v := call(After, "python3 set.py se.yaml"); v.Allow || read(tree, "se.yaml") != "a: 1\n" {
+		t.Errorf("a file that the call took away: %+v, %q", v, read(tree, "se.yaml"))
+	}
+}
+
+// The person edits a guarded file in an editor while a call runs: it stays, for the line names no such file, or only shows it.
+func TestTheLookLeavesThePersonsEdit(t *testing.T) {
+	for _, line := range []string{"make test", "sleep 60; cat se.yaml", "grep a se.yaml; make", "git diff se.yaml", "se check se.yaml"} {
+		call, tree := watched(t)
+		if v := call("", line); !v.Allow {
+			t.Fatalf("%s: %+v", line, v)
+		}
+		_ = tree.Seed("se.yaml", []byte("a: person\n"))
+		if v := call(After, line); !v.Allow {
+			t.Errorf("%s: %+v", line, v)
+		}
+		if b, _ := tree.Read("se.yaml"); string(b) != "a: person\n" {
+			t.Errorf("%s: the person's edit is gone: %q", line, b)
+		}
+	}
+	call, tree := watched(t) // an edit between two calls is nobody's change
+	call("", "python3 set.py se.yaml")
+	call(After, "python3 set.py se.yaml")
+	_ = tree.Seed("se.yaml", []byte("a: person\n"))
+	call("", "python3 set.py se.yaml")
+	if v := call(After, "python3 set.py se.yaml"); !v.Allow {
+		t.Errorf("an edit before the call: %+v", v)
+	}
+}

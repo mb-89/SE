@@ -1,7 +1,6 @@
 package line
 
 import (
-	"path"
 	"slices"
 	"strings"
 
@@ -11,53 +10,14 @@ import (
 // unknown stands in the value of a word for a part that the guard cannot read: an unknown variable, a substitution.
 const unknown = "\x00"
 
-// newDir stands for the name of a folder that mktemp -d makes, and tempDir for a folder in the temp folder of the system, which is no part
-// of a project: the guard asks nothing of what the line does in it.
+// tooLong stands for the value of a word over maxWord: no path is so long.
 const (
-	newDir   = "$(mktemp)" // no space: a word with one falls apart
-	tempRoot = "/" + newDir
-	tempDir  = tempRoot + "/1/2/3" // so that ../.. does not leave it
+	tooLong = unknown + unknown
+	maxWord = 1 << 20
 )
-
-// made gives the folder that the substitution s makes with mktemp -d, unknown for any other one.
-func made(s string, vars func(string) (string, bool)) string {
-	in := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(s, "$("), ")"))
-	if len(in) == 0 || in[0] != "mktemp" || strings.ContainsAny(s, "|;&\n") {
-		return unknown
-	}
-	c := grammar{short: "p", long: "tmpdir suffix"}.read(in[1:])
-	folder, temp, at := false, false, ""
-	for _, o := range c.opts {
-		switch o.name {
-		case "d", "directory":
-			folder = true
-		case "t":
-			temp = true
-		case "p", "tmpdir":
-			at = o.value
-		}
-	}
-	if at == "" && !temp && len(c.plain) > 0 && !strings.Contains(c.plain[0], ">") { // the template is a path
-		at = path.Dir(strings.Trim(c.plain[0], `"'`))
-	}
-	switch dir, ok := expand(at, vars); {
-	case !folder || !ok:
-		return unknown
-	case dir == "":
-		return tempDir
-	default:
-		return dir + "/" + newDir
-	}
-}
-
-// inTemp says whether the path p is in such a folder.
-func inTemp(p string) bool { return under(p, tempRoot) }
 
 // isKnown says whether the guard read each part of the value v.
 func isKnown(v string) bool { return !strings.Contains(v, unknown) }
-
-// maxWord bounds the value of a word: no path is so long.
-const maxWord = 1 << 20
 
 // expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars, and
 // a `~` or `~<user>` (the user USER or LOGNAME names) resolved to HOME where the shell expands it: at the start of
@@ -72,7 +32,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 	var quote rune
 	for i := 0; i < len(rs); i++ {
 		if b.Len() > maxWord {
-			return unknown, false
+			return tooLong, false
 		}
 		r := rs[i]
 		if tilde && r == '~' {
@@ -117,7 +77,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			if !ok {
 				return unknown, false
 			}
-			b.WriteString(made(string(rs[i:end+1]), vars))
+			b.WriteString(unknown)
 			i = end
 			continue
 		case r == '$' && i+1 < len(rs):
@@ -128,9 +88,6 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			v, ok := vars(name)
 			if !ok {
 				v = unknown
-				if oneOf("TMPDIR TEMP TMP", name) {
-					v = tempDir
-				}
 			}
 			b.WriteString(v)
 			i += n
@@ -163,10 +120,7 @@ func varName(rs []rune) (string, int) {
 	case braced && n < len(rs) && n > start && rs[n] == '}':
 		return string(rs[start:n]), n + 1
 	case braced:
-		if end := slices.Index(rs, '}'); end >= 0 {
-			return "", end + 1
-		}
-		return "", len(rs)
+		return "", max(slices.Index(rs, '}'), 0) + 1
 	case n > start:
 		return string(rs[:n]), n
 	case strings.ContainsRune("0123456789?!@*#-$'", rs[0]):

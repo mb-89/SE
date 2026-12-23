@@ -13,7 +13,7 @@ import (
 // writeTools are the harness tools that write the file their input names; any other tool with a path reads it.
 func writeTools() []string { return []string{"Write", "Edit", "MultiEdit", "NotebookEdit"} }
 
-// read gives what the rules of a write, a link, a push and a commit find in the action: a line of a shell, or a tool
+// read gives what the rules of a write, a link, a push and a commit find in the action: a line of bash, or a tool
 // that writes a file. A shell target is taken in its real folder: ~, $HOME, cd, env -C, sudo -D and git -C lead it
 // there. Without a place, or for any other tool, it finds nothing.
 func (e *Element) read(a *msg.Action, at Place) []line.Entry {
@@ -25,10 +25,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		return p, err == nil
 	}
 	var rd line.Reading
-	switch l, sh := line.Of(a); {
-	case sh:
-		there := func(t string) bool { return at.Files.Folder(at.Path(cmp.Or(t, "."))) }
-		rd = line.Read(l, at.Env, rel, there, e.writes, e.commands)
+	switch {
+	case a.Tool == "bash" && len(a.Args) > 0:
+		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		rd = line.Written(a.Paths[0], rel, e.writes)
 	default:
@@ -38,11 +37,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if rd.Unread {
 		out = append(out, line.Entry{Rule: unparsed, Cause: "the line has too much to read", Remedy: plainer})
 	}
-	release := ""
-	if len(rd.Hits) > 0 && at.Release != nil {
-		release = at.Release()
-	}
-	for _, h := range rd.Standing(at.VCS, release, at.flow) {
+	for _, h := range rd.Standing(at.VCS, at.flow) {
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
@@ -57,14 +52,13 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t)); x != nil {
-			x.Hint = rd.Hints[t]
 			out = append(out, *x)
 		}
 	}
 	for _, l := range rd.Links { // E6: a link in the repository to outside it
 		_, in := rel(l[0])
 		if _, to := rel(l[1]); in && !to {
-			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository", Hint: rd.Hints[l[0]]})
+			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository"})
 		}
 	}
 	return out
@@ -103,18 +97,21 @@ func (e *Element) held(h sio.Holder) *line.Entry {
 }
 
 // Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
-// that holds one of them judges the action. there says whether an absolute path is a folder; nil: each is.
-func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []string {
+// that holds one of them judges the action.
+func Where(a *msg.Action, env map[string]string) []string {
 	var out []string
-	x := sio.IO{Dir: a.Cwd}
-	in := func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) }
-	switch l, sh := line.Of(a); {
-	case sh:
-		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, in, nil, nil)
+	switch {
+	case (a.Tool == "bash" || a.Tool == "pwsh") && len(a.Args) > 0:
+		text := a.Args[0]
+		if a.Tool == "pwsh" {
+			text = line.FromPwsh(text)
+		}
+		rd := line.Read(text, env, func(string) (string, bool) { return "", false }, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)
 	}
+	x := sio.IO{Dir: a.Cwd}
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
 	}
@@ -131,9 +128,9 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 		return v
 	}
 	var writes []string
-	switch l, sh := line.Of(a); {
-	case sh:
-		writes = line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Targets
+	switch {
+	case a.Tool == "bash" && len(a.Args) > 0:
+		writes = line.Read(a.Args[0], at.Env, func(string) (string, bool) { return "", false }, nil, nil).Targets
 	case slices.Contains(writeTools(), a.Tool):
 		writes = a.Paths
 	}

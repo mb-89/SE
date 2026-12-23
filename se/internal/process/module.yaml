@@ -40,13 +40,13 @@ sentinel:
       expectation: an agent pushes the branch of its card through se push, which checks first and never forces
       remedy: &flow "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
   - name: git.no-verify
-    help: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
+    help: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. A project that needs it lowers the level to warn or off.
     level: block
     match:
-      - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}
-    expectation: every push runs the pre-push checks
-    remedy: call se push, which runs the checks
-    flow: {expectation: every push runs the pre-push checks, remedy: *flow}
+      - {pattern: "* --no-verify", cause: --no-verify skips the hooks of Git that judge a commit and a push}
+    expectation: every commit and every push runs the hooks of Git
+    remedy: leave the word out; se push runs the checks of a push
+    flow: {expectation: every commit and every push runs the hooks of Git, remedy: *flow}
   - name: git.hooks-path
     help: Another hooks folder skips the tracked hooks and the pre-push checks.
     level: block
@@ -54,34 +54,20 @@ sentinel:
       - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
       - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
+      - {pattern: git CLAUDECODE=, cause: without the variable CLAUDECODE the hooks take the agent for the person and judge nothing}
+      - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
   - name: git.push-release
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
-    match:
-      - {pattern: "git push {release}", cause: push to release by hand}
-      - {pattern: "git push {tag}", cause: push of a tag by hand}
     expectation: the release branch and the tags move only through se release
     remedy: se release
   - name: git.dev-branch
     help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
     level: warn
     match:
-      - {pattern: "git push {dev}", cause: push to dev by hand}
-      - {pattern: "git commit {dev}", cause: commit on dev by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
-      - {pattern: "git merge {dev}", cause: push to dev by hand}
-      - {pattern: "git pull {dev}", cause: push to dev by hand}
-      - {pattern: "git rebase {dev}", cause: push to dev by hand}
-      - {pattern: "git cherry-pick {dev}", cause: push to dev by hand}
-      - {pattern: "git revert {dev}", cause: push to dev by hand}
-      - {pattern: "git am {dev}", cause: push to dev by hand}
-      - {pattern: "git reset {dev}", cause: push to dev by hand}
-      - {pattern: "git branch {dev}", cause: push to dev by hand}
-      - {pattern: "git update-ref {dev}", cause: push to dev by hand}
-      - {pattern: "git checkout {dev}", cause: push to dev by hand}
-      - {pattern: "git switch {dev}", cause: push to dev by hand}
-      - {pattern: "git fetch {dev}", cause: push to dev by hand}
+      - {pattern: "git push {dev}", cause: a push to the default branch by hand}
     expectation: the default branch moves only through se push
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
@@ -320,6 +306,7 @@ ports:
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
   - {path: ".se/load-ledger", format: ledger/1, local: true}
+  - {path: ".se/refused/", local: true}
   - {path: "AGENTS.md"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
@@ -332,5 +319,7 @@ code: [internal/process, internal/guard, internal/guidance, process]
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:
   - {event: PreToolUse, door: true}
+  - {event: PostToolUse, matcher: "Bash|PowerShell|Monitor", door: true}
+  - {event: PostToolUseFailure, matcher: "Bash|PowerShell|Monitor", door: true}
 # The agent files of the module: the prose check's reviewer (VC2.3).
 agents: [agents/se-prose-review.md]

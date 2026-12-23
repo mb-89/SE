@@ -156,7 +156,8 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 			return slices.Contains(Bound(), name)
 		})
 	}
-	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHook).
+	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env, []string{AgentVar + "="})
 	return c
 }
 
@@ -817,15 +818,6 @@ func (r *Real) Cut() (string, error) {
 		return "", nil
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
-}
-
-// Upstream: see sio.VersionControl.
-func (r *Real) Upstream(b string) (string, string, error) {
-	c, err := r.config()
-	if err != nil {
-		return "", "", err
-	}
-	return c.get("branch." + b + ".remote"), strings.TrimPrefix(c.get("branch."+b+".merge"), "refs/heads/"), nil
 }
 
 // DefaultBranch: see sio.VersionControl.

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/shell"
@@ -18,6 +19,19 @@ const GuardName = "guard/check"
 // shells maps a shell tool of Claude Code to the shell of the action (SH1.1's finding).
 func shells() map[string]string {
 	return map[string]string{"Bash": "bash", "Monitor": "bash", "PowerShell": "pwsh"}
+}
+
+// Ended gives the action of a PostToolUse event of a shell, as the sentinel gets it when the call ended; false for any other one.
+func Ended(ev sio.Event) (*msg.Action, bool) {
+	if _, sh := shells()[ev.Name]; ev.Kind != "post-tool" || !sh {
+		return nil, false
+	}
+	ev.Kind = "pre-tool"
+	a, ok := Action(ev)
+	if ok {
+		a.Act = guard.After
+	}
+	return a, ok
 }
 
 // Action gives the action of a PreToolUse event, or false for any other event (A4).

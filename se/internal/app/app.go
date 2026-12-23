@@ -20,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
+	"se/internal/guard"
 	"se/internal/guidance"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -214,6 +215,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		return asks.Write(cmd, stdout, stderr)
 	} else if len(ps) > 0 {
 		return each(ps, stdin, stdout, stderr, x)
+	}
+	if len(args) > 1 && args[0] == "hook" && guard.GitHooks()[args[1]] != "" {
+		return gitHook(x, args[2:], stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -416,7 +420,11 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	case "typed-command":
 		return state.Typed(x, schema(), ev)
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev)
+		if line := setHooks(x, ev.Chat); line != "" {
+			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
+		}
+		return a
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":

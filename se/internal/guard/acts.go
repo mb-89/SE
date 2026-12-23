@@ -1,0 +1,112 @@
+package guard
+
+import (
+	"cmp"
+	_ "embed"
+	"path"
+	"slices"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/process/guards/line"
+	"se/internal/process/guards/shell"
+)
+
+// Git runs a hook at the moment of an act, with the branch, the target and the message as facts. A shell line only says what may
+// come of it. So the acts of Git are judged there, by the same rules at the same levels, and the reader of lines knows only the
+// words that switch the hooks off.
+
+// GitTool is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
+// with the ref of the remote, commit and merge with the branch here, record with the line of the message.
+const GitTool = "git hook"
+
+// hookText is the one script for all hooks of Git that SE needs: Git gives it the name of the hook.
+//
+//go:embed hook.sh
+var hookText string
+
+// GitHooks are the hooks of Git that SE needs, each with what nobody judges where it is missing.
+func GitHooks() map[string]string {
+	return map[string]string{
+		"commit-msg": "a commit on the default branch, a record of SE in a message",
+		"post-merge": "a merge on the default branch",
+		"pre-push":   "a push to the default branch, the release branch or a tag, a forced push",
+	}
+}
+
+// SetHooks makes the hooks of Git in the repository of x, with release as its release branch, and says what is missing: ""
+// when all are there. A hook that the repository has itself stays, and nothing runs in its place.
+func SetHooks(x sio.IO, release string) string {
+	if x.VCS == nil || x.Install == "" {
+		return ""
+	}
+	dev, _, err := x.VCS.DefaultBranch()
+	if err != nil {
+		dev = "main"
+	}
+	text := strings.NewReplacer("@se@", shell.Quote(x.Install+"/bin/se"), "@dev@", shell.Quote(dev),
+		"@release@", shell.Quote(cmp.Or(release, "release"))).Replace(hookText)
+	var missing []string
+	at := ""
+	hooks := GitHooks()
+	for _, n := range []string{"commit-msg", "post-merge", "pre-push"} {
+		other, err := x.VCS.SetHook(n, text)
+		switch {
+		case err != nil:
+			missing, at = append(missing, hooks[n]), "SE cannot write its hooks of Git ("+err.Error()+")"
+		case other != "":
+			missing, at = append(missing, hooks[n]), "the repository has its own hooks of Git ("+other+"), and SE leaves them"
+		}
+	}
+	if missing == nil {
+		return ""
+	}
+	return at + ": no hook of SE judges " + strings.Join(missing, "; ") +
+		"; remedy: call se hook <name> in your hook, or do these acts through se push and se release"
+}
+
+// acts gives the entries that the act of Git in a meets, at the place at.
+func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
+	if len(a.Args) < 2 || at.VCS == nil {
+		return nil
+	}
+	act, ref := a.Args[0], a.Args[1]
+	branch, isBranch := strings.CutPrefix(ref, "refs/heads/")
+	dev, _, err := at.VCS.DefaultBranch()
+	onDev := isBranch && (branch == dev || err != nil && at.flow() && slices.Contains([]string{"main", "master"}, branch))
+	var out []line.Entry
+	add := func(rule, cause, remedy string) {
+		out = append(out, line.Entry{Rule: rule, Cause: cause, Remedy: remedy})
+	}
+	switch act {
+	case "record":
+		add(record, "the message of the commit has a record of SE: "+ref, "")
+	case "commit":
+		if onDev {
+			add(devRule, "a commit on "+branch+", the default branch, by hand", "commit on a work branch (se <step> commits the output of a step); then se push")
+		}
+	case "merge":
+		if onDev {
+			add(devRule, "a merge moved "+branch+", the default branch, by hand", "git reset --keep ORIG_HEAD takes it back; then se push on the work branch")
+		}
+	case "force":
+		add("git.force-push", "the push overwrites "+path.Base(ref)+" on the remote", "")
+	case "push":
+		switch tag, isTag := strings.CutPrefix(ref, "refs/tags/"); {
+		case onDev:
+			add(devRule, "a push writes "+branch+", the default branch, by hand", "")
+			add("git.flow-merge", "a push into "+branch+", the default branch, past the flow", "")
+		case isTag:
+			add(relRule, "a push of the tag "+tag+" by hand", "")
+		case isBranch && at.Release != nil && branch == at.Release():
+			add(relRule, "a push writes "+branch+", the release branch, by hand", "")
+		}
+	}
+	return out
+}
+
+const (
+	devRule = "git.dev-branch"
+	relRule = "git.push-release"
+)
