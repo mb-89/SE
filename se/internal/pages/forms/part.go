@@ -46,7 +46,7 @@ func Run(h module.Host) (func(), error) {
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner {
 			return gate.For(pages.ModuleName, sio.IO{Programs: programs.Real{Dir: top, Env: append(environ(h.Env), env...)}}).Programs
 		},
-			Files: x.Files, Clock: clock.Real{}, Style: styleOf(h.Env), Temp: sio.Temp(h.Env)},
+			Files: x.Files, Clock: clock.Real{}, Style: sio.ObsStyle(h.Env), Temp: sio.Temp(h.Env)},
 			func(program string) bool { return programs.Real{}.OnPath(program, h.Env) })
 		stop, err := (&Workspace{Port: p, Files: x.Files, Clock: clock.Real{}, Build: build}).Serve()
 		if err != nil {

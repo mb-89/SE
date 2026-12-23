@@ -106,7 +106,7 @@ func TestAPageNeedsObs(t *testing.T) {
 			t.Errorf("%v; want %q", err, want)
 		}
 	}
-	if s := styleOf(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
+	if s := sio.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
 		t.Errorf("the style is %s", s)
 	}
 }

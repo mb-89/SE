@@ -10,7 +10,7 @@
     look:
       - told: 1
   want:
-    stdout_contains: ['kept as change request CR-1 (enters at need)', 'now, or at the next gate?']
+    stdout_contains: ['kept as change request CR-1 (enters at need)', 'ask the person when it goes in']
   status: ready
   note: 'The small process has no chapters: the idea enters at the need.'
 - id: S3.2.u1.e2

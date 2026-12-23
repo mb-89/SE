@@ -7,14 +7,13 @@
 package notes
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -207,10 +206,7 @@ func (l *Learn) Serve() (stop func(), err error) {
 
 // ID gives the id of the note text in session: "n-" and the first 12 hex digits of SHA-256 of the session, a
 // newline and the text (N3). A retry of the same note gets the same id.
-func ID(session, text string) string {
-	sum := sha256.Sum256([]byte(session + "\n" + text))
-	return "n-" + hex.EncodeToString(sum[:])[:12]
-}
+func ID(session, text string) string { return api.NoteID(session, text) }
 
 // Add answers one ask of notes/add (N2 to N8).
 func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {

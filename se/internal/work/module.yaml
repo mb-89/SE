@@ -57,6 +57,7 @@ sentinel:
       remedy: "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
 parameters:
   - key: plan.deadline
+    project: true
     schema: 'string | *""'
     help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
   - key: work.max_workers

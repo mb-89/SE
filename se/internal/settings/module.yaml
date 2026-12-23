@@ -136,6 +136,7 @@ commands:
 parameters:
   - key: project.name
     core: true
+    project: true
     schema: 'string | *""'
     help: the project's name, as the status bar and se status show it; empty shows no name
   - key: project.se
@@ -484,8 +485,12 @@ help:
     see: [cfg set]
   - topic: add component
     kind: topic
-    text: "se/RUNME.cmd setup list names the installed components and those that can be added. se/RUNME.cmd setup install <name> adds one."
+    text: "SE has no catalogue of components. Those that came with it are there already: se/RUNME.cmd setup list names them, and se cfg set component.<name> off --project --why \"<why>\" switches one off for the project. What you can add is a tool: a tool file such as se-flow, with an entry under components in se.yaml. se help tool file says how, and what the file must hold."
     see: [cfg set]
+  - topic: change setting
+    kind: topic
+    text: "Type /se:cfg set <key> <value> in the session: it holds for this chat only. For the project, type se cfg set <key> <value> --project --why \"<why>\" in a terminal. /se:cfg get <key> shows what is set and where it comes from, and /se:cfg reset <key> takes it back. The level of a finding is the setting rule.<ID>.level."
+    see: [cfg set, cfg get, cfg reset]
   - topic: source
     kind: term
     text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
