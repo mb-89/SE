@@ -25,8 +25,9 @@ const Version = releases.This
 // the step's owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
-// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
-func CommitStep(x sio.IO, stepID string) cli.Answer {
+// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). late is the review of the
+// gates that the step prepares, for a late change: the checkpoint says it, or what was said of the gate stands.
+func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
@@ -79,15 +80,35 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	id, err := x.VCS.Commit("step "+step.ID, append(ts, ran...), changed)
+	ts = append(ts, ran...)
+	for _, l := range late {
+		if l.Size != SizeTools {
+			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
+		}
+	}
+	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	var stands []string
+	for _, l := range late {
+		if l.Size != SizeTools {
+			if wstate.HasFlow(x.Files) { // after names no step of SE there
+				stands = append(stands, l.Gate.ID+": "+l.Says())
+			}
+			continue
+		}
+		line, a := l.Carry(x, model)
+		if a != nil {
+			return *a
+		}
+		stands = append(stands, line)
 	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
