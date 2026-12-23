@@ -127,6 +127,7 @@ package msg
 	type: "step"
 	id:   #Text @go(ID,type=string)
 	kind: "step" | "gate"
+	name?: #Text @go(,type=string) // what a person calls it, such as "User stories" (PG8)
 	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
 	// its gate state here until PS5.1. The rule per kind is in #types.
 	state?:       "not ready" | "open" | "passed" | "failed"

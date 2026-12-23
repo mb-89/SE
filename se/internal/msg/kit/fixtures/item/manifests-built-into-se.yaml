@@ -4341,9 +4341,9 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
-      - help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+      - help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. In a session the agent shows you the file. An unknown name lists the pages.
         inputs:
-          - help: the page, for example docs
+          - help: the page, docs or process
             name: page
             positional: true
             required: true
@@ -4406,7 +4406,7 @@
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
       - kind: command
-        text: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+        text: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. In a session the agent shows you the file. An unknown name lists the pages.
         topic: snapshot
       - kind: error
         text: 'SE has no page of this name. Remedy: choose one of the pages that the line names; for the main one run se cockpit.'
@@ -4600,7 +4600,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: 88ba9647ddf1
+  hash: 01802e7af13f
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

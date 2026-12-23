@@ -5,6 +5,7 @@ package docs
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/errid"
@@ -74,7 +75,8 @@ func Content(in Input) (sheet.Page, error) {
 				p.Rows = append(p.Rows, row(es, slugs))
 			}
 		}
-		if p.Count = len(p.Rows); p.Count > 0 {
+		if len(p.Rows) > 0 {
+			p.Count = strconv.Itoa(len(p.Rows))
 			out.Parts = append(out.Parts, p)
 		}
 	}

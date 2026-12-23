@@ -38,3 +38,18 @@ func TestSnapshotOfTheDocs(t *testing.T) {
 		t.Errorf("an unknown page: %d %q", code, errs)
 	}
 }
+
+// se snapshot process writes the process view from the steps of the project: a new one starts with its first step.
+func TestSnapshotOfTheProcess(t *testing.T) {
+	x := hubWorld(t)
+	daemon(t, x)
+	code, out, errs := run(x, "", "snapshot", "process")
+	at := strings.Index(out, "review/process-")
+	if code != 0 || at < 0 {
+		t.Fatalf("se snapshot process: %d %q %q", code, out, errs)
+	}
+	b, err := x.Files.Read(strings.Fields(out[at:])[0])
+	if err != nil || !strings.Contains(string(b), "<h1>Next: Kickoff</h1>") {
+		t.Errorf("the page does not name the first step: %v", err)
+	}
+}

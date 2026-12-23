@@ -298,7 +298,7 @@ func (r *Resolution) Uses() []Resolved {
 func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 	out := []msg.Step{}
 	for _, u := range r.Uses() {
-		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind,
+		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind, Name: u.Name,
 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
 			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds}
 		if u.Kind == "gate" {

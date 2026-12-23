@@ -35,7 +35,7 @@ type Page struct {
 // Part is one part that folds.
 type Part struct {
 	Slug, Title string
-	Count       int // how many it holds; 0 is not shown
+	Count       string // a figure beside the title, such as 19 or 2/7; "" for none
 	Open        bool
 	Body        string // HTML before the rows
 	Rows        []Row
@@ -73,8 +73,8 @@ func (t Part) write(b *bytes.Buffer) {
 	if t.Open {
 		open = " open"
 	}
-	if t.Count > 0 {
-		count = fmt.Sprintf(" <span class=\"count\">%d</span>", t.Count)
+	if t.Count != "" {
+		count = fmt.Sprintf(" <span class=\"count\">%s</span>", Text(t.Count))
 	}
 	fmt.Fprintf(b, "<details class=\"part\" id=\"%s\"%s>\n<summary><h2>%s</h2>%s</summary>\n%s", Text(t.Slug), open, Text(t.Title), count, t.Body)
 	if len(t.Rows) > 0 {

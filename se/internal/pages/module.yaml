@@ -13,7 +13,7 @@ commands:
     request: pages/open
   - name: snapshot
     purpose: make a page of SE as one file
-    help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+    help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. In a session the agent shows you the file. An unknown name lists the pages.
     places:
       shell: writes the file and prints its path
       tool: writes the file and gives its path, for you to show it to the person
@@ -21,7 +21,7 @@ commands:
     inputs:
       - name: page
         type: text
-        help: the page, for example docs
+        help: the page, docs or process
         positional: true
         required: true
       - name: choices

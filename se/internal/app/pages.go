@@ -10,6 +10,7 @@ import (
 	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/process/pages/docs"
+	"se/process/pages/process"
 )
 
 // servePages answers pages/open with the cockpit's link and pages/snapshot with a page as a file, on the port p of the
@@ -19,7 +20,7 @@ func servePages(p sio.HubPort, x sio.IO) (stop func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	list := sync.OnceValues(func() (*data.List, error) { return pageList(x) }) // a workspace that asks for no page pays nothing
+	list := sync.OnceValues(func() (*data.List, error) { return pageList(p, x) }) // a workspace that asks for no page pays nothing
 	stopSnap, err := p.Answer(data.SnapshotName, func(ask msg.Message) ([]msg.Message, error) {
 		l, err := list()
 		if err != nil {
@@ -37,9 +38,9 @@ func servePages(p sio.HubPort, x sio.IO) (stop func(), err error) {
 }
 
 // pageList gives the pages that SE makes. Each page package states its own page.
-func pageList(x sio.IO) (*data.List, error) {
+func pageList(p sio.HubPort, x sio.IO) (*data.List, error) {
 	l := &data.List{}
-	for _, page := range []data.Page{docs.Page(func(data.Ask) (docs.Input, error) { return docsInput(x.Files) })} {
+	for _, page := range []data.Page{docs.Page(func(data.Ask) (docs.Input, error) { return docsInput(x.Files) }), process.Page(p)} {
 		if err := l.Register(page); err != nil {
 			return nil, err
 		}
