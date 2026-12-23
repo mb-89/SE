@@ -38,27 +38,67 @@ func Rows(retro int, ds []Decision) string {
 		if d.ID == AnythingElse || d.Decided() {
 			continue
 		}
-		var found, ways []string
+		var found []string
 		for _, f := range d.Findings {
 			found = append(found, f.What)
 		}
-		for _, o := range d.Options {
-			way := o.ID + ": " + o.Text
-			if o.ID == d.Suggest {
-				way += " (recommended)"
-			}
-			ways = append(ways, way)
-		}
 		fmt.Fprintf(&s, "| OP%d | %s | Found: %s. The retro names it %s. | decision | The retro only proposes; what SE changes is the person's to decide. | %s | |\n",
-			i+1, cell.Replace(d.Title), cell.Replace(strings.Join(found, ", ")), d.Ref(retro), cell.Replace(strings.Join(append([]string{d.Says}, ways...), " ")))
+			i+1, cell.Replace(d.Title), cell.Replace(strings.Join(found, ", ")), d.Ref(retro), cell.Replace(strings.Join(append([]string{d.Says}, d.ways()...), " ")))
 	}
 	return s.String()
 }
 
+// Asks gives the text that asks every decision of ds, decided or not: that of a chat, which has no issue.
+func Asks(retro int, ds []Decision) string {
+	var refs []string
+	for _, d := range ds {
+		refs = append(refs, d.Ref(retro))
+	}
+	return strings.Join(refs, "\n")
+}
+
+// Open gives a line for each decision that still waits, with the number by which the person names it.
+func Open(ds []Decision) []string {
+	var out []string
+	for i, d := range ds {
+		if d.ID != AnythingElse && !d.Decided() {
+			out = append(out, Titled(i+1, d))
+		}
+	}
+	return out
+}
+
+// Questions gives the open decisions for a chat: each with its number, what a yes does, and its options.
+func Questions(ds []Decision) string {
+	var s strings.Builder
+	for i, d := range ds {
+		if d.ID == AnythingElse || d.Decided() {
+			continue
+		}
+		s.WriteString(Titled(i+1, d) + ": " + strings.Join(append([]string{d.Says}, d.ways()...), " ") + "\n")
+	}
+	return s.String()
+}
+
+// ways gives the options of the decision in words.
+func (d Decision) ways() []string {
+	var out []string
+	for _, o := range d.Options {
+		way := o.ID + ": " + o.Text
+		if o.ID == d.Suggest {
+			way += " (recommended)"
+		}
+		out = append(out, way)
+	}
+	return out
+}
+
 var (
 	answerMark = regexp.MustCompile(`(?s)<!--\s*se:answer\s*(\{.*?\})\s*-->`)
-	numbers    = regexp.MustCompile(`(?i)^\s*(?:decision\s+|OP)?(\d+)\s*[:.)]?\s+(\S.*)$`)
-	listed     = regexp.MustCompile(`^(?:\*\*.*\*\*.*|- [A-Z]+\d+: .*)$`) // the head and the rows that the cockpit writes under its mark
+	numbers    = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?(?:decision\s+|OP)?(\d+)\s*[:.)–—-]?\s+(\S.*)$`)
+	// one word for every decision, alone on its line: yes, no to all, bless the rest
+	every  = regexp.MustCompile(`(?i)^(?:yes|no|bless(?:ed)?|declined?)(?:,?\s+(?:to\s+|for\s+)?(?:all|everything|each|(?:all\s+)?the\s+(?:rest|others))(?:\s+of\s+(?:them|it))?)?\s*[.!]*$`)
+	listed = regexp.MustCompile(`^(?:\*\*.*\*\*.*|- [A-Z]+\d+: .*)$`) // the head and the rows that the cockpit writes under its mark
 )
 
 // Answers reads what the person said on the issue with the text body: for each decision that the issue asks, its newest
@@ -108,9 +148,13 @@ func Answers(retro int, ds []Decision, body string, said []Said) []Reply {
 				}
 			}
 		}
-		var rest []string
+		var rest, all []string
 		for _, l := range strings.Split(text, "\n") {
 			l = strings.TrimSpace(l)
+			if key.Act == "" && every.MatchString(l) {
+				all = append(all, l)
+				continue
+			}
 			if m := numbers.FindStringSubmatch(l); m != nil && key.Act == "" {
 				if n, _ := strconv.Atoi(m[1]); n >= 1 && n < len(ds) {
 					put(n-1, ds[n-1].word(m[2]))
@@ -119,6 +163,13 @@ func Answers(retro int, ds []Decision, body string, said []Said) []Reply {
 			}
 			if l != "" && !(key.Act != "" && listed.MatchString(l)) {
 				rest = append(rest, l)
+			}
+		}
+		for _, l := range all {
+			for i, d := range ds {
+				if a := got[d.ID]; d.ID != AnythingElse && (a.Act == "" || a.Act == AskBack) { // its own answer counts more
+					put(i, d.word(l))
+				}
 			}
 		}
 		if len(rest) > 0 {

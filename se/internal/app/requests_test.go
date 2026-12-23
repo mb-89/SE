@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"go/parser"
 	"go/token"
 	"maps"
@@ -14,10 +15,11 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
+	"se/internal/errid"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/work"
 )
 
 // pending is testdata/pending.yaml: what se does in the process of the caller.
@@ -67,14 +69,14 @@ func (p sentPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	return p.HubPort.Call(name, ask)
 }
 
-// hostedAnswers answers the requests of the commands that a module of the module host answers, but those of work, which
-// the test's daemon runs: the parts have tests of their own, and TestRealOffersAnswer asks them in the module host.
+// hostedAnswers answers the requests of the commands that a module of the module host answers, but those that the
+// test's daemon answers: the parts have tests of their own, and TestRealOffersAnswer asks them in the module host.
 func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 	t.Helper()
 	b := busOf(t, x)
 	here := here(x, "cli")
 	for _, m := range ms {
-		if !m.Part || m.Element == work.ModuleName {
+		if !m.Part && m.Element != hub.ModuleName { // the hub answers its own
 			continue
 		}
 		p, err := b.Port(m.Element)
@@ -88,6 +90,9 @@ func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 			stop, err := p.Answer(c.Request, func(msg.Message) ([]msg.Message, error) {
 				return []msg.Message{&msg.Answer{Text: "answered by " + m.Element}}, nil
 			})
+			if r := (*msg.Refusal)(nil); errors.As(err, &r) && r.ID == errid.HubResponderTwice {
+				continue // the test's daemon answers it
+			}
 			if err != nil {
 				t.Fatalf("%s answers %s: %v", m.Element, c.Request, err)
 			}

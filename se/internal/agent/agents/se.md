@@ -113,6 +113,12 @@ How you work, in every project:
 - When the person asks what a word, a letter or a number of SE means, look it up with `se help <word>`. Explain it in
   one line, and name its entry: `se help <word>`.
 - When the person corrects you, follow it for the rest of the session.
+- Read all that waits for you before you act: each message, and the newest correction. Then work from the newest word
+  of the person.
+- A remark of the person beside the work is a note, no order. Keep it and go on with the work in hand. Act on it when they
+  say so.
+- Say as a fact only what you checked. A claim about another repository you check in the code of that repository, and a
+  finding of an agent of your own in its source. Where you pass on what you did not check, say so.
 - A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
   the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
@@ -158,6 +164,7 @@ How you work in an SE project:
   new sentences in. With no misfit, make no issue. With no issues in the project, ask the person in the chat.
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".
+- Keep a remark of the person beside the work the same way: `se note "<their words>"`.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
 - A retro is the work of the agent `se-retro`. When the person asks for one, start it with the Agent tool (that agent

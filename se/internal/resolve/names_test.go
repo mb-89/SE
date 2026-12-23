@@ -57,11 +57,10 @@ func words() map[string]string {
 // playsAnother are the files that open the port of another module by its ModuleName, each with the module and the
 // reason (MOD1.16). A place that is gone makes the test red, so the list only shrinks.
 func playsAnother() map[string]string {
-	const daemon = "runs the part in the daemon until MOD1.12 (#2760) moves it"
+	const daemon = "runs the part until its code moves to the module (MOD2 #2863)"
 	const test = "test support that plays the module on purpose"
 	return map[string]string{
 		"cmd/se/items.go items":                          daemon,
-		"cmd/se/process.go process":                      daemon,
 		"cmd/se/settings.go settings":                    daemon,
 		"cmd/se/vcread.go vc":                            daemon,
 		"internal/testkit/itemindex/itemindex.go items":  test,
@@ -186,7 +185,7 @@ func builtinModules(t *testing.T) []*resolve.Manifest {
 
 // T1 of MOD1.8 (card): no module's code names a module by a literal: not another module's instance, and not its
 // own (it uses ModuleName). The hosts are exempt. MOD1.16.b: no module's code opens a hub port under another module's
-// name; the listed files of the shell wait for MOD1.12.
+// name; the listed files of the shell wait for MOD2.
 func TestNoModuleNamesAnother(t *testing.T) {
 	ms := builtinModules(t)
 	names := map[string][]string{}

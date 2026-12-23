@@ -190,7 +190,7 @@ func TestPughPageShowsItsReasons(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"-1 Price: two sensors", "<li>Sensor light</li><li>Dynamo light</li>", ">Sensor and screw</div>",
-		">cost of the parts</div>", ">Q4</div>", "falls from 3 to 1", "Suggestion: Sensor and screw (+6"} {
+		">cost of the parts</div>", ">Q4</div>", "falls from 3 to 1", "Suggestion: Sensor and screw</p>"} {
 		if !strings.Contains(string(page), want) {
 			t.Errorf("the page lacks %s", want)
 		}

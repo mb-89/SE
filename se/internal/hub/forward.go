@@ -17,20 +17,89 @@ import (
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
+
+// forwards are the forwards of the programs that run parts, by the component: the module host, and a program for each
+// installed module.
+type forwards struct {
+	mu    sync.Mutex
+	names []string // in the order of their start
+	by    map[string]*forward
+}
+
+func (s *forwards) add(name string, f *forward) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.by == nil {
+		s.by = map[string]*forward{}
+	}
+	s.names, s.by[name] = append(s.names, name), f
+}
+
+func (s *forwards) of(name string) *forward { s.mu.Lock(); defer s.mu.Unlock(); return s.by[name] }
+
+func (s *forwards) all() (out []*forward) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, n := range s.names {
+		out = append(out, s.by[n])
+	}
+	return out
+}
+
+// serves gives the component that answers name in the workspace ws, "" for none of them.
+func (s *forwards) serves(ws, name string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for n, f := range s.by {
+		if f.serves(ws, name) {
+			return n
+		}
+	}
+	return ""
+}
+
+// stopParts stops the parts of each program, and waits at most limit for each: the first program, which has the door, and
+// then the others at once.
+func (s *forwards) stopParts(limit time.Duration) {
+	var wg sync.WaitGroup
+	for i, f := range s.all() {
+		if i == 0 {
+			f.stopParts(limit)
+			continue
+		}
+		wg.Go(func() { f.stopParts(limit) })
+	}
+	wg.Wait()
+}
+
+// names says whether the project of the files f names the installed module under components in its se.yaml.
+func names(f sio.Files, module string) bool {
+	b, err := f.Read(sio.ProjectFile)
+	return err == nil && slices.Contains(resolve.Named(b), module)
+}
+
+// unfit gives the finding of a module that is left out for the reason r.
+func unfit(r *msg.Refusal) msg.Finding {
+	id := string(errid.HubModuleUnfit)
+	return msg.Finding{ID: id + "@" + r.Cause, Rule: id, Severity: "warning", Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + id}
+}
 
 // forward serves the module host's account conn for the daemon's host h.
 type forward struct {
 	conn    Conn
 	host    Host
-	modules []string // the modules that the module host runs: an operation acts as one of them
+	modules []string              // the modules that the module host runs: an operation acts as one of them
+	wants   func(top string) bool // says whether the parts start in the workspace of top; nil: in each
 	mu      sync.Mutex
 	wss     map[string]*opened  // workspace -> its top folder and bus
 	runs    map[string]int      // workspace -> how often its starters ran
 	stops   map[string]func()   // the id of a watch or a responder -> its stop
 	subs    map[string][]func() // workspace -> the stops of its subscriptions
 	names   map[string]string   // the id of a responder -> its workspace and name
-	gone    chan struct{}       // closed when the module host's process ended
+	records openRecords
+	gone    chan struct{} // closed when the module host's process ended
 }
 
 // newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
@@ -58,7 +127,7 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 			if json.Unmarshal(b, &s) == nil && s.ID != "" {
 				h.Session(s.ID, s.Open)
 			}
-			return nil
+			return []byte("{}")
 		},
 	}
 	for subject, fn := range serve {
@@ -67,6 +136,11 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 		}
 	}
 	return f, conn.Flush()
+}
+
+// stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
+func (f *forward) stopParts(limit time.Duration) {
+	_, _ = f.conn.Request(module.StopSubject, nil, limit)
 }
 
 // list gives the workspaces open now.
@@ -126,11 +200,14 @@ func eachOf(h sio.Hub) []string {
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
 // and waits for its starters. With no module host the ask ends at once.
 func (f *forward) starter(top string, h sio.Hub) func() {
+	if f.wants != nil && !f.wants(top) {
+		return nil
+	}
 	ws := Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
 		serve := f.conn.Subscribe
-		if op == module.OpCall { // a call can take minutes: it does not hold the calls behind it
+		if op == module.OpCall || op == module.OpRecord { // a call can take minutes: it does not hold the calls behind it
 			serve = func(subject string, fn func([]byte) []byte) (func(), error) {
 				return module.SubscribeEach(f.conn, subject, fn)
 			}
@@ -189,9 +266,15 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 		return module.OpReply{}, nil
 	}
 	if !slices.Contains(f.modules, o.Instance) { // no part speaks for another module
+		// Whoever asked may take the refusal for "no answer", so the person hears of the fault too.
+		f.host.Finding(faultFinding(string(errid.HubModuleOther), o.Instance, "warning",
+			"a part of the module host asked for "+o.Name+" as the module "+o.Instance+", which does not run there"))
 		return module.OpReply{}, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
 			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
+	}
+	if op == module.OpRecord {
+		return f.record(ws, o, h)
 	}
 	p, err := h.Port(o.Instance)
 	if err != nil {

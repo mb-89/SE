@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,8 @@ type Door interface {
 	Stamp(path string) string
 	// Serve gives the process node <source> serve for the session, which starts at its first ask.
 	Serve(source, session string) sio.Lines
+	// Modules gives the folder of the installed modules; nil: there is none.
+	Modules() fs.FS
 	// Skill makes sure that the session command of the tool is there.
 	Skill(tool string)
 }
@@ -58,7 +61,6 @@ type project struct {
 	loading sync.Mutex // held while the files are looked at, and read when they changed
 	seen    map[string]string
 	now     Loaded
-	wrote   bool // the values of the hub hold something of this module
 
 	mu    sync.Mutex
 	procs map[key]*proc
@@ -126,14 +128,17 @@ func (x *project) look() Loaded {
 	return x.now
 }
 
-// write tells the hub what the project has. A project that never had a tool file writes nothing: the readers then take the
-// commands built into SE.
+// write tells the hub what the project has: its tool files, and the installed modules that se.yaml names. A project that
+// never had one writes nothing: the readers then take the commands built into SE.
 func (x *project) write() {
-	if !x.wrote && len(x.now.Tools)+len(x.now.Refused) == 0 {
-		return
+	project, _ := x.door.Files().Read(projectFile) // none: SE's own
+	ms, more, err := resolve.OfProject(x.door.Modules(), project)
+	if !more && len(x.now.Tools)+len(x.now.Refused) == 0 {
+		if v, err := x.port.Read(manifestsName); err != nil || !v.Provided { // else the project had one before
+			return
+		}
 	}
-	x.wrote = true
-	if ms, err := resolve.Load(resolve.Builtin()); err == nil {
+	if err == nil {
 		var items []msg.Message
 		for _, it := range resolve.Items(append(ms, x.now.Manifests()...)) {
 			items = append(items, it)

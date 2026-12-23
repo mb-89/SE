@@ -153,6 +153,8 @@ const (
 	DocWrite known = "doc-118"
 	// ErrShape: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
 	ErrShape known = "chk-023"
+	// FileForm: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+	FileForm known = "chk-108"
 	// FormatMissing: Every file that SE stores starts with its format line, so that a later SE can read it.
 	FormatMissing known = "chk-038"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
@@ -192,13 +194,15 @@ const (
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
 	// HubModuleOther: A part of SE acted as a module that its program does not run.
-	HubModuleOther known = "hub-080"
+	HubModuleOther known = "hub-082"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
 	HubModuleStarting known = "hub-044"
 	// HubModuleStopped: The module stopped while it answered.
 	HubModuleStopped known = "hub-043"
+	// HubModuleUnfit: An installed module does not fit SE or another module, so SE runs without it.
+	HubModuleUnfit known = "hub-081"
 	// HubModuleUnknown: The project has no module of this name.
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
@@ -206,7 +210,7 @@ const (
 	// HubModulesNone: The folder with the workspace's own modules has no install record.
 	HubModulesNone known = "hub-046"
 	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
-	HubNameClient known = "hub-081"
+	HubNameClient known = "hub-080"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
 	// HubNameKind: The name is of another kind than the operation, such as a value that is called like a request.
@@ -391,6 +395,8 @@ const (
 	LandVersionTagged known = "chk-105"
 	// LandVersionUnreadable: The file that holds the version of the project is missing, or holds no number such as 0.1.0.
 	LandVersionUnreadable known = "chk-104"
+	// LanguageNew: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
+	LanguageNew known = "chk-109"
 	// LearnBenchFailed: The benchmark could not time its task with the agent.
 	LearnBenchFailed known = "lrn-012"
 	// LearnRaidClosed: This entry of the list of risks is closed already.
@@ -990,6 +996,8 @@ func Rules() []Entry {
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
 		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
+		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
+		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1000,6 +1008,7 @@ func Rules() []Entry {
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
 		{ID: HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
+		{ID: HubModuleUnfit, Name: "hub.module.unfit", Level: "warning", Expects: "each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has"},
 		{ID: ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: ItemsUnreadable, Name: "items.unreadable", Level: "error"},
@@ -1267,8 +1276,8 @@ func Errors() []Entry {
 		{ID: MsgRuleKind, Name: "msg.rule.kind", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

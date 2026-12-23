@@ -109,8 +109,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	defer stopClaims()
 	into := func(account string) (Conn, error) { return into(s, a, account) }
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
-	var stand Left // what the daemon has open at a handover
-	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	var stand Left             // what the daemon has open at a handover
+	modules := d.Modules.now() // first: a new one can come at any time
+	contracts, installed, err := d.installed()
+	if err != nil {
+		return err
+	}
+	ph := &partHost{s: s, a: a, c: contracts, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -137,29 +142,26 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
 	}
-	var fwd atomic.Pointer[forward] // the parts of the module host
+	rec.Components = append(rec.Components, installed...)
+	var fwd forwards // the programs that run parts
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
-			if f := fwd.Load(); f != nil && name == module.HostName {
+			if f := fwd.of(name); f != nil {
 				f.reset()
 			}
 		},
 		Down: ph.down,
 		Up: func(name string) {
+			ph.up(name)
 			if name == module.HostName {
-				ph.up()
 				ph.stands() // a new process knows nothing yet
 			}
 		}})
-	ph.hosted = func(ws, name string) bool {
-		f := fwd.Load()
-		return f != nil && f.serves(ws, name)
-	}
-	ph.endHost = func() { sup.End(module.HostName) }
+	ph.hosted, ph.endHost = fwd.serves, sup.End
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	if d.inside != nil {
 		d.inside.supervises(sup)
@@ -230,21 +232,29 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
-	var hosted func(top string, h sio.Hub) func()
-	if len(d.ModuleHost) > 0 {
-		hc, err := into(ModuleAccount(module.HostName, hostVersion))
+	for _, x := range rec.Components {
+		if len(x.parts) == 0 {
+			continue
+		}
+		hc, err := into(ModuleAccount(x.Name, x.Version))
 		if err != nil {
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(hc, host, d.ModuleHost[1:])
+		f, err := newForward(hc, host, x.parts)
 		if err != nil {
 			return err
 		}
-		fwd.Store(f)
-		ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		if x.Name != module.HostName { // the workspaces whose project names the module
+			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
+		} else {
+			ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		}
 		defer f.close()
-		hosted = f.starter
+		fwd.add(x.Name, f)
+	}
+	for _, r := range contracts.Installed.Broken {
+		ph.finding(unfit(r))
 	}
 	var broken []stuck // the parts that are stuck now
 	idled := false
@@ -268,9 +278,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		defer within(partStopWait, stop)
 	}
-	if hosted != nil { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
-		ph.starts.each(hosted)
+	for _, f := range fwd.all() { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
+		ph.starts.each(f.starter)
 	}
+	defer fwd.stopParts(partStopWait) // first of all: the door takes no more hooks, and the rest still answers the last ones
 	// Only now does a client find the hub: its first ask finds every part.
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
@@ -301,6 +312,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 			if stop, err := pw.check(); stop {
 				return err
+			}
+			if d.Modules.now() != modules {
+				return ErrReplaced
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)

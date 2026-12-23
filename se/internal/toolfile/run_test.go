@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"se/internal/errid"
@@ -20,6 +22,7 @@ import (
 // memDoor is the door of a project in memory; its processes answer as the sample does.
 type memDoor struct {
 	f      *files.Fake
+	mods   fs.FS         // the folder of the installed modules
 	slow   chan struct{} // greet slow waits for it
 	mu     sync.Mutex
 	starts []string // the session of each process
@@ -28,6 +31,8 @@ type memDoor struct {
 }
 
 func (d *memDoor) Files() sio.Files { return d.f }
+
+func (d *memDoor) Modules() fs.FS { return d.mods }
 
 func (d *memDoor) Stamp(p string) string {
 	b, err := d.f.Read(p)
@@ -196,13 +201,39 @@ func TestAFileThatChangesIsRefusedAtTheNextCall(t *testing.T) {
 	}
 }
 
+// elements gives the modules in registry/manifests.
+func elements(h *hubkit.Hub) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range h.Read(manifestsName).Messages {
+		out[m.(*msg.Item).Fields["element"].(string)] = true
+	}
+	return out
+}
+
+// An installed module that se.yaml names stands in registry/manifests beside the tool files, and leaves with its line.
+func TestAnInstalledModuleIsRegisteredToo(t *testing.T) {
+	h := hubkit.New(t, ModuleName)
+	d := &memDoor{f: tree(t, nil), mods: fstest.MapFS{"ant/module.yaml": &fstest.MapFile{Data: []byte(
+		"template: manifest/1\nelement: ant\nshort: ant\ncommands:\n  - {name: ant, purpose: a test, places: {shell: runs}, request: ant/run}\n")}}}
+	named := []byte("project:\n  name: p\ncomponents:\n  ant: {}\n")
+	if err := d.f.Seed("se.yaml", named); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(Start(h.Hub(), d, nil))
+	if got := elements(h); !got["ant"] || !got["help"] {
+		t.Errorf("the manifests are of %v; want the module beside those of SE", got)
+	}
+	_ = d.f.Seed("se.yaml", []byte("project:\n  name: p\n"))
+	_, _ = call(h, "s-1", "nobody", "greet") // it looks at the project again
+	if got := elements(h); got["ant"] || !got["help"] {
+		t.Errorf("without its line the manifests are of %v; want those of SE", got)
+	}
+}
+
 // T4 (F66.c): the tool stands in registry/manifests when the hub opened the workspace, before any request.
 func TestRegisteredWhenTheHubStarts(t *testing.T) {
 	h, d := started(t, map[string]string{"greeter": sample(t)})
-	elements := map[string]bool{}
-	for _, m := range h.Read(manifestsName).Messages {
-		elements[m.(*msg.Item).Fields["element"].(string)] = true
-	}
+	elements := elements(h)
 	if !elements["greeter"] || !elements["help"] {
 		t.Errorf("the manifests are of %v; want the tool beside the modules of SE", elements)
 	}

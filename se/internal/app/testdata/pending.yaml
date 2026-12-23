@@ -3,22 +3,21 @@
 # The list only gets shorter: take a command off when it sends a request, and a package when no command calls it.
 
 # The number of commands.
-most: 26
+most: 23
 
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
-    packages: [checks, guard, learn, process/guards/line, release, state, testsel]
+    packages: [checks, learn, state, testsel]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
-    packages: [checks, land, learn, process, state]
-  - card: "MOD2 #2863" # the server of the agent's tools, and the merge that se release starts
-    commands: [mcp, release-run]
+    packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
+  - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the merge that se release starts
+    commands: ["step <id>"]
     packages: [mcp, release, state]
-  - card: "RG1.8 #2864" # the commands of iteration 1 (old.go), and a step of the process by its name
-    commands: [bench, change, check, config, correct, explain, findings, fits, mode, raid, showcase, state,
-      step, "step <id>", test, trace, update, version]
-    packages: [checks, guidance, install, learn, state, testsel]
-  - card: "RG1.8 #2864" # no command of its own: the settings of every module in one table, which se config and se new read
+  - card: "MOD2 #2863" # the commands that read their words themselves
+    commands: [bench, change, check, config, findings, fits, mode, pre-push, raid, showcase, state, step, test, trace, update, version]
+    packages: [checks, install, land, learn, state, testsel]
+  - card: "MOD2 #2863" # no command of its own: the settings of every module in one table, which se config and se new read
     commands: ["the table of the settings"]
     packages: [checks, delegate, land, learn, state, vc]

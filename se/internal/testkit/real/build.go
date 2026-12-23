@@ -24,3 +24,11 @@ func JSON(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+// BuildSE builds the programs se and se-hub in the folder dir and gives the path of se. A test of the real SE takes both, as
+// the installation has them.
+func BuildSE(t testing.TB, dir string) string {
+	t.Helper()
+	Build(t, dir, "se-hub", "se/cmd/se-hub")
+	return Build(t, dir, "se", "se/cmd/se")
+}

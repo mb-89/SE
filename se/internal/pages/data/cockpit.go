@@ -6,9 +6,6 @@ import (
 	"se/internal/msg"
 )
 
-// The cockpit is se-flow's page: se cockpit, /se:cockpit and the agent's se_cockpit get its link for the project's
-// repository from the daemon. No server starts, and no file of the page is in SE.
-
 // ServeCockpit answers pages/open on the port p of the module pages with the cockpit's link for the repository of vc,
 // until stop.
 func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error) {

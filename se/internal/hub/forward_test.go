@@ -29,6 +29,7 @@ type hostRig struct {
 	orphan chan []byte // the last stand, when the hub ended and left the module host
 	// stopped gets a value at each stop of the part in a workspace.
 	stopped chan struct{}
+	order   chan string // the starts and stops of the part and its door
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
@@ -36,10 +37,12 @@ func newHostRig(t *testing.T) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
 		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
-		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4)}
+		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4), order: make(chan string, 8)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
 		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() { h.stopped <- struct{}{} } })
-		return func() {}, nil
+		host.Last(func() (func(), error) { h.order <- "door opens"; return func() { h.order <- "door closes" }, nil })
+		h.order <- "part starts"
+		return func() { h.order <- "part stops" }, nil
 	}}
 	h.procs.Program(hostBin, func(p *FakeProc) int {
 		return module.RunHost(p.Sys(), parts, p.Args[1:],
@@ -82,6 +85,33 @@ func (h *hostRig) port(instance string) sio.HubPort {
 		h.t.Fatal(err)
 	}
 	return p
+}
+
+// MOD1.12: a door of a part opens when every part has started, and closes before any part stops. The hub that ends waits for
+// both, once.
+func TestTheDoorOfThePartsOpensLastAndClosesFirst(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	for i, want := range []string{"part starts", "door opens", "door closes", "part stops"} {
+		if i == 2 {
+			h.fwd.stopParts(5 * time.Second)
+			if len(h.order) != 2 {
+				t.Error("the hub did not wait for the parts to stop")
+			}
+		}
+		select {
+		case got := <-h.order:
+			if got != want {
+				t.Errorf("%s; want %s", got, want)
+			}
+		case <-time.After(5 * time.Second): // a hang guard only
+			t.Fatalf("not: %s", want)
+		}
+	}
+	h.fwd.stopParts(5 * time.Second)
+	if len(h.order) > 0 {
+		t.Errorf("the parts stopped twice: %s", <-h.order)
+	}
 }
 
 // The daemon starts the parts of a workspace again when its values or its folder are new: those of the module host too.

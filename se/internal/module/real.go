@@ -111,3 +111,9 @@ func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) (
 func MainHost(parts map[string]Part, names []string, orphan func(stand []byte)) int {
 	return RunHost(realSys(), parts, names, orphan)
 }
+
+// MainPart is the main of a program of its own for the module name: it joins the hub, runs the part, and ends with the hub.
+// It gives the exit code.
+func MainPart(name string, part Part) int {
+	return RunHost(realSys(), map[string]Part{name: part}, []string{name}, nil)
+}

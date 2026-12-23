@@ -29,7 +29,7 @@ func TestLogPartStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened := 0
-		start := Starter(nil, func(string, sio.Hub) (hub.Bucket, bool) {
+		start := Starter(nil, func(string, sio.Hub) (sio.Bucket, bool) {
 			if !w.project {
 				return nil, false
 			}
@@ -59,7 +59,11 @@ func TestTheLogIsAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	defer serveLog(partHub{b}, r.Conn(), "proj-0000abcd")()
+	s, err := OpenStream(r.Conn(), "proj-0000abcd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer serveLog(partHub{b}, s)()
 	guard, _ := b.Port("process")
 	if _, err := guard.Call(Name, &msg.Log{Type: "log", V: 1, Kind: "finding", Session: "s-1", Text: "refused git push"}); err != nil {
 		t.Errorf("log/append: %v", err)

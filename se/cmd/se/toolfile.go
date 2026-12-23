@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/toolfile"
 	side "se/internal/tools"
 )
@@ -34,6 +36,8 @@ type toolDoor struct {
 
 func (d toolDoor) Files() sio.Files { return disk(d.mem, d.env, d.top) }
 
+func (d toolDoor) Modules() fs.FS { return world.Modules(d.env) }
+
 func (d toolDoor) Stamp(p string) string {
 	return programs.StampOf(filepath.Join(d.top, filepath.FromSlash(p)))
 }
@@ -48,7 +52,7 @@ func (d toolDoor) Serve(source, session string) sio.Lines {
 }
 
 func (d toolDoor) Skill(tool string) {
-	x := installed(d.env)
-	x.Home, x.Env = sio.Home(d.env), d.env
+	x := world.Installation(d.env)
+	x.Env = d.env
 	_ = install.ToolSkill(x, tool) // without it the shell and the agent still have the tool
 }

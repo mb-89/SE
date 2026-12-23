@@ -19,7 +19,7 @@ import (
 	"se/internal/testkit/real"
 )
 
-// The door suite of the supervisor (HUB1.4 D1 to D4): real processes, the built echo, Linux here.
+// The door suite of the supervisor (HUB1.4 D1 to D4): real processes, the built program endpoints, Linux here.
 
 // buildEcho builds the test module echo once per test into a temporary folder.
 func buildEcho(t *testing.T) string {
@@ -27,7 +27,7 @@ func buildEcho(t *testing.T) string {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	return real.Build(t, t.TempDir(), "echo", "../module/testdata/echo")
+	return real.Build(t, t.TempDir(), "echo", "../module/testdata/endpoints")
 }
 
 // tokenServer is a NATS server on a loopback port that takes one token: the module account of the door tests.

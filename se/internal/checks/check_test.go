@@ -38,7 +38,7 @@ func TestCheckForms(t *testing.T) {
 		t.Fatalf("since the checkpoint: %+v", a)
 	}
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.on: false\n")) // a release reads no chat layer (Q9)
-	if a := Check(x, []string{"--all", "--release"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 2 files: 2 findings") {
+	if a := Check(x, []string{"--all", "--release"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 3 files: 2 findings") {
 		t.Fatalf("all: %+v", a)
 	}
 	for args, cause := range map[string]string{"/etc/hostname": "/etc/hostname is outside the repository",

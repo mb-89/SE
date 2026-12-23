@@ -42,6 +42,9 @@ type Host struct {
 	// The stop that start gives runs before start runs again for the workspace, whose folder or values are new, and in
 	// the daemon also at its end.
 	Each func(start func(top string, h sio.Hub) (stop func()))
+	// Last runs start once every part of the process has started, and its stop before the stop of any part: a door that
+	// takes calls from outside, for the others answer them. nil in the daemon, whose parts take none (MOD1.12).
+	Last func(start func() (stop func(), err error))
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
@@ -73,6 +76,9 @@ const (
 	// StandSubject carries what the hub has open: the module host keeps the last one, and gives it to the hub that it
 	// starts after a crash. It means nothing to the module host.
 	StandSubject = "host.stand"
+	// StopSubject asks the module host to stop its parts, and is answered once they have: the hub is about to end, and what
+	// a part took from outside gets its answer first (MOD1.12).
+	StopSubject = "host.stop"
 )
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
@@ -86,11 +92,31 @@ const (
 	OpCall     = "call"
 	OpAnswer   = "answer"
 	OpUnanswer = "unanswer"
+	// OpRecord is an operation on the records of the workspace (sio.Recorder): Op.Name is one of the Record names.
+	OpRecord = "record"
 )
+
+// The operations on the records.
+const (
+	RecordOpen   = "open" // makes what is not there
+	RecordGet    = "get"
+	RecordPut    = "put"
+	RecordDelete = "delete"
+	RecordKeys   = "keys"
+	RecordAppend = "append"
+	RecordRead   = "read" // the lines come as Lines on EventSubject(Op.ID)
+)
+
+// Lines are a piece of the lines that a read of a stream gives. End says that it is the last one; Error why it is.
+type Lines struct {
+	Lines []string `json:"lines,omitempty"`
+	End   bool     `json:"end,omitempty"`
+	Error string   `json:"error,omitempty"`
+}
 
 // Ops gives the operations the hub forwards.
 func Ops() []string {
-	return []string{OpRead, OpCount, OpWrite, OpChange, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
+	return []string{OpRead, OpCount, OpWrite, OpChange, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer, OpRecord}
 }
 
 // OpSubject gives the subject of op in workspace: host.<op>.<workspace>.
@@ -113,6 +139,9 @@ type Op struct {
 	Groups   []string          `json:"groups,omitempty"`
 	Messages []json.RawMessage `json:"messages,omitempty"`
 	ID       string            `json:"id,omitempty"`
+	Records  *sio.RecordNames  `json:"records,omitempty"` // of OpRecord, with its key and data
+	Key      string            `json:"key,omitempty"`
+	Data     []byte            `json:"data,omitempty"`
 }
 
 // OpReply is the answer of an operation, and the value of a watch: the messages, the flags of a value, and the
@@ -124,6 +153,10 @@ type OpReply struct {
 	Unknown  bool              `json:"unknown,omitempty"`
 	Missing  []string          `json:"missing,omitempty"`
 	Fixture  string            `json:"fixture,omitempty"`
+	Data     []byte            `json:"data,omitempty"` // of OpRecord, with the number of the entry, the keys, and None: no such key
+	Number   uint64            `json:"number,omitempty"`
+	Keys     []string          `json:"keys,omitempty"`
+	None     bool              `json:"none,omitempty"`
 	Refused  *msg.Refusal      `json:"refused,omitempty"`
 	Error    string            `json:"error,omitempty"`
 }
@@ -200,6 +233,9 @@ func ErrorReply(err error) OpReply {
 
 // Err gives the error of a reply, or nil.
 func (r OpReply) Err() error {
+	if r.None {
+		return sio.ErrNoKey
+	}
 	if r.Refused != nil {
 		return r.Refused
 	}
@@ -219,9 +255,8 @@ func Remote(l Link, env map[string]string) Host {
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
 		Finding:   func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) },
 		Clear:     func(id string) { _ = l.Publish(ClearSubject, []byte(id)) },
-		Session: func(id string, open bool) {
-			b, _ := json.Marshal(Session{ID: id, Open: open})
-			_ = l.Publish(SessionSubject, b)
+		Session: func(id string, open bool) { // with an answer: a hub that ends knows of it before the parts have stopped
+			_, _ = l.Request(SessionSubject, mustJSON(Session{ID: id, Open: open}), HostWait)
 		},
 		Each: r.each,
 		Env:  env,
@@ -516,18 +551,32 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 			return nil, err
 		}
 		h := Remote(l, s.Env)
+		var last []func() (func(), error)
+		h.Last = func(start func() (func(), error)) { last = append(last, start) }
 		var stops []func()
-		stopAll := func() {
-			for i := len(stops) - 1; i >= 0; i-- {
-				stops[i]()
+		stopAll := sync.OnceFunc(func() {
+			for _, stop := range slices.Backward(stops) {
+				stop()
 			}
+		})
+		add := func(stop func(), err error) error {
+			if err == nil {
+				stops = append(stops, stop)
+			}
+			return err // the parts that started end with the process
 		}
 		for _, n := range names {
-			stop, err := parts[n](h)
-			if err != nil {
-				return nil, err // the parts that started end with the process
+			if err := add(parts[n](h)); err != nil {
+				return nil, err
 			}
-			stops = append(stops, stop)
+		}
+		for _, start := range last {
+			if err := add(start()); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := l.Subscribe(StopSubject, func([]byte) []byte { stopAll(); return []byte("{}") }); err != nil {
+			return stopAll, err
 		}
 		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
 	})

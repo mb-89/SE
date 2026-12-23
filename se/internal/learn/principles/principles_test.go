@@ -1,6 +1,8 @@
 package principles
 
 import (
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -287,5 +289,22 @@ func TestBrokenFileIsNamed(t *testing.T) {
 	ts, broken := Check(Source{Principles: text5, Files: []File{{"a.go", []byte("package")}, {"b.go", []byte("package b\n\nconst maxRuns = 1\n")}}})
 	if len(broken) != 1 || broken[0] != "a.go" || !has(ts[0], "maxRuns") {
 		t.Errorf("broken %v, tables %+v", broken, ts)
+	}
+}
+
+// The principles that hold in a project with none of its own are those of SE that have a measure, by the names of PRINCIPLES.md.
+func TestOwnPrinciplesAreMeasured(t *testing.T) {
+	b, err := os.ReadFile("../../../../PRINCIPLES.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, n := range Names(string(b)) {
+		if measures()[strings.ToLower(n)] != nil {
+			want = append(want, n)
+		}
+	}
+	if got := Names(Own); !slices.Equal(got, want) || len(got) != len(measures()) {
+		t.Errorf("Own has %q; PRINCIPLES.md has %q with a measure", got, want)
 	}
 }

@@ -270,21 +270,33 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return other(x, args, stdin, stdout, stderr, line)
 }
 
+// manifests gives the manifests of the project of x: those of SE, and of the installed modules that its se.yaml names.
+func manifests(x sio.IO) ([]*resolve.Manifest, error) {
+	var project []byte
+	if x.Files != nil && x.Modules != nil {
+		project, _ = x.Files.Read(sio.ProjectFile) // none: SE's own
+	}
+	ms, _, err := resolve.OfProject(x.Modules, project)
+	return ms, err
+}
+
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
 // (TF2): it reads each of them for that.
 func commandLine(x sio.IO, files bool) (cli.Line, error) {
-	reg, err := resolve.Default()
+	ms, err := manifests(x)
+	if err != nil {
+		return cli.Line{}, err
+	}
+	reg, err := resolve.New(ms)
 	if err != nil {
 		return cli.Line{}, err
 	}
 	var tf toolfile.Loaded
 	if files && x.Files != nil {
 		tf = toolfile.Load(x.Files, func(name string) bool { return x.CopyFiles != nil && side.Has(x.CopyFiles, name) })
-		if ms, err := resolve.Load(resolve.Builtin()); err == nil {
-			if all, err := resolve.New(append(ms, tf.Manifests()...)); err == nil {
-				reg = all
-			}
+		if all, err := resolve.New(append(ms, tf.Manifests()...)); err == nil {
+			reg = all
 		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
@@ -492,6 +504,16 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	out := a.Event(ev.Kind)
 	out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
 	return out
+}
+
+// PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): the answer of a
+// /se-config command (Prompt), else the open looks (Suspects); false: nothing.
+func PromptText(open func() sio.IO, chat, prompt string) (string, bool) {
+	if text, ok := Prompt(open, chat, prompt); ok {
+		return text, true
+	}
+	text := Suspects(open())
+	return text, text != ""
 }
 
 // Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks

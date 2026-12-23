@@ -1,4 +1,4 @@
-package main
+package part
 
 import (
 	"path"
@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/work"
 	wstate "se/internal/work/state"
 )
@@ -24,27 +25,23 @@ const (
 	Rest = time.Second
 )
 
-// band is the part of the daemon that keeps the status band's feed right in each workspace the daemon opens (AB5.4): at
-// once, and when a value that it shows is written. door gives the port of the local door, which the feed names: the band
-// asks there whether the daemon lives, so no write has to say it. The program hands the part to hub.Serve; the hub names
-// neither the part nor the band (DEC-U88).
-func band(env map[string]string, door func() int, above *statusbar.Above) hub.Part {
-	return func(h hub.Host) (func(), error) {
-		notes := bandNotes(h.Memory, env, clock.Real{}, door)
-		h.Each(func(top string, hb sio.Hub) func() {
-			fs := disk(h.Memory, env, top) // once, not at each look: it parses the manifests of the modules
-			return feeder(clock.Real{}, notes, feedOf(fs), above.Take)(top, hb)
-		})
-		_ = above.Start()
-		return func() {}, nil
-	}
+// band keeps the status band's feed right in each workspace the hub opens (AB5.4): at once, and when a value that it shows
+// is written. door gives the port of the local door, which the feed names: the band asks there whether SE lives, so no
+// write has to say it.
+func band(h module.Host, door func() int, above *statusbar.Above) {
+	notes := bandNotes(h.Memory, h.Env, clock.Real{}, door)
+	h.Each(func(top string, hb sio.Hub) func() {
+		fs := world.Disk(h.Memory, h.Env, top) // once, not at each look: it parses the manifests of the modules
+		return feeder(clock.Real{}, notes, feedOf(fs), above.Take)(top, hb)
+	})
+	_ = above.Start()
 }
 
 // below keeps the feed of the folder above the projects, for the events of a session that started there: a cloud session
 // with several repositories does. The projects are the folders one down that are of SE, or that se-flow manages. The hub
 // opens each of SE, as if a session worked there. A tool call looks only where a project can be new (statusbar.Above.Looks).
-func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event, cwd string) {
-	fs := disk(h.Memory, env, "")
+func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
+	fs := world.Disk(h.Memory, h.Env, "")
 	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
 	return func(event, cwd string) {
 		look := event == "SessionStart" || event == "UserPromptSubmit"
@@ -75,7 +72,7 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
-				queue, _ := queues.LoadOrStore(x.Top, work.SavedQueue(h.Memory, env, filepath.FromSlash(x.Top)))
+				queue, _ := queues.LoadOrStore(x.Top, work.SavedQueue(h.Memory, h.Env, filepath.FromSlash(x.Top)))
 				if q := queue.(func() work.Waiting)(); !q.Read.IsZero() {
 					b.Counts = map[string]int{"Q": len(q.Packages)}
 				}

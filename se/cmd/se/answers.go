@@ -3,32 +3,60 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/help"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module"
 	"se/internal/pages"
 	"se/internal/pages/data"
 )
 
-// answerers gives the answers that the daemon runs: those of the command line, of the pages and of the help.
-func answerers() []app.Answerer {
-	return append(app.Answerers(),
-		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }))
+// pagesAnswers gives the answers of the module pages.
+func pagesAnswers() app.Answerer {
+	return app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) })
 }
 
-// answers is the part of the daemon that runs the answers a of one element in each workspace it opens. They run once,
-// in the daemon, whatever number of sessions and shells ask.
-func answers(env map[string]string, a app.Answerer) hub.Part {
-	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, env, top, hb, a) })
+// helpAnswers gives the answers of the module help.
+func helpAnswers() app.Answerer {
+	return app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })
+}
+
+// answers is the part that runs the answers as in each workspace the hub opens. They run once, whatever number of sessions
+// and shells ask. The part of the command line is one: the hook door runs commands in the module host too, and they ask the
+// other modules in the name of the command line.
+func answers(as ...app.Answerer) module.Part {
+	return func(h module.Host) (func(), error) {
+		for _, a := range as {
+			h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, h.Env, top, hb, a) })
+		}
 		return func() {}, nil
+	}
+}
+
+// both is the part that starts each of the parts ps, and stops them in the opposite order.
+func both(ps ...module.Part) module.Part {
+	return func(h module.Host) (func(), error) {
+		var stops []func()
+		stop := func() {
+			for _, s := range slices.Backward(stops) {
+				s()
+			}
+		}
+		for _, p := range ps {
+			s, err := p(h)
+			if err != nil {
+				stop()
+				return nil, err
+			}
+			stops = append(stops, s)
+		}
+		return stop, nil
 	}
 }
 
@@ -40,7 +68,7 @@ func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hu
 	x.Hub = h
 	stop, err := a.Serve(x)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "se hub: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
+		fmt.Fprintf(os.Stderr, "se: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
 		stop = func() {}
 	}
 	return func() {
