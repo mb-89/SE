@@ -25,11 +25,6 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any {
-	return map[string]any{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""}
-}
-
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
 
@@ -173,7 +168,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
-	settings, found := state.OffDefault(x, schema)
+	settings := state.OffDefault(x, schema)
+	var found []api.Finding
 	o, err := checks.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")

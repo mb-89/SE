@@ -11,13 +11,14 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // door gives an SE project at /w/proj on the branch work, with SE installed at /se; the block lists are built in
 // (MOD1.6).
 func door(t *testing.T, _ map[string]*string) sio.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p", Install: "/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p", Install: "/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -50,7 +51,7 @@ func TestDoorAppliesTheModulesRules(t *testing.T) {
 // C04 error 2: {args} in an entry's remedy is the rest of the command, so the remedy is what the person types.
 func TestDoorRemedyNamesTheCommand(t *testing.T) {
 	x := door(t, nil)
-	a := call(t, x, "env -u SE_CHAT se config set rule.chk-035.level warning")
+	a := call(t, x, "env -u SE_CHAT se cfg set rule.chk-035.level warning")
 	if a.Kind != cli.Refusal || a.Note.Remedy != "/se:cfg set rule.chk-035.level warning" {
 		t.Errorf("%+v", a)
 	}
@@ -59,7 +60,7 @@ func TestDoorRemedyNamesTheCommand(t *testing.T) {
 // CR-13 #815: se's own --chat before the command does not hide the command from the lists.
 func TestDoorReadsPastChat(t *testing.T) {
 	x := door(t, nil)
-	if a := call(t, x, "se --chat other config set rule.x off"); a.Kind != cli.Refusal {
+	if a := call(t, x, "se --chat other cfg set rule.x off"); a.Kind != cli.Refusal {
 		t.Errorf("%+v", a)
 	}
 }

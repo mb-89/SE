@@ -54,7 +54,7 @@ func Modules(f sio.Files) ([]Module, error) {
 	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
 		if otherModules(b) {
 			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
-				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se config set rule.<id>.on false --project --reason <why>)"}
+				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se cfg set rule.<id>.level off --project --why <why>)"}
 		}
 		return nil, not
 	}
@@ -87,7 +87,7 @@ func isCode(p string) bool {
 
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
 )
 
 // item is the front matter of a Markdown item (C30): id, kind, state, template, and what it traces to (`traces` or `serves`, D2).

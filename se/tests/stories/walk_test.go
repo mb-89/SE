@@ -1,6 +1,7 @@
 package stories
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,7 +62,14 @@ func Cases(t testing.TB, table string) []runner.Case {
 // Walk walks the story of the table once with an agent in the folder dir, and judges each case of the table.
 func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 	t.Helper()
-	b, err := os.ReadFile("walks/" + table + ".yaml")
+	return walkOf(t, m, dir, table, table)
+}
+
+// walkOf is Walk for a story with more than one walk: it judges the cases of the table that name this walk. The walk with the
+// name of the table also reports the cases with no run yet.
+func walkOf(t *testing.T, m *Machine, dir, walk, table string) Agent {
+	t.Helper()
+	b, err := os.ReadFile("walks/" + walk + ".yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +77,11 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 	if err := runner.Decode(runner.Filled(b), &turns); err != nil {
 		t.Fatal(err)
 	}
-	cases := Cases(t, table)
+	cases := slices.DeleteFunc(Cases(t, table), func(c runner.Case) bool {
+		var s Sight
+		_ = json.Unmarshal(c.Run, &s)
+		return cmp.Or(s.Story, table) != walk
+	})
 	seen := map[string]string{} // a case -> what it sees
 	exits := map[string]int{}
 	var a Agent
@@ -109,7 +121,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 			if turn.Run == "session" {
 				c.session(t, m, dir, i+1)
 			} else {
-				c.run(t, m, dir, i+1, turn.Run)
+				c.run(t, m, dir, i+1, turn.Run, turn.Refused)
 			}
 		} else if turn.Run != "" { // between two turns of the agent the person works in a shell
 			out, code := m.Run(t, dir, "", "sh", "-c", turn.Run)
@@ -133,7 +145,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 		for _, e := range a.Log() {
 			fmt.Fprintf(&b, "%d %s: %s\n", e.Turn, e.Kind, e.Text)
 		}
-		if err := os.WriteFile(filepath.Join(d, table+".txt"), []byte(b.String()), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(d, walk+".txt"), []byte(b.String()), 0o600); err != nil {
 			t.Error(err)
 		}
 	}
@@ -264,7 +276,7 @@ func (c *commands) Log() []Event                 { return c.log }
 func (c *commands) Say(testing.TB, int, string)  {}
 func (c *commands) Open(testing.TB, int, string) {}
 func (c *commands) End(testing.TB)               {}
-func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string) {
+func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string, refused bool) {
 	t.Helper()
 	words := strings.Fields(line)
 	var out string
@@ -282,7 +294,7 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 	default:
 		out, code = m.Run(t, dir, "", words...)
 	}
-	if code != 0 {
+	if refused != (code == 2) || !refused && code != 0 {
 		t.Errorf("%s: %d\n%s", line, code, out)
 	}
 	c.log = append(c.log, Event{turn, "ran", out})

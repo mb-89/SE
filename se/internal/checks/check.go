@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -558,7 +559,7 @@ const toolRule = string(errid.ToolMissing)
 const FailRule = string(errid.SeFailed)
 
 // levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
-// locked (C04): each has rule.<id>.on and .level, for the person. A person's level replaces the reporter's severity.
+// locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	out := map[string]string{}
 	for _, e := range errid.Rules() {
@@ -570,12 +571,7 @@ func levels() map[string]string {
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
 func level(in state.Layers, id, reported string) (string, bool) {
-	for _, k := range []string{"rule.all.on", "rule." + id + ".on"} {
-		if v, _ := in.Get(k); v.Value == false {
-			return "", false
-		}
-	}
-	v, _ := in.Get("rule." + id + ".level")
+	v, _ := in.Get(api.LevelKey(id))
 	if v.Value == "off" {
 		return "", false
 	}
@@ -587,9 +583,9 @@ func level(in state.Layers, id, reported string) (string, bool) {
 
 // Settings are the settings E6 reads, with their defaults (C04).
 func Settings() map[string]any {
-	m := map[string]any{"rule.all.on": true}
+	m := map[string]any{}
 	for id, level := range levels() {
-		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
+		m[api.LevelKey(id)] = level
 	}
 	return m
 }
@@ -600,7 +596,7 @@ func Settings() map[string]any {
 func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
-	for _, r := range fileRules(t.formats()) {
+	for _, r := range fileRules(t.formats) {
 		if r.reads(p) && !items.Planted(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}

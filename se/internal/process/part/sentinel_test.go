@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
-	"se/internal/app"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -48,7 +47,7 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stop, err := (&settings.Service{Port: p, Files: f, Elsewhere: app.OwnSettings()}).Serve(c)
+		stop, err := (&settings.Service{Port: p, Files: f}).Serve(c)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -183,7 +182,7 @@ func TestNoSettingsIsSaid(t *testing.T) {
 // A key that SE itself writes in se.yaml is no unknown key: se id adds the prefix of a project there.
 func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.chk-028.on: false\nnope: 1\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.chk-028.level: info\nnope: 1\n")); err != nil {
 		t.Fatal(err)
 	}
 	_, b := liveOn(t, tree)
@@ -208,7 +207,7 @@ func TestHookJudgesWrites(t *testing.T) {
 		{toolCall("Write", map[string]any{"file_path": "se.yaml", "content": "x"}), "settings.files"},
 		{toolCall("Edit", map[string]any{"file_path": "/etc/hosts"}), "files.outside"},
 		{bash("echo x > ~/x"), "files.outside"},
-		{bash("se config set a b"), "settings.agent-change"},
+		{bash("se cfg set a b"), "settings.agent-change"},
 	} {
 		if d, reason, _ := decision(t, br.Route("claude", c.ev, noHeader)); d != "deny" || !strings.HasPrefix(reason, c.rule+": ") {
 			t.Errorf("%s: decision %q, reason %q; want a deny by %s", c.ev, d, reason, c.rule)

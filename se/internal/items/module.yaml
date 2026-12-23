@@ -169,8 +169,8 @@ errors:
 title: "Items"
 io: ["project-files", "state-folder"]
 outside:
-  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [toolfile]}
-  state-folder: {what: "the user's state folder: machine state, outside the repository"}
+  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [checks, toolfile]}
+  state-folder: {what: "the user's state folder: machine state, outside the repository", readers: [log]}
 ports:
   changed: {port: out item, name: items/changed}
   findings: {port: out finding, name: findings/items}

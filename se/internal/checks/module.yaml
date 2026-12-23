@@ -39,11 +39,11 @@ commands:
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
-    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system. -v shows what the tests print. The flags after -- reach go test, pytest or Jest as they are, such as -race. A run with flags other than -v and -count proves nothing, so SE keeps no pass of it.
+    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system. -v shows what the tests print. --checks runs the checks of the project beyond its tests, which .github/checks.yaml lists; a run for a change runs the quick ones that it touches, and names the others. The flags after -- reach go test, pytest or Jest as they are, such as -race. A run with flags other than -v and -count proves nothing, so SE keeps no pass of it.
     by-hand: {refused-by: [tests.direct]}
     places:
       shell: runs the tests, and prints what failed and what did not run
-    words: '(what the change touches) | --all | <test, file, folder or name of a Go test>... [-v] [-- <flags of the runner>] | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    words: '(what the change touches) | --all | <test, file, folder or name of a Go test>... [-v] [-- <flags of the runner>] | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>] | --checks [<name>...]'
     replaces: ["pick the tests of a change yourself"]
   - name: trace
     purpose: tell what an item, a code file or a test rests on, and what a change of it touches
@@ -111,7 +111,7 @@ sentinel:
     expectation: each requirement has an example before a push
     remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
   - name: tests.direct
-    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). A run that se test has no form of passes, such as a benchmark, -race, a fuzzing, a profile or a coverage. The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
+    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
@@ -128,7 +128,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [112]
+gone: [24, 112]
 errors:
   - id: chk-001
     name: requirement.example
@@ -266,12 +266,6 @@ errors:
     level: error
     expects: each error of SE has an ID that a manifest declares, and a remedy
     was: err.shape
-  - id: chk-024
-    name: prose.vale
-    description: SE checks prose with Vale and SE's style (DEC-8c).
-    remedy: install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH
-    level: critical
-    fixed: no program checks this rule yet
   - id: chk-025
     name: id.twice
     description: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file.
@@ -866,8 +860,9 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
-io: ["editor"]
+io: ["editor", "go", "project-files read-only"]
 outside:
+  go: {what: "the Go tool: tests, builds"}
   editor: {what: "the editor, through SE's language server (8b)"}
 ports:
   findings: {port: out finding, name: findings/checks}
@@ -877,7 +872,6 @@ ports:
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
-  phase: {port: in state, name: release/status}
   compared: {port: out state, name: joins/compared}
   whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
@@ -893,7 +887,6 @@ ports:
   ids: {port: call request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

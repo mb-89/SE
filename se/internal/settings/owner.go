@@ -42,6 +42,9 @@ const (
 // filesName tells of each change of a project file. A hand edit reaches the owner with it.
 const filesName = "files/changed"
 
+// prefixes starts the keys of the project's own ID prefixes, which are no settings (vc.PrefixKeys).
+const prefixes = "ids.prefixes."
+
 // Pace is how often the owner looks at the settings files with no word of a change: where nothing follows the files, and
 // for the files of the chats, which are no project files. Who needs the settings as they are now does not wait for it:
 // the sentinel calls Follow, and a request asks cfg/get, which looks too.
@@ -61,14 +64,10 @@ func ChatFile(chat string) string {
 	return chats + chat + ".yaml"
 }
 
-// Service is the owner: it writes settings/effective of one workspace and answers cfg/get and cfg/set there.
+// Service is the owner: it writes settings/effective of one workspace and answers cfg/get, cfg/set and cfg/reset there.
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
-	// Elsewhere says that a key has a reader of se.yaml of its own, so it is no unknown key. nil: none has.
-	Elsewhere func(key string) bool
-	// Builtin gives the manifests built into SE to a caller that has them. nil: the owner reads them, once.
-	Builtin func() ([]*msg.Item, error)
 
 	mu   sync.Mutex
 	last string // the files of the last write; "" writes at the next look
@@ -103,7 +102,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 		a, err := o.renew(r)
 		return []msg.Message{a}, err
 	}
-	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, RenewName: renew} {
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set, RenewName: renew} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -239,9 +238,6 @@ func (o *Service) files() []file {
 // builtin gives the manifests built into se. They do not change, and a call of the sentinel waits for the owner's read:
 // so it loads them once.
 func (o *Service) builtin() ([]*msg.Item, error) {
-	if o.Builtin != nil {
-		return o.Builtin()
-	}
 	o.once.Do(func() { o.own, o.ownErr = resolve.Value(resolve.Builtin()) })
 	return o.own, o.ownErr
 }
@@ -282,7 +278,7 @@ func (o *Service) layers(files []file) (layers, error) {
 		es, probs := parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
 		for k, e := range es {
-			if o.Elsewhere != nil && o.Elsewhere(k) && !slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == k }) {
+			if strings.HasPrefix(k, prefixes) {
 				continue
 			}
 			if f.chat == "" {

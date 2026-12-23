@@ -9,6 +9,7 @@ const fs = require('fs');
 const https = require('https');
 const path = require('path');
 const { EventEmitter } = require('events');
+const git = require('./git.js');
 
 const file = process.env.FLOW_GITHUB;
 const load = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
@@ -50,6 +51,9 @@ function answer(method, url, body) {
   if (!repo) return undefined;
   if (method !== 'GET') {
     hub.writes.push({ method, path: `${name}/${p}`, body });
+    const made = git(repo, method, p, body);
+    if (made) { save(hub); return made; }
+    if (method === 'PATCH' && /^issues\/\d+$/.test(p)) Object.assign(repo.issues.find((i) => i.number === Number(p.slice(7))), body, { updated_at: now() });
     // A look of the merge is done at once, and merges what has its yes.
     if (/flow-merge\.yml\/dispatches$/.test(p)) {
       repo.looks.unshift({ id: hub.writes.length, status: 'completed', conclusion: 'success', created_at: now(), run_started_at: now(), updated_at: now() });
@@ -67,8 +71,9 @@ function answer(method, url, body) {
     return { ...rest, comments: (repo.comments[i.number] || []).length, issue_dependencies_summary: { blocked_by: on.length, total_blocked_by: on.length, blocking: repo.issues.filter((x) => x.waits_on.includes(i.number)).length } };
   };
   if (!p) return { default_branch: 'main' };
+  if (/^(git|branches|compare|pulls)\b/.test(p)) return git(repo, method, p);
   if (p === 'issues') {
-    const [labels, page] = [url.searchParams.get('labels').split(','), Number(url.searchParams.get('page') || 1)];
+    const [labels, page] = [(url.searchParams.get('labels') || '').split(',').filter(Boolean), Number(url.searchParams.get('page') || 1)];
     return repo.issues.filter((i) => i.state === 'open' && labels.every((name) => i.labels.some((l) => l.name === name))).slice((page - 1) * 100, page * 100).map(shown);
   }
   if (p === 'issues/comments') return Object.values(repo.comments).flat().filter((c) => c.created_at >= url.searchParams.get('since'));

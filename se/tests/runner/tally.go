@@ -3,6 +3,7 @@ package runner
 import (
 	"fmt"
 	"sort"
+	"sync"
 )
 
 // Tally keeps the lists the run reports, so that no skip is silent.
@@ -12,6 +13,7 @@ type Tally struct {
 	CannotFail  []string            // "<id> (<why>)": each want that cannot fail
 	WrongNA     int                 // the wrong answers that did not apply
 	DefaultExit []string            // the cases that rely on the default exit 0
+	mu          sync.Mutex          // held while it grows: cases run side by side
 }
 
 // NewTally gives an empty tally.
@@ -19,6 +21,8 @@ func NewTally() *Tally { return &Tally{Lists: map[string][]string{}, Wrong: map[
 
 // Add counts a verdict.
 func (l *Tally) Add(id string, v Verdict) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.Lists[string(v.Outcome)] = append(l.Lists[string(v.Outcome)], id)
 	if v.DefaultExit {
 		l.DefaultExit = append(l.DefaultExit, id)
@@ -30,10 +34,18 @@ func (l *Tally) Add(id string, v Verdict) {
 }
 
 // Broken counts a case that the runner could not set up or read: a failure in every mode, never a red reason.
-func (l *Tally) Broken(id, why string) { l.Wrong[id] = why }
+func (l *Tally) Broken(id, why string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.Wrong[id] = why
+}
 
 // Skipped counts a skipped case under its list.
-func (l *Tally) Skipped(id, list string) { l.Lists[list] = append(l.Lists[list], id) }
+func (l *Tally) Skipped(id, list string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.Lists[list] = append(l.Lists[list], id)
+}
 
 // Failed says whether the run fails: a failed or broken case, a red for the wrong reason, an early pass, or a want
 // that cannot fail.

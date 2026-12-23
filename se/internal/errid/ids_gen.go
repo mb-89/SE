@@ -569,12 +569,6 @@ const (
 	ProcessPin known = "prc-005"
 	// ProcessRefused: SE does not let this through. The line says why.
 	ProcessRefused known = "prc-009"
-	// ProgramsAskInvalid: The request names a program that SE does not run, or gives its arguments in a wrong form.
-	ProgramsAskInvalid known = "prg-001"
-	// ProgramsAskNewer: The request is of another version than this se reads.
-	ProgramsAskNewer known = "prg-002"
-	// ProgramsRunFailed: The program did not start.
-	ProgramsRunFailed known = "prg-003"
 	// ProseBaseball: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f).
 	ProseBaseball known = "chk-020"
 	// ProseBluf: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early.
@@ -599,8 +593,6 @@ const (
 	ProseSte known = "chk-017"
 	// ProseTable: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
 	ProseTable known = "chk-031"
-	// ProseVale: SE checks prose with Vale and SE's style (DEC-8c).
-	ProseVale known = "chk-024"
 	// ProseWords: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
 	ProseWords known = "chk-011"
 	// ReleaseBadAsk: A part of SE asked for a release in a form that does not work.
@@ -685,8 +677,6 @@ const (
 	SettingsKeyMany known = "cfg-010"
 	// SettingsKeyMoved: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
 	SettingsKeyMoved known = "cfg-012"
-	// SettingsKeyOld: An older part of SE keeps this setting, and se cfg does not reach it.
-	SettingsKeyOld known = "cfg-009"
 	// SettingsKeyTwice: A settings file sets the same key two times, so nobody can tell which value counts.
 	SettingsKeyTwice known = "cfg-011"
 	// SettingsKeyUnknown: No setting has this name.
@@ -1098,7 +1088,6 @@ func Errors() []Entry {
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: SettingsPersonOnly, Name: "settings.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: SettingsQuery, Name: "settings.query", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: SettingsKeyOld, Name: "settings.key.old", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsKeyMany, Name: "settings.key.many", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsParamSchema, Name: "settings.param.schema", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsParamNoDefault, Name: "settings.param.no-default", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1136,7 +1125,6 @@ func Errors() []Entry {
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},
-		{ID: ProseVale, Name: "prose.vale", Level: "critical", Fixed: "no program checks this rule yet"},
 		{ID: LandPushBlocked, Name: "land.push.blocked", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandNothing, Name: "land.nothing", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandApart, Name: "land.apart", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1380,9 +1368,6 @@ func Errors() []Entry {
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessGate, Name: "process.gate", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessModuleName, Name: "process.module.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolfileHash, Name: "toolfile.hash", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolfileRule, Name: "toolfile.rule", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: ToolfileVersion, Name: "toolfile.version", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

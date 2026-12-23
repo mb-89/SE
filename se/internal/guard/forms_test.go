@@ -99,7 +99,7 @@ func guarded() map[string][]string {
 		"git.flow-new":          {"gh issue create --title a", "gh pr create --fill"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
-		"settings.agent-change": {"se config set rule.x off"},
+		"settings.agent-change": {"se cfg set rule.x off"},
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},

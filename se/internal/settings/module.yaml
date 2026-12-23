@@ -55,6 +55,35 @@ commands:
     reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
       - scope: project
       - key: guard.*
+  - name: cfg reset
+    purpose: take a setting back, for the chat or the project
+    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. A project setting and a guard are reserved acts of a person and need --why. A pattern that matches more than one key needs --batch.
+    by-hand: {refused-by: [settings.files]}
+    places:
+      shell: takes a project setting back; the shell has no chat
+      session: takes back a setting of this chat, or of the project when the person typed it
+    request: cfg/reset
+    inputs:
+      - name: key
+        type: text
+        help: the key, or a pattern with * together with --batch
+        positional: true
+        required: true
+      - name: scope
+        type: text
+        help: which value goes - the one of the chat (session), or the one of the project in se.yaml; --project is short for --scope project
+        values: [session, project]
+        default: session
+      - name: batch
+        type: bool
+        help: allow a pattern that matches more than one key
+      - name: why
+        type: text
+        help: the reason; a project setting and a guard need it
+    replaces: [edit se.yaml by hand]
+    reserved: # F64.a: a project setting and a guard override; the act of cfg/reset in contracts.cue
+      - scope: project
+      - key: guard.*
   - name: cfg renew
     purpose: write the old keys of se.yaml as SE names them now
     help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
@@ -78,13 +107,6 @@ commands:
       shell: writes the change request, or lists what it makes suspect
     words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
     replaces: ["edit a requirement and keep in mind what rests on it"]
-  - name: config
-    purpose: show or set settings of se.yaml
-    by-hand: {refused-by: [settings.files]}
-    places:
-      shell: prints the settings, or changes one
-    words: 'show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>'
-    replaces: ["edit se.yaml by hand"]
   - name: mode
     purpose: say whether this is an SE project
     by-hand: {free: "it only reads"}
@@ -125,23 +147,24 @@ parameters:
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
 sentinel:
   - name: settings.files
-    help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+    help: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
     writes:
-      - {pattern: se.yaml, cause: only se config changes the settings (C04)}
-      - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
-    expectation: a settings file changes only through se config
+      - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
+      - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
+    expectation: a settings file changes only through se cfg
     remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:
       - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se config set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
-      - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}
+      - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
+      - {pattern: se cfg reset, cause: "only the person changes settings: type /se:cfg reset {args}", remedy: "/se:cfg reset {args}"}
     expectation: the person changes settings
     remedy: tell the person to type /se:cfg set <key> <value>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [9]
 errors:
   - id: cfg-001
     name: settings.not-in-force
@@ -188,12 +211,6 @@ errors:
     description: No setting has this name.
     remedy: look the name up with se cfg get '*', then correct it
     level: warning
-  - id: cfg-009
-    name: settings.key.old
-    description: An older part of SE keeps this setting, and se cfg does not reach it.
-    remedy: use se config show and se config set for it, as the line says
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: cfg-010
     name: settings.key.many
     description: The name fits more than one setting. SE changes many at once only when you say so.
@@ -471,8 +488,13 @@ ports:
   files: {port: in state, name: files/changed}
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
+  reset: {port: answer request settings, name: cfg/reset}
   renew: {port: answer request answer, name: cfg/renew}
   move: {port: call request answer, name: doc/move}
+  # a step makes its file from its form and closes it (TPL1)
+  form-create: {port: call request answer, name: doc/create}
+  form-get: {port: call request answer, name: doc/get}
+  form-patch: {port: call request answer, name: doc/patch}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}
 

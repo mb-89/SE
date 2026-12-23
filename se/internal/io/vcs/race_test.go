@@ -64,7 +64,6 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 			d := fmt.Sprint("/w", i)
 			must(f.AddWorktree(d, "x"+fmt.Sprint(i), "main"))
 			f.Worktree(d)
-			must(f.RemoveWorktree(d))
 		},
 		"new": func(i int) { _, err := f.New(fmt.Sprint("p", i)); must(err) },
 		"log": func(int) { _, err := f.Log("HEAD"); must(err); _, _, err = f.Trailed("HEAD", "K"); must(err) },

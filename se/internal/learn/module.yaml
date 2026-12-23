@@ -79,6 +79,27 @@ parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
     help: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
+  - key: learn.retro_every
+    schema: int & >=0 | *20
+    help: after how many pushes the band says that a retro is due; 0 never says it (a project setting)
+  - key: learn.overhaul_reach_pct
+    schema: int & >=0 | *50
+    help: from which share of the packages that rebuild a file can be a central one in the overhaul, in percent
+  - key: learn.overhaul_cards
+    schema: int & >=0 | *5
+    help: from how many pieces of work that changed it a file can be a central one in the overhaul
+  - key: learn.overhaul_days
+    schema: int & >=0 | *30
+    help: how many days back the overhaul counts the changes of a file
+  - key: learn.overhaul_copy_pct
+    schema: int & >=0 | *80
+    help: from which share of equal lines two files are a copy of each other in the overhaul, in percent
+  - key: learn.overhaul_old_words
+    schema: 'string | *"old, legacy, v1"'
+    help: the words that make the name of a file an old one in the overhaul, with commas between them
+  - key: learn.overhaul_ignore
+    schema: 'string | *""'
+    help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -262,7 +283,6 @@ ports:
   issues: {port: call request item, name: host/issues}
   put: {port: call request item, name: items/put}
   ask: {port: call request answer, name: person/ask}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
