@@ -117,7 +117,11 @@ func (p *partHost) down(name, text string, broken bool) {
 		p.finding(faultFinding(string(errid.HubModuleDown), name, "warning", name+" ended and was started again: "+text))
 		return
 	}
-	p.untilUp(name, faultFinding(string(errid.HubModuleDown), name, "critical", "the parts of "+name+" do not answer now: "+text))
+	cause := "the parts of " + name + " do not answer now: "
+	if name == module.GuardName {
+		cause = "the guard does not run, so SE checks no tool call now: "
+	}
+	p.untilUp(name, faultFinding(string(errid.HubModuleDown), name, "critical", cause+text))
 }
 
 // up tells that the program serves again: what was critical because of it is a warning now, for it did happen.
@@ -145,7 +149,9 @@ func (p *partHost) untilUp(program string, f msg.Finding) {
 	if p.ofHost == nil {
 		p.ofHost = map[string][]string{}
 	}
-	p.ofHost[program] = append(p.ofHost[program], f.ID)
+	if !slices.Contains(p.ofHost[program], f.ID) {
+		p.ofHost[program] = append(p.ofHost[program], f.ID)
+	}
 	p.mu.Unlock()
 	p.finding(f)
 }

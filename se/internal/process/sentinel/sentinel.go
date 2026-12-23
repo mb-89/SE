@@ -27,6 +27,11 @@ import (
 // call (its files, git, the harness and the environment), with the folder cwd of the call, and their close. The
 // levels of the rules come from settings/effective: WithSettings names its owner.
 func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.Element, error) {
+	return judge(&others{HubPort: port}, at)
+}
+
+// judge is Sentinel with the patience of port.
+func judge(port *others, at func(cwd string) (sio.IO, func())) (*guard.Element, error) {
 	e, err := guard.New(port, guard.Instance) // the log session of the element is its instance (LOG1.1)
 	if err != nil {
 		return nil, err
@@ -52,8 +57,8 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 const releaseKey = "release.branch"
 
 // setting gives the value of the project for the setting key, as its files hold it now, or def.
-func setting(p sio.HubPort, key, def string) string {
-	_, _ = within(askWait, func() (int, error) { return 0, settings.Look(p) })
+func setting(p *others, key, def string) string {
+	_ = p.look()
 	v, err := p.Read(guard.SettingsName)
 	if err != nil {
 		return def
@@ -72,11 +77,11 @@ func setting(p sio.HubPort, key, def string) string {
 const callName = "checks/call"
 
 // askWait is how long a verdict waits for another program: a hook waits 2 s in all.
-const askWait = time.Second
+const askWait = 500 * time.Millisecond
 
 // ask asks the checks.
-func ask(p sio.HubPort, args map[string]any) (map[string]any, error) {
-	ms, err := within(askWait, func() ([]msg.Message, error) {
+func ask(p *others, args map[string]any) (map[string]any, error) {
+	ms, err := waited(p, askWait, func() ([]msg.Message, error) {
 		return p.Call(callName, &msg.Request{Kind: callName, Args: args, Actor: "agent"})
 	})
 	if err != nil {
@@ -115,7 +120,7 @@ func within[T any](limit time.Duration, fn func() (T, error)) (T, error) {
 
 // adds gives what the commit of the shell line rd may not take. When the checks do not answer, the commit waits: a private file
 // in a commit is hard to take back.
-func adds(p sio.HubPort, rd line.Reading) (out []line.Entry) {
+func adds(p *others, rd line.Reading) (out []line.Entry) {
 	a, err := ask(p, map[string]any{"commit": true, "adds": texts(rd.Adds), "updates": texts(rd.Updates)})
 	if err != nil {
 		return []line.Entry{{Rule: "git.handover", Cause: "SE cannot see now whether the commit adds a private file: " + msg.First(err.Error()),
@@ -135,7 +140,7 @@ func texts(l []string) []string { return append([]string{}, l...) }
 
 // documents gives guard.Place.Document over the files of x, and over the disk for another project. Only a file that holds data of
 // SE is a question for the checks. When they do not answer, it counts as a document.
-func documents(x sio.IO, p sio.HubPort) func(top, file string) bool {
+func documents(x sio.IO, p *others) func(top, file string) bool {
 	return func(top, file string) bool {
 		f, args := x.Files, map[string]any{"document": file}
 		if top != "" {

@@ -124,6 +124,8 @@ const (
 	brokenFor    = time.Minute            // a broken module waits this long before the next start
 	maxFaults    = again.Most
 	vitalWait    = 50 * time.Millisecond // the wait before the next start of a vital program that keeps ending
+	vitalTries   = 20                    // the starts of a vital program that another copy holds out, before it waits a second
+	deafWait     = 2 * time.Second       // the wait before the next start of a vital program that ends before its hello
 	heldMost     = 10 * time.Second      // the longest wait before the next start of a copy that another one holds out
 )
 
@@ -157,6 +159,7 @@ type mod struct {
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
 	retry     bool         // a held copy: start again at the first Tick from next on
+	deaf      int          // the ends in a row before the hello
 	held      int          // how many starts in a row found another copy
 	next      time.Time
 	lastStart time.Duration
@@ -343,6 +346,10 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	}
 	if code == module.ExitHeld {
 		m.held++
+		if m.comp.vital && m.held <= vitalTries { // the last one ends in a moment, and until then nobody checks a call
+			s.later(m, vitalWait)
+			return nil
+		}
 		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
 		return nil
 	}
@@ -352,9 +359,15 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	}
 	m.lastExit = text
 	m.faults = append(recent(m.faults, now), now)
-	if m.comp.vital && len(m.faults) >= maxFaults { // no pause, and no loop that takes the whole machine
-		m.retry, m.next = true, now.Add(vitalWait)
-		s.later(m)
+	if m.deaf++; r.hello {
+		m.deaf = 0
+	}
+	switch {
+	case m.comp.vital && m.deaf >= maxFaults: // it does not start: a caller hears so at once, in place of a wait for it (localdoor.Held)
+		s.later(m, deafWait)
+		return &text
+	case m.comp.vital && len(m.faults) >= maxFaults: // no pause, and no loop that takes the whole machine
+		s.later(m, vitalWait)
 		return &text
 	}
 	if len(m.faults) >= maxFaults {
@@ -365,9 +378,10 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	return &text
 }
 
-// later starts m again at its time, which comes before the next Tick (s.mu held).
-func (s *Supervisor) later(m *mod) {
-	wait := s.c.Clock.After(vitalWait)
+// later starts m again after d, also between two Ticks (s.mu held).
+func (s *Supervisor) later(m *mod, d time.Duration) {
+	m.retry, m.next = true, s.c.Clock.Now().Add(d)
+	wait := s.c.Clock.After(d)
 	go func() {
 		<-wait
 		s.mu.Lock()

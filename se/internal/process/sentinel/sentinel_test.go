@@ -243,10 +243,10 @@ func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 	}
 	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
 		at := guard.Place{IO: sio.IO{Files: f, Dir: dir}}
-		if got := instead(p, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
+		if got := instead(&others{HubPort: p}, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
 			t.Errorf("%s in %s: %q", line, dir, got)
 		}
-		if got := instead(p, "git.push-dev", strings.Fields(line), at); got != "" {
+		if got := instead(&others{HubPort: p}, "git.push-dev", strings.Fields(line), at); got != "" {
 			t.Errorf("another rule: %q", got)
 		}
 	}

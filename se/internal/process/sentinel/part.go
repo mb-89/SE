@@ -41,7 +41,8 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	u, quiet := holdNothing(p)
-	e, err := Sentinel(u, func(cwd string) (sio.IO, func()) {
+	o := &others{HubPort: u}
+	e, err := judge(o, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
@@ -53,11 +54,11 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	if ms != nil {
 		e.Of(ms)
 	}
-	stop, err := e.WithSettings(looker(p)).
+	stop, err := e.WithSettings(o.look).
 		Unless(func(s guard.Step, at guard.Place) string {
-			return HandWay(func(match string) string { return byHand(p, match) }, s, at, func(request string) bool { return answered(p, request) })
+			return HandWay(func(match string) string { return byHand(o, match) }, s, at, func(request string) bool { return answered(p, request) })
 		}).
-		Instead(func(rule string, words []string, at guard.Place) string { return instead(p, rule, words, at) }).Serve()
+		Instead(func(rule string, words []string, at guard.Place) string { return instead(o, rule, words, at) }).Serve()
 	if err != nil {
 		quiet()
 		return func() {}
@@ -68,33 +69,61 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 // lookWait is how long the guard waits for the owner of the settings, who runs in another program: a hook waits 2 s in all.
 const lookWait = 300 * time.Millisecond
 
-// looker asks the owner of the settings for a look before a verdict. When it does not answer in time, the verdict takes the
-// settings as they were written last, and for a moment the guard does not ask again.
-func looker(p sio.HubPort) func() error {
-	var late atomic.Int64 // no ask before this time, in Unix nanoseconds
-	return func() error {
-		now := clock.Real{}.Now()
-		if now.UnixNano() < late.Load() {
-			return nil
-		}
-		_, err := within(lookWait, func() (int, error) { return 0, settings.Look(p) })
-		if errors.Is(err, errLate) {
-			late.Store(now.Add(5 * time.Second).UnixNano())
-			return nil
-		}
-		return err
-	}
+// others is the port of the guard to the programs that answer it. Once one of them did not answer in time, no verdict waits for them
+// for a moment.
+type others struct {
+	sio.HubPort
+	late atomic.Int64 // no ask before this time, in Unix nanoseconds
 }
 
+// lateFor is how long no verdict waits for a program that did not answer in time.
+const lateFor = 5 * time.Second
+
+// waited gives what fn gives, or errLate.
+func waited[T any](o *others, limit time.Duration, fn func() (T, error)) (T, error) {
+	now := clock.Real{}.Now()
+	if now.UnixNano() < o.late.Load() {
+		var none T
+		return none, errLate
+	}
+	v, err := within(limit, fn)
+	if errors.Is(err, errLate) {
+		o.late.Store(now.Add(lateFor).UnixNano())
+	}
+	return v, err
+}
+
+// look asks the owner of the settings for a look before a verdict. When it does not answer, the verdict takes the settings as they
+// were written last. After a start of the hub they are not written yet: a rule that the person made stricter would count as its default,
+// so the verdict waits for them.
+func (o *others) look() error {
+	_, _ = waited(o, lookWait, func() (int, error) { return 0, settings.Look(o) })
+	if v, err := o.Read(guard.SettingsName); err == nil && v.Provided {
+		return nil
+	}
+	_, _ = waited(o, askWait, func() (int, error) {
+		for end := (clock.Real{}).Now().Add(askWait); (clock.Real{}).Now().Before(end); (clock.Real{}).Sleep(lookEvery) {
+			if v, err := o.Read(guard.SettingsName); err == nil && v.Provided {
+				return 0, nil
+			}
+		}
+		return 0, errLate
+	})
+	return nil
+}
+
+// lookEvery is the time between two looks at the settings that are not written yet.
+const lookEvery = 20 * time.Millisecond
+
 // byHand says why the test command match goes by hand here; "": it does not, or the checks do not answer.
-func byHand(p sio.HubPort, match string) string {
+func byHand(p *others, match string) string {
 	a, _ := ask(p, map[string]any{"match": match})
 	why, _ := a["why"].(string)
 	return why
 }
 
 // instead gives the line of se test for a test command by hand, which the call at runs in its folder.
-func instead(p sio.HubPort, rule string, words []string, at guard.Place) string {
+func instead(p *others, rule string, words []string, at guard.Place) string {
 	if rule != "tests.direct" || at.Files == nil || len(words) == 0 {
 		return ""
 	}

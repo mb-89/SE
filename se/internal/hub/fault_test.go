@@ -287,6 +287,48 @@ func TestAStartThatFailedIsTriedAgain(t *testing.T) {
 	}
 }
 
+// A new guard starts while the old one still ends, and finds its lock: it is tried again in a moment, not after seconds.
+func TestAVitalProgramWaitsForNoLongEnd(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	up := make(chan string, 8)
+	r.tune = func(c *SuperviseConfig) { vital(c); c.Up = func(name string) { up <- name } }
+	r.procs.Hold(module.LockPath("/run", "echo", echoV))
+	r.start()
+	from := r.c.Now()
+	for n := 1; n <= 5; n++ {
+		if err := waitFor(func() bool { r.c.Sleep(vitalWait / 5); return r.procs.Started(echoBin) > n }); err != nil {
+			t.Fatalf("after %d held starts nobody tried again", n)
+		}
+	}
+	if d := r.c.Now().Sub(from); d > time.Second {
+		t.Errorf("five tries took %s; want less than a second", d)
+	}
+	r.procs.Free(module.LockPath("/run", "echo", echoV))
+	if err := waitFor(func() bool { r.c.Sleep(vitalWait); return len(up) > 0 }); err != nil {
+		t.Error("the old copy has ended, and the program does not run")
+	}
+}
+
+// A guard that ends before its hello again and again does not start: SE says so, and its next try waits for longer than the socket of the
+// door stays open (localdoor.Held). So a call hears at once that nobody checks it, in place of a wait of two seconds.
+func TestAVitalProgramThatDoesNotStartHoldsNoCall(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	told := make(chan bool, 64)
+	r.tune = func(c *SuperviseConfig) { vital(c); c.Down = func(_, _ string, broken bool) { told <- broken } }
+	r.procs.Program(echoBin, func(*FakeProc) int { return 3 })
+	r.start()
+	for range maxFaults {
+		<-told
+	}
+	was, from := r.procs.Started(echoBin), r.c.Now()
+	if err := waitFor(func() bool { r.c.Sleep(vitalWait); return r.procs.Started(echoBin) > was }); err != nil {
+		t.Fatal("nobody tried again")
+	}
+	if d := r.c.Now().Sub(from); d < deafWait/2 {
+		t.Errorf("the next try came after %s; want about %s", d, deafWait)
+	}
+}
+
 // vital makes the first component of the record one that is started again at once. No record on the disk can say it.
 func vital(c *SuperviseConfig) { c.Record.Components[0].vital = true }
 

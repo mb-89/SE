@@ -381,11 +381,14 @@ func simple(a *msg.Action, env map[string]string) []shell.Run {
 // then each pattern that a simple command matches, then what the line reader finds: one per rule.
 func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
-	seen := map[string]bool{}
+	seen, free := map[string]bool{}, map[string]bool{} // a rule refuses once, and an act that is free is asked about once
 	add := func(x line.Entry) {
-		if !seen[x.Rule] && !e.free(x, a, at) {
-			seen[x.Rule] = true
-			out = append(out, e.refusal(x, at))
+		if act := x.Rule + "\n" + x.Match + "\n" + x.Line; !seen[x.Rule] && !free[act] {
+			free[act] = e.free(x, a, at)
+			if !free[act] {
+				seen[x.Rule] = true
+				out = append(out, e.refusal(x, at))
+			}
 		}
 	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
@@ -398,7 +401,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {
-			if x, ok := c.Meets(r.Words, r.Vars); ok {
+			if x, ok := c.Meets(r.Words, r.Vars); ok && !seen[c.Rule] {
 				if e.instead != nil {
 					if l := e.instead(c.Rule, r.Words, at); l != "" {
 						x.Remedy = l
