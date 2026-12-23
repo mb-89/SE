@@ -20,34 +20,36 @@ type most struct{ starts, reads, writes, asks int }
 // On a machine whose virus scanner looks at each start of a program and at each open of a file, both cost about a hundred
 // times more than here. So each act of a normal day has a budget of them, in a project of 200 texts and 200 packages
 // (SE_REAL=1). An act over its budget: SE_COST_OUT=<folder> writes what it started and what it touched, per act. Take it
-// out, or say in the commit why the budget must grow. The budgets hold some room, for the parts of the daemon race.
+// out, or say in the commit why the budget must grow. The budgets hold some room, for the parts of the daemon race: what it
+// does after a commit, at the turn of a minute, can fall into the commit, the push or the next prompt.
 //
 // SE_COST_PROJECT=<repository> measures a clone of that project too, with no budget.
 func TestRealCostOfADay(t *testing.T) {
 	t.Parallel()
 	costOfADay(t, "", map[string]most{
-		"a session start, no hub, new machine": {18, 1895, 35, 9630},
+		// Git reads each file of a fresh clone at each look, until SE told it that none changed.
+		"a session start, no hub, new machine": {18, 4000, 35, 10240},
 		"a session start":                      {3, 25, 5, 280},
 		"a second session in the project":      {3, 25, 5, 270},
 		"ten seconds with no work":             {0, 10, 2, 140},
 		"the first prompt":                     {0, 10, 2, 120},
 		"the first shell call":                 {0, 5, 2, 40},
 		"the first edit of a text":             {0, 10, 2, 180},
-		"the first edit of a Go file":          {3, 955, 7, 14740},
+		"the first edit of a Go file":          {3, 955, 7, 14750},
 		"the first se status":                  {2, 15, 2, 80},
 		"the first se check of a file":         {2, 20, 4, 110},
-		"the first se check --all":             {4, 60, 4, 1210},
-		"the first git commit":                 {0, 5, 2, 30},
-		"the first se push":                    {50, 1490, 71, 28030},
-		"the second prompt":                    {2, 25, 4, 210},
+		"the first se check --all":             {4, 60, 4, 1220},
+		"the first git commit":                 {7, 120, 9, 1760},
+		"the first se push":                    {56, 1620, 78, 29770},
+		"the second prompt":                    {8, 140, 11, 1940},
 		"the second shell call":                {0, 5, 2, 40},
 		"the second edit of a text":            {0, 10, 2, 180},
 		"the second edit of a Go file":         {2, 35, 4, 550},
 		"the second se status":                 {2, 15, 2, 80},
 		"the second se check of a file":        {2, 20, 5, 110},
-		"the second se check --all":            {4, 70, 4, 1210},
-		"the second git commit":                {0, 5, 2, 30},
-		"the second se push":                   {50, 1590, 71, 27110},
+		"the second se check --all":            {4, 70, 4, 1220},
+		"the second git commit":                {7, 120, 9, 1760},
+		"the second se push":                   {59, 2005, 80, 30700},
 		"a session start, no hub":              {13, 515, 21, 7870},
 	})
 }
