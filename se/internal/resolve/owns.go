@@ -26,7 +26,8 @@ type Table struct {
 	// of the file below se/ (MOD1.7).
 	Hooks  []Hook
 	Agents map[string]string
-	// Parts are the modules with a part, in the order of the modules: the module host runs them (MOD1.9.2).
+	// Parts are the modules with a part: the module host runs them (MOD1.9.2). A module comes after those whose requests it
+	// asks, as it may ask them at its start.
 	Parts []string
 }
 
@@ -64,9 +65,6 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 			}
 		}
 		t.Hooks = append(t.Hooks, m.Hooks...)
-		if m.Part {
-			t.Parts = append(t.Parts, m.Element)
-		}
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
 		}
@@ -83,7 +81,42 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 		}
 	}
 	slices.Sort(t.Local)
+	t.Parts = partsInOrder(ms)
 	return t, errs
+}
+
+// partsInOrder gives the modules of ms with a part, each after those that answer the requests of its call ports. In a
+// circle the module that comes first in ms is asked for first.
+func partsInOrder(ms []*Manifest) []string {
+	answers := map[string]*Manifest{}
+	for _, m := range ms {
+		for _, p := range m.Ports {
+			if strings.HasPrefix(p.Port, string(msg.DirAnswer)+" ") && len(p.Name) == 1 {
+				answers[p.Name[0]] = m
+			}
+		}
+	}
+	var out []string
+	seen := map[string]bool{}
+	var visit func(m *Manifest)
+	visit = func(m *Manifest) {
+		if m == nil || seen[m.Element] {
+			return
+		}
+		seen[m.Element] = true
+		for _, local := range slices.Sorted(maps.Keys(m.Ports)) {
+			if p := m.Ports[local]; strings.HasPrefix(p.Port, string(msg.DirCall)+" ") && len(p.Name) == 1 {
+				visit(answers[p.Name[0]])
+			}
+		}
+		if m.Part {
+			out = append(out, m.Element)
+		}
+	}
+	for _, m := range ms {
+		visit(m)
+	}
+	return out
 }
 
 // BuiltinTable gives the table of the modules built into SE. The built-in modules own each path once, so it has no

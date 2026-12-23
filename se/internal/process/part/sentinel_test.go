@@ -1,4 +1,4 @@
-package main
+package part
 
 import (
 	"encoding/json"
@@ -9,12 +9,15 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
+	"se/internal/app"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 	"se/internal/testkit/hubkit"
 )
 
@@ -24,8 +27,7 @@ type busHub struct{ b *hub.Bus }
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
 
-// live gives the bridgehead of one workspace whose bus has the sentinel started by the daemon's starter, as se hub
-// runs it (PS3.7), and the bus. No owner of the settings runs.
+// live gives the bridgehead of one workspace whose bus has the sentinel started by the part (PS3.7), and the bus. No owner of the settings runs.
 func live(t *testing.T) (bridgehead.Bridge, *hub.Bus) {
 	t.Helper()
 	return liveOn(t, nil)
@@ -40,10 +42,15 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	var follow func() error
 	if f != nil {
-		var stop func()
-		follow, stop = startSettings(f, busHub{b}, c)
+		p, err := b.Port(settings.ModuleName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stop, err := (&settings.Service{Port: p, Files: f, Elsewhere: app.OwnSettings()}).Serve(c)
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Cleanup(stop)
 	}
 	top := t.TempDir()
@@ -51,9 +58,9 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
-	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil))
+	t.Cleanup(Guard(nil, env, top, busHub{b}, nil))
 	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
-		return bridgehead.Place{Hub: busHub{b}, Files: disk(nil, env, top)}, true
+		return bridgehead.Place{Hub: busHub{b}, Files: world.Disk(nil, env, top)}, true
 	}}, b
 }
 
@@ -213,24 +220,5 @@ func TestHookJudgesWrites(t *testing.T) {
 	}
 	if got := string(br.Route("claude", bash("se state"), noHeader)); !strings.Contains(got, `"command":"se --chat s-1 state"`) {
 		t.Errorf("se state: %s; want the chat ID", got)
-	}
-}
-
-// C13: a folder that becomes a repository while the daemon runs (se new) is an SE project from then on; a yes is kept.
-func TestUntilYes(t *testing.T) {
-	asked, repo := 0, false
-	in := untilYes(func() bool { asked++; return repo })
-	first := in()
-	repo = true
-	if first || !in() || !in() || asked != 2 {
-		t.Errorf("first %t, then %t after %d asks; want no, then yes, with 2 asks", first, in(), asked)
-	}
-}
-
-// DEC-U84: the calls with no verdict are a machine finding, so se status shows their number.
-func TestUnansweredFinding(t *testing.T) {
-	f := unanswered(3)
-	if f.Rule != "prc-008" || f.ID == "" || f.Severity != "warning" || !strings.HasSuffix(f.Cause, ": 3") || !strings.Contains(f.Remedy, "(3 calls ") || f.Link == "" {
-		t.Errorf("%+v", f)
 	}
 }

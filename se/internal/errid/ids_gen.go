@@ -39,6 +39,8 @@ const (
 	BenchmarkBadAsk known = "bmk-001"
 	// BenchmarkEmptySuite: The benchmark has no tasks.
 	BenchmarkEmptySuite known = "bmk-003"
+	// BenchmarkHarnessFault: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+	BenchmarkHarnessFault known = "bmk-009"
 	// BenchmarkNoOutcomes: This copy of SE cannot tell whether a task was solved.
 	BenchmarkNoOutcomes known = "bmk-005"
 	// BenchmarkNoSession: The benchmark could not start a session of the agent.
@@ -55,6 +57,8 @@ const (
 	BoundaryGit known = "chk-006"
 	// BoundaryImport: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
 	BoundaryImport known = "chk-005"
+	// BuildDeparts: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+	BuildDeparts known = "chk-107"
 	// ChecksAsk: A part of SE asked for a check in a form that does not work.
 	ChecksAsk known = "chk-070"
 	// ChecksFailed: The checks could not run to their end.
@@ -149,6 +153,8 @@ const (
 	DocWrite known = "doc-118"
 	// ErrShape: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
 	ErrShape known = "chk-023"
+	// FileForm: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+	FileForm known = "chk-108"
 	// FormatMissing: Every file that SE stores starts with its format line, so that a later SE can read it.
 	FormatMissing known = "chk-038"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
@@ -187,12 +193,16 @@ const (
 	HubModuleDown known = "hub-003"
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
+	// HubModuleOther: A part of SE acted as a module that its program does not run.
+	HubModuleOther known = "hub-082"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
 	HubModuleStarting known = "hub-044"
 	// HubModuleStopped: The module stopped while it answered.
 	HubModuleStopped known = "hub-043"
+	// HubModuleUnfit: An installed module does not fit SE or another module, so SE runs without it.
+	HubModuleUnfit known = "hub-081"
 	// HubModuleUnknown: The project has no module of this name.
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
@@ -299,6 +309,8 @@ const (
 	IssuerefsDefers known = "chk-021"
 	// ItemsAsk: A part of SE asked for documents of the project in a form that does not work.
 	ItemsAsk known = "itm-016"
+	// ItemsChanged: Somebody else wrote this document at the same moment, so SE changed nothing in it.
+	ItemsChanged known = "itm-026"
 	// ItemsFacet: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
 	ItemsFacet known = "itm-025"
 	// ItemsFieldMissing: Every item has the fields that its template requires.
@@ -383,6 +395,8 @@ const (
 	LandVersionTagged known = "chk-105"
 	// LandVersionUnreadable: The file that holds the version of the project is missing, or holds no number such as 0.1.0.
 	LandVersionUnreadable known = "chk-104"
+	// LanguageNew: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
+	LanguageNew known = "chk-109"
 	// LearnBenchFailed: The benchmark could not time its task with the agent.
 	LearnBenchFailed known = "lrn-012"
 	// LearnRaidClosed: This entry of the list of risks is closed already.
@@ -495,11 +509,11 @@ const (
 	PagesChoice known = "pag-002"
 	// PagesCopies: SE cannot take the copy of a page that you gave back.
 	PagesCopies known = "pag-003"
-	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
+	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE left it out, and the value from before stays.
 	PagesFormAnswer known = "pag-012"
-	// PagesFormChanged: The document or item changed since the form went out, so SE wrote none of the answers.
+	// PagesFormChanged: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
 	PagesFormChanged known = "pag-009"
-	// PagesFormFile: The form is for something new, and nobody named the file that it goes into.
+	// PagesFormFile: SE does not know the file for the answers. Nobody named one for something new, or the named one holds something else.
 	PagesFormFile known = "pag-010"
 	// PagesFormGone: The document or item of the form is not there.
 	PagesFormGone known = "pag-011"
@@ -511,6 +525,8 @@ const (
 	PagesFormTemplate known = "pag-008"
 	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
 	PagesFormTwice known = "pag-014"
+	// PagesObs: This page needs obs and obs-html, which are not on this machine.
+	PagesObs known = "pag-015"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -951,6 +967,9 @@ func Rules() []Entry {
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
+		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
+		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
+		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -961,6 +980,7 @@ func Rules() []Entry {
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
 		{ID: HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
+		{ID: HubModuleUnfit, Name: "hub.module.unfit", Level: "warning", Expects: "each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has"},
 		{ID: ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: ItemsUnreadable, Name: "items.unreadable", Level: "error"},
@@ -1020,6 +1040,7 @@ func Errors() []Entry {
 		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
@@ -1227,6 +1248,7 @@ func Errors() []Entry {
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1251,6 +1273,7 @@ func Errors() []Entry {
 		{ID: ItemsFilter, Name: "items.filter", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: ItemsStarting, Name: "items.starting", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ItemsIndex, Name: "items.index", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: ItemsChanged, Name: "items.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesOp, Name: "notes.op", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoContent, Name: "notes.no-content", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesTaken, Name: "notes.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1295,9 +1318,10 @@ func Errors() []Entry {
 		{ID: PagesFormChanged, Name: "pages.form.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
+		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "the value from before stays, and the first line says how many answers SE took"},
 		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesObs, Name: "pages.obs", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

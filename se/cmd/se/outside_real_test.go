@@ -29,7 +29,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	home, proj, run := filepath.Join(tmp, "home"), filepath.Join(tmp, "work", "proj"), filepath.Join(tmp, "run")
-	se := real.Build(t, filepath.Join(tmp, "bin"), "se", "se/cmd/se")
+	se := real.BuildSE(t, filepath.Join(tmp, "bin"))
 	for _, d := range []string{home, proj, run, filepath.Join(tmp, "temp")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)

@@ -22,10 +22,20 @@ type kind struct {
 	schema cue.Value
 	// check gives each problem of the answers.
 	check func(answers map[string]any) []bad
-	// same refuses a form whose file changed since it went out.
-	same func(m *Module, home string, d sedoc.Doc) error
-	// write keeps the answers now, which were was. open says that an answer is still missing.
-	write func(m *Module, home string, d sedoc.Doc, was, now map[string]any, isNew, open bool) error
+	// now gives what the file home holds.
+	now func(m *Module, home string) (stored, error)
+	// fits says that a form of the template form may change a file of the template file.
+	fits func(file, form string) bool
+	// write keeps the answers over what was there. open says that an answer is still missing. A file that somebody changed
+	// since then is refused.
+	write func(m *Module, home, template string, was stored, answers map[string]any, open bool) error
+}
+
+// stored is what the project holds for a form.
+type stored struct {
+	Template, State, Hash string
+	Instance              map[string]any
+	isNew                 bool // nothing is there yet
 }
 
 // kind gives the kind of the template ref, or a refusal for one that SE does not have.
@@ -61,37 +71,36 @@ func document(t *sedoc.Template) kind {
 		check: func(answers map[string]any) []bad {
 			return problems(t.Schema(), answers, t.Check(answers, sedoc.Complete))
 		},
-		same: func(m *Module, home string, d sedoc.Doc) error {
+		now: func(m *Module, home string) (stored, error) {
 			a, err := m.Call(sedoc.GetName, map[string]any{"path": home})
 			if err != nil {
-				return err
+				return stored{}, err
 			}
-			var now struct{ Template, Hash string }
+			var now stored
 			if x, ok := a.(*msg.Answer); !ok || len(x.Lines) == 0 || json.Unmarshal([]byte(x.Lines[0]), &now) != nil {
-				return msg.Refuse(errid.PagesFormGone, "no document "+home, "the file of the form", "send a new form")
+				return stored{}, msg.Refuse(errid.PagesFormGone, "no document "+home, "the file of the form", "send a new form")
 			}
-			if now.Hash != sedoc.Hash(d.Instance) || now.Template != d.Template {
-				return stale(home)
-			}
-			return nil
+			return now, nil
 		},
-		write: func(m *Module, home string, d sedoc.Doc, was, now map[string]any, isNew, open bool) error {
-			state := sedoc.Complete
-			if open {
-				state = sedoc.Draft
-			}
-			if isNew {
-				_, err := m.Call(sedoc.CreateName, map[string]any{"template": d.Template, "path": home, "state": state, "instance": now})
+		fits: func(file, form string) bool { return file == form },
+		write: func(m *Module, home, template string, was stored, answers map[string]any, open bool) error {
+			if was.isNew {
+				state := sedoc.Complete
+				if open {
+					state = sedoc.Draft
+				}
+				_, err := m.Call(sedoc.CreateName, map[string]any{"template": template, "path": home, "state": state, "instance": answers})
 				return err
 			}
-			if d.State == sedoc.Draft {
-				state = sedoc.Draft // the person says when a draft is done
-			}
-			ops := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": sedoc.Hash(d.Instance)}}
-			for _, o := range diff(was, now) {
+			ops := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": was.Hash}}
+			for _, o := range diff(was.Instance, answers) {
 				ops = append(ops, o)
 			}
-			_, err := m.Call(sedoc.PatchName, map[string]any{"path": home, "patch": ops, "state": state})
+			args := map[string]any{"path": home, "patch": ops}
+			if open { // else the state stays: the person says when a draft is done
+				args["state"] = sedoc.Draft
+			}
+			_, err := m.Call(sedoc.PatchName, args)
 			return err
 		},
 	}
@@ -127,23 +136,26 @@ func item(t *templates.Template) kind {
 			}
 			return problems(t.Value, answers, found)
 		},
-		same: func(m *Module, home string, d sedoc.Doc) error {
+		now: func(m *Module, home string) (stored, error) {
 			it, err := m.item(home)
 			if err != nil {
-				return err
+				return stored{}, err
 			}
-			if templates.NameOf(it.Template) != templates.NameOf(d.Template) || sedoc.Hash(Answers(it)) != sedoc.Hash(d.Instance) {
-				return stale(home)
+			now := stored{Template: it.Template, Hash: it.Hash}
+			b, err := json.Marshal(Answers(it)) // the values as a page holds them
+			if err == nil {
+				err = json.Unmarshal(b, &now.Instance)
 			}
-			return nil
+			return now, err
 		},
-		write: func(m *Module, home string, d sedoc.Doc, was, now map[string]any, _, _ bool) error {
+		fits: func(file, form string) bool { return templates.NameOf(file) == templates.NameOf(form) },
+		write: func(m *Module, home, template string, was stored, answers map[string]any, _ bool) error {
 			fields := map[string]any{}
-			for _, o := range diff(was, now) {
+			for _, o := range diff(was.Instance, answers) {
 				k := strings.NewReplacer("~1", "/", "~0", "~").Replace(strings.TrimPrefix(o["path"].(string), "/"))
 				fields[k] = o["value"] // none for a cleared answer: null takes the field out
 			}
-			_, err := m.Call("items/put", map[string]any{"path": home, "template": templates.NameOf(d.Template), "fields": fields})
+			_, err := m.Call("items/put", map[string]any{"path": home, "template": templates.NameOf(template), "fields": fields, "was": was.Hash})
 			return err
 		},
 	}
@@ -202,14 +214,14 @@ func problem(e sedoc.Error, allowed string) bad {
 	case e.Rule == sedoc.RuleUnknown || allowed == "":
 		text = "There is no such field here."
 		if e.Rule == sedoc.RuleUnknown && e.Allowed != "" {
-			text += " There is: " + strings.ReplaceAll(e.Allowed, "_", " ") + "."
+			text += " There is: " + strings.ReplaceAll(shown(e.Allowed), "_", " ") + "."
 		}
 	default:
 		what := e.Observed
 		if strings.HasPrefix(what, "{") || strings.HasPrefix(what, "[") {
 			what = "This"
 		}
-		text = what + " is not allowed here. Allowed: " + allowed + "."
+		text = shown(what) + " is not allowed here. Allowed: " + allowed + "."
 	}
 	return bad{widgets.Problem{Pointer: e.Path, Text: text}, e.Rule != sedoc.RuleMissing}
 }

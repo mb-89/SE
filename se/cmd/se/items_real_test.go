@@ -29,7 +29,7 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se := real.Build(t, tmp, "se", "se/cmd/se")
+	se := real.BuildSE(t, tmp)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
@@ -98,7 +98,7 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	if !strings.Contains(open, "no item REQ-EEEEE") || !strings.Contains(open, "2 open") {
 		t.Errorf("se findings --open: %s\nwant the findings of docs/a.md and docs/z.md", open)
 	}
-	if out := do(se, "check", "--all"); !strings.HasPrefix(out, "checked 3 files: 2 findings") {
+	if out := do(se, "check", "--all"); !strings.HasPrefix(out, "checked 4 files: 2 findings") {
 		t.Errorf("se check --all: %s", out)
 	}
 	if out := do(se, "id", "REQ", "3"); strings.Count(out, "REQ-") != 3 {

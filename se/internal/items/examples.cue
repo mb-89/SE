@@ -92,7 +92,7 @@ package msg
 		reply: refused: {cause: "learn does not own docs/requirements/F12.md", expectation: "a caller writes only the paths it owns", remedy: "write the field report under docs/findings/"}
 	}
 	errors: "an answer the template does not allow": {
-		ask:            {source: "pages", args: {path: "docs/review/gate-6.md", template: "review", fields: {F12: "maybe"}}, actor: "person", proof: "page button"}
+		ask:            {source: "pages", args: {path: "docs/review/gate-6.md", template: "review", fields: {F12: "maybe"}, was: "b1"}, actor: "person", proof: "page button"}
 		outside_assume: false
 		reply: answer: path: "docs/review/gate-6.md"
 		writes: "findings/items": [string]: path: "docs/review/gate-6.md"

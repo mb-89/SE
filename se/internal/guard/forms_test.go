@@ -92,6 +92,7 @@ func guarded() map[string][]string {
 		"git.push-dev":          {"git push origin HEAD:main"},
 		"git.dev-branch":        {"git branch -f main HEAD"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
+		"git.flow-new":          {"gh issue create --title a", "gh pr create --fill"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
 		"settings.agent-change": {"se config set rule.x off"},

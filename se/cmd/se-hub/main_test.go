@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -9,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/errid"
 	"se/internal/hub"
 	"se/internal/resolve"
 )
@@ -48,10 +46,6 @@ func TestCoreNamesNoModule(t *testing.T) {
 
 // The hub says why it does not start in the one form of SE's errors: the ID, the cause and the remedy.
 func TestTheHubsStartErrorHasTheForm(t *testing.T) {
-	if got := notStarted(errors.New("no such file")); !strings.HasPrefix(got, "se: refused: "+errid.HubStartFailed.String()+": the next hub did not start: no such file; expected: ") ||
-		!strings.Contains(got, "; remedy: ") {
-		t.Errorf("%q", got)
-	}
 	folder := filepath.Join(t.TempDir(), "a file") // the hub cannot have its runtime folder there
 	if err := os.WriteFile(folder, nil, 0o600); err != nil {
 		t.Fatal(err)
