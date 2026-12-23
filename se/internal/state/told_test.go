@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"se/internal/io/harness"
+	"se/internal/settings"
+	"se/internal/testkit/hubkit"
 )
 
 // What SE tells a person or an agent that lost its context. se test --mutate found that no test saw these parts: the
@@ -83,6 +85,7 @@ func blocked(event, answer, line string) string {
 func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
 	const fits = "learn.retro_every = 9 (session, person)"
+	h := hubkit.New(t, settings.ModuleName)
 	for name, c := range map[string]struct {
 		log  []string
 		want map[string]Value
@@ -97,7 +100,7 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 		"with quotes and a reason in the way": {[]string{blocked("UserPromptExpansion", fits, `/se:cfg  set 'learn.retro_every' "9" --why "a b" --scope session`)}, map[string]Value{"learn.retro_every": {9, "chat"}}},
 		"with a word that SE corrected":       {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --Scope Session")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
 		"a guard that is on again": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside off --why x"),
-			blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside block --session")}, map[string]Value{"guard.files.outside": {"block", "chat"}}},
+			blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside block --session --why y")}, map[string]Value{"guard.files.outside": {"block", "chat"}}},
 		"a pattern": {[]string{blocked("UserPromptExpansion", "two settings", "/se:cfg set learn.retro_* 6 --batch")}, map[string]Value{"learn.retro_every": {6, "chat"}}},
 		"taken back": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"), blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-035.level warning"),
 			blocked("UserPromptExpansion", "back", "/se:cfg reset learn.retro_every")}, map[string]Value{"learn.retro_every": {20, "default"}, "rule.chk-035.level": {"warning", "chat"}}},
@@ -122,8 +125,9 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 	} {
 		x, _, _ := project(t, "work")
 		x.Harness.(*harness.Fake).Chats["c1"] = c.log
-		if a := Start(x, schema, startEvent("resume")); len(a.Warnings) > 0 {
-			t.Errorf("%s: %+v", name, a)
+		x.Hub = h.Hub()
+		if lost, err := Restored(x, "c1"); lost != "" || err != nil {
+			t.Errorf("%s: %q %v", name, lost, err)
 		}
 		in := Read(x, schema, "c1")
 		for k, want := range c.want {

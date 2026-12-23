@@ -94,14 +94,11 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status
-	var err, herr, serr error
+	var err, herr error
 	var handover string
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files, x.VCS)
-		if Source(ev) == "resume" { // the machine may have started again since the chat's last turn
-			serr = restore(x, schema, ev.Chat)
-		}
 	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
@@ -127,9 +124,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
-	}
-	if serr != nil {
-		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se:cfg commands of this chat again")
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")

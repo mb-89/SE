@@ -12,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/module"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -437,7 +439,11 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	if ev.Cwd != "" {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
 	}
-	return answer(x, ev, new(testsel.Kept)), ev.Kind, x
+	a := answer(x, ev, new(testsel.Kept))
+	if ev.Kind == "session-start" {
+		a.Result = strings.Trim(a.Result+"\n"+new(Desk).restored(x, ev).Notice, "\n")
+	}
+	return a, ev.Kind, x
 }
 
 // answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
@@ -470,6 +476,28 @@ type Desk struct {
 	turn  module.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
+	back  sync.Map // the chats whose settings are there, or were restored
+}
+
+// restored brings back the settings of a chat before its first prompt or typed command here, for the start of its session can end with no
+// answer. A change of a setting waits for that: it would make the file that the others are then not written to.
+func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
+	out := sio.Answer{Event: ev.Kind}
+	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
+		return out
+	}
+	lost, err := state.Restored(x, ev.Chat)
+	switch {
+	case err == nil:
+		d.back.Store(ev.Chat, true)
+		out.Notice = lost
+	case strings.HasPrefix(ev.Name, "se:cfg"):
+		out.Block, out.Reason = true, cli.RefusedLine(msg.Refuse(errid.StateWrite, "the settings that you typed before in this chat are not back yet: "+err.Error(),
+			"the settings of a chat outlast a restart", "type the command again"))
+	default:
+		out.Notice = "SE: the settings that you typed before in this chat are not back yet (" + err.Error() + "); SE tries again at your next prompt"
+	}
+	return out
 }
 
 // deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
@@ -483,6 +511,9 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	if ev.Kind == "post-tool" {
 		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
+	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
+		return d.restored(x, ev)
+	}
 	defer d.turn.Take(x.Clock, deskTurn)()
 	if ev.Kind == "session-start" {
 		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
@@ -490,8 +521,8 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
 		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
-		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
-			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
+		for _, line := range []string{state.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
+			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}
 		return out
 	}
