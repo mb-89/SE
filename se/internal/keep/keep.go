@@ -169,3 +169,31 @@ func Set(old []byte, texts ...[2]string) ([]byte, error) {
 	}
 	return YAML(old, &doc)
 }
+
+// Fence follows the blocks of code of a Markdown text, line by line. The zero value stands outside one.
+type Fence struct{ mark string }
+
+// In takes the next line and says whether it belongs to a block of code, as its first and last line do. A line such as "```go test```
+// runs it" opens none: a block of ` has no more of them on its first line.
+func (f *Fence) In(line string) bool {
+	l := strings.TrimSpace(line)
+	c := byte('`')
+	if strings.HasPrefix(l, "~") {
+		c = '~'
+	}
+	n := 0
+	for n < len(l) && l[n] == c {
+		n++
+	}
+	if f.mark != "" {
+		if n == len(l) && strings.HasPrefix(l, f.mark) {
+			f.mark = ""
+		}
+		return true
+	}
+	if n >= 3 && (c == '~' || !strings.Contains(l[n:], "`")) {
+		f.mark = l[:n]
+		return true
+	}
+	return false
+}

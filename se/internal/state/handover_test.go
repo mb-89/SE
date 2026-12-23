@@ -234,3 +234,53 @@ func TestANoteByHandWaitsForAStart(t *testing.T) {
 		t.Errorf("after a start showed it:\n%s", b)
 	}
 }
+
+// arriving is a tree in which another hand writes the note when a start has read it.
+type arriving struct {
+	*files.Fake
+	note string
+}
+
+func (a *arriving) Read(p string) ([]byte, error) {
+	b, err := a.Fake.Read(p)
+	if p == handoverPath && a.note != "" {
+		_ = a.Seed(p, []byte(a.note))
+		a.note = ""
+	}
+	return b, err
+}
+
+// A start marks the note that it showed, and not one that came in between.
+func TestAStartMarksOnlyWhatItShowed(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(handoverPath, []byte("First.\n"))
+	Handover(x)
+	first, _ := tree.Read(handoverPath)
+	second := strings.Replace(string(first), "First.", "Second.", 1)
+	x.Files = &arriving{tree, second}
+	if a := Start(x, schema, startEvent("clear")); !strings.Contains(a.Result, "First.") {
+		t.Fatalf("%q", a.Result)
+	}
+	if b, _ := tree.Read(handoverPath); string(b) != second {
+		t.Errorf("the note that came in between is changed:\n%s", b)
+	}
+}
+
+// A note that somebody adds to after each start keeps their words once, and does not pile up those of SE.
+func TestANoteDoesNotGrowBySE(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(handoverPath, []byte("First.\n"))
+	for i := range 4 {
+		Handover(x)
+		Start(x, schema, startEvent("clear"))
+		b, _ := tree.Read(handoverPath)
+		_ = tree.Seed(handoverPath, append(b, "\nWord "+string(rune('0'+i))+".\n"...))
+	}
+	Handover(x)
+	b, _ := tree.Read(handoverPath)
+	for _, w := range []string{"First.", "Word 0.", "Word 1.", "Word 2.", "Word 3.", "Next: ", before} {
+		if n := strings.Count(string(b), w); n != 1 {
+			t.Errorf("%q stands %d times in\n%s", w, n, b)
+		}
+	}
+}

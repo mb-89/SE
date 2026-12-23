@@ -143,13 +143,11 @@ func retitle(text, was, now, eol string) string {
 	if was == "" {
 		return text + now + eol + eol
 	}
-	lines, fence := strings.SplitAfter(text, "\n"), false
+	lines := strings.SplitAfter(text, "\n")
+	var fence keep.Fence
 	for i, line := range lines {
 		l := strings.TrimRight(line, "\r\n")
-		if strings.HasPrefix(strings.TrimSpace(l), "```") || strings.HasPrefix(strings.TrimSpace(l), "~~~") {
-			fence = !fence
-		}
-		if fence || !strings.HasPrefix(l, "#") || strings.Join(strings.Fields(l), " ") != was {
+		if fence.In(l) || !strings.HasPrefix(l, "#") || strings.Join(strings.Fields(l), " ") != was {
 			continue
 		}
 		lines[i] = now + line[len(l):]

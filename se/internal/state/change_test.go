@@ -156,3 +156,18 @@ func TestADropKeepsTheFirstReason(t *testing.T) {
 		t.Errorf("%v from\n%s", k, b)
 	}
 }
+
+// Each form in which a person writes a list of ids gives the ids.
+func TestTheIDsOfAList(t *testing.T) {
+	for line, want := range map[string]string{"[F1, F2]": "F1 F2", "[[F1]]": "F1", "[F1, [F2, F3]]": "F1 F2 F3", "['F1', \"F2\"] # both": "F1 F2", "\n  - F1\n  - F2": "F1 F2",
+		"[F1: x, F2]": "F1: x F2", "F1": "F1", "[]": "", "": ""} {
+		k, _ := FrontMatter([]byte("---\nid: A\ntraces: " + line + "\n---\n"))
+		if got := strings.Join(List(k["traces"]), " "); got != want {
+			t.Errorf("traces: %s: %q; want %q", line, got, want)
+		}
+	}
+	k, _ := FrontMatter([]byte("---\none: &a F1\nmany: &b [F2, F3]\ntraces: [*a, *b]\nx: *b\ny: *a\n---\n"))
+	if k["traces"] != "[F1, F2, F3]" || k["x"] != "[F2, F3]" || k["y"] != "F1" {
+		t.Errorf("aliases: %v", k)
+	}
+}

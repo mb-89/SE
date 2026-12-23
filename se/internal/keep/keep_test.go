@@ -282,3 +282,23 @@ func TestReplace(t *testing.T) {
 		t.Errorf("%q, %v; want an empty file", b, err)
 	}
 }
+
+// The tree of the text itself brings its comments along: none of them is written twice, and one of a key that moves stays where it was.
+func TestNoCommentComesTwice(t *testing.T) {
+	const from = "a: {x: 1} # one\nb: [1, 2] # two\n# three\nc: 3 # four\nm:\n  d: 4\n"
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(from), &doc); err != nil {
+		t.Fatal(err)
+	}
+	m := doc.Content[0]
+	m.Content[1].Content[1].Value = "2"
+	m.Content[3].Content[1].Value = "5"
+	k, v := m.Content[4], m.Content[5]
+	m.Content = append(m.Content[:4:4], m.Content[6:]...)
+	in := m.Content[5]
+	in.Content = append(in.Content, k, v)
+	const want = "a: {x: 2} # one\nb: [1, 5] # two\n# three\n# four\nm:\n  d: 4\n  c: 3\n"
+	if got, err := YAML([]byte(from), &doc); err != nil || string(got) != want {
+		t.Errorf("%v\n%s\nwant\n%s", err, got, want)
+	}
+}
