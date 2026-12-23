@@ -53,7 +53,7 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 // An act in a folder above projects names the way into them in one line and does nothing, for the guard of a project does not
 // see a call from there: also when a word of it is the name of a project, and when there is only one.
 func TestAnActAboveProjects(t *testing.T) {
-	for _, args := range [][]string{{"next"}, {"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"raid", "add", "issue", "ant/x"},
+	for _, args := range [][]string{{"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"raid", "add", "issue", "ant/x"},
 		{"config", "set", "guard.git.force-push", "off", "--project", "--reason", "ant"}, {"config", "set", "guard.x", "off", "--reason", "ant/x"}} {
 		for _, without := range [][]string{nil, {"bee", "cat"}} {
 			x, projects, opened := aboveWorld(t, without...)
@@ -66,6 +66,18 @@ func TestAnActAboveProjects(t *testing.T) {
 				t.Errorf("se %v opened %v", args, got)
 			}
 		}
+	}
+}
+
+// se next names the flow of the checkouts and the command that goes on with it, as at the start of a session. With no flow it asks.
+func TestNextAboveProjectsNamesTheFlow(t *testing.T) {
+	x, _, _ := aboveWorld(t)
+	if _, out, errs := run(x, "", "next"); strings.Contains(out+errs, "this folder has the projects") {
+		t.Errorf("with the flow in cat: %q %q", out, errs)
+	}
+	x, _, opened := aboveWorld(t, "cat")
+	if code, _, errs := run(x, "", "next"); code == 0 || !strings.Contains(errs, "ant, bee") || len(opened()) != 0 {
+		t.Errorf("with no flow: %d %q; want the choices", code, errs)
 	}
 }
 

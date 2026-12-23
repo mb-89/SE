@@ -42,6 +42,9 @@ func below(x sio.IO, args []string) ([]part, *cli.Answer) {
 	if !slices.ContainsFunc(all, func(c checkout) bool { return c.SE }) {
 		return nil, nil // the flow's own word names its checkouts (state.FlowBelow)
 	}
+	if args[0] == "next" && slices.ContainsFunc(all, func(c checkout) bool { return hasFlow(x.Files, c.Name) }) {
+		return nil, nil // se next names the flow of the checkouts and the command to go on with it (state.FlowBelow)
+	}
 	words := slices.ContainsFunc(args[1:], func(a string) bool { return !strings.HasPrefix(a, "-") })
 	if args[0] == "check" && words {
 		if ps := ofFiles(x, args, all); len(ps) > 0 {
@@ -124,6 +127,14 @@ type checkout struct {
 	SE   bool // an SE project; else one that se-flow manages alone
 }
 
+// hasFlow says whether the folder n of f has the tool of se-flow.
+func hasFlow(f interface {
+	List(dir string) ([]string, error)
+}, n string) bool {
+	names, err := f.List(path.Join(n, path.Dir(state.FlowTool)))
+	return err == nil && slices.Contains(names, path.Base(state.FlowTool))
+}
+
 // projectsBelow gives the projects below the folder of f, by their names. It reads files and starts no program.
 func projectsBelow(f interface {
 	List(dir string) ([]string, error)
@@ -140,7 +151,7 @@ func projectsBelow(f interface {
 			out = append(out, checkout{n, true})
 			continue
 		}
-		if tools, err := f.List(path.Join(n, path.Dir(state.FlowTool))); err == nil && slices.Contains(tools, path.Base(state.FlowTool)) {
+		if hasFlow(f, n) {
 			out = append(out, checkout{n, false})
 		}
 	}
