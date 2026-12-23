@@ -392,6 +392,47 @@ func TestTheHubWaitsForAModuleAsTheContractSays(t *testing.T) {
 	}
 }
 
+// unheardConn is a connection to a busy server: a subscription counts only once a Flush came back.
+type unheardConn struct {
+	Conn
+	late *[]func() error
+}
+
+func (c unheardConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	*c.late = append(*c.late, func() error { _, err := c.Conn.Subscribe(subject, fn); return err })
+	return func() {}, nil
+}
+
+func (c unheardConn) Flush() error {
+	for _, subscribe := range *c.late {
+		if err := subscribe(); err != nil {
+			return err
+		}
+	}
+	*c.late = nil
+	return c.Conn.Flush()
+}
+
+// The hub starts a module only when the server knows that the hub listens: a hello that comes earlier is lost, and nothing
+// says it again. The module would then start for ever.
+func TestNoHelloIsLost(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.tune = func(c *SuperviseConfig) {
+		dial := c.Dial
+		c.Dial = func(account string) (Conn, error) {
+			conn, err := dial(account)
+			if err != nil || !strings.HasPrefix(account, "MOD_") {
+				return conn, err
+			}
+			return unheardConn{conn, new([]func() error)}, nil
+		}
+	}
+	r.start()
+	if a := answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`); !strings.HasPrefix(a, "echo "+echoV) {
+		t.Errorf("echo answered %q", a)
+	}
+}
+
 // T7: the module dies during an ask; that ask gets "stopped while it answered" at once; the hub starts it again.
 func TestCrashAnswersInFlight(t *testing.T) {
 	r := newRig(t, testRecord(), nil)

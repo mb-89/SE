@@ -159,7 +159,7 @@ func TestUpToDateAsksOnce(t *testing.T) {
 		t.Errorf("a yes: %+v", a)
 	}
 	yaml := textOf(t, tree, "se.yaml")
-	for _, want := range []string{"name: demo # ours", "se: " + releases.This() + " # by hand", "# quiet, please", "tests.quiet: 9", "need: git   go"} {
+	for _, want := range []string{"name: demo # ours", "se: " + releases.This() + " # by hand", "# quiet, please", "tests.quiet: 9", "need:   git   go"} {
 		if !strings.Contains(yaml, want) {
 			t.Errorf("se.yaml lacks %q:\n%s", want, yaml)
 		}

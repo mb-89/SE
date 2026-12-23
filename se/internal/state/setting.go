@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -274,12 +275,18 @@ func restore(x sio.IO, schema Schema, chat string) error {
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		l.data = schema.set(l.data, k, l.keys[k], l.whys[k])
+		if l.data, err = schema.set(l.data, k, l.keys[k], l.whys[k]); err != nil {
+			return err
+		}
 	}
 	if l.data == nil {
 		return nil
 	}
-	return x.Files.Write(p, l.data, settings.ModuleName)
+	err = keep.Replace(x.Files, p, settings.ModuleName, nil, l.data)
+	if errors.Is(err, keep.ErrChanged) {
+		return nil // another call made it meanwhile
+	}
+	return err
 }
 
 // TypedLine gives the arguments of the /se-config command that text is.
@@ -381,13 +388,13 @@ func (s Schema) node(key, text, why string) *yaml.Node {
 }
 
 // set gives the settings file b with key set to text, at the top of the file.
-func (s Schema) set(b []byte, key, text, why string) []byte {
+func (s Schema) set(b []byte, key, text, why string) ([]byte, error) {
 	return settings.SetKey(b, "", key, s.node(key, text, why))
 }
 
 // setProject is set for se.yaml (MOD1.13): a module's key goes under its module; a key of the core, or one no module
 // declares, stays at the top.
-func (s Schema) setProject(b []byte, key, text, why string) []byte {
+func (s Schema) setProject(b []byte, key, text, why string) ([]byte, error) {
 	return settings.SetKey(b, keyModules()[key], key, s.node(key, text, why))
 }
 

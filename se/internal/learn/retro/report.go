@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -159,6 +160,9 @@ func Count(cs []Class) string {
 			if f.decision() {
 				open++
 			}
+		}
+		if c.Name == scriptsClass && slices.ContainsFunc(c.Findings, func(f Finding) bool { return !strings.HasPrefix(f.Action, onYes+string(Freeze)) }) {
+			open++ // one decision for all of them
 		}
 	}
 	of := count(n, "finding", "findings") + " in " + count(len(cs), "class", "classes")

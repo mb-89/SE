@@ -33,8 +33,8 @@ type Result struct {
 	Flaky bool `json:"flaky,omitempty"`
 	// Part says that a case of the test skipped itself: the pass is of the other cases, and it holds in this checkout alone.
 	Part bool `json:"part,omitempty"`
-	// Cases are the results of the cases that the test ran, by the ID of the case: "pass", "fail" or "skip". Only a case that
-	// serves a requirement is kept (checks.CaseOf).
+	// Cases are the results of the cases that the test ran: "pass", "fail" or "skip". A runner gives them by the name of the
+	// sub-test. Only a case that serves a requirement is kept, by its id "<table>::<case>" (casesOf).
 	Cases map[string]string `json:"cases,omitempty"`
 	line  int               // the line of the test in its file, for its finding
 	out   string            // what a failed test printed
@@ -89,7 +89,10 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
 // (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
 // is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
-func keepResults(x sio.IO, r Results) error {
+func keepResults(x sio.IO, r Results) error { return keepSeen(x, r, nil) }
+
+// keepSeen is keepResults for a caller that knows already what the run saw (sees); nil: it is read here.
+func keepSeen(x sio.IO, r Results, s *sight) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -110,7 +113,7 @@ func keepResults(x sio.IO, r Results) error {
 			}
 		}
 	}
-	if r, err = noted(x, r, last); err != nil {
+	if r, err = noted(x, r, last, s); err != nil {
 		return err
 	}
 	r.Format = resultsFormat

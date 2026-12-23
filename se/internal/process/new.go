@@ -6,6 +6,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 	registry "se/internal/resolve"
 	"se/internal/settings"
@@ -33,13 +34,14 @@ func Module(name string) (func(f sio.Files) ([]string, error), error) {
 		if err != nil {
 			return nil, err
 		}
-		if b, err = sio.AddKeys(b, section); err != nil {
+		now, err := sio.AddKeys(b, section)
+		if err != nil {
 			return nil, err
 		}
-		if err := f.Write(sio.ProjectFile, b, settings.ModuleName); err != nil {
+		if err := keep.Replace(f, sio.ProjectFile, settings.ModuleName, b, now); err != nil {
 			return nil, err
 		}
-		const keep = "skills/.gitkeep"
-		return []string{keep}, f.Write(keep, nil, ModuleName)
+		const skills = "skills/.gitkeep"
+		return []string{skills}, f.Write(skills, nil, ModuleName)
 	}, nil
 }

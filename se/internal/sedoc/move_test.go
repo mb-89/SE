@@ -181,3 +181,39 @@ func TestTheHistoryHasTheTextBeforeTheMove(t *testing.T) {
 		t.Errorf("the history has %d lines:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 }
+
+// Q6: what a person wrote before, between and behind the answers, such as a key of their own, a comment or a paragraph, stays byte
+// for byte when the document moves: the version of its template is all that changes. Where that cannot be, the document stays.
+func TestTheTextOfAPersonStays(t *testing.T) {
+	line := func(old, now string) func(string) string {
+		return func(b string) string { return strings.Replace(b, old, now, 1) }
+	}
+	for name, c := range map[string]struct {
+		edit func(string) string
+		want string
+	}{
+		"a key of their own":    {line("---\nse:\n", "---\nowner: us # asks first\nse:\n"), " whole"},
+		"a comment on top":      {line("---\nse:\n", "---\n# ask us first\nse:\n"), " whole"},
+		"a text above":          {line("```se:pugh\n", "Read this first.\n\n```se:pugh\n"), " whole"},
+		"a text below":          {func(b string) string { return b + "\nWe asked the drivers too.\n\n## More\n\n- one\n" }, " whole"},
+		"a comment in the data": {line("criteria:\n", "# from the workshop\ncriteria:\n\n"), " whole"},
+		"other line ends":       {func(b string) string { return strings.ReplaceAll(b+"\nMine.\n", "\n", "\r\n") }, " whole"},
+		"a new question":        {func(b string) string { return b + "\nMine.\n" }, " draft criteria.0.source is missing"},
+	} {
+		s, fs := service(t)
+		create(t, s, "pugh", matrix, transport(t))
+		b := c.edit(text(t, fs, matrix))
+		_ = fs.Seed(matrix, []byte(b))
+		want, change := strings.Replace(b, "pugh@"+shipped, "pugh@1.99.0", 1), wider
+		if strings.Contains(c.want, "draft") {
+			want, change = strings.Replace(want, "state: complete", "state: draft", 1), asks
+		}
+		n := after(s, other(t, "1.99.0", change...))
+		if got := moves(t, n, false, matrix); !strings.Contains(got, c.want) || text(t, fs, matrix) != b {
+			t.Errorf("%s: listed %q; want %q, and no change", name, got, c.want)
+		}
+		if got := moves(t, n, true, matrix); !strings.Contains(got, c.want) || text(t, fs, matrix) != want {
+			t.Errorf("%s: %q, and the document is\n%q\nwant\n%q", name, got, text(t, fs, matrix), want)
+		}
+	}
+}

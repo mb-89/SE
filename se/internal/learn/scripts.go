@@ -13,6 +13,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn/retro"
 	"se/internal/process/guards/shell"
 )
@@ -85,7 +86,7 @@ func recordOwner(x sio.IO) string {
 // RecordScripts commits each file of the scratch folder below docs/scripts/<branch>/ (F54.e): a script with its output,
 // and a list that names them. The commit takes only that folder, and the files leave the scratch folder only after it. A
 // file in which the private check finds something stays, and so does the output of such a script: a repository may be
-// public, and a commit is for good (F54.d). A binary file and a large one stay too, and the list names them.
+// public, and a commit is for good (F54.d). A binary file, a large one and one that Git ignores stay too, and the list names them.
 func RecordScripts(x sio.IO) (Record, error) {
 	names := scratchFiles(x.Files, scratchDir)
 	if len(names) == 0 {
@@ -136,32 +137,57 @@ func RecordScripts(x sio.IO) (Record, error) {
 	first := "---\nformat: " + scriptsFormat + "\n---\n\n# Scripts\n\nEach one ran once in a session, and its output is beside it.\n\n"
 	list := cmp.Or(string(old), first)
 	add := func(line string) {
-		if !strings.Contains(list, line+"\n") {
-			list += line + "\n"
+		if eol := keep.EOL(list); !slices.Contains(strings.Split(keep.LF(list), "\n"), line) {
+			if !strings.HasSuffix(list, "\n") {
+				list += eol
+			}
+			list += line + eol
 		}
 	}
+	to := map[string]string{} // a file of the scratch folder -> its name below dir
 	for _, g := range groups {
 		mark, err := free(x.Files, dir, g, texts)
 		if err != nil {
 			return Record{}, err
 		}
-		var to []string
 		for _, n := range g {
-			to = append(to, marked(n, stem(g[0]), mark))
-			if err := x.Files.Write(dir+to[len(to)-1], texts[n], owner); err != nil {
+			to[n] = marked(n, stem(g[0]), mark)
+			if err := x.Files.Write(dir+to[n], texts[n], owner); err != nil {
 				return Record{}, err
 			}
 		}
-		switch line := "- `" + to[0] + "`"; {
-		case !shell.IsScript(g[0]):
-			r.Other = append(r.Other, to[0])
+	}
+	ignored, err := notTaken(x.VCS, dir, to)
+	if err != nil {
+		return Record{}, err
+	}
+	for _, n := range ignored { // no commit has it, so it stays in the scratch folder, and there alone
+		if err := x.Files.Remove(dir+to[n], owner); err != nil {
+			return Record{}, err
+		}
+		r.Held = append(r.Held, Held{File: n, Why: "Git ignores it"})
+		delete(texts, n)
+	}
+	for _, g := range groups {
+		var in []string
+		for _, n := range g {
+			if _, ok := texts[n]; ok {
+				in = append(in, to[n])
+			}
+		}
+		if len(in) == 0 {
+			continue
+		}
+		switch line := "- `" + in[0] + "`"; {
+		case !shell.IsScript(in[0]):
+			r.Other = append(r.Other, in[0])
 			add(line + ", no script")
-		case len(to) > 1:
-			add(line + ", output: `" + strings.Join(to[1:], "`, `") + "`")
-			r.Scripts = append(r.Scripts, Script{to[0], to[1:]})
+		case len(in) > 1:
+			add(line + ", output: `" + strings.Join(in[1:], "`, `") + "`")
+			r.Scripts = append(r.Scripts, Script{in[0], in[1:]})
 		default:
 			add(line)
-			r.Scripts = append(r.Scripts, Script{Name: to[0]})
+			r.Scripts = append(r.Scripts, Script{Name: in[0]})
 		}
 	}
 	for _, h := range r.Held {
@@ -172,7 +198,7 @@ func RecordScripts(x sio.IO) (Record, error) {
 	if list == first {
 		return Record{Held: r.Held}, nil // nothing to keep
 	}
-	if err := x.Files.Write(r.Index, []byte(list), owner); err != nil {
+	if err := keep.Replace(x.Files, r.Index, owner, old, []byte(list)); err != nil {
 		return Record{}, err
 	}
 	untracked, changed, err := x.VCS.Uncommitted()
@@ -190,6 +216,35 @@ func RecordScripts(x sio.IO) (Record, error) {
 		}
 	}
 	return r, nil
+}
+
+// notTaken gives the files of to, sorted, that Git takes into no commit: they are not in HEAD, and Git does not show them as new.
+func notTaken(g sio.VersionControl, dir string, to map[string]string) ([]string, error) {
+	untracked, changed, err := g.Uncommitted()
+	if err != nil {
+		return nil, err
+	}
+	taken := map[string]bool{}
+	for _, p := range slices.Concat(untracked, changed) {
+		taken[p] = true
+	}
+	var out []string
+	for _, n := range slices.Sorted(maps.Keys(to)) {
+		if !taken[dir+to[n]] {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	head, err := g.Files("HEAD")
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range head {
+		taken[p] = true
+	}
+	return slices.DeleteFunc(out, func(n string) bool { return taken[dir+to[n]] }), nil
 }
 
 // committedScripts gives the scripts of docs/scripts that the commits of the log brought and that are there still, a name
@@ -241,7 +296,8 @@ func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, e
 }
 
 // scratchFiles gives the files below dir, by their names there, sorted. What a tool put there stays out: a hidden file or
-// folder, the packages of Python and Node, and a repository.
+// folder, the packages of Python and Node, and a repository. A link stays out too: what lies behind it is not of the folder,
+// and the record removes what it commits.
 func scratchFiles(f sio.Files, dir string) []string {
 	var below func(rel string, depth int) []string
 	below = func(rel string, depth int) []string {
@@ -252,7 +308,7 @@ func scratchFiles(f sio.Files, dir string) []string {
 		var out []string
 		for _, n := range names {
 			p := path.Join(rel, n)
-			if strings.HasPrefix(n, ".") || n == "__pycache__" || n == "node_modules" {
+			if strings.HasPrefix(n, ".") || n == "__pycache__" || n == "node_modules" || f.Linked(path.Join(dir, p)) {
 				continue
 			}
 			if _, err := f.List(path.Join(dir, p)); err != nil { // no folder
