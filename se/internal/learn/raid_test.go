@@ -240,6 +240,19 @@ func TestRaidReadsTheFiles(t *testing.T) {
 	if a := Raid(x, []string{"close", "R4", "--reason", "solved"}, ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "raid/R4.md") {
 		t.Errorf("%+v; want the file to change", a)
 	}
+	b, _ := tree.Read("raid/R4.md")
+	_ = tree.Seed("raid/R4.md", []byte(strings.ReplaceAll(string(b), "\n", "\r\n"))) // an editor on Windows
+	if high, err := HighRisks(tree); err != nil || len(high) != 1 {
+		t.Errorf("with the line ends of Windows: %q %v", high, err)
+	}
+	if a := Raid(x, []string{"close", "R4", "--reason", "it's solved"}, ""); !strings.Contains(a.Note.Remedy, "state: 'closed: it''s solved'") {
+		t.Errorf("%+v; want a line that YAML reads", a)
+	}
+	_ = tree.Seed("raid/R8.md", []byte("# Costs\n"))
+	if _, err := HighRisks(tree); err == nil || !strings.Contains(err.Error(), "raid/R8.md") {
+		t.Errorf("an entry with no front matter: %v; want its name", err)
+	}
+	tree.Delete("raid/R8.md")
 	_ = tree.Seed("raid/R9.md", []byte("---\ntype: [\n---\n\nx\n"))
 	if _, err := HighRisks(tree); err == nil || !strings.Contains(err.Error(), "raid/R9.md") {
 		t.Errorf("a broken file: %v; want its name", err)

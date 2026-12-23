@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -183,7 +184,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
 	if b, err := x.Files.Read(raidFolder + "/" + id + ".md"); err == nil && b != nil {
 		return cli.Refuse(errid.LearnRaidUnknown, id+" is a file of its own, no row of "+raidPath,
-			"write in "+raidFolder+"/"+id+".md: state: 'closed: "+why+"'")
+			"write in "+raidFolder+"/"+id+".md: state: 'closed: "+strings.ReplaceAll(why, "'", "''")+"'")
 	}
 	var refusal cli.Answer
 	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
@@ -296,8 +297,11 @@ func loadRaid(f sio.Files) ([]entry, map[string]bool, error) {
 	return append(rows, filed...), closed, nil
 }
 
+// entryName is the name of a file that is an entry: R1, DEC14.
+var entryName = regexp.MustCompile(`^[A-Z]+-?[0-9]+$`)
+
 // filedRaid reads the entries that are a file each, raid/R1.md, and the ids of those that cannot come true any more. A
-// file with no front matter is no entry.
+// file with another name, such as README.md, is none.
 func filedRaid(f sio.Files) ([]entry, map[string]bool, error) {
 	names, err := f.List(raidFolder)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -320,6 +324,9 @@ func filedRaid(f sio.Files) ([]entry, map[string]bool, error) {
 		front, ok := strings.CutPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n")
 		front, body, end := strings.Cut(front, "\n---\n")
 		if !ok || !end {
+			if entryName.MatchString(id) { // it would count as no risk, and its number would be free
+				return nil, nil, errors.New(p + " has no front matter; write its type and its state there, as the template se-std/item/raid has them")
+			}
 			continue
 		}
 		var v struct{ ID, Type, Probability, Impact, Tripwire, Fallback, From, Check, State string }
