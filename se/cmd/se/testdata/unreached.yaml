@@ -129,7 +129,7 @@ waiting:
       - internal/pages/view.resolve
       - internal/pages/view.text
       - internal/pages/view.title
-  - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
+  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach

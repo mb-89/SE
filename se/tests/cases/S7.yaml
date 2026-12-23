@@ -321,7 +321,7 @@
     exit: 0
     stdout_contains: ['Overhaul #3']
     files:
-      .se/retros/retro-3/what-we-change.md: [Rules that never fired, switch off each one that guards nothing]
+      .se/retros/retro-3/what-we-change.md: [Rules that never fired, can go off]
   status: ready
   note: The third retro since the last overhaul is an overhaul (F25).
   wave: 2
