@@ -27,6 +27,7 @@ func shellSmoke() map[string][]string {
 		"doc get":    {"docs/pump.md"},
 		"doc patch":  {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
 		"doc render": {"docs/pump.md"},
+		"form":       {"docs/pump.md"},
 		"help":       {"step"},
 		"id":         {"REQ"},
 		"new":        {}, // in a repository with no name: the files that an SE project lacks
@@ -53,6 +54,7 @@ func toolSmoke() map[string]map[string]any {
 		"se_doc_get":    {"path": "docs/tool.md"},
 		"se_doc_patch":  {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
 		"se_doc_render": {"path": "docs/tool.md"},
+		"se_form":       {"file": "docs/tool.md"},
 		"se_help":       {"question": "step"},
 		"se_id":         {"prefix": "RSK"},
 		"se_new":        {},
@@ -65,9 +67,10 @@ func toolSmoke() map[string]map[string]any {
 }
 
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
-// documents of this test trace to nothing.
+// documents of this test trace to nothing; and they are no forms.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
+	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
+		"form": "is no form of SE", "se_form": "is no form of SE"}
 }
 
 // dead says that nobody answers.

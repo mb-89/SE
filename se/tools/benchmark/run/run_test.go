@@ -265,3 +265,40 @@ func TestHistoryWithAFilterAndHead(t *testing.T) {
 
 // timeOf gives the time between the runs of B-T7: run i comes i+1 hours after the start.
 func timeOf(i int) time.Duration { return time.Duration(i+1) * time.Hour }
+
+// The question comes as an issue with its recommendation, and it starts nothing. An agent's run starts only after the bless of
+// the issue of this version; the act of a person is a yes too.
+// serves: F55.a
+func TestARunNeedsTheBlessOfItsIssue(t *testing.T) {
+	p := newPort()
+	b, o, _ := bench(p, "opus-4")
+	blessed := ""
+	b.o.Blessed = func(step string) (bool, error) { return step == blessed, nil }
+	ask, err := b.Ask()
+	text := ask.Text(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	for _, want := range []string{"id: benchmark-0.4.0\nstep: benchmark-0.4.0\n", "Run the benchmark on 0.4.0: no earlier run of opus-4.", "no earlier run is recorded", "A bless starts the run"} {
+		if err != nil || !strings.Contains(text, want) {
+			t.Errorf("no %q: %v\n%s", want, err, text)
+		}
+	}
+	agent := request(RunName, map[string]any{"no_ask": true})
+	agent.Actor, agent.Proof = "agent", ""
+	for _, blessed = range []string{"", "benchmark-0.3.0"} {
+		if _, err := b.Run(agent); err == nil || len(o.seen) != 0 {
+			t.Fatalf("with the bless %q: %v, %d sessions", blessed, err, len(o.seen))
+		}
+	}
+	blessed = "benchmark-0.4.0"
+	if a := answer(t, b.Run, agent); !strings.Contains(a.Text, HistoryDir) || len(o.seen) == 0 {
+		t.Errorf("after the bless: %+v", a)
+	}
+	if ask, err = b.Ask(); err != nil || !strings.Contains(ask.Check, "the last run was on 0.4.0 with opus-4") {
+		t.Errorf("the last run: %+v %v", ask, err)
+	}
+	blessed = ""
+	person := request(RunName, map[string]any{"no_ask": true})
+	person.Actor, person.Proof = "person", "typed command"
+	if _, err := b.Run(person); err != nil {
+		t.Errorf("the act of a person: %v", err)
+	}
+}
