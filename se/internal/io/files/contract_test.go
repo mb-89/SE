@@ -265,11 +265,13 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 				t.Errorf("Look(%d) = %d %q %v; want 6 %q", most, size, start, err, want)
 			}
 		}
-		if _, _, err := f.Look("nosuch", 3); !errors.Is(err, sio.ErrNotFound) {
-			t.Errorf("a missing file: %v", err)
-		}
-		if _, _, err := f.Look("docs", 3); err == nil {
-			t.Error("a folder has a size")
+		for _, most := range []int{0, 3} {
+			if _, _, err := f.Look("nosuch", most); !errors.Is(err, sio.ErrNotFound) {
+				t.Errorf("a missing file: %v", err)
+			}
+			if _, _, err := f.Look("docs", most); err == nil {
+				t.Error("a folder has a size")
+			}
 		}
 	})
 	t.Run("head: a new file gets its first line once, before every appended line (finding 17)", func(t *testing.T) {

@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -103,4 +104,49 @@ func TestOldBigFilesAreLeftAlone(t *testing.T) {
 	_ = tree.Seed("a.md", []byte("a"))
 	recording("large.webm", "2", 5000)
 	commit("the commit after it", "")
+}
+
+// opens counts the files that a check opens.
+type opens struct {
+	sio.Files
+	n *int
+}
+
+func (o opens) Look(p string, most int) (int64, []byte, error) {
+	if most > 0 {
+		*o.n++
+	}
+	return o.Files.Look(p, most)
+}
+
+func (o opens) Read(p string) ([]byte, error) { *o.n++; return o.Files.Read(p) }
+
+// A commit of many files opens a few of them only, the largest first: the guard waits for the answer, and the rules that block must
+// not come too late. Many small recordings are still named with all that they weigh.
+func TestACommitOfManyFilesOpensFew(t *testing.T) {
+	tree := files.NewFake(files.Rules{Repo: "/w"})
+	g := vcs.NewFake(tree)
+	_ = g.Init("main")
+	for i := range 300 {
+		_ = tree.Seed(fmt.Sprintf("old/%d.bin", i), []byte("\x00"+strings.Repeat("o", 900)))
+	}
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 300 {
+		_ = tree.Seed(fmt.Sprintf("old/%d.bin", i), []byte("\x00"+strings.Repeat("n", 900)))
+		_ = tree.Seed(fmt.Sprintf("new/%d.webm", i), []byte("\x00"+strings.Repeat("a", 511)))
+		_ = tree.Seed(fmt.Sprintf("new/%d.md", i), []byte("text"))
+	}
+	n := 0
+	untracked, changed, err := g.Uncommitted()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, _ := shell.KindOf("bash")
+	rd := line.Read(line.Line{Text: "git add -A && git commit -m x", Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
+	cause, _ := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, untracked, changed, rd, 100<<10)
+	if n > 20 || !strings.Contains(cause, "150 KB in 300 generated or binary files") {
+		t.Errorf("%d files opened, and %q; want 20 at most, and the 300 recordings", n, cause)
+	}
 }

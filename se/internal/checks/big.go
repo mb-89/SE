@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,32 +19,69 @@ const (
 	LimitKey = "process.file-limit-kb"
 )
 
-// mostLooked is how many files of a commit Big looks at: a verdict that comes after the time of a hook lets the call pass.
-const mostLooked = 1000
+// The guard waits for Big, and a verdict that comes too late lets the call pass with no rule judged. So Big opens few files, on
+// any disk: mostSized is how many it asks the size of, and mostOpened how many it opens, the largest first.
+const (
+	mostSized  = 1000
+	mostOpened = 20
+)
 
 // Big gives the cause and the remedy of the git commit of the shell line rd that adds a compiled program, a file over limit
 // bytes, or more than that in all of generated and binary files; "" for none. untracked and changed are the files that are not
-// committed, as VersionControl.Uncommitted gives them. It opens each once, for its size and its start. What HEAD holds is no
-// addition.
+// committed, as VersionControl.Uncommitted gives them. What HEAD holds is no addition. A file that is not opened counts as
+// binary when one with its extension is.
 func Big(x sio.IO, untracked, changed []string, rd line.Reading, limit int64) (cause, remedy string) {
 	type file struct {
 		path string
 		size int64
 		what string
 	}
-	var big, made []file
+	var held map[string]bool
+	added := func(f file) bool { // Git is asked only when the answer matters
+		if held == nil {
+			held = map[string]bool{}
+			old, _ := x.VCS.Files("HEAD") // with no commit yet, each file is new
+			for _, p := range old {
+				held[p] = true
+			}
+		}
+		return !held[f.path]
+	}
 	takes := slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) })
-	all := slices.Concat(takes, changed)
-	for _, p := range all[:min(len(all), mostLooked)] {
-		size, start, err := x.Files.Look(p, 1000)
+	var all []file
+	for _, p := range slices.Concat(takes, changed) {
+		if len(all) == mostSized {
+			break
+		}
+		if size, _, err := x.Files.Look(p, 0); err == nil { // else it is gone
+			all = append(all, file{path: p, size: size})
+		}
+	}
+	if len(all) > mostOpened { // the opens are for the new ones
+		all = slices.DeleteFunc(all, func(f file) bool { return !added(f) })
+	}
+	largest := func(a, b file) int { return cmp.Compare(b.size, a.size) }
+	slices.SortStableFunc(all, largest)
+	var big, made []file
+	binary := map[string]bool{} // by the extension
+	for i, f := range all {
+		var start []byte
+		if i < mostOpened {
+			_, start, _ = x.Files.Look(f.path, 1000)
+		}
+		ext := path.Ext(f.path)
+		zero := bytes.IndexByte(start, 0) >= 0 // a text has none
+		if zero && ext != "" {
+			binary[ext] = true
+		}
 		switch {
-		case err != nil: // it is gone
 		case compiled(start):
-			big = append(big, file{p, size, ", a compiled program"})
-		case size > limit:
-			big = append(big, file{p, size, ""})
-		case Made(start), bytes.IndexByte(start, 0) >= 0: // a text has no zero byte
-			made = append(made, file{p, size, ""})
+			f.what = ", a compiled program"
+			big = append(big, f)
+		case f.size > limit:
+			big = append(big, f)
+		case Made(start), zero, i >= mostOpened && binary[ext]:
+			made = append(made, f)
 		}
 	}
 	total := func(fs []file) (n int64) {
@@ -52,15 +90,11 @@ func Big(x sio.IO, untracked, changed []string, rd line.Reading, limit int64) (c
 		}
 		return n
 	}
-	if len(big) == 0 && total(made) <= limit { // the usual case: what HEAD holds does not count
+	if len(big) == 0 && total(made) <= limit { // the usual case
 		return "", ""
 	}
-	old, _ := x.VCS.Files("HEAD") // with no commit yet, each file is new
-	held := func(f file) bool { return slices.Contains(old, f.path) }
-	big, made = slices.DeleteFunc(big, held), slices.DeleteFunc(made, held)
-	largest := func(a, b file) int { return cmp.Compare(b.size, a.size) }
-	slices.SortStableFunc(big, largest)
-	slices.SortStableFunc(made, largest)
+	big = slices.DeleteFunc(big, func(f file) bool { return !added(f) })
+	made = slices.DeleteFunc(made, func(f file) bool { return !added(f) })
 	var says []string
 	for _, f := range big[:min(len(big), 5)] {
 		says = append(says, fmt.Sprintf("%s (%s%s)", f.path, Megabytes(f.size), f.what))

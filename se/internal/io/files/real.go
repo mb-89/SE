@@ -162,6 +162,18 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
+	if most == 0 {
+		fi, err := os.Stat(r.full(q, a))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return 0, nil, sio.ErrNotFound
+		case err != nil:
+			return 0, nil, err
+		case fi.IsDir():
+			return 0, nil, &sio.Refused{Msg: p + " is a directory"}
+		}
+		return fi.Size(), nil, nil
+	}
 	f, err := os.Open(r.full(q, a))
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil, sio.ErrNotFound

@@ -58,7 +58,8 @@ type Files interface {
 	// in one step, so callers at the same time make it once and no line comes before it. It reads no more of the
 	// file than its first line.
 	Head(path, first, by string) (string, error)
-	// Look gives the size of the file and its first bytes, at most most of them; it reads no more of the file.
+	// Look gives the size of the file and its first bytes, at most most of them; it reads no more of the file. With most 0 it does not open the
+	// file.
 	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
 	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read
