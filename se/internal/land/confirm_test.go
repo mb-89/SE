@@ -350,7 +350,7 @@ func TestAnotherReportIsAskedAgain(t *testing.T) {
 		t.Errorf("the line ends of a browser: %+v, %d tags", a, tags())
 	}
 	run := func(ran, reused int) []string {
-		return askedLines(report("0.1.0", "first release", "release", nil, testsel.Outcome{Results: testsel.Results{Selected: ran + reused}, Reused: reused}, nil, nil, nil), nil)
+		return askedLines(report("0.1.0", "first release", "release", "main", nil, testsel.Outcome{Results: testsel.Results{Selected: ran + reused}, Reused: reused}, nil, nil, nil), nil)
 	}
 	if l := askedLines([]string{"project settings off default: a = <details>"}, nil); strings.Contains(l[0], "<") {
 		t.Errorf("a tag in a setting hides the rest: %q", l)
