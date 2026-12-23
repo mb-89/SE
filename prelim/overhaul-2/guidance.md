@@ -42,7 +42,7 @@ New way to check it: "Test: a sample project gives each measure and its change. 
 >
 > | # | Measure | What the project owes |
 > |---|---|---|
-> | 1 | Unfinished: entries of the project's own lists of what is begun, and cases that run nothing | It is promised, and nothing does it |
+> | 1 | Unfinished: what the project's own lists name as begun, and cases that run nothing, where no open card holds it | It was begun, and nobody will finish it. What an open card holds is the plan, not debt |
 > | 2 | Lines of code | Each line is read and kept right |
 > | 3 | Reach: the share of the code that depends on what a commit touched, mean of 200 commits | What one change can break |
 > | 4 | Functions outside the I/O modules that are not pure | They need the real world to be tested |
@@ -53,9 +53,13 @@ New way to check it: "Test: a sample project gives each measure and its change. 
 > **A contest.** At least two agents try the same thing, each on a branch of its own, and none sees the others. One judge that took no
 > part measures all of them with the same command.
 >
-> **An entry counts only when:** nothing that the person uses is lost without being named; every test that stays is green, and the
-> faults that the judge planted before are still found; no other measure is more than 3 % worse than before this contest, nor worse
+> **An entry counts only when:** nothing that the person uses is lost without being named; every test that stays is green, and
+> each fault that the tests found before is still found; no other measure is more than 3 % worse than before this contest, nor worse
 > than before the overhaul.
+>
+> **The judge puts faults in** before the start: real ones, by taking old repairs back, and made ones up to 60. Each entry gets the same
+> set and is not told. An entry that misses one that is found today cannot win. A kept answer is fair only with a check that it
+> follows its inputs.
 >
 > **Each cut has a line:** what goes, how much, who loses what, and how it comes back.
 >

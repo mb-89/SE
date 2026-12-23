@@ -17,6 +17,22 @@ SE:
     requirements_without_a_test: 5
     cases_that_run_nothing: 124
     of_cases: 435
+    planned:
+      all: 175
+      functions: 126
+      names: 10
+      commands: 23
+      cases: 16
+    later:
+      all: 46
+      functions: 46
+    owed:
+      all: 268
+      functions: 131
+      names: 8
+      cases: 108
+      faults: 16
+      requirements: 5
   places:
     size:
     - '.flow: 1.5 MB'

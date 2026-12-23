@@ -2,15 +2,18 @@
 # traces: F22.g
 """Counts what a repository owes: the measures of debt of debt.md, for one checkout, the same way each time.
 
-Usage: debt.py --flow <checkout of se-flow> [--places] <checkout>... > debt.yaml
+Usage: debt.py --flow <checkout of se-flow> [--places] [--issues <file>] <checkout>... > debt.yaml
 It reads the commit that is checked out (HEAD), and changes nothing. --places adds where to look first.
+--issues: the issues of SE, one JSON object in a line with number, state, title, labels and body. It tells the plan from the debt.
   code, tests   the lines, by the functions of the tab Statistics (src/statistics.js of se-flow), so there is one count
   size_mb       all files that Git holds at HEAD; clone_mb: what the history of HEAD brings, packed
   reach_pct     for each of the last 200 commits without merges: the share of the lines of program in the modules that it touched and
                 in all that import them, directly or not; then the mean. A module is a Go package, or a file of JavaScript or Python
   not_pure      functions of program that name something outside by themselves: files, programs, net, clock, chance, page, output
   unfinished    what the repository itself lists as begun: parts that no program reaches, commands not moved, names that nobody
-                answers, known faults, requirements without a test, and acceptance cases that run nothing
+                answers, known faults, requirements without a test, and acceptance cases that run nothing. With --issues in three:
+                planned (an open card of the iteration holds it), later (its card is in the backlog), owed (no open card). Only owed is debt.
+                A function that the list does not name itself goes with the card that has the most parts of its package
 The time of the check is no part of this: times.py and the tab Statistics have it.
 
 It does not see: imports made by name at run time, and what the page shares by attributes and events (reach); a function of Go, for which
@@ -148,26 +151,66 @@ def not_pure(d, files):
     return {'functions': len(fns), 'not_pure': sum(1 for _, f in fns if f['out'])}, [f'{p}: {n}' for p, n in sorted(by.items(), key=lambda x: (-x[1], x[0]))[:8]], fns
 
 
-def unfinished(d):
+def owner(card, issues):
+    """planned, later or owed: where the card stands that a list names."""
+    m = re.search(r'#(\d+)', card) if not card.startswith('none') else None
+    o = issues.get(int(m[1])) if m else next((i for i in issues.values() if card.split(',')[0].split()[0] == i['title'].split()[0]), None)
+    if not o or o['state'] != 'open':
+        return 'owed'
+    return 'later' if 'se:backlog' in o['labels'] else 'planned'
+
+
+def split(d, y, parts, pending, cases, rest, issues):
+    """Whose each unfinished entry is: planned, later or owed, by kind."""
+    out = {k: collections.Counter() for k in ('planned', 'later', 'owed')}
+    pkgs = {p for p, _ in parts}
+    of = collections.defaultdict(collections.Counter)
+    for g in y['waiting']:
+        for q in g.get('parts') or []:
+            pkg = max((p for p in pkgs if q == p or q.startswith(p + '.')), key=len, default=None)
+            of[pkg][g['card']] += 1000 if q == pkg else 1   # a whole package takes what is left
+    for p, n in parts:
+        left = int(n)
+        for card, k in of[p].items():
+            k = min(left, k % 1000)
+            out[owner(card, issues)]['functions'] += k
+            left -= k
+        out[owner(of[p].most_common(1)[0][0], issues) if of[p] else 'owed']['functions'] += left
+    for g in y['names']:
+        out[owner(g['card'], issues)]['names'] += len(g['names'])
+    for g in pending:
+        out[owner(g['card'], issues)]['commands'] += len(g['commands'])
+    said = {k: ' '.join(o['body'] or '' for o in issues.values() if o['state'] == 'open' and ('se:backlog' in o['labels']) == (k == 'later')) for k in ('planned', 'later')}
+    for ids in cases:
+        out[next((k for k, t in said.items() if any(re.search(r'\b' + re.escape(i) + r'\b', t) for i in ids)), 'owed')]['cases'] += 1
+    out['owed'].update(rest)
+    return {k: {'all': sum(v.values()), **v} for k, v in out.items()}
+
+
+def unfinished(d, issues=None):
     read = lambda p: open(os.path.join(d, p), encoding='utf-8').read()
     if not os.path.exists(os.path.join(d, 'se/cmd/se/testdata/unreached.yaml')):
         return {'all': 0}, []
     parts = [l.split() for l in read('se/cmd/se/testdata/unreached.counts').splitlines() if l.strip()]
     y = yaml.safe_load(read('se/cmd/se/testdata/unreached.yaml'))
-    cases = collections.Counter()
+    cases, idle = collections.Counter(), []
+    pending = yaml.safe_load(read('se/internal/app/testdata/pending.yaml'))['pending']
     for p in count.git(d, 'ls-files', 'se/tests/cases').decode().splitlines():
         for c in (yaml.safe_load(read(p)) or []) if p.endswith('.yaml') else []:
             if isinstance(c, dict):
                 cases['all'] += 1
-                cases['idle'] += bool(c.get('todo') or (c.get('run') or {}).get('call') == 'pending')
+                if c.get('todo') or (c.get('run') or {}).get('call') == 'pending':
+                    unit = str(((c.get('run') or {}).get('args') or {}).get('case') or '')
+                    idle.append([i for i in [re.sub(r'\.e\d+$', '', unit), *(c.get('serves') or [])] if re.match(r'S\d+\.', i)])
     own = read('se/internal/checks/own_test.go')
     out = {'functions_that_no_program_reaches': sum(int(n) for _, n in parts),
            'names_that_nobody_answers': sum(len(g['names']) for g in y['names']),
-           'commands_not_on_the_hub': sum(len(g['commands']) for g in yaml.safe_load(read('se/internal/app/testdata/pending.yaml'))['pending']),
+           'commands_not_on_the_hub': sum(len(g['commands']) for g in pending),
            'known_faults_of_contracts': sum(1 for l in read('se/tests/contracts/known.txt').splitlines() if l and l[0] != '#'),
            'requirements_without_a_test': len(re.findall(r'(?m)^\t\t"', own.split('func noTestYet()')[1].split('\n}')[0])),
-           'cases_that_run_nothing': cases['idle']}
-    return {'all': sum(out.values()), **out, 'of_cases': cases['all']}, [f'{p}: {n}' for p, n in sorted(parts, key=lambda x: (-int(x[1]), x[0]))[:8]]
+           'cases_that_run_nothing': len(idle)}
+    more = {} if issues is None else split(d, y, parts, pending, idle, {'faults': out['known_faults_of_contracts'], 'requirements': out['requirements_without_a_test']}, issues)
+    return {'all': sum(out.values()), **out, 'of_cases': cases['all'], **more}, [f'{p}: {n}' for p, n in sorted(parts, key=lambda x: (-int(x[1]), x[0]))[:8]]
 
 
 def size(d):
@@ -182,7 +225,8 @@ def size(d):
 
 def main(a):
     flow = os.path.abspath(a[a.index('--flow') + 1])
-    dirs = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--flow')]
+    dirs = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] not in ('--flow', '--issues'))]
+    issues = {o['number']: o for o in map(json.loads, open(a[a.index('--issues') + 1], encoding='utf-8'))} if '--issues' in a else None
     out = {}
     for d in map(os.path.abspath, dirs):
         files = program(d)
@@ -190,7 +234,7 @@ def main(a):
         now, clone, big = size(d)
         far, touched = reach(d, files)
         pure, where, _ = ('counted by reach.go.txt', [], 0) if any(p.endswith('.go') for p in files) else not_pure(d, files)
-        open_, parts = unfinished(d)
+        open_, parts = unfinished(d, issues)
         r = {'commit': count.git(d, 'rev-parse', '--short=9', 'HEAD').decode().strip(), **lines, 'size_mb': now, 'clone_mb': clone, 'reach_pct': far, 'not_pure': pure, 'unfinished': open_}
         if '--places' in a:
             r['places'] = {'size': big, 'reach': touched, 'not_pure': where, 'unfinished': parts}

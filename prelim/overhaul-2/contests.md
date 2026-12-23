@@ -12,7 +12,7 @@ judge. A last one gives a new look. Nothing starts before the owner says so.
 4. **One judge that took no part.** It wrote no entry and gave no advice. It is the same for all contests of an overhaul.
 5. **The referee's rule.** An entry counts only when all three hold:
    - Nothing that the owner uses is lost without being named.
-   - Every test that stays is green, and the planted faults are still found.
+   - Every test that stays is green, and each fault that was found before the start is still found.
    - No other measure of the list is more than 3 % worse than at the start of this contest, nor worse than at the start of
      the overhaul. So nothing wins by moving debt from one measure to another.
 6. **Every cut has a line:** what goes, its lines, the time of its tests, who loses what, and how it comes back.
@@ -25,9 +25,24 @@ judge. A last one gives a new look. Nothing starts before the owner says so.
 10. **An entry ends** at half, at its time, at its cost, or when two tries in a row bring less than 1 %. Less than half can still
     win: the goal is meant to be hard. The report says how far it came and what stood in the way.
 
-**The planted faults.** Before the first contest the judge plants 60 faults with `se test --mutate`, spread over the packages by
-their lines, and notes which the tests find today. The entries know that there are planted faults, not where. The same faults serve all
-contests. A fault in code that was cut falls away, and the judge plants another one in its place.
+## The faults put in
+
+Tests can shrink and get faster while they stop finding anything. Nothing in the seven numbers shows that. So the judge puts faults in, the
+same set for each entry and for all contests, and tells nobody which.
+
+- **40 of them are real.** `faults.py` finds repairs of the last three weeks and puts the old fault back in, one piece at a time. Today it
+  gives 37 pieces from 19 of 45 repairs. The rest no longer fits the code of today. The judge takes 20 to 40 of them.
+- **Up to 60** the judge fills up with `se test --mutate`, spread over the packages by their lines.
+- **Before the start** the judge notes which ones a test finds today. In a first try it was 4 of 8, with no real program running. The
+  four that nobody finds are findings of their own.
+- **An entry that misses one that is found today cannot win.** After the one review it may repair that, and prove it.
+- A fault in code that was cut falls away, and the judge puts another one in its place.
+- The list stays with the judge, never in the repository. The program that makes it is open, so an entry can know the pool. It cannot
+  know which ones count, and a test for all of them is no trick.
+
+**A kept answer is fair only with a check that it follows its inputs.** The entry names all that the answer rests on. The judge changes
+each input once, and the answer must change with it. Without such a check the time is measured with nothing kept. This holds for each
+contest, and most of all for the one on time: on 27 November kept results made the check fast, and the worst trouble followed unseen.
 
 ## What nobody may cut without the owner
 
@@ -62,11 +77,14 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 
 ## 1. Half of what is unfinished
 
-- **Number:** `unfinished.all`. At the start 489 in SE.
+- **Number:** `unfinished.owed`: what no open card holds any more. At the start 268 of 489 in SE. 175 more are the plan of this
+  iteration, and 46 wait in the backlog. These two are not debt, and the contest leaves them alone.
+- **The list is worked out again at the start** with the cards of that day. A card that is closed without its part makes debt, and a new
+  card written only to hide an entry is a trick.
 - **Three ways to close an entry:** connect it so that somebody can use it, delete it with its tests, or write the acceptance case so
   that it runs. Each has one line that says which way and why.
-- **An open card stands behind most entries.** Deleting its part does not close the card. The entry names the cards, and the owner
-  decides on them in the one issue of the retro.
+- **A closed card stands behind many of them.** The entry says for each what the card wanted and why its part stayed. The owner decides
+  in the one issue of the retro where somebody would miss it.
 - **Wins:** the most entries closed. Of two that are close, the one with fewer lines of code after it.
 - **Limit:** half a day.
 
@@ -118,7 +136,7 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 - **Allowed:** one table in place of many tests, one kit, one proof in place of three, a test in memory in place of a set-up, old
   test data that nothing needs. The table of 9,725 lines that compares with a program that is gone goes first.
 - **Not allowed:** a sentence of a requirement that loses its last test.
-- **Wins:** the fewest lines with every planted fault found.
+- **Wins:** the fewest lines with every fault still found.
 - **Limit:** one day.
 
 ## 6. Half the time of the check
@@ -128,7 +146,7 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 - **Allowed:** what runs at the same time, what is started once in place of often, memory in place of a real program, a real run only
   when its door changed, a pure function whose answer is kept within the run.
 - **Not allowed:** a test that is switched off, a longer time limit, a result of an earlier run, a bigger machine.
-- **Wins:** the shortest run with every planted fault found. A run that fails by chance in ten runs is out.
+- **Wins:** the shortest run with every fault still found. A run that fails by chance in ten runs is out.
 - **Limit:** one day.
 
 ## 7. Half the size
@@ -136,9 +154,9 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 - **Number:** `size_mb`. At the start 15.8 in SE and 55.7 in obs-html. `clone_mb` may not grow by more than the commits of the overhaul.
 - **For obs-html** the question is which recordings a test needs: one for each thing that it proves, and not one for each width and
   each page. The way itself stays, for the owner asked for it: one real browser, and all other tests against its answers.
-- **The history** is no contest. One question goes to the owner: write SE's history anew without the compiled program, or leave it?
-  It would save 21.7 of 58 MB. It costs a force push, new names for all commits, and new clones for everybody. My advice: leave
-  it, and let agents clone only the newest state (6 MB).
+- **The history** is no contest, and it stays as it is unless the owner says otherwise. The compiled program in SE's history, 21.7 of
+  58 MB, is counted apart. Taking it out needs a force push, new names for all commits, and new clones for everybody. Agents
+  can clone only the newest state: 6 MB.
 - **Limit:** half a day.
 
 ## 8. A new look

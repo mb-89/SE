@@ -25,7 +25,7 @@ Two sources give the steps:
 | 9 | Look outside: what do others do better, with a link for each claim | v6 "outside world"; `patterns.md` | 8 topics, 33 patterns | a list with a place in SE for each idea | wide | 8 agents, large |
 | 10 | Check the answers: a second agent tries to refute each claim that costs more than a line | owner's rule: a finding is no fact until it is checked | steps 5 to 9 | the claims that stand | wide | a third of 5 to 9 |
 | 11 | Judge: group by cause, one fix for each group. The first that works counts: check, refusal, prefilled field, command, sentence | v6 "classes and homes"; F22.d | the claims that stand | the findings | one | 2 h |
-| 12 | **Contests 1 to 6**, one after the other: unfinished, code, reach, not pure, tests, check time. Each has half as its goal and starts at the winner of the one before | owner; `contests.md` | step 4, the list of features, step 7, planted faults | branches with numbers | wide | up to 5 days |
+| 12 | **Contests 1 to 6**, one after the other: unfinished, code, reach, not pure, tests, check time. Each has half as its goal and starts at the winner of the one before | owner; `contests.md` | step 4, the list of features, step 7, the faults put in | branches with numbers | wide | up to 5 days |
 | 13 | **Contest 7: size**, beside them | owner; `contests.md` | step 4 | a branch with numbers | one | half a day |
 | 14 | **Contest 8: a new look**, beside them | owner; `contests.md` | real pages | entries side by side | wide | see there |
 | 15 | Write one report: findings, results of the contests, what was not checked | F22.b; v6 step 3; obs for the form | steps 3 to 14 | one page, on this machine | one | 1 h |

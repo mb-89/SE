@@ -10,15 +10,15 @@ Measured at `provisional/dev` on 23 December, 18:30 UTC: SE 82cd2410d, the flow 
 
 | # | Measure | What we owe | SE | Flow tool | obs | obs-html | Goal for SE |
 |---|---|---|---|---|---|---|---|
-| 1 | **Unfinished** | It is promised in the repository, and no program does it | 489 | 0 | 0 | 0 | 244 |
+| 1 | **Unfinished** | It was begun, no program does it, and no open card holds it | 268 | 0 | 0 | 0 | 134 |
 | 2 | **Code**, lines | Each line is read and kept right at each change near it | 128,979 | 22,749 | 9,743 | 33,578 | 64,500 |
 | 3 | **Reach** of a change | One change can break this share of the code | 40 % | 37 % | 37 % | 38 % | 20 % |
 | 4 | **Not pure**, functions | They cannot be tested or kept without the real world | 663 | 385 | 115 | 387 | 331 |
 | 5 | **Tests**, lines | Each test changes with the code it holds | 122,064 | 21,309 | 17,406 | 42,112 | 61,000 |
 | 6 | **Check time** | Each change waits for it | 32 min | 5.5 min | not read | not read | 16 min |
-|   | the same here, 4 cores, all tests | | 18 min | 8.6 min | 15 s | about 10 min | 9 min |
+|   | the same here, 4 cores, all tests | | 18 min | 8.6 min | 15 s | 13.6 min | 9 min |
 | 7 | **Size** of the files | Each clone and each agent carries it | 15.8 MB | 3.9 MB | 2.0 MB | 55.7 MB | 7.9 MB |
-|   | the same with the history, packed | | 58 MB | 5 MB | 8 MB | 18 MB | 29 MB, see below |
+|   | the same with the history, packed | | 36 MB, and 22 of one program | 5 MB | 8 MB | 18 MB | may not grow |
 
 The order is the order of the contests. The time on GitHub is the median of the green runs on the main branch, as the tab
 Statistics takes it. This session may not read the runs of obs and obs-html.
@@ -35,12 +35,12 @@ Statistics takes it. This session may not read the runs of obs and obs-html.
 
 | # | Counted | Cheat | What stops it |
 |---|---|---|---|
-| 1 | The entries of SE's own lists: 303 functions that no program reaches, 18 names that nobody answers, 23 commands not on the hub, 16 known faults of contracts, 5 requirements without a test, 124 of 435 acceptance cases that run nothing | Call a part once without use. Name it a tool for tests. Delete the line of the story | A part counts as finished only when a person or a program can use it, and the entry shows how. The lists of exceptions and the 435 cases are frozen. A dropped line of a story is a cut that the owner sees |
+| 1 | With no open card, of the entries in SE's own lists: 303 functions that no program reaches, 18 names that nobody answers, 23 commands not on the hub, 16 known faults of contracts, 5 requirements without a test, 124 of 435 acceptance cases that run nothing | Call a part once without use. Name it a tool for tests. Delete the line of the story | A part counts as finished only when a person or a program can use it, and the entry shows how. The lists of exceptions and the 435 cases are frozen. A dropped line of a story is a cut that the owner sees |
 | 2 | Lines of program that the project wrote | Long lines, joined files, code moved into data or into a library, a foreign copy | The formatter runs first. Data, settings and written files are counted beside it (`count.py`), and size must not grow. A new library is a cut to be named |
 | 3 | For the last 200 commits: the code in the modules that they touched and in all that import them, as a share; then the mean | Calls by a text or a message, one place that knows all, a module cut in two, code moved to another repository | The list of the 200 commits is frozen at the start. A name on the hub counts as an import in the judge's reading. A moved file keeps its old commits |
 | 4 | Functions outside the I/O modules that touch the world by themselves | One big function in place of many. A door handed in and called all the same. Logic moved into the I/O modules | Their lines count too, and must fall as well. The lines of the I/O modules may not grow by more than 3 % |
-| 5 | Lines of tests that the project wrote | Tests thrown away, tables moved into data | 60 planted faults: what was found before is found after. Data of tests is counted beside it |
-| 6 | The median on the main branch, and one full run here with nothing kept | Results used again, tests moved out of the run, more machines | The number of tests that ran is shown beside the time. Nothing kept from earlier runs. The same machines |
+| 5 | Lines of tests that the project wrote | Tests thrown away, tables moved into data | 60 faults put in, half of them real old ones: what was found before is found after. Data of tests is counted beside it |
+| 6 | The median on the main branch, and one full run here with nothing kept | Results used again, tests moved out of the run, more machines | The faults put in, as for 5. The number of tests that ran is shown beside the time. A kept answer needs a check that it follows its inputs. The same machines |
 | 7 | All files that Git holds now, and the history packed | Packing files into archives, moving them to another place that is still loaded | Both numbers count: an archive makes only the first one smaller. What a test or a setup loads from outside is added |
 
 **The warning for 6 is real.** On 27 November the check of SE fell from 6 minutes to less than 1, because results were used again.
@@ -61,9 +61,11 @@ words of the commits, and about 3 in 10 of these were wrong.
 
 ## What each number is made of
 
-- **Unfinished, SE:** the most are in `internal/pages/review` (39 functions), `internal/vc` (32), `internal/io/forge` (31),
-  `internal/learn/notes` (27) and `internal/agent/notes` (24). By another count these functions that nothing reaches have about
-  4,300 lines. SE's list names an open card beside each part, so the first question is always: connect it or drop it?
+- **Unfinished, SE:** only what no open card holds is owed: 268 of 489. The other 175 are the plan of this iteration, and 46 are
+  in the backlog. Owed are 131 functions that no program reaches, 108 acceptance cases that run nothing, 16 faults of contracts, 8 names
+  and 5 requirements. For many of the functions the card was closed and the part stayed. The most functions that nothing reaches, plan
+  included, are in `internal/pages/review` (39 functions), `internal/vc` (32), `internal/io/forge` (31),
+  `internal/learn/notes` (27) and `internal/agent/notes` (24). They have about 4,300 lines.
 - **Reach, SE:** `internal/io` (92 % of the code hangs on it), `internal/sedoc`, `internal/learn`, `internal/checks`, `internal/hub`.
   No Go package imports in a circle, but by folder 17 parts stand in one circle.
 - **Reach, others:** `src/acts.js`, `src/merge.js`, `src/template/checks.js` in the flow tool; `src/obs/components.py` in obs;
@@ -73,20 +75,20 @@ words of the commits, and about 3 in 10 of these were wrong.
 - **Size, obs-html:** 48.3 of 55.7 MB are recordings of the browser in `test/browser/recordings`. Packed they are about 13 MB. **Does
   it make sense?** Partly. The owner asked for them: one real browser is asked once, and all other tests run against what it answered.
   So the way stays. What can halve is how many answers are kept, and how much of each.
-- **The history can only shrink by writing it anew.** That is a force push, and it changes the name of each commit. No contest does that:
-  it is one question to the owner. Without it a new clone can be small in another way: only the newest state of SE is 6 MB.
+- **The history can only shrink by writing it anew.** That is a force push, and it changes the name of each commit. No contest does that,
+  and the compiled program is counted apart. A new clone can be small in another way: only the newest state of SE is 6 MB.
 
 ## How hard is half?
 
 | # | Half in SE | Why |
 |---|---|---|
-| 1 | Likely | 303 of 489 are functions that can go or be connected, and most have a card |
+| 1 | Likely | Half of them are functions that can go. The cases are harder: each must be written, or its line in the story dropped |
 | 2 | Hard | Features that few use are 30 % at most. The rest must come from writing the same thing shorter |
 | 3 | Very hard | The 40 best single cuts of imports bring it from 40 only to about 27 %. More needs a stable face for about 10 busy modules. In obs and obs-html about 20 cuts are enough |
 | 4 | Hard | More than half of them ask for files or for Git. They must get the content handed in |
 | 5 | Likely, after 2 and 4 | Tests of cut code go with it, and pure functions need no set-up |
 | 6 | Likely | On GitHub the job `real` runs 1,474 s of tests that need no real program. obs runs 1,539 tests in 15 seconds |
-| 7 | Easy for the files | A few big files. The history needs the owner's word |
+| 7 | Easy for the files | A few big files. The history is left alone |
 
 ## Looked at and left out
 
@@ -123,7 +125,9 @@ and the owner named both.
 - Two programs, written apart, counted the reach. They differ by less than one point.
 - Not pure outside SE: of 30 hits 1 was wrong and is repaired; a name that is both a word of the page and a variable can still
   fool it. Of what it calls pure, nothing was read.
+- Which card holds a function was guessed for those that the list does not name one by one: the card with the most parts of the same
+  package. A case counts as planned only when an open card names its line of a story, so a few of the 108 may be planned all the same.
 - SE's own lists give "unfinished". What nobody wrote into a list is missing, so 0 for the others means "no list", not "nothing open".
-- One full run each gave the times here. That of the flow tool ran nearly alone, and that of obs while others worked. That of obs-html was
-  stopped after 500 s at 83 %, so its 10 minutes are worked out.
+- One full run each gave the times here. That of the flow tool ran nearly alone, and that of obs while others worked. In the run
+  of obs-html 1 of 2,749 tests failed, and 345 did not run: it had the newest obs beside it, and not the release that it asks for.
 - Nobody but the people who build SE was asked what they use.
