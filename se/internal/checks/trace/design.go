@@ -1,6 +1,7 @@
 // Package trace is the design branch of the trace (CK2.1, F31.a, DEC-8e): requirement ← element or function ←
 // option or code file, and test → requirement. It derives the trace from what exists; nobody writes link tables.
-// Readers turn items, code files and tests into a plain node list; Derive is pure and in memory.
+// Readers turn items, code files and tests into a plain node list; Derive is pure and in memory. It writes nothing: the owner of the
+// findings makes trace/current (package checks).
 //
 // traces: CK2.1
 package trace
@@ -14,12 +15,8 @@ import (
 
 	"se/internal/checks"
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/msg"
 )
-
-// Name is the value the trace is written to.
-const Name = checks.TraceName
 
 // The rules of the trace findings.
 const (
@@ -352,28 +349,4 @@ func FromFile(p string, text []byte) []Node {
 		n.Traces = append(n.Traces, ids(string(m[1]))...)
 	}
 	return []Node{n}
-}
-
-// Refresh reads the items of items/changed, derives their trace and writes it as trace/current. It gives the
-// result, whose findings the Checks monitor (CK1.3) adds to its write of findings/checks: that value has one
-// writer, so this function does not write it.
-func Refresh(port sio.HubPort) (Result, error) {
-	v, err := port.Read("items/changed")
-	if err != nil {
-		return Result{}, err
-	}
-	var items []*msg.Item
-	for _, m := range v.Messages {
-		if it, ok := m.(*msg.Item); ok {
-			items = append(items, it)
-		}
-	}
-	r := Derive(FromItems(items))
-	return r, Publish(port, r)
-}
-
-// Publish writes the trace of r as trace/current.
-func Publish(port sio.HubPort, r Result) error {
-	t := r.Trace
-	return port.Write(Name, &t)
 }
