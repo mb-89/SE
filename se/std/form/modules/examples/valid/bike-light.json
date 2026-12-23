@@ -65,23 +65,5 @@
         "Q2"
       ]
     }
-  ],
-  "walk": [
-    {
-      "what": "Q1 On within 2 seconds",
-      "way": "Sensor 1 s, Brain 0.5 s, Lamp 0.1 s: 1.6 s",
-      "verdict": "fits"
-    },
-    {
-      "what": "Q2 One hour of rain",
-      "way": "Case: the plug is the weak place",
-      "verdict": "at risk",
-      "risk": "R3"
-    },
-    {
-      "what": "A sensor fails",
-      "way": "Brain: no news for 1 s, so it keeps the light on",
-      "verdict": "fits"
-    }
   ]
 }

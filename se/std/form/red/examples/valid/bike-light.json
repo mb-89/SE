@@ -1,0 +1,24 @@
+{
+  "title": "Why the tests are red",
+  "red": [
+    {
+      "because": "there is no Brain yet",
+      "tests": [
+        "IT1",
+        "IT2"
+      ]
+    },
+    {
+      "because": "there is no Lamp yet",
+      "tests": [
+        "IT3"
+      ]
+    },
+    {
+      "because": "there is no Case yet",
+      "tests": [
+        "test_f4_strap_holds_a_10_kg_pull"
+      ]
+    }
+  ]
+}

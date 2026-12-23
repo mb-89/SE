@@ -102,8 +102,17 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
+	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
 		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + brief(x, s, len(waiting) > 0))
+	if first != "" || len(waiting) > 0 || !state.ToForm(x.Files, s) {
+		return a
+	}
+	file, asks, err := state.MakeForm(x, s)
+	if err != nil { // the step takes a file of any form
+		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+err.Error()+")", "write the file by hand, or run se "+s.ID+" again")
+	}
+	return cli.Result(s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; answer its questions, then se " + s.ID +
+		state.WithYou(s) + done + "\n" + strings.Join(append(asks, state.Traces(s)...), "\n"))
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate

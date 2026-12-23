@@ -38,9 +38,10 @@ type Kind struct {
 	AtOnce   int
 }
 
-// kinds gives the kinds of parts of the workflow. GitHub gives this account 20 machines at a time.
+// kinds gives the kinds of parts of the workflow. GitHub gives this account about 20 machines at a time, for all branches: a part that waits for
+// one costs more than it saves. So no kind has more machines than it needs to end with the slowest one, which is Windows.
 func kinds() []Kind {
-	return []Kind{{Plain, "linux", 4, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
+	return []Kind{{Plain, "linux", 2, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
 }
 
 // alsoOnWindows has tests that ask for no real module, but its sockets and locks are the system's own.

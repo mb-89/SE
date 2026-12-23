@@ -1,0 +1,11 @@
+[
+  {"fault": "one option alone",
+   "patch": [{"op": "remove", "path": "/combinations/0/options/1"}],
+   "errors": [{"path": "/combinations/0/options", "rule": "doc-101", "says": "at least 2 entries"}]},
+  {"fault": "no winner",
+   "patch": [{"op": "remove", "path": "/winner"}],
+   "errors": [{"path": "/winner", "rule": "doc-103", "says": ""}]},
+  {"fault": "the same options twice",
+   "patch": [{"op": "replace", "path": "/combinations/1/options", "value": ["Screw mount", "Sensor light"]}],
+   "errors": [{"path": "/combinations", "rule": "doc-120", "says": "together once"}]}
+]

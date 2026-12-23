@@ -1,0 +1,20 @@
+{
+  "title": "How to try the bike light",
+  "usage": [
+    {
+      "story": "S1",
+      "try_this": "Cover the sensor and roll the bike",
+      "see_this": "light within 2 seconds"
+    },
+    {
+      "story": "S1",
+      "try_this": "Let the bike stand for four minutes",
+      "see_this": "no light"
+    },
+    {
+      "story": "S2",
+      "try_this": "Plug the light in for an hour",
+      "see_this": "the green lamp stays on"
+    }
+  ]
+}
