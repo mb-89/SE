@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"reflect"
 	"se/internal/errid"
 	"slices"
 	"strings"
@@ -220,5 +221,19 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "chk-028") {
 		t.Fatal(a.Result)
+	}
+}
+
+// A file with the line ends of Windows is read as the same file: the item with its traces, and the place of a finding.
+func TestRulesTakeWindowsLineEnds(t *testing.T) {
+	page := "---\nid: R1\nkind: requirement\nstate: done\nserves: [F1, F2]\n---\n# T\n"
+	win := strings.ReplaceAll(page, "\n", "\r\n")
+	was, ok := itemOf([]byte(page))
+	if now, here := itemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
+		t.Errorf("the item is %+v %v; want %+v", now, here, was)
+	}
+	found := []Finding{{Cause: "old"}}
+	if a, b := byFile(nil, "", []byte(page), found), byFile(nil, "", []byte(win), found); !slices.Equal(a, b) {
+		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}
 }

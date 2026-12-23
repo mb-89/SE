@@ -4,7 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -322,5 +326,26 @@ func TestFence(t *testing.T) {
 				t.Errorf("%s, line %d: %q", name, i+1, l)
 			}
 		}
+	}
+}
+
+// Every reader of a front matter goes through Cut, which takes the line ends of each system: a reader that looks for the
+// fence itself misses it in a checkout of Windows.
+func TestNoReaderCutsAFrontMatterItself(t *testing.T) {
+	fence := regexp.MustCompile("(Cut|Prefix|Index|Split|SplitN)\\(.*\"(\\\\n---|---\\\\n)")
+	err := filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || filepath.Dir(p) == "." {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		for i, l := range strings.Split(string(b), "\n") {
+			if fence.MatchString(l) && !strings.Contains(l, "keep.LF(") {
+				t.Errorf("%s:%d looks for the fence itself: %s; remedy: take keep.Cut", filepath.ToSlash(p), i+1, strings.TrimSpace(l))
+			}
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

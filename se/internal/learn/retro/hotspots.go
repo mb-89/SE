@@ -132,7 +132,7 @@ func skipped(p string, ignore []string) bool {
 	})
 }
 
-var generatedLine = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.$`)
+var generatedLine = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.\r?$`)
 
 func generated(b []byte) bool { return generatedLine.Match(b) }
 

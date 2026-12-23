@@ -15,6 +15,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/private"
 )
@@ -234,18 +235,17 @@ func fieldOrder(e Entry) []string {
 // Parse reads a report file that Render wrote and the agent filled. A line under a note that is not "key: value"
 // is refused.
 func Parse(text string) (Report, error) {
-	rest, ok := strings.CutPrefix(text, "---\n")
-	fm, body, ok2 := strings.Cut(rest, "\n---\n")
-	if !ok || !ok2 {
+	cut, ok := keep.Cut([]byte(text))
+	if !ok {
 		return Report{}, parseRefusal(0, "has no front matter")
 	}
 	var f front
-	if err := yaml.Unmarshal([]byte(fm), &f); err != nil {
+	if err := yaml.Unmarshal([]byte(cut.Head), &f); err != nil {
 		return Report{}, parseRefusal(0, "has a front matter that is not YAML")
 	}
 	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
-	for i, line := range strings.Split(body, "\n") {
+	for i, line := range strings.Split(keep.LF(cut.Body), "\n") {
 		if id, ok := strings.CutPrefix(line, "## "); ok {
 			r.Entries = append(r.Entries, Entry{Note: strings.TrimSpace(id), Fields: map[string]string{}})
 			cur = &r.Entries[len(r.Entries)-1]
@@ -352,8 +352,8 @@ func (rp Reporter) issue(number int, body string) error {
 // reportBody gives the report for the issue: the file without its front matter and title, with each note heading
 // one level down.
 func reportBody(file string) string {
-	_, body, _ := strings.Cut(strings.TrimPrefix(file, "---\n"), "\n---\n")
-	_, body, _ = strings.Cut(body, "\n# ")
+	f, _ := keep.Cut([]byte(file))
+	_, body, _ := strings.Cut("\n"+keep.LF(f.Body), "\n# ")
 	_, body, _ = strings.Cut(body, "\n")
 	body = strings.ReplaceAll(strings.TrimSpace(body), "\n## ", "\n### ")
 	return body + "\n"
