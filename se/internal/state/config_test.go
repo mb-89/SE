@@ -225,7 +225,7 @@ func TestStartInAForeignProject(t *testing.T) {
 		t.Fatal("an op log in a foreign project")
 	}
 	x.VCS = vcs.NewFake(tree)
-	want = "mode: foreign: not a Git repository; SE writes nothing of its own here\nnext: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"
+	want = "mode: no project here yet: not a Git repository. What the person wants to build is a new project: SE's process counts, and it begins with your questions\nnext: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"
 	if a := Start(x, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
