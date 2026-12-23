@@ -18,6 +18,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process"
@@ -73,9 +74,24 @@ type Place struct {
 	// a call sends is not read (send.go).
 	Private func() (*private.List, error)
 	Repo    func(dir string) sio.VersionControl
+	// Card says whether the call is on the branch of an issue in a project that se-flow manages; nil: it is not.
+	Card func() bool
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
+
+// owns says whether repo, as a command names it, is the repository of the project: "" is that of the folder. Where Git does not
+// tell the name of the project's own, each one can be it.
+func (p Place) owns(repo string) bool {
+	if repo == "" || p.VCS == nil {
+		return true
+	}
+	own, err := issues.Origin(p.VCS)
+	parts := strings.Split(strings.TrimSuffix(repo, ".git"), "/") // HOST/OWNER/REPO, or an address
+	return err != nil || own == "" || len(parts) < 2 || strings.EqualFold(own, strings.Join(parts[len(parts)-2:], "/"))
+}
+
+func (p Place) card() bool { return p.Card != nil && p.Card() }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
@@ -96,6 +112,7 @@ const (
 	link     = "files.link-outside"
 	home     = "templates.home"
 	replaced = "tools.replaced"
+	flowNew  = "git.flow-new"
 )
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
@@ -255,17 +272,22 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 	if r.Flow != nil && at.flow() {
 		r.Expectation, r.Remedy, x.Remedy = r.Flow.Expectation, r.Flow.Remedy, ""
 	}
+	remedy := cmp.Or(x.Remedy, r.Remedy)
+	if x.Hint != "" {
+		remedy += "; " + x.Hint
+	}
 	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
-		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
+		Remedy: remedy, Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
 
 // simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
-	if !shell.Shell(a.Tool) {
+	k, ok := shell.KindOf(a.Tool)
+	if !ok {
 		return []shell.Run{{Words: append([]string{a.Tool}, quietly(a.Args)...)}}
 	}
-	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
+	runs, _ := shell.Runs(strings.Join(a.Args, " "), k, env)
 	return runs
 }
 
@@ -299,6 +321,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			if ok {
 				add(x)
 			}
+		}
+		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
+			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
 		}
 	}
 	for _, x := range e.read(a, at) {

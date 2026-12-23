@@ -1152,7 +1152,7 @@
   want:
     exit: 2
     stderr_contains: [se.yaml]
-    remedy: /se-config
+    remedy: /se:cfg
     unchanged: [.se]
   status: ready
   note: The sentinel rule settings.files refuses the agent's writes to se.yaml (C29.u5). The same change typed by the person is S3.1.r4.
@@ -2288,6 +2288,16 @@
 
           The sum is right.
     - file:
+        path: reqs/R1.md
+        text: |
+          ---
+          id: R1
+          kind: requirement
+          serves: [G1]
+          ---
+
+          Add gives the sum: 1 and 2 give 3.
+    - file:
         path: calc/calc.go
         text: |
           // traces: G1
@@ -2297,7 +2307,7 @@
     - file:
         path: calc/calc_test.go
         text: |
-          // traces: G1
+          // serves: R1
           package calc
 
           import "testing"

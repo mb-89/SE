@@ -337,8 +337,14 @@ func TestItemIDOfAPage(t *testing.T) {
 		"id: Budget\nkind: requirement": "Budget", "id: Story 4\ntraces: []": "Story 4",
 		"title: x\n  id: R1": "", "se:\n  template: se-std/pugh@1.0.0\n  id: pump\n  state: draft": "pump", "se:\n  id: intro\nauthor:\n  state: Ohio": "",
 	} {
-		if got := ItemID([]byte("---\n" + front + "\n---\n# T\n")); got != want {
-			t.Errorf("%q: %q; want %q", front, got, want)
+		page := "---\n" + front + "\n---\n# T\n"
+		for _, b := range []string{page, strings.ReplaceAll(page, "\n", "\r\n")} {
+			if got := ItemID([]byte(b)); got != want {
+				t.Errorf("%q: %q; want %q", b, got, want)
+			}
+		}
+		if got := ItemID([]byte(strings.ReplaceAll("---\n"+front+"\n---\n# T\n", "\n", "\r\n"))); got != want {
+			t.Errorf("with the line ends of Windows: %q: %q; want %q", front, got, want)
 		}
 	}
 }

@@ -184,6 +184,14 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
+// AgentEnv gives env as a program has it that an agent of the session starts: it asks its environment who acts, and never
+// takes the agent for the person (TF2).
+func AgentEnv(env map[string]string, session string) map[string]string {
+	out := WithChat(env, session)
+	out[SessionVar], out[withinVar] = session, "1"
+	return out
+}
+
 // withinVar is set in each program that a Claude Code session starts.
 const withinVar = "CLAUDECODE"
 

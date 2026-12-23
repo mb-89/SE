@@ -63,6 +63,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.flow-new",
+  "Value": "off",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.force-push",
   "Value": "block",
   "Source": "default",
@@ -735,6 +742,41 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-110.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-111.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-113.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-114.level",
+  "Value": "info",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-115.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -987,6 +1029,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.tlf-001.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.vc-001.level",
   "Value": "warning",
   "Source": "default",
@@ -1033,6 +1082,13 @@
   "Value": "on",
   "Source": "project",
   "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "tests.baseline",
+  "Value": "off",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {

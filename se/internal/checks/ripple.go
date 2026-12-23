@@ -95,13 +95,20 @@ func (t *checkRun) graph() *graph {
 		}
 	}
 	var all []Node
+	of := map[string][]Node{}
 	for _, p := range t.tree() {
 		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b, t.needs())...)
+			of[p] = nodesOf(p, b, t.needs())
+			t.texts[p] = b
 		}
+	}
+	t.lookFor(of)
+	for p, ns := range of {
+		t.marks(p, t.texts[p], ns)
+		all = append(all, ns...)
 	}
 	return newGraph(all)
 }
@@ -287,14 +294,14 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
-	was := map[string]string{} // the texts of the pages that changed, at the base
+	was, held := map[string]string{}, map[string]Node{} // the texts of the pages that changed, at the base
 	for _, p := range h.changed {
 		if path.Ext(p) != ".md" {
 			continue
 		}
 		for _, n := range h.at(base, p) {
-			if _, ok := was[n.ID]; !ok {
-				was[n.ID], h.place[n.ID] = n.Text, p
+			if o, ok := held[n.ID]; !ok || n.beats(o) {
+				held[n.ID], was[n.ID], h.place[n.ID] = n, n.Text, p
 			}
 		}
 	}
@@ -667,7 +674,7 @@ func (h *past) tested(at, on Node) string {
 			break
 		}
 		if text, ok2 := s.Texts[on.ID]; ok && ok2 {
-			was = facets(text, on.part)
+			was = on.facetsOf(text)
 		}
 	}
 	if plain(was) == plain(on.says()) {
@@ -744,6 +751,13 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if t.broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
+	if g.inBacklog(args[0]) {
+		says := args[0] + " is in the backlog, and out of the trace"
+		if with := g.hangs[args[0]]; len(with) > 0 {
+			says += "; with it: " + strings.Join(with, ", ")
+		}
+		return cli.Result(says)
+	}
 	i, part, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {
@@ -751,8 +765,10 @@ func Trace(x sio.IO, args []string) cli.Answer {
 		}
 		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
 	}
-	if n := g.nodes[i]; part != "" && !hasFacet(n.Text, part) {
-		return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+	if n := g.nodes[i]; part != "" {
+		if _, ok := n.facet(part); !ok {
+			return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+		}
 	}
 	return cli.Result(g.told(i, part))
 }
@@ -779,7 +795,8 @@ func (g *graph) named(id string) (i int, part string, near []string) {
 	return -1, "", cli.Closest(id, all)
 }
 
-// told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one.
+// told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one, and
+// what only another facet names is nothing that this one rests on.
 func (g *graph) told(i int, part string) string {
 	n := g.nodes[i]
 	head := n.label()
@@ -788,14 +805,20 @@ func (g *graph) told(i int, part string) string {
 	} else {
 		head = strings.Replace(head, "("+n.Path, "("+kindName(n.Kind)+", "+n.Path, 1)
 	}
-	below := g.below
+	above, below := g.above, g.below
 	if part != "" {
 		head = n.ID + "." + part + " of " + head
 		below = slices.Clone(below)
 		below[i] = slices.DeleteFunc(slices.Clone(below[i]), func(e edge) bool { return e.part != "" && !strings.Contains(e.part, part) })
+		if f, _ := n.facet(part); len(n.Facets) > 0 {
+			above = slices.Clone(above)
+			above[i] = slices.DeleteFunc(slices.Clone(above[i]), func(e edge) bool {
+				return e.why == "serves" && !slices.ContainsFunc(f.On, func(id string) bool { to, _, ok := g.find(id); return ok && to == e.to })
+			})
+		}
 	}
 	lines := []string{head}
-	up := g.reach(i, g.above)
+	up := g.reach(i, above)
 	slices.Reverse(up)
 	if len(up) == 0 {
 		lines = append(lines, "rests on: nothing")
@@ -1214,7 +1237,13 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	for _, l := range now {
+	return append(out, lookFound(now)...)
+}
+
+// lookFound gives the finding of each look.
+func lookFound(ls []Look) []Finding {
+	out := []Finding{}
+	for _, l := range ls {
 		out = append(out, l.finding())
 	}
 	return out

@@ -200,7 +200,8 @@ package msg
 	#Stamp...
 	type:     "trace"
 	links:    {[string]: [...#Text]} @go(,type=map[string][]string)
-	orphans:  [...#Text]             @go(,type=[]string)
+	orphans:  [...#Text]             @go(,type=[]string) // what no requirement needs any more
+	bare?:    [...#Text]             @go(,type=[]string) // the files that trace to nothing
 	suspects: {[string]: [...#Text]} @go(,type=map[string][]string)
 	clipped:  [...#Text]             @go(,type=[]string)
 }
@@ -328,6 +329,7 @@ package msg
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
+	each?:    bool // each ask runs beside the others, for a request whose work takes minutes for one caller
 	stuck?:   int & >0 // seconds after its wait at which a responder that has not come back is ended and started again; else 30
 	act:      _
 	if !reserved {act: null}
@@ -454,14 +456,14 @@ package msg
 	key:       "id"
 	group:     "path"
 	count:     "severity"
-	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
+	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub); the tool files that SE does not take (toolfile)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
 }
 
 #values: "trace/current": {
 	type:      "trace"
-	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"
+	holds:     "the trace derived from what exists: links, orphans, files that trace to nothing, suspects, clipped branches, per requirement"
 	invariant: #Trace
 	default:   #Unknown
 }
@@ -822,26 +824,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "work/backlog": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "moves an item to the backlog with a reason"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text, reason: #Text})
-	guarantee: #Verdict
-}
-
-#requests: "work/unbacklog": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "takes an item out of the backlog into the plan (F53)"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text})
-	guarantee: #Answer
-}
-
 #requests: "plan/bless": {
 	asks:     "request"
 	answers:  "verdict"
@@ -874,6 +856,16 @@ package msg
 	does:     "lists each module that answers in the workspace, its requests, how often each was asked since the hub started, how long an answer took and how many were refused"
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
+}
+
+#requests: "tool/run": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "runs a command of a tool file of the project (se help tool file) for the agent, in a process of the agent's session, and gives what the tool answers; a command that is only the person's is refused"
+	wait:     600 // a round of a tool may take minutes; the module ends it before
+	each:     true
+	assume: args: close({tool: #Text, command: #Text, args?: [...string], stdin?: string})
+	guarantee: #Answer
 }
 
 #requests: "pages/open": {

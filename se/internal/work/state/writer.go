@@ -76,7 +76,7 @@ func Counts(v sio.Value) (map[string]any, error) {
 		n := 0
 		for _, m := range v.Messages {
 			if tr, ok := m.(*msg.Trace); ok {
-				n += len(tr.Orphans) + len(tr.Clipped)
+				n += len(tr.Orphans) + len(tr.Bare) + len(tr.Clipped)
 				for _, s := range tr.Suspects {
 					n += len(s)
 				}
@@ -96,8 +96,11 @@ func Counts(v sio.Value) (map[string]any, error) {
 
 // silent are the members of Findings that a workspace can be without after its start, so a count cannot wait for them:
 // findings/se gets a fault of SE from the command that had it, findings/items comes with the item index, which a process
-// with no daemon starts at the first ask, and nothing writes findings/install yet.
-func silent() []string { return []string{"findings/se", "findings/items", "findings/install"} }
+// with no daemon starts at the first ask, nothing writes findings/install yet, and findings/toolfile is written only in a
+// project with a tool file.
+func silent() []string {
+	return []string{"findings/se", "findings/items", "findings/install", "findings/toolfile"}
+}
 
 // Settled says whether v, the family Findings, has the findings of each writer that gives them at the start of a
 // workspace. Until then no count of them is a zero, and nobody can say that there is no finding.

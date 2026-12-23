@@ -112,6 +112,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return 0, "", ""
 	}
+	if f, ok := fs.(sio.Files); ok && p.Mark != nil {
+		a.Act = doors.Mark(f, ev, p.Mark)
+	}
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {
@@ -122,8 +125,8 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
 	}
-	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
-		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
+	if l, ok := line.Of(a); ok { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
+		out.Input, _ = ad.Door(ev, line.WithChat(l, env, ev.Chat)) // Claude Code takes a rewrite
 	}
 	if out.Context == "" && out.Input == "" {
 		return 0, "", ""

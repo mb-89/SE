@@ -102,13 +102,24 @@ errors:
     remedy: do what the line says, then update SE again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: ins-016
+    name: install.editable
+    description: SE cannot use a component from its folder on this machine. The build that the project had stays in use.
+    remedy: do what the line says in the folder of the component, then run RUNME setup install again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+
+# The paths the module owns (MOD1.5): the record of the editable components of one clone.
+owns:
+  - {path: ".se/modules/", local: true}
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Installation"
 note: "RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start"
 io: ["installation"]
 outside:
-  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process]}
+  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process, toolfile]}
 ports:
   record: {port: out item, name: install/record}
   findings: {port: out finding, name: findings/install}

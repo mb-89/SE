@@ -2,7 +2,7 @@
 // Its decisions are what only the person decides. Each answer stands in the decision that it answers, so the answered
 // document is the record.
 
-template: {name: "retro", version: "1.2.0", ancestry: []}
+template: {name: "retro", version: "1.2.1", ancestry: []}
 
 // What the person said to one version of a decision, on the issue that asks it or in a chat. With no act it is a comment alone.
 #Answer: close({
@@ -18,7 +18,7 @@ template: {name: "retro", version: "1.2.0", ancestry: []}
 	// The address of the comment of the person.
 	source?: =~"^https://"
 	at!:     string & !=""
-	if by == "person" {source!: string}
+	if by != _|_ if by == "person" {source!: string}
 	if act == _|_ {text!: string}
 	if act != _|_ {
 		if act == "pick" {option!: string}

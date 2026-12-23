@@ -20,6 +20,8 @@ import (
 type facts struct {
 	mu     sync.Mutex
 	home   home
+	seen   time.Time     // when the folder of home was looked at last
+	disk   *files.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
 	config config
 	heads  map[string]sio.Commit // the commit that Head gave last for a ref
 	told   []answer              // the last answers of history, the newest last
@@ -61,7 +63,7 @@ func (r *Real) facts() *facts {
 }
 
 func newFacts() *facts {
-	return &facts{heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}}
+	return &facts{disk: files.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}}
 }
 
 // place names the repository of r in a Memory: its folder, and the variables that can change what git says.
@@ -108,8 +110,11 @@ func shared[T any](r *Real, what string, fn func() (T, error)) (T, error) {
 // no other part: a hook asks it first.
 func In(mem *files.Memory, dir string) *Real {
 	r := &Real{Dir: dir, Hurry: true}
-	if mem != nil && mem.Beside(r.place(), nil) != nil {
-		r.Memory = mem
+	if mem != nil {
+		r.homes, _ = mem.Beside(keptHomes, nil).(string)
+		if mem.Beside(r.place(), nil) != nil {
+			r.Memory = mem
+		}
 	}
 	h, err := r.where()
 	if err != nil || h.top == "" {

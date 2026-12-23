@@ -55,6 +55,12 @@
   v: 1
   value: "off"
 - by: se
+  key: guard.git.flow-new
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
   key: guard.git.force-push
   source: default
   type: settings
@@ -631,6 +637,36 @@
   v: 1
   value: error
 - by: se
+  key: rule.chk-110.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-111.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-113.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-114.level
+  source: default
+  type: settings
+  v: 1
+  value: info
+- by: se
+  key: rule.chk-115.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -847,6 +883,12 @@
   v: 1
   value: warning
 - by: se
+  key: rule.tlf-001.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
   key: rule.vc-001.level
   source: default
   type: settings
@@ -884,6 +926,12 @@
   value: warning
 - by: se
   key: tests.background
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
+  key: tests.baseline
   source: default
   type: settings
   v: 1

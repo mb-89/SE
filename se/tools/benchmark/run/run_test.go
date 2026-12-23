@@ -269,6 +269,12 @@ func TestARunNeedsTheBlessOfItsIssue(t *testing.T) {
 			t.Fatalf("with the bless %q: %v, %d sessions", blessed, err, len(o.seen))
 		}
 	}
+	asks := b.o.Blessed
+	b.o.Blessed = nil // a program that cannot ask who blessed it starts nothing for an agent
+	if _, err := b.Run(agent); err == nil || len(o.seen) != 0 {
+		t.Fatalf("with nobody to ask: %v, %d sessions", err, len(o.seen))
+	}
+	b.o.Blessed = asks
 	blessed = "benchmark-0.4.0"
 	if a := answer(t, b.Run, agent); !strings.Contains(a.Text, HistoryDir) || len(o.seen) == 0 {
 		t.Errorf("after the bless: %+v", a)

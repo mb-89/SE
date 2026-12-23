@@ -28,6 +28,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/statedir"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -111,6 +112,7 @@ type Index struct {
 	byID    lookup          // id to the paths that have it
 	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
+	kinds   lookup          // the letters of an ID (Letters) to the paths that hold one with them
 	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
@@ -448,28 +450,11 @@ func firstLine(s string) string {
 	return l
 }
 
-const openFence = "---\n"
-
 // fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
 // gives its whole text as the body. Ported from quackitect (src/index/front.go).
 func fenced(text string) (head, body string, ok bool) {
-	said := strings.ReplaceAll(text, "\r\n", "\n")
-	if !strings.HasPrefix(said, openFence) {
-		return "", said, false
-	}
-	start := len(openFence)
-	end := strings.Index(said[start:], "\n---")
-	if end < 0 {
-		return "", said, false
-	}
-	head = said[start : start+end]
-	body = said[start+end+len("\n---"):]
-	if cut := strings.IndexByte(body, '\n'); cut >= 0 {
-		body = body[cut+1:]
-	} else {
-		body = ""
-	}
-	return head, body, true
+	f, ok := keep.Cut([]byte(text))
+	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.LF(f.Body), ok
 }
 
 // uncoded gives a Markdown text without its fenced code, and with a space for each code span.
@@ -545,6 +530,7 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
 	for _, id := range e.defines() {
 		do(x.ids, id)
+		do(x.kinds, Letters(id))
 	}
 	if e.names() {
 		do(x.items, vc.NormalID(e.Named))
@@ -610,7 +596,7 @@ func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
-	x.byID, x.byName, x.ids, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
+	x.byID, x.byName, x.ids, x.kinds, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
 	es := x.entries
 	x.entries = make(map[string]*Entry, len(es))
 	for _, p := range slices.Sorted(maps.Keys(es)) {

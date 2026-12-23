@@ -2,6 +2,7 @@
 package checks
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -28,11 +29,14 @@ import (
 // path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
 // gone with open findings is checked: they close). A folder stands for the files below it, and the ID of a rule
 // narrows the answer to its findings: of every file, or of the paths named with it. Many findings come as a count per rule
-// (grouped). `se check --trace` tells what each requirement stands at (traceCheck). One path that no check reads is not built yet.
+// (grouped). `se check --trace` tells what each requirement stands at (traceCheck), and `se check --cost` what each rule costs (Costs). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
-	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release] or se check --trace"
+	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release], se check --trace or se check --cost"
 	if len(args) > 0 && args[0] == "--trace" {
 		return traceCheck(x, args[1:])
+	}
+	if len(args) == 1 && args[0] == "--cost" {
+		return Costs(x)
 	}
 	var paths, rules []string
 	var changed, all, release, folder bool
@@ -360,43 +364,29 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	return res, t.flush(whole)
 }
 
-// looked adds the open looks to the findings of a check of the whole tree, and gives what to keep of them: the looks of
-// each file, and none of a file that had one.
+// looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
+// what to keep of them: those of each file, and none of a file that had one.
 func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
-	severity, on := level(t.layers(chat), lookRule, "")
-	var open []Look
-	if on {
-		var err error
-		if open, _, err = looks(t, t.graph()); err != nil {
-			return nil, err
+	in, rules := t.layers(chat), append(graphIDs(), lookRule)
+	now := []Finding{}
+	if slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
+		g := t.graph()
+		g.inModule = t.inModule
+		if _, on := level(in, lookRule, ""); on {
+			open, _, err := looks(t, g)
+			if err != nil {
+				return nil, err
+			}
+			now = lookFound(open)
 		}
+		now = atLevel(in, append(now, g.judged()...))
 	}
-	fs, err := lookChanges(t.x, open)
+	fs, err := graphChanges(t.x, rules, now)
 	if err != nil {
 		return nil, err
 	}
-	return keptLooks(fs, severity, res)
-}
-
-// keptLooks gives the findings fs of the looks as they are kept, at the severity, and adds the open ones to res.
-func keptLooks(fs []Finding, severity string, res *Result) (out []keptFile, err error) {
-	by := map[string][]Finding{}
-	for _, f := range fs {
-		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			if f.Severity != "info" { // a prepared look waits for the person, and stops nothing on the way there
-				f.Severity = severity
-			}
-			by[f.Path], res.Found = append(by[f.Path], f), append(res.Found, f)
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(by)) {
-		shaped, err := ShapeAll(by[p])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, keptFile{p: p, ids: []string{lookRule}, shaped: shaped})
-	}
-	return out, nil
+	res.Found = append(res.Found, now...)
+	return keptGraph(rules, fs)
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.
@@ -501,7 +491,7 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	}
 	in := t.layers(chat)
 	found := []Finding{}
-	for _, f := range Prose(b) {
+	for _, f := range t.costs.timed(proseGroup(), func() []Finding { return Prose(b) }) {
 		if severity, on := level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity
 			found = append(found, f)
@@ -540,7 +530,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
-		{id: string(errid.LanguageNew), reads: func(p string) bool { return languageOf(p) != "" }, find: newLanguage, places: byFile},
+		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecord), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
@@ -633,7 +623,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		fs := r.find(t.x, t, p, b)
+		fs := t.costs.timed(r.id, func() []Finding { return r.find(t.x, t, p, b) })
 		old := t.old(r, severity, p, b, fs)
 		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
@@ -652,9 +642,12 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
 // file p. The package reads no issue and no forge.
 func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	return func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
+			t.refs.path, t.refs.text, t.refs.found = p, b, issuerefs.Check(p, b)
+		}
 		var out []Finding
-		for _, f := range issuerefs.Check(p, b) {
+		for _, f := range t.refs.found {
 			if f.Rule == rule {
 				out = append(out, Finding{Line: f.Line, Cause: f.Cause, Remedy: f.Remedy})
 			}

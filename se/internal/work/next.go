@@ -36,6 +36,9 @@ type Answer struct {
 	Due string
 	// Need is the one decision that waits for the person: the last line of each answer (F7.e).
 	Need Need
+	// Unneeded is the line on what no requirement needs any more, once no look at a changed text is open (story 3.2); "" when
+	// there is nothing.
+	Unneeded string
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -187,6 +190,9 @@ func cycle(steps []state.Step) []string {
 	return nil
 }
 
+// shownUnneeded is how many things that nothing needs the answer names.
+const shownUnneeded = 10
+
 // Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault. In a
 // project that se-flow manages the lines of the flow come first, and no step of SE follows. The need ends each answer.
 func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Line()), "\n") }
@@ -229,6 +235,9 @@ func (a Answer) lines() []string {
 	}
 	if a.Due != "" && a.Foreign == "" {
 		lines = append(lines, a.Due)
+	}
+	if a.Unneeded != "" && a.Foreign == "" {
+		lines = append(lines, a.Unneeded)
 	}
 	if a.Handover != "" && a.Foreign == "" {
 		lines = append(lines, "handover: "+a.Handover)

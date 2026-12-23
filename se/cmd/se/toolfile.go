@@ -1,0 +1,60 @@
+package main
+
+import (
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"se/internal/install"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
+	"se/internal/module"
+	"se/internal/module/world"
+	"se/internal/toolfile"
+	side "se/internal/tools"
+)
+
+// toolIdle is how long the process of a tool file stays with no ask.
+const toolIdle = 5 * time.Minute
+
+// toolFiles is the part of the module toolfile (TF2).
+func toolFiles() module.Part {
+	return toolfile.Part(seHas,
+		func(h module.Host, top string) toolfile.Door { return toolDoor{h.Memory, h.Env, top} })
+}
+
+// seHas says whether this SE has a side tool with the name.
+func seHas(name string) bool { return side.Has(files.Real{Root: seCopy()}, name) }
+
+// toolDoor is the real door to the tool files of the project at top.
+type toolDoor struct {
+	mem *files.Memory
+	env map[string]string
+	top string
+}
+
+func (d toolDoor) Files() sio.Files { return disk(d.mem, d.env, d.top) }
+
+func (d toolDoor) Modules() fs.FS { return world.Modules(d.env) }
+
+func (d toolDoor) Stamp(p string) string {
+	return programs.StampOf(filepath.Join(d.top, filepath.FromSlash(p)))
+}
+
+func (d toolDoor) Serve(source, session string) sio.Lines {
+	var env []string
+	for k, v := range harness.AgentEnv(d.env, session) {
+		env = append(env, k+"="+v)
+	}
+	slices.Sort(env)
+	return &programs.Lines{Real: programs.Real{Dir: d.top, Env: env}, File: source, Args: []string{"serve"}, Idle: toolIdle}
+}
+
+func (d toolDoor) Skill(tool string) {
+	x := world.Installation(d.env)
+	x.Env = d.env
+	_ = install.ToolSkill(x, tool) // without it the shell and the agent still have the tool
+}

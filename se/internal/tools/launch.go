@@ -32,6 +32,12 @@ type Launcher struct {
 	Programs sio.Programs
 }
 
+// Has says whether SE's copy, whose files are f, has the source of the side tool name (L1).
+func Has(f sio.Files, name string) bool {
+	_, err := f.Read("tools/" + name + "/go.mod")
+	return err == nil
+}
+
 // Launch runs the side tool name with args and gives its exit code (L2). It builds the tool first when the cache
 // holds no build of its source (L4 to L6). A tool with no source gives an error that wraps sio.ErrNotImplemented
 // ("not built yet", L8); Go missing and a failed build give a *msg.Refusal.
@@ -43,7 +49,7 @@ func (l Launcher) Launch(name string, args []string, stdin io.Reader, stdout, st
 	if strings.ContainsAny(name, `/\`) || name == "" || name == "." || name == ".." {
 		return 0, notBuilt(name)
 	}
-	if _, err := l.Files.Read(src + "/go.mod"); err != nil {
+	if !Has(l.Files, name) {
 		return 0, notBuilt(name)
 	}
 	sum, err := l.source(src)

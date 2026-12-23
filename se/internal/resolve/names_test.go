@@ -29,6 +29,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/toolfile"
 	"se/internal/vc"
 	"se/internal/work"
 	"se/tools/benchmark"
@@ -292,8 +293,8 @@ func TestNameIsDeclared(t *testing.T) {
 		"internal/items/module.yaml": items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
 		"internal/log/module.yaml": selog.ModuleName, "internal/pages/module.yaml": pages.ModuleName,
 		"internal/process/module.yaml": process.ModuleName, "internal/settings/module.yaml": settings.ModuleName,
-		"internal/sedoc/module.yaml": sedoc.ModuleName,
-		"internal/vc/module.yaml":    vc.ModuleName, "internal/work/module.yaml": work.ModuleName,
+		"internal/sedoc/module.yaml":    sedoc.ModuleName,
+		"internal/toolfile/module.yaml": toolfile.ModuleName, "internal/vc/module.yaml": vc.ModuleName, "internal/work/module.yaml": work.ModuleName,
 		"tools/benchmark/module.yaml": benchmark.ModuleName,
 	}
 	ms := builtinModules(t)

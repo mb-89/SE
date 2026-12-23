@@ -2,6 +2,7 @@ package io
 
 import (
 	"errors"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -128,4 +129,13 @@ func IsProject(f interface {
 }) bool {
 	b, err := f.Read(ProjectFile)
 	return err == nil && MarkOf(b) != Foreign || err != nil && !errors.Is(err, ErrNotFound)
+}
+
+// FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
+const FlowTool = ".flow/flow.html"
+
+// HasFlow says whether the files hold the tool of se-flow: then the work of the project goes through issues.
+func HasFlow(f Files) bool {
+	names, err := f.List(path.Dir(FlowTool))
+	return err == nil && slices.Contains(names, path.Base(FlowTool))
 }
