@@ -11,6 +11,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/log"
 	"se/internal/module"
 	processpart "se/internal/process/part"
 	"se/internal/sedoc"
@@ -26,8 +27,14 @@ const hostCommand = "modules"
 // of the local door that the hub holds.
 func hostParts(door *localdoor.Socket) map[string]module.Part {
 	keeps := remembers(files.NewMemory())
-	return map[string]module.Part{"agent": keeps(agentpart.Run(agentCommands(), door)), "checks": keeps(part.Run), "clock": clockpart.Run,
-		"learn": keeps(learn.Run), "process": keeps(processpart.Run), "sedoc": keeps(sedoc.Run), "shell": keeps(cliPart), "work": keeps(work.Run)}
+	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "checks": part.Run, "help": answers(helpAnswers()), "install": updatesPart,
+		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": answers(pagesAnswers()), "process": processpart.Run, "sedoc": sedoc.Run,
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "vc": vcPart, "work": work.Run}
+	for name, p := range parts {
+		parts[name] = keeps(p)
+	}
+	parts["clock"] = clockpart.Run
+	return parts
 }
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.

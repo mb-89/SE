@@ -16,30 +16,24 @@ import (
 	"se/internal/pages/data"
 )
 
-// daemonAnswers gives the answers that the daemon runs: those of the pages and of the help. The ones of the command line run
-// in the module host (cliPart).
-func daemonAnswers() []app.Answerer {
-	return []app.Answerer{
-		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })}
+// pagesAnswers gives the answers of the module pages.
+func pagesAnswers() app.Answerer {
+	return app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) })
 }
 
-// cliPart is the part of the command line in the module host: its answers in each workspace. The hook door runs commands
-// there too, and they ask the other modules in the name of the command line.
-func cliPart(h module.Host) (func(), error) {
-	for _, a := range app.Answerers() {
-		if _, err := answers(h.Env, a)(h); err != nil {
-			return nil, err
-		}
-	}
-	return func() {}, nil
+// helpAnswers gives the answers of the module help.
+func helpAnswers() app.Answerer {
+	return app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })
 }
 
-// answers is the part that runs the answers a of one element in each workspace the hub opens. They run once, whatever
-// number of sessions and shells ask.
-func answers(env map[string]string, a app.Answerer) module.Part {
+// answers is the part that runs the answers as in each workspace the hub opens. They run once, whatever number of sessions
+// and shells ask. The part of the command line is one: the hook door runs commands in the module host too, and they ask the
+// other modules in the name of the command line.
+func answers(as ...app.Answerer) module.Part {
 	return func(h module.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, env, top, hb, a) })
+		for _, a := range as {
+			h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, h.Env, top, hb, a) })
+		}
 		return func() {}, nil
 	}
 }

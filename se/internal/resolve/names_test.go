@@ -56,7 +56,7 @@ func words() map[string]string {
 // playsAnother are the files that open the port of another module by its ModuleName, each with the module and the
 // reason (MOD1.16). A place that is gone makes the test red, so the list only shrinks.
 func playsAnother() map[string]string {
-	const daemon = "runs the part in the daemon until MOD2 (#2863) moves it"
+	const daemon = "runs the part until its code moves to the module (MOD2 #2863)"
 	const test = "test support that plays the module on purpose"
 	return map[string]string{
 		"cmd/se/items.go items":                          daemon,

@@ -15,9 +15,10 @@ import (
 // on the notes bucket of the workspace, so Learn can keep, list and return the local notes live. The hub keeps the records
 // (sio.Recorder).
 //
-// open learns how many notes of the workspace at top are kept, at the start and after each change; nil: nobody asks.
-func Part(open func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open) }
+// open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
+// and after each change; nil: nobody asks.
+func Part(open func(env map[string]string) func(top string, n int)) module.Part {
+	return func(h module.Host) (func(), error) { return run(h, open(h.Env)) }
 }
 
 func run(host module.Host, told func(top string, n int)) (func(), error) {

@@ -2103,6 +2103,7 @@
         was:
           - help.templates
     parameters: []
+    part: true
     ports:
       ask:
         name:
@@ -2123,7 +2124,7 @@
     sentinel: []
     short: hlp
     title: Help
-  hash: 913b9f5528c3
+  hash: f17b699a57c2
   path: se/internal/help/module.yaml
   template: manifest/1
   type: item
@@ -3237,6 +3238,7 @@
           - process
         what: 'the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME'
     parameters: []
+    part: true
     ports:
       findings:
         name:
@@ -3253,7 +3255,7 @@
     sentinel: []
     short: ins
     title: Installation
-  hash: 83c93a1bb688
+  hash: 24aba71dfb50
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item
@@ -3797,6 +3799,7 @@
       state-folder:
         what: 'the user''s state folder: machine state, outside the repository'
     parameters: []
+    part: true
     ports:
       changed:
         name:
@@ -3849,7 +3852,7 @@
     sentinel: []
     short: itm
     title: Items
-  hash: 327a9251e6c2
+  hash: 17e830b02958
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -4335,6 +4338,7 @@
         was:
           - log.filter
     parameters: []
+    part: true
     ports:
       append:
         name:
@@ -4351,7 +4355,7 @@
     sentinel: []
     short: log
     title: Log
-  hash: "905201570035"
+  hash: dd3041fcd6f3
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
@@ -4455,6 +4459,7 @@
       obs:
         what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
     parameters: []
+    part: true
     ports:
       accept:
         name:
@@ -4596,7 +4601,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: 4e2288a21c50
+  hash: 69517d51649a
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -6272,6 +6277,7 @@
       - help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         key: component.release-notes
         schema: '*"on" | "off"'
+    part: true
     ports:
       effective:
         name:
@@ -6345,7 +6351,7 @@
         remedy: tell the person to type /se-config
     short: cfg
     title: Settings
-  hash: 0db3f66465b5
+  hash: 2ade40707786
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -6774,6 +6780,7 @@
       - local: true
         path: .se/ids.local
     parameters: []
+    part: true
     ports:
       ids:
         name:
@@ -6802,7 +6809,7 @@
     sentinel: []
     short: vc
     title: Version control
-  hash: bab1220d3080
+  hash: 27035b0d062f
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

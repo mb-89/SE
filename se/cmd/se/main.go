@@ -31,7 +31,6 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
-	"se/internal/log"
 	"se/internal/mcp"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -188,7 +187,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				processpart.Steps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
-				for _, a := range append(app.Answerers(), daemonAnswers()...) {
+				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
 					startAnswers(mem, env, top, b, a)
 				}
 				startItems(mem, env, top, b, false)
@@ -207,18 +206,6 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 // IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR): the real tests of HUB1.11 wait
 // past it. The person's hub always takes hub.IdleStop.
 const IdleEnv = "SE_HUB_IDLE"
-
-// daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
-func daemonParts(env map[string]string, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{settingsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
-	for _, a := range daemonAnswers() {
-		parts = append(parts, answers(env, a))
-	}
-	for i, p := range parts {
-		parts[i] = keeps(p)
-	}
-	return parts
-}
 
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
@@ -255,8 +242,7 @@ func serveHub(env map[string]string) int {
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
-	go lookForUpdates(env, done)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, remembers(mem))...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -305,31 +291,35 @@ func serveHub(env map[string]string) int {
 	return 0
 }
 
+// updatesEvery is how often SE asks RUNME for a new version of SE, after the one time at its start.
+const updatesEvery = time.Hour
+
+// updatesPart is the part of the module install: it asks RUNME for a new version of SE, for the star on the band. A test or
+// development hub (SE_HUB_DIR) has no installation.
+func updatesPart(h module.Host) (func(), error) {
+	done := make(chan struct{})
+	stop := func() { close(done) }
+	if h.Env[hub.DirEnv] != "" {
+		return stop, nil
+	}
+	x := world.Installation(h.Env)
+	x.Programs = programs.Real{}
+	go func() {
+		for next := 5 * time.Second; ; next = updatesEvery { // the install that started this hub writes its record last
+			select {
+			case <-done:
+				return
+			case <-clock.Real{}.After(next):
+				_ = install.Look(x)
+			}
+		}
+	}()
+	return stop, nil
+}
+
 // disk is the files port of the repository at top, or of no repository when top is "".
 func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	return world.Disk(mem, env, top)
-}
-
-// updatesEvery is how often the hub asks RUNME for a new version of SE, after the one time at its start.
-const updatesEvery = time.Hour
-
-// lookForUpdates asks RUNME for a new version of SE until done, for the star on the band. A test or development hub
-// (SE_HUB_DIR) has no installation.
-func lookForUpdates(env map[string]string, done <-chan struct{}) {
-	if env[hub.DirEnv] != "" {
-		return
-	}
-	x := world.Installation(env)
-	x.Programs = programs.Real{}
-	<-clock.Real{}.After(5 * time.Second) // the install that started this hub writes its record last
-	for {
-		_ = install.Look(x)
-		select {
-		case <-done:
-			return
-		case <-clock.Real{}.After(updatesEvery):
-		}
-	}
 }
 
 // nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.
