@@ -91,7 +91,6 @@ func newMemory(t *testing.T) *memory {
 	}
 	m.settings, m.daemon = &settings.Service{Port: port, Files: m.files}, daemon
 	t.Cleanup(m.quiet)
-	m.settings = &settings.Service{Port: port, Files: m.files}
 	itemindex.Serve(t, daemon, m.files, m.git)
 	return m
 }
@@ -138,6 +137,7 @@ func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
 	for _, a := range append(app.Answerers(), // and those that the daemon adds
+		app.On(settings.ModuleName, func(_ sio.HubPort, x sio.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
 		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
 		app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
@@ -212,11 +212,8 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 		c.Chat = id
 		if len(set) > 0 {
-			p, text, line := chatFiles(id, set, m.clock.Now())
-			if err := m.files.Seed(p, []byte(text)); err != nil {
-				return err
-			}
-			return m.appendFile(".se/op.log", line)
+			p, text := chatFile(id, set)
+			return m.files.Seed(p, []byte(text))
 		}
 	case "transcript":
 		chat, lines := transcriptStep(v)
@@ -385,14 +382,13 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case r.Cmd != "":
 		return m.cmd(t, c, r.Cmd, r.Stdin, nil)
 	case r.Prompt != "":
-		args, stdin := hookStdin(t, c, r, memRoot)
-		return m.se(c, nil, stdin, args)
+		return daemonHook(t, m.io(c, nil), hookStdin(t, c, r, memRoot))
 	case r.Hook != "":
-		args, stdin := hookStdin(t, c, r, memRoot)
+		stdin := hookStdin(t, c, r, memRoot)
 		if r.Hook == "PreToolUse" {
-			return toolCall(t, m.io(c, nil), stdin)
+			return daemonHook(t, m.io(c, nil), stdin)
 		}
-		return m.se(c, nil, stdin, args)
+		return m.se(c, nil, stdin, []string{"hook", r.Hook})
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, false)
 	case r.Call != "":
@@ -546,9 +542,6 @@ func TestMemoryWorld(t *testing.T) {
 	}
 	if s, ok := st.Files[".se/sessions/c1.yaml"]; !ok || s != "rule.chk-035.level: warning\n" {
 		t.Errorf("chat file %q", s)
-	}
-	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.chk-035.level warning") || !strings.Contains(s, "sha256=") {
-		t.Errorf("op log %q", s)
 	}
 	if c.Chat != "c1" || len(c.Extra) != 0 {
 		t.Errorf("chat %q, env %v", c.Chat, c.Extra)

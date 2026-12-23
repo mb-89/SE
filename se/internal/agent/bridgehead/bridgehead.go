@@ -64,15 +64,26 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return ad.Answer(unfinished("UserPromptSubmit", noHub, stdin))
 	}
+	var back sio.Answer
+	if ev.Kind == "prompt" || ev.Kind == "typed-command" && typed.Ours(ev.Name) { // the settings of the chat come first
+		if back = p.work(ev, env); back.Block {
+			return ad.Answer(back)
+		}
+	}
 	if a, ok := typedAnswer(ev, p); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+		if a.Block {
+			a.Reason = strings.TrimSuffix(a.Reason+"\n"+back.Notice, "\n")
+		} else {
+			a = with(a, back)
+		}
 		if ev.Kind == "prompt" {
 			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		return ad.Answer(a)
 	}
 	if ev.Kind == "prompt" {
-		if lines := guide(ev, h, p.Guide); len(lines) > 0 {
-			return ad.Answer(sio.Answer{Event: ev.Kind, Context: join("", lines)})
+		if a := with(sio.Answer{Event: ev.Kind, Context: join("", guide(ev, h, p.Guide))}, back); a.Context != "" || a.Notice != "" {
+			return ad.Answer(a)
 		}
 		return 0, "", ""
 	}

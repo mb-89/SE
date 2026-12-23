@@ -548,12 +548,12 @@ func setting(x sio.IO, key string) (value any, scope string) {
 	return v.Value, v.Scope
 }
 
-// switchedOff names each rule switched off in the project (F22): "rule.chk-031.on (project)".
+// switchedOff names each rule switched off in the project (F22): "rule.chk-031.level (project)".
 func switchedOff(x sio.IO, rules []string) []string {
 	var out []string
 	for _, id := range rules {
-		k := "rule." + id + ".on"
-		if v, scope := setting(x, k); v == false && scope != "default" {
+		k := api.LevelKey(id)
+		if v, scope := setting(x, k); v == "off" && scope != "default" {
 			out = append(out, k+" ("+scope+")")
 		}
 	}
@@ -568,10 +568,9 @@ func neverFired(x sio.IO, rules []string) []string {
 	_ = callInto(x, "E6.open_findings", `{"rule": ""}`, &open)
 	var out []string
 	for _, id := range rules {
-		k := "rule." + id + ".on"
 		fired := slices.ContainsFunc(open, func(f struct{ Rule string }) bool { return f.Rule == id }) ||
 			slices.ContainsFunc(ls, func(l string) bool { return strings.Contains(l, "\trule="+id) })
-		if v, _ := setting(x, k); v != false && !fired {
+		if v, _ := setting(x, api.LevelKey(id)); v != "off" && !fired {
 			out = append(out, id)
 		}
 	}

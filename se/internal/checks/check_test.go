@@ -37,7 +37,7 @@ func TestCheckForms(t *testing.T) {
 		"b/contracts.json:1: chk-029 error (C2 has no users); remedy: name the elements that use C2 in its users, or remove C2" {
 		t.Fatalf("since the checkpoint: %+v", a)
 	}
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.on: false\n")) // a release reads no chat layer (Q9)
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.level: \"off\"\n")) // a release reads no chat layer (Q9)
 	if a := Check(x, []string{"--all", "--release"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 3 files: 2 findings") {
 		t.Fatalf("all: %+v", a)
 	}

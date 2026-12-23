@@ -216,8 +216,8 @@ func Grown(f sio.Files, st Status) string {
 	if why == "" {
 		return ""
 	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
+	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides in a terminal with se cfg set " +
+		process.SizeKey + " " + process.Full + ` --project --why "it grew"`
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2

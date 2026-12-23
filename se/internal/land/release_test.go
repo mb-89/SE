@@ -18,7 +18,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
 	"se/internal/testsel"
 )
 
@@ -81,15 +80,15 @@ func TestReleaseNeedsAPerson(t *testing.T) {
 // tag on its tip.
 func TestReleaseTags(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed("se.yaml", []byte("rule.chk-035.level: \"warning\"\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-035.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.yaml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.chk-035.level: {value: warning, why: slow suite, by: person}\n"))
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.chk-029.on=false"}})
+	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.chk-029.level=off"}})
 	a, out := release(x, "n\n")
 	want := "0.1.0 (first release) on release: 1 push to main\nsteps not done: need, shape, red, build, acceptance; the release may not do what the need says\npasses: all checks\nproject settings off default: " +
-		"rule.chk-035.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
-		"again with project settings\npushes to main under chat settings since the last tag: 1 (push 1: rule.chk-029.on=false)\n" +
+		"rule.chk-035.level = warning (by the person: slow suite)\nchat settings: ignored, checks run " +
+		"again with project settings\npushes to main under chat settings since the last tag: 1 (push 1: rule.chk-029.level=off)\n" +
 		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
@@ -157,7 +156,7 @@ func TestReleaseWithAnInformation(t *testing.T) {
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.on: false\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.level: \"off\"\n"))
 	x.Env["SE_CHAT"] = "c1"
 	commit(t, tree, g, "ch6/contracts.json", "x")
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
@@ -232,8 +231,8 @@ func TestReleaseTestsNotRun(t *testing.T) {
 		!strings.Contains(a.Note.Cause, "chk-042 warning in main.go (tests not run: go is not installed)") {
 		t.Fatalf("runner missing: %+v", a)
 	}
-	_ = tree.Seed("se.yaml", []byte("rule.chk-042.on: false\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-042.on=false"}, {Key: "SE-Reason", Value: "ran by hand"}}, []string{"se.yaml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.chk-042.level: \"off\"\n"))
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	a, out = release(x, "y\n")
@@ -308,12 +307,9 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 // Finding 1 of the wave 4 review (C32, C04, Q9): no level and no on/off in a release comes from a chat, also for
 // SE's own rule chk-042.
 func TestReleaseIgnoresTheChat(t *testing.T) {
-	for _, set := range []string{"rule.chk-042.on false", "rule.chk-042.level info"} {
+	for _, set := range []string{"rule.chk-042.level: \"off\"\n", "rule.chk-042.level: info\n"} {
 		x, tree, g, _ := releaseWorld(t)
-		// the person types /se-config set in chat c1
-		if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
-			t.Fatalf("%s: %+v", set, a)
-		}
+		_ = tree.Seed(".se/sessions/c1.yaml", []byte(set)) // as /se:cfg set leaves it
 		x.Env["SE_CHAT"] = "c1"
 		commit(t, tree, g, "x.rb", "feat: x")
 		a, out := release(x, "y\n")

@@ -14,7 +14,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -55,7 +55,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -105,7 +105,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -139,7 +139,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -285,7 +285,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 1
+          components: {se: {config: {learn: {learn.retro_every: 1}}}}
     - commit: 'settings: learn.retro_every = 1'
     - commit: |-
         Push to dev 1
@@ -340,7 +340,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 1
+          components: {se: {config: {learn: {learn.retro_every: 1}}}}
     - commit: 'settings: learn.retro_every = 1'
     - commit: |-
         Push to dev 1

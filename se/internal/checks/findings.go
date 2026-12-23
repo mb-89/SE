@@ -382,13 +382,8 @@ func split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
 			in = append(in, f)
 			continue
 		}
-		o := Off{Finding: f}
-		for _, key := range []string{"rule.all.on", "rule." + f.Rule + ".on", "rule." + f.Rule + ".level"} {
-			if v, _ := set.Get(key); o.Key == "" && (v.Value == false || v.Value == "off") {
-				o.Key = key
-				o.Scope, o.By, o.Why = set.Who(key)
-			}
-		}
+		o := Off{Finding: f, Key: api.LevelKey(f.Rule)}
+		o.Scope, o.By, o.Why = set.Who(o.Key)
 		off = append(off, o)
 	}
 	return in, off

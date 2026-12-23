@@ -1103,7 +1103,7 @@
   text: 'Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists'
   serves: [F11.v, C04.e4]
   claims:
-    - 'F11: a chat setting is kept after a restart of its machine: the chat file is gone and is rebuilt from the chat''s own /se-config commands'
+    - 'F11: a chat setting is kept after a restart of its machine: the chat file is gone and is rebuilt from the chat''s own /se:cfg commands'
   level: system
   reqs: [F11]
   needs: [E2]
@@ -1114,12 +1114,18 @@
     - transcript:
         chat: c1
         lines:
-          - '{"type":"user","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"user","content":"/se-config set rule.chk-035.level warning"}}'
+          - '{"type":"system","subtype":"informational","content":"UserPromptExpansion operation blocked by hook:\nrule.chk-035.level = warning (session, person)\n\nOriginal prompt: /se:cfg set rule.chk-035.level warning","promptHookNotice":{"kind":"blocked","event":"UserPromptExpansion"},"sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.357"}'
   run:
-    prompt: /se-config show
+    steps:
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: resume
+      - prompt: /se:cfg get rule.chk-035.level
   want:
     exit: 0
-    stdout_contains: [rule.chk-035.level = warning (chat]
+    stdout_contains: [rule.chk-035.level = warning (session]
   status: ready
   note: The chat step starts the chat without the chat file; the transcript holds the typed command, as after a restart (A14, C04.e4).
   wave: 3
@@ -1768,14 +1774,14 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
-          rule.chk-031.on: false
-    - commit: 'settings: rule.chk-031.on = false'
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
+          rule.chk-031.level: "off"
+    - commit: 'settings: rule.chk-031.level = off'
     - commit: |-
         Push to dev 1
 
@@ -1794,7 +1800,7 @@
   want:
     exit: 0
     files:
-      .se/retros/retro-1/what-we-change.md: [Rules that are switched off, rule.chk-031.on (project)]
+      .se/retros/retro-1/what-we-change.md: [Rules that are switched off, rule.chk-031.level (project)]
   status: ready
   note: 'C31.u5 is CR-13 part 2 #36.'
   wave: 3
@@ -1813,7 +1819,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -1859,7 +1865,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -1909,7 +1915,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - sh: git checkout -q -b w1
     - file:
@@ -1969,7 +1975,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - sh: git checkout -q -b w1
     - file:
@@ -2031,7 +2037,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 1
+          components: {se: {config: {learn: {learn.retro_every: 1}}}}
     - commit: 'settings: learn.retro_every = 1'
     - commit: |-
         Push to dev 1
@@ -3398,7 +3404,7 @@
   text: 'Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default; a hand edit of the project file applies at the next read'
   serves: [F35.v, C04.u3]
   claims:
-    - 'F35.v: one setting in all three places resolves to the session (chat) value, and se config show names that layer'
+    - 'F35.v: one setting in all three places resolves to the session (chat) value, and se cfg get names that layer'
   level: system
   reqs: [F35]
   needs: [E2]
@@ -3409,19 +3415,19 @@
         path: se.yaml
         text: |
           rule.chk-035.level: warning
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
     - chat:
         id: c1
         set:
           rule.chk-035.level: info
   run:
-    cmd: se config show
+    cmd: se cfg get 'source != "default"'
     by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = info (chat; default error)
+      - rule.chk-035.level = info (session
     unchanged: [.se]
   status: ready
   note: Run by the agent in chat c1, so the chat layer is read (C39.u5). C04.u3 gives the form.
@@ -3442,16 +3448,16 @@
         path: se.yaml
         text: |
           rule.chk-035.level: warning
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
     - chat: c1
   run:
-    cmd: se config show
+    cmd: se cfg get 'source != "default"'
     by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = warning (project; default error)
+      - rule.chk-035.level = warning (project
     unchanged: [.se]
   status: ready
   wave: 3
@@ -3470,20 +3476,20 @@
     - file:
         path: se.yaml
         text: |
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: work.max_workers = 2'
     - chat: c1
   run:
-    cmd: se config show
+    cmd: se cfg get 'source != "default"'
     by: agent
   want:
     exit: 0
     stdout_contains:
-      - work.max_workers = 2 (project; default 1)
+      - work.max_workers = 2 (project
     stdout_not_contains: [rule.chk-035.level]
     unchanged: [.se]
   status: ready
-  note: se config show lists each setting that differs from its default (F36); work.max_workers shows that the answer is there.
+  note: the filter gives each setting that differs from its default (F36); work.max_workers shows that the answer is there.
   wave: 3
 - id: F35.vd
   source: F35.v
@@ -3502,24 +3508,24 @@
         path: se.yaml
         text: |
           rule.chk-035.level: warning
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
     - chat: c1
   run:
     steps:
-      - cmd: se config show
+      - cmd: se cfg get 'source != "default"'
         by: agent
       - file:
           path: se.yaml
           text: |
             rule.chk-035.level: info
-            work.max_workers: 2
-      - cmd: se config show
+            components: {se: {config: {work: {work.max_workers: 2}}}}
+      - cmd: se cfg get 'source != "default"'
         by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = info (project; default error)
+      - rule.chk-035.level = info (project
     unchanged: [se.yaml, .se]
   status: ready
   wave: 3

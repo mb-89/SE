@@ -59,6 +59,9 @@ parameters:
   - key: plan.deadline
     schema: 'string | *""'
     help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+  - key: work.max_workers
+    schema: int & >=0 | *1
+    help: how many workers the agent has at once
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
