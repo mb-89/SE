@@ -64,6 +64,11 @@ func like(pattern, key string) bool {
 	return ok && strings.HasSuffix(key, parts[len(parts)-1])
 }
 
+// Keys gives those of the keys that the query of a set names: the key itself, or a pattern with *.
+func Keys(keys []string, query string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return !like(query, k) })
+}
+
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
