@@ -121,7 +121,7 @@ func (t *checkRun) requirements(g *graph) ([]ReqVerdict, []Look, []string, error
 	var open []Look
 	var err error
 	if t.se() {
-		if open, _, err = looks(t, g); err != nil {
+		if open, _, err = looks(t.x, t.needs, g); err != nil {
 			return nil, nil, nil, err
 		}
 	}

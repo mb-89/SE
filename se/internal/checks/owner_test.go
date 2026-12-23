@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -71,12 +72,20 @@ func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 // comparing counts the compares of the files with an older commit: each starts programs.
 type comparing struct {
 	sio.VersionControl
-	n atomic.Int32
+	n    atomic.Int32
+	hold atomic.Pointer[pause]
 }
+
+// pause stops a compare until it is let go: a long history on a slow machine.
+type pause struct{ came, letGo chan struct{} }
 
 func (g *comparing) Changed(base string) ([]string, error) {
 	if base != "HEAD" {
 		g.n.Add(1)
+		if h := g.hold.Swap(nil); h != nil {
+			close(h.came)
+			<-h.letGo
+		}
 	}
 	return g.VersionControl.Changed(base)
 }
@@ -219,6 +228,59 @@ func TestOwnerComparesForAChangedText(t *testing.T) {
 		if got := LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
 			t.Errorf("%s with %q: the open looks are %q; want %q", c.file, c.text, got, c.look)
 		}
+	}
+}
+
+// IT1.6, chk-027: the read of a long history takes minutes on a slow machine. The owner answers meanwhile, also about a file that
+// changes then: an ask that waits for long is a stuck part for the hub, which ends the process, and all begins again.
+func TestOwnerAnswersWhileItReadsTheHistory(t *testing.T) {
+	const req = "docs/requirements.md"
+	w := newOwned(t, map[string]string{req: "- R1: a day costs at most 15 euros\n", "docs/a.md": "A.\n",
+		"tests/test_fee.py": "# serves: R1\ndef test_max():\n    pass\n"})
+	h := &pause{came: make(chan struct{}), letGo: make(chan struct{})}
+	w.git.hold.Store(h)
+	let := sync.OnceFunc(func() { close(h.letGo) })
+	t.Cleanup(let) // before the owner stops: it waits for the read
+	change := func(p, text string) {
+		_ = w.disk().Seed(p, []byte(text))
+		w.src.Emit(p)
+		w.x.Clock.(*clock.Fake).Advance(items.Window)
+	}
+	soon := func(what string, c <-chan struct{}) {
+		t.Helper()
+		for range 5000 { // a hang guard
+			select {
+			case <-c:
+				return
+			case <-time.After(time.Millisecond):
+				w.x.Clock.(*clock.Fake).Advance(items.Window)
+			}
+		}
+		t.Fatal(what)
+	}
+	change(req, "- R1: a day costs at most 20 euros\n")
+	soon("the owner reads no history", h.came)
+
+	change("docs/a.md", "[gone](gone.md)\n")
+	var one, whole cli.Answer
+	done := make(chan struct{})
+	go func() { defer close(done); one = Check(w.x, []string{"docs/a.md"}) }()
+	soon("an ask for one file waits for the history", done)
+	if !strings.Contains(one.Result, "chk-030") {
+		t.Errorf("while the history is read: %+v; want the finding of the new text", one)
+	}
+
+	all := make(chan struct{})
+	go func() { defer close(all); whole = Check(w.x, []string{"--all"}) }()
+	select {
+	case <-all:
+		t.Errorf("se check --all did not wait for the looks: %+v", whole)
+	case <-time.After(50 * time.Millisecond):
+	}
+	let()
+	soon("se check --all gets no answer", all)
+	if !strings.Contains(whole.Result, "chk-027") || !strings.Contains(whole.Result, "chk-030") {
+		t.Errorf("after the read: %+v; want the look at the test, and the broken link", whole)
 	}
 }
 
