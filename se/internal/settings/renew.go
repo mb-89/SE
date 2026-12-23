@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
+	"se/internal/io/keep"
 	"se/internal/msg"
 )
 
@@ -111,7 +112,11 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 		if len(done) == 0 {
 			return b, nil
 		}
-		return encode(doc), nil
+		now, err := keep.YAML(b, doc)
+		if err != nil {
+			return nil, unkept(ProjectFile, err)
+		}
+		return now, nil
 	})
 	if err != nil {
 		return nil, err

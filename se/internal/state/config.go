@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/keep"
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
@@ -141,7 +142,8 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) && (!project || committed(x.VCS, p)) {
 		return cli.Result("already set; nothing changed")
 	}
-	return store(x, p, write(l.data, key, text, reason), trailers, "settings: "+key+" = "+text, source, op, done)
+	data, err := write(l.data, key, text, reason)
+	return store(x, p, l.data, data, err, trailers, "settings: "+key+" = "+text, source, op, done)
 }
 
 // committed says whether HEAD holds the file as it is: a setting whose commit failed is not set for the project.
@@ -189,7 +191,8 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	if _, ok := keysOf(l.data)[key]; !ok {
 		return cli.Result(key + " is not set for this chat; nothing changed")
 	}
-	return store(x, p, settings.Unset(l.data, key), nil, "", source, op, "reset for this chat")
+	data, err := settings.Unset(l.data, key)
+	return store(x, p, l.data, data, err, nil, "", source, op, "reset for this chat")
 }
 
 // keysOf gives the keys of a settings file as it is, a module's key at the top included; none for a file that is
@@ -214,9 +217,15 @@ func layerFor(x sio.IO, scope, chat string) (layer, *cli.Answer) {
 	return l, &a
 }
 
-// store writes the layer p with data and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
-func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string) cli.Answer {
-	if err := x.Files.Write(p, data, settings.ModuleName); err != nil {
+// store writes the layer p, which was was, with data (err: why there is none) and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
+func store(x sio.IO, p string, was, data []byte, err error, trailers sio.Trailers, message, source, op, done string) cli.Answer {
+	if err == nil {
+		err = keep.Replace(x.Files, p, settings.ModuleName, was, data)
+	}
+	if errors.As(err, &keep.Lost{}) {
+		return cli.Refuse(errid.SettingsFileForm, p+": "+err.Error(), "change the setting in "+p+" by hand")
+	}
+	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
 	details := []string{learn.Hash(p, data)}

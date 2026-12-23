@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/keep"
 	wstate "se/internal/work/state"
 )
 
@@ -63,7 +64,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 	case len(args) == 4 && args[0] == "drop" && args[2] == "--reason" && strings.TrimSpace(args[3]) != "":
 		return drop(x, args[1], args[3])
 	case len(args) == 2 && (args[0] == "suspects" || args[0] == "gates"):
-		c, a, ok := readChange(x.Files, args[1])
+		c, _, a, ok := readChange(x.Files, args[1])
 		if !ok {
 			return a
 		}
@@ -113,7 +114,7 @@ func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
 		}
 	}
 	c := changeRequest{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: []string{}, Idea: idea}
-	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
+	if err := keep.Replace(x.Files, c.path(), owner, nil, c.text()); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change add again")
 	}
 	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")")
@@ -121,22 +122,21 @@ func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
 
 // drop closes a change request with the reason; the file stays (C34 use 5).
 func drop(x sio.IO, id, reason string) cli.Answer {
-	c, a, ok := readChange(x.Files, id)
+	c, old, a, ok := readChange(x.Files, id)
 	if !ok {
 		return a
 	}
 	if c.State == "closed" {
 		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed already", "nothing to do")
 	}
-	c.State, c.Reason = "closed", reason
-	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
+	if err := keep.Replace(x.Files, c.path(), owner, old, withKeys(old, "state: closed", "reason: "+strings.Join(strings.Fields(reason), " "))); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change drop again")
 	}
 	return cli.Result("closed " + c.ID)
 }
 
-// readChange reads the change request id; else the refusal, with the closest names.
-func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
+// readChange reads the change request id, with its bytes; else the refusal, with the closest names.
+func readChange(f sio.Files, id string) (changeRequest, []byte, cli.Answer, bool) {
 	c := changeRequest{ID: id}
 	b, err := f.Read(c.path())
 	if errors.Is(err, sio.ErrNotFound) {
@@ -146,20 +146,20 @@ func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
 			known = append(known, strings.TrimSuffix(n, ".md"))
 		}
 		if len(known) == 0 {
-			return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
+			return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
 		}
-		return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
+		return c, nil, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
 	}
 	if err != nil {
-		return c, cli.Fail(errid.StateRead, "cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
+		return c, nil, cli.Fail(errid.StateRead, "cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
 	}
 	keys, body := FrontMatter(b)
 	if err := api.Format(c.path(), keys["format"], changeFormat); err != nil {
-		return c, unreadable(err, "check "+c.path()), false
+		return c, nil, unreadable(err, "check "+c.path()), false
 	}
 	c.Enters, c.State, c.Reason = keys["enters"], keys["state"], keys["reason"]
 	c.Changes, c.Idea = List(keys["changes"]), strings.TrimSpace(body)
-	return c, cli.Answer{}, true
+	return c, b, cli.Answer{}, true
 }
 
 // suspects gives the items to rework, those that trace to a changed item, and the items to check, those that trace
@@ -265,16 +265,38 @@ func gateLines(later []Step, c changeRequest, rework, check map[string]bool, all
 // and the text after it. A file with no front matter gives no keys and the whole text.
 func FrontMatter(b []byte) (map[string]string, string) {
 	keys := map[string]string{}
-	head, rest, ok := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n")
-	if !strings.HasPrefix(string(b), "---\n") || !ok {
+	f, ok := keep.Cut(b)
+	if !ok {
 		return keys, string(b)
 	}
-	for _, l := range strings.Split(head, "\n") {
+	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
 		if k, v, ok := strings.Cut(l, ":"); ok {
 			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
-	return keys, rest
+	return keys, keep.LF(f.Body)
+}
+
+// withKeys gives the Markdown file b with the front matter lines "key: value" in the place of those with the same key, or
+// behind the line before it. The front matter is read by its lines (FrontMatter), so it is written by its lines too.
+func withKeys(b []byte, keys ...string) []byte {
+	f, _ := keep.Cut(b)
+	lines, eol := strings.SplitAfter(f.Head, "\n"), keep.EOL(f.Open)
+	at := len(lines) - 1 // the last is the empty text behind the last line end
+	for _, kv := range keys {
+		key, _, _ := strings.Cut(kv, ":")
+		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := strings.Cut(l, ":"); return ok && strings.TrimSpace(k) == key }); i >= 0 {
+			_, why, noted := strings.Cut(strings.TrimRight(lines[i], "\r\n"), " #")
+			if lines[i], at = kv+eol, i+1; noted {
+				lines[i] = kv + " #" + why + eol
+			}
+			continue
+		}
+		lines = slices.Insert(lines, at, kv+eol)
+		at++
+	}
+	f.Head = strings.Join(lines, "")
+	return f.Bytes()
 }
 
 // List reads a front matter list, "[a, b]", as its items.

@@ -3,17 +3,20 @@ package settings
 // This file changes one key of a settings file and keeps the rest of it: the comments, the layout and the order.
 
 import (
-	"bytes"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/io/keep"
 )
 
 // SetKey gives the settings file b with key set to v. The key's value changes where it is, nested or dotted. A new key
 // goes at the end of the deepest map its key starts with, with the rest of its key dotted. A key of module goes under
 // components.se.config.<module> (MOD1.13), and a copy of it at the top of the file goes away; module "" is the top.
-func SetKey(b []byte, module, key string, v *yaml.Node) []byte {
+//
+// What a person wrote in the file stays byte for byte; where it cannot, and where b is no map, it gives the error.
+func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 	doc, top := tree(b)
 	if module != "" {
 		// the copy is found as Unset finds it: it never sits under components, whose keys are no settings
@@ -25,7 +28,7 @@ func SetKey(b []byte, module, key string, v *yaml.Node) []byte {
 	m, rest, i := lookup(top, key)
 	if i < 0 {
 		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: rest}, v)
-		return encode(doc)
+		return keep.YAML(b, doc)
 	}
 	at := &m.Content[i+1]
 	if j := index(*at, "value"); j >= 0 && v.Kind == yaml.ScalarNode { // the long form keeps its why and by
@@ -33,16 +36,16 @@ func SetKey(b []byte, module, key string, v *yaml.Node) []byte {
 	}
 	v.HeadComment, v.LineComment, v.FootComment = (*at).HeadComment, (*at).LineComment, (*at).FootComment
 	*at = v
-	return encode(doc)
+	return keep.YAML(b, doc)
 }
 
 // Unset gives the settings file b without key; the rest of the file stays as it is.
-func Unset(b []byte, key string) []byte {
+func Unset(b []byte, key string) ([]byte, error) {
 	doc, top := tree(b)
 	if m, _, i := lookup(top, key); i >= 0 {
 		m.Content = slices.Delete(m.Content, i, i+2)
 	}
-	return encode(doc)
+	return keep.YAML(b, doc)
 }
 
 // index gives the index of the key k in the map m, or -1.
@@ -75,7 +78,7 @@ func child(m *yaml.Node, path ...string) *yaml.Node {
 }
 
 // tree gives the document of a settings file and its top map; an empty file or one that is no map gives an empty
-// map.
+// map; keep.YAML refuses to write that over a file that holds something.
 func tree(b []byte) (doc, top *yaml.Node) {
 	doc = &yaml.Node{}
 	if yaml.Unmarshal(b, doc) != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 ||
@@ -108,17 +111,4 @@ func lookup(m *yaml.Node, key string) (*yaml.Node, string, int) {
 		}
 	}
 	return deepest, rest, -1
-}
-
-// encode writes the document with an indent of two; an empty map is an empty file.
-func encode(doc *yaml.Node) []byte {
-	if len(doc.Content[0].Content) == 0 && doc.Content[0].HeadComment == "" && doc.HeadComment == "" {
-		return nil
-	}
-	var b bytes.Buffer
-	e := yaml.NewEncoder(&b)
-	e.SetIndent(2)
-	_ = e.Encode(doc)
-	_ = e.Close()
-	return b.Bytes()
 }

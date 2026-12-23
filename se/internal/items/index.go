@@ -27,6 +27,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
+	"se/internal/io/keep"
 	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -440,28 +441,11 @@ func firstLine(s string) string {
 	return l
 }
 
-const openFence = "---\n"
-
 // fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
 // gives its whole text as the body. Ported from quackitect (src/index/front.go).
 func fenced(text string) (head, body string, ok bool) {
-	said := strings.ReplaceAll(text, "\r\n", "\n")
-	if !strings.HasPrefix(said, openFence) {
-		return "", said, false
-	}
-	start := len(openFence)
-	end := strings.Index(said[start:], "\n---")
-	if end < 0 {
-		return "", said, false
-	}
-	head = said[start : start+end]
-	body = said[start+end+len("\n---"):]
-	if cut := strings.IndexByte(body, '\n'); cut >= 0 {
-		body = body[cut+1:]
-	} else {
-		body = ""
-	}
-	return head, body, true
+	f, ok := keep.Cut([]byte(text))
+	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.LF(f.Body), ok
 }
 
 // uncoded gives a Markdown text without its fenced code, and with a space for each code span.

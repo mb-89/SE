@@ -19,6 +19,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/keep"
 )
 
 // FrozenDir is the folder of the archive in the project.
@@ -118,7 +119,7 @@ func (s *Service) keep(t *Template, d *Doc) error {
 		return nil
 	}
 	by := s.Files.Owner(ignoreFile)
-	var was []byte
+	var was, now []byte
 	for _, ls := range exceptions() {
 		err := s.Files.Update(ignoreFile, by, func(old []byte) ([]byte, error) {
 			if was == nil {
@@ -128,7 +129,11 @@ func (s *Service) keep(t *Template, d *Doc) error {
 			if text != "" && !strings.HasSuffix(text, "\n") {
 				text += "\n"
 			}
-			return []byte(text + "# the template versions of the documents belong into Git\n" + strings.Join(ls, "\n") + "\n"), nil
+			if len(now) > 0 && !bytes.Equal(old, now) {
+				return nil, keep.ErrChanged
+			}
+			now = []byte(text + "# the template versions of the documents belong into Git\n" + strings.Join(ls, "\n") + "\n")
+			return now, nil
 		})
 		if err != nil {
 			break
@@ -138,8 +143,8 @@ func (s *Service) keep(t *Template, d *Doc) error {
 		}
 	}
 	if len(was) > 0 { // the lines did not help
-		_ = s.Files.Write(ignoreFile, was, by)
-	} else if was != nil {
+		_ = keep.Replace(s.Files, ignoreFile, by, now, was)
+	} else if is, err := s.Files.Read(ignoreFile); err == nil && bytes.Equal(is, now) {
 		_ = s.Files.Remove(ignoreFile, by)
 	}
 	d.note = "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"

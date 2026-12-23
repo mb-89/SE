@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -17,6 +18,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/io/keep"
 )
 
 // Doc is one document: its template reference, its ID, its state and its instance.
@@ -51,21 +54,133 @@ func (t *Template) Home(d Doc) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var y bytes.Buffer
-	enc := yaml.NewEncoder(&y)
-	enc.SetIndent(2)
-	if err := enc.Encode(node); err != nil {
+	y, err := keep.Text(node)
+	if err != nil {
 		return nil, err
 	}
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "---\nse:\n  template: %s\n  id: %s\n  state: %s\n---\n\n", d.Template, d.ID, d.State)
-	if m, ok := d.Instance.(map[string]any); ok {
-		if title, ok := m["title"].(string); ok && title != "" {
-			fmt.Fprintf(&b, "# %s\n\n", strings.Join(strings.Fields(title), " "))
+	if h := heading(d.Instance); h != "" {
+		b.WriteString(h + "\n\n")
+	}
+	fmt.Fprintf(&b, "```se:%s\n%s```\n", t.Name, y)
+	return b.Bytes(), nil
+}
+
+// heading gives the heading that SE writes above the fields: the title of the document, or "".
+func heading(inst any) string {
+	m, _ := inst.(map[string]any)
+	title, _ := m["title"].(string)
+	if title = strings.Join(strings.Fields(title), " "); title == "" {
+		return ""
+	}
+	return "# " + title
+}
+
+// Over writes the document d over its home old, in which was stands: only what differs between the two changes. What a
+// person wrote around the fields, in the front matter, before and behind the block and as a comment in it, stays byte for
+// byte. Where that cannot be, it gives a keep.Lost, which names the lines.
+func (t *Template) Over(old []byte, was, d Doc) ([]byte, error) {
+	f, ok := keep.Cut(old)
+	if !ok {
+		return nil, fmt.Errorf("the home has no front matter")
+	}
+	if t.HomeForm == HomeFrontMatter {
+		return t.overFrontMatter(f, was, d)
+	}
+	var head yaml.Node
+	if err := yaml.Unmarshal([]byte(f.Head), &head); err != nil {
+		return nil, err
+	}
+	se := mapValue(head.Content[0], "se")
+	for _, kv := range [][3]string{{"template", was.Template, d.Template}, {"id", was.ID, d.ID}, {"state", was.State, d.State}} {
+		if kv[1] == kv[2] {
+			continue
+		}
+		n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[2]}
+		if v := mapValue(se, kv[0]); v != nil {
+			*v = *n
+		} else {
+			se.Content = append(se.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[0]}, n)
 		}
 	}
-	fmt.Fprintf(&b, "```se:%s\n%s```\n", t.Name, y.String())
-	return b.Bytes(), nil
+	h, err := keep.YAML([]byte(f.Head), &head)
+	if err != nil {
+		return nil, err
+	}
+	b, err := cutBlock(f.Body, TemplateName(was.Template))
+	if err != nil {
+		return nil, err
+	}
+	node, err := t.node(d.Instance, nil, d.Instance)
+	if err != nil {
+		return nil, err
+	}
+	data, err := keep.YAML([]byte(b.data), node)
+	if err != nil {
+		return nil, below(err, f.Open+f.Head+f.Close+b.before+b.fence)
+	}
+	f.Head = string(h)
+	f.Body = retitle(b.before, heading(was.Instance), heading(d.Instance), keep.EOL(string(old))) + b.fence + string(data) + b.behind
+	return f.Bytes(), nil
+}
+
+// below counts the lines that an error of keep names from the top of the file: before is what stands above them.
+func below(err error, before string) error {
+	var l keep.Lost
+	if errors.As(err, &l) {
+		return l.Below(strings.Count(before, "\n"))
+	}
+	return err
+}
+
+// retitle puts the new heading in the place of the one SE wrote. A heading that a person wrote stays as it is.
+func retitle(text, was, now, eol string) string {
+	if was == now {
+		return text
+	}
+	if was == "" {
+		return text + now + eol + eol
+	}
+	lines := strings.SplitAfter(text, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		l := strings.TrimRight(lines[i], "\r\n")
+		if strings.Join(strings.Fields(l), " ") != was {
+			continue
+		}
+		lines[i] = now + lines[i][len(l):]
+		if now == "" {
+			lines[i] = ""
+			if i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == "" {
+				lines[i+1] = ""
+			}
+		}
+		break
+	}
+	return strings.Join(lines, "")
+}
+
+// block is the body of a fenced home, cut at its block. The parts together are the body.
+type block struct{ before, fence, data, behind string }
+
+// cutBlock cuts the body of a home at the first block of the template name. The block ends at the first line of ``` that is
+// not indented deeper than its fence: in a field, a line of ``` always is.
+func cutBlock(body, name string) (block, error) {
+	fence := "```se:" + name
+	lines := strings.SplitAfter(body, "\n")
+	for i, l := range lines {
+		if strings.TrimSpace(l) != fence {
+			continue
+		}
+		in := len(l) - len(strings.TrimLeft(l, " "))
+		for j := i + 1; j < len(lines); j++ {
+			if e := lines[j]; strings.HasPrefix(strings.TrimLeft(e, " "), "```") && len(e)-len(strings.TrimLeft(e, " ")) <= in {
+				return block{strings.Join(lines[:i], ""), l, strings.Join(lines[i+1:j], ""), strings.Join(lines[j:], "")}, nil
+			}
+		}
+		return block{}, fmt.Errorf("the block %s does not end with ```", fence)
+	}
+	return block{}, fmt.Errorf("the home has no block %s", fence)
 }
 
 // node gives v at the path p as a YAML node, the keys of a map in the template's order.
@@ -108,17 +223,16 @@ func (t *Template) node(v any, p []any, inst any) (*yaml.Node, error) {
 
 // ReadHome reads a Markdown home: its front matter and its one fenced block. It does not check the instance.
 func ReadHome(b []byte) (Doc, error) {
-	s := strings.ReplaceAll(string(b), "\r\n", "\n")
-	rest, ok := strings.CutPrefix(s, "---\n")
-	if !ok {
+	f, ok := keep.Cut(b)
+	if !ok && !strings.HasPrefix(keep.LF(string(b)), "---\n") {
 		return Doc{}, fmt.Errorf("the home has no front matter: it starts with ---")
 	}
-	fm, body, ok := strings.Cut(rest, "\n---\n")
 	if !ok {
 		return Doc{}, fmt.Errorf("the front matter of the home does not end with ---")
 	}
+	fm := keep.LF(f.Head)
 	if !strings.Contains(fm, "\nse:") && !strings.HasPrefix(fm, "se:") {
-		return readFrontMatter(fm, body)
+		return readFrontMatter(fm, keep.LF(f.Body))
 	}
 	var head struct {
 		SE struct {
@@ -133,22 +247,18 @@ func ReadHome(b []byte) (Doc, error) {
 	if head.SE.Template == "" {
 		return Doc{}, fmt.Errorf("the front matter names no se.template")
 	}
-	fence := "```se:" + TemplateName(head.SE.Template) + "\n"
-	_, after, ok := strings.Cut(body, fence)
-	if !ok {
-		return Doc{}, fmt.Errorf("the home has no block %s", strings.TrimSpace(fence))
+	bl, err := cutBlock(keep.LF(f.Body), TemplateName(head.SE.Template))
+	if err != nil {
+		return Doc{}, err
 	}
-	data, _, ok := strings.Cut(after, "```")
-	if !ok {
-		return Doc{}, fmt.Errorf("the block %s does not end with ```", strings.TrimSpace(fence))
-	}
+	fence, data := strings.TrimSpace(bl.fence), bl.data
 	var v any
 	if err := yaml.Unmarshal([]byte(data), &v); err != nil {
-		return Doc{}, fmt.Errorf("the block %s: %w", strings.TrimSpace(fence), err)
+		return Doc{}, fmt.Errorf("the block %s: %w", fence, err)
 	}
 	inst, err := decode(mustJSON(v))
 	if err != nil {
-		return Doc{}, fmt.Errorf("the block %s holds no JSON value: %w", strings.TrimSpace(fence), err)
+		return Doc{}, fmt.Errorf("the block %s holds no JSON value: %w", fence, err)
 	}
 	return Doc{Template: head.SE.Template, ID: head.SE.ID, State: head.SE.State, Instance: inst}, nil
 }
