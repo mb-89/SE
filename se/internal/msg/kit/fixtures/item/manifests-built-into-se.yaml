@@ -6843,6 +6843,11 @@
         topic: status bar
       - kind: term
         see:
+          - status
+        text: A filter is a line that picks items. It finds the same items in the shell, in a session and on a page. It has words, name with a colon and a value, and, or, not, and brackets. A * stands for any text, and a pattern stands between two slashes, such as /^do/. In a pattern, these signs read the same everywhere - . * + ? ^ $ | [ ] ( ) and \w, \d and \s.
+        topic: filter
+      - kind: term
+        see:
           - new
         text: A repository with work in it and no marker of SE, the key project in its file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
         topic: foreign project
@@ -6986,7 +6991,7 @@
     sentinel: []
     short: wrk
     title: Work queue
-  hash: 81d6828b45de
+  hash: 1ed063badb1e
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
