@@ -150,7 +150,6 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
-  - {card: "PS5.1 #2515", parts: [internal/items.Without]}
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:
