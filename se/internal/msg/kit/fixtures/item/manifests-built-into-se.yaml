@@ -7046,6 +7046,12 @@
         level: error
         name: benchmark.replay
         remedy: do what the line says; the replay needs no network
+      - description: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+        fixed: the command stopped here, and nothing after it ran
+        id: bmk-009
+        level: error
+        name: benchmark.harness-fault
+        remedy: fix the fault that the line names, then run the benchmark again
     help:
       - kind: error
         text: 'A part of SE asked for a benchmark in a form that does not work. Remedy: correct what the line names, then ask again.'
@@ -7087,6 +7093,11 @@
         topic: bmk-008
         was:
           - benchmark.replay
+      - kind: error
+        text: 'The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks. Remedy: fix the fault that the line names, then run the benchmark again.'
+        topic: bmk-009
+        was:
+          - benchmark.harness-fault
       - kind: term
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run. So a release of SE can be compared with the one before.
         topic: benchmark
@@ -7129,14 +7140,10 @@
         name:
           - benchmark/run
         port: answer request answer
-      start:
-        name:
-          - session/start
-        port: call request session
     sentinel: []
     short: bmk
     title: Benchmark
-  hash: c6281b9802e8
+  hash: bb827c1727c3
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item
