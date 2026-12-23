@@ -48,7 +48,6 @@ commands:
       - name: why
         type: text
         help: the reason; a project setting and a guard need it
-    replaces: [edit se.yaml by hand]
     reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
       - scope: project
       - key: guard.*

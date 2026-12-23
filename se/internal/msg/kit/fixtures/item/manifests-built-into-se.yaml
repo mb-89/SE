@@ -4727,7 +4727,10 @@
         text: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
         topic: guard.git.push-release
       - kind: guard
-        text: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
+        text: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+        topic: guard.git.push-dev
+      - kind: guard
+        text: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
         topic: guard.git.dev-branch
       - kind: guard
         text: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
@@ -5048,12 +5051,22 @@
       - expectation: the default branch moves only through se push
         flow:
           expectation: a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow
+          level: "off"
           remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
-        help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
-        level: warn
+        help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+        level: block
         match:
           - cause: push to dev by hand
             pattern: git push {dev}
+        name: git.push-dev
+        remedy: se push
+      - expectation: the default branch moves only through se push
+        flow:
+          expectation: a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
+        help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
+        level: warn
+        match:
           - cause: commit on dev by hand
             pattern: git commit {dev}
             remedy: commit on a work branch (se <step> commits the output of a step); then se push
@@ -5177,7 +5190,7 @@
         remedy: write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: 60b4dadb8fab
+  hash: 00d8a6a5a188
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -5620,8 +5633,6 @@
           shell: changes a project setting; the shell has no chat
           tool: refuses the agent, because only the person changes settings, and gives the command that the person types
         purpose: change a setting for the chat or the project
-        replaces:
-          - edit se.yaml by hand
         request: cfg/set
         reserved:
           - scope: project
@@ -6330,7 +6341,7 @@
         remedy: tell the person to type /se-config
     short: cfg
     title: Settings
-  hash: 0db3f66465b5
+  hash: 888056f8b4d0
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -6808,14 +6819,12 @@
           tool: gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
         purpose: propose the next step toward the goal, with its reason
         request: next/get
-      - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
+      - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The guard refuses a raw push of an agent to the default branch.
         name: push
         places:
           shell: checks the committed work and pushes it to the remote
           tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
         purpose: push the committed work, once the checks pass
-        replaces:
-          - git push by the agent
         request: push/package
       - help: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         inputs:
@@ -6842,7 +6851,7 @@
         text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. It ends with the one decision that waits for you, or none. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         topic: next
       - kind: command
-        text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
+        text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The guard refuses a raw push of an agent to the default branch.
         topic: push
       - kind: command
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
@@ -7005,7 +7014,7 @@
     sentinel: []
     short: wrk
     title: Work queue
-  hash: df87d6f75597
+  hash: 553e5378b758
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
