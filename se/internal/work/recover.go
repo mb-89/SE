@@ -80,7 +80,7 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 	}
 	out := slices.Clone(faults)
 	for i, x := range out {
-		if x.unknown == "" || !slices.ContainsFunc(seen, func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == x.unknown }) {
+		if x.unknown == "" || !slices.ContainsFunc(vc.Marks(seen), func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == x.unknown }) {
 			out[i].Cause += cause
 			out[i].Remedy += remedy
 		}
@@ -94,6 +94,7 @@ func goodBefore(g History, id string) string {
 	if err != nil {
 		return ""
 	}
+	marks = vc.Marks(marks)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool { return c.ID != id })
 	if i < 0 {
 		return "; no checkpoint is older"
@@ -126,7 +127,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 	if err != nil {
 		marks = nil
 	}
-	marks = slices.DeleteFunc(slices.Clone(marks), func(c sio.Commit) bool {
+	marks = slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		id := c.Trailers.Get(vc.TrailerStep)
 		return id != s.ID && !slices.Contains(s.RenamedFrom, id)
 	})

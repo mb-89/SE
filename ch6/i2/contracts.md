@@ -74,7 +74,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/process` | value | finding | process | agent, pages, shell, work | 1 | 0 |
 | `findings/settings` | value | finding | settings | agent, pages, shell, work | 1 | 0 |
 | `findings/work` | value | finding | work | agent, pages, shell | 1 | 0 |
-| `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
@@ -376,13 +375,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `gate/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "bless gate 6": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate 6 passed with fixes": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate 6 failed": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "an item has no answer": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
@@ -664,21 +656,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 52 tests
+### process (Process steps): 44 tests
 
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `gate/verdict`
-  - Answers example "bless gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Answers example "gate 6 passed with fixes": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Answers example "gate 6 failed": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Refuses error case "an item has no answer": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Answers example "a force push by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "a bless by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1504,7 +1487,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Items | items/get, items/put, items/query |
 | Pages | Learn | notes/add, notes/list |
 | Pages | Log | log/append |
-| Pages | Process steps | gate/verdict |
 | Pages | Settings | cfg/get, cfg/set |
 | Pages | Work queue | plan/bless, work/backlog, work/bless, work/send-back, work/unbacklog |
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), registry/manifests, steps/resolved |
@@ -1514,7 +1496,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Items | items/put, items/query |
 | Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
-| Process steps | Pages | findings/process, gate/verdict (answer), steps/gates, steps/resolved |
+| Process steps | Pages | findings/process, steps/gates, steps/resolved |
 | Process steps | Settings | guard/check (answer), registry/manifests |
 | Process steps | Version control | vc/write |
 | Process steps | Work queue | findings/process, guard/check (answer), steps/gates, steps/resolved |

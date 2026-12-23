@@ -32,6 +32,7 @@ type Step struct {
 	Gate        bool       `json:"gate"`
 	Repeatable  bool       `json:"repeatable"`
 	RenamedFrom []string   `json:"renamed_from"`
+	Chapter     int        `json:"chapter,omitempty"`  // the chapter that it belongs to; 0 for none
 	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
 	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
 	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
@@ -123,7 +124,7 @@ func steps(m *process.Model) []Step {
 	var out []Step
 	for _, u := range m.Uses() {
 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
 	}
 	return out
 }
