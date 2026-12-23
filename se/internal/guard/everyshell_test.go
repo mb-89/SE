@@ -331,6 +331,26 @@ func TestTheSameVerdictForAWriteInEveryShell(t *testing.T) {
 		`Remove-Item -Recurse .`:                                     "settings.files",
 		`New-Item -ItemType SymbolicLink -Path hosts -Target /etc/a`: "files.link-outside",
 		`Get-Content se.yaml | Out-File /tmp/se/a.txt`:               "",
+		// what stands in ( ) is an argument, and it is no text of the file and no folder of its own
+		`[IO.File]::WriteAllText('docs/a.md', '/etc/hosts')`:                    "",
+		`[IO.File]::WriteAllText("docs/a.md", "se.yaml")`:                       "",
+		`[IO.File]::AppendAllText('docs/a.md', '/etc/file')`:                    "",
+		`[IO.File]::Copy('se.yaml', 'docs/b.yaml')`:                             "",
+		`[IO.File]::Copy('docs/b.yaml', 'se.yaml')`:                             "settings.files",
+		`[IO.File]::Move('se.yaml', 'docs/b.yaml')`:                             "settings.files",
+		`[IO.File]::Delete('se.yaml')`:                                          "settings.files",
+		`Copy-Item se.yaml (Join-Path $env:TEMP 'se.yaml')`:                     "",
+		`Copy-Item se.yaml -Destination (Join-Path docs 'x.yaml')`:              "",
+		`cp se.yaml (New-TemporaryFile)`:                                        "",
+		`cd (git rev-parse --show-toplevel); git push origin main`:              "git.flow-merge git.push-dev",
+		`Set-Location (Split-Path $PSScriptRoot); Set-Content se.yaml x`:        "settings.files",
+		`cd (Resolve-Path .); Set-Content notes/a.md x`:                         "",
+		`cd (git rev-parse --show-toplevel); 'x' > notes/a.md`:                  "",
+		`git push origin (git branch --show-current)`:                           "",
+		`Push-Location $env:TEMP; Set-Content se.yaml x; Pop-Location`:          "",
+		`$d = Join-Path $env:TEMP 'x'; mkdir $d; cd $d; git init; sc se.yaml x`: "",
+		`(cd /other); git push origin main`:                                     "", // the parentheses of PowerShell are no shell of their own
+		`Get-ChildItem | ForEach-Object { cd /other }; git push origin main`:    "git.flow-merge git.push-dev",
 	} {
 		if got := x.rules("pwsh", line); got != want {
 			t.Errorf("pwsh: %s: %q; want %q", line, got, want)
@@ -353,7 +373,8 @@ func TestTheSameVerdictForAWriteInEveryShell(t *testing.T) {
 }
 
 // The guard keeps each folder in which the shell may stand, and refuses an act that is forbidden in one of them: a cd that fails, that may
-// not run, or that nobody can follow frees no act. The refusal says how to write the line plainly.
+// not run, or that nobody can follow frees no act. The refusal says how to write the line plainly. A folder that the line may make and a
+// temporary one are no doubt.
 func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 	x := newTable(t, "main")
 	acts := []string{"git push origin main", "git commit -m x", "echo x > se.yaml"}
@@ -371,6 +392,9 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			"(cd /tmp/se/missing || exit 1); %s", "f() { cd /tmp/se/missing || return; }; f; %s",
 			// the cd moves another shell
 			"(cd /other; ls); %s", "cd /other & %s", "cd /other && ls & %s", "cd /other | cat; %s", "sh -c 'cd /other'; %s", "X=$(cd /other); %s",
+			"(cd /other; ls) & %s", "(cd /other; ls) | cat; %s", "(cd /other && ls) | tail -1 && %s", "ls | (cd /other; cat) && %s", "(cd /other; ls) > a.txt; %s",
+			"cd /other && ls &\n%s", "{ cd /other; ls; } & %s", "{ cd /other; ls; } &\n%s", "ls; { cd /other; } & ls; %s", "(cd /other) || ls; %s",
+			"(cd /other; (cd /tmp/se; ls); ls); %s", "(f() { ls; }; f); %s", "(f() { cd /other; }; f); %s", "f() { cd /other; }; f & %s",
 			"{ cd /other; ls; } | cat; %s", "ls | while read -r l; do cd /other; done; %s",
 			// it may not run
 			"true || cd /other; %s", "cd . || cd /other; %s", "[ -d /other/x ] && cd /other; %s", "test -d x || cd /other && %s",
@@ -379,14 +403,18 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			"for i in $(ls); do cd /other; done; %s", "case x in y) cd /other;; esac; %s", "case x in (y) cd /other ;; z) ls ;; esac; %s",
 			"f() { cd /other; }; %s", "function f { cd /other; }; %s", "[ -d /other/x ] && ls && cd /other; %s", "false && cd /other; %s",
 			// nobody knows where it goes
-			"cd $X; %s", "cd $X && %s", "cd \"$(mktemp -d)\"; %s", "cd -; %s", "popd; %s", "cd $X; cd sub; %s",
+			"cd $X; %s", "cd $X && %s", "cd \"$(git rev-parse --show-toplevel)\"; %s", "cd -; %s", "popd; %s", "cd $X; cd sub; %s",
 			// the line comes back
 			"cd /other && ls && cd - && %s", "cd /other; cd - ; %s", "pushd /other; ls; popd; %s", "cd /other; for i in 1 2; do %s; cd /w/proj; done",
 			"back() { cd /w/proj; }; cd /other; back; %s", "cd /other; if ls; then cd /w/proj; fi; %s", "for d in /other /w/proj; do cd $d; %s; done",
 			// the folder is not made
 			"cp a.txt /tmp/se/missing; cd /tmp/se/missing; %s", "false && mkdir /tmp/se/missing; cd /tmp/se/missing; %s",
-			"ls || mkdir /tmp/se/missing; cd /tmp/se/missing; %s", "if ls; then mkdir /tmp/se/missing; fi; cd /tmp/se/missing; %s",
-			"mkdir /tmp/se/missing; cd /tmp/se/missing/a; %s", "mkdir /other/a; cd /tmp/se/missing; %s",
+			"mkdir /other/a; cd /tmp/se/missing; %s", "mkdir $A; cd $X; %s", "ls $X; cd $X; %s",
+			// set -e holds only where it surely ran, and in its own shell
+			"(set -e; ls); cd /tmp/se/missing; %s", "if ls; then set -e; fi; cd /tmp/se/missing; %s", "sh -c 'set -e'; cd /tmp/se/missing; %s",
+			// a function that calls itself, or does nothing
+			"f() { ls; f; }; f; %s", "f() { }; f; %s", "f() { }\n%s", "f() { :; }; f; %s", "a() { b; }; b() { a; }; a; %s", "function f { }; %s",
+			"for a in /tmp/se/missing /other; do for b in x y; do cd $a/$b; done; done; %s",
 		},
 		false: {
 			// the act runs only where the cd leads, or not at all
@@ -400,6 +428,17 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			// the line makes the folder
 			"mkdir -p /tmp/se/missing; cd /tmp/se/missing; %s", "mkdir -p /tmp/se/missing/a && cd /tmp/se/missing; %s", "D=/tmp/se/missing; mkdir -p $D; cd \"$D\"; %s",
 			"git clone https://example.com/x.git /tmp/se/missing; cd /tmp/se/missing; %s", "git worktree add /tmp/se/missing HEAD; cd /tmp/se/missing; %s",
+			"ls || mkdir /tmp/se/missing; cd /tmp/se/missing; %s", "if ls; then mkdir /tmp/se/missing; fi; cd /tmp/se/missing; %s",
+			"[ -d /tmp/se/missing ] || mkdir /tmp/se/missing; cd /tmp/se/missing; %s", "mkdir /tmp/se/missing; cd /tmp/se/missing/a; %s",
+			"mkdir -p /tmp/se/missing | cat; cd /tmp/se/missing; %s", "{ mkdir -p /tmp/se/missing; ls; }; cd /tmp/se/missing; %s",
+			"for i in a b; do mkdir -p /tmp/se/missing/$i; done; cd /tmp/se/missing/b; %s", "mkdir -p /tmp/se/missing/{a,b}; cd /tmp/se/missing/a; %s",
+			"(mkdir -p /tmp/se/missing); cd /tmp/se/missing; %s", "f() { mkdir -p /tmp/se/missing; }; f; cd /tmp/se/missing; %s",
+			"git worktree add /tmp/se/missing HEAD | tail -1; cd /tmp/se/missing; %s", "git worktree add /tmp/se/missing HEAD 2>&1 | tail -1 && cd /tmp/se/missing && %s",
+			"gh repo clone x/y /tmp/se/missing; cd /tmp/se/missing; %s", "python3 -m venv /tmp/se/missing; cd /tmp/se/missing; %s",
+			// a temporary folder, or one that nobody can read and the line makes
+			"cd \"$(mktemp -d)\"; %s", "T=$(mktemp -d); cd $T; %s", "T=$(mktemp -d) && cd \"$T\" && git init -q && %s", "T=$(mktemp -d -p /tmp/se); cd $T/a; %s",
+			"T=$(mktemp -d /tmp/se/x.XXXX); cd $T; %s", "T=`mktemp -d`; mkdir -p $T/a; cd $T/a; %s", "cd $TMPDIR; %s", "cd ${TMPDIR}/a && %s",
+			"mkdir -p $X; cd $X; %s", "mkdir -p \"${X}/a\" && cd \"$X\"; %s", "mk() { mkdir -p \"$1\"; cd \"$1\"; }; mk /tmp/se/missing; %s", "git clone https://example.com/x.git \"$X\"; cd \"$X\"; %s",
 			"git init /tmp/se/missing; cd /tmp/se/missing; %s", "tar -xf a.tgz -C /tmp/se; cd /tmp/se/missing; %s", "cp -r /other /tmp/se/missing; cd /tmp/se/missing; %s",
 		},
 	} {
@@ -420,6 +459,32 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 		"cd /tmp/se/missing; rm se.yaml":                "settings.files",
 		"cd /tmp/se/missing && echo x > /other/se.yaml": "files.outside",
 		"cd /other; git push --no-verify":               "git.no-verify",
+		"cd /other; cd $X; git push origin main":        "",
+		// an unknown folder is no known one: only what may be the project's own counts there
+		"cd $X; cp a.txt ../b.txt":              "",
+		"cd $X/a && echo x > ../b.txt":          "",
+		"cd /tmp/se; cd $X; cp a.txt ../../b":   "",
+		"cd $X; rm -rf .se":                     "settings.files",
+		"T=$(mktemp -d); git -C $T push":        "",
+		"T=$(mktemp -d); echo x > $T/se.yaml":   "",
+		"cd $(mktemp -d); echo x > ../a.md":     "",
+		"cd $(mktemp -d); echo x > /other/a.md": "files.outside",
+		"cd $(mktemp -d -p sub); git push -f":   "git.flow-merge git.force-push git.push-dev",
+		// what stands in ( ) and beside | is judged too, where it runs
+		"(cd /other; git push origin main) & ls":                                       "",
+		"cat a.txt | (cd /other; tee a.md)":                                            "files.outside",
+		"cat a.txt | (cd /tmp/se; tee a.md)":                                           "",
+		"cd /tmp/se; (ls; cp a.txt ../a.md)":                                           "files.outside",
+		"(cd /other; ls) | tee a.md":                                                   "",
+		"(cd /other; ls) > a.md":                                                       "",
+		"(cd /tmp/se; ls) > se.yaml":                                                   "settings.files",
+		"(p() { git push origin main; }; p)":                                           "git.flow-merge git.push-dev",
+		"for a in 1 2; do for b in main x; do git push origin $b; done; done":          "git.flow-merge git.push-dev",
+		"for b in x main; do for a in 1 2; do echo $a; git push origin $b; done; done": "git.flow-merge git.push-dev",
+		"for a in ma x; do for b in y in; do git push origin $a$b; done; done":         "git.flow-merge git.push-dev",
+		"alias g='GIT_PAGER=cat git'; g push origin main":                              "git.flow-merge git.push-dev",
+		"alias g=git; alias p='g push'; p origin main":                                 "git.flow-merge git.push-dev",
+		"alias ls='ls --color'; ls":                                                    "",
 	} {
 		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q; want %q", line, got, want)

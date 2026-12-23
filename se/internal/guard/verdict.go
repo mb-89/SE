@@ -152,9 +152,13 @@ const (
 	link     = "files.link-outside"
 	record   = "git.record"
 	document = "docs.by-hand"
+	unparsed = "shell.unparsed"
 	replaced = "tools.replaced"
 	flowNew  = "git.flow-new"
 )
+
+// plainer is the remedy for a line that the guard cannot read.
+const plainer = "make several calls of it, or write it to a script file and run that by its path"
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
 // order of the manifests. The registry has checked each rule already (a name once, a level, a cause for each
@@ -229,7 +233,8 @@ func (e *Element) Serve() (stop func(), err error) {
 // Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The rung of a reserved act comes first
 // (F64), then the shell rules, then each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
 // action through and tells why. A rule that is off lets the action through. Each is logged.
-func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
+// A shell line at which the guard breaks is refused: silence would let it through.
+func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	a, ok := ask.(*msg.Action)
 	if !ok {
 		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
@@ -237,6 +242,14 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	}
 	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.
 	var at Place
+	defer func() {
+		if !shell.Shell(a.Tool) {
+			return
+		}
+		if broke := recover(); broke != nil {
+			out, err = []msg.Message{e.refusal(line.Entry{Rule: unparsed, Cause: fmt.Sprintf("the guard broke at this line (%v)", broke), Remedy: plainer}, at)}, nil
+		}
+	}()
 	if e.place != nil {
 		p, done := e.place(a)
 		defer done()
@@ -379,6 +392,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
+			seen[v.Guard] = true
 			out = append(out, v)
 		}
 	}

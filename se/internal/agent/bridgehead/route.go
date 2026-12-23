@@ -153,7 +153,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if harness != "claude" {
 		return pass()
 	}
-	a := unchecked("pre-tool", cause, missed)
+	a := unchecked("pre-tool", cause, func() { go missed() }) // the answer does not wait for the count
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
 }

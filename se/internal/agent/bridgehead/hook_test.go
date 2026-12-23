@@ -288,8 +288,8 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	never := make(chan struct{})
 	defer close(never)
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	told := 0
-	missed := &Missed{Tell: func(n int) { told = n }}
+	told := make(chan int, 9)
+	missed := &Missed{Tell: func(n int) { told <- n }}
 	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
 	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
@@ -299,8 +299,12 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	if got := string(broken.Route("claude", end, noHeader)); got != "{}" {
 		t.Errorf("the end of a session: %s; want {}", got)
 	}
-	if told != 2 {
-		t.Errorf("%d calls counted; want the two tool calls", told)
+	if n := <-told + <-told; n != 3 || len(told) > 0 {
+		t.Errorf("the counts give %d, and %d more; want 1 and 2, for the two tool calls", n, len(told))
+	}
+	deaf := Bridge{Missed: &Missed{Tell: func(int) { <-never }}, At: func(string) (Place, bool) { panic("planted") }}
+	for range 2 { // nobody takes the count
+		saysUnchecked(t, "deaf", deaf.Route("claude", tool, noHeader), "planted")
 	}
 	// Silence would look like an edit with no finding, and like a session that SE knows.
 	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": "",
