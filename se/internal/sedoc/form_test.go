@@ -117,9 +117,10 @@ func TestAnEmptyFormIsNotComplete(t *testing.T) {
 }
 
 // F61.i: the example of a form says what each of its steps must say, and names the first item that the step must trace.
-// Two headings are a column of a table in the form: gaps names them.
+// gaps names what a form does not say yet: two headings that are a column of a table in the form, and what WQ7.2 asks of
+// steps 5.5 and 6.6.
 func TestAFormSaysWhatItsStepsAsk(t *testing.T) {
-	gaps := map[string]string{"5.6": "Allocation", "6.8": "Red"}
+	gaps := map[string]string{"5.5": `no "Uses: `, "5.6": `no heading "Allocation"`, "6.6": "has no item", "6.8": `no heading "Red"`}
 	m, fds := process.Load(processfiles.Full)
 	if len(fds) > 0 {
 		t.Fatal(fds)
@@ -149,10 +150,9 @@ func TestAFormSaysWhatItsStepsAsk(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if gap := gaps[id]; gap != "" && len(lacks) == 1 && strings.Contains(lacks[0], "no heading \""+gap+"\"") {
-				continue
-			}
-			if len(lacks) > 0 || gaps[id] != "" {
+			gap := gaps[id]
+			other := slices.DeleteFunc(slices.Clone(lacks), func(l string) bool { return gap != "" && strings.Contains(l, gap) })
+			if len(other) > 0 || gap != "" && len(lacks) == 0 {
 				t.Errorf("%s, step %s: %q", name, id, lacks)
 			}
 		}

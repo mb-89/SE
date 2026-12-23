@@ -265,7 +265,7 @@ func TestRealDictation(t *testing.T) {
 		job{URL: url, Speech: "the store of the records", Steps: []step{{"click", at("title") + "textarea", ""}, {"click", mic, ""}, {"wait", "", "200"},
 			{"click", at("criteria") + ".btn[data-act=add]", ""}, {"count", at("weight") + ".dictate", ""}, {"count", at("criteria") + ".item .dictate", ""}}},
 		job{URL: url, Speech: "none", Steps: []step{{"click", mic, ""}, {"text", at("title") + ".dictate-pop.hint", ""}}})
-	if !strings.Contains(got[0].Read, `"title":"the store of the records"`) || len(got[0].Asked) != 1 || got[0].Count[0] != 0.0 || got[0].Count[1] != 2.0 {
+	if !strings.Contains(got[0].Read, `"title":"the store of the records"`) || len(got[0].Asked) != 1 || got[0].Count[0] != 0.0 || got[0].Count[1] != 4.0 { // key, label, judged_by and from
 		t.Errorf("%+v", got[0])
 	}
 	if !strings.Contains(got[1].Count[0].(string), "no dictation") {
