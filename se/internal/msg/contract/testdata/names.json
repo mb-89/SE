@@ -77,6 +77,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "doc/move": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "doc/trust": {
     "Kind": "request",
     "Type": "request",

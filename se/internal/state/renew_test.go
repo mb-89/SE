@@ -218,9 +218,9 @@ func TestAnErrorLeavesTheVersion(t *testing.T) {
 func TestASessionSaysThatTheProjectIsBehind(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	for on, want := range map[string][]string{
-		Version: nil,
-		"":      {"names no version of SE yet; SE here is " + Version, "run se new"},
-		"7.1.0": {"this project is on SE 7.1.0, SE here is " + Version, "run se new"},
+		Version:  nil,
+		"":       {"names no version of SE yet; SE here is " + Version, "run se new"},
+		"7.1.0":  {"this project is on SE 7.1.0, SE here is " + Version, "run se new"},
 		"99.0.1": {"this project is on SE 99.0.1, SE here is " + Version, "RUNME.cmd setup upgrade", "on purpose, run se new"},
 	} {
 		line := ""
