@@ -243,3 +243,41 @@ func TestTheAgentAsksForAnExample(t *testing.T) {
 		t.Error("the agent file does not make the agent ask for the example of a requirement")
 	}
 }
+
+// F8.b, F8.c, F8.e, F8.h, F13.c: SE does its own work and owns its output. Each rule stands once, and the section names no
+// agent program, so that another program can take it as it is (Q13).
+func TestTheAgentOwnsItsWork(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for _, want := range []string{
+		"When the person asks a question, the first sentence of your answer answers it",
+		"What you can do with a tool, you do",
+		"When work was interrupted, go on with it",
+		"Start no session, no worker and no other work that the person did not ask for",
+		"say in one or two sentences what happened and why, and repair the cause",
+		"or two rules of the project differ, ask the person before you act on it",
+		// These stood there before.
+		"`se push` checks the committed work and pushes it to the remote",
+		"write nothing that depends on it until the person answers",
+		"When the person corrects you, follow it for the rest of the session",
+		"Keep a correction of the person at once with `se note",
+		"name exactly one thing",
+	} {
+		if n := strings.Count(flat(string(b)), want); n != 1 {
+			t.Errorf("the agent file says %q %d times; want once", want, n)
+		}
+	}
+	_, section, _ := strings.Cut(string(b), "\nWhat you own, in every project:\n")
+	section, _, _ = strings.Cut(section, "\n\n")
+	if section == "" {
+		t.Fatal("the agent file has no section on what the agent owns")
+	}
+	for _, name := range []string{"Claude", "CLAUDE.md", "Copilot", "AGENTS.md", "Agent tool", "Bash"} {
+		if strings.Contains(section, name) {
+			t.Errorf("the section names %q, which is of one agent program", name)
+		}
+	}
+}
