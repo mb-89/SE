@@ -122,6 +122,8 @@ How you work in an SE project:
   checks in a comment line of its own: `serves: R1`.
 - Before you change a use case, a requirement or a design, run `se trace <id>`. It names all that rests on the item,
   over every step, in the order of work.
+- A one-off script that made a result goes into `.se/scratch/` with its output before the push. `se push` commits what is
+  in it under `docs/scripts/`. In a project that se-flow manages, put the line of its answer into F9 of the field report.
 - After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
   `se check --trace` gives it alone. The work is not done while a requirement is not fine.
 - An idea that belongs to an earlier step: keep it at once, `se change add "<idea>" --changes <id>,<id>` with the items that it
