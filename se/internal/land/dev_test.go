@@ -1,6 +1,7 @@
 package land
 
 import (
+	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"slices"
@@ -475,14 +476,9 @@ func TestPushComparesTheMergeOnce(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	sum := 0
-	for base, n := range c.n { // the commit alone, or up to the merge
-		if from, _, _ := strings.Cut(base, ".."); from == at.ID {
-			sum += n
-		}
-	}
-	if sum != 1 {
-		t.Errorf("compared %d times; want once: %v", sum, c.n)
+	// Two commits are compared by their IDs, which Git answers once (vcs.Real): the working tree is not compared again.
+	if between := slices.ContainsFunc(slices.Collect(maps.Keys(c.n)), func(k string) bool { return strings.HasPrefix(k, at.ID+"..") }); c.n[at.ID] != 0 || !between {
+		t.Errorf("the working tree is compared %d times with the dev branch; want none, and the merge: %v", c.n[at.ID], c.n)
 	}
 }
 

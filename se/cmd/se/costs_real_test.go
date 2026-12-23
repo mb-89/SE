@@ -226,7 +226,8 @@ func served(t *testing.T, dir string) string {
 	}
 	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	_ = l.Close()
-	c := exec.Command("git", "daemon", "--export-all", "--enable=receive-pack", "--listen=127.0.0.1", "--port="+port,
+	// the program itself: git daemon starts it as a child, which a kill of git leaves behind
+	c := exec.Command(filepath.Join(strings.TrimSpace(output(t, "git", "--exec-path")), "git-daemon"), "--export-all", "--enable=receive-pack", "--listen=127.0.0.1", "--port="+port,
 		"--base-path="+filepath.Dir(dir), dir)
 	if err := c.Start(); err != nil {
 		t.Skipf("no git daemon here: %v", err)

@@ -673,7 +673,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
-	if strings.Contains(base, "..") {
+	if from, to, ok := strings.Cut(base, ".."); ok {
+		if r.sameTree(from, to) { // such as a merge and the work that it merged
+			return nil, nil
+		}
 		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
 		return names(d), err
 	}

@@ -98,3 +98,15 @@ func (r *Real) asksOfAMerge() bool {
 	es, err := os.ReadDir(filepath.Join(h.common, "hooks"))
 	return err != nil && !os.IsNotExist(err) || slices.ContainsFunc(es, func(e os.DirEntry) bool { return !strings.HasSuffix(e.Name(), ".sample") })
 }
+
+// sameTree says whether two commits have the same files; false where Git's objects do not tell.
+func (r *Real) sameTree(a, b string) bool {
+	a, aerr := r.fixed(a)
+	b, berr := r.fixed(b)
+	if aerr != nil || berr != nil || !isID(a) || !isID(b) {
+		return false
+	}
+	one, oerr := r.treeID(a)
+	two, terr := r.treeID(b)
+	return oerr == nil && terr == nil && one == two
+}

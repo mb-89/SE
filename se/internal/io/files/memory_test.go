@@ -482,3 +482,21 @@ func TestRealKeepSleepsUntilAFileEnters(t *testing.T) {
 		t.Errorf("%d waits for one file; want 3 at most", n)
 	}
 }
+
+// A write a moment after the person deleted the project brings no folder of it back.
+func TestAWriteBringsNoDeletedProjectBack(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "proj")
+	r := Real{Root: root, Memory: NewMemory()}
+	if err := r.Write("a/b.txt", []byte("x"), ""); err == nil {
+		t.Error("the write says nothing")
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Errorf("the folder is back: %v", err)
+	}
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Write("a/b.txt", []byte("x"), ""); err != nil {
+		t.Errorf("in a project that is there: %v", err)
+	}
+}
