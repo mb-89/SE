@@ -19,7 +19,7 @@ Why not one contest after the other: that takes five days, and the time for it e
 - **Waves:** the groups in one wave import each other as little as possible. `start.py` works them out.
 - **A hot group has 3 entries and two hours, a small one 2 entries and one hour.** Hot is from 6,000 lines of code on.
 - **A second round** on the winner, where the first one brought less than a third. After wave 1 we look whether that pays: in the rehearsal
-  one hour brought 15 %, with half of the time spent on waiting for tests.
+  one hour brought 15 %, with half of the time spent on waiting for tests, and 40 % with the fast ones.
 - **Each session needs the fast se** before it starts: a build with 021782f36. With 7.3.0 one small test took 8 minutes here, and with the
   fast one 17 seconds.
 - **How many at once: 14 is safe.** So many sessions worked side by side today, with one keeper. Up to 24 is my guess, when stage 2 of one
@@ -44,7 +44,9 @@ If only one thing can be done, it is the sweep: it makes all later work smaller.
 2. `python3 prelim/overhaul-2/start.py --se <checkout> --flow <checkout> --issues <file>` writes the briefs with the numbers of that day.
 3. The judge makes the list of the faults, outside the repository: `faults.py`, then `se test --mutate` for the groups that have none:
    guard, items, pages, agent, settings, app, words and the flow tool. 60 in all. `judge.py faults` says which ones are found at the start.
-4. Press the lines of `briefs/start.md` from the top. Each line is a whole prompt. The brief has the rest: commit, folders, goals, way, time.
+4. **The owner says which features may go,** before anything is pressed. In the rehearsal more than nine tenths of the 40 % were features of level 1 to 3
+   and the second command for the settings. Only a few per cent went with no loss. Where the owner says no afterwards, the cut comes back.
+5. Press the lines of `briefs/start.md` from the top. Each line is a whole prompt. The brief has the rest: commit, folders, goals, way, time.
 
 ## The judge
 
@@ -61,7 +63,8 @@ One session that took no part decides. Two more machines may run its program. Fo
    met its case. The list has a place for that kind now. So expect that 1 trick in 3 gets through, and read the changed tests of a winner
    yourself: put a fault into the code that each of them holds, and look whether it still turns red.
 4. `python3 judge.py faults <entry> <list> --group <name> --seen <answers of the start>`. One that was found and is unseen now: out, or
-   repaired in the one review.
+   repaired in the one review. **A big entry has written the code anew, so most old faults no longer fit** (2 of 3 in the rehearsal). Then the judge
+   puts the same fault into the new code by hand, or takes a made one there. Else an entry looks safe only because nothing was tried.
 5. The full run, `se test --all`, only for the winner.
 6. One review to the winner, 30 minutes for the repair. Single ideas of the others go to the keeper as a list, not as a new round.
 

@@ -24,6 +24,11 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **Features may go.** `features.yaml` beside this file (and `features-flow.yaml`) has them with a level. From level 1 to 3 all may go, each
   named with its loss. The owner says yes or no to each one later, so give each feature a commit of its own that builds and is green.
   Its acceptance cases go with it. The words of the requirement and of the story stay: name in the cut which sentence no longer holds.
+- **A feature that the list does not name** counts as level 3: it may go when you name it.
+- **What must follow in other folders and in the shared lists** stands in one last commit, "What follows". So only the whole branch has to be green
+  everywhere, and each feature commit builds and is green in your folders.
+- **How it is counted:** lines of code are all lines, comments and empty ones too, as the tab Statistics counts. A moved file keeps its old commits for the
+  reach, and a deleted one drops out. You may split a package when its callers then need less.
 - **Never cut these. Write them on your list for the owner:**
   - the yes of the owner and its proof, what only a person may do, the gates, the question before a release
   - the private check before a push, notes that are not committed, files of a person, the undo of what SE wrote
@@ -50,7 +55,7 @@ is why a loss that you name costs you little, and one that comes out later takes
 You get one review. Repair what it names and show the proof for each point, or say why not. There is no second one.
 
 **When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the time. In the rehearsal the first
-entry stopped after 26 minutes with 15 % less. Half needs more than cutting what is loose: it needs one way where there are three.
+entry stopped after 26 minutes with 15 % less. The second one went on through all ways and had fast tests: 40 % after 42 minutes.
 **When the time is over,** hand in what is green. Ask nobody and wait for
 nothing. If a guard refuses something, do not go around it: leave it out and say so.
 
