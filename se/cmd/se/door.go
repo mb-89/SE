@@ -151,7 +151,9 @@ func untilYes(ask func() bool) func() bool {
 
 // disk is the files port of the repository at top, or of no repository when top is "", with the home folder and the installed SE (~/.se); the route
 // reads through it (AB1.3), and writes the status band's feed (AB5).
-func disk(mem *files.Memory, env map[string]string, top string) sio.Files { return onDisk(mem, env, top) }
+func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
+	return onDisk(mem, env, top)
+}
 
 func onDisk(mem *files.Memory, env map[string]string, top string) files.Real {
 	h := sio.Home(env)
