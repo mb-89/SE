@@ -220,6 +220,7 @@ func eachPorts(t *testing.T, run func(t *testing.T, p ports, f *issues.Fake)) {
 var _ ports = (*forge.Real)(nil)
 
 // G-T1 (IF6.d): a pull request closes its issue only when it is merged.
+// serves: IF6.d
 func TestPullClosesItsIssueOnlyWhenMerged(t *testing.T) {
 	eachPorts(t, func(t *testing.T, p ports, f *issues.Fake) {
 		ref, err := p.OpenPull(repo, issues.Pull{Head: "work/WP-12", Base: "main", Title: "WP-12", Body: "the package", Issue: 12})

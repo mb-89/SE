@@ -1,6 +1,7 @@
-// Package data holds the page list of the Pages module and makes the file of a page (PG1.2, DEC-U54). A page is a file,
-// made through pages/snapshot: SE serves none. All pages share one snapshot mechanism; each page gives the rule of what
-// its snapshot holds. The comments of a returned snapshot come back as private notes (ReadBack, DEC-U64).
+// Package data is the Pages module's way to make a page (PG1.2, DEC-U54, DEC-U90). A page of SE is a file, made by
+// pages/snapshot: SE serves no page and opens no browser, and pages/open only gives the link of the cockpit. All pages
+// share one snapshot mechanism; each page gives the rule of what its snapshot holds. The comments of a returned snapshot
+// come back as private notes (ReadBack, DEC-U64).
 package data
 
 import (
@@ -14,12 +15,12 @@ import (
 	"se/internal/pages/frame"
 )
 
-// Kind is how a page is drawn. The cockpit is no page of SE: it is se-flow's page, and pages/open gives its link
-// (CockpitLink).
+// Kind is what a page is made of: a vault that obs-html builds, or a file that its package draws whole. The cockpit is no page of SE: it is
+// se-flow's page, and pages/open gives its link (CockpitLink).
 type Kind int
 
 const (
-	// Vault is a page that SE gives as an obs vault; obs-html draws it (D2).
+	// Vault is a page that SE gives as an obs vault; obs-html builds the file (D2).
 	Vault Kind = iota + 1
 	// Ready is a page that its package draws whole, such as a form (PG2.3): Bytes gives the finished file.
 	Ready

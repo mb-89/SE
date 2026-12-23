@@ -1,8 +1,0 @@
-# checks/verdict, the answer to the error "an open error finding": the plan links F99, which no item has.
-type: verdict
-v: 1
-allow: false
-cause: "link [[F99]] names no item"
-expectation: every link names an existing item
-remedy: "fix the link or add F99; or ask the person to lower the level: se cfg set rule.chk-002.level warning --why <reason>"
-reason: "4f2a1c: 1 open finding blocks dev (1 error)"

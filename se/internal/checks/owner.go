@@ -294,7 +294,13 @@ func (o *Owner) look() error {
 	return err
 }
 
-// publishTrace writes the trace on the hub: what each node rests on, and the open looks as its suspects. The status counts them.
+// bare says whether the file of the result traces to nothing.
+func (r Result) bare() bool {
+	return slices.ContainsFunc(r.Found, func(f Finding) bool { return f.Rule == string(errid.TraceNothing) })
+}
+
+// publishTrace writes the trace on the hub: what each node rests on, the open looks as its suspects, and as its orphans the files
+// that trace to nothing, as their open findings say. The status counts the suspects and the orphans (S).
 func publishTrace(x sio.IO, g *graph, open []Look) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
@@ -310,6 +316,15 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 	for _, l := range open {
 		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
 	}
+	bare, err := openAt(x, string(errid.TraceNothing))
+	if err != nil {
+		return err
+	}
+	for _, f := range bare.Findings {
+		tr.Orphans = append(tr.Orphans, f.Path)
+	}
+	slices.Sort(tr.Orphans)
+	tr.Orphans = slices.Compact(tr.Orphans)
 	return p.Write(TraceName, tr)
 }
 
@@ -330,9 +345,9 @@ func restsOn(p string) bool {
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
-// reads says whether a rule reads p.
+// reads says whether a rule or the trace reads p.
 func (o *Owner) reads(p string) bool {
-	return !items.Planted(p) && slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) })
+	return !items.Planted(p) && (hasNodes(p) || slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) }))
 }
 
 // pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
@@ -468,6 +483,7 @@ func (o *Owner) again(tree map[string]bool) error {
 		return err
 	}
 	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
+	o.project.whole = true
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
 	o.suites, o.due, o.bad, o.left, o.trace = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil
 	for p := range tree {
@@ -557,7 +573,7 @@ func (o *Owner) check(ps []string) error {
 		if o.doorsChanged(p, t.texts[p]) {
 			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
 		}
-		if !reflect.DeepEqual(was.nodes, f.nodes) {
+		if !reflect.DeepEqual(was.nodes, f.nodes) || was.res.bare() != f.res.bare() {
 			o.trace = nil
 		}
 		switch {

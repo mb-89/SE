@@ -60,6 +60,7 @@ func history(t *testing.T, r *recorder, messages, branches []string) *vcs.Fake {
 
 // IF9: in a foreign project with a source file and a secret, only the folders of the IF9 list are read, and no file. The
 // written rules are the agent files and the guides, whatever the case of a guide's name.
+// serves: IF9
 func TestReadsStayWithinIF9(t *testing.T) {
 	r := seed(t, map[string]string{"AGENTS.md": "x", "CLAUDE.md": "x", ".github/copilot-instructions.md": "x",
 		"CONTRIBUTING.md": "y", "docs/contributing-code.md": "z", "docs/CLAUDE.md": "x", "src/CONTRIBUTING.md": "x",

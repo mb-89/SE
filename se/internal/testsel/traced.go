@@ -1,8 +1,10 @@
 package testsel
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -36,7 +38,19 @@ func runs(f sio.Files) []Results {
 // the results kept before for the same tree: the first time it was seen stays.
 func noted(x sio.IO, r Results, last Results) (Results, error) {
 	var err error
-	if r.Texts, r.Traced, err = checks.Served(x); err != nil || r.Texts == nil {
+	r.Texts, r.Traced, err = checks.Served(x)
+	cases := map[string]bool{}
+	for id := range r.Traced {
+		cases[checks.CaseOf(id)] = true
+	}
+	for i, t := range r.Tests {
+		if t.Cases != nil {
+			r.Tests = slices.Clone(r.Tests)
+			r.Tests[i].Cases = maps.Clone(t.Cases)
+			maps.DeleteFunc(r.Tests[i].Cases, func(name, _ string) bool { return !cases[name] })
+		}
+	}
+	if err != nil || r.Texts == nil {
 		return r, err
 	}
 	r.At = x.Clock.Now().UTC().Format(time.RFC3339Nano)
@@ -62,7 +76,8 @@ func SeenCall(x sio.IO, _ json.RawMessage) (any, error) {
 }
 
 // HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
-// result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15).
+// result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a JSON
+// table has the result that the Go tests give it: one fail wins, then one pass.
 func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var a struct{ Tests []string }
 	if err := json.Unmarshal(args, &a); err != nil {
@@ -72,14 +87,18 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	for _, r := range runs(x.Files) {
+	kept := runs(x.Files)
+	out, cases := map[string]string{}, map[string]string{}
+	for _, r := range kept {
 		if r.Code != code {
 			continue
 		}
 		for _, t := range r.Tests {
 			if _, ok := out[t.ID]; !ok {
 				out[t.ID] = t.Result
+				for name, res := range t.Cases {
+					cases[name] = worse(cases[name], res)
+				}
 			}
 		}
 		for _, id := range r.Held {
@@ -88,23 +107,79 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			}
 		}
 	}
-	open := slices.DeleteFunc(slices.Clone(a.Tests), func(id string) bool {
+	var open []string // the Go tests whose pass can hold for their inputs
+	wants := map[string]bool{}
+	for _, id := range a.Tests {
 		file, _, _ := strings.Cut(id, "::")
-		return out[id] != "" || language(file) != "go"
-	})
-	if len(open) == 0 { // the usual case: go list is not needed
-		return out, nil
+		name := checks.CaseOf(id)
+		wants[name] = name != "" && (cases[name] == "" || cases[name] == "skip")
+		if out[id] == "" && language(file) == "go" {
+			open = append(open, id)
+		}
 	}
-	r, err := goTests(x, selection{all: true, ask: Ask{Names: open}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
-	if err != nil {
-		return out, nil // go does not run: its tests have no result
+	for _, r := range kept {
+		for _, t := range r.Tests {
+			if out[t.ID] == "" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(name string) bool { return wants[name] }) {
+				open = append(open, t.ID)
+			}
+		}
 	}
-	for id, why := range r.left {
-		if _, ok := out[id]; !ok && (why == ReasonPassed || why == ReasonContract) {
-			out[id] = "pass"
+	if len(open) > 0 { // else go list is not needed: the usual case
+		r, err := goTests(x, selection{all: true, ask: Ask{Names: open}, reuse: true, work: true, dry: true, passed: passedIn(kept)})
+		if err != nil {
+			r.tests = nil // go does not run: its tests have no result
+		}
+		for _, t := range r.tests {
+			if _, ok := out[t.ID]; ok || t.Result != "pass" {
+				continue
+			}
+			out[t.ID] = "pass"
+			if err := keptCases(x, kept, t, cases); err != nil {
+				return nil, err
+			}
+		}
+	}
+	for _, id := range a.Tests {
+		if res := cases[checks.CaseOf(id)]; res != "" {
+			out[id] = res
 		}
 	}
 	return out, nil
+}
+
+// keptCases adds to cases what the newest kept pass of the test t for its inputs says of them. The table of the cases is no
+// input of the Go test, so a case that changed since has no result.
+func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) error {
+	i, j := -1, -1
+	for n, r := range kept {
+		if j = slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" }); j >= 0 {
+			i = n
+			break
+		}
+	}
+	if i < 0 || len(kept[i].Tests[j].Cases) == 0 {
+		return nil
+	}
+	_, now, err := checks.Served(x)
+	if err != nil {
+		return err
+	}
+	for id, sum := range now {
+		if res := kept[i].Tests[j].Cases[checks.CaseOf(id)]; res != "" && kept[i].Traced[id] == sum {
+			cases[checks.CaseOf(id)] = worse(cases[checks.CaseOf(id)], res)
+		}
+	}
+	return nil
+}
+
+// worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
+func worse(a, b string) string {
+	for _, r := range []string{"fail", "pass"} {
+		if a == r || b == r {
+			return r
+		}
+	}
+	return cmp.Or(a, b)
 }
 
 // codeHash is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and

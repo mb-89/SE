@@ -5,6 +5,7 @@ short: pag # the prefix of all that the module registers
 commands:
   - name: cockpit
     purpose: open the cockpit
+    replaces: ["look for the address of the page"]
     help: Gives the link of the cockpit, se-flow's page for the project's cards ({cockpit}). It shows the queue, the plan and what waits for you.
     places:
       shell: prints the link of the cockpit
@@ -144,7 +145,7 @@ io: ["obs", "browser"]
 proof: ["page button"]
 outside:
   obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
-  browser: {what: "the browser and its File System Access"}
+  browser: {what: "the browser and its File System Access", nodoor: "SE starts no browser; a page saves itself"}
 ports:
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}

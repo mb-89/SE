@@ -176,6 +176,7 @@ func TestDefaultBranchIsRefused(t *testing.T) {
 
 // K-6 (Q19.a): a worker stops in the middle of a package; a new session finds the last checkpoint, the next step and
 // the half-written file. A worker that stops before any checkpoint loses no file either.
+// serves: Q19.a
 func TestStopAndResume(t *testing.T) {
 	f, tree := repo(t)
 	seed(t, tree, "docs/requirements/F1.md", "F1\n")
