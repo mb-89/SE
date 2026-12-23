@@ -71,7 +71,7 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 
 // gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
 func gitFolder(at string, args []string) (dir string, moved bool) {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || program(args[0]) != "git" {
 		return at, false
 	}
 	g := gitOf(args[1:])
@@ -130,7 +130,7 @@ func gitTargets(args []string, vars map[string]string) []string {
 
 // isPush says whether the command is git push.
 func isPush(args []string) bool {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || program(args[0]) != "git" {
 		return false
 	}
 	sub, _, _ := gitSub(args[1:])
@@ -142,7 +142,7 @@ func makes(args, writes []string) []string {
 	if len(args) == 0 {
 		return nil
 	}
-	switch prog := path.Base(args[0]); {
+	switch prog := program(args[0]); {
 	case prog == "git":
 		if f := gitMakes(args); f != "" {
 			return []string{f}
@@ -247,7 +247,7 @@ func configWrites(rest []string) bool {
 // --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
 // settings outside se config (C04: a pull of a committed se.yaml is not flagged).
 func gitWrites(args []string) []string {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || program(args[0]) != "git" {
 		return nil
 	}
 	sub, rest, _ := gitSub(args[1:])

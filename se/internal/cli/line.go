@@ -30,6 +30,8 @@ type Line struct {
 	Caller func() sio.Caller
 	// Here gives the requests that this process answers itself, by name.
 	Here map[string]Here
+	// Own gives the commands that read their words themselves and answer in this process, by name (words in module.yaml).
+	Own map[string]Own
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5), and the age of Q in se status. nil: neither.
@@ -53,6 +55,9 @@ type Line struct {
 // The hub's answerers are shared by every session of the workspace, so they have none of the three. t.In is nil when no
 // person is at a terminal, so an agent or a pipe never gives a person's yes.
 type Here func(args map[string]any, t Term) Answer
+
+// Own answers a command with its words as they are: no input is read, nothing is corrected.
+type Own func(words []string, t Term) Answer
 
 // instance is the shell's instance in the wiring.
 const instance = ModuleName
@@ -99,6 +104,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
 		return l.side(t, rest, stdout, stderr), true
+	}
+	if own := l.Own[t.Name]; own != nil {
+		return own(rest, Term{In: l.Stdin, Out: stdout, Err: stderr}).Write(strings.Join(args, " "), stdout, stderr), true
 	}
 	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile, Path: l.Path}.Parse(t, rest)
 	if err != nil {
@@ -248,6 +256,9 @@ func Help(t resolve.Tool) string {
 	b.WriteString("usage: se " + t.Name)
 	for _, in := range t.Inputs {
 		b.WriteString(" " + usageOf(in))
+	}
+	if t.Words != "" {
+		b.WriteString(" " + t.Words)
 	}
 	b.WriteString("\n" + t.Purpose + "\n")
 	if t.Help != "" {

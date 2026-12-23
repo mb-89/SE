@@ -1,0 +1,49 @@
+- id: UC3.f1
+  source: UC3.f1
+  text: 'SE cannot tell where the work stands: it says so, and asks.'
+  serves: [UC3.f1, C42.u6, F7.v]
+  claims:
+    - 'UC3.f1: where SE cannot tell the state of a step (it reads from a step that is not green), it says so: unknown'
+    - 'UC3.f1: it proposes the earliest out-of-date step'
+    - 'F7.v: a step whose input is not green is unknown'
+  level: system
+  reqs: [F7]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          	c: #Step & {name: "Step c", inputs: ["b"], owns: ["c.md"]}
+          }
+    - file:
+        path: b.md
+        text: |
+          # B
+    - file:
+        path: c.md
+        text: |
+          # C
+    - commit: process model; drafts of b and c
+    - file:
+        path: a.md
+        text: |
+          # A
+  run:
+    steps:
+      - cmd: se a
+      - cmd: se step done c --reason "drafted earlier"
+      - cmd: se state
+  want:
+    exit: 0
+    stdout_contains: ['unknown: c', 'next: b']
+  status: ready
+  note: 'c is marked done (C42.e4), but b, which it reads from, has no checkpoint: SE cannot tell whether c holds (CR-11 K9). Asking the person is the agent''s, on that answer.'
+  wave: 2

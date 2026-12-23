@@ -182,7 +182,7 @@ func TestHistoryLine(t *testing.T) {
 		if err := json.Unmarshal([]byte(l), &sn); err != nil {
 			t.Fatal(err)
 		}
-		if sn.Hash != want[i][0] || sn.Parent != want[i][1] || sn.Cause != want[i][2] || sn.Actor != "agent" || sn.Template != "se-std/pugh@1.0.0" {
+		if sn.Hash != want[i][0] || sn.Parent != want[i][1] || sn.Cause != want[i][2] || sn.Actor != "agent" || sn.Template != "se-std/pugh@1.1.0" {
 			t.Errorf("line %d: %+v; want %v", i+1, sn, want[i])
 		}
 	}

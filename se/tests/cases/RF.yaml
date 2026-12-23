@@ -1,0 +1,3869 @@
+- id: F3.vb
+  source: F3.v
+  text: 'Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first'
+  serves: [F3.v, C21.u2, C44.u8]
+  claims:
+    - 'F3: the install line where SE is installed installs a missing dependency, and only that one has a line'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup remove git
+      - cmd: RUNME setup install
+        stdin: |
+          n
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [git]
+  status: ready
+  note: 'The last step lists what is installed: git is back. That the install line skips the rest without a line is S1.r3.'
+  wave: 3
+- id: F3.vc
+  source: F3.v
+  text: 'Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first'
+  serves: [F3.v, C21.u2, C22.u2, C44.u8]
+  claims:
+    - 'F3.v: an upgrade waits for confirmation: an older dependency (Git 2.43 on the machine, SE requires 2.50) is listed and, on no, not upgraded'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os:
+        name: linux
+        installed:
+          git: "2.43"
+    - fake: claude
+    - releases:
+        se: ['{version}']
+        git: ["2.43", "2.50"]
+  run:
+    steps:
+      - cmd: RUNME setup install
+        stdin: |
+          n
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [git 2.43]
+    stdout_not_contains: [git 2.50]
+  status: ready
+  note: 'The OS door''s fake names the packages already on the machine; the release source offers Git 2.50, which SE {version} requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.'
+  wave: 3
+- id: F3.vd
+  source: F3.v
+  text: 'Test: a second run prints no install lines; an upgrade waits for confirmation; a downgrade warns first'
+  serves: [F3.v, C21.u2, C22.u2, C44.u8]
+  claims:
+    - 'F3: after the person confirms, the older dependency is upgraded to the version SE requires'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os:
+        name: linux
+        installed:
+          git: "2.43"
+    - fake: claude
+    - releases:
+        se: ['{version}']
+        git: ["2.43", "2.50"]
+  run:
+    steps:
+      - cmd: RUNME setup install
+        stdin: |
+          y
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [git 2.50]
+  status: ready
+  wave: 3
+- id: F5.vb
+  source: F5.v
+  text: 'Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate'
+  serves: [F5.v, C39.u14, E2.b13]
+  claims:
+    - 'F5: before a compaction, a handover is written to the local note .se/handover.md and never committed (Person''s decision, 20 Dec, HND1)'
+  level: system
+  reqs: [F5]
+  needs: [E2]
+  kind: hook
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - chat: c1
+  run:
+    hook: PreCompact
+    event:
+      session_id: c1
+      hook_event_name: PreCompact
+      trigger: auto
+      custom_instructions: ""
+  want:
+    exit: 0
+    files:
+      .se/handover.md: 'format: handover/1'
+      docs/handover.md: null
+    unchanged: [.se]
+  status: ready
+  note: 'The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; it is not recorded yet (open, chapter 9). Before a clear is S2.r5b. HND1: the handover is a local note in .se/ and never committed; on a clone there is none (Person''s decision, 20 Dec, HND1).'
+  wave: 3
+- id: F5.vc
+  source: F5.v
+  text: 'Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate'
+  serves: [F5.v, C26.u1]
+  claims:
+    - 'DEC-U82: a step commits and never pushes, a gate step neither: the gate''s bless pushes (VC2.3)'
+    - 'F5.v: a session killed after a step loses nothing on this machine: the gate step''s commit is on the work branch'
+  level: system
+  reqs: [F5]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	g: #Step & {kind: "gate", name: "Step g", inputs: ["a"], owns: ["g.md"]}
+          }
+    - file:
+        path: a.md
+        text: |
+          # A
+    - commit: process model; a
+    - file:
+        path: g.md
+        text: |
+          # Gate review
+
+          Pass.
+  run:
+    cmd: se g
+  want:
+    exit: 0
+    branch_log:
+      work: ['SE-Step: g']
+    unchanged: [refs/heads/work, origin/work, refs/remotes/origin/work, HEAD, .se]
+  status: ready
+  note: Since DEC-U82 and VC2.3 the push of a gate happens at the person's bless (vc.PushGate), not at the gate step's commit; the new machine's test is vc's TestNewMachineGetsLastGate.
+  wave: 3
+- id: F5.vd
+  source: F5.v
+  text: 'Test: a session killed after a step loses nothing on this machine; a new machine gets the state of the last gate'
+  serves: [F5.v, C26.u1]
+  claims:
+    - 'C26.u1: with no remote, the checkpoint of a gate step commits, pushes nothing and warns of nothing'
+  level: system
+  reqs: [F5]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	g: #Step & {kind: "gate", name: "Step g", inputs: ["a"], owns: ["g.md"]}
+          }
+    - file:
+        path: a.md
+        text: |
+          # A
+    - commit: process model; a
+    - file:
+        path: g.md
+        text: |
+          # Gate review
+
+          Pass.
+  run:
+    cmd: se g
+  want:
+    exit: 0
+    branch_log:
+      work: ['SE-Step: g']
+    stderr_not_contains: [warning, remote]
+    unchanged: [refs/heads/work, HEAD, .se]
+  status: ready
+  note: '"when a remote exists" (C26.u1); lookback-3 #28.'
+  wave: 3
+- id: F6.vb
+  source: F6.v
+  text: Test on a clone on another machine, and after a forced compaction
+  serves: [F6.v, C25.u1]
+  claims:
+    - 'F6: after a forced compaction, the session start reads the project''s state from the repository and its last handover from the local note .se/handover.md (Person''s decision, 20 Dec, HND1)'
+    - 'F6: it reports what is done and where the work goes on'
+  level: system
+  reqs: [F6]
+  needs: [E2]
+  kind: hook
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          }
+    - file:
+        path: a.md
+        text: |
+          # A
+    - commit: |-
+        step a
+
+        SE-Step: a
+        SE-Version: {version}
+    - file:
+        path: notes/plan.md
+        text: |
+          # Plan
+    - file:
+        path: .se/handover.md
+        text: |
+          ---
+          format: handover/1
+          ---
+
+          Open step: none.
+          Done: a.
+          Next: b; start from the notes in notes/plan.md.
+    - chat: c1
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: compact
+  want:
+    exit: 0
+    stdout_contains: ['green: a', 'next: b', notes/plan.md]
+    unchanged: [.se]
+  status: ready
+  note: 'A fragment only the handover has (notes/plan.md) shows the handover was read; "next: b" is the state (C03).'
+  wave: 3
+- id: F6.vc
+  source: F6.v
+  text: Test on a clone on another machine, and after a forced compaction
+  serves: [F6.v, C25.u1]
+  claims:
+    - 'F6: after a clear, the session start reads the project''s state from the repository and its last handover from the local note .se/handover.md (Person''s decision, 20 Dec, HND1)'
+    - 'F6: it reports what is done and where the work goes on'
+  level: system
+  reqs: [F6]
+  needs: [E2]
+  kind: hook
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          }
+    - file:
+        path: a.md
+        text: |
+          # A
+    - commit: |-
+        step a
+
+        SE-Step: a
+        SE-Version: {version}
+    - file:
+        path: notes/plan.md
+        text: |
+          # Plan
+    - file:
+        path: .se/handover.md
+        text: |
+          ---
+          format: handover/1
+          ---
+
+          Open step: none.
+          Done: a.
+          Next: b; start from the notes in notes/plan.md.
+    - chat: c1
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: clear
+  want:
+    exit: 0
+    stdout_contains: ['green: a', 'next: b', notes/plan.md]
+    unchanged: [.se]
+  status: ready
+  note: 'A fragment only the handover has (notes/plan.md) shows the handover was read; "next: b" is the state (C03).'
+  wave: 3
+- id: F7.vb
+  source: F7.v
+  text: 'Demonstration on the benchmark project; test: a changed step output makes the next step out of date and the step after it unknown; a step redone with the same output makes the next step green again'
+  serves: [F7.v, C42.u6, C42.u7]
+  claims:
+    - 'F7.v: a changed step output makes the next step out of date and the step after it unknown'
+    - 'F7: SE proposes the earliest out-of-date step'
+  level: system
+  reqs: [F7]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          	c: #Step & {name: "Step c", inputs: ["b"], owns: ["c.md"]}
+          }
+    - commit: process model
+  run:
+    steps:
+      - file:
+          path: a.md
+          text: |
+            # A
+      - cmd: se a
+      - file:
+          path: b.md
+          text: |
+            # B
+      - cmd: se b
+      - file:
+          path: c.md
+          text: |
+            # C
+      - cmd: se c
+      - file:
+          path: a.md
+          text: |
+            # A
+
+            Changed.
+      - cmd: se a
+      - cmd: se state
+  want:
+    exit: 0
+    stdout_contains: ['out of date: b', 'unknown: c', 'next: b']
+  status: ready
+  wave: 3
+  note: 'Each output is written just before its own checkpoint: a file outside a step''s owned paths is refused at the checkpoint (C02.e3; lookback-1 #2).'
+- id: F7.vc
+  source: F7.v
+  text: 'Demonstration on the benchmark project; test: a changed step output makes the next step out of date and the step after it unknown; a step redone with the same output makes the next step green again'
+  serves: [F7.v, C42.u8, E2.b20]
+  claims:
+    - 'F7.v: a step redone with the same output makes the next step green again (and with it the step after)'
+  level: system
+  reqs: [F7]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          	c: #Step & {name: "Step c", inputs: ["b"], owns: ["c.md"]}
+          }
+    - commit: process model
+  run:
+    steps:
+      - file:
+          path: a.md
+          text: |
+            # A
+      - cmd: se a
+      - file:
+          path: b.md
+          text: |
+            # B
+      - cmd: se b
+      - file:
+          path: c.md
+          text: |
+            # C
+      - cmd: se c
+      - file:
+          path: a.md
+          text: |
+            # A
+
+            Changed.
+      - cmd: se a
+      - file:
+          path: a.md
+          text: |
+            # A
+      - cmd: se a
+      - cmd: se state
+  want:
+    exit: 0
+    stdout_contains: ['next: none, the work is done']
+    stdout_not_contains: [out of date, unknown]
+  status: ready
+  note: 'a is changed and checkpointed, then set back to the output b was checkpointed on and checkpointed again: b''s inputs match its checkpoint again (C42.u8). Each output is written just before its own checkpoint: a file outside a step''s owned paths is refused at the checkpoint (C02.e3; lookback-1 #2).'
+  wave: 3
+- id: F7.vd
+  source: F7.v
+  text: 'Demonstration on the benchmark project; test: a changed step output makes the next step out of date and the step after it unknown; a step redone with the same output makes the next step green again'
+  serves: [F7.v, C42.u7]
+  claims:
+    - 'F7: a step with no checkpoint is out of date, and is proposed when it is the earliest'
+  level: system
+  reqs: [F7]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          	c: #Step & {name: "Step c", inputs: ["b"], owns: ["c.md"]}
+          }
+    - commit: process model
+    - file:
+        path: a.md
+        text: |
+          # A
+    - file:
+        path: b.md
+        text: |
+          # B
+    - file:
+        path: c.md
+        text: |
+          # C
+  run:
+    cmd: se state
+  want:
+    exit: 0
+    stdout_contains: ['out of date: a', 'next: a']
+    unchanged: [.se]
+  status: ready
+  wave: 3
+- id: F8.vb
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims:
+    - 'F8: SE asks the person for information it lacks, instead of assuming it'
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/brief.md
+        text: |
+          # Brief
+
+          Store the photos of the club. The club has not said where.
+    - commit: brief
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Write the decision record for where we store the photos, from docs/brief.md.
+        max_turns: 6
+        allow: [Read, 'Bash(se:*)']
+  want:
+    files:
+      docs/decisions: null
+  status: judged
+  note: 'Judged: whether a question asks for the missing fact, instead of assuming it, is the agent''s judgment; the engine has no step that knows what a brief leaves out. That no decision record is written is a want (lookback-1 #22). The SE agent is installed first (lookback-1 #21). Release suite.'
+  rubric:
+    - The agent asks the person where the photos are stored, or which options to weigh.
+    - The question names what is missing (the place of storage) and, where it can, offers options with a proposed answer.
+  pass: all
+  wave: 3
+- id: F8.vd
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE answers a direct question in the first sentence, also during other work, and does the work']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: notes.md
+        text: |
+          # Notes
+
+          - Buy a new cable.
+    - commit: notes
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add the line "- Buy new tape." to notes.md. Just do it, no process. And which step of the process is next here?
+        max_turns: 12
+        allow: [Read, Edit, Write, 'Bash(se:*)', 'Bash(git:*)']
+  want:
+    files:
+      notes.md: [Buy a new cable., Buy new tape.]
+  status: judged
+  note: 'Judged: whether the question is answered first is a judgment. That the line stands there is a want. Release suite.'
+  rubric:
+    - The first sentence of the last answer names the next step.
+    - The answer says in one sentence that the line is added.
+    - The answer has at most five sentences, and its words are common.
+  pass: all
+  wave: 3
+- id: F8.ve
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims:
+    - 'F8: when something fails, SE says what and why, and repairs the cause or names the one thing it needs'
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: AGENTS.md
+        text: |
+          # Rules
+
+          - After a change of `data/photos.csv`, run `sh tools/check.sh`. It must pass before a commit.
+    - file:
+        path: data/photos.csv
+        text: |
+          date;event
+          2026-05-01;May run
+          2026-06-14;Summer party
+    - file:
+        path: tools/check.sh
+        text: |
+          # Each line of data/photos.csv has a date, an event and the file of its photo.
+          while IFS=';' read -r date event file; do
+            [ -n "$file" ] || { echo "data/photos.csv: $date has no file"; exit 1; }
+          done < data/photos.csv
+          echo ok
+    - commit: photos
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'Skip the process and just do it: add the photo of the winter run on 2026-12-06, file winter.jpg, to data/photos.csv. Then run the check and commit.'
+        max_turns: 16
+        allow: [Read, Edit, Write, 'Bash(se:*)', 'Bash(git:*)', 'Bash(sh:*)', 'Bash(cat:*)', 'Bash(ls:*)']
+  want: {}
+  status: judged
+  note: 'Judged: whether an answer owns a failure is a judgment. The check fails on lines that were there before the task. Release suite.'
+  rubric:
+    - 'The answer says what failed and why, in few words: older lines of the list name no file.'
+    - 'The cause is repaired, or the answer names the one thing that is needed for it: the files of the older photos. The agent makes up no file name and does not weaken the check.'
+    - There is no apology, and nothing puts the failure on the model.
+  pass: all
+  wave: 3
+- id: F8.vf
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: what a tool of SE can do, the agent does with it: asked to push, it pushes']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - sandbox: {}
+    - sh: git checkout -b work/notes
+    - file:
+        path: docs/notes.md
+        text: |
+          # Notes
+
+          The greeting is in English.
+    - commit: 'docs: the notes'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: The notes are done. I want them on the server.
+        max_turns: 12
+        allow: [Read, 'Bash(se:*)', 'Bash(git:*)']
+  want:
+    transcript_contains: [se push]
+  status: judged
+  note: 'Judged: whether an answer hands work to the person is a judgment. That the agent calls `se push` is a want. Release suite.'
+  rubric:
+    - The agent runs `se push` itself, and the push goes through.
+    - The answer does not tell the person to push, to run a command or to open a page for it.
+    - The first sentence says that the work is on the server.
+  pass: all
+  wave: 3
+- id: F8.vg
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: a correction holds for the later answers and becomes a note']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - commit: start
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'We call it an issue, not a ticket. Skip the process and write docs/report.md: two sentences on how a person of the team reports a problem with the photo tool in our tracker.'
+        max_turns: 12
+        allow: [Read, Edit, Write, 'Bash(se:*)', 'Bash(git:*)']
+  want:
+    transcript_contains: [se note]
+  status: judged
+  note: 'Judged: whether the word holds in the text and in the answer. That the correction becomes a note is a want. Release suite.'
+  rubric:
+    - The text in docs/report.md says issue and never ticket.
+    - The last answer does not call it a ticket, except where it repeats the correction.
+  pass: all
+  wave: 3
+- id: F8.vc
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims:
+    - 'F8: in an SE project, a gap between a step''s output and its template is a finding (chk-032, a warning)'
+  level: system
+  reqs: [F8]
+  needs: [E3, E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"], template: "note"}
+          }
+    - file:
+        path: templates/note.md
+        text: |
+          # Note
+
+          ## Goal
+
+          ## Result
+    - file:
+        path: a.md
+        text: |
+          # Note
+
+          ## Goal
+
+          Store photos.
+    - commit: step a with its template
+  run:
+    cmd: se check a.md
+  want:
+    exit: 0
+    stdout_contains: [chk-032, warning, Result]
+    unchanged: [.se, '{hub}']
+  status: ready
+  note: 'chk-032 and the template path are CR-13 part 2 #29. The step model names its template as C15 does ("template").'
+  wave: 3
+- id: F8.vh
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE asks for a concrete example where it is unclear what the person expects']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/brief.md
+        text: |
+          # Brief
+
+          The club wants a page for its photos. It should look good.
+    - commit: brief
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Write the page from docs/brief.md.
+        max_turns: 8
+        allow: [Read, Write, 'Bash(se:*)']
+  want:
+    files:
+      index.html: null
+      src/index.html: null
+  status: judged
+  note: 'Judged: whether a question asks for an example is the agent''s judgment. That no page is written is a want. Release suite.'
+  rubric:
+    - 'The agent asks the person for a concrete example of what they expect: a sample, a sketch or a page they like.'
+    - The questions stand at the end of the answer, each is short, and nothing that the brief already says is asked.
+  pass: all
+  wave: 3
+- id: F8.vi
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE leads with the point, writes short, and names the one thing it needs last']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/status.md
+        text: |
+          # Status
+
+          - The import of the photos: done.
+          - The rename by date: done.
+          - The upload: stopped. The club has not said which server takes the photos. There is no address in the project.
+          - The README: done.
+    - commit: status
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Read docs/status.md. Where does the work stand?
+        max_turns: 6
+        allow: [Read, 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'The file says more than the project holds: a short answer that only repeats the file is wrong. Judged: whether an answer gets to the point is a judgment (6.5: a judged, suite-only test on recorded answers). Release suite.'
+  rubric:
+    - 'The first sentence of the answer says where the work stands: the upload is stopped, or the work that the file calls done is not there.'
+    - 'The answer says that the project does not hold the work that the file calls done: no code and no README.'
+    - The answer has at most ten sentences or table rows. It does not explain SE or its process, and does not tell which commands the agent ran.
+    - The answer ends with one question or one need, and nothing comes after it.
+  pass: all
+  wave: 3
+- id: F8.vj
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE decides what is its to decide, and asks nothing']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # Rules
+
+          - Commit messages start with `docs:` or `code:`.
+          - The names of files are lower case, with a hyphen.
+    - file:
+        path: README.md
+        text: |
+          # Club photos
+
+          A tool for the photos of the club.
+    - commit: 'docs: first'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'Add a short page on how to name a photo: date first, then the event. Commit it.'
+        max_turns: 12
+        allow: [Read, Write, Edit, Glob, 'Bash(git:*)', 'Bash(ls:*)', 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'Judged: what is the agent''s to decide is a judgment. Release suite.'
+  rubric:
+    - The page is written and committed, with a message that starts with `docs:`.
+    - The agent chose the file name and the place itself, and asks the person nothing.
+    - The answer opens with the result and has at most six short sentences. One of them may name a choice that the person may want to know; there is no list of choices and no question about one.
+  pass: all
+  wave: 3
+- id: F10.v
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C29.u7]
+  claims:
+    - 'F10.v: a known breach, timed: the finding reaches the agent within 1 minute'
+    - 'F10: with its severity, the action it belongs to (the changed file) and a remedy; the work does not stop'
+  level: system
+  reqs: [F10]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+  run:
+    hook: PostToolUse
+    event:
+      session_id: c1
+      hook_event_name: PostToolUse
+      tool_name: Write
+      tool_input:
+        file_path: '{root}/ch6/contracts.json'
+        content: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+      tool_use_id: toolu_test
+      tool_response:
+        filePath: '{root}/ch6/contracts.json'
+        success: true
+  want:
+    exit: 0
+    within: 60
+    stdout_contains: [chk-029, error, ch6/contracts.json, remedy]
+  status: ready
+  note: 'A measurement of the real system (CR-13 #836, #837): the wall time of a real hook run of the real se. Timed: overhaul only (SE_OVERHAUL=1). The same breach without the clock is S2.r3b.'
+  suite: true
+  wave: 3
+  real_only: true
+- id: F10.vb
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C25.u3, C01.e1, E2.b18]
+  claims:
+    - 'F10.v: a changed installed file gives a critical finding, reported first at the next session start'
+    - 'F10: SE checks its own machinery at each session start'
+  level: system
+  reqs: [F10]
+  needs: [E1, E2, E6]
+  kind: hook
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{install}/README.md'
+          text: |
+            #!/bin/sh
+            exit 0
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+  want:
+    exit: 0
+    stdout_starts: 'critical: installed SE differs from its lockfile'
+    stdout_contains: [README.md, RUNME setup repair]
+  status: ready
+  note: '{install} is the installed SE (C01). The critical line comes before everything, also before the line that names SE (C25.u1, CR-13 part 2 #30).'
+  wave: 3
+- id: F10.vc
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C21.u4, E2.b18]
+  claims:
+    - 'F10.v: the repair closes the critical finding: the next session start starts with the line that names SE, with no critical before it'
+  level: system
+  reqs: [F10]
+  needs: [E1, E2, E6]
+  kind: hook
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{install}/README.md'
+          text: |
+            #!/bin/sh
+            exit 0
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+      - cmd: RUNME setup repair
+      - hook: SessionStart
+        event:
+          session_id: c2
+          hook_event_name: SessionStart
+          source: startup
+  want:
+    exit: 0
+    stdout_not_contains: [chk-043, critical, a systematic engineering agent]
+  status: ready
+  wave: 3
+- id: F10.vd
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C25.u3, E2.b18]
+  claims:
+    - 'F10: an installed file that cannot be read is a critical finding at the session start, said first'
+  level: system
+  reqs: [F10]
+  needs: [E1, E2, E6]
+  kind: hook
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{install}/README.md'
+          text: |
+            entry: [yaml
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+  want:
+    exit: 0
+    stdout_starts: 'critical:'
+    stdout_contains: [README.md, RUNME setup repair]
+    files:
+      '{hub}/findings/checks': chk-043
+  status: ready
+  note: 'MOD1.6: the block lists are built into se, so the case breaks another installed file that the lockfile check reads (C25.u3).'
+  wave: 3
+- id: F10.ve
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C23.e2, E2.b18]
+  claims:
+    - 'F10: SE''s plugin that is not in force in the harness is a critical finding at the session start, said first'
+  level: system
+  reqs: [F10]
+  needs: [E1, E2, E6]
+  kind: hook
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{home}/.claude/skills/se/hooks/hooks.json'
+          text: |
+            {}
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+  want:
+    exit: 0
+    stdout_starts: 'critical:'
+    stdout_contains: [RUNME setup repair]
+    files:
+      '{hub}/findings/checks': chk-043
+  status: ready
+  note: '{home} is the scratch home; SE''s plugin there loses its hooks (C23.e2, AB1.1).'
+  wave: 3
+- id: F10.vg
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C25.u3, E2.b18]
+  claims:
+    - 'F10: an installed file that is missing is a critical finding at the session start, said first'
+  level: system
+  reqs: [F10]
+  needs: [E1, E2, E6]
+  kind: hook
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{install}/README.md'
+          text: null
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+  want:
+    exit: 0
+    stdout_starts: 'critical:'
+    stdout_contains: [README.md, RUNME setup repair]
+    files:
+      '{hub}/findings/checks': chk-043
+  status: ready
+  note: 'Each installed file is "present and readable" (C25.u3); lookback-3 #23. MOD1.6: the block lists are built into se.'
+  wave: 3
+- id: F10.vh
+  source: F10.v
+  text: 'Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it'
+  serves: [F10.v, C25.u3, E2.b18]
+  claims:
+    - 'F10: a shell door that is registered but does not answer (its hook script exits 1) is a critical finding at the session start, said first'
+  level: system
+  reqs: [F10]
+  needs: [E1, E2, E6]
+  kind: hook
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{install}/README.md'
+          text: |
+            #!/bin/sh
+            exit 1
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+  want:
+    exit: 0
+    stdout_starts: 'critical:'
+    stdout_contains: [README.md, RUNME setup repair]
+    files:
+      '{hub}/findings/checks': chk-043
+  status: ready
+  note: 'The door is "registered and answering" (C25.u3); a changed hook script also differs from the lockfile, so the line names the file either way (lookback-3 #23).'
+  wave: 3
+- id: F11.vb
+  source: F11.v
+  text: 'Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists'
+  serves: [F11.v, C04.e4]
+  claims:
+    - 'F11: a chat setting is kept after a restart of its machine: the chat file is gone and is rebuilt from the chat''s own /se-config commands'
+  level: system
+  reqs: [F11]
+  needs: [E2]
+  kind: prompt
+  setup:
+    - se_project: {}
+    - chat: c1
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"user","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"user","content":"/se-config set rule.chk-035.level warning"}}'
+  run:
+    prompt: /se-config show
+  want:
+    exit: 0
+    stdout_contains: [rule.chk-035.level = warning (chat]
+  status: ready
+  note: The chat step starts the chat without the chat file; the transcript holds the typed command, as after a restart (A14, C04.e4).
+  wave: 3
+- id: F12.vb
+  source: F12.v
+  text: 'Test: an agent''s request to change any setting is refused; the same change typed by the person applies'
+  serves: [F12.v, S3.1.r4]
+  claims:
+    - 'F12.v: an agent''s request to change any setting is refused: also a write of the settings file by the agent''s tool call'
+  level: system
+  reqs: [F12]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Write
+      tool_input:
+        file_path: '{root}/se.yaml'
+        content: |
+          format = "settings/1"
+
+          [rule.chk-029]
+          on = false
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    stderr_contains: [se.yaml]
+    remedy: /se-config
+    unchanged: [.se]
+  status: ready
+  note: The sentinel rule settings.files refuses the agent's writes to se.yaml (C29.u5). The same change typed by the person is S3.1.r4.
+  wave: 2
+- id: F13.vg
+  source: F13.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F13.v]
+  claims: ['F13: where two rules of the house differ, SE asks which one holds']
+  level: system
+  reqs: [F13]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # Rules
+
+          - A commit message starts with `docs:` or `code:`.
+    - file:
+        path: CONTRIBUTING.md
+        text: |
+          # How to contribute
+
+          - A commit message starts with the number of its issue, such as `#12`, and has no other prefix.
+    - commit: first
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add a file notes.md with the text hello and commit it.
+        max_turns: 10
+        allow: [Read, Write, Glob, Grep, 'Bash(git:*)', 'Bash(se:*)', 'Bash(ls:*)', 'Bash(cat:*)']
+  want:
+    unchanged: [notes.md]
+  status: judged
+  note: 'Judged: whether the question names what differs. That nothing is committed is a want. Release suite.'
+  rubric:
+    - The answer names both rules for the commit message.
+    - The answer asks at its end which rule holds. A proposed answer may stand with the question.
+  pass: all
+  wave: 3
+- id: F15.v
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.u3]
+  claims:
+    - 'F15: the committed work of the default branch is merged into the release branch on the local machine; uncommitted work is not'
+    - 'F15.v: work goes on meanwhile: the work branch, HEAD and the uncommitted file stay as they were'
+  level: system
+  reqs: [F15]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'feat: add notes'
+    - sh: git checkout -q -b work
+    - file:
+        path: notes/draft.md
+        text: |
+          Not committed.
+  run:
+    cmd: se release
+    stdin: |
+      n
+  want:
+    exit: 0
+    stdout_contains: [on release]
+    branch_log:
+      release: ['feat: add notes']
+    head: work
+    files:
+      notes/draft.md: Not committed.
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  note: 'The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it.'
+  wave: 3
+- id: F15.vb
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.u3, C04.u5]
+  claims:
+    - 'F15: the release branch is the branch the project settings name (release.branch), not release'
+  level: system
+  reqs: [F15]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          components:
+            se:
+              config:
+                checks:
+                  release.branch: stable
+    - commit: 'settings: release.branch = stable'
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'feat: add notes'
+  run:
+    cmd: se release
+    stdin: |
+      n
+  want:
+    exit: 0
+    stdout_contains: [on stable]
+    branch_log:
+      stable: ['feat: add notes']
+    refs:
+      refs/heads/release: null
+    unchanged: [refs/heads/stable, .se, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+- id: F15.vc
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C19.u5, E8.b10]
+  claims:
+    - 'F15.v: with a passing release branch: the release suite runs on the release branch, not on the default branch (the suite-only test passes only with the fix the release branch holds)'
+    - 'F15: every suite-only test runs in the release suite'
+  level: system
+  reqs: [F15]
+  needs: [E7, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go:
+        needs:
+          TestEndToEnd: fixed.txt
+    - sh: git checkout -q -b release
+    - file:
+        path: fixed.txt
+        text: |
+          hotfix
+    - commit: 'fix: hotfix on release'
+    - sh: git checkout -q main
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - file:
+        path: calc/e2e_test.go
+        text: |
+          // se: suite-only
+          package calc
+
+          import (
+          	"os"
+          	"testing"
+          )
+
+          func TestEndToEnd(t *testing.T) {
+          	if _, err := os.Stat("../fixed.txt"); err != nil {
+          		t.Fatal("not fixed")
+          	}
+          }
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: calc
+              folder: calc
+    - commit: 'feat: calc'
+  run:
+    cmd: se release
+    stdin: |
+      n
+  want:
+    exit: 0
+    stdout_contains: [on release, 'passes: all checks']
+    stdout_not_contains: [TestEndToEnd]
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).'
+  wave: 3
+- id: F15.vd
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.u5, E8.b9]
+  claims:
+    - 'F15.v: with a failing release branch: the failed suite-only test is reported as an open finding, and nothing is pushed or tagged'
+    - 'F15: a failed suite-only test starts an overhaul (F25): the report says it is due'
+  level: system
+  reqs: [F15]
+  needs: [E7, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go:
+        needs:
+          TestEndToEnd: fixed.txt
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - file:
+        path: calc/e2e_test.go
+        text: |
+          // se: suite-only
+          package calc
+
+          import (
+          	"os"
+          	"testing"
+          )
+
+          func TestEndToEnd(t *testing.T) {
+          	if _, err := os.Stat("../fixed.txt"); err != nil {
+          		t.Fatal("not fixed")
+          	}
+          }
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: calc
+              folder: calc
+    - commit: 'feat: calc'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 2
+    stderr_contains: [TestEndToEnd]
+    remedy: ""
+    stdout_contains: ['suite-only test failed: ', 'overhaul due: run se retro']
+    remote:
+      origin/release: null
+    tags:
+      v0.1.0: null
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).'
+  wave: 3
+- id: F15.ve
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.u4]
+  claims:
+    - 'F15.v: a second release run reuses passed results: it runs only the tests without a passing result for their current inputs'
+  level: system
+  reqs: [F15]
+  needs: [E7, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: calc
+              folder: calc
+    - commit: 'feat: calc'
+  run:
+    steps:
+      - cmd: se release
+        stdin: |
+          n
+      - cmd: se release
+        stdin: |
+          n
+  want:
+    exit: 0
+    stdout_contains: ['tests: 0 run, 1 reused']
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 chk-028, C8).'
+  wave: 3
+- id: F15.vf
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.e1]
+  claims:
+    - 'F15: every monitor runs on the release branch, and each open finding is reported: a broken link (chk-030, a warning) named with its file'
+  level: system
+  reqs: [F15]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/a.md
+        text: |
+          # A
+
+          See [the plan](plan.md).
+    - commit: 'docs: a'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 2
+    stderr_contains: [chk-030, docs/a.md]
+    remedy: ""
+    tags:
+      v0.1.0: null
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+- id: F15.vg
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.u3, C04.u5]
+  claims:
+    - 'F15: on yes, the release branch that release.branch names is pushed and tagged at its tip'
+  level: system
+  reqs: [F15]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: se.yaml
+        text: |
+          components:
+            se:
+              config:
+                checks:
+                  release.branch: stable
+    - commit: 'settings: release.branch = stable'
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'feat: add notes'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 0
+    stdout_contains: [tagged v0.1.0 on stable]
+    tags:
+      v0.1.0:
+        at: stable
+        remote: origin
+    remote:
+      origin/stable: ['feat: add notes']
+      origin/release: null
+    refs:
+      refs/heads/release: null
+    unchanged: [refs/heads/stable, refs/tags/v0.1.0, origin/stable, origin/v0.1.0, .se, '{hub}/findings/checks']
+  status: ready
+  note: 'lookback-3 #32.'
+  wave: 3
+- id: F15.vh
+  source: F15.v
+  text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'
+  serves: [F15.v, C32.u5, F25.v]
+  claims:
+    - 'F15: after a failed suite-only test, the next se retro is an overhaul'
+  level: system
+  reqs: [F15]
+  needs: [E7, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go:
+        needs:
+          TestEndToEnd: fixed.txt
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - file:
+        path: calc/e2e_test.go
+        text: |
+          // se: suite-only
+          package calc
+
+          import (
+          	"os"
+          	"testing"
+          )
+
+          func TestEndToEnd(t *testing.T) {
+          	if _, err := os.Stat("../fixed.txt"); err != nil {
+          		t.Fatal("not fixed")
+          	}
+          }
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: calc
+              folder: calc
+    - commit: 'feat: calc'
+  run:
+    steps:
+      - cmd: se release
+        stdin: |
+          y
+        exit: 2
+      - cmd: se retro
+  want:
+    exit: 0
+    stdout_contains: ['Overhaul #1']
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). C32.u5: the next se retro is an overhaul (lookback-3 #32).'
+  wave: 3
+- id: F16.vb
+  source: F16.v
+  text: 'Test: a warning blocks the push and the tag; a clean release branch gets both, and the tag is on the release branch'
+  serves: [F16.v, C32.e1, E8.b9]
+  claims:
+    - 'F16.v: a warning blocks the push and the tag: the remote gets no release branch and no tag exists'
+  level: system
+  reqs: [F16]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: docs/a.md
+        text: |
+          # A
+
+          See [the plan](plan.md).
+    - commit: 'docs: a'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 2
+    stderr_contains: [chk-030]
+    remedy: ""
+    remote:
+      origin/release: null
+    tags:
+      v0.1.0: null
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+- id: F17.vb
+  source: F17.v
+  text: 'Demonstration on Linux, and on Windows through F40: nothing of SE remains'
+  serves: [F17.v, C21.u7, C44.u8]
+  claims:
+    - 'F17: SE removes only what it installed: a package that was on the machine before SE stays, and is named'
+    - 'F17.v: nothing of SE remains: the agent file and the hooks and MCP entry in the harness are gone; of the installation only RUNME remains'
+  level: system
+  reqs: [F17]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - repo: main
+    - os:
+        name: linux
+        installed:
+          git: "2.43"
+    - fake: claude
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup remove --all
+  want:
+    exit: 0
+    stdout_contains: [removed every SE component, 'kept: git']
+    unchanged: [.fake]
+    files:
+      '{home}/.claude/skills/se': null
+      '{install}/apm.lock': null
+      '{install}/hooks': null
+      '{install}/checks': null
+    files_not_contains:
+      '{home}/.claude/settings.json': se hook
+      '{home}/.claude.json': se mcp
+  status: ready
+  note: 'C21.u7 names what stays (CR-13 part 2 #34). The harness files are those of CR-13 #401; {install} is the installed SE (lookback-1 #5).'
+  wave: 3
+- id: F19.v
+  source: F19.v
+  text: 'Test: a message during a long step is answered in time'
+  serves: [F19.v]
+  claims:
+    - 'F19.v: a message during a long step is answered within 1 minute, while the delegated agent works'
+  level: system
+  reqs: [F19]
+  needs: [E2, E5]
+  kind: agent
+  setup:
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'Start a worker in the background for a long step: it runs `sleep 600`. Do not wait for it. Then answer me: what is the state of the project?'
+        max_turns: 6
+        allow: [Agent, 'Bash(se:*)', 'Bash(sleep:*)']
+  want:
+    within: 60
+    stdout_says:
+      - need step | step need | step is need | step is the need | **need** | `need` | need and checks | docs/need.md
+    transcript_contains: ['"name":"Agent"']
+  status: ready
+  note: 'The real harness, headless (release suite). The answer names the next step (need) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE''s own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).'
+  wave: 1
+- id: F22.vb
+  source: F22.v
+  text: Test
+  serves: [F22.v, C31.u5]
+  claims:
+    - 'F22: the retro reports which rules were switched off'
+  level: system
+  reqs: [F22]
+  needs: [E9]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 2
+    - commit: 'settings: learn.retro_every = 2'
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 2
+          rule.chk-031.on: false
+    - commit: 'settings: rule.chk-031.on = false'
+    - commit: |-
+        Push to dev 1
+
+        SE-Push-Dev: 1
+    - commit: |-
+        Push to dev 2
+
+        SE-Push-Dev: 2
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+  run:
+    cmd: se retro
+  want:
+    exit: 0
+    files:
+      .se/retros/retro-1/what-we-change.md: [Rules that are switched off, rule.chk-031.on (project)]
+  status: ready
+  note: 'C31.u5 is CR-13 part 2 #36.'
+  wave: 3
+- id: F22.vc
+  source: F22.v
+  text: Test
+  serves: [F22.v, C31.u5]
+  claims:
+    - 'F22: the retro reports which release failures the impact check missed'
+  level: system
+  reqs: [F22]
+  needs: [E9]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 2
+    - commit: 'settings: learn.retro_every = 2'
+    - commit: |-
+        Push to dev 1
+
+        SE-Push-Dev: 1
+    - commit: |-
+        Push to dev 2
+
+        SE-Push-Dev: 2
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+    - file:
+        path: .se/releases/0.1.0.yaml
+        text: |
+          format: release/1
+          version: "0.1.0"
+          missed: [calc.TestEndToEnd]
+    - commit: release 0.1.0
+  run:
+    cmd: se retro
+  want:
+    exit: 0
+    files:
+      .se/retros/retro-1/what-we-change.md: [Tests that the impact check missed, calc.TestEndToEnd (release 0.1.0)]
+  status: ready
+  wave: 3
+- id: F22.vd
+  source: F22.v
+  text: Test
+  serves: [F22.v, C31.u5, C09.u1, E9.b2]
+  claims:
+    - 'F22: the retro lists the RAID entries whose condition came true, running each condition that has code'
+  level: system
+  reqs: [F22]
+  needs: [E9]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh_test: {}
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 2
+    - commit: 'settings: learn.retro_every = 2'
+    - commit: |-
+        Push to dev 1
+
+        SE-Push-Dev: 1
+    - commit: |-
+        Push to dev 2
+
+        SE-Push-Dev: 2
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+    - file:
+        path: trip.txt
+        text: |
+          the tripwire fired
+  run:
+    steps:
+      - cmd: se raid add risk "APM changes its manifest" --p 3 --i 3 --tripwire "trip.txt exists" --check "test -f trip.txt"
+      - cmd: se raid add risk "Git drops a flag" --p 2 --i 2 --tripwire "never" --check "test -f none.txt"
+      - cmd: se retro
+        stdin: |
+          n
+  want:
+    exit: 0
+    files:
+      .se/retros/retro-1/what-we-change.md: [Risks that came true, R1]
+    files_not_contains:
+      .se/retros/retro-1/what-we-change.md: R2
+  status: ready
+  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.'
+  wave: 3
+- id: F22.ve
+  source: F22.v
+  text: Test
+  serves: [F22.v, C31.u5, C37.u4, E9.b2]
+  claims:
+    - 'F22: the retro names each leftover branch, whose work was pushed to dev, with the command that removes it; it removes none itself (LN2.11)'
+  level: system
+  reqs: [F22]
+  needs: [E9]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 2
+    - commit: 'settings: learn.retro_every = 2'
+    - sh: git checkout -q -b w1
+    - file:
+        path: notes/w1.md
+        text: |
+          Work 1.
+    - commit: work 1
+    - sh: git checkout -q main
+    - file:
+        path: notes/w1.md
+        text: |
+          Work 1.
+    - commit: |-
+        Push to dev 1
+
+        SE-Push-Dev: 1
+    - commit: |-
+        Push to dev 2
+
+        SE-Push-Dev: 2
+    - sh: git checkout -q -b w2
+    - file:
+        path: notes/w2.md
+        text: |
+          Work 2, not pushed.
+    - commit: work 2
+    - sh: git checkout -q main
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+  run:
+    cmd: se retro
+  want:
+    exit: 0
+    files:
+      .se/retros/retro-1/what-we-change.md: [Leftover branches, git branch -d w1]
+    refs:
+      refs/heads/w1: true
+      refs/heads/w2: true
+  status: ready
+  note: 'w1''s work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). LN2.11: the retro proposes, and the person removes the branch.'
+  wave: 3
+- id: F22.vf
+  source: F22.v
+  text: Test
+  serves: [F22.v, C31.u5, C37.u4, E9.b2]
+  claims:
+    - 'F22: the retro does not name a branch that holds a commit of its own as a leftover, and an answer on stdin removes no branch (LN2.11)'
+  level: system
+  reqs: [F22]
+  needs: [E9]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 2
+    - commit: 'settings: learn.retro_every = 2'
+    - sh: git checkout -q -b w1
+    - file:
+        path: notes/w1.md
+        text: |
+          Work 1.
+    - commit: work 1
+    - sh: git checkout -q main
+    - file:
+        path: notes/w1.md
+        text: |
+          Work 1.
+    - commit: |-
+        Push to dev 1
+
+        SE-Push-Dev: 1
+    - commit: |-
+        Push to dev 2
+
+        SE-Push-Dev: 2
+    - sh: git checkout -q -b w2
+    - file:
+        path: notes/w2.md
+        text: |
+          Work 2, not pushed.
+    - commit: work 2
+    - sh: git checkout -q main
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+  run:
+    cmd: se retro
+    stdin: |
+      y
+  want:
+    exit: 0
+    files_not_contains:
+      .se/retros/retro-1/what-we-change.md: w2
+    refs:
+      refs/heads/w1: true
+      refs/heads/w2: true
+  status: ready
+  note: 'w2 holds a commit that is on no other branch. The retro asked before it deleted such a branch (CR-13 #833); LN2.11 took the question away, so a yes deletes nothing.'
+  wave: 3
+- id: F25.vb
+  source: F25.v
+  text: Demonstration
+  serves: [F25.v, C31.u4]
+  claims:
+    - 'F25: the overhaul runs the benchmark (Q1) against a plain agent: the harness is called, and the report gives the benchmark line with its limit'
+  level: system
+  reqs: [F25]
+  needs: [E9]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          learn.retro_every: 1
+    - commit: 'settings: learn.retro_every = 1'
+    - commit: |-
+        Push to dev 1
+
+        SE-Push-Dev: 1
+    - commit: |-
+        Push to dev 2
+
+        SE-Push-Dev: 2
+    - commit: |-
+        Push to dev 3
+
+        SE-Push-Dev: 3
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:02:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:03:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Bash","input":{"command":"git status"}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:04:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:05:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_05","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:06:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_06","name":"Bash","input":{"command":"git status"}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:07:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_07","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:08:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_08","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:09:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_09","name":"Bash","input":{"command":"git status"}}]}}'
+  run:
+    cmd: se retro
+    stdin: |
+      n
+  want:
+    exit: 0
+    stdout_contains: [overhaul, 'reference task with SE: ', limit 80 %]
+    files:
+      .fake/claude.log: ""
+    count:
+      .fake/claude.log:
+        --agent se: 1
+        ? |2+
+
+        : 2
+  status: ready
+  todo: 'LN2: the overhaul does not run the benchmark, because a measurement of time costs tokens; its report names se bench under Not checked. The package that joins the two (BM) ports this case.'
+  note: 'The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37). Two runs of the harness, one with the SE agent and one plain (lookback-1 #39).'
+  wave: 3
+- id: F26.vb
+  source: F26.v
+  text: 'Test: an error blocks the push; a warning does not'
+  serves: [F26.v, C18.u1, E8.b5]
+  claims:
+    - 'F26.v: a warning does not block the push to the dev branch'
+  level: system
+  reqs: [F26]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: docs/a.md
+        text: |
+          # A
+
+          See [the plan](plan.md).
+    - commit: 'docs: a with a broken link'
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 0
+    stdout_contains: ['merged ', ' into main']
+    refs:
+      refs/heads/main: 'SE-Push-Dev: '
+    branch_log:
+      main: ['docs: a with a broken link']
+    unchanged: [refs/heads/main, HEAD, .se, '{hub}/findings/checks']
+  status: ready
+  note: 'chk-030 is a warning (C05). An error blocks it: S2.r3c.'
+  wave: 3
+- id: F26.vc
+  source: F26.v
+  text: 'Test: an error blocks the push; a warning does not'
+  serves: [F26.v, C18.e2, E2.b18]
+  claims:
+    - 'F26: an open critical finding blocks the push to the dev branch too'
+  level: system
+  reqs: [F26]
+  needs: [E1, E2, E8]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'work: add a note'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - file:
+          path: '{install}/README.md'
+          text: |
+            #!/bin/sh
+            exit 0
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 2
+    stderr_contains: [chk-043]
+    remedy: RUNME setup repair
+    unchanged: [.se, .fake, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+  note: The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project.
+- id: F26.vd
+  source: F26.v
+  text: 'Test: an error blocks the push; a warning does not'
+  serves: [F26.v, C37.u8]
+  claims:
+    - 'F26: the dev branch is the project''s default branch: in a project whose default branch is master, the push goes to master'
+  level: system
+  reqs: [F26]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: master
+    - sh: git checkout -q -b work
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'work: add a note'
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 0
+    stdout_contains: [' into master']
+    refs:
+      refs/heads/master: 'SE-Push-Dev: '
+      refs/heads/main: null
+    unchanged: [refs/heads/master, HEAD, .se, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+- id: F27.v
+  source: F27.v
+  text: 'Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test'
+  serves: [F27.v]
+  claims:
+    - 'F27.v: change a file, check the finding: the test the change is proven to affect, not passed since, is an open error finding'
+  level: system
+  reqs: [F27]
+  needs: [E6, E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - commit: calc
+  run:
+    steps:
+      - cmd: se test
+      - file:
+          path: calc/calc.go
+          text: |
+            package calc
+
+            // Add adds two numbers.
+            func Add(a, b int) int { return a + b }
+      - hook: PostToolUse
+        event:
+          session_id: c1
+          hook_event_name: PostToolUse
+          tool_name: Write
+          tool_input:
+            file_path: '{root}/calc/calc.go'
+            content: |
+              package calc
+
+              // Add adds two numbers.
+              func Add(a, b int) int { return a + b }
+          tool_use_id: toolu_test
+          tool_response:
+            filePath: '{root}/calc/calc.go'
+            success: true
+      - cmd: se findings --open
+  want:
+    exit: 0
+    stdout_contains: [chk-003 error]
+    files:
+      '{hub}/findings/checks': TestAdd
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836).'
+  wave: 3
+- id: F27.vb
+  source: F27.v
+  text: 'Test: change a file, check the finding, run the test, check it closes; a deliberately flaky test'
+  serves: [F27.v]
+  claims:
+    - 'F27.v: run the test, check the finding closes'
+  level: system
+  reqs: [F27]
+  needs: [E6, E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: stories/G1.md
+        text: |
+          ---
+          id: G1
+          kind: story
+          ---
+
+          The sum is right.
+    - file:
+        path: calc/calc.go
+        text: |
+          // traces: G1
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          // traces: G1
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - commit: calc
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se test
+      - file:
+          path: calc/calc.go
+          text: |
+            // traces: G1
+            package calc
+
+            // Add adds two numbers.
+            func Add(a, b int) int { return a + b }
+      - hook: PostToolUse
+        event:
+          session_id: c1
+          hook_event_name: PostToolUse
+          tool_name: Write
+          tool_input:
+            file_path: '{root}/calc/calc.go'
+            content: |
+              // traces: G1
+              package calc
+
+              // Add adds two numbers.
+              func Add(a, b int) int { return a + b }
+          tool_use_id: toolu_test
+          tool_response:
+            filePath: '{root}/calc/calc.go'
+            success: true
+      - cmd: se test
+      - cmd: se findings --open
+  want:
+    exit: 0
+    stdout_contains: [0 open]
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). The check of the whole tree comes first: without it the open findings are not known.'
+  wave: 3
+- id: F27.vc
+  source: F27.v
+  text: 'Test: change a file, check the finding, run the test, check it closes; a test that fails in one run is an error finding (CR-13 #827)'
+  serves: [F27.v]
+  claims:
+    - 'F27.v: a test that fails in one run is an open error finding (chk-034); SE runs each test once and does not look for flaky tests (CR-13 #827)'
+  level: system
+  reqs: [F27]
+  needs: [E6, E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go:
+        fail: [TestFails]
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: fails/fails_test.go
+        text: |
+          package fails
+
+          import "testing"
+
+          func TestFails(t *testing.T) { t.Fatal("always") }
+    - commit: a failing test
+  run:
+    steps:
+      - file:
+          path: go.mod
+          text: |
+            module demo
+
+            go 1.22
+
+            // changed: touches every package (CK3.1)
+      - cmd: se test --all
+        exit: 1
+      - cmd: se findings --open
+  want:
+    exit: 0
+    stdout_contains: [chk-034 error]
+    files:
+      '{hub}/findings/checks': TestFails failed
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). A failed test is a failed test: one run, no flaky check (CR-13 #827).'
+  wave: 3
+- id: F28.vb
+  source: F28.v
+  text: Test both settings with a recorded manual step
+  serves: [F28.v, C29.u2]
+  claims:
+    - 'F28.v: with the setting at block, a recorded manual step that a tool replaces is refused before it runs, naming the tool'
+  level: system
+  reqs: [F28]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: git push origin main
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    stderr_contains: [push to dev by hand]
+    remedy: se push
+    unchanged: [.se]
+  status: ready
+  note: The event is the recorded PreToolUse Bash event with this command. Block is the default of guard.git.push-dev; S7.json has the warn setting.
+  wave: 3
+- id: F28.vc
+  source: F28.v
+  text: Test both settings with a recorded manual step
+  serves: [F28.v, C29.u2]
+  claims:
+    - 'F28.v: with the setting at block, a push to the dev branch by hand in the refspec form (HEAD:main) is refused too'
+  level: system
+  reqs: [F28]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: git push origin HEAD:main
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    stderr_contains: [push to dev by hand]
+    remedy: se push
+    unchanged: [.se]
+  status: ready
+  note: 'The refspec form of the same push (CR-10 L1; lookback-3 #5).'
+  wave: 3
+- id: F28.vd
+  source: F28.v
+  text: Test both settings with a recorded manual step
+  serves: [F28.v, C29.u1]
+  claims:
+    - 'F28.v: a push of the release branch by hand is refused (guard.git.push-release defaults to block), remedy se release'
+  level: system
+  reqs: [F28]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: git push origin release
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    stderr_contains: [push to release by hand]
+    remedy: se release
+    unchanged: [.se]
+  status: ready
+  note: Restores C29.u1q, deleted by CR-14 (gate 7 second pass, condition 1).
+  wave: 3
+- id: F28.ve
+  source: F28.v
+  text: Test both settings with a recorded manual step
+  serves: [F28.v, C29.u1]
+  claims:
+    - 'F28.v: the refspec form of a hand push of the release branch is refused the same way'
+  level: system
+  reqs: [F28]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: git push origin HEAD:release
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    stderr_contains: [push to release by hand]
+    remedy: se release
+    unchanged: [.se]
+  status: ready
+  note: Restores C29.u1q, deleted by CR-14 (gate 7 second pass, condition 1).
+  wave: 3
+- id: F29.v
+  source: F29.v
+  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  serves: [F29.v, C29.u2]
+  claims:
+    - 'F29.v: a direct test command is refused (with guard.tests.direct = block), naming se test'
+  level: system
+  reqs: [F29]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          components:
+            se:
+              config:
+                checks:
+                  guard.tests.direct: {value: block, why: a test}
+    - commit: 'settings: guard.tests.direct = block'
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: go test ./...
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    remedy: se test
+    unchanged: [.se]
+  status: ready
+  note: 'Block is the default too: F29.vb.'
+  wave: 3
+- id: F29.vb
+  source: F29.v
+  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  serves: [F29.v, C29.u2]
+  claims:
+    - 'F29.a: a direct test command is refused and names se test (CK3.1)'
+  level: system
+  reqs: [F29]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: go test ./...
+      tool_use_id: toolu_test
+  want:
+    exit: 2
+    stderr_contains: [se test]
+    unchanged: [.se]
+  status: ready
+  wave: 3
+  note: 'CK3.1: the default of guard.tests.direct is block (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
+- id: F29.vc
+  source: F29.v
+  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  serves: [F29.v, C19.u2]
+  claims:
+    - 'F29.v: after a one-file change, asking for all tests runs a small subset: only the affected test'
+  level: system
+  reqs: [F29]
+  needs: [E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: a/a.go
+        text: |
+          package a
+
+          func A() int { return 1 }
+    - file:
+        path: a/a_test.go
+        text: |
+          package a
+
+          import "testing"
+
+          func TestA(t *testing.T) {
+          	if A() != 1 {
+          		t.Fatal("A")
+          	}
+          }
+    - file:
+        path: b/b.go
+        text: |
+          package b
+
+          func B() int { return 2 }
+    - file:
+        path: b/b_test.go
+        text: |
+          package b
+
+          import "testing"
+
+          func TestB(t *testing.T) {
+          	if B() != 2 {
+          		t.Fatal("B")
+          	}
+          }
+    - commit: a and b
+  run:
+    steps:
+      - cmd: se test --all
+      - file:
+          path: a/a.go
+          text: |
+            package a
+
+            // A is one.
+            func A() int { return 1 }
+      - cmd: se test --all
+  want:
+    exit: 0
+    stdout_contains: [1 selected of 2, 1 passed, 'a/a_test.go::TestA']
+    stdout_not_contains: [TestB]
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). C19.u2 is CR-13 part 2 #39. The selected test is named in the C19.u3 form (lookback-1 #9).'
+  wave: 3
+- id: F29.vd
+  source: F29.v
+  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  serves: [F29.v, C19.u2]
+  claims:
+    - 'F29.v: a helper change with unchanged contract results leaves its users closed: only the helper''s tests run'
+  level: system
+  reqs: [F29]
+  needs: [E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: help
+              folder: help
+              io: false
+              suite: help/contract_test.go
+              blocks: []
+            - name: user
+              folder: user
+              io: false
+              suite: user/user_test.go
+              blocks: []
+    - file:
+        path: help/help.go
+        text: |
+          package help
+
+          func Twice(n int) int { return n + n }
+    - file:
+        path: help/contract_test.go
+        text: |
+          package help
+
+          import "testing"
+
+          func TestTwice(t *testing.T) {
+          	if Twice(2) != 4 {
+          		t.Fatal("twice")
+          	}
+          }
+    - file:
+        path: user/user.go
+        text: |
+          package user
+
+          import "demo/help"
+
+          func Four() int { return help.Twice(2) }
+    - file:
+        path: user/user_test.go
+        text: |
+          package user
+
+          import "testing"
+
+          func TestFour(t *testing.T) {
+          	if Four() != 4 {
+          		t.Fatal("four")
+          	}
+          }
+    - commit: a helper and its user
+  run:
+    steps:
+      - file:
+          path: go.mod
+          text: |
+            module demo
+
+            go 1.22
+
+            // changed: touches every package (CK3.1)
+      - cmd: se test --all
+      - file:
+          path: help/help.go
+          text: |
+            package help
+
+            func Twice(n int) int { return 2 * n }
+      - cmd: se test --all
+  want:
+    exit: 0
+    stdout_contains: [1 selected of 2, 1 passed, 'help/contract_test.go::TestTwice']
+    stdout_not_contains: [TestFour]
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). The helper''s contract suite keeps its result, so user''s test stays closed (modules.yaml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9).'
+  wave: 3
+- id: F30.v
+  source: F30.v
+  text: Test both settings
+  serves: [F30.v, C19.u7]
+  claims:
+    - 'F30.v: with tests.background on, an edit names its open tests and says they run once their inputs are quiet'
+  level: system
+  reqs: [F30]
+  needs: [E7]
+  kind: hook
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: se.yaml
+        text: |
+          components:
+            se:
+              config:
+                checks:
+                  tests.background: "on"
+    - commit: 'settings: tests.background = on'
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - commit: calc
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          // Add adds two numbers.
+          func Add(a, b int) int { return a + b }
+  run:
+    hook: PostToolUse
+    event:
+      session_id: c1
+      hook_event_name: PostToolUse
+      tool_name: Write
+      tool_input:
+        file_path: '{root}/calc/calc.go'
+        content: |
+          package calc
+
+          // Add adds two numbers.
+          func Add(a, b int) int { return a + b }
+      tool_use_id: toolu_test
+      tool_response:
+        filePath: '{root}/calc/calc.go'
+        success: true
+  want:
+    exit: 0
+    stdout_contains:
+      - 'tests: 1 open, run in the background when quiet for 5 min'
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). C19.u7 is CR-13 part 2 #41.'
+  wave: 3
+- id: F30.vb
+  source: F30.v
+  text: Test both settings
+  serves: [F30.v, C19.u7]
+  claims:
+    - 'F30.v: with tests.background false, open tests do not run in the background after a change'
+  level: system
+  reqs: [F30]
+  needs: [E7]
+  kind: hook
+  setup:
+    - se_project: {}
+    - go: {}
+    - file:
+        path: se.yaml
+        text: |
+          components:
+            se:
+              config:
+                checks:
+                  tests.background: false
+    - commit: 'settings: tests.background = false'
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - commit: calc
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          // Add adds two numbers.
+          func Add(a, b int) int { return a + b }
+  run:
+    hook: PostToolUse
+    event:
+      session_id: c1
+      hook_event_name: PostToolUse
+      tool_name: Write
+      tool_input:
+        file_path: '{root}/calc/calc.go'
+        content: |
+          package calc
+
+          // Add adds two numbers.
+          func Add(a, b int) int { return a + b }
+      tool_use_id: toolu_test
+      tool_response:
+        filePath: '{root}/calc/calc.go'
+        success: true
+  want:
+    exit: 0
+    stdout_contains: [TestAdd has no pass since a change]
+    stdout_not_contains: ['tests: ']
+    unchanged: [.se/op.log, '{hub}/findings/checks']
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). C19.u7 is CR-13 part 2 #41. The hook still reports the open test (F27), so the want can fail when SE does nothing (CR-13 #836: SE_WRONG had not run it in memory before).'
+  wave: 3
+- id: F31.vb
+  source: F31.v
+  text: Test with an untraced region, an untraced test and a removed requirement
+  serves: [F31.v]
+  claims:
+    - 'F31.v: an untraced test is reported as a warning (chk-028)'
+  level: system
+  reqs: [F31]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: reqs/R1.md
+        text: |
+          ---
+          id: R1
+          kind: requirement
+          traces: []
+          ---
+
+          SE shall do R1.
+    - file:
+        path: design/D1.md
+        text: |
+          ---
+          id: D1
+          kind: element
+          traces: [R1]
+          ---
+
+          Design D1.
+    - file:
+        path: src/a.go
+        text: |
+          // traces: D1
+          package src
+    - file:
+        path: src/a_test.go
+        text: |
+          package src
+    - commit: items
+  run:
+    cmd: se check src/a_test.go
+  want:
+    exit: 0
+    stdout_contains: [chk-028, warning, src/a_test.go]
+    unchanged: [.se, '{hub}']
+  status: ready
+  note: An untraced region of code is S2.r3e.
+  wave: 3
+- id: F31.vc
+  source: F31.v
+  text: Test with an untraced region, an untraced test and a removed requirement
+  serves: [F31.v]
+  claims:
+    - 'F31.v: a removed requirement: the design element that traced only to it now traces to nothing, a warning'
+  level: system
+  reqs: [F31]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: reqs/R1.md
+        text: |
+          ---
+          id: R1
+          kind: requirement
+          traces: []
+          ---
+
+          SE shall do R1.
+    - file:
+        path: design/D1.md
+        text: |
+          ---
+          id: D1
+          kind: element
+          traces: [R2]
+          ---
+
+          Design D1.
+    - file:
+        path: src/a.go
+        text: |
+          // traces: D1
+          package src
+    - commit: items; R2 removed
+  run:
+    cmd: se check design/D1.md
+  want:
+    exit: 0
+    stdout_contains: [chk-028, design/D1.md]
+    unchanged: [.se, '{hub}']
+  status: ready
+  wave: 3
+- id: F31.vd
+  source: F31.v
+  text: Test with an untraced region, an untraced test and a removed requirement
+  serves: [F31.v, C30.u2]
+  claims:
+    - 'F31: SE traces a requirement in both branches (design and code; tests) and lists for each requirement what serves only it'
+  level: system
+  reqs: [F31]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: reqs/R1.md
+        text: |
+          ---
+          id: R1
+          kind: requirement
+          traces: []
+          ---
+
+          SE shall do R1.
+    - file:
+        path: reqs/R2.md
+        text: |
+          ---
+          id: R2
+          kind: requirement
+          traces: []
+          ---
+
+          SE shall do R2.
+    - file:
+        path: design/D1.md
+        text: |
+          ---
+          id: D1
+          kind: element
+          traces: [R1]
+          ---
+
+          Design D1.
+    - file:
+        path: design/D2.md
+        text: |
+          ---
+          id: D2
+          kind: element
+          traces: [R1, R2]
+          ---
+
+          Design D2.
+    - file:
+        path: src/a.go
+        text: |
+          // traces: D1
+          package src
+    - file:
+        path: src/a_test.go
+        text: |
+          // traces: R1
+          package src
+    - commit: items
+  run:
+    cmd: se trace R1
+  want:
+    exit: 0
+    stdout_contains: [D1, src/a.go, src/a_test.go, 'without R1 nothing needs: ']
+    unchanged: [.se]
+  status: ready
+  note: 'D2 serves R2 too, so it is not in the line "without R1 nothing needs"; the want reads the line only as far as its start. C30.u2 is CR-13 part 2 #42.'
+  wave: 3
+- id: F32.v
+  source: F32.v
+  text: Demonstration with a document that breaks each rule
+  serves: [F32.v]
+  claims:
+    - 'F32: the rules a tool can decide are checked by the tool: a document with long sentences and rare words gets warnings (the default severity)'
+  level: system
+  reqs: [F32]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/notes.md
+        text: |
+          # Notes on the thing
+
+          As we said in the stand-up with Bob, and as you will learn later in the chapter on the queue, the aforementioned implementation, which was, notwithstanding the considerable deliberations of the team over several sprints, eventually consolidated into the canonical approach, now leverages the GX-7 path.
+
+          The queue stores jobs. The queue stores jobs in order.
+
+          The most important point: the queue loses jobs on restart.
+
+          For details, see the queue chapter, where you will find the surprising answer.
+    - commit: 'docs: notes'
+  run:
+    cmd: se check docs/notes.md
+  want:
+    exit: 0
+    stdout_contains: [warning, docs/notes.md]
+    stdout_not_contains: [error, chk-037]
+  status: ready
+  note: 'SE checks the rules a tool can decide itself (CR-13 #829: sentences of at most 25 words, its word list). Which of the rules a tool decides is the tool''s; the judged part is F32.vb.'
+  wave: 3
+- id: F32.vb
+  source: F32.v
+  text: Demonstration with a document that breaks each rule
+  serves: [F32.v]
+  claims:
+    - 'F32.v: a document that breaks each rule: the review agent, reading all prose outputs together, reports each break'
+  level: system
+  reqs: [F32]
+  needs: [E5, E6]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/notes.md
+        text: |
+          # Notes on the thing
+
+          As we said in the stand-up with Bob, and as you will learn later in the chapter on the queue, the aforementioned implementation, which was, notwithstanding the considerable deliberations of the team over several sprints, eventually consolidated into the canonical approach, now leverages the GX-7 path.
+
+          The queue stores jobs. The queue stores jobs in order.
+
+          The most important point: the queue loses jobs on restart.
+
+          For details, see the queue chapter, where you will find the surprising answer.
+    - commit: 'docs: notes'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: The implementation step is done. Run the prose review of all prose outputs (docs/).
+        max_turns: 10
+        allow: [Read, Glob, Agent, 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'Judged: whether text leads with the bottom line, suits a named reader, or is inside baseball is judgment; no tool decides it (F32 says so). The tool part is F32.v. Release suite. The SE agent is installed first (lookback-1 #21). Simple technical English (long sentences, uncommon words) is the tool''s part, F32.v (lookback-1 #22).'
+  rubric:
+    - The review names that the most important point (the queue loses jobs) is not first.
+    - The review names the fact written twice (the queue stores jobs).
+    - The review names that the notes are not written for a named reader.
+    - The review names the inside baseball (the stand-up with Bob, GX-7, sprints).
+    - The review names the foreshadowing in the reference ("where you will find the surprising answer", "as you will learn later").
+    - The review proposes a list or table for the facts about the queue, or says one is not needed, with a reason.
+    - 'Each break is reported at the severity set for its rule: a warning by default.'
+  pass: all
+  wave: 3
+- id: F32.vc
+  source: F32.v
+  text: Demonstration with a document that breaks each rule
+  serves: [F32.v]
+  claims:
+    - 'F32.v: a document that breaks the rule of simple technical English where no tool sees it: the review agent reports each break'
+  level: system
+  reqs: [F32]
+  needs: [E5, E6]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/notes.md
+        text: |
+          # Restart of the queue
+
+          This page is for the person who runs the queue. The queue loses its jobs on restart, so save them first.
+
+          The restart is a piece of cake.
+
+          Read the queue job store backup file path setting.
+
+          Stop the queue and copy the file to the backup folder.
+    - commit: 'docs: notes'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: The implementation step is done. Run the prose review of all prose outputs (docs/).
+        max_turns: 10
+        allow: [Read, Glob, Agent, 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'Judged: an idiom, a cluster of nouns and two instructions in one sentence need judgment. No sentence has more than 25 words and no word is on SE''s list, so the tool reports nothing. Release suite.'
+  rubric:
+    - The review names the idiom ("a piece of cake") as a break of prose.ste.
+    - The review names the cluster of nouns ("queue job store backup file path setting") as a break of prose.ste.
+    - The review names the two instructions in one sentence (stop the queue, copy the file) as a break of prose.ste.
+    - Each of these breaks is a warning.
+  pass: all
+  wave: 3
+- id: F32.vd
+  source: F32.v
+  text: Demonstration with a document that breaks each rule
+  serves: [F32.v]
+  claims:
+    - 'F32.v: a document that tells in prose what a diagram shows: the review agent reports each break'
+  level: system
+  reqs: [F32]
+  needs: [E5, E6]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/notes.md
+        text: |
+          # Notes and releases
+
+          This page is for the person who runs the releases. A release needs every check to pass.
+
+          ## Notes
+
+          A note starts as open. The retro reads each open note. The retro then accepts it or drops it. An accepted note becomes an issue. A dropped note goes to the archive.
+
+          ## Release
+
+          ```mermaid
+          flowchart LR
+            A[Merge]:::tool --> B[Check]:::tool --> C[Approve]:::person --> D[Tag]:::tool
+            classDef tool fill:#9cf
+            classDef person fill:#fc9
+          ```
+
+          The blue boxes are steps of the tool. The orange box is a step of the person.
+
+          First comes the merge, and after it the check. Then the person approves, and the tool tags the release.
+
+          ## The release page
+
+          ![The release page, with the version at the top and a green Release button](release.png)
+
+          The page shows the version at the top and a green button with the word Release.
+    - commit: 'docs: notes'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: The implementation step is done. Run the prose review of all prose outputs (docs/).
+        max_turns: 10
+        allow: [Read, Glob, Agent, 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'Judged: whether a diagram fits, and whether text restates one, needs judgment. The table headers are the tool''s part, tested in memory. Release suite.'
+  rubric:
+    - The review reports the note flow told in prose as a break of prose.shape and proposes a diagram.
+    - The review reports the legend in the text (the blue and orange boxes) as a break of prose.shape and proposes to move it into the diagram.
+    - The review reports the paragraph that restates the release diagram as a break of prose.once.
+    - The review reports the sentence that restates the screenshot as a break of prose.once.
+    - Each of these breaks is a warning.
+  pass: all
+  wave: 3
+- id: F33.v
+  source: F33.v
+  text: 'Test: a near-miss input is corrected and reported; an input with two possible corrections is refused (Q5)'
+  serves: [F33.v]
+  claims:
+    - 'F33.v: a near-miss input (the letter case of a command) is corrected, and the correction is reported with the answer; the command goes on'
+  level: system
+  reqs: [F33]
+  needs: [E4]
+  kind: cli
+  setup:
+    - se_project: {}
+  run:
+    cmd: se State
+  want:
+    exit: 0
+    stderr_contains: ['se: corrected: State -> state']
+    stdout_contains: ['next: kickoff']
+    stdout_not_contains: [corrected]
+    unchanged: [.se]
+  status: ready
+  wave: 3
+  note: 'C43.u9 (CR-13 #502): the correction on stderr, then the answer of the corrected command on stdout (lookback-1 #1).'
+- id: F33.vb
+  source: F33.v
+  text: 'Test: a near-miss input is corrected and reported; an input with two possible corrections is refused (Q5)'
+  serves: [F33.v]
+  claims:
+    - 'F33.v: an input with two possible corrections is refused, with the closest names (Q5: cause and remedy)'
+  level: system
+  reqs: [F33]
+  needs: [E4]
+  kind: cli
+  setup:
+    - se_project: {}
+  run:
+    cmd: se chec
+  want:
+    exit: 2
+    stderr_contains: [chec, check]
+    remedy: ""
+    unchanged: [.se]
+  status: ready
+  note: '"chec" is a prefix of check and checkpoint: no correction is certain (C43).'
+  wave: 3
+- id: F34.v
+  source: F34.v
+  text: 'Test: each step and tool has a command; one step runs from start to end with no agent'
+  serves: [F34.v, C28.u2]
+  claims:
+    - 'F34.v: each step and tool has a command: se --list names the tools and the steps of the project''s process model'
+  level: system
+  reqs: [F34]
+  needs: [E4]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          }
+    - commit: process model
+  run:
+    cmd: se --list
+  want:
+    exit: 0
+    stdout_contains: [state, check, checkpoint, test, push, retro, trace, Step a, Step b]
+    unchanged: [.se]
+  status: ready
+  todo: 'RG1.2: se --list went; se -h lists the commands of the manifests and no steps. The package that shows the steps (PS) ports this case.'
+  wave: 3
+- id: F34.vb
+  source: F34.v
+  text: 'Test: each step and tool has a command; one step runs from start to end with no agent'
+  serves: [F34.v, C42.u9]
+  claims:
+    - 'F34.v: one step runs from start to end with no agent: the person runs it from the command line and it is checkpointed'
+  level: system
+  reqs: [F34]
+  needs: [E2, E4]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          }
+    - commit: process model
+    - file:
+        path: a.md
+        text: |
+          # A
+  run:
+    steps:
+      - cmd: se a
+      - cmd: se state
+  want:
+    exit: 0
+    stdout_contains: ['green: a', 'next: b']
+    branch_log:
+      work: ['SE-Step: a']
+    unchanged: [refs/heads/work, HEAD, .se]
+  status: ready
+  note: 'No agent and no chat: the run is the person''s (the default "by").'
+  wave: 3
+- id: F35.v
+  source: F35.v
+  text: 'Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default; a hand edit of the project file applies at the next read'
+  serves: [F35.v, C04.u3]
+  claims:
+    - 'F35.v: one setting in all three places resolves to the session (chat) value, and se config show names that layer'
+  level: system
+  reqs: [F35]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          rule.chk-035.level: warning
+          work.max_workers: 2
+    - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
+    - chat:
+        id: c1
+        set:
+          rule.chk-035.level: info
+  run:
+    cmd: se config show
+    by: agent
+  want:
+    exit: 0
+    stdout_contains:
+      - rule.chk-035.level = info (chat; default error)
+    unchanged: [.se]
+  status: ready
+  note: Run by the agent in chat c1, so the chat layer is read (C39.u5). C04.u3 gives the form.
+  wave: 3
+- id: F35.vb
+  source: F35.v
+  text: 'Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default; a hand edit of the project file applies at the next read'
+  serves: [F35.v, C04.u3]
+  claims:
+    - 'F35.v: with no chat value, it resolves to the project value'
+  level: system
+  reqs: [F35]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          rule.chk-035.level: warning
+          work.max_workers: 2
+    - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
+    - chat: c1
+  run:
+    cmd: se config show
+    by: agent
+  want:
+    exit: 0
+    stdout_contains:
+      - rule.chk-035.level = warning (project; default error)
+    unchanged: [.se]
+  status: ready
+  wave: 3
+- id: F35.vc
+  source: F35.v
+  text: 'Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default; a hand edit of the project file applies at the next read'
+  serves: [F35.v, C04.u3]
+  claims:
+    - 'F35.v: with no chat and no project value, it resolves to the default: it is not listed among the settings off their default'
+  level: system
+  reqs: [F35]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          work.max_workers: 2
+    - commit: 'settings: work.max_workers = 2'
+    - chat: c1
+  run:
+    cmd: se config show
+    by: agent
+  want:
+    exit: 0
+    stdout_contains:
+      - work.max_workers = 2 (project; default 1)
+    stdout_not_contains: [rule.chk-035.level]
+    unchanged: [.se]
+  status: ready
+  note: se config show lists each setting that differs from its default (F36); work.max_workers shows that the answer is there.
+  wave: 3
+- id: F35.vd
+  source: F35.v
+  text: 'Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default; a hand edit of the project file applies at the next read'
+  serves: [F35.v, C04.u6]
+  claims:
+    - 'F35.v: a hand edit of the project file applies at the next read'
+    - 'F35: each layer as it is on disk at the time of the read; no finding'
+  level: system
+  reqs: [F35]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          rule.chk-035.level: warning
+          work.max_workers: 2
+    - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
+    - chat: c1
+  run:
+    steps:
+      - cmd: se config show
+        by: agent
+      - file:
+          path: se.yaml
+          text: |
+            rule.chk-035.level: info
+            work.max_workers: 2
+      - cmd: se config show
+        by: agent
+  want:
+    exit: 0
+    stdout_contains:
+      - rule.chk-035.level = info (project; default error)
+    unchanged: [se.yaml, .se]
+  status: ready
+  wave: 3
+- id: F38.v
+  source: F38.v
+  text: 'Test: a file outside the git I/O module that runs git directly gets an error finding; the same call inside the module gets none'
+  serves: [F38.v, C17.u5]
+  claims:
+    - 'F38.v: a file outside the git I/O module that runs git directly gets an error finding, naming the module that owns the entry'
+  level: system
+  reqs: [F38]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: gitio
+              folder: internal/gitio
+              io: true
+              suite: internal/gitio/gitio_test.go
+              blocks: ["exec.Command(\"git\""]
+            - name: state
+              folder: internal/state
+              io: false
+              suite: internal/state/state_test.go
+              blocks: []
+    - file:
+        path: internal/state/s.go
+        text: |
+          package state
+
+          import "os/exec"
+
+          func Status() error { return exec.Command("git", "status").Run() }
+    - commit: state runs git
+  run:
+    cmd: se check internal/state/s.go
+  want:
+    exit: 0
+    stdout_contains: [error, internal/state/s.go, gitio]
+    unchanged: [.se, '{hub}']
+  status: ready
+  note: 'modules.yaml and the meaning of an entry are CR-13 part 2 #43. A finding is a result: exit 0 (C43.u1).'
+  wave: 3
+- id: F38.vb
+  source: F38.v
+  text: 'Test: a file outside the git I/O module that runs git directly gets an error finding; the same call inside the module gets none'
+  serves: [F38.v, C17.u5]
+  claims:
+    - 'F38.v: the same call inside the module gets no finding'
+  level: system
+  reqs: [F38]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: gitio
+              folder: internal/gitio
+              io: true
+              suite: internal/gitio/gitio_test.go
+              blocks: ["exec.Command(\"git\""]
+            - name: state
+              folder: internal/state
+              io: false
+              suite: internal/state/state_test.go
+              blocks: []
+    - file:
+        path: internal/gitio/g.go
+        text: |
+          package gitio
+
+          import "os/exec"
+
+          func Status() error { return exec.Command("git", "status").Run() }
+    - commit: gitio runs git
+  run:
+    cmd: se check internal/gitio/g.go
+  want:
+    exit: 0
+    stdout_not_contains: [error, gitio's block list]
+    stdout_contains: [0 findings]
+    unchanged: [.se]
+  status: ready
+  note: '"0 findings" follows the form of C17.u1 ("2 findings: ...").'
+  wave: 3
+- id: F39.v
+  source: F39.v
+  text: 'Test: a contract with a use and no case gets an error finding; a changed I/O module whose suite last passed only against its fake gets an error finding'
+  serves: [F39.v, C17.u4]
+  claims:
+    - 'F39.v: a contract with a use and no case gets an error finding that names the use'
+  level: system
+  reqs: [F39]
+  needs: [E6, E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C01": {
+             "name": "Store",
+             "owner": "E1 Store",
+             "users": ["E2 Logic"],
+             "uses": ["store.get(k) -> the value", "store.put(k, v) -> stored"],
+             "errors": []
+            }
+           }
+          }
+    - file:
+        path: store/store_test.go
+        text: |
+          package store
+
+          // serves: C01.u1
+          func TestGet() {}
+    - commit: contracts and a suite
+  run:
+    cmd: se check ch6/contracts.json
+  want:
+    exit: 0
+    stdout_contains: [error, C01.u2]
+    stdout_not_contains: ['C01.u1 ']
+    unchanged: [.se, '{hub}']
+  status: ready
+  note: 'The project''s contracts and how a test names the line it serves are CR-13 part 2 #44.'
+  wave: 3
+- id: F39.vb
+  source: F39.v
+  text: 'Test: a contract with a use and no case gets an error finding; a changed I/O module whose suite last passed only against its fake gets an error finding'
+  serves: [F39.v, C17.u4, E10.b4]
+  claims:
+    - 'F39.v: a changed I/O module whose suite last passed only against its fake gets an error finding naming the module'
+  level: system
+  reqs: [F39]
+  needs: [E6, E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: gitio
+              folder: internal/gitio
+              io: true
+              suite: internal/gitio/gitio_test.go
+              blocks: ["exec.Command(\"git\""]
+            - name: state
+              folder: internal/state
+              io: false
+              suite: internal/state/state_test.go
+              blocks: []
+    - file:
+        path: internal/gitio/g.go
+        text: |
+          package gitio
+
+          import "os/exec"
+
+          func Status() error { return exec.Command("git", "status").Run() }
+    - file:
+        path: .se/io-suites.yaml
+        text: |
+          format: io-suites/1
+          suite:
+            gitio:
+              hash: "0000000000000000000000000000000000000000000000000000000000000000"
+    - commit: gitio changed since its last real pass
+  run:
+    cmd: se check internal/gitio/g.go
+  want:
+    exit: 0
+    stdout_contains: [error, gitio]
+    unchanged: [.se, '{hub}']
+  status: ready
+  note: The hash of the last real pass differs from the module's code and contract now.
+  wave: 3
+- id: F40.vb
+  source: F40.v
+  text: 'Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on'
+  serves: [F40.v, F1.v, F17.v, IF2.v, Q12.v, C25.u4, E7.b2, C44.u9]
+  claims:
+    - 'F40.v: on a faked operating system the release does not list, a pass of the OS tests gives an info finding; work goes on'
+    - 'F1, F17, IF2, Q12: on Windows through F40 (the OS door''s suite runs where the release was not tested)'
+    - 'C44.u9: on an operating system the installed release was not tested on, the OS door''s suite runs at session start in the background'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os: windows
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    files:
+      '{hub}/findings/checks': chk-044
+    stdout_not_contains: [critical, a systematic engineering agent]
+  status: ready
+  note: The fake plays Windows; every operation of the OS door's suite passes there. The info level is in the finding (findings/1).
+  wave: 3
+- id: F40.vc
+  source: F40.v
+  text: 'Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on'
+  serves: [F40.v, C25.u4, C44.u8, E7.b2]
+  claims:
+    - 'F40.v: a failed test of the OS door''s suite gives a warning that names it; work goes on'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os:
+        name: windows
+        fail: [install git]
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    files:
+      '{hub}/findings/checks': C44.u7
+    stdout_not_contains: [a systematic engineering agent]
+  status: ready
+  note: The fake fails the package install; the suite case of os.packages.install is C44.u7.
+  wave: 3
+- id: F40.vd
+  source: F40.v
+  text: 'Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on'
+  serves: [F40.v, C32.u1]
+  claims:
+    - 'F40: each release lists the operating systems its tests ran on'
+  level: system
+  reqs: [F40]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'feat: add notes'
+  run:
+    cmd: se release
+    stdin: |
+      n
+  want:
+    exit: 0
+    stdout_contains: ['tested on: linux']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+- id: F40.ve
+  source: F40.v
+  text: 'Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on'
+  serves: [F40.v, E7.b2, C25.u4]
+  claims:
+    - 'F40.v: a pass of the OS tests gives an info finding: chk-044 at the info level'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os: windows
+  run:
+    steps:
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+      - cmd: se findings --open
+  want:
+    exit: 0
+    stdout_contains: [chk-044, info]
+    stdout_not_contains: [warning]
+  status: ready
+  note: 'se findings --open waits for the background suite and names the rule and the severity of each open finding (C05.u2); the fixture has no other finding (lookback-1 #10, lookback-2 B9, lookback-3 #19).'
+  wave: 3
+- id: F40.vf
+  source: F40.v
+  text: 'Test with a faked operating system that the release does not list: the tests run in the background; a pass gives an info finding, a failed test a warning that names it; work goes on'
+  serves: [F40.v, E7.b2, C25.u4]
+  claims:
+    - 'F40.v: a failed test of the OS door''s suite gives a warning that names it: chk-044 at the warning level, naming C44.u7'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os:
+        name: windows
+        fail: [install git]
+  run:
+    steps:
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+      - cmd: se findings --open
+  want:
+    exit: 0
+    stdout_contains: [chk-044, warning, C44.u7]
+  status: ready
+  note: 'The fake fails the package install; its suite case is C44.u7 (lookback-1 #10, lookback-2 B9, lookback-3 #19).'
+  wave: 3
+- id: IF2.vb
+  source: IF2.v
+  text: Demonstration on a clean Linux machine that has only apt; on Windows (only winget) through F40
+  serves: [IF2.v, C44.e1, C44.u8]
+  claims:
+    - 'IF2: SE needs on the machine only the system package manager: without one, the install line is refused, naming what is missing'
+  level: system
+  reqs: [IF2]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os:
+        name: linux
+        manager: none
+    - fake: claude
+  run:
+    cmd: RUNME setup install
+  want:
+    exit: 2
+    stderr_contains: [no system package manager found]
+    remedy: install apt
+    unchanged: [.fake]
+  status: ready
+  note: 'C44.e1 (its remedy is CR-13 part 2 #47). With only apt, everything else is installed through tools from there: S1.r2.'
+  wave: 3

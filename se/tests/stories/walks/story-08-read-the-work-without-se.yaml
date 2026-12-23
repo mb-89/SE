@@ -1,0 +1,6 @@
+- person: SE goes from the machine
+  run: RUNME setup remove --yes
+- person: one page of the whole work, with obs alone
+  run: obs-document --source docs/manifest.md --document ../p.json
+- person: the page
+  run: obs-html ../p.json ../out.html --style $SE_OBS_STYLE

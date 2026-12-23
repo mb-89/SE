@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/date",
+    "rule": "doc-102",
+    "observed": "\"2026-01-31\"",
+    "allowed": "format, version, branch, report, missed"
+  }
+]

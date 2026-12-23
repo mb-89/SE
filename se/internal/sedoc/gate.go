@@ -17,6 +17,7 @@ import (
 	"cuelang.org/go/cue/errors"
 
 	"se/internal/errid"
+	"se/internal/templates"
 )
 
 // The states of an instance (D5).
@@ -29,6 +30,7 @@ const (
 const (
 	RuleValue   = string(errid.DocValue)   // a value the template does not allow there
 	RuleUnknown = string(errid.DocUnknown) // a field the template does not have there
+	RuleBroken  = string(errid.DocRule)    // a rule across rows or fields that a complete instance breaks
 	RuleMissing = string(errid.DocMissing) // a required value that a complete instance does not have
 	RuleState   = string(errid.DocState)   // a state that is neither draft nor complete
 )
@@ -97,7 +99,85 @@ func (t *Template) Check(inst any, state string) []Error {
 			out = append(out, e)
 		}
 	})
-	slices.SortFunc(out, func(a, b Error) int { return strings.Compare(a.Path, b.Path) })
+	out = slices.DeleteFunc(out, func(e Error) bool { // CUE names a list beside its wrong entry
+		v, _ := get(root, e.Path)
+		_, isList := v.([]any)
+		return isList && e.Rule == RuleValue && slices.ContainsFunc(out, func(o Error) bool {
+			at, ok := strings.CutPrefix(o.Path, e.Path+"/")
+			return ok && !strings.Contains(at, "/")
+		})
+	})
+	out = t.causes(root, bad, out)
+	if state == Complete {
+		clean = root
+		for _, p := range bad {
+			if slices.ContainsFunc(out, func(e Error) bool { return e.Path == pointer(p) }) {
+				clean = without(clean, p)
+			}
+		}
+		out = append(out, t.broken(root, clean, out)...)
+	}
+	slices.SortStableFunc(out, func(a, b Error) int { return strings.Compare(a.Path, b.Path) })
+	return out
+}
+
+// causes leaves out each error that is gone once the other wrong values are, such as a right reference to an item that
+// holds a wrong value. When none is left, the values contradict each other, and all of them stay.
+func (t *Template) causes(root any, bad [][]any, found []Error) []Error {
+	if len(bad) < 2 {
+		return found
+	}
+	var out []Error
+	for _, e := range found {
+		doc, stands := root, e.Rule != RuleValue
+		for _, p := range bad {
+			if q := pointer(p); q != e.Path && !strings.HasPrefix(e.Path, q+"/") && !strings.HasPrefix(q, e.Path+"/") {
+				doc = without(doc, p)
+			}
+		}
+		if !stands {
+			for _, x := range errors.Errors(t.unify(doc).Validate(cue.All())) {
+				p := pointer(pathIn(doc, x.Path()))
+				stands = stands || p == e.Path || strings.HasPrefix(p, e.Path+"/")
+			}
+		}
+		if stands {
+			out = append(out, e)
+		}
+	}
+	if len(out) == 0 {
+		return found
+	}
+	return out
+}
+
+// rulesPath gives the hidden field with the rules of a template.
+func rulesPath() cue.Path { return cue.MakePath(cue.Hid("_rules", "_")) }
+
+// broken gives the rules of the template that the instance root breaks. A template states a rule across rows or fields
+// in its hidden field _rules, by its text: at, the place that it is about, and holds, whether it holds. A place with an
+// error of its own in found is judged once that is mended, and a rule whose fields are not there yet says nothing.
+func (t *Template) broken(root map[string]any, clean any, found []Error) []Error {
+	var out []Error
+	it, err := t.unify(clean).LookupPath(rulesPath()).Fields()
+	if err != nil {
+		return nil // the template has no such rules
+	}
+	for it.Next() {
+		at, err := it.Value().LookupPath(cue.ParsePath("at")).String()
+		holds, err2 := it.Value().LookupPath(cue.ParsePath("holds")).Bool()
+		if err != nil || err2 != nil || holds || slices.ContainsFunc(found, func(e Error) bool {
+			return e.Path == at || strings.HasPrefix(e.Path, at+"/")
+		}) {
+			continue
+		}
+		rule, observed := it.Selector().Unquoted(), "nothing"
+		if v, err := get(root, at); err == nil {
+			b, _ := json.Marshal(v)
+			observed = string(b)
+		}
+		out = append(out, Error{Path: at, Rule: RuleBroken, Observed: observed, Allowed: rule, Remedy: "change " + at + " so that this holds: " + rule})
+	}
 	return out
 }
 
@@ -149,7 +229,12 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		return Error{Path: ptr, Rule: RuleMissing, Observed: "nothing", Allowed: allowedOf(constraint(rest, selectors(p))),
 			Example: t.example(p), Remedy: "add " + ptr + ": a complete " + t.Ref() + " needs it; or keep the state draft"}
 	}
-	allowed := allowedOf(constraint(rest, selectors(p)))
+	may := constraint(rest, selectors(p))
+	if _, isEntry := p[len(p)-1].(int); isEntry && !strings.HasPrefix(observed, "{") { // an entry that is gone gives its place to the next one
+		list := p[:len(p)-1]
+		may = constraint(t.unify(without(clean, list)), selectors(list)).LookupPath(cue.MakePath(cue.AnyIndex))
+	}
+	allowed := allowedOf(may)
 	return Error{Path: ptr, Rule: RuleValue, Observed: observed, Allowed: allowed, Example: t.example(p),
 		Remedy: "set " + ptr + " to a value " + t.Ref() + " allows: " + allowed}
 }
@@ -278,6 +363,9 @@ func allowedOf(f cue.Value) string {
 	case cue.StructKind:
 		return "an object with " + strings.Join(fieldNames(e), ", ")
 	case cue.ListKind:
+		if e.LookupPath(cue.MakePath(cue.Index(0))).Exists() {
+			return "a list with at least one entry"
+		}
 		return "a list"
 	}
 	return oneLine(e)
@@ -384,4 +472,16 @@ func (s *Service) CheckOnly(ref string, inst any) ([]Error, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
 	return t.Check(inst, Complete), nil
+}
+
+// Choices gives the values that the template reference ref lists for the field at the path (CK6.2); ok is false when it lists
+// none, or when SE does not have the template.
+func (s *Service) Choices(ref string, path []string) (templates.Choices, bool) {
+	t, err := s.template(ref)
+	if err != nil {
+		return templates.Choices{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock() // as in CheckOnly
+	return templates.ChoicesOf(t.schema, path)
 }

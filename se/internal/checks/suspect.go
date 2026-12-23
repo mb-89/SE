@@ -309,12 +309,15 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))
 		}
 		if state.Mode(x) == "SE" {
-			said, err := AgentFits(x)
+			head, rows, err := AgentFits(x)
 			if err != nil {
 				return cli.Fail(errid.ChecksTraceUnread, "cannot read who closed the looks ("+err.Error()+")", "se check --trace")
 			}
-			if said != "" {
-				lines = append(lines, said)
+			if len(rows) > 0 {
+				lines = append(lines, head+":")
+			}
+			for _, r := range rows {
+				lines = append(lines, "  "+r)
 			}
 		}
 	}
@@ -363,7 +366,7 @@ func lookLines(ls []Look, shown int) []string {
 		f := l.finding()
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
-	return append(out, fmt.Sprintf(`  if only the wording of %s changed: se fits %s --why "<reason>" closes all that rests on it`, ls[0].On.ID, quoted(ls[0].On.ID)))
+	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 
 func place(f Finding) string {

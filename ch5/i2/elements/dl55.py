@@ -11,14 +11,14 @@ share of unit pairs (x, y) where x depends on y directly or indirectly.
 A candidate groups decisions into elements; design rules stay single units. An element that depends on itself
 through others (a cycle) is one module, as in a design rule hierarchy.
 Evenness (1 - Gini of the element sizes) leaves out infrastructure elements (the decisions listed under
-"infrastructure" in candidates.json): infrastructure may be many small elements that everyone uses. M-score still
+"infrastructure" in candidates.yaml): infrastructure may be many small elements that everyone uses. M-score still
 counts every element, so tangled infrastructure is still punished. Signal = sqrt(M x evenness).
-Checks on chosen.json: fan-in per infrastructure element, counting users of the design rules it owns (used by fewer than two elements is a bad sign).
-Input: decisions-dsm-agreed.json (or $DSM), candidates.json, chosen.json. Writes dl.json and prints a table.
+Checks on chosen.yaml: fan-in per infrastructure element, counting users of the design rules it owns (used by fewer than two elements is a bad sign).
+Input: decisions-dsm-agreed.yaml (or $DSM), candidates.yaml, chosen.yaml. Writes dl.json and prints a table.
 """
-import json, math, os, sys
+import json, math, os, sys, yaml
 D = os.path.dirname(os.path.abspath(__file__))
-dsm = json.load(open(os.path.join(D, os.environ.get('DSM', 'decisions-dsm-agreed.json'))))
+dsm = yaml.safe_load(open(os.path.join(D, os.environ.get('DSM', 'decisions-dsm-agreed.yaml'))))
 units = list(dsm['rules']) + list(dsm['deps'])
 dep = {u: set(dsm['deps'].get(u, [])) for u in units}
 N = len(units)
@@ -125,7 +125,7 @@ def balance(sizes, mu=7, top=None):
     return round(sb * (1 - gini), 3)
 
 if __name__ == '__main__':
-    cands = json.load(open(os.path.join(D, 'candidates.json')))
+    cands = yaml.safe_load(open(os.path.join(D, 'candidates.yaml')))
     infra = set(cands.pop('infrastructure', []))
     def even(sizes):
         xs = sorted(sizes); n = len(xs); tot = sum(xs)
@@ -145,7 +145,7 @@ if __name__ == '__main__':
     for k, v in res['candidates'].items():
         print(f"{k:40} M {v['M']:.3f}  even {v['evenness']:.3f}  signal {v['signal']:.3f}  bal {v['balance']:.3f}  DL {v['DL']:.3f}  modules {v['modules']:3}  layers {v['layers']}  largest {v['largest']}  cycles {len(v['merged by cycles'])}")
 
-    ch = json.load(open(os.path.join(D, 'chosen.json')))
+    ch = yaml.safe_load(open(os.path.join(D, 'chosen.yaml')))
     el = {x: e['element'] for e in ch['elements'] for x in e['decisions']}
     print('fan-in per infrastructure element (chosen):')
     for e in ch['elements']:

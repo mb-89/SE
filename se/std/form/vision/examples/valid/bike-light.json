@@ -1,0 +1,16 @@
+{
+  "title": "Vision of the bike light",
+  "vision": "Nobody rides without a light in the dark. The rider thinks of the light once: on the day it goes on the bike.",
+  "goals": [
+    "The light is on when it is dark.",
+    "The rider has no work with it."
+  ],
+  "conflict": "The first goal wins: the light burns too long rather than too short.",
+  "the_bet": {
+    "belief": "A light that is always on the bike beats a brighter one.",
+    "wrong_if": "Riders do not charge it."
+  },
+  "today": "Riders clip a light on, or forget it. On one dark evening, 60 of 200 bikes had no light.",
+  "gap": "A dynamo needs a new wheel. A clip-on light needs a hand on the switch. Nothing shines alone on every bike.",
+  "why_now": "A light sensor and a small battery now cost less than the clip."
+}

@@ -68,11 +68,49 @@ commands:
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: it changes the settings of the project
       - scope: project
+  - name: change
+    purpose: keep an idea for an earlier step as a change request
+    places:
+      shell: writes the change request, or lists what it makes suspect
+    words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
+    replaces: ["edit a requirement and keep in mind what rests on it"]
+  - name: config
+    purpose: show or set settings of se.yaml
+    places:
+      shell: prints the settings, or changes one
+    words: 'show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>'
+    replaces: ["edit se.yaml by hand"]
+  - name: mode
+    purpose: say whether this is an SE project
+    places:
+      shell: prints SE or foreign
+    replaces: ["look for se.yaml in the folder"]
+  - name: state
+    purpose: show the steps done, open and next
+    places:
+      shell: prints the steps
+    words: '[--json]'
+    replaces: ["read the commits to find the steps that are done"]
+  - name: step
+    purpose: mark a step done without its tool
+    places:
+      shell: makes the checkpoint of the step, with your reason
+    words: 'done <id> --reason <why>'
+    replaces: ["write the checkpoint of a step by hand"]
+  - name: version
+    purpose: show the version of SE
+    places:
+      shell: prints the version
+    replaces: ["look for the release of the installed SE"]
 parameters:
   - key: project.name
     core: true
     schema: 'string | *""'
     help: the project's name, as the status bar and se status show it; empty shows no name
+  - key: project.se
+    core: true
+    schema: 'string | *""'
+    help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
   - key: component.release-notes
     schema: '*"on" | "off"'
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
@@ -421,6 +459,7 @@ ports:
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   renew: {port: answer request answer, name: cfg/renew}
+  move: {port: call request answer, name: doc/move}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}
 
