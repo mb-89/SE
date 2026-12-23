@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/components"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
-	"se/internal/settings"
 )
 
 // echoModule is the manifest of a component that answers one request.
@@ -146,7 +146,7 @@ func TestFailedBuildKeepsTheLastGood(t *testing.T) {
 	if a, _ := run(p.x, "", "install", "--editable", "/h/echo"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "undefined: x") {
 		t.Fatalf("the first build fails: %+v", a)
 	}
-	if tags, _ := settings.Tags(p.x); len(tags) != 0 || len(p.record().Components) != 0 {
+	if tags, _ := components.Tags(p.x); len(tags) != 0 || len(p.record().Components) != 0 {
 		t.Errorf("it left the tag %v and the record %+v", tags, p.record())
 	}
 	p.fail = ""
@@ -187,7 +187,7 @@ func TestTagDroppedCleansUp(t *testing.T) {
 	if a := p.done("install", "echo"); !strings.Contains(a.Result, "echo is not editable any more") || !warned(a, "echo is missing, and this project needs it") {
 		t.Errorf("the way back: %+v", a)
 	}
-	for _, f := range []string{recordPath, settings.LocalFile} {
+	for _, f := range []string{recordPath, components.LocalFile} {
 		if b, err := p.x.Files.Read(f); err == nil {
 			t.Errorf("%s is still there: %s", f, b)
 		}
@@ -213,7 +213,7 @@ func TestEditableRefusals(t *testing.T) {
 			t.Errorf("%v: %+v", args, a)
 		}
 	}
-	if _, err := p.x.Files.Read(settings.LocalFile); err == nil || len(p.built) != 0 {
+	if _, err := p.x.Files.Read(components.LocalFile); err == nil || len(p.built) != 0 {
 		t.Errorf("a refusal left a tag, or built: %v", p.built)
 	}
 }

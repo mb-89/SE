@@ -1,4 +1,4 @@
-package settings
+package components
 
 import (
 	"errors"
@@ -106,12 +106,12 @@ func writeTag(x sio.IO, name, written string) error {
 // RunOf gives the program and its first words that start the component in the folder dir, absolute, from the line run: of its
 // section runme:, as its RUNME.cmd reads it. ok is false for a folder with no such section: it has only content.
 func RunOf(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) {
-	b, err := x.Files.Read(dir + "/" + ProjectFile)
+	b, err := x.Files.Read(dir + "/" + sio.ProjectFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, false, nil
 	}
 	bad := func(cause, remedy string) ([]string, bool, *msg.Refusal) {
-		return nil, true, msg.Refuse(errid.SettingsComponentCopy, ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
+		return nil, true, msg.Refuse(errid.SettingsComponentCopy, sio.ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
 	}
 	var top struct {
 		Runme *struct {

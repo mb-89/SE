@@ -20,12 +20,12 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
-	"se/internal/settings"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -853,7 +853,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		lines = append(lines, "kept: "+strings.Join(kept, ", "))
 	}
 	if _, there, _ := readRecord(s.x); s.x.Dir != "" && there {
-		lines = append(lines, "kept: "+recordPath+" and "+settings.LocalFile+" of this project; delete them by hand when you do not want them")
+		lines = append(lines, "kept: "+recordPath+" and "+components.LocalFile+" of this project; delete them by hand when you do not want them")
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a

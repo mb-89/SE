@@ -16,12 +16,12 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
 	"se/internal/msg"
-	"se/internal/settings"
 	"se/internal/templates"
 )
 
@@ -170,7 +170,7 @@ func splitRef(ref string) (mod, name, version string) {
 // templates are read again.
 func (s *Service) registry() (*Registry, error) {
 	b, _ := s.Files.Read("se.yaml")
-	local, _ := s.Files.Read(settings.LocalFile) // the folders that stand for a component in this clone (ST1.7)
+	local, _ := s.Files.Read(components.LocalFile) // the folders that stand for a component in this clone (ST1.7)
 	record, _ := s.Files.Read(ownRecord)
 	src := string(b) + "\x00" + string(local) + "\x00" + string(record)
 	if s.reg != nil && s.regSrc == src {
@@ -180,7 +180,7 @@ func (s *Service) registry() (*Registry, error) {
 	if err != nil {
 		return nil, refuse(errid.SettingsComponentList, err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
-	if tags, bad := settings.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
+	if tags, bad := components.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
 		for name, p := range tags {
 			if c, ok := cs[name]; ok {
 				if !filepath.IsAbs(filepath.FromSlash(p)) && s.Top != "" {

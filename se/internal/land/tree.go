@@ -130,7 +130,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 			}
 		}
 		if slices.ContainsFunc(dirty, func(p string) bool {
-			return slices.Contains(u.Aside, p) || strings.HasPrefix(p, releases) // the record of a release that is not made
+			return slices.Contains(u.Aside, p) || strings.HasPrefix(p, releasesDir) // the record of a release that is not made
 		}) {
 			keep()
 		}

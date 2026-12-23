@@ -295,3 +295,26 @@ func TestHookOfARealPush(t *testing.T) {
 		t.Errorf("without se: %v %s", err, out)
 	}
 }
+
+// A hook of the person in the folder of the project's hooks stays as it is, also one made from SE's. SE's own is written anew.
+func TestAHookOfThePersonStays(t *testing.T) {
+	for name, own := range map[string]string{"their own": "#!/bin/sh\nmake lint\n", "SE's with a line of theirs": hookScript + "make lint\n"} {
+		x, tree, g := world(t)
+		if err := tree.Seed(hookPath, []byte(own)); err != nil {
+			t.Fatal(err)
+		}
+		a := PrePush(x, Settings(), []string{"--on"}, nil)
+		b, _ := tree.Read(hookPath)
+		if folder, _, _ := g.Hooks(); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, hookPath) || string(b) != own || folder != "" {
+			t.Errorf("%s: %+v, %q, the file is now %q", name, a, folder, b)
+		}
+	}
+	x, tree, _ := world(t)
+	if err := tree.Seed(hookPath, []byte(strings.ReplaceAll(hookScript, "\n", "\r\n"))); err != nil {
+		t.Fatal(err)
+	}
+	a := PrePush(x, Settings(), []string{"--on"}, nil)
+	if b, _ := tree.Read(hookPath); a.Kind != cli.Done || string(b) != hookScript {
+		t.Errorf("SE's script with the line ends of Windows: %+v", a)
+	}
+}

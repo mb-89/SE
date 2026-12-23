@@ -1,4 +1,4 @@
-package land
+package releases
 
 import (
 	"errors"
@@ -7,8 +7,8 @@ import (
 	sio "se/internal/io"
 )
 
-// dueAfter is the age of the last release from which a major change that waits makes a release due.
-const dueAfter = 7 * 24 * time.Hour
+// DueAfter is the age of the last release from which a major change that waits makes a release due.
+const DueAfter = 7 * 24 * time.Hour
 
 // Waiting keeps what waits for a release, for who asks often: the tags and the log are read only after a new commit.
 type Waiting struct {
@@ -33,7 +33,7 @@ func (w *Waiting) ReleaseDue(x sio.IO) (bool, error) {
 		}
 		*w = Waiting{head, since}
 	}
-	return !w.since.IsZero() && x.Clock.Now().Sub(w.since) >= dueAfter, nil
+	return !w.since.IsZero() && x.Clock.Now().Sub(w.since) >= DueAfter, nil
 }
 
 // majorSince gives the time of the last release when a major change came after it, else zero.
@@ -44,7 +44,7 @@ func majorSince(x sio.IO) (time.Time, error) {
 	}
 	last := ""
 	for _, t := range tags {
-		if v, ok := semver(t.Name); ok && (last == "" || less(mustSemver(last), v)) {
+		if v, ok := Semver(t.Name); ok && (last == "" || Less(MustSemver(last), v)) {
 			last = t.Name
 		}
 	}
@@ -59,7 +59,7 @@ func majorSince(x sio.IO) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	if _, kind := nextVersion(last, log); len(log) == 0 || kind != "major" {
+	if _, kind := Next(last, log); len(log) == 0 || kind != "major" {
 		return time.Time{}, nil
 	}
 	return c.Date, nil

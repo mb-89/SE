@@ -2,6 +2,7 @@ package land
 
 import (
 	"cmp"
+	"crypto/sha256"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/work"
@@ -27,6 +29,15 @@ const (
 	hooksDir = ".githooks"
 	hookPath = hooksDir + "/pre-push"
 )
+
+// olderHook says whether the script b is one that an older SE wrote, by its sha256 with LF line ends. Who changes
+// pre-push.sh adds the sum of the text of before.
+func olderHook(b string) bool {
+	return slices.Contains([]string{
+		"6ab9b6358f14fb3a2d1baa6c9be52ea7a561acb35f15996e9c8254230e2cd612",
+		"897cd645d2e4e0c00ce85d689772da0d2b942f6c1a985dc747e6f872205a3f7a",
+	}, fmt.Sprintf("%x", sha256.Sum256([]byte(b))))
+}
 
 //go:embed pre-push.sh
 var hookScript string
@@ -246,6 +257,10 @@ func hookOn(x sio.IO) cli.Answer {
 	b, err := x.Files.Read(hookPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.LandHookFailed, "cannot read "+hookPath+" ("+err.Error()+")", "se pre-push --on again")
+	}
+	if now := keep.LF(string(b)); now != "" && now != hookScript && !olderHook(now) {
+		return cli.Refuse(errid.LandHookOther, hookPath+" is not the script of SE: SE changes nothing there",
+			`call SE from it: se pre-push "$1" --refs -; exit code 2 stops the push. Then git config core.hooksPath `+hooksDir)
 	}
 	if string(b) != hookScript {
 		if err := put(hookPath, hookScript, process.ModuleName); err != nil {

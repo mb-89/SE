@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/components"
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
@@ -179,7 +180,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
-		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
+		if _, probs := components.Parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
 			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
 				"fix "+f.path+" first; se status W names the line")
 		}

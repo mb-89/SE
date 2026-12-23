@@ -8,7 +8,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/land"
+	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/module/world"
 	"se/internal/settings"
@@ -57,7 +57,7 @@ func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool
 // keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.
 type keptNotes struct {
 	pushes  learn.Pushes
-	waiting land.Waiting
+	waiting releases.Waiting
 }
 
 // readNotes reads the notes of the workspace of x; kept is what its last call kept.

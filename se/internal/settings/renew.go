@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
@@ -61,7 +62,7 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 		return nil, msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
 			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
-	if _, probs := parse(ProjectFile, files[0].data); files[0].err != nil || len(probs) > 0 {
+	if _, probs := components.Parse(ProjectFile, files[0].data); files[0].err != nil || len(probs) > 0 {
 		return nil, msg.Refuse(errid.SettingsFileForm, ProjectFile+" does not read as settings", "a settings file in YAML",
 			"fix "+ProjectFile+" first; se status W names the line")
 	}
@@ -88,7 +89,7 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 // writes. done says each key that moved with its value, and left each one that a person has to decide. A key that SE does not
 // know is not named: it can be one of a component.
 func Renewed(b []byte) (out []byte, done, left []string, err error) {
-	if _, probs := parse(ProjectFile, b); len(probs) > 0 {
+	if _, probs := components.Parse(ProjectFile, b); len(probs) > 0 {
 		return b, nil, nil, nil // what does not read is a finding, and nothing moves in it
 	}
 	o := &Service{Port: noHub{}}

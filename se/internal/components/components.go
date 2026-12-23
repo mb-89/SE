@@ -1,9 +1,11 @@
-// This file is ST1.6: the components a project needs (F11.h) and the editable mode (F11.j). It reads the
+// Package components is ST1.6: the components a project needs (F11.h) and the editable mode (F11.j). It reads the
 // components list of se.yaml and the editable tags of se.local.yaml, finds each component on the clone's remotes,
 // chooses the release its pin admits, keeps the choice in se.lock, and gives the install plan. It installs nothing:
 // only `RUNME setup` installs (IN1.8). The design is old SE's docs/components.md, in YAML (DEC-U11).
-
-package settings
+// The settings and the installer both read them, and the installer runs before the hub.
+//
+// serves: F11.h F11.j
+package components
 
 import (
 	"errors"
@@ -31,7 +33,7 @@ const (
 	// MarkFile marks a release, or a working copy, as a component.
 	MarkFile = "component.yaml"
 	// Owner is the element that writes se.lock.
-	Owner = ModuleName
+	Owner = "settings"
 	// self is SE: an entry of every tree, so SE's own clone can run SE from its working tree (Story 9).
 	self = "se"
 )
@@ -228,7 +230,7 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 	for _, k := range slices.Sorted(maps.Keys(top)) {
 		if k != "components" {
 			probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+" sets "+k, LocalFile+" holds "+only,
-				"move "+k+" to "+ProjectFile+" (or set it for this chat with cfg set), and remove it from "+LocalFile))
+				"move "+k+" to "+sio.ProjectFile+" (or set it for this chat with cfg set), and remove it from "+LocalFile))
 			continue
 		}
 		comps, _ := top[k].(map[string]any)
@@ -238,7 +240,7 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 				if f != "editable" {
 					probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+": the entry "+name+" has the field "+f,
 						LocalFile+" holds "+only,
-						"set "+f+" of "+name+" in "+ProjectFile+", and remove it from "+LocalFile))
+						"set "+f+" of "+name+" in "+sio.ProjectFile+", and remove it from "+LocalFile))
 				}
 			}
 			p, ok := entry["editable"].(string)
@@ -318,12 +320,12 @@ func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
 
 // run resolves the root's list, with the editable tags when the resolver has them.
 func (r *resolver) run() Plan {
-	data, err := r.x.Files.Read(ProjectFile)
+	data, err := r.x.Files.Read(sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return Plan{Refused: []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, ProjectFile+" cannot be read: "+err.Error(),
-			ProjectFile+" at the top of the project is readable", "check the file's rights")}}
+		return Plan{Refused: []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, sio.ProjectFile+" cannot be read: "+err.Error(),
+			sio.ProjectFile+" at the top of the project is readable", "check the file's rights")}}
 	}
-	list, probs := readList(data, ProjectFile)
+	list, probs := readList(data, sio.ProjectFile)
 	for range 20 { // each start again adds a pin to a name, so it ends; 20 is far above a real tree
 		r.chosen, r.plan = map[string]*choice{}, Plan{}
 		if !r.walk(list, []string{r.name}, true) {
@@ -388,13 +390,13 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 			continue
 		}
 		c.v, _ = parseVersion("v" + c.item.Version)
-		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
+		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, sio.ProjectFile)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
+			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+sio.ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
 			continue
 		}
-		sub, probs := readList(deps, s.Name+" v"+c.item.Version+"'s "+ProjectFile)
+		sub, probs := readList(deps, s.Name+" v"+c.item.Version+"'s "+sio.ProjectFile)
 		r.plan.Refused = append(r.plan.Refused, probs...)
 		if r.walk(sub, append(slices.Clone(via), s.Name), false) {
 			return true
@@ -416,13 +418,13 @@ func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
 	if abs == filepath.ToSlash(r.root) { // the root itself (SE in its own clone): its list is the root's
 		return false
 	}
-	data, err := r.x.Files.Read(abs + "/" + ProjectFile)
+	data, err := r.x.Files.Read(abs + "/" + sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		r.refuse(errid.SettingsComponentCopy, s.Name+" (editable "+written+"): its "+ProjectFile+" cannot be read: "+err.Error(),
+		r.refuse(errid.SettingsComponentCopy, s.Name+" (editable "+written+"): its "+sio.ProjectFile+" cannot be read: "+err.Error(),
 			"the working copy is readable", "check the folder's rights")
 		return false
 	}
-	sub, probs := readList(data, s.Name+" (editable "+written+")'s "+ProjectFile)
+	sub, probs := readList(data, s.Name+" (editable "+written+")'s "+sio.ProjectFile)
 	r.plan.Refused = append(r.plan.Refused, probs...)
 	return r.walk(sub, append(slices.Clone(u.via), s.Name+" (editable "+written+")"), false)
 }
@@ -463,7 +465,7 @@ func (r *resolver) tagsNotMet() {
 		}
 		r.refuse(errid.SettingsComponentUnused, LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
 			"an editable tag replaces a component the tree needs",
-			"add "+name+" to the components of "+ProjectFile+", or remove its tag from "+LocalFile)
+			"add "+name+" to the components of "+sio.ProjectFile+", or remove its tag from "+LocalFile)
 	}
 }
 

@@ -14,13 +14,13 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
+	"se/internal/components"
 	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/settings"
 )
 
 // This file is the editable mode (ST1.7, F11.j): one project uses a component from a folder on this machine. The folder's
@@ -71,11 +71,11 @@ func (s *setup) build() (out builds, err error) {
 	if err != nil {
 		out.notes = append(out.notes, cli.Note{Cause: recordPath + " cannot be read, so every editable component is built again (" + err.Error() + ")", Remedy: "none needed"})
 	}
-	tags, _ := settings.Tags(x)
+	tags, _ := components.Tags(x)
 	if len(tags) == 0 && !had {
 		return out, nil
 	}
-	plan := settings.Editable(x, root(x))
+	plan := components.Editable(x, root(x))
 	for _, p := range plan.Refused {
 		out.say(p)
 	}
@@ -108,13 +108,13 @@ func (s *setup) build() (out builds, err error) {
 }
 
 // ready lets the RUNME.cmd of the component's folder get it ready, and gives its entry for the record.
-func (s *setup) ready(it settings.Item) (hub.Component, *msg.Refusal) {
+func (s *setup) ready(it components.Item) (hub.Component, *msg.Refusal) {
 	x := s.x
 	c := hub.Component{Name: it.Name, Names: []string{}, Dependencies: []string{}, Enabled: enabled(x, it.Name)}
 	refuse := func(cause, expects, remedy string) (hub.Component, *msg.Refusal) {
 		return c, msg.Refuse(errid.InstallEditable, it.Name+", editable from "+it.Path+": "+cause, expects, remedy)
 	}
-	words, runs, bad := settings.RunOf(x, it.Path)
+	words, runs, bad := components.RunOf(x, it.Path)
 	if bad != nil {
 		return c, bad
 	}
@@ -225,8 +225,8 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 
 // enabled says whether the project has the component switched on: the setting component.<name>.
 func enabled(x sio.IO, name string) bool {
-	b, _ := x.Files.Read(settings.ProjectFile)
-	es, _ := settings.ParseProject(b)
+	b, _ := x.Files.Read(sio.ProjectFile)
+	es, _ := components.Parse(sio.ProjectFile, b)
 	v := es["component."+name].Value
 	return v != "off" && v != false
 }
@@ -234,7 +234,7 @@ func enabled(x sio.IO, name string) bool {
 // needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
 // for its development alone and without modules of templates, which bring their own folder or remote.
 func needs(x sio.IO, dir string) []string {
-	b, err := x.Files.Read(path.Join(dir, settings.ProjectFile))
+	b, err := x.Files.Read(path.Join(dir, sio.ProjectFile))
 	var doc struct {
 		Components map[string]struct {
 			Dev      bool   `yaml:"dev"`
@@ -321,7 +321,7 @@ func (s *setup) editable(typed string) cli.Answer {
 			written = filepath.ToSlash(rel)
 		}
 	}
-	name, bad := settings.SetEditable(x, top, abs, written)
+	name, bad := components.SetEditable(x, top, abs, written)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy)
 	}
@@ -334,7 +334,7 @@ func (s *setup) editable(typed string) cli.Answer {
 	}
 	rec, _, _ := readRecord(x)
 	if !slices.ContainsFunc(rec.Components, func(c hub.Component) bool { return c.Name == name }) { // its first build failed
-		_, _ = settings.DropEditable(x, name)
+		_, _ = components.DropEditable(x, name)
 		_, _ = s.build()
 		return cli.Refuse(errid.InstallEditable, b.notes[0].Cause, b.notes[0].Remedy)
 	}
@@ -344,13 +344,13 @@ func (s *setup) editable(typed string) cli.Answer {
 // editableSE installs the SE that its own RUNME.cmd has just built, for the whole machine: one SE serves all projects.
 func (s *setup) editableSE(abs, written string) cli.Answer {
 	if here := s.x.Env["here"]; here != "" && filepath.ToSlash(filepath.Clean(here)) != abs {
-		_, _ = settings.DropEditable(s.x, "se")
+		_, _ = components.DropEditable(s.x, "se")
 		return cli.Refuse(errid.InstallEditable, "this RUNME.cmd is of the SE in "+here+", and it installs only that one",
 			"in "+abs+": RUNME.cmd setup install --editable .")
 	}
 	a := s.install("", "", false)
 	if a.Kind != cli.Done {
-		_, _ = settings.DropEditable(s.x, "se")
+		_, _ = components.DropEditable(s.x, "se")
 		return a
 	}
 	a.Result += "\nSE is editable, from " + written + ", for every project of this machine; after a change there: RUNME.cmd setup install"
@@ -367,7 +367,7 @@ func (s *setup) released(name string) (a cli.Answer, ok bool) {
 	if s.x.Dir == "" {
 		return a, false
 	}
-	had, bad := settings.DropEditable(s.x, name)
+	had, bad := components.DropEditable(s.x, name)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy), true
 	}
@@ -399,7 +399,7 @@ func (s *setup) removeEditable(name string) (cli.Answer, bool) {
 			users = append(users, c.Name)
 		}
 	}
-	had, bad := settings.DropEditable(s.x, name)
+	had, bad := components.DropEditable(s.x, name)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy), true
 	}
@@ -422,7 +422,7 @@ func editables(x sio.IO) (lines []string, notes []cli.Note) {
 	if x.Dir == "" {
 		return nil, nil
 	}
-	tags, bad := settings.Tags(x)
+	tags, bad := components.Tags(x)
 	for _, b := range bad {
 		notes = append(notes, cli.Note{Cause: b.Cause, Remedy: b.Remedy})
 	}
