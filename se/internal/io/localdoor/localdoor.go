@@ -152,7 +152,8 @@ type Door struct {
 	cfg    Config
 	routes map[string]Route
 	touch  func()
-	ending bool // each answer closes its connection
+	mark   func() string // of Socket; nil: none
+	ending bool          // each answer closes its connection
 }
 
 // end makes each answer from now on close its connection.
@@ -171,19 +172,27 @@ func (d *Door) Handle(name string, r Route) {
 // Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
 func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
 
-// Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing, and
+// Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing but the
+// mark of Socket, and
 // nobody's session is at work because of it, so it does not touch the idle timer.
 const Alive = "/alive"
+
+// MarkHeader is the header of that answer with the mark: while it stays, a status band reads no file. It is a number that
+// says nothing else, for each program of the machine can ask.
+const MarkHeader = "X-SE-Mark"
 
 // ServeHTTP checks a post and hands it to its route (H6): 405 for no POST, 421 for a Host other than the
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
 // 404 for no route.
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.RLock()
-	cfg, touch := d.cfg, d.touch
+	cfg, touch, mark := d.cfg, d.touch, d.mark
 	d.mu.RUnlock()
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == addr(cfg.Port):
+		if mark != nil {
+			w.Header().Set(MarkHeader, mark())
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case r.Method != http.MethodPost:
@@ -247,6 +256,7 @@ type Setup struct {
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
 	Touch      func()
+	Mark       func() string // of Socket; nil: the door tells none
 	// Again: the socket was open before, so an isolated door keeps the port and token of its hook.json.
 	Again bool
 	// Patience is how long a port that is taken may take to get free: the door of a hub that crashed closes.
@@ -324,6 +334,7 @@ func Open(s Setup) (stop func(), err error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
+	d.mark = s.Mark
 	busy := &conns{}
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
 	served := make(chan struct{})
@@ -382,6 +393,8 @@ const (
 type Socket struct {
 	File *os.File // from the one who holds it until the door opens, and this door's own once it has ended; nil: none
 	port atomic.Int32
+	born atomic.Int64                         // when this program opened the door
+	news atomic.Int64                         // how often News was called
 	open func(*os.File) (net.Listener, error) // nil: net.FileListener
 }
 
@@ -391,6 +404,14 @@ func (s *Socket) Free() {
 		_ = s.File.Close()
 		s.File = nil
 	}
+}
+
+// News says that something changed that the status bands show: the mark of the door is another one from now on.
+func (s *Socket) News() { s.news.Add(1) }
+
+// mark names the state of what the status bands show. A door of another program gives another one.
+func (s *Socket) mark() string {
+	return strconv.FormatInt(s.born.Load(), 36) + "-" + strconv.FormatInt(s.news.Load(), 10)
 }
 
 // Port gives the port that the door listens on, also when it has ended; 0 when none opened.
@@ -423,6 +444,7 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 			return nil, err
 		}
 	}
+	s.born.Store(time.Now().UnixNano())
 	s.port.Store(int32(ln.Addr().(*net.TCPAddr).Port))
 	return &kept{TCPListener: ln.(*net.TCPListener), socket: s}, nil
 }
@@ -469,5 +491,5 @@ const freeWait = time.Second
 // onMachine gives what the socket s needs of this machine.
 func onMachine(env map[string]string, s *Socket, write func(string, []byte) error) Setup {
 	home, _ := os.UserHomeDir()
-	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Again: s.File != nil}
+	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Again: s.File != nil, Mark: s.mark}
 }

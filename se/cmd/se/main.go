@@ -215,7 +215,7 @@ const updatesEvery = time.Hour
 
 // updatesPart is the part of the module install: it asks RUNME for a new version of SE, for the star on the band. A test or
 // development hub (SE_HUB_DIR) has no installation.
-func updatesPart(h module.Host) (func(), error) {
+func updatesPart(h module.Host, looked func()) (func(), error) {
 	done := make(chan struct{})
 	stop := func() { close(done) }
 	if h.Env[hub.DirEnv] != "" {
@@ -230,6 +230,7 @@ func updatesPart(h module.Host) (func(), error) {
 				return
 			case <-clock.Real{}.After(next):
 				_ = install.Look(x)
+				looked()
 			}
 		}
 	}()
