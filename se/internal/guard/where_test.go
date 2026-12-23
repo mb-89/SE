@@ -101,3 +101,43 @@ func TestWhereACallWorksAfterACdThatFails(t *testing.T) {
 		}
 	}
 }
+
+// cmd takes a cd with no blank before its path, and PowerShell has the two commands cd.. and cd\: the folder after it is the
+// one that the next command works in.
+func TestWhereACdHasNoBlank(t *testing.T) {
+	for _, c := range []struct{ tool, line, want string }{
+		{"pwsh", `cd..; git push`, "C:/w"},
+		{"pwsh", `CD..; git push`, "C:/w"},
+		{"pwsh", `cd\; git push`, "/"},
+		{"cmd", `cd.. && git push`, "C:/w"},
+		{"cmd", `cd..\rig && git push`, "C:/w/rig"},
+		{"cmd", `chdir.\sub & git push`, "C:/w/proj/sub"},
+		{"cmd", `cd/d C:\w\rig && git push`, "C:/w/rig"},
+		{"bash", `cmd //c "cd.. && git push"`, "C:/w"},
+	} {
+		if got := guard.Where(&msg.Action{Tool: c.tool, Args: []string{c.line}, Cwd: "C:/w/proj"}, nil, nil); !slices.Contains(got, c.want) {
+			t.Errorf("%s: %s: %q; want %s", c.tool, c.line, got, c.want)
+		}
+	}
+}
+
+// Git Bash has the folder for temporary files of the person as /tmp. PowerShell has no such name: there it is C:/tmp.
+func TestWhereTmpOfGitBash(t *testing.T) {
+	env := map[string]string{"TMP": `C:\Users\p\AppData\Local\Temp`}
+	const temp = "C:/Users/p/AppData/Local/Temp"
+	for _, c := range []struct{ tool, line, want string }{
+		{"bash", "echo x > /tmp/a.txt", temp + "/a.txt"},
+		{"bash", "cp a.txt /tmp", temp},
+		{"bash", "cd /tmp && touch b", temp + "/b"},
+		{"bash", "cd /tmp/x && git push", temp + "/x"},
+		{"bash", "echo x > /tmpfile", "/tmpfile"},
+		{"pwsh", "'x' > /tmp/a.txt", "/tmp/a.txt"},
+	} {
+		if got := guard.Where(&msg.Action{Tool: c.tool, Args: []string{c.line}, Cwd: "C:/w"}, env, nil); !slices.Contains(got, c.want) {
+			t.Errorf("%s: %s: %q; want %s", c.tool, c.line, got, c.want)
+		}
+	}
+	if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{"echo x > /tmp/a.txt"}, Cwd: "/w"}, map[string]string{"TMP": "/var/t"}, nil); !slices.Contains(got, "/tmp/a.txt") {
+		t.Errorf("on another system /tmp is /tmp: %q", got)
+	}
+}

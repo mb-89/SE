@@ -446,7 +446,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if code, _, _ := run(x, "", "mode"); code != 0 || read(tree, ".se/op.log") != log {
 		t.Fatalf("op log: %d %q", code, read(tree, ".se/op.log"))
 	}
-	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
+	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME update") {
 		t.Fatalf("findings: %s", f)
 	}
 	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {

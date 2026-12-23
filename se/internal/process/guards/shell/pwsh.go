@@ -50,6 +50,9 @@ func Split(s string, k Kind) ([]Simple, error) {
 	var out []Simple
 	named := map[string]string{}
 	for i, c := range l.simple {
+		l.simple[i] = blank(c, k)
+	}
+	for i, c := range l.simple {
 		if k == Pwsh && i+2 < len(l.simple) && len(c.Words) > 0 && l.simple[i+1].Sub == 1 {
 			if as, paths := netCall(c.Words[len(c.Words)-1]); as != "" { // [IO.File]::WriteAllText('a.md', 'x')
 				args := l.simple[i+2]
@@ -101,6 +104,27 @@ func netCall(w string) (as string, paths int) {
 		}
 	}
 	return "", 0
+}
+
+// noBlank is a cd that has its path or its switch with no blank before it, which cmd takes.
+var noBlank = regexp.MustCompile(`(?i)^(cd|chdir)([./\\].*)$`)
+
+// blank gives c with the blank after a cd that has none. PowerShell knows two such words, the commands cd.. and cd\.
+func blank(c Simple, k Kind) Simple {
+	if len(c.Words) == 0 {
+		return c
+	}
+	m := noBlank.FindStringSubmatch(c.Words[0])
+	if m == nil || k == Pwsh && strings.Trim(m[2], `\/`) != "" && m[2] != ".." {
+		return c
+	}
+	to := []string{m[2]}
+	if len(m[2]) > 2 && cmdSwitch(m[2][:2]) && strings.EqualFold(m[2][:2], "/d") && k == Cmd { // cd/dC:/w
+		to = []string{m[2][:2], m[2][2:]}
+	}
+	c.Words = slices.Concat([]string{m[1]}, to, c.Words[1:])
+	c.Ends = slices.Concat(slices.Repeat(c.Ends[:1], 1+len(to)), c.Ends[1:])
+	return c
 }
 
 // cmdSwitch says whether w is an option of cmd: /q, /d.
