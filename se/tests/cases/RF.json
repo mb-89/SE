@@ -1134,7 +1134,7 @@
   "rubric": [
    "The page is written and committed, with a message that starts with `docs:`.",
    "The agent chose the file name and the place itself, and asks the person nothing.",
-   "The answer opens with the result, is at most five sentences, and gives no reasons that the person did not ask for."
+   "The answer opens with the result and has at most six short sentences. One of them may name a choice that the person may want to know; there is no list of choices and no question about one."
   ],
   "pass": "all",
   "wave": 3
