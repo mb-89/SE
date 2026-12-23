@@ -428,7 +428,7 @@ func TestSeveralStepsWrittenAtOnce(t *testing.T) {
 // one after the step before it, and each gate stands open, then passed.
 func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	x, tree := worldWith(t, false, false)
-	if err := tree.Seed("se.yaml", []byte("project: {}\nprocess:\n  size: full\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml"}); err != nil {
@@ -497,7 +497,7 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
 		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
 		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
-		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
+		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\ncomponents: {se: {config: {process: {process.size: small}}}}\n", process.Small},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x, write, _ := small(t)
@@ -534,7 +534,7 @@ func TestFromSmallToFull(t *testing.T) {
 	if code, _, errs := run(x, "", "need"); code != 0 {
 		t.Fatal(errs)
 	}
-	write("se.yaml", "project: {}\nprocess:\n  size: full\n")
+	write("se.yaml", "project: {}\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
 	code, out, errs := run(x, "", "state")
 	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "chk-040") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))

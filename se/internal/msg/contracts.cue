@@ -734,11 +734,12 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "retro/accept": {
+#requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
-	assume: args: close({proposal: int & >0})
+	does:    "writes what the person said to the decisions of the newest retro into its document, as answers of the session: bless, decline, ask or pick, each with the words; it is no act of the person (F22.e)"
+	wait:    600 // it builds the page again
+	assume: args: close({answers: #Text})
 	guarantee: #Answer
 }
 
@@ -787,9 +788,9 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
+	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch; bump raises the project's version first"
 	wait:     600 // the affected tests run before the push
-	assume: args: close({})
+	assume: args: close({bump?: "patch" | "minor" | "major"})
 	guarantee: #Verdict
 }
 
@@ -869,7 +870,7 @@ package msg
 #requests: "pages/snapshot": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
+	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 	guarantee: #Answer
 }

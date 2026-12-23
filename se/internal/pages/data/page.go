@@ -15,24 +15,27 @@ import (
 	"se/internal/pages/frame"
 )
 
-// Kind is what a page is made of: today only a vault that obs-html builds. The cockpit is no page of SE: it is
+// Kind is what a page is made of: a vault that obs-html builds, or a file that its package draws whole. The cockpit is no page of SE: it is
 // se-flow's page, and pages/open gives its link (CockpitLink).
 type Kind int
 
 const (
 	// Vault is a page that SE gives as an obs vault; obs-html builds the file (D2).
 	Vault Kind = iota + 1
+	// Ready is a page that its package draws whole, such as a form (PG2.3): Bytes gives the finished file.
+	Ready
 )
 
 // Ask is what a page's content gets: the workspace that asks.
 type Ask struct{ Workspace string }
 
-// Page is one page of the page list (D7). A Vault page gives Content.
+// Page is one page of the page list (D7). A Vault page gives Content, a Ready page Bytes.
 type Page struct {
 	Name     string
 	Kind     Kind
 	Document bool
 	Content  func(Ask) (frame.Page, error)
+	Bytes    func(ask Ask, choices map[string]string) ([]byte, error)
 	Rule     Rule // what a snapshot holds; nil: the page cannot be snapshotted (D12)
 }
 
@@ -63,7 +66,7 @@ func (l *List) Register(p Page) error {
 		return fmt.Errorf("a page without a name")
 	case l.pages[p.Name].Name != "":
 		return fmt.Errorf("the page %s is registered twice", p.Name)
-	case p.Kind != Vault || p.Content == nil:
+	case (p.Kind != Vault || p.Content == nil) && (p.Kind != Ready || p.Bytes == nil):
 		return fmt.Errorf("the page %s has no content", p.Name)
 	}
 	l.pages[p.Name] = p

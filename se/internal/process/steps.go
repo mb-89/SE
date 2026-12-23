@@ -81,14 +81,17 @@ func (u Use) End(with int, flow bool) string {
 	return EndGreen
 }
 
-// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml.
+// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
+// of the module's settings, or of another name, is not in force: the owner of the settings says so, and the size is then none.
 func sizeSet(f sio.Files) (size string, project bool) {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
 		return "", false
 	}
 	es, _ := settings.ParseProject(b)
-	size, _ = es[SizeKey].Value.(string)
+	if e := es[SizeKey]; e.Module == ModuleName && (e.Value == Small || e.Value == Full) {
+		size, _ = e.Value.(string)
+	}
 	return size, true
 }
 

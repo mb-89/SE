@@ -49,6 +49,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	got := resolve.BuiltinTable()
 	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
 		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
+		"review/":           "pages",   // the files of the pages (PG2.3)
 		"docs/manifest.md":  "work",    // the list of the documents (Story 8)
 		"docs/gates/":       "process", // the notes that the preparation of a gate settles (PS5.3)
 		".se/issues/":       "process", // the text of the issue of a gate (PS5.2)

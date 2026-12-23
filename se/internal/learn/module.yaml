@@ -32,10 +32,22 @@ commands:
         type: bool
         help: run an overhaul now, due or not
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
+  - name: retro answer
+    purpose: write what the person said to the decisions of the retro
+    replaces: ["edit the report of the retro by hand"]
+    help: Writes the person's answers to the decisions of the newest retro into its report. The person says them in the chat, in their own words. An answer counts as the session's, never as an act of the person. Say each decision back with its title first. The answer holds what the issue of each blessed decision must say. Words for "Anything else?" become a private note.
+    places:
+      tool: writes the answers of the person into the report, and gives what each issue must say
+    request: retro/decide
+    inputs:
+      - name: answers
+        type: text
+        help: 'JSON text, a list with one entry for each decision, such as [{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "yes, with the short name"}]. decision is its number or anything-else; act is bless, decline, ask or pick; a pick names its option; text is what the person said. The last question takes the text alone.'
+        required: true
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
-    help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+    help: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -134,6 +146,24 @@ errors:
     remedy: do what the line says, then run se retro again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-017
+    name: learn.retro.none
+    description: There is no retro on this machine, so there is no decision to answer.
+    remedy: run se retro
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-018
+    name: learn.retro.decision
+    description: The newest retro has no decision of this number.
+    remedy: read the report of the newest retro again
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-019
+    name: learn.retro.answer
+    description: The answer does not fit the decision, so SE did not write it.
+    remedy: do what the line says, then give the answer again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term
@@ -141,7 +171,7 @@ help:
     see: [note, retro]
   - topic: retro
     kind: term
-    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
     see: [retro]
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
@@ -164,7 +194,7 @@ ports:
   list: {port: answer request note, name: notes/list}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
-  accept: {port: answer request answer, name: retro/accept}
+  decide: {port: answer request answer, name: retro/decide}
   store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}

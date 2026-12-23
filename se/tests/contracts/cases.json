@@ -818,30 +818,6 @@
  {
   "id": "CT.agent.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "agent findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -851,7 +827,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.agent.findings/*.8"
+    "case": "CT.agent.findings/*.7"
    },
    "call": "pending"
   },
@@ -2208,9 +2184,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.agent.retro/accept.1",
+  "id": "CT.agent.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent retro/accept: Takes the answer of example \"accept proposal 2\": the fake responder gives it; the caller does not fail",
+  "text": "agent retro/decide: Takes the answer of example \"bless decision 2\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -2219,7 +2195,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.agent.retro/accept.1"
+    "case": "CT.agent.retro/decide.1"
    },
    "call": "pending"
   },
@@ -2978,30 +2954,6 @@
  {
   "id": "CT.checks.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -3011,7 +2963,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.checks.findings/*.8"
+    "case": "CT.checks.findings/*.7"
    },
    "call": "pending"
   },
@@ -5114,30 +5066,6 @@
  {
   "id": "CT.shell.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "shell findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -5147,7 +5075,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.shell.findings/*.8"
+    "case": "CT.shell.findings/*.7"
    },
    "call": "pending"
   },
@@ -8376,9 +8304,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.learn.retro/accept.1",
+  "id": "CT.learn.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn retro/accept: Answers example \"accept proposal 2\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "learn retro/decide: Answers example \"bless decision 2\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -8387,7 +8315,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.learn.retro/accept.1"
+    "case": "CT.learn.retro/decide.1"
    },
    "call": "pending"
   },
@@ -8400,9 +8328,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.learn.retro/accept.2",
+  "id": "CT.learn.retro/decide.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn retro/accept: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "learn retro/decide: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
   "serves": [
    "Q11.b"
   ],
@@ -8411,7 +8339,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.learn.retro/accept.2"
+    "case": "CT.learn.retro/decide.2"
    },
    "call": "pending"
   },
@@ -9458,30 +9386,6 @@
  {
   "id": "CT.pages.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "pages findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -9491,7 +9395,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.pages.findings/*.8"
+    "case": "CT.pages.findings/*.7"
    },
    "call": "pending"
   },
@@ -10572,30 +10476,6 @@
   "run": {
    "args": {
     "case": "CT.pages.results/tests.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.retro/accept.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages retro/accept: Takes the answer of example \"accept proposal 2\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.retro/accept.1"
    },
    "call": "pending"
   },
@@ -14546,30 +14426,6 @@
  {
   "id": "CT.work.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "work findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -14579,7 +14435,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.work.findings/*.8"
+    "case": "CT.work.findings/*.7"
    },
    "call": "pending"
   },

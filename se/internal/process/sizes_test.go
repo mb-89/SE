@@ -44,7 +44,13 @@ func TestSizes(t *testing.T) {
 }
 
 func TestSizeOf(t *testing.T) {
-	for text, want := range map[string]string{"": Small, "process:\n  size: full\n": Full, "process:\n  size: small\n": Small} {
+	for text, want := range map[string]string{"": Small,
+		"components: {se: {config: {process: {process.size: full}}}}\n":    Full,
+		"components: {se: {config: {process: {process: {size: full}}}}}\n": Full,
+		"components: {se: {config: {process: {process.size: small}}}}\n":   Small,
+		"components: {se: {config: {process: {process.size: huge}}}}\n":    Small,
+		// not in force (settings.key.moved): the settings say small, and so does the process
+		"process:\n  size: full\n": Small, "components: {se: {config: {work: {process.size: full}}}}\n": Small} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed("se.yaml", []byte(text))
 		if got := SizeOf(f, nil); got != want {

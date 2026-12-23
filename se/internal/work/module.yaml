@@ -21,6 +21,11 @@ commands:
       tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
     request: push/package
     replaces: ["merge, check and push the work by hand"]
+    inputs:
+      - name: bump
+        type: text
+        values: [patch, minor, major]
+        help: raises the version of the project first, in the file that the setting release.version-file names. Two branches that raise from the same number get the same one. Without it the number stays
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
     replaces: ["count the open steps and findings by hand"]
@@ -51,6 +56,10 @@ help:
   - topic: status bar
     kind: term
     text: The status bar above the prompt shows that SE runs. It has its version, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also has the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
+    see: [status]
+  - topic: filter
+    kind: term
+    text: A filter is a line that picks items. It finds the same items in the shell, in a session and on a page. It has words, name with a colon and a value, and, or, not, and brackets. A * stands for any text, and a pattern stands between two slashes, such as /^do/. In a pattern, these signs read the same everywhere - . * + ? ^ $ | [ ] ( ) and \w, \d and \s.
     see: [status]
   - topic: handover
     kind: term

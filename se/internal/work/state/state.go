@@ -139,7 +139,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		id, ok := ids[t]
 		switch {
 		case !ok:
-			if !slices.Contains(st.Strange, t) {
+			if !vc.IsAsk(t) && !slices.Contains(st.Strange, t) {
 				st.Strange = append(st.Strange, t)
 			}
 			continue

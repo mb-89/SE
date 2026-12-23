@@ -19,9 +19,6 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Version is the SE version that the `SE-Version:` trailer records (F18).
-const Version = releases.This
-
 // CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files that are in
 // the step's owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
@@ -327,7 +324,7 @@ func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
 		return nil, err
 	}
 	out, err := wstate.OutputHash(workStep(s), f)
-	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: Version}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
+	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: releases.This()}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the

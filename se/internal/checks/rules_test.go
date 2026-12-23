@@ -138,7 +138,7 @@ func TestNoItemNoTrace(t *testing.T) {
 // its line serves: is traced; one that names another is not.
 func TestServesNamesARequirementOfTheNeed(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
-		"se.yaml":         "process:\n  size: small\n",
+		"se.yaml":         "components: {se: {config: {process: {process.size: small}}}}\n",
 		"docs/need.md":    "# Need\n\n- R1: It counts. Check: run it and see 3.\n",
 		"tests/test_a.py": "# serves: R1\n", "tests/test_b.py": "# serves: R9\n",
 	})
