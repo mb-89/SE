@@ -3,6 +3,7 @@ package settings
 // This file is cfg/renew (ER1.7): it writes the old keys of se.yaml as SE names them now.
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"slices"
@@ -98,7 +99,7 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 				left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
 				continue
 			}
-			value := move(top, at, key, module, names[0])
+			value := move(&b, top, at, key, module, names[0])
 			for _, now := range names[1:] { // several rules of now had this one key
 				m, _, i := lookup(top, names[0])
 				mm, rest, _ := lookup(top, now)
@@ -135,8 +136,9 @@ func where(module, key string) string {
 	return "components.se.config." + module + ": " + key
 }
 
-// move moves the setting key of the module at to the module to under the name now, and gives its value; "" is the top of the file.
-func move(top *yaml.Node, at, key, to, now string) string {
+// move moves the setting key of the module at to the module to under the name now, and gives its value; "" is the top of the file. The
+// comments above the key and beside the value go with it: they leave their lines in b, the text of the file.
+func move(b *[]byte, top *yaml.Node, at, key, to, now string) string {
 	from := top
 	if at != "" {
 		from = child(top, "components", "se", "config", at)
@@ -162,7 +164,31 @@ func move(top *yaml.Node, at, key, to, now string) string {
 	mm, rest, _ := lookup(target, now)
 	k.Value = rest
 	mm.Content = append(mm.Content, k, v)
+	*b = untold(*b, k, v)
 	return spell(now, v)
+}
+
+// untold takes the comments above the key k and beside its value v out of b, the text that they were read from, and makes both new to the
+// text, so that keep.YAML writes them with their comments. The lines stay, for the other nodes count them. A comment with an
+// empty line below it is of no key, and stays.
+func untold(b []byte, k, v *yaml.Node) []byte {
+	lines := bytes.SplitAfter(b, []byte("\n"))
+	bare := func(l []byte) []byte { return bytes.TrimRight(l, "\r\n") }
+	if c := v.LineComment; c != "" {
+		l := lines[v.Line-1]
+		if text, ok := bytes.CutSuffix(bare(l), []byte(c)); ok {
+			lines[v.Line-1], v.Line = slices.Concat(bytes.TrimRight(text, " \t"), l[len(bare(l)):]), 0
+		}
+	}
+	// The library gives a comment above a key with the line ends of Windows to the key before, so the text itself says it.
+	at := k.Line - 1
+	in := len(lines[at]) - len(bytes.TrimLeft(lines[at], " "))
+	k.HeadComment = ""
+	for i := at - 1; i >= 0 && len(lines[i]) > in && lines[i][in] == '#' && len(bytes.TrimLeft(lines[i][:in], " ")) == 0; i-- {
+		k.HeadComment = strings.TrimRight(string(bare(lines[i]))[in:]+"\n"+k.HeadComment, "\n")
+		lines[i], k.Line = lines[i][len(bare(lines[i])):], 0
+	}
+	return bytes.Join(lines, nil)
 }
 
 // spell writes the value v of key as SE spells the level of a rule now, and gives it. A guard keeps its warn.
