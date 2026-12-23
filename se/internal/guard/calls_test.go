@@ -477,16 +477,12 @@ func TestGuardForeignNew(t *testing.T) {
 }
 
 // guardPushDev runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
-// branch on (made from main when it is new); with refuse, the project sets guard.git.dev-branch to block. It names
+// branch on (made from main when it is new); set are settings of the project: a rule and its level, in turn. It names
 // the answer: "refuse", "warn" (a warning naming se push) or "allow"; and gives the answer.
-func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
+func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Answer) {
 	t.Helper()
-	dev := "warn"
-	if refuse {
-		dev = "block"
-	}
-	toml := level("process", "git.dev-branch", dev, "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
-	a := guardProject(t, line, on, toml, false)
+	set = append(set, "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
+	a := guardProject(t, line, on, level("process", set...), false)
 	switch {
 	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
 		return "refuse", a
@@ -618,20 +614,53 @@ func devLines() []devLine {
 	}
 }
 
-// CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
-// allowed with a warning naming se push, or refused naming it, as guard.git.dev-branch sets (default warn). The
-// default branch is found as se push finds it.
+// CR-10 L1 (C29 use 10, C02, F28): a git command that writes the default branch here is allowed with a warning naming
+// se push, or refused naming it, as guard.git.dev-branch sets (default warn). A push to it is refused (git.push-dev,
+// PS3.4). The default branch is found as se push finds it.
 func TestGuardPushDev(t *testing.T) {
 	for _, c := range devLines() {
-		want := map[bool]string{true: "warn", false: "allow"}[c.lands]
-		if got, a := guardPushDev(t, c.line, c.on, false); got != want {
+		want := "allow"
+		switch {
+		case c.lands && strings.Contains(c.line, "push"):
+			want = "refuse"
+		case c.lands:
+			want = "warn"
+		}
+		if got, a := guardPushDev(t, c.line, c.on); got != want {
 			t.Errorf("on %s, %s: %s, want %s (%+v)", c.on, c.line, got, want, a)
 		}
 		if !c.lands {
 			continue
 		}
-		if got, a := guardPushDev(t, c.line, c.on, true); got != "refuse" || !strings.Contains(a.Note.Cause, "main, the default branch") {
+		if got, a := guardPushDev(t, c.line, c.on, "git.dev-branch", "block"); got != "refuse" || !strings.Contains(a.Note.Cause, "main, the default branch") {
 			t.Errorf("on %s, %s, refuse: %s (%+v)", c.on, c.line, got, a)
+		}
+	}
+}
+
+// F26.e: an agent's raw push to the default branch is refused by git.push-dev, and the refusal names se push. The push of
+// a work branch passes, as the workers of se-flow push theirs. The project may set the rule to warn or off.
+func TestRawPushRefused(t *testing.T) {
+	const push = "git push origin HEAD:main"
+	for _, c := range []struct {
+		line, on string
+		set      []string
+		want     string
+	}{
+		{push, "work", nil, "refuse"},
+		{"git push", "main", nil, "refuse"},
+		{"git -C . push origin main", "work", nil, "refuse"},
+		{"git push origin work", "work", nil, "allow"},
+		{push, "work", []string{"git.push-dev", "warn"}, "warn"},
+		{push, "work", []string{"git.push-dev", "off"}, "allow"},
+		{push, "work", []string{"git.dev-branch", "off"}, "refuse"}, // the rule of the other commands is one of its own
+	} {
+		got, a := guardPushDev(t, c.line, c.on, c.set...)
+		if got != c.want {
+			t.Errorf("on %s, %s, %v: %s, want %s (%+v)", c.on, c.line, c.set, got, c.want, a)
+		}
+		if got == "refuse" && (a.Note.Remedy != "se push" || !strings.Contains(a.Note.Cause, "main, the default branch")) {
+			t.Errorf("on %s, %s: %+v; want the branch as the cause, and se push as the remedy", c.on, c.line, a.Note)
 		}
 	}
 }
@@ -656,7 +685,7 @@ func TestGuardPushDevDefault(t *testing.T) {
 	if a := guard("git commit -m x"); len(a.Warnings) > 0 {
 		t.Errorf("a commit on main, the default branch is trunk: %+v", a)
 	}
-	if a := guard("git push origin HEAD:trunk"); len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "trunk, the default branch") {
+	if a := guard("git push origin HEAD:trunk"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "trunk, the default branch") {
 		t.Errorf("a push to trunk: %+v", a)
 	}
 }
@@ -805,7 +834,7 @@ func TestGuardPushTag(t *testing.T) {
 	} {
 		for _, lvl := range []string{"block", "warn"} {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
+			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.push-dev", "off", "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
 			g := vcs.NewFake(tree)
 			g.Init("main")
 			if _, err := g.CommitAll("first", true); err != nil {
@@ -976,7 +1005,7 @@ func TestChatIDAdded(t *testing.T) {
 			t.Errorf("%q: %q, want %q: %+v", line, got, want, a)
 		}
 	}
-	if got, a := sent("git push origin HEAD:main; se state"); got != "git push origin HEAD:main; se --chat c1 state" || len(a.Warnings) != 1 {
+	if got, a := sent("git branch -f main HEAD; se state"); got != "git branch -f main HEAD; se --chat c1 state" || len(a.Warnings) != 1 {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
 	x.Files.(*files.Fake).Delete("se.yaml")
