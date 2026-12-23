@@ -1,16 +1,24 @@
 package runner
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	"se/internal/io/releases"
 )
 
 // Reader reads the case tables; files.Real fits it (AT1.1 A6).
 type Reader interface {
 	List(dir string) ([]string, error)
 	Read(path string) ([]byte, error)
+}
+
+// Filled gives the text of a table with the number of this SE for each {version}: no table repeats the number.
+func Filled(table []byte) []byte {
+	return bytes.ReplaceAll(table, []byte("{version}"), []byte(releases.This()))
 }
 
 // Load reads the cases of the tables (*.json) in dir that the mode runs, sorted by id: status ready or judged.
@@ -32,7 +40,7 @@ func Load(r Reader, dir string, m Mode) ([]Case, []error) {
 			continue
 		}
 		var cs []Case
-		if err := json.Unmarshal(b, &cs); err != nil {
+		if err := json.Unmarshal(Filled(b), &cs); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", n, err))
 			continue
 		}

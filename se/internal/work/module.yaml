@@ -21,6 +21,11 @@ commands:
       tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
     request: push/package
     replaces: ["merge, check and push the work by hand"]
+    inputs:
+      - name: bump
+        type: text
+        values: [patch, minor, major]
+        help: raises the version of the project first, in the file that the setting release.version-file names. Two branches that raise from the same number get the same one. Without it the number stays
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
     replaces: ["count the open steps and findings by hand"]
@@ -47,6 +52,12 @@ errors:
     remedy: run RUNME setup install, so that all parts of SE have one version
     level: error
     fixed: the request lacks what SE needs to do it
+  - id: wrk-002
+    name: work.issue
+    description: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+    remedy: run node .flow/flow.html waiting, which reads the open issues from GitHub, then call again
+    level: error
+    fixed: what the command needs is not there
 help:
   - topic: status bar
     kind: term

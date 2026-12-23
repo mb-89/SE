@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"path"
 	"regexp"
@@ -807,22 +806,17 @@ type Outcome struct {
 	Refusal                *msg.Refusal
 }
 
-// Reply is an answer to one decision of the newest retro.
-type Reply struct {
-	ID string
-	retro.Answer
-}
-
 // Decisions gives what the person decides in the newest retro, with the answers so far, and the number of the retro.
 func Decisions(f sio.Files) (int, []retro.Decision, error) {
 	n, r, err := newest(f)
 	return n, r.Decisions, err
 }
 
-// Decide writes what the person said in the session into the document of the newest retro (LN2.4, F22.e): each good answer,
-// and for a bad one why not. An answer stands there as the session's, never as an act of the person. The chapters of the
-// decisions and the page follow the document. page is the report to show again.
-func Decide(x sio.IO, session string, replies []Reply) (out []Outcome, page string, err error) {
+// Decide writes what the person said on the issue into the document of the newest retro (LN2.4, PG12, F22.e): body is the
+// text of the issue, and said are the comments of the person there. Each answer stands in the document with its source. With no
+// answer of the person nothing is written: nobody answers for them. The chapters of the decisions and the page follow
+// the document. page is the report to show again.
+func Decide(x sio.IO, body string, said []retro.Said) (out []Outcome, page string, err error) {
 	n, last, err := newest(x.Files)
 	if err != nil {
 		return nil, "", err
@@ -831,9 +825,14 @@ func Decide(x sio.IO, session string, replies []Reply) (out []Outcome, page stri
 	if err != nil {
 		return nil, "", err
 	}
+	replies := retro.Answers(n, last.Decisions, body, said)
+	if len(replies) == 0 {
+		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, fmt.Sprintf("the issue has no answer of the person to a decision of retro #%d", n),
+			"a key that the person pressed on the issue, or a comment that they wrote there", "the person answers on the issue in the cockpit; nobody answers for them")
+	}
 	wrote := false
 	for _, r := range replies {
-		r.By, r.At, r.Text = "session:"+session, x.Clock.Now().UTC(), clean(r.Text)
+		r.By, r.Text = "person", clean(r.Text)
 		o := Outcome{ID: r.ID}
 		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
 			return nil, "", err
@@ -911,10 +910,17 @@ func Blessed(x sio.IO) []string {
 	return out
 }
 
+// PrivateList gives the list of the private check: the public list, with the person's own at the path of the setting.
+func PrivateList(x sio.IO) (*private.List, error) {
+	at, _ := setting(x, private.KeyList)
+	where, _ := at.(string)
+	return private.LoadFrom(x, private.Config{List: where})
+}
+
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private
 // check finds. A text that is cut later goes through it before the cut, as no list knows half a token.
 func cleaner(x sio.IO) (func(string) string, error) {
-	list, err := privateList(x)
+	list, err := PrivateList(x)
 	if err != nil {
 		return nil, err
 	}
@@ -927,19 +933,6 @@ func cleaner(x sio.IO) (func(string) string, error) {
 		out, _ := list.Scrub(home(text))
 		return out
 	}, nil
-}
-
-// privateList gives the list of the private check, with the terms of the person.
-func privateList(x sio.IO) (*private.List, error) {
-	at, _ := setting(x, private.KeyList)
-	where, _ := at.(string)
-	return private.Load(private.Config{List: where}, x.Home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil, fs.ErrNotExist
-		}
-		return b, err
-	})
 }
 
 // The files that obs makes of the vault.

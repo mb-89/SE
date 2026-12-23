@@ -91,7 +91,7 @@ func RecordScripts(x sio.IO) (Record, error) {
 	if len(names) == 0 {
 		return Record{}, nil
 	}
-	private, err := privateList(x)
+	private, err := PrivateList(x)
 	if err != nil {
 		return Record{}, err
 	}
