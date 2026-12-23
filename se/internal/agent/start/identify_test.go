@@ -222,14 +222,25 @@ func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	}
 }
 
-// F8.h, story 3: SE gets to the point. The person reads the point first, then what they need to act on it.
+// F8.c, F8.h, story 3: SE gets to the point, explains nothing nobody asked for, and asks only what is the person's to say, last.
 func TestTheAgentLeadsWithThePoint(t *testing.T) {
 	b, err := os.ReadFile("../agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "The first sentence of each answer is its point: the result, the verdict or the one question") {
-		t.Error("the agent file does not make the agent lead with the point")
+	text := strings.Join(strings.Fields(string(b)), " ")
+	for _, want := range []string{
+		"The first sentence of each answer is its point: the answer, the result or the verdict",
+		"Explain nothing that the person did not ask for",
+		"Short is the answer, not the check",
+		"What does not fit, or what you did not check, the person always needs",
+		"Do not ask what a file or a record answers, or what you can decide",
+		"ask for an example of it: a sample, a sketch or a thing they like",
+		"A question stands at the very end",
+	} {
+		if n := strings.Count(text, want); n != 1 {
+			t.Errorf("the agent file says %q %d times; want once", want, n)
+		}
 	}
 }
 

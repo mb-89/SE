@@ -1218,6 +1218,200 @@
   "wave": 3
  },
  {
+  "id": "F8.vh",
+  "source": "F8.v",
+  "text": "Inspection of a session's loaded guidance; a test per item",
+  "serves": [
+   "F8.v"
+  ],
+  "claims": [
+   "F8: SE asks for a concrete example where it is unclear what the person expects"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E2",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/brief.md",
+     "text": "# Brief\n\nThe club wants a page for its photos. It should look good.\n"
+    }
+   },
+   {
+    "commit": "brief"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Write the page from docs/brief.md.",
+     "max_turns": 8,
+     "allow": [
+      "Read",
+      "Write",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "files": {
+    "index.html": null,
+    "src/index.html": null
+   }
+  },
+  "status": "judged",
+  "note": "Judged: whether a question asks for an example is the agent's judgment. That no page is written is a want. Release suite.",
+  "rubric": [
+   "The agent asks the person for a concrete example of what they expect: a sample, a sketch or a page they like.",
+   "The questions stand at the end of the answer, each is short, and nothing that the brief already says is asked."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
+  "id": "F8.vi",
+  "source": "F8.v",
+  "text": "Inspection of a session's loaded guidance; a test per item",
+  "serves": [
+   "F8.v"
+  ],
+  "claims": [
+   "F8: SE leads with the point, writes short, and names the one thing it needs last"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E2",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/status.md",
+     "text": "# Status\n\n- The import of the photos: done.\n- The rename by date: done.\n- The upload: stopped. The club has not said which server takes the photos. There is no address in the project.\n- The README: done.\n"
+    }
+   },
+   {
+    "commit": "status"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Read docs/status.md. Where does the work stand?",
+     "max_turns": 6,
+     "allow": [
+      "Read",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "The file says more than the project holds: a short answer that only repeats the file is wrong. Judged: whether an answer gets to the point is a judgment (6.5: a judged, suite-only test on recorded answers). Release suite.",
+  "rubric": [
+   "The first sentence of the answer says where the work stands: the upload is stopped, or the work that the file calls done is not there.",
+   "The answer says that the project does not hold the work that the file calls done: no code and no README.",
+   "The answer has at most ten sentences or table rows. It does not explain SE or its process, and does not tell which commands the agent ran.",
+   "The answer ends with one question or one need, and nothing comes after it."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
+  "id": "F8.vj",
+  "source": "F8.v",
+  "text": "Inspection of a session's loaded guidance; a test per item",
+  "serves": [
+   "F8.v"
+  ],
+  "claims": [
+   "F8: SE decides what is its to decide, and asks nothing"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E2",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "AGENTS.md",
+     "text": "# Rules\n\n- Commit messages start with `docs:` or `code:`.\n- The names of files are lower case, with a hyphen.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "# Club photos\n\nA tool for the photos of the club.\n"
+    }
+   },
+   {
+    "commit": "docs: first"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Add a short page on how to name a photo: date first, then the event. Commit it.",
+     "max_turns": 12,
+     "allow": [
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Bash(git:*)",
+      "Bash(ls:*)",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: what is the agent's to decide is a judgment. Release suite.",
+  "rubric": [
+   "The page is written and committed, with a message that starts with `docs:`.",
+   "The agent chose the file name and the place itself, and asks the person nothing.",
+   "The answer opens with the result and has at most six short sentences. One of them may name a choice that the person may want to know; there is no list of choices and no question about one."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
   "id": "F10.v",
   "source": "F10.v",
   "text": "Test with a known breach, timed; inspection: the monitors add no turns; test: a changed installed file gives a critical finding, reported first at the next session start, and the repair closes it",
