@@ -363,7 +363,7 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 // needs any more as its orphans. An open change request has the items that it changes as its links.
 func traceOf(g *graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
-		Suspects: map[string][]string{}, Clipped: []string{}}
+		Suspects: map[string][]string{}, Clipped: append([]string{}, g.clipped...)}
 	for _, u := range unneeded(g) {
 		tr.Orphans = append(tr.Orphans, u.Node.ID)
 	}

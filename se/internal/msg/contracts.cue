@@ -822,26 +822,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "work/backlog": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "moves an item to the backlog with a reason"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text, reason: #Text})
-	guarantee: #Verdict
-}
-
-#requests: "work/unbacklog": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "takes an item out of the backlog into the plan (F53)"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text})
-	guarantee: #Answer
-}
-
 #requests: "plan/bless": {
 	asks:     "request"
 	answers:  "verdict"

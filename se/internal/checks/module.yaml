@@ -398,9 +398,10 @@ errors:
     level: error
   - id: chk-047
     name: trace.clipped
-    description: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
-    remedy: take the requirement out of the backlog, or remove the link
+    description: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
+    remedy: take the item out of the backlog, or remove the link, or put into the backlog what names it
     level: error
+    expects: nothing outside a backlogged branch links into it
   - id: chk-048
     name: land.push.blocked
     description: More than one error stops the push. Nothing was pushed.

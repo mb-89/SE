@@ -799,7 +799,7 @@ const (
 	ToolsNoGo known = "cli-003"
 	// ToolsNotBuilt: This copy of SE does not hold the side tool.
 	ToolsNotBuilt known = "cli-002"
-	// TraceClipped: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
+	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
 	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
 	TraceLook known = "chk-027"
@@ -950,7 +950,7 @@ func Rules() []Entry {
 		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
-		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: TraceClipped, Name: "trace.clipped", Level: "error", Expects: "nothing outside a backlogged branch links into it"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},

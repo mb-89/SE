@@ -32,8 +32,9 @@ type Node struct {
 	// Changes are the items that an open change request names. They are no links: a change request is nothing to look at
 	// again.
 	Changes []string `json:"changes,omitempty"`
-	Own     bool     `json:"own,omitempty"`  // of an item: it is the page itself
-	List    bool     `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
+	Own     bool     `json:"own,omitempty"`   // of an item: it is the page itself
+	Later   bool     `json:"later,omitempty"` // it is in the backlog
+	List    bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
 	part    string   // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
@@ -199,10 +200,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b, needs...) {
-			if r.Later {
-				continue // in the backlog: no part of the trace, as an item with state: backlogged
-			}
-			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
+			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
 			for _, id := range r.On {
 				n.rests(id, whyServes)
 			}
@@ -291,6 +289,10 @@ type graph struct {
 	below [][]edge // of a node: what rests on it
 
 	inModule func(p string) bool // whether a module holds the file p, which is then the trace of its tests; nil: no module
+	// clipped are the IDs of what is in the backlog, and of what hangs on it alone: they are no nodes (F53.b)
+	clipped []string
+	// hangs gives, for each of them with a mark of its own, those that left with it
+	hangs map[string][]string
 }
 
 // edge is a link that reaches a node.
@@ -302,6 +304,7 @@ type edge struct {
 // newGraph gives the graph of the nodes. An ID that stands at two places is the one with a file of its own, then the one
 // whose place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
 // left out: chk-028 tells it.
+// What is in the backlog is clipped before the links are drawn, so nothing that asks the graph meets it.
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Node) int { return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line)) })
@@ -319,9 +322,7 @@ func newGraph(all []Node) *graph {
 	slices.SortStableFunc(g.nodes, func(a, b Node) int {
 		return cmp.Or(cmp.Compare(stage(a.Kind), stage(b.Kind)), strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line))
 	})
-	for i, n := range g.nodes {
-		g.at[n.ID] = i
-	}
+	g.clip()
 	g.above, g.below = make([][]edge, len(g.nodes)), make([][]edge, len(g.nodes))
 	for i, n := range g.nodes {
 		for _, l := range n.On {
@@ -348,6 +349,88 @@ func newGraph(all []Node) *graph {
 		}
 	}
 	return g
+}
+
+// clip takes the nodes in the backlog out of the graph, and each node whose links all go to one that is out (F53.b).
+func (g *graph) clip() {
+	index := func() {
+		clear(g.at)
+		for i, n := range g.nodes {
+			g.at[n.ID] = i
+		}
+	}
+	index()
+	out := make([]bool, len(g.nodes))
+	rests := map[int][]int{} // of a node that left: the nodes that it hangs on
+	some := false
+	for i, n := range g.nodes {
+		out[i], some = n.Later, some || n.Later
+	}
+	for grew := some; grew; {
+		grew = false
+		for i, n := range g.nodes {
+			if out[i] {
+				continue
+			}
+			var on []int
+			all := true
+			for _, l := range n.On {
+				if to, _, ok := g.find(l.ID); ok && to != i {
+					on, all = append(on, to), all && out[to]
+				}
+			}
+			if len(on) > 0 && all {
+				out[i], grew = true, true
+				rests[i] = on
+			}
+		}
+	}
+	if !some {
+		return
+	}
+	g.hangs = map[string][]string{}
+	for i, n := range g.nodes {
+		if n.Later {
+			g.hangs[n.ID] = g.leaves(i, rests)
+		}
+	}
+	var stay []Node
+	for i, n := range g.nodes {
+		if out[i] {
+			g.clipped = append(g.clipped, n.ID)
+		} else {
+			stay = append(stay, n)
+		}
+	}
+	g.nodes = stay
+	slices.Sort(g.clipped)
+	index()
+}
+
+// leaves gives the IDs of what left because the node with the mark did: what hangs on it, step by step, sorted.
+func (g *graph) leaves(marked int, rests map[int][]int) []string {
+	with := map[int]bool{marked: true}
+	var ids []string
+	for grew := true; grew; {
+		grew = false
+		for i, on := range rests {
+			if !with[i] && slices.ContainsFunc(on, func(to int) bool { return with[to] }) {
+				with[i], grew = true, true
+				ids = append(ids, g.nodes[i].ID)
+			}
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// inBacklog says whether the ID names something that is clipped, or a facet of it.
+func (g *graph) inBacklog(id string) bool {
+	if slices.Contains(g.clipped, id) {
+		return true
+	}
+	m := facetOf.FindStringSubmatch(id)
+	return m != nil && (slices.Contains(g.clipped, m[1]+"."+m[2]) || slices.Contains(g.clipped, m[1]))
 }
 
 // find gives the node that the ID names: its own, or the whole of a facet and the letter of the facet.

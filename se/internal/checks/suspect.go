@@ -197,7 +197,7 @@ func (t *checkRun) nameless(g *graph) []string {
 			continue
 		}
 		for _, l := range n.On {
-			if _, _, ok := g.find(l.ID); !ok && !cases[l.ID] && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
+			if _, _, ok := g.find(l.ID); !ok && !g.inBacklog(l.ID) && !cases[l.ID] && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
 				by[l.ID] = append(by[l.ID], n.ID)
 			}
 		}
@@ -346,8 +346,8 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	return a
 }
 
-// parts gives the two last parts of se check --trace (F31.a, F31.c): each design item with the requirements that it reaches,
-// and what serves nothing. That one the rules chk-028 and trace.test-not-requirement found already: it reads their findings.
+// parts gives the last parts of se check --trace: each design item with the requirements that it reaches (F31.a), what
+// serves only one requirement (F31.d), and what serves nothing (F31.c). That one the rules chk-028 and trace.test-not-requirement found already: it reads their findings.
 func parts(x sio.IO, g *graph) ([]string, error) {
 	shown := func(head string, all []string) []string {
 		if len(all) == 0 {
@@ -375,6 +375,16 @@ func parts(x sio.IO, g *graph) ([]string, error) {
 	if len(free) > 0 && len(design) > 0 {
 		out = append(out, "design items that reach no requirement: "+few(free))
 	}
+	var sole []string
+	for i, n := range g.nodes {
+		if n.Kind != items.KindRequirement {
+			continue
+		}
+		if alone := g.alone(i, g.reach(i, g.below)); len(alone) > 0 {
+			sole = append(sole, "  "+n.ID+": "+g.shorts(alone))
+		}
+	}
+	out = append(out, shown("what serves only one requirement:", sole)...)
 	o, err := openAt(x, testRule)
 	if err != nil {
 		return nil, err
