@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/learn/retro"
 	"se/internal/process/guards/shell"
 )
 
@@ -188,6 +190,54 @@ func RecordScripts(x sio.IO) (Record, error) {
 		}
 	}
 	return r, nil
+}
+
+// committedScripts gives the scripts of docs/scripts that the commits of the log brought and that are there still, a name
+// once: with each folder that has a script of this name, and whether an output stands beside one of them.
+func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, error) {
+	brought := map[string]bool{}
+	for _, c := range log {
+		for _, p := range c.Files {
+			if strings.HasPrefix(p, scriptsDir) {
+				brought[p] = true
+			}
+		}
+	}
+	if len(brought) == 0 {
+		return nil, nil
+	}
+	all, err := g.Files("HEAD")
+	if err != nil {
+		return nil, err
+	}
+	names := map[string][]string{} // the folder of a record -> its files
+	for _, p := range all {
+		if folder, name, ok := strings.Cut(strings.TrimPrefix(p, scriptsDir), "/"); ok && strings.HasPrefix(p, scriptsDir) && name != scriptsFile {
+			names[folder] = append(names[folder], name)
+		}
+	}
+	by, fresh := map[string]*retro.Script{}, map[string]bool{}
+	for _, folder := range slices.Sorted(maps.Keys(names)) {
+		for _, group := range grouped(names[folder]) {
+			name, p := group[0], scriptsDir+folder+"/"+group[0]
+			if !shell.IsScript(name) {
+				continue
+			}
+			if by[name] == nil {
+				by[name] = &retro.Script{Path: p}
+			}
+			s := by[name]
+			s.Work, s.Output = append(s.Work, folder), s.Output || len(group) > 1
+			fresh[name] = fresh[name] || brought[p]
+		}
+	}
+	var out []retro.Script
+	for _, name := range slices.Sorted(maps.Keys(by)) {
+		if fresh[name] {
+			out = append(out, *by[name])
+		}
+	}
+	return out, nil
 }
 
 // scratchFiles gives the files below dir, by their names there, sorted. What a tool put there stays out: a hidden file or
