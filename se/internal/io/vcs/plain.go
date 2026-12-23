@@ -370,24 +370,18 @@ func (c config) remotes() []string {
 // instead gives the URL that git takes for url: the setting url.<new>.insteadOf with the longest text at its begin
 // changes that text to <new>.
 func (c config) instead(url string) string {
-	now, _ := c.begins(url, ".insteadof")
-	return now
-}
-
-// begins is instead for the settings url.<new> with the ending setting. ok: one of them holds for url.
-func (c config) begins(url, setting string) (changed string, ok bool) {
 	old, now := "", ""
 	for k, vs := range c.values {
 		base, isURL := strings.CutPrefix(k, "url.")
-		base, isOld := strings.CutSuffix(base, setting)
+		base, isOld := strings.CutSuffix(base, ".insteadof")
 		if !isURL || !isOld {
 			continue
 		}
 		for _, v := range vs {
-			if strings.HasPrefix(url, v) && (!ok || len(v) > len(old) || v == old && base < now) {
-				old, now, ok = v, base, true
+			if strings.HasPrefix(url, v) && (len(v) > len(old) || v == old && base < now) {
+				old, now = v, base
 			}
 		}
 	}
-	return now + url[len(old):], ok
+	return now + url[len(old):]
 }

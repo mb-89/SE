@@ -29,6 +29,8 @@ type facts struct {
 	asks    map[string]*ask       // what a part asks git now
 	files   map[string]listed     // what Files gave last, by the part of a tree that it read and the local paths that it leaves out
 	looks   map[string]*looking   // the looks at the working tree, by the paths that they leave out
+	last    map[string]*seenTree  // the last look of each kind (follow.go)
+	watch   *follower             // the watcher of the working tree; nil: none
 }
 
 // listed are the files of the commit id, or of a part of it, as Files gave them last. err says that it has no such part.
@@ -64,7 +66,7 @@ func (r *Real) facts() *facts {
 }
 
 func newFacts() *facts {
-	return &facts{disk: files.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}}
+	return &facts{disk: files.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}, last: map[string]*seenTree{}}
 }
 
 // place names the repository of r in a Memory: its folder, and the variables that can change what git says.
@@ -203,17 +205,28 @@ type looking struct {
 
 // look gives how the working tree is now. A look that began before the call can miss an edit of just before it. So who
 // comes while one runs waits for the next one, and all who wait share that one: ten at the same time cost two starts. Who
-// waited for longer than patience looks by itself.
+// waited for longer than patience looks by itself. Where a watcher follows the tree, the last look counts as long as nothing changed.
 func (r *Real) look(index string) (tree, error) {
+	f, what := r.facts(), strings.Join(append([]string{index}, r.Local...), "\x00")
 	alone := func() (tree, error) {
+		began := r.begin(index)
 		git, _, done := r.ownIndex(index)
 		defer done()
-		return r.now(git)
+		t, err := r.now(git)
+		if err == nil && t.sure && began != nil {
+			began.tree = t.clone()
+			f.mu.Lock()
+			f.last[what] = began
+			f.mu.Unlock()
+		}
+		return t, err
 	}
 	if r.Hurry {
 		return alone()
 	}
-	f, what := r.facts(), strings.Join(append([]string{index}, r.Local...), "\x00")
+	if t, ok := r.again(index, what); ok {
+		return t, nil
+	}
 	f.mu.Lock()
 	l := f.looks[what]
 	if l == nil {
@@ -252,7 +265,14 @@ func (r *Real) look(index string) (tree, error) {
 	runs := make(chan struct{})
 	l.runs = runs
 	f.mu.Unlock()
-	t, err := alone()
+	t, ok := tree{}, false
+	var err error
+	if mine != nil { // it waited for a look: often that one is good for it
+		t, ok = r.again(index, what)
+	}
+	if !ok {
+		t, err = alone()
+	}
 	f.mu.Lock()
 	if l.runs == runs { // else a look that did not wait took the place
 		l.runs = nil

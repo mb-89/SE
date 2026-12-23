@@ -81,14 +81,24 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 	if err != nil {
 		return nil, nil, err
 	}
+	if urls := c.plainURLs(remote); len(urls) > 0 && r.environment()["GIT_CONFIG_PARAMETERS"] == "" {
+		return urls, []string{remote}, nil
+	}
+	out, err := r.git("", "remote", "-v")
+	if err != nil {
+		return nil, nil, err
+	}
 	at := map[string][]string{}
-	for _, n := range c.remotes() {
-		at[n] = c.pushURLs(n)
+	for _, l := range lines(out) {
+		name, address, _ := strings.Cut(l, "\t")
+		if address, ok := strings.CutSuffix(address, " (push)"); ok {
+			at[name] = append(at[name], address)
+		}
 	}
 	if len(at[remote]) > 0 {
 		return at[remote], []string{remote}, nil
 	}
-	out, err := r.git("", "ls-remote", "--get-url", "--", remote)
+	out, err = r.git("", "ls-remote", "--get-url", "--", remote)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -99,6 +109,23 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 		}
 	}
 	return addresses, known, nil
+}
+
+// plainURLs gives the URLs of the remote where they are what git pushes to, as they stand. nil: another setting changes
+// them (pushurl, insteadOf, pushInsteadOf, an empty URL that takes back those before it), and only git tells.
+func (c config) plainURLs(remote string) []string {
+	urls := c.values["remote."+remote+".url"]
+	if len(c.values["remote."+remote+".pushurl"]) > 0 || slices.Contains(urls, "") {
+		return nil
+	}
+	for k, begins := range c.values { // url.<new>.insteadof, url.<new>.pushinsteadof
+		for _, begin := range begins {
+			if strings.HasPrefix(k, "url.") && slices.ContainsFunc(urls, func(u string) bool { return strings.HasPrefix(u, begin) }) {
+				return nil
+			}
+		}
+	}
+	return slices.Clone(urls)
 }
 
 // gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
@@ -243,25 +270,4 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		out = append(out, s)
 	}
 	return []string{address}, out, nil
-}
-
-// pushURLs gives the addresses to which git pushes for the remote named name: its pushurl settings; else those of its url
-// settings of which pushInsteadOf changes the begin; else its url settings. insteadOf changes the begin of the others.
-func (c config) pushURLs(name string) (out []string) {
-	own := c.values["remote."+name+".pushurl"]
-	if len(own) == 0 {
-		own = c.values["remote."+name+".url"]
-		for _, u := range own {
-			if now, ok := c.begins(u, ".pushinsteadof"); ok {
-				out = append(out, now)
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
-	}
-	for _, u := range own {
-		out = append(out, c.instead(u))
-	}
-	return out
 }
