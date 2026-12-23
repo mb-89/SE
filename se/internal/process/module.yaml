@@ -294,7 +294,7 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
   - topic: DSM
     kind: term
@@ -314,7 +314,6 @@ ports:
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: answer action verdict, name: guard/check}
-  verdict: {port: answer request verdict, name: gate/verdict}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}
   query: {port: call request item, name: items/query}
@@ -330,6 +329,8 @@ owns:
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
+  - {path: "docs/gates/"}
+  - {path: ".se/issues/", local: true}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

@@ -34,6 +34,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
   - name: retro answer
     purpose: write what the person said to the decisions of the retro
+    replaces: ["edit the report of the retro by hand"]
     help: Writes the person's answers to the decisions of the newest retro into its report. The person says them in the chat, in their own words. An answer counts as the session's, never as an act of the person. Say each decision back with its title first. The answer holds what the issue of each blessed decision must say. Words for "Anything else?" become a private note.
     places:
       tool: writes the answers of the person into the report, and gives what each issue must say

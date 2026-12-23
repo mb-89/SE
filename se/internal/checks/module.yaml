@@ -6,7 +6,7 @@ commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
     replaces: ["merge into the release branch, tag and push by hand"]
-    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. Where the flow tool is, an agent gets the text of an issue instead. Your bless of it is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
     places:
       shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
