@@ -20,28 +20,41 @@ const notesEvery = Look / 2
 
 // bandNotes gives, for the workspace at top, the band's notes (AB5.7): a due retro, a due release, and the port
 // that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
-// the disk of another. A foreign project has none of them.
+// the disk of another. A foreign project has none of them. Who asks for the same workspace shares one answer: the feed and the hooks
+// ask at the same moment when a session starts.
 func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int) func(top string) func() statusbar.Notes {
+	var one sync.Mutex
+	tops := map[string]func() statusbar.Notes{}
 	return func(top string) func() statusbar.Notes {
-		var mu sync.Mutex
-		var at time.Time
-		var n statusbar.Notes
-		kept := keptNotes{release: c.ReleaseDue()}
-		var x sio.IO // one for all reads: its git module knows the repository
-		var known bool
-		return func() statusbar.Notes {
-			mu.Lock()
-			defer mu.Unlock()
-			if at.IsZero() || now.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
-				if !known {
-					x, known = notesIO(mem, env, top)
-				}
-				n, at = readNotes(x, &kept), now.Now()
-			}
-			out := n
-			out.Door = door()
-			return out
+		one.Lock()
+		defer one.Unlock()
+		if tops[top] == nil {
+			tops[top] = c.notesOf(mem, env, now, door, top)
 		}
+		return tops[top]
+	}
+}
+
+// notesOf gives the band's notes of the workspace at top (bandNotes).
+func (c Commands) notesOf(mem *files.Memory, env map[string]string, now sio.Clock, door func() int, top string) func() statusbar.Notes {
+	var mu sync.Mutex
+	var at time.Time
+	var n statusbar.Notes
+	kept := keptNotes{release: c.ReleaseDue()}
+	var x sio.IO // one for all reads: its git module knows the repository
+	var known bool
+	return func() statusbar.Notes {
+		mu.Lock()
+		defer mu.Unlock()
+		if at.IsZero() || now.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
+			if !known {
+				x, known = notesIO(mem, env, top)
+			}
+			n, at = readNotes(x, &kept), now.Now()
+		}
+		out := n
+		out.Door = door()
+		return out
 	}
 }
 
