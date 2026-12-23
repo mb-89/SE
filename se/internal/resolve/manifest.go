@@ -20,6 +20,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -333,6 +334,22 @@ func decode(path string, data []byte) (*Manifest, error) {
 		m.Sentinel[i].Level = cmp.Or(m.Sentinel[i].Level, LevelBlock)
 	}
 	return &m, nil
+}
+
+// Answers gives the requests that the manifest data at the path p answers, sorted (MOD1.2): the names of its answer ports.
+func Answers(p string, data []byte) ([]string, error) {
+	m, err := decode(p, data)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, port := range m.Ports {
+		if strings.HasPrefix(port.Port, "answer ") {
+			out = append(out, port.Name...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 // Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a

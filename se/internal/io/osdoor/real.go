@@ -106,6 +106,18 @@ func (r Real) Remove(pkg string) error {
 	return r.manage(m, args)
 }
 
+// Users: see sio.OS. apt says what a removal would do, and does nothing.
+func (r Real) Users(pkg string) ([]string, error) {
+	if runtime.GOOS != "linux" {
+		return nil, nil
+	}
+	res, err := r.Start("apt-get", []string{"-s", "remove", pkg}, map[string]string{"LC_ALL": "C"}, "")
+	if err != nil || res.Exit != 0 {
+		return nil, errors.Join(err, errors.New("apt-get -s remove "+pkg+": "+firstLine(res.Stderr, res.Exit)))
+	}
+	return removed(res.Stdout, pkg), nil
+}
+
 // probes are the packages SE uses and the line that makes each program say its version: Git only (CR-13 #828, #829).
 func probes() map[string][]string {
 	return map[string][]string{"git": {"--version"}}

@@ -81,6 +81,17 @@ func (s sys) remover(pkg string) (string, []string) {
 	return "apt", []string{"remove", "-y", pkg}
 }
 
+// removed gives the packages that apt-get -s remove names in its output, but pkg: "Remv git-lfs [3.4.1-1]".
+func removed(out, pkg string) []string {
+	var also []string
+	for _, l := range strings.Split(out, "\n") {
+		if f := strings.Fields(l); len(f) > 1 && f[0] == "Remv" && f[1] != pkg && !slices.Contains(also, f[1]) {
+			also = append(also, f[1])
+		}
+	}
+	return also
+}
+
 func noManager() error {
 	return &sio.Refused{Msg: "no system package manager found (winget or apt); remedy: install apt (Linux) or winget (Windows) first"}
 }
@@ -118,6 +129,7 @@ type Fake struct {
 	Version   string            // the version Name gives
 	Fail      []string          // package operations that fail: "install git", "remove git"
 	Installed map[string]string // packages on the machine, with their versions
+	Needed    map[string]string // the program that needs a package, by the package: Users gives it
 	NoManager bool              // the machine has no package manager
 	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install git": 130 (C40, C43.u8)
 	FailOut   map[string]string // the output a failing package operation gives: "install git": "E: ..." (C21.e2)
@@ -262,6 +274,14 @@ func (f *Fake) Remove(pkg string) error {
 	defer f.mu.Unlock()
 	delete(f.Installed, pkg)
 	return nil
+}
+
+// Users: see sio.OS.
+func (f *Fake) Users(pkg string) ([]string, error) {
+	if u := f.Needed[pkg]; u != "" {
+		return []string{u}, nil
+	}
+	return nil, nil
 }
 
 // Packages gives the packages on the machine.

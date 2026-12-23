@@ -189,6 +189,15 @@ func (Real) Terminal(stdin io.Reader) bool {
 	return ok && isTerminal(f.Fd())
 }
 
+// Where: see sio.Programs.
+func (r Real) Where(name string) (string, bool) {
+	p, err := r.look(name)
+	if err == nil {
+		p, err = filepath.Abs(p)
+	}
+	return filepath.ToSlash(p), err == nil
+}
+
 // File: see sio.Programs.
 func (Real) File(name string) string { return name + Exe(runtime.GOOS) }
 
@@ -491,6 +500,14 @@ func (f *Fake) OnPath(name string, _ map[string]string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.missing[name]
+}
+
+// Where: see sio.Programs; each program that is not missing is in /bin.
+func (f *Fake) Where(name string) (string, bool) {
+	if !f.OnPath(name, nil) {
+		return "", false
+	}
+	return "/bin/" + f.File(name), true
 }
 
 // File: see sio.Programs; the fake's system is GOOS.
