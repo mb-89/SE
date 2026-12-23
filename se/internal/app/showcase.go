@@ -30,7 +30,11 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	if len(found) == 0 {
 		return cli.Refuse(errid.AppShowcaseAgent, "the showcase needs an agent", "install Claude Code or Copilot, then RUNME setup install")
 	}
-	here, folder, no := scratch(x, "se-showcase-"+x.Clock.Now().Format("20060102-150405"))
+	name := "se-showcase-" + x.Clock.Now().Format("20060102-150405")
+	here, folder, no := scratch(x, name)
+	for n := 2; n < 100 && no != nil && no.Note.ID == errid.StateNewTaken; n++ { // somebody else on this machine, in the same second
+		here, folder, no = scratch(x, fmt.Sprintf("%s-%d", name, n))
+	}
 	if no != nil {
 		return *no
 	}

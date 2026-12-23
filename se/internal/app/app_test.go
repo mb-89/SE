@@ -802,6 +802,9 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se:se The project: ") {
 		t.Fatalf("interactive runs: %q", p.Interactives)
 	}
+	if _, out, errs := run(x, "", "showcase"); !strings.Contains(out, "showcase project: se-showcase-20261208-000000-2\n") || errs != "" {
+		t.Errorf("another one in the same second: %q %q", out, errs)
+	}
 }
 
 // The live tests of an overhaul get a new SE project in the temp folder, with the file of the test in its first commit. With no
