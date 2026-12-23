@@ -65,8 +65,8 @@ func TestFeedFromExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]int{"Q": 0, "N": 2, "S": 0, "I": 1, "W": 1, "E": 0, "C": 0}
-	if f.V != 1 || f.Version != releases.This || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
-		t.Errorf("feed %+v; want v 1, version %s, counts %v, step 6.3", f, releases.This, want)
+	if f.V != 1 || f.Version != releases.This() || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
+		t.Errorf("feed %+v; want v 1, version %s, counts %v, step 6.3", f, releases.This(), want)
 	}
 }
 
@@ -89,8 +89,8 @@ func TestDefaultNotProvided(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Counts) != 0 || f.Step != "" || f.Version != releases.This {
-		t.Errorf("the default: %+v; want no counts, no step, version %s", f, releases.This)
+	if len(f.Counts) != 0 || f.Step != "" || f.Version != releases.This() {
+		t.Errorf("the default: %+v; want no counts, no step, version %s", f, releases.This())
 	}
 }
 
@@ -181,7 +181,7 @@ func TestNoHub(t *testing.T) {
 	fs := newTape()
 	_, err := Refresh(nil, fs, refreshAt, Notes{})
 	b, rerr := fs.Read(File)
-	if err == nil || rerr != nil || !strings.Contains(string(b), `"version":"`+releases.This+`"`) || !strings.Contains(string(b), `"counts":{}`) {
+	if err == nil || rerr != nil || !strings.Contains(string(b), `"version":"`+releases.This()+`"`) || !strings.Contains(string(b), `"counts":{}`) {
 		t.Errorf("no hub: %v; feed %s (%v)", err, b, rerr)
 	}
 }

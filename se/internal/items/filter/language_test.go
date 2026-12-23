@@ -13,8 +13,8 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/testkit/hubkit"
 	"se/internal/testkit/filtertable"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 )
 

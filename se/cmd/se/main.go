@@ -35,9 +35,9 @@ import (
 	"se/internal/log"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
-	"se/internal/state"
 	"se/internal/tools"
 	"se/internal/vc"
 	"se/internal/work"
@@ -147,7 +147,11 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened, static, mem, until) },
-		Copy:     copyDir,
+		Folder: func(d string) sio.Files {
+			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
+		},
+		Repository: func(d string) sio.VersionControl { return vcs.Beside(top, d) },
+		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
 		Hub:     &fresh{Hub: h, clock: clock.Real{}},
@@ -186,7 +190,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
-				_, _ = hub.ServeServices(b, state.Version)
+				_, _ = hub.ServeServices(b, releases.This())
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(mem, env, top, b, a)
@@ -253,7 +257,7 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
-	doors.Version = state.Version
+	doors.Version = releases.This()
 	doors.Store = hubStore(env)
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }

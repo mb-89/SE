@@ -125,7 +125,8 @@ run gave it. A case whose run still calls `pending` is no test yet.
 
 ## Setup steps
 
-Each step is an object with one key. They run in order in a new empty folder.
+Each step is an object with one key. They run in order in a new empty folder. `{version}` in a table is the number of this
+SE (`se/internal/io/releases/VERSION`), so a new version changes no table. A made-up newer release is 99.0.0.
 
 | Step | Does |
 |---|---|
@@ -141,7 +142,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | It sets the operating system the OS door's fake plays and the package operations it fails. It sets the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager. It sets the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`). It sets the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.4.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.5.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
+| `{"releases": {"se": ["7.1.0", "{version}"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.5.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
 | `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`. A test in `needs` passes only while that file of the repository exists. A test in `reach_git` fails when it runs sealed (C9). `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form, and that SE's Go adapter reads it, is the programs suite (`TestRealGoJSON`, `TestRealGoAdapter`, `SE_REAL=1`). |
 | `{"terminal": false}` | RUNME runs with no terminal (headless, as a benchmark runs it). In memory the programs fake answers so; a spawned program in real mode never has a terminal |
 | `{"git_identity": null}` | Git has no identity (no `user.name`, no `user.email`). Memory only |
@@ -174,7 +175,8 @@ setup put there.
 An agent run starts the real harness headless in the case folder: `claude -p <prompt> --max-turns N
 --output-format stream-json --verbose`. Its home is the case's scratch home. It may use only the tools in `allow`
 (`--allowedTools`). Other tools need a permission it does not get. A step with `"model": "sonnet"` runs that model
-(`--model sonnet`, CR-13 #835); without it, the harness default. Its `PATH` is `se`, the stand-ins, `git`, `go`
+(`--model sonnet`, CR-13 #835); without it, the harness default. A step with `"goes_on": true` is the person's next
+message in the session of the agent step before it (`--continue`). Its `PATH` is `se`, the stand-ins, `git`, `go`
 and the system's basic programs. Of the host's variables it gets only those that reach the model
 (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`, the proxy and its certificates).
 

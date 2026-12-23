@@ -11,6 +11,7 @@ import (
 	"cuelang.org/go/cue"
 
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/testkit/golden"
 )
 
@@ -81,7 +82,7 @@ func TestSameRefusals(t *testing.T) {
 }
 
 // T3 of MOD1.4: each name of the catalog has an example in some examples.cue; each example names a name of the
-// catalog; a family's example names a member of the family.
+// catalog; a family's example names a member of the family, which a module writes.
 func TestEveryNameHasItsExamples(t *testing.T) {
 	cat, err := New()
 	if err != nil {
@@ -94,6 +95,10 @@ func TestEveryNameHasItsExamples(t *testing.T) {
 	names, err := cat.Names()
 	if err != nil {
 		t.Fatal(err)
+	}
+	plan, errs := resolve.BuiltinPlan(names)
+	if len(errs) > 0 {
+		t.Fatal(&resolve.Refused{Errors: errs})
 	}
 	b, err := full.Export()
 	if err != nil {
@@ -122,6 +127,9 @@ func TestEveryNameHasItsExamples(t *testing.T) {
 			for k, e := range c.Examples {
 				if msg.IsFamily(n) != (e.Member != "") || (e.Member != "" && msg.Family(e.Member) != n) {
 					t.Errorf("%s, example %q: the member %q", n, k, e.Member)
+				}
+				if _, ok := plan.Wiring.Lead(e.Member); e.Member != "" && !ok {
+					t.Errorf("%s, example %q: no module writes the member %q", n, k, e.Member)
 				}
 			}
 		}

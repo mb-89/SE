@@ -54,7 +54,7 @@ func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
 		t.Errorf("both are read: %+v", f)
 	}
 	b := above() // the next daemon
-	if len(b.Names("/w", false)) != 1 || b.Known("/w") {
+	if len(b.Names("/w", false)) != 1 || !b.Looks("/w", "", false) {
 		t.Errorf("the next daemon: %q; want the folder of the one before, not known yet", b.Names("/w", false))
 	}
 	if len(b.Names("/x", true)) > 0 {
@@ -90,4 +90,31 @@ func TestAFolderHasSeveralNames(t *testing.T) {
 	if got := a.Names("/w/up", false); len(got) > 0 || asked > 0 {
 		t.Errorf("a tool call: %q, and the disk was asked %d times", got, asked)
 	}
+}
+
+// F1.b: a tool call that ended looks for a new project while the folder has none, and when it came from a project that is
+// not in the feed. Every other tool call in a folder that this daemon knows costs no look at the disk.
+func TestAToolCallLooksForANewProject(t *testing.T) {
+	fs := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	a := &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "" }, Door: func() int { return 1 },
+		On: func() bool { return true }}
+	looks := func(state, folder, own string, ended, want bool) {
+		t.Helper()
+		if got := a.Looks(folder, own, ended); got != want {
+			t.Errorf("%s, a call from %q, ended %v: looks %v; want %v", state, own, ended, got, want)
+		}
+	}
+	looks("not known", "/w", "", false, true)
+	_ = a.Watch("/w", nil)
+	looks("no project", "/w", "", false, false)
+	looks("no project", "/w", "", true, true)
+	looks("no project", "/w", "new", true, true)
+	if got := a.Names("/w", false); !slices.Equal(got, []string{"/w"}) {
+		t.Errorf("a call from a project below a folder with no feed: %q; want the folder, where a session started", got)
+	}
+	_ = a.Watch("/w", []Below{{Top: "/w/rig", Name: "rig"}})
+	looks("one project", "/w", "", true, false)
+	looks("one project", "/w", "rig", true, false)
+	looks("one project", "/w", "new", false, false)
+	looks("one project", "/w", "new", true, true)
 }
