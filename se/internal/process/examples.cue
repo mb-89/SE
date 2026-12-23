@@ -2,15 +2,6 @@
 // se/internal/msg/contracts.cue holds their meaning and types; se/internal/msg/examples.cue their shape.
 package msg
 
-#values: "registry/manifests": {
-	commands:  ["-h"]
-	examples: "se -h": {
-		from: {story: "story-03-continue-a-project", line: "se -h"}
-		outside: installation: "the installed SE"
-		then: [string]: fields: commands: [_, ...]
-	}
-}
-
 #values: "steps/resolved": {
 	examples: "step 6.3 in work": {
 		given: "items/changed": #Fixture & {fixture: "item/project-at-step-6.3.yaml"}

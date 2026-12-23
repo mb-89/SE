@@ -14,7 +14,7 @@ import (
 // that no person types. No name runs that no list shows.
 func TestEveryCommandIsDeclared(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestEveryCommandIsDeclared(t *testing.T) {
 // that SE replaced is as unknown as any other word.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +83,11 @@ func TestHelp(t *testing.T) {
 	}
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: cli-006: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
+	}
+	for _, name := range []string{"remove", "uninstall", "setup"} { // Story 6: the start file does that, and there is no se uninstall
+		if code, _, errs := run(x, "", name); code != 2 || !strings.Contains(errs, "what installed SE removes it") || !strings.Contains(errs, "RUNME.cmd setup remove") {
+			t.Errorf("se %s: %d %q", name, code, errs)
+		}
 	}
 	x.Hub = nil // help and status read the hub; this world has none
 	if code, _, errs := run(x, "", "help"); code != 2 || !strings.Contains(errs, "no hub in this run") {

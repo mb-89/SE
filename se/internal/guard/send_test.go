@@ -25,7 +25,7 @@ func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
 	if mark {
-		_ = tree.Seed("se.yaml", []byte(level("process", "git.push-dev", "off")))
+		_ = tree.Seed("se.yaml", []byte(level("git.push-dev", "off")))
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -142,7 +142,7 @@ func TestCommentToPublicHostRefused(t *testing.T) {
 		_ = tree.Seed("body.md", []byte("fine\nby Jane Roe\n"))
 		for _, line := range []string{
 			`gh issue comment 7 --body "ask Jane Roe"`, `gh issue create -t "Jane Roe" -b x`, `gh pr create --title x --body-file body.md`, `gh pr review 3 --comment --body="Jane Roe"`,
-			`gh release create v1 --notes-file body.md`, `gh api repos/o/r/issues/7/comments -f body="Jane Roe"`, `gh api repos/o/r/issues/7/comments -F body=@body.md`,
+			`gh release create v1 --notes-file body.md`, `gh issue new -t "Jane Roe" -b x`, `gh -R o/r issue create -t "Jane Roe" -b x`, `gh pr new --title x --body-file body.md`, `gh api repos/o/r/issues/7/comments -f body="Jane Roe"`, `gh api repos/o/r/issues/7/comments -F body=@body.md`,
 			`gh api repos/o/r/issues --input body.md`, "gh pr comment 3 --body-file - <<'EOF'\nJane Roe\nEOF", `gh gist create body.md`, `gh pr edit 3 -bJane\ Roe`,
 			`GH_HOST=github.com gh issue comment 7 -b "Jane Roe"`, `gh issue comment 7 -R acme.example.com/o/r -b "Jane Roe"`,
 		} {
@@ -153,6 +153,9 @@ func TestCommentToPublicHostRefused(t *testing.T) {
 			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: name, Cwd: "/w/proj", Chat: "c1", Args: input})
 		}
 		refusedSend(t, "the comment tool", tool("mcp__github__add_issue_comment", `{"owner":"o","issue_number":7,"body":"ask Jane Roe"}`), "body column 5")
+		for _, server := range servers {
+			refusedSend(t, "the comment tool of "+server, tool("mcp__"+server+"__add_issue_comment", `{"owner":"o","issue_number":7,"body":"ask Jane Roe"}`), "body column 5")
+		}
 		refusedSend(t, "files of a push tool", tool("mcp__github__push_files", `{"files":[{"path":"a.md","content":"Jane Roe"}]}`), "files.0.content")
 	}
 }

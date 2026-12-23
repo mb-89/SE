@@ -96,8 +96,11 @@ func Counts(v sio.Value) (map[string]any, error) {
 
 // silent are the members of Findings that a workspace can be without after its start, so a count cannot wait for them:
 // findings/se gets a fault of SE from the command that had it, findings/items comes with the item index, which a process
-// with no daemon starts at the first ask, and nothing writes findings/install yet.
-func silent() []string { return []string{"findings/se", "findings/items", "findings/install"} }
+// with no daemon starts at the first ask, nothing writes findings/install yet, and findings/toolfile is written only in a
+// project with a tool file.
+func silent() []string {
+	return []string{"findings/se", "findings/items", "findings/install", "findings/toolfile"}
+}
 
 // Settled says whether v, the family Findings, has the findings of each writer that gives them at the start of a
 // workspace. Until then no count of them is a zero, and nobody can say that there is no finding.
@@ -201,13 +204,13 @@ func (w Writer) Write() (*msg.State, error) {
 		if err != nil {
 			return nil, err
 		}
-		switch { // the step in work; between two steps, the next one: the status bar and the agent's guidance follow it
+		switch { // the step that se next names: the status bar and the agent's guidance say the same
 		case w.Flow:
 			v["flow"] = true
-		case len(st.Open) > 0:
-			v["step"] = st.Open[0]
 		case st.Next != "":
 			v["step"] = st.Next
+		case len(st.Open) > 0:
+			v["step"] = st.Open[0]
 		}
 		if len(st.OutOfDate) > 0 && !w.Flow {
 			v["out_of_date"] = st.OutOfDate

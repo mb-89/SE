@@ -210,6 +210,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
 		lines = append(lines, f.Line())
 	}
+	maps.Copy(args, t.Fixed)
 	if here := s.Here[t.Request]; here != nil {
 		var out strings.Builder
 		var a cli.Answer

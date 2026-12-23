@@ -23,7 +23,8 @@ import (
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
 // register, which the person writes (F22; the list guards against mistakes, not against the person). obs-document
 // and obs-html make SE's pages (PG1.1 F9). uv and npm install a worktree's dependencies from its lock files
-// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2).
+// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2)
+// and the tool files of a project (node.go).
 func List() []string {
 	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "claude", "copilot", "sh",
 		"obs-document", "obs-html", "uv", "npm", "node"}
@@ -449,6 +450,11 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 	f.keep(&f.Interactives, Line(name, args))
 	write(r, stdout, stderr)
 	return r.Exit, nil
+}
+
+// Script answers as the program node does with the file and the arguments, with the stdin Terminal.
+func (f *Fake) Script(file string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	return f.Interactive(node, append([]string{file}, args...), stdin, stdout, stderr)
 }
 
 // write writes the output of r to the streams; a nil stream takes nothing, as os/exec does.

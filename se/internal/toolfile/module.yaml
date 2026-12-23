@@ -1,0 +1,114 @@
+# The manifest of the element Tool files (manifest/1, TF2). The format is in se/internal/resolve/manifest.go. The commands of
+# the tool files stand in the files themselves.
+template: manifest/1
+element: toolfile
+short: tlf # the prefix of all that the module registers
+
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: tlf-001
+    name: toolfile.refused
+    description: SE does not take a tool file that se.yaml names. The finding says which rule it breaks. The other tools of the project go on.
+    remedy: do what the finding says; se help tool file has the rules
+    level: warning
+  - id: tlf-002
+    name: toolfile.hash
+    description: A tool file is another one than the file whose hash se.yaml names.
+    remedy: get the pinned file back, or write the new hash and version into se.yaml
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: tlf-003
+    name: toolfile.rule
+    description: A file that se.yaml names as a tool file breaks a rule of tool files.
+    remedy: take the file of a release of the tool, or tell its author
+    level: error
+    fixed: SE cannot read what it needs
+  - id: tlf-004
+    name: toolfile.version
+    description: The version of a tool file is another one than se.yaml says.
+    remedy: write the version that the line names into se.yaml
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: tlf-005
+    name: toolfile.entry
+    description: An entry of a tool file in se.yaml is not whole.
+    remedy: give it source, version and sha256
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: tlf-006
+    name: toolfile.name
+    description: A tool file has the name of a command or of a tool of SE.
+    remedy: give the entry in se.yaml another name
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: tlf-007
+    name: toolfile.missing
+    description: The tool file that se.yaml names is not there.
+    remedy: put the file there, or remove the entry
+    level: error
+    fixed: what the command needs is not there
+  - id: tlf-008
+    name: toolfile.none
+    description: The project has no tool file of this name.
+    remedy: add the tool to se.yaml, or work in the project that has it
+    level: error
+    fixed: what the command needs is not there
+  - id: tlf-009
+    name: toolfile.command
+    description: The tool file has no such command.
+    remedy: run se tool <name> -h, which lists its commands
+    level: error
+    fixed: what the command needs is not there
+  - id: tlf-010
+    name: toolfile.who
+    description: An agent asks for a command of a tool file that only the person runs.
+    remedy: ask the person to run it in their own shell
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: tlf-011
+    name: toolfile.said
+    description: The tool itself refused the call. The line is its own word.
+    remedy: do what the line says
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: tlf-012
+    name: toolfile.answer
+    description: The process of a tool file ended, or its answer is no JSON.
+    remedy: run the command with se tool in the shell to see what it says; if it breaks there too, tell the author of the tool
+    level: error
+    fixed: the part that answers cannot go on
+  - id: tlf-013
+    name: toolfile.late
+    description: A command of a tool file did not end in 10 minutes, so SE ended it.
+    remedy: look what it did, then run it again with less to do
+    level: error
+    fixed: the part that answers cannot go on
+  - id: tlf-014
+    name: toolfile.node
+    description: A tool file needs Node, and this machine has none.
+    remedy: install Node.js, then run the command again
+    level: error
+    fixed: what the command needs is not there
+help:
+  - topic: tool file
+    kind: topic
+    text: |-
+      A tool file is a whole tool in one HTML file. A browser opens it as a page, and Node runs it as a program. A project takes one with an entry in se.yaml, under components - its name, and with it source (a path in the project), version and sha256 (the hash of the file). Then se tool <name> runs it in the shell, /se:<name> in a session, and the agent has a tool for each command that is not only yours.
+      SE takes a file that keeps these rules. It starts as a page and a script at once - <!--, /*-->, <!doctype html>. Its page holds no */ and ends with <!--*/. Its script holds no --!>, and no --> but in its last line, //-->. Its page holds one manifest, <script type="application/json" id="flow-manifest">, which is JSON with loader 1, the version, and for each command its name, its usage, who runs it and what it does. node <file> serve takes one JSON request on each line and gives one JSON answer on each line.
+      The contract and a builder are in https://github.com/mb-89/se-flow (contract/flow.cue, build.js).
+
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Tool files"
+io: ["project-files read-only", "installation read-only"]
+ports:
+  manifests: {port: out item, name: registry/manifests}
+  findings: {port: out finding, name: findings/toolfile}
+  settings: {port: in settings, name: settings/effective}
+  files: {port: in state, name: files/changed}
+  run: {port: answer request answer, name: tool/run}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/toolfile]
+part: true

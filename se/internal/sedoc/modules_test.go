@@ -192,7 +192,7 @@ func TestOnlyComponentsLoad(t *testing.T) {
 	if fetched != 0 {
 		t.Fatalf("the registry fetched a module that components does not name")
 	}
-	if cs, _ := ReadComponents([]byte("components:\n  se: {config: {}}\n  acme: {remote: x, version: v1}\n")); len(cs) != 1 || cs["acme"].Version != "v1" {
+	if cs, _ := ReadComponents([]byte("components:\n  se: {config: {}}\n  acme: {remote: x, version: v1}\n  flow: {source: flow.html, version: 0.1.0, sha256: ab}\n")); len(cs) != 1 || cs["acme"].Version != "v1" {
 		t.Fatalf("components: %+v", cs)
 	}
 }

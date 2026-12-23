@@ -7,6 +7,7 @@ commands:
     purpose: take the new version of SE and install it
     replaces: ["fetch the new SE and run its RUNME"]
     help: An open session goes on with the new version. The person or the agent runs it when the status bar names a new version.
+    by-hand: {free: "SE stands outside the project, and files.outside refuses a write there"}
     places:
       shell: installs the new version and says what is new
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
@@ -119,7 +120,7 @@ title: "Installation"
 note: "RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start"
 io: ["installation"]
 outside:
-  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process]}
+  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process, toolfile]}
 ports:
   record: {port: out item, name: install/record}
   findings: {port: out finding, name: findings/install}

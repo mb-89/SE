@@ -45,7 +45,7 @@ func commands() map[string]command {
 		},
 		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Raid(x, args, foreign(x))
+			return learn.Raid(x, args, foreign(x), checks.RaidGate)
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
@@ -53,7 +53,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
@@ -212,10 +212,12 @@ func calls() sio.Calls {
 	return c
 }
 
-// WithCalls gives x with the calls of the elements, when it has none.
+// WithCalls gives x with the calls of the elements beside those that the program handed in.
 func WithCalls(x sio.IO) sio.IO {
-	if x.Calls == nil {
-		x.Calls = calls()
+	if _, has := x.Calls["E2.step"]; !has {
+		c := calls()
+		maps.Copy(c, x.Calls)
+		x.Calls = c
 	}
 	return x
 }
@@ -251,7 +253,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		a, kind, y := hook(x, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
-	line, err := commandLine(x)
+	line, err := commandLine(x, args[0] == "tool" || cli.HelpWord(args[0]))
 	if err != nil {
 		return cli.Fail(errid.ResolveManifest, err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
@@ -275,21 +277,43 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return other(x, args, stdin, stdout, stderr, line)
 }
 
-// registry gives the commands of the project of x: those of SE, and of the installed modules that its se.yaml names.
-func registry(x sio.IO) (*resolve.Registry, error) {
+// manifests gives the manifests of the project of x: those of SE, and of the installed modules that its se.yaml names.
+func manifests(x sio.IO) ([]*resolve.Manifest, error) {
 	var project []byte
 	if x.Files != nil && x.Modules != nil {
 		project, _ = x.Files.Read(sio.ProjectFile) // none: SE's own
 	}
-	return resolve.RegistryOf(x.Modules, project)
+	ms, _, err := resolve.OfProject(x.Modules, project)
+	return ms, err
+}
+
+// ownTools are the tool files of the project (TF2), as the call toolfile.shell gives them.
+type ownTools interface {
+	Manifests() []*resolve.Manifest
+	// Or runs a tool file, and other for each other tool.
+	Or(other func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)) func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
-// process answers. The hub knows who answers the others.
-func commandLine(x sio.IO) (cli.Line, error) {
-	reg, err := registry(x)
+// process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
+// (TF2): it reads each of them for that.
+func commandLine(x sio.IO, files bool) (cli.Line, error) {
+	ms, err := manifests(x)
 	if err != nil {
 		return cli.Line{}, err
+	}
+	reg, err := resolve.New(ms)
+	if err != nil {
+		return cli.Line{}, err
+	}
+	var project ownTools
+	if tools := x.Calls["toolfile.shell"]; files && tools != nil {
+		if got, err := tools(x, nil); err == nil && got != nil {
+			project = got.(ownTools)
+			if all, err := resolve.New(append(ms, project.Manifests()...)); err == nil {
+				reg = all
+			}
+		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
 		Theirs: func() bool { return state.Theirs(x) }}
@@ -298,6 +322,9 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
+	}
+	if project != nil {
+		l.Side = project.Or(l.Side)
 	}
 	return l, nil
 }
@@ -322,6 +349,9 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if at < 0 { // letter case is a certain reading: it is reported, and the command goes on (C43 use 9, F33)
 		names := append(line.Names(), steps...)
 		fixed, ok := caseFix(args[0], names)
+		if !ok && slices.Contains([]string{"remove", "uninstall", "setup"}, strings.ToLower(args[0])) { // the start file does that
+			return cli.Refuse(errid.CliCommandUnknown, "se does not remove itself; what installed SE removes it", install.Removal(x)).Write(cmd, stdout, stderr)
+		}
 		if !ok {
 			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+
 				"; se -h lists the commands").Write(cmd, stdout, stderr)

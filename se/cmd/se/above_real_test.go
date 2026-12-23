@@ -57,6 +57,13 @@ func TestRealTheBandSeesANewProject(t *testing.T) {
 		time.Sleep(time.Second)
 		for i, name := range []string{"rig", "second"} {
 			top := filepath.Join(up, name)
+			if i == 0 && !inside { // the folder first, with one call, and the project in it with the next
+				if err := errors.Join(os.MkdirAll(top, 0o700), os.MkdirAll(filepath.Join(up, "theirs", "src"), 0o700)); err != nil {
+					t.Fatal(err)
+				}
+				r.post(up, "PostToolUse", "Bash", map[string]any{"command": "mkdir " + name})
+				time.Sleep(time.Second)
+			}
 			if err := errors.Join(os.MkdirAll(top, 0o700), os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: "+name+"\n"), 0o600)); err != nil {
 				t.Fatal(err)
 			}

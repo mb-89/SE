@@ -5,6 +5,7 @@ package sedoc
 // the remedy name each wrong field with the allowed values, and detail.errors holds the list.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -309,7 +310,11 @@ func (t *Template) next(d Doc) string {
 	if d.State != Draft {
 		return ""
 	}
-	open := slices.DeleteFunc(t.Check(clone(d.Instance), Complete), func(e Error) bool { return e.Rule != RuleMissing })
+	all := t.Check(clone(d.Instance), Complete)
+	open := slices.DeleteFunc(slices.Clone(all), func(e Error) bool { return e.Rule != RuleMissing })
+	if len(open) == 0 && len(all) > 0 { // a rule over several fields: each has its value, and they do not fit together
+		return "; every field has a value, but not this yet: " + all[0].Path + ": " + all[0].Allowed + "; " + all[0].Remedy
+	}
 	if len(open) == 0 {
 		return "; nothing is open: doc/patch with the state complete ends it"
 	}
@@ -484,6 +489,24 @@ func (s *Service) adapterOf(p string) *Adapter {
 		}
 	}
 	return nil
+}
+
+// Patches says whether doc/patch can change the data of the file p: a document with its data in one block, which holds good
+// values. Any other file changes by an edit alone. It writes nothing.
+func (s *Service) Patches(p string) bool {
+	if !strings.HasSuffix(p, ".md") { // before the read: a log can be long
+		return false
+	}
+	b, err := s.Files.Read(p)
+	if err != nil || !bytes.Contains(b, []byte("\n```se:")) {
+		return false
+	}
+	d, err := ReadHome(b)
+	if err != nil {
+		return false
+	}
+	t, err := s.template(d.Template)
+	return err == nil && t.HomeForm != HomeFrontMatter && len(t.Check(d.Instance, d.State)) == 0
 }
 
 // read reads the home at the path given through the gate, and gives its path in the project and its bytes. An edit that a

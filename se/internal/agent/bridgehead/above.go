@@ -106,7 +106,8 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 		return tops, ev
 	}
 	i := -1
-	text := line.WithProject(a.Args[0], cs, func(line.Call) string { i++; return of[i] })
+	l, _ := line.Of(a)
+	text := line.WithProject(l, cs, func(line.Call) string { i++; return of[i] })
 	return tops, withInput(ev, "command", text)
 }
 

@@ -3,6 +3,7 @@ package stories
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ type Look struct {
 	Says   *int   `json:"says,omitempty"`
 	Calls  *int   `json:"calls,omitempty"`
 	Given  *int   `json:"given,omitempty"`
+	Told   *int   `json:"told,omitempty"` // what the person reads of SE in a turn: the answer to a typed command, or of a tool
 	Answer string `json:"answer,omitempty"`
 	Turn   int    `json:"turn,omitempty"` // Answer looks at each such call of this turn, and not at the first of all
 	// Ran is what the command of a turn printed; Started how it started the agent (the stand-in records it).
@@ -126,6 +128,15 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 	}
 	a.End(t)
 	look("")
+	if d := os.Getenv("SE_TRANSCRIPTS"); d != "" { // for a person who wants to read the whole walk
+		var b strings.Builder
+		for _, e := range a.Log() {
+			fmt.Fprintf(&b, "%d %s: %s\n", e.Turn, e.Kind, e.Text)
+		}
+		if err := os.WriteFile(filepath.Join(d, table+".txt"), []byte(b.String()), 0o600); err != nil {
+			t.Error(err)
+		}
+	}
 	name := Name(a.Log())
 	for _, c := range cases {
 		t.Run(c.ID, func(t *testing.T) {
@@ -211,6 +222,8 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 			return err.Error(), 1
 		}
 		return string(b), 0
+	case l.Told != nil:
+		return of("answer", l.Told), 0
 	case l.Given != nil:
 		return of("given", l.Given), 0
 	case l.Answer != "":
@@ -261,9 +274,12 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 			words[i] = m.env(name)
 		}
 	}
-	if words[0] == "RUNME" {
+	switch {
+	case words[0] == "RUNME":
 		out, code = m.Runme(t, words[1:]...)
-	} else {
+	case strings.ContainsAny(line, "|;&>"):
+		out, code = m.Run(t, dir, "", "sh", "-c", line)
+	default:
 		out, code = m.Run(t, dir, "", words...)
 	}
 	if code != 0 {

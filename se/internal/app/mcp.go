@@ -57,7 +57,7 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if s := x.Env[harness.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
 		x.Env = harness.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
 	}
-	line, err := commandLine(x)
+	line, err := commandLine(x, true)
 	if err != nil {
 		return cli.Fail(errid.ResolveManifest, err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
 	}

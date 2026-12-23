@@ -39,7 +39,8 @@ type Above struct {
 	mu      sync.Mutex
 	feeds   map[string]Feed // by the top folder of a project, with slashes
 	folders map[string][]Below
-	written map[string]Feed // what stands in the file; nil: not read yet. Only the daemon writes it
+	plain   map[string]map[string]bool // by folder: the names in it that were no project at the last look (Without)
+	written map[string]Feed            // what stands in the file; nil: not read yet. Only the daemon writes it
 }
 
 func (a *Above) changed() {
@@ -77,6 +78,29 @@ func (a *Above) OfSE(folder string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return slices.ContainsFunc(a.folders[folder], func(p Below) bool { return p.Step != Flow })
+}
+
+// New gives those of names, all that is in the folder now, that a tool call has to look at: the ones that Without did not
+// keep. A folder can hold many checkouts of others, and a tool call must not open each one again.
+func (a *Above) New(folder string, names []string) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return a.plain[folder][n] })
+}
+
+// Without keeps that none of names, all that is in the folder, is a project. A folder with nothing in it is not kept: a
+// project may be made there next.
+func (a *Above) Without(folder string, names []string, full func(name string) bool) {
+	is := map[string]bool{}
+	for _, n := range names {
+		is[n] = full(n)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.plain == nil {
+		a.plain = map[string]map[string]bool{}
+	}
+	a.plain[folder] = is
 }
 
 // Names gives the names under which this daemon knows the folder, or a feed of it stands, also of the daemon before: a

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 )
 
@@ -171,7 +172,7 @@ func TestRead(t *testing.T) {
 		{"echo x > $UNSET", "allow"},
 		{"cd && echo x > a", "write /home/p/a"},
 		{"cd ~ && echo x > a", "write /home/p/a"},
-		{"cd ~nobody && echo x > a", "allow"},
+		{"cd ~nobody && echo x > a", "write a"},
 		{"find . -name x -delete", "write ."},
 		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
 		{"cat < se.yaml", "allow"},
@@ -351,10 +352,10 @@ func entries() (paths, commands []Entry) {
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
 			for _, p := range r.Match {
-				commands = append(commands, Entry{r.Name, p.Pattern, p.Cause, cmp.Or(p.Remedy, r.Remedy)})
+				commands = append(commands, Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy)})
 			}
 			for _, p := range r.Writes {
-				paths = append(paths, Entry{r.Name, p.Pattern, p.Cause, cmp.Or(p.Remedy, r.Remedy)})
+				paths = append(paths, Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy), Edits: p.Edits})
 			}
 		}
 	}
@@ -370,7 +371,7 @@ func met(rd Reading) []Hit {
 // into se.
 func read(line string, env map[string]string) Reading {
 	paths, commands := entries()
-	return Read(line, env, func(t string) (string, bool) {
+	return Read(Line{line, shell.Bash}, env, func(t string) (string, bool) {
 		c := path.Clean(t)
 		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
 	}, nil, paths, commands)
