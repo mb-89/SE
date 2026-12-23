@@ -170,7 +170,7 @@ func TestRealDocumentOnAPhone(t *testing.T) {
 		}
 		wide := set(t, pugh(t), "/title", long)
 		for i := range 7 {
-			c, _ := sedoc.At(wide, "/candidates/1")
+			c := wide["candidates"].([]any)[1]
 			more := set(t, set(t, c, "/key", "more-"+string(rune('a'+i))), "/label", long[:16]+string(rune('a'+i)))
 			wide = set(t, wide, "/candidates/-", more)
 		}
