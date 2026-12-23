@@ -158,6 +158,8 @@ How you work in an SE project:
   each place: `se fits <id> --why "<reason>" <id> --why "<reason>"`. Go on until nothing is open: a use case that
   fits opens the requirements below it. Your word prepares the answer; only the person closes the look, with
   `se fits --yes` in a terminal of their own or with their bless of the work. Never say it for them.
+- SE names the value propositions that a place is for. The place must fit them too, and not only the changed text. Where a value
+  proposition itself changed, only the person answers.
 - Where code or a test does not fit, change it at once. Any other text is the person's: change it only when their words
   already say how. Else put it into one issue for the whole change: the place, the old sentence, the new
   sentence and why, and how many places fitted. Then say so: `se fits <id> --issue <number>`. After their yes, put the

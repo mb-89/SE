@@ -1071,3 +1071,49 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 		}
 	}
 }
+
+const chainValues = "# Goals\n\n**Fair price**\nNeed: a driver fears the bill.\nOffer: no day costs more than a dinner.\nMeasure: complaints.\n\n**Tools**\nNeed: x.\n"
+
+// The word of an agent closes a look only where the project says so, and only a word that was given then. Taken back, each waits
+// for the person again. Where a value proposition changed, the person answers whatever the project says.
+// serves: F37.c, F64.c
+func TestWhenTheWordOfAnAgentCloses(t *testing.T) {
+	x, write, commit := chain(t)
+	setting := func(v string) { write("se.yaml", "components: {se: {config: {checks: {looks.agent: "+v+"}}}}\n") }
+	write("docs/goals.md", chainValues)
+	write("docs/use-cases.md", strings.NewReplacer("for a day\n", "for a day\n\nserves: Fair price\n", "the ticket\n", "the ticket\n\nserves: Fair price\n").Replace(useCases))
+	commit("the goals")
+	pushed(t, x)
+	b, _ := x.Files.Read("docs/use-cases.md")
+	write("docs/use-cases.md", strings.Replace(string(b), "at most 15 euros", "at most 20 euros", 1))
+	x.Env = map[string]string{"SE_CHAT": "c1"}
+	says := func(id string) {
+		t.Helper()
+		if a := Fits(x, []string{id, "--why", "why " + id}); a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+	}
+	says("R1") // before the person let it
+	setting("closes")
+	wantOpen(t, x, "an old word", "R1<UC1? R2<UC1")
+	says("R2")
+	wantOpen(t, x, "a word of now", "R1<UC1?")
+	if head, rows, err := AgentFits(x); err != nil || head != "1 look by an agent, with its reason" || !slices.Equal(rows, []string{"R2 still fits UC1: why R2"}) {
+		t.Errorf("for the person to walk over: %q %q %v", head, rows, err)
+	}
+	setting("prepares")
+	wantOpen(t, x, "taken back", "R1<UC1? R2<UC1?")
+	setting("closes")
+	ls, err := Looks(x)
+	if err != nil || len(ls) != 1 || len(ls[0].Values) != 1 || !strings.HasPrefix(ls[0].Values[0], "Fair price: Need: a driver fears the bill.") {
+		t.Errorf("the value proposition of the place: %+v %v", ls, err)
+	}
+	write("docs/goals.md", strings.Replace(chainValues, "than a dinner", "than two dinners", 1))
+	if got := openLooks(t, x); !strings.Contains(got, "R2<UC1?") || !strings.Contains(got, "UC2<Fair price") {
+		t.Errorf("a changed value proposition: open %q; want the word of the agent to wait again, and UC2 open", got)
+	}
+	says("UC2")
+	if got := openLooks(t, x); !strings.Contains(got, "UC2<Fair price?") {
+		t.Errorf("an agent closed what rests on a changed value proposition: open %q", got)
+	}
+}

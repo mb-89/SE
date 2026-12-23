@@ -193,6 +193,12 @@
   v: 1
   value: warn
 - by: se
+  key: looks.agent
+  source: default
+  type: settings
+  v: 1
+  value: prepares
+- by: se
   key: plan.deadline
   source: default
   type: settings

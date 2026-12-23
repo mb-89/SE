@@ -167,9 +167,10 @@ type Link struct {
 }
 
 const (
-	kindCode = "code"
-	kindTest = "test"
-	kindPlan = "plan"
+	kindCode  = "code"
+	kindTest  = "test"
+	kindPlan  = "plan"
+	kindValue = "value proposition" // what the product gives the person: the top of the chain
 )
 
 // planFile is the name of a plan of work packages. Its list cross_cutting names the requirements that every package meets, so
@@ -208,12 +209,29 @@ func changedBy(p, id string, b []byte) []string {
 	return nil
 }
 
+// aValue is a value proposition on a page, as the step for them writes it: its name in bold, then its need, its offer and its
+// measure, a line each.
+var aValue = regexp.MustCompile(`(?m)^\*\*([^*\n]+)\*\*[ \t]*\n((?:Need: .+)(?:\n[^\s*#|-].*)*)`)
+
+// valuesIn gives the value propositions of the page p. Its ID is its name.
+func valuesIn(p string, b []byte) []Node {
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	var out []Node
+	for _, m := range aValue.FindAllStringSubmatchIndex(text, -1) {
+		name, says := strings.TrimSpace(text[m[2]:m[3]]), strings.ReplaceAll(strings.TrimSpace(text[m[4]:m[5]]), "\n", "<br>")
+		out = append(out, Node{ID: name, Kind: kindValue, Path: p, Line: 1 + strings.Count(text[:m[0]], "\n"), Title: name, Text: says, Own: true, Hash: hashOf(plain(says))})
+	}
+	return out
+}
+
 // whyServes is the Why of a link that the node itself names.
 const whyServes = "serves"
 
 // stage is the place of a kind in the order of work: what a person wants first, then what says how, then what does it.
 func stage(kind string) int {
 	switch kind {
+	case kindValue:
+		return -1
 	case items.KindStory:
 		return 0
 	case items.KindUseCase:
@@ -259,7 +277,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			}
 			out = append(out, n)
 		}
-		return out
+		return append(out, valuesIn(p, b)...)
 	}
 	if holdsCases(p) {
 		return casesIn(p, b)

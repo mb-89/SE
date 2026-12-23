@@ -329,6 +329,18 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			for _, r := range rows {
 				lines = append(lines, "  "+r)
 			}
+			if agentCloses(x) {
+				head, rows, err := AgentFits(x)
+				if err != nil {
+					return cli.Fail(errid.ChecksTraceUnread, "cannot read what an agent answered ("+err.Error()+")", "se check --trace")
+				}
+				if len(rows) > 0 {
+					lines = append(lines, head+":")
+				}
+				for _, r := range rows {
+					lines = append(lines, "  "+r)
+				}
+			}
 		}
 		more, err := parts(x, g)
 		if err != nil {
@@ -435,9 +447,35 @@ func lookLines(ls []Look, shown int) []string {
 			break
 		}
 		f := l.finding()
-		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
+		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy)+forValues(l))
+	}
+	var values []string
+	for i, l := range ls {
+		if i < shown {
+			values = append(values, l.Values...)
+		}
+	}
+	slices.Sort(values)
+	if values = slices.Compact(values); len(values) > 0 {
+		out = append(out, "  what these places are for; each must fit this too:")
+		for _, v := range values {
+			out = append(out, "    "+v)
+		}
 	}
 	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
+}
+
+// forValues names the value propositions of the look; "" for none.
+func forValues(l Look) string {
+	var names []string
+	for _, v := range l.Values {
+		name, _, _ := strings.Cut(v, ": ")
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return "; it is for " + strings.Join(names, ", ")
 }
 
 func place(f Finding) string {

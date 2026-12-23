@@ -68,6 +68,9 @@ parameters:
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+  - key: looks.agent
+    schema: '*"prepares" | "closes"'
+    help: what the word of an agent does to a place that rests on a changed text - prepares keeps the look open until your yes, closes is enough and se check --trace lists each with its reason; where a value proposition changed, only you close it (a project setting)
   - key: checks.languages
     schema: 'string | *""'
     help: the languages that the project is written in, such as go, python. A file of another language is then an error until a person adds it here. Empty asks for no check (a project setting)
