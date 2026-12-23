@@ -117,7 +117,7 @@ func TestSEHasEachEarlierVersion(t *testing.T) {
 			continue
 		}
 		_, name, version := splitRef(ref)
-		tp := shipped(name, version, std.FS)
+		tp := older(name, version, std.FS)
 		if tp == nil {
 			t.Errorf("SE has no %s any more; remedy: put its content.cue and layout.cue of before the change into se/std/was/%s@%s/", ref, name, version)
 		} else if h := setHash(t, tp); h != want {

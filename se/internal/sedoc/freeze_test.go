@@ -150,7 +150,7 @@ func mustTemplate(t *testing.T, s *Service, ref string) *Template {
 // version: the file keeps every byte, a field of 1.1.0 is unknown to it, and a write leaves it on 1.0.0 and keeps the copy.
 func TestAFileOfAnOlderProject(t *testing.T) {
 	was, f := service(t)
-	was.templates = map[string]*Template{"se-std/pugh": shipped("pugh", "1.0.0", std.FS)}
+	was.templates = map[string]*Template{"se-std/pugh": older("pugh", "1.0.0", std.FS)}
 	create(t, was, "pugh", matrix, transport(t))
 	for p := range f.Snapshot() {
 		if strings.HasPrefix(p, FrozenDir+"/") {

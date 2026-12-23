@@ -230,8 +230,8 @@ func (e earlier) Open(p string) (fs.File, error) {
 	return e.FS.Open(p)
 }
 
-// shipped gives an older version of a template of se-std that SE still has, or nil. now is the se-std of now.
-func shipped(name, version string, now fs.FS) *Template {
+// older gives an older version of a template of se-std that SE still has, or nil. now is the se-std of now.
+func older(name, version string, now fs.FS) *Template {
 	at := "was/" + name + "@" + version
 	if _, err := fs.Stat(std.Was, at); err != nil {
 		return nil
@@ -273,7 +273,7 @@ func (s *Service) Standing(ref string) Version {
 	v := Version{State: VersionMissing, Now: ref0(mod, name) + "@" + now}
 	set, edited := archive{s.Files}.find(ref0(mod, name) + "@" + version)
 	v.Edited = edited
-	if set != nil || mod == Module && shipped(name, version, s.Std) != nil {
+	if set != nil || mod == Module && older(name, version, s.Std) != nil {
 		v.State = VersionOld
 		if newerThan(version, now) {
 			v.State = VersionCurrent // written by a newer SE: there is nothing to move to
