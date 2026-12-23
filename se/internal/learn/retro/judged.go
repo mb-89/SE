@@ -13,6 +13,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -170,9 +171,9 @@ func (j judged) asDecision(id string) Decision {
 // finding went; with no what, where the whole class went. With a fault, it names all of them and adds nothing.
 func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([]Class, []Decision, int, error) {
 	refuse := func(cause string) error {
-		return &msg.Refusal{Cause: "the findings are not added: " + cause,
-			Expectation: "a YAML list of findings, each with class, what, evidence, and an action or a decision (today, criteria, ways)",
-			Remedy:      "correct them, and give all of them again"}
+		return msg.Refuse(errid.LearnRetroFinding, "the findings are not added: "+cause,
+			"a YAML list of findings, each with class, what, evidence, and an action or a decision (today, criteria, ways)",
+			"correct them, and give all of them again")
 	}
 	var in []judged
 	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))

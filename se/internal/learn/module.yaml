@@ -179,6 +179,12 @@ errors:
     remedy: do what the line says, then give the answer again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-020
+    name: learn.retro.finding
+    description: A judged finding lacks something, so SE added none of them to the report.
+    remedy: repair each one that the line names, then hand all of them in again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term
