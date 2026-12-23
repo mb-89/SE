@@ -2605,7 +2605,7 @@
         name: msg.rule.field
         remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
       - description: A part of SE acted as a module that its program does not run.
-        fixed: what the command needs is not there
+        fixed: the part that answers cannot go on
         id: hub-080
         level: error
         name: hub.module.other
@@ -3030,7 +3030,7 @@
     sentinel: []
     short: hub
     title: Hub
-  hash: 9fcb132c740b
+  hash: 46394509d7ec
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

@@ -18,7 +18,7 @@ pending:
   - card: "RG1.8 #2864" # the commands of iteration 1 (old.go), and a step of the process by its name
     commands: [bench, change, check, config, correct, explain, findings, fits, mode, raid, showcase, state,
       step, "step <id>", test, trace, update, version]
-    packages: [checks, guidance, install, learn, state, testsel, work/state]
+    packages: [checks, guidance, install, learn, state, testsel]
   - card: "RG1.8 #2864" # no command of its own: the settings of every module in one table, which se config and se new read
     commands: ["the table of the settings"]
     packages: [checks, delegate, land, learn, state, vc]
