@@ -9,7 +9,7 @@
       --wide: what the folder does not find is tried again with the real programs (SE_REAL=1), then with each test that the change reaches.
       With --seen, the answer of the start: an entry that misses one that was found there cannot win. The list comes from faults.py
 Exit code 1: the entry breaks the rule. The suite itself is run apart: se test --all, or npm test in se-flow.
-It cannot see: whether a cut was named, a call by a text that hides an import, a test that only looks as if it checks. The judge reads."""
+It cannot see: whether a piece of an old repair is a fault at all (read each once), whether a cut was named, a call by a text that hides an import, a test that only looks as if it checks. The judge reads."""
 import json, os, re, subprocess, sys, tempfile, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))

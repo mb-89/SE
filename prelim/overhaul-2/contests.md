@@ -33,10 +33,14 @@ Tests can shrink and get faster while they stop finding anything. Nothing in the
 same set for each entry and for all contests, and tells nobody which.
 
 - **40 of them are real.** `faults.py` finds repairs of the last three weeks and puts the old fault back in, one piece at a time. Today it
-  gives 37 pieces from 19 of 45 repairs. The rest no longer fits the code of today. The judge takes 20 to 40 of them.
-- **Up to 60** the judge fills up with `se test --mutate`, spread over the packages by their lines.
-- **Before the start** the judge notes which ones a test finds today. In a first try it was 4 of 8, with no real program running. The
-  four that nobody finds are findings of their own.
+  gives 37 pieces from 19 of 45 repairs. The rest no longer fits the code of today. The judge reads each piece once: 5 were no fault, for they
+  changed nothing in what SE does, and one did not build. 31 are left.
+- **Up to 60** the judge fills up with `se test --mutate`, first where no old fault fits.
+- **Before the start** the judge notes which ones a test finds today: 26 of 31, that is 84 %. 23 are found by the tests of the same folder, one
+  only with real programs, and two only by tests of other folders. The five that nobody finds are findings of their own.
+- **Half of them are a secret of the judge,** drawn by whole repairs. The misses of the other half go to whoever repairs the kinds of missing
+  tests. The secret half then shows whether that helped.
+- 31 are few: the true share can be 70 % as well as 93 %. No old fault fits in guard, items, pages, agent, settings and app.
 - **An entry that misses one that is found today cannot win.** After the one review it may repair that, and prove it.
 - A fault in code that was cut falls away, and the judge puts another one in its place.
 - The list stays with the judge, never in the repository. The program that makes it is open, so an entry can know the pool. It cannot
