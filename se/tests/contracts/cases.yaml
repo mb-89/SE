@@ -2462,22 +2462,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.programs/run.1
-  source: se/internal/msg/contracts.cue
-  text: 'checks programs/run: Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.programs/run.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.release/confirm.1
   source: se/internal/msg/contracts.cue
   text: 'checks release/confirm: Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status'
@@ -2648,54 +2632,6 @@
   run:
     args:
       case: CT.checks.release/status.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/status.3
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/status.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/status.4
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/status: Reads example "a failing release" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/status.4
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.checks.release/status.5
-  source: se/internal/msg/contracts.cue
-  text: 'checks release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.checks.release/status.5
     call: pending
   want:
     result:
@@ -5912,22 +5848,6 @@
   run:
     args:
       case: CT.learn.person/ask.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.learn.programs/run.1
-  source: se/internal/msg/contracts.cue
-  text: 'learn programs/run: Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.learn.programs/run.1
     call: pending
   want:
     result:
@@ -11752,54 +11672,6 @@
   run:
     args:
       case: CT.clock.clock/minute.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.programs.log/append.1
-  source: se/internal/msg/contracts.cue
-  text: 'programs log/append: Takes the answer of example "an operation": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.programs.log/append.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.programs.programs/run.1
-  source: se/internal/msg/contracts.cue
-  text: 'programs programs/run: Answers example "vale on the changed prose": the answer meets guarantee and the example; the calls are the scripted ones, in order'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.programs.programs/run.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.programs.programs/run.2
-  source: se/internal/msg/contracts.cue
-  text: 'programs programs/run: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.programs.programs/run.2
     call: pending
   want:
     result:

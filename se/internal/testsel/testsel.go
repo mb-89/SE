@@ -146,13 +146,14 @@ type Outcome struct {
 type skip struct{ lang, cause, remedy string }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
-// base, and keeps the results for the tree (C10): SelectAsk with the ask "all". A language with no selector
+// base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
 	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
 }
 
-// selectTests is SelectAsk with the progress lines on progress. An ask for every test, or by name, does not look at
+// selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
+// test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8). An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
 	files, all := changed, ask.Every || len(ask.Names) > 0

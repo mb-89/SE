@@ -1,6 +1,0 @@
-# programs/run logs its run of example "vale on the changed prose" (PR1): an operation with no step and no tokens.
-type: log
-v: 1
-session: s-41
-kind: operation
-text: vale docs/plan.md

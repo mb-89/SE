@@ -569,12 +569,6 @@ const (
 	ProcessPin known = "prc-005"
 	// ProcessRefused: SE does not let this through. The line says why.
 	ProcessRefused known = "prc-009"
-	// ProgramsAskInvalid: The request names a program that SE does not run, or gives its arguments in a wrong form.
-	ProgramsAskInvalid known = "prg-001"
-	// ProgramsAskNewer: The request is of another version than this se reads.
-	ProgramsAskNewer known = "prg-002"
-	// ProgramsRunFailed: The program did not start.
-	ProgramsRunFailed known = "prg-003"
 	// ProseBaseball: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f).
 	ProseBaseball known = "chk-020"
 	// ProseBluf: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early.
@@ -1377,9 +1371,6 @@ func Errors() []Entry {
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessGate, Name: "process.gate", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessModuleName, Name: "process.module.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolfileHash, Name: "toolfile.hash", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolfileRule, Name: "toolfile.rule", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: ToolfileVersion, Name: "toolfile.version", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

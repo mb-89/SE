@@ -860,8 +860,9 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
-io: ["editor"]
+io: ["editor", "go"]
 outside:
+  go: {what: "the Go tool: tests, builds"}
   editor: {what: "the editor, through SE's language server (8b)"}
 ports:
   findings: {port: out finding, name: findings/checks}
@@ -871,7 +872,6 @@ ports:
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
-  phase: {port: in state, name: release/status}
   compared: {port: out state, name: joins/compared}
   whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
@@ -887,7 +887,6 @@ ports:
   ids: {port: call request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

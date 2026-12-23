@@ -211,7 +211,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			}
 			holds(t, x, matrix, "title: Which pump of the two?")
 		}},
-		"tests.direct": {line: "go test ./...", test: "../testsel/contract_test.go"},
+		"tests.direct": {line: "go test ./...", test: "../testsel/affected_test.go"},
 		"retro.report": {edit: report, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
 			_, ds, err := learn.Decisions(x.Files)
 			if err != nil || len(ds) == 0 {

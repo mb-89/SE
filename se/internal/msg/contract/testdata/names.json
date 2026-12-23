@@ -257,11 +257,6 @@
     "Answers": "",
     "Default": {}
   },
-  "programs/run": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "project/new": {
     "Kind": "request",
     "Type": "request",
