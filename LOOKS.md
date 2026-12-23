@@ -10,14 +10,24 @@ value propositions are the same as in `main`.
 
 | Place | What changed | Answer | Why | Proposal |
 |---|---|---|---|---|
-| Q17.f itself | A module started when something asked for it. Now each installed and enabled module starts with SE and stays. | doubt | The value Modularity counts "loaded parts the work does not use" (less is better). Now a part runs also when nothing uses it. You choose what is installed and enabled, and that limits it. | Keep the new text if "installed and enabled" is choice enough for you. |
+| Q17.f itself | A module started when something asked for it. Now each installed and enabled module starts with SE and stays. | doubt | The value Modularity counts "loaded parts the work does not use" (less is better). You said since: on demand is fine, loaded only once is a must, and a module does nothing until something uses it. The new text asks for more than that. | The text below, which says exactly this. The program fits it as it is. |
 | Test Q17.vc | the same | doubt, older than this change | Q17 and Modularity say that you can *order* the components. The note of the test says "Components have no order". So nothing tests an order. | Take "reorder" out of Q17, or say what order means. |
 | UC9 | Story 7 now has two yeses: you answer the retro on its issue, then you bless each issue that comes from it. | does not fit | It still says: "It then proposes tools and changes. On your yes it builds them." | "It then proposes tools and changes on an issue. Each one that you take becomes an issue of its own, and SE builds it after your bless." |
-| The plan, HUB1.4 (`ch6/i2/packages.yaml`) | Q17.f, as above | does not fit | It still says: "Start each module program per workspace on its first request". Q17.f says one process for all workspaces, started with SE. | "Start each module program once, when SE starts, for every workspace." |
+| The plan, HUB1.4 (`ch6/i2/packages.yaml`) | Q17.f, as above | does not fit | It says: "Start each module program per workspace on its first request". One program for each workspace is loaded more than once. | "Start each module program once for all workspaces, on its first request at the latest." |
 
-### The smallest change for the two that do not fit
+### The smallest change for each
 
-In both, change the **text**. The program already does what the changed text says.
+In each, change the **text**. The program can stay as it is.
+
+**Q17.f** (`requirements/Q17.md`), the text of the part and its test:
+
+- Now: "Always running: each installed and enabled module starts once, when SE starts, and stays running until SE stops. One process of a
+  version serves every workspace."
+- New: "Loaded once: each installed and enabled module starts at most once on a machine, when SE starts or on its first use. One process of a
+  version serves every workspace. It stays idle until something uses it." The sentence on when a module ends stays.
+- Test now: "each installed module runs before the first request, and still runs after its last consumer left". New: "each installed module
+  answers its first request; two workspaces get the same process; a module that nothing uses does no work".
+- The value: Modularity. A part that nothing uses then costs next to nothing. The last part of the test is new, and nobody has written it.
 
 **UC9** (`use-cases/UC09-improve-se-from-its-own-work.md`), one sentence:
 
@@ -27,16 +37,13 @@ In both, change the **text**. The program already does what the changed text say
   for each tool, against the value Tools.
 - The other way is to change the program: your first yes is enough, and Story 7 goes back. Take it if the second yes is too much.
 
-**The plan, HUB1.4** (`ch6/i2/packages.yaml`), one line, three places in it:
+**The plan, HUB1.4** (`ch6/i2/packages.yaml`), one line, two places in it. It goes with the new text of Q17.f:
 
-- Title now: "Elements in the hub on first use". New: "Elements in the hub".
-- Now: "Start each module program per workspace on its first request (MOD1 D2)". New: "Start each installed and enabled module once, when SE
-  starts, for all workspaces (DEC-U46)".
-- Test now: "a first request to Log starts Log in the hub and is answered". New: "Log runs before its first request, and two workspaces
-  get the same process". The rest of the line stays.
-- The value: this text follows Q17.f and your decision DEC-U46. Whether Q17.f itself follows Modularity is the first doubt above, so
-  **answer that one first**. If you want a part to start only when something needs it, HUB1.4 is right as it is, and then Q17.f and the
-  program change.
+- Now: "Start each module program per workspace on its first request (MOD1 D2)". New: "Start each module program once for all workspaces, on
+  its first request at the latest (MOD1 D2, DEC-U46)".
+- Test: add "a second workspace gets the same process". The title and the rest of the line stay.
+- The value: Modularity, as above.
+- If you keep Q17.f as it is now, the line must say "when SE starts" instead.
 
 ## Open places that fit
 
