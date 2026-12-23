@@ -20,7 +20,7 @@ const (
 // seBand seeds f with SE's plugin and the band's module at user scope (MS1.3), as AB1.1's install writes them.
 func seBand(f *files.Fake) error {
 	for p, s := range map[string]string{
-		".claude-plugin/plugin.json": `{"name":"se","version":"7.4.0"}`,
+		".claude-plugin/plugin.json": `{"name":"se","version":"1.2.3"}`,
 		"hooks/hooks.json":           `{"hooks":{},"modules":["./register.tsx"]}`,
 		"hooks/register.tsx":         "export default function register() {}\n",
 	} {
@@ -74,7 +74,7 @@ func identified(t *testing.T, what string, code int, out, errs string) hookOut {
 		t.Errorf("%s: stdout %q is no hook JSON: %v", what, out, err)
 	}
 	for _, s := range []struct{ name, text string }{{"systemMessage", a.Notice}, {"context", a.Spec.Context}} {
-		for _, want := range []string{"SE " + releases.This, idReadme, "/se:help"} {
+		for _, want := range []string{"SE " + releases.This(), idReadme, "/se:help"} {
 			if !strings.Contains(s.text, want) {
 				t.Errorf("%s: %s %q; want %q in it", what, s.name, s.text, want)
 			}

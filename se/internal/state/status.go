@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
 	wstate "se/internal/work/state"
@@ -295,7 +296,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	var a cli.Answer
 	if len(args) == 1 {
 		// one open step is a string, more than one a list (C03, CR-6 E8)
-		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": Version}
+		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": releases.This()}
 		if len(st.Open) > 1 {
 			v["open"] = st.Open
 		}

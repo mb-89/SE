@@ -26,7 +26,7 @@ func door(t *testing.T, _ map[string]*string) sio.IO {
 		t.Fatal(err)
 	}
 	_ = g.CheckoutNew("work")
-	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.4.0", "components": {}, "files": {}}`))
+	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "1.2.3", "components": {}, "files": {}}`))
 	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/se"}
 }

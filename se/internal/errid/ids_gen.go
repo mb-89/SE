@@ -369,6 +369,12 @@ const (
 	LandRemoteSilent known = "chk-059"
 	// LandUncommitted: You changed files and did not commit them. A release takes only what is committed and pushed.
 	LandUncommitted known = "chk-052"
+	// LandVersionNone: You asked for a new version, and the project does not say which file holds its version.
+	LandVersionNone known = "chk-101"
+	// LandVersionTagged: The version of the project has a tag already, so it was released before.
+	LandVersionTagged known = "chk-103"
+	// LandVersionUnreadable: The file that holds the version of the project is missing, or holds no number such as 0.1.0.
+	LandVersionUnreadable known = "chk-102"
 	// LearnBenchFailed: The benchmark could not time its task with the agent.
 	LearnBenchFailed known = "lrn-012"
 	// LearnRaidClosed: This entry of the list of risks is closed already.
@@ -1086,6 +1092,9 @@ func Errors() []Entry {
 		{ID: TestkitRefused, Name: "testkit.refused", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestsSandboxUrl, Name: "tests.sandbox.url", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestsSandboxClone, Name: "tests.sandbox.clone", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: LandVersionNone, Name: "land.version.none", Level: "error", Fixed: "nothing says where the new number goes"},
+		{ID: LandVersionUnreadable, Name: "land.version.unreadable", Level: "error", Fixed: "there is no number to count from"},
+		{ID: LandVersionTagged, Name: "land.version.tagged", Level: "error", Fixed: "one version names one release"},
 		{ID: SeUnexpected, Name: "se.unexpected", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolsNotBuilt, Name: "tools.not-built", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ToolsNoGo, Name: "tools.no-go", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

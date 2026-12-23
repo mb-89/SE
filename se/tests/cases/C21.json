@@ -2,7 +2,7 @@
  {
   "id": "C21.u1b",
   "source": "C21 use 1",
-  "text": "RUNME setup install -> \"SE 7.4.0 installed for claude, copilot\"; then it starts a session of the first harness it registered with the SE agent",
+  "text": "RUNME setup install -> \"SE {version} installed for claude, copilot\"; then it starts a session of the first harness it registered with the SE agent",
   "serves": [
    "C21.u1",
    "C38.u6"

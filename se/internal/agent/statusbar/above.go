@@ -139,7 +139,7 @@ func (a *Above) write() error {
 
 // sum gives the feed of a folder above the projects ps. A project that SE has not read yet is not in the counts.
 func (a *Above) sum(ps []Below) Feed {
-	out := Feed{V: 1, Version: releases.This, Date: a.Date(), Door: a.Door(), Counts: map[string]int{}}
+	out := Feed{V: 1, Version: releases.This(), Date: a.Date(), Door: a.Door(), Counts: map[string]int{}}
 	for _, p := range ps {
 		f, ok := a.feeds[p.Top]
 		if !ok {
