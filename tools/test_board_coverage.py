@@ -17,7 +17,8 @@ def table(x, *cells):
 
 BOARD = [{'type': 'container', 'x': 0, 'text': 'Chapter 1 · Vision'}, table(1, '4.1 Function structure', 'Step model: suppliers'),
          table(2, 'ID', 'Requirement', 'Why'), {'type': 'container', 'x': 3, 'text': 'Gate 1 review'}, table(4, 'New', 'Thing'),
-         {'type': 'arrow', 'x': 5}]
+         {'type': 'arrow', 'x': 5}, {'type': 'text', 'page': 'p3', 'x': 0, 'y': 9, 'text': 'Late'},
+         {'type': 'text', 'page': 'p3', 'x': 0, 'y': 1, 'text': '**Backlog**\nIdeas'}]
 
 
 class Coverage(unittest.TestCase):
@@ -47,11 +48,16 @@ class Coverage(unittest.TestCase):
     def test_each_view_has_a_home(self):
         self.assertEqual(self.marks(), [
             ('board-export/work.md', 'covered'), ('se/process/chapters/1-4/ch4.cue', 'covered'), ('requirements/', 'covered'),
-            ('none', 'open'), ('none', 'open')])
+            ('git', 'missing'), ('none', 'open'), ('none', 'open')])
+        self.assertEqual(bc.of_elements(self.get('elements'))[-1], ('page', 'Backlog'))
 
     def test_missing_home(self):
         os.remove(os.path.join(self.root, 'se/process/chapters/1-4/ch4.cue'))
         self.assertEqual(self.marks()[1][1], 'missing')
+
+    def test_a_home_in_git(self):
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual([bc.mark(repo, 'git:HEAD:' + p, '') for p in ('tools', 'tools/no.py')], ['covered', 'missing'])
 
     def test_empty_home(self):
         os.remove(os.path.join(self.root, 'requirements/F1.md'))
@@ -63,7 +69,7 @@ class Coverage(unittest.TestCase):
         before, text = files(), self.get('elements')
         bc.main(self.root, [os.path.join(self.root, 'elements')])
         self.assertEqual((files() - before, self.get('elements')), ({'ch7/board-retirement.md'}, text))
-        self.assertIn('3 of 5 views are covered. 2 need your decision', self.get('ch7/board-retirement.md'))
+        self.assertIn('3 of 6 views are covered. 3 need your decision', self.get('ch7/board-retirement.md'))
 
     def test_the_export_gives_the_views_too(self):
         views = bc.of_export('# Chapter 1 · V\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThe rows are the files in `raid/`.\n', '**Kano** (SyA)\n')
