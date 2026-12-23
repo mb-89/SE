@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"se/internal/private"
 )
 
 var (
@@ -29,13 +31,16 @@ func Answers(text string) bool { return answerRecord.MatchString(text) }
 // person. It judges what it can see, as Closes does: the words, the line, and a body file that it can read.
 func (r Rules) Blessing(w []string, line string) string {
 	const record = "the record se:answer"
-	if len(w) > 0 && strings.HasPrefix(w[0], "mcp__") { // its action holds label=<name> and answer=record
+	if len(w) > 0 && strings.HasPrefix(w[0], "mcp__") { // its action holds its texts: "text labels.0=bug"
+		if reads.MatchString(w[0]) || strings.HasPrefix(w[0], "mcp__flow__") {
+			return ""
+		}
 		for _, a := range w[1:] {
-			switch l, ok := strings.CutPrefix(a, "label="); {
-			case reads.MatchString(w[0]):
-			case ok && blessedLabel.FindString(l) == l && l != "":
-				return "the label " + l
-			case a == "answer=record":
+			name, v, _ := strings.Cut(strings.TrimPrefix(a, private.TextMark), "=")
+			if strings.HasPrefix(name, "labels.") && v != "" && blessedLabel.FindString(v) == v {
+				return "the label " + v
+			}
+			if strings.HasSuffix(name, "body") && Answers(v) {
 				return record
 			}
 		}
