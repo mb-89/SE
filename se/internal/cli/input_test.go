@@ -158,3 +158,14 @@ func TestHelpNamesTheRoute(t *testing.T) {
 		t.Errorf("se %s -h names @<file>, and it has no text input", other.Name)
 	}
 }
+
+// PG2.2: a command takes the file that an input names from the folder where it runs, and no other input.
+func TestAFileInputIsFromTheFolder(t *testing.T) {
+	form := resolve.Tool{Command: resolve.Command{Name: "form", Inputs: []resolve.Input{
+		{Name: "file", Type: "text", Positional: true, Required: true, Path: true}, {Name: "to", Type: "text", Path: true}, {Name: "note", Type: "text"}}}}
+	src := cli.Input{Path: func(p string) string { return "docs/" + p }}
+	got, _, err := src.Parse(form, []string{"back.html", "--note", "x"})
+	if err != nil || got["file"] != "docs/back.html" || got["note"] != "x" || got["to"] != nil {
+		t.Errorf("%v %v", got, err)
+	}
+}
