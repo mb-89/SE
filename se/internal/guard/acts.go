@@ -63,7 +63,7 @@ func SetHooks(x sio.IO, release string) string {
 		return ""
 	}
 	return at + ": no hook of SE judges " + strings.Join(missing, "; ") +
-		"; remedy: call se hook <name> in your hook, or do these acts through se push and se release"
+		"; remedy: do these acts through se push and se release"
 }
 
 // acts gives the entries that the act of Git in a meets, at the place at.

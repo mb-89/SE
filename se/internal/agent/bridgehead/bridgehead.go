@@ -296,9 +296,6 @@ func write(h sio.Hub, s *msg.Session) error {
 	return p.Write(EventsName, s)
 }
 
-// Check asks guard/check for the verdict of a on the hub h.
-func Check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) { return check(h, a) }
-
 // check asks guard/check for the verdict of a.
 func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if h == nil {

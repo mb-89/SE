@@ -107,7 +107,7 @@ func shows(args []string) bool {
 // all the same (sed -i) the reader of lines knows.
 func Harmless(args []string) bool {
 	return len(args) > 0 && (shows(args) && !oneOf("echo printf gh awk", shell.Program(args[0])) ||
-		oneOf("ls stat wc diff cmp file test [ [[ cd se md5sum sha256sum jq cut sort uniq nl bat", shell.Program(args[0])))
+		oneOf("ls stat wc diff cmp file test [ [[ cd md5sum sha256sum jq cut sort uniq nl bat se", shell.Program(args[0])))
 }
 
 // special says whether a word of a match is no plain word: an option, `*`, `+*` or a branch.

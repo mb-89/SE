@@ -1,13 +1,14 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"sync"
 
-	"se/internal/agent/bridgehead"
 	"se/internal/checks"
+	"se/internal/cli"
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -83,7 +84,7 @@ func gitHook(x sio.IO, args []string, stderr io.Writer) int {
 	if state.Mode(x) != "SE" {
 		return 0
 	}
-	v, err := bridgehead.Check(x.Hub, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: guard.GitTool, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
+	v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: guard.GitTool, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
 	switch {
 	case err != nil:
 		fmt.Fprintln(stderr, "se: "+err.Error())
@@ -95,6 +96,27 @@ func gitHook(x sio.IO, args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: warning: "+v.Reason)
 	}
 	return 0
+}
+
+// askSentinel asks the sentinel of x for its verdict on a.
+func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
+	if x.Hub == nil {
+		return nil, errors.New("no hub in this run")
+	}
+	p, err := x.Hub.Port(cli.ModuleName)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := p.Call(guard.Name, a)
+	if err != nil {
+		return nil, err
+	}
+	if len(ms) == 1 {
+		if v, ok := ms[0].(*msg.Verdict); ok {
+			return v, nil
+		}
+	}
+	return nil, errors.New(guard.Name + " gave no verdict")
 }
 
 // element gives the sentinel on port with the rules of ms, the manifests built into SE; nil: it reads them. Its log session is its

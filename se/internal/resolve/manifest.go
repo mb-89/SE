@@ -229,9 +229,9 @@ type InFlow struct {
 // that of se/internal/process/guards/line (Match): the program, then its words. The first word is the subcommand (after
 // git's own options); each later word comes in that order anywhere after it, case aside. `*` is any word that is no
 // option, `+*` one that starts with +, `*/<word>` one that ends in it. A long option also matches a start of it longer than half of it. `-c <key>`
-// before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables). {dev} is the default
-// branch and {release} the release branch: the pattern matches when the command writes that branch. {tag} matches a
-// git push that writes a tag of the remote. In a cause or a
+// before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables), and `<NAME>=` a variable that the line
+// empties for git. The program `*` is any program but one that only shows or searches its words. {dev} is the default branch: the
+// pattern matches when a push names it as its target. What Git itself does to a branch or a tag, its hooks tell (se/internal/guard/acts.go). In a cause or a
 // remedy, {args} stands for the words of the command after those of the match. Remedy is the pattern's own remedy,
 // where the rule's does not fit.
 type Pattern struct {
