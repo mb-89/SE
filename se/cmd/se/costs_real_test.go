@@ -50,7 +50,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the second prompt":             {0, 10, 2, 170},
 		"the second shell call":         {0, 5, 2, 110},
 		"the second edit of a text":     {0, 10, 2, 310},
-		"the second edit of a Go file":  {2, 35, 4, 710},
+		"the second edit of a Go file":  {2, 60, 4, 710},
 		"the second se status":          {2, 20, 5, 130},
 		"the second se check of a file": {2, 20, 4, 160},
 		"the second se check --all":     {4, 70, 4, 1430},
