@@ -37,12 +37,14 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first prompt":                     {0, 5, 2, 110},
 		"the first shell call":                 {0, 3, 2, 55},
 		"the first edit of a text":             {0, 6, 2, 235},
-		"the first edit of a Go file":          {4, 960, 7, 15500},
-		"the first se status":                  {2, 13, 2, 75},
-		"the first se check of a file":         {2, 15, 3, 95},
-		"the first se check --all":             {5, 500, 4, 2200},
-		"the first git commit":                 {6, 110, 7, 1700},
-		"the first se push":                    {52, 1550, 70, 30000},
+		// The look at a fresh clone can fall in here, when git did not see each file at the start.
+		"the first edit of a Go file":  {5, 1400, 8, 16500},
+		"the first se status":          {2, 13, 2, 75},
+		"the first se check of a file": {2, 15, 3, 95},
+		"the first se check --all":     {5, 500, 4, 2200},
+		"the first git commit":         {6, 110, 7, 1700},
+		// Git 2.56.1 writes 12 files more in each push than 2.43.0, with the same programs: 72 and 70 on GitHub.
+		"the first se push":                    {52, 1550, 80, 30000},
 		"the second prompt":                    {0, 5, 2, 110},
 		"the second shell call":                {0, 3, 2, 55},
 		"the second edit of a text":            {0, 6, 2, 240},
@@ -51,7 +53,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the second se check of a file":        {2, 15, 3, 95},
 		"the second se check --all":            {4, 65, 3, 1250},
 		"the second git commit":                {10, 200, 10, 2000},
-		"the second se push":                   {50, 1650, 70, 28500},
+		"the second se push":                   {50, 1650, 77, 28500},
 		"a session start, no hub":              {12, 240, 20, 4700},
 		"the first edit of a Go file after it": {3, 55, 4, 2400},
 	})
@@ -170,7 +172,7 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		t.Logf("%-40s %4d starts %5d reads %4d writes %6d asks", what, n[0], n[1], n[2], n[3])
 		fmt.Fprintf(out, "## %-40s %4d starts %5d reads %4d writes %6d asks\n%s", what, n[0], n[1], n[2], n[3], c)
 		if m, ok := budget[what]; budget != nil && (!ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks) {
-			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what", what, n[0], n[1], n[2], n[3], m)
+			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what:\n%s", what, n[0], n[1], n[2], n[3], m, c)
 		}
 	}
 	run := func(want string, args ...string) func() {

@@ -83,6 +83,10 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
+	constrained, err := os.ReadFile("testdata/constrained.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
 	table := resolve.BuiltinTable()
 	starts := 0
 	x := sio.IO{Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(table.Owners), Local: table.Local}}, VCS: &vcs.Real{Dir: top, Env: env},
@@ -142,7 +146,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 			case 6:
 				_ = os.Remove(filepath.Join(top, dir, "y.go"))
 			case 7:
-				put(dir+"/z.go", "//go:build "+[]string{"ignore", "linux || windows || darwin"}[r.IntN(2)]+"\n\n"+text(n, 1000+step, ""))
+				put(dir+"/z.go", strings.Replace(string(constrained), "package a", text(n, 1000+step, ""), 1)) // of Windows alone
 			case 8:
 				put(dir+"/page.txt", fmt.Sprint(step))
 				put(dir+"/w.go", "package "+filepath.Base(dir)+"\n\nimport _ \"embed\"\n\n//go:embed page.txt\nvar Page string\n")
