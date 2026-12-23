@@ -261,6 +261,31 @@ func needs(x sio.IO, dir string) []string {
 	return out
 }
 
+// toolFiles names the tool files that the project uses, each with its version, for the list. The module of the tool files reads them.
+func toolFiles(x sio.IO) []string {
+	if x.Files == nil {
+		return nil
+	}
+	b, err := x.Files.Read(sio.ProjectFile)
+	var doc struct {
+		Components map[string]struct {
+			Source  string `yaml:"source"`
+			Version string `yaml:"version"`
+			File    string `yaml:"sha256"`
+		} `yaml:"components"`
+	}
+	if err != nil || yaml.Unmarshal(b, &doc) != nil {
+		return nil
+	}
+	var out []string
+	for _, n := range slices.Sorted(maps.Keys(doc.Components)) {
+		if c := doc.Components[n]; c.File != "" {
+			out = append(out, strings.TrimSpace(n+" "+c.Version)+", a tool file of this project ("+c.Source+")")
+		}
+	}
+	return out
+}
+
 // missing names each component that the project or one of its editable ones asks for and that is not here, with the one that
 // needs it (Q17.c). SE installs no released component yet, so the way out is a folder.
 func missing(x sio.IO, rec hub.Record) []cli.Note {

@@ -395,7 +395,7 @@ func TestTheListNamesWhatCanBeAdded(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "its se.yaml names under components: (se help tool file), and a folder of your own (se help add component)") || strings.Contains(a.Result, "to add: git") {
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "to add to a project: a tool file (se help tool file), or a folder of your own (se help add component)") || strings.Contains(a.Result, "to add: git") {
 		t.Errorf("the list: %q", a.Result)
 	}
 	run(x, "", "remove", "git")

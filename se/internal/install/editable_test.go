@@ -105,7 +105,7 @@ func TestEntryFromTheFolder(t *testing.T) {
 	if !warned(a, "tool is missing", "this project and echo needs it", "--editable") || warned(a, "page is missing") {
 		t.Errorf("what is missing is not named with both: %+v", a.Warnings)
 	}
-	if a := p.done("list"); !strings.Contains(a.Result, "echo editable, from ../h/echo ("+c.Version+")") {
+	if a := p.done("list"); !strings.Contains(a.Result, "echo editable, from ../h/echo ("+c.Version+")") || !strings.Contains(a.Result, "page 1.0.0, a tool file of this project (tools/page.html)") {
 		t.Errorf("the list: %+v", a)
 	}
 	p.write("/h/echo/se.yaml", "runme:\n  run: $HOME/echo\n")
@@ -132,7 +132,7 @@ func TestUnchangedFolderKeepsItsVersion(t *testing.T) {
 	if a := p.done("upgrade"); p.record().Components[0].Version == first || !strings.Contains(a.Result, "echo editable+") {
 		t.Errorf("after a change: %s; %+v", p.record().Components[0].Version, a)
 	}
-	p.write("/w/se.yaml", "component.echo: \"off\"\ncomponents:\n"+echoList)
+	p.write("/w/se.yaml", "component.echo: \"off\"\ncomponents:\n"+echoList) // as se cfg set writes it (settings, TestAComponentOfTheProjectHasItsSwitch)
 	if p.done("upgrade"); p.record().Components[0].Enabled {
 		t.Error("component.echo off: it is enabled")
 	}
