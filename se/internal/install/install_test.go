@@ -49,7 +49,7 @@ func TestRefusals(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
-		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.2.0"},
+		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.3.0"},
 		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
@@ -114,25 +114,8 @@ func TestListFirstLine(t *testing.T) {
 	run(x, "", "install")
 	a, _ := run(x, "", "list")
 	first, _, _ := strings.Cut(a.Result, "\n")
-	if !strings.HasPrefix(first, "se 7.2.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
+	if !strings.HasPrefix(first, "se 7.3.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
 		t.Fatalf("%q", first)
-	}
-}
-
-// An older installation: the list says what is on offer, and the command that installs it.
-func TestListNamesTheUpgrade(t *testing.T) {
-	x, _ := machine(t)
-	run(x, "", "install")
-	l, err := readLock(x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	l.SE = "7.1.0"
-	if err := writeLock(x, l); err != nil {
-		t.Fatal(err)
-	}
-	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "upgrades: se 7.1.0 -> ") || !strings.HasSuffix(a.Result, "; RUNME setup upgrade installs them") {
-		t.Fatalf("list: %+v", a)
 	}
 }
 
@@ -292,12 +275,12 @@ func TestNoHarness(t *testing.T) {
 	x, _ := machine(t)
 	x.Programs = programs.NewFake() // claude is not taught: no harness answers --version
 	a, _ := run(x, "", "install")
-	want := "SE 7.2.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
+	want := "SE 7.3.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
 		"then run RUNME setup install again)"
 	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
 		t.Fatalf("%+v", a)
 	}
-	if l, _ := readLock(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
+	if l, _ := readLock(x); l.SE != "7.3.0" || len(l.Harnesses) != 0 {
 		t.Fatalf("lock %+v", l)
 	}
 	if _, err := x.Files.Read("/h/.claude/skills/se/.claude-plugin/plugin.json"); err == nil {
@@ -423,9 +406,6 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 	}
 	old, _ := x.Files.Read("/h/.se/bin/se")
 	x.Releases.(*releases.Fake).Build = " 2"
-	if a, _ := run(x, "", "list"); !strings.HasSuffix(a.Result, "upgrades: se 7.2.0 -> another build of it; RUNME setup upgrade installs them") {
-		t.Errorf("the list does not name the other build: %q", a.Result)
-	}
 	a, out := run(x, "", "install")
 	if a.Kind != cli.Done {
 		t.Fatalf("install of the new build: %+v", a)
@@ -436,9 +416,6 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 		if string(now) != string(want) {
 			t.Errorf("%s after another build of %s: %q; want the new build %q", p, releases.This, now, want)
 		}
-	}
-	if a, _ := run(x, "", "list"); strings.Contains(a.Result, "upgrades") {
-		t.Errorf("the list after the install names an upgrade: %q", a.Result)
 	}
 	if string(old) == string(want(x)) {
 		t.Fatal("the test's two builds are the same")

@@ -21,6 +21,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -530,7 +531,7 @@ func unbuildable(out string, all []Break, leaveOut map[string]bool) bool {
 // mutateAnswer is the answer of `se test --mutate`.
 func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.Writer) cli.Answer {
 	if update {
-		return cli.Refuse("--mutate and --update do not go together", Usage)
+		return cli.Refuse(errid.CliUsage, "--mutate and --update do not go together", Usage)
 	}
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no files here, and --mutate needs some in .se/", "run the tests")
@@ -544,9 +545,9 @@ func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
 	case err != nil:
-		return cli.Fail("cannot try the breaks ("+err.Error()+")", "se test, then se test --mutate")
+		return cli.Fail(errid.TestselFailed, "cannot try the breaks ("+err.Error()+")", "se test, then se test --mutate")
 	case o.Breaks == 0 && len(ask.Names) > 0:
-		return cli.Refuse("no Go function to break matches "+ask.String(), "name a Go file, a folder, or <file>::<Func> by its path from the top of the repository")
+		return cli.Refuse(errid.TestselUnknown, "no Go function to break matches "+ask.String(), "name a Go file, a folder, or <file>::<Func> by its path from the top of the repository")
 	case o.Breaks == 0:
 		return cli.Result("0 breaks: no Go function differs from HEAD; se test --mutate <file or folder> names others")
 	}

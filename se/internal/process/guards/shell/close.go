@@ -11,6 +11,11 @@ var (
 	oneIssue = regexp.MustCompile(`^(?:https?://[^/]+/(?:api/v3/)?)?/?repos/.+/issues/[^/?]+/?$`)
 	// issueTool is a tool of an MCP server that writes an issue: issue_write, update_issue, close_issue.
 	issueTool = regexp.MustCompile(`^mcp__.+__.*(?:issue.*(?:write|update|edit|close|state|status)|(?:write|update|edit|close|set).*issue)`)
+	// graphQL is the path or the address of GitHub's GraphQL.
+	graphQL        = regexp.MustCompile(`^(?:https?://[^/]+/(?:api/)?)?/?graphql$`)
+	closeMutation  = regexp.MustCompile(`\bcloseIssue\s*\(`)
+	updateMutation = regexp.MustCompile(`\bupdateIssue\s*\(`)
+	closedValue    = regexp.MustCompile(`\bCLOSED\b`)
 	// inWord is an option written in one word with its value: --field=state=closed, -fstate=closed, -d@body.json.
 	inWord = regexp.MustCompile(`^(?:--[a-z-]+=|-[a-zA-Z])`)
 	// closedState is the state closed in a JSON body; a text inside the body has escaped quotes, so it does not match.
@@ -18,7 +23,7 @@ var (
 )
 
 // Closes says whether the simple command w of the line closes an issue on GitHub by hand (F64): gh issue close, or a
-// write of the state closed to the path of the issue through gh api or curl, or a tool of an MCP server that writes an
+// write of the state closed to the path of the issue through gh api or curl, a GraphQL mutation that does it, or a tool of an MCP server that writes an
 // issue with such a state (its action holds the state). It judges what it can see, as cardWrite
 // does: a field, a JSON body in the line, and a body file that it can read.
 func (r Rules) Closes(w []string, line string) bool {
@@ -34,7 +39,8 @@ func (r Rules) Closes(w []string, line string) bool {
 	case prog == "gh" && w[1] == "issue":
 		return issueCommand(w[2:]) == "close"
 	case prog == "gh" && w[1] == "api", prog == "curl":
-		return slices.ContainsFunc(w, oneIssue.MatchString) && r.closedBody(w, line)
+		return slices.ContainsFunc(w, oneIssue.MatchString) && r.closedBody(w, line) ||
+			slices.ContainsFunc(w, graphQL.MatchString) && r.closedQuery(w, line)
 	}
 	return false
 }
@@ -52,26 +58,39 @@ func issueCommand(w []string) string {
 	return ""
 }
 
-// closedBody says whether a word of the command gives the state closed: as a field, as JSON, or in a body file.
+// closedBody says whether the command gives the state closed: as a field, or in a JSON body.
 func (r Rules) closedBody(w []string, line string) bool {
+	return slices.ContainsFunc(r.sent(w, line), func(t string) bool {
+		return t == "state=closed" || strings.HasPrefix(strings.TrimSpace(t), "{") && closedState.MatchString(t)
+	})
+}
+
+// closedQuery says whether the command sends a GraphQL mutation that closes an issue: closeIssue, or updateIssue with the
+// state CLOSED, which may be a variable of its own.
+func (r Rules) closedQuery(w []string, line string) bool {
+	all := strings.Join(r.sent(w, line), "\n")
+	return closeMutation.MatchString(all) || updateMutation.MatchString(all) && closedValue.MatchString(all)
+}
+
+// sent gives the texts that the command sends: its words, each without the option it is written with, the body files
+// that the guard can read, and the line itself for a body on standard input (with a { before it: it holds a JSON body).
+func (r Rules) sent(w []string, line string) []string {
+	var out []string
 	for i, x := range w {
 		v := strings.TrimPrefix(x, inWord.FindString(x))
-		file, isFile := strings.CutPrefix(v, "@")
+		out = append(out, v)
+		file, isFile := strings.CutPrefix(strings.TrimPrefix(v, "query="), "@")
 		if strings.HasPrefix(x, "--input=") || w[max(i-1, 0)] == "--input" {
 			file, isFile = v, true
 		}
 		switch {
-		case v == "state=closed", strings.HasPrefix(strings.TrimSpace(v), "{") && closedState.MatchString(v):
-			return true
 		case isFile && file == "-":
-			if closedState.MatchString(line) {
-				return true
-			}
+			out = append(out, "{"+line)
 		case isFile && r.Read != nil:
-			if b, err := r.Read(file); err == nil && closedState.Match(b) {
-				return true
+			if b, err := r.Read(file); err == nil {
+				out = append(out, string(b))
 			}
 		}
 	}
-	return false
+	return out
 }

@@ -11,7 +11,7 @@ import (
 )
 
 // TestOverhaulFactor measures the conversion factor of this machine (overhaul tier, SE_OVERHAUL=1): each reference
-// operation's wall time natively (the median of 21 runs) and its instructions under Cachegrind. The factor is the
+// operation's wall time natively (the median of 21 runs) and its instructions under Callgrind. The factor is the
 // sum of the instructions over the sum of the milliseconds. It also times the reference task. With se test --update, on the
 // reference machine, it writes factor.json, still marked provisional; else it reports how far this machine is from
 // the stored factor.

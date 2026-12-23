@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"se/internal/errid"
 )
 
 // Contracts is the file that defines the types. Refusals name it.
@@ -157,11 +159,10 @@ func DecodeInto(data []byte, m Message) error {
 		return err
 	}
 	if name != want {
-		return &Refusal{
-			Cause:       fmt.Sprintf("the message is a %s, not a %s", name, want),
-			Expectation: fmt.Sprintf("a %s message on this name", want),
-			Remedy:      "bind the port to a name of the right type in the wiring file, or fix the sender",
-		}
+		return Refuse(errid.MsgType,
+			fmt.Sprintf("the message is a %s, not a %s", name, want),
+			fmt.Sprintf("a %s message on this name", want),
+			"bind the port to a name of the right type in the wiring file, or fix the sender")
 	}
 	return body(data, name, m)
 }
@@ -170,47 +171,38 @@ func DecodeInto(data []byte, m Message) error {
 func head(data []byte) (string, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return "", &Refusal{
-			Cause:       "the message is not a JSON object: " + err.Error(),
-			Expectation: `a JSON object with "type" and "v"`,
-			Remedy:      "send a message that msg.Encode wrote",
-		}
+		return "", Refuse(errid.MsgContractFrame,
+			"the message is not a JSON object: "+err.Error(),
+			`a JSON object with "type" and "v"`,
+			"send a message that msg.Encode wrote")
 	}
 	var name string
 	if t, ok := raw["type"]; !ok || json.Unmarshal(t, &name) != nil || newEmpty(name) == nil {
-		return "", &Refusal{
-			Cause:       fmt.Sprintf("the message type %s is not a type of this se", string(raw["type"])),
-			Expectation: "type is one of " + strings.Join(Types(), ", "),
-			Remedy:      "send a known type; if a newer se sent it, update se on this machine",
-			Link:        Contracts,
-		}
+		return "", Refuse(errid.MsgType,
+			fmt.Sprintf("the message type %s is not a type of this se", string(raw["type"])),
+			"type is one of "+strings.Join(Types(), ", "),
+			"send a known type; if a newer se sent it, update se on this machine").See(Contracts)
 	}
 	want := Version(name)
 	var v float64
 	rv, ok := raw["v"]
 	if !ok || json.Unmarshal(rv, &v) != nil || v != math.Trunc(v) {
-		return "", &Refusal{
-			Cause:       fmt.Sprintf("the %s message has no whole version: v is %s", name, orNone(rv)),
-			Expectation: fmt.Sprintf("v is %d", want),
-			Remedy:      fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want),
-			Link:        Contracts,
-		}
+		return "", Refuse(errid.MsgContractFrame,
+			fmt.Sprintf("the %s message has no whole version: v is %s", name, orNone(rv)),
+			fmt.Sprintf("v is %d", want),
+			fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want)).See(Contracts)
 	}
 	switch {
 	case int(v) > want:
-		return "", &Refusal{
-			Cause:       fmt.Sprintf("%s v%d is newer than this se reads (v%d)", name, int(v), want),
-			Expectation: fmt.Sprintf("%s with v %d", name, want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        Contracts,
-		}
+		return "", Refuse(errid.MsgVersion,
+			fmt.Sprintf("%s v%d is newer than this se reads (v%d)", name, int(v), want),
+			fmt.Sprintf("%s with v %d", name, want),
+			"update se on this machine, so that every process on the hub reads the same versions").See(Contracts)
 	case int(v) < want:
-		return "", &Refusal{
-			Cause:       fmt.Sprintf("%s v%d is older than this se reads (v%d)", name, int(v), want),
-			Expectation: fmt.Sprintf("%s with v %d", name, want),
-			Remedy:      "update se for the sender, so that it stamps v " + fmt.Sprint(want),
-			Link:        Contracts,
-		}
+		return "", Refuse(errid.MsgVersion,
+			fmt.Sprintf("%s v%d is older than this se reads (v%d)", name, int(v), want),
+			fmt.Sprintf("%s with v %d", name, want),
+			"update se for the sender, so that it stamps v "+fmt.Sprint(want)).See(Contracts)
 	}
 	return name, nil
 }
@@ -231,13 +223,11 @@ func body(data []byte, name string, m Message) error {
 		if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 			cause = fmt.Sprintf("the %s message has the field %s, which %s v%d lacks", name, f, name, Version(name))
 		}
-		return &Refusal{
-			Cause:       cause,
-			Expectation: fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
-			Remedy: fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
-				name, name, Contracts),
-			Link: Contracts,
-		}
+		return Refuse(errid.MsgRuleField,
+			cause,
+			fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
+			fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
+				name, name, Contracts)).See(Contracts)
 	}
 	return nil
 }
@@ -264,11 +254,41 @@ func fillRequired(v reflect.Value) {
 	}
 }
 
+// Refuse makes a refusal: the ID of an error that a module registers, what is wrong, what is right, and the way out. It is the
+// only way to one (ER1.6).
+func Refuse(id errid.ID, cause, expectation, remedy string) *Refusal {
+	return &Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+}
+
+// UnmarshalJSON reads the refusal of another program, whose ID can be one that this SE does not know.
+func (r *Refusal) UnmarshalJSON(b []byte) error {
+	type plain Refusal // without this method
+	in := struct {
+		ID string `json:"id"`
+		*plain
+	}{plain: (*plain)(r)}
+	err := json.Unmarshal(b, &in)
+	r.ID = errid.Read(in.ID)
+	return err
+}
+
+// See gives the refusal with a link to what it is about.
+func (r *Refusal) See(link string) *Refusal {
+	r.Link = link
+	return r
+}
+
+// With gives the refusal with what a program reads of it.
+func (r *Refusal) With(detail map[string]any) *Refusal {
+	r.Detail = detail
+	return r
+}
+
 // Error gives the refusal as one line.
 func (r *Refusal) Error() string {
 	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
-	if r.ID != "" {
-		s = "refused: " + r.ID + ": " + strings.TrimPrefix(s, "refused: ")
+	if r.ID != nil {
+		s = "refused: " + r.ID.String() + ": " + strings.TrimPrefix(s, "refused: ")
 	}
 	if r.Link != "" {
 		s += " See " + r.Link + "."

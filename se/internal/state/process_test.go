@@ -54,14 +54,14 @@ func TestProjectProcessCUE(t *testing.T) {
 
 	_ = tree.Seed("process/steps.cue", []byte(strings.Replace(projectSteps, `repeatable: true`, `repeatable: true, colour: "red"`, 1)))
 	_, err = Model(tree, nil)
-	if cause, _, ok := api.AsRefusal(err); !ok || !strings.HasPrefix(cause, "process/steps.cue cannot be read (line ") ||
+	if _, cause, _, ok := api.AsRefusal(err); !ok || !strings.HasPrefix(cause, "process/steps.cue cannot be read (line ") ||
 		!strings.Contains(cause, "colour") {
 		t.Errorf("unknown field: %#v", err)
 	}
 	// PS1.6: the remedy names the file as before the one reader.
 	_ = tree.Seed("process/steps.cue", []byte("broken {"))
 	_, err = Model(tree, nil)
-	if _, remedy, ok := api.AsRefusal(err); !ok || remedy != "fix steps.cue; then run the command again" {
+	if _, _, remedy, ok := api.AsRefusal(err); !ok || remedy != "fix steps.cue; then run the command again" {
 		t.Errorf("a syntax error: remedy %q", remedy)
 	}
 

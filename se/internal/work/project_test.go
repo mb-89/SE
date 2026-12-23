@@ -1,6 +1,7 @@
 package work
 
 import (
+	"strings"
 	"testing"
 
 	"se/internal/msg"
@@ -109,6 +110,12 @@ func TestNextNamesAForeignProject(t *testing.T) {
 	want := "foreign: their-repo is no SE project: SE keeps no state here\nremedy: se new makes this folder an SE project"
 	if got := x.ask(); got != want {
 		t.Errorf("next/get gave %q; want %q", got, want)
+	}
+	if err := r.tree.Seed("rig/.flow/flow.html", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := x.ask(); !strings.Contains(got, "run node rig/.flow/flow.html how dispatcher") || strings.Contains(got, "se new") {
+		t.Errorf("in a folder above a checkout of the flow next/get gave %q", got)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -90,8 +91,8 @@ func TestSameRefusalsAsToday(t *testing.T) {
 			t.Errorf("%s: got %v, want a refusal", c.name, err)
 			continue
 		}
-		if r.ID != resolve.IDManifest {
-			t.Errorf("%s: the refusal's ID is %q, want %q", c.name, r.ID, resolve.IDManifest)
+		if r.ID != errid.ResolveManifest {
+			t.Errorf("%s: the refusal's ID is %q, want %q", c.name, r.ID, errid.ResolveManifest)
 		}
 		at := "x.yaml: " + c.field + ": "
 		if !strings.HasPrefix(r.Cause, at) || !strings.Contains(r.Cause, c.cause) {

@@ -229,6 +229,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.templates.home
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.tests.direct
   source: default
   type: settings

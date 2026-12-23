@@ -11,6 +11,7 @@ import (
 
 	"se/internal/agent"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -62,9 +63,9 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	rest := words[len(strings.Fields(found)):]
 	switch {
 	case !t.In(resolve.PlaceSession):
-		return block(ev, cli.RefusedLine(&msg.Refusal{Cause: "/se:" + t.Name + " is no session command",
-			Expectation: "a command runs only in the places its manifest declares",
-			Remedy:      "run se " + t.Name + " in the shell, or ask the agent"})), true
+		return block(ev, cli.RefusedLine(msg.Refuse(errid.AgentCommandPlace, "/se:"+t.Name+" is no session command",
+			"a command runs only in the places its manifest declares",
+			"run se "+t.Name+" in the shell, or ask the agent"))), true
 	case t.NeedsAgent:
 		return sio.Answer{}, false
 	case slices.ContainsFunc(rest, func(w string) bool { return w == "-h" || w == "--help" }):
@@ -107,16 +108,16 @@ func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 	if len(names) == 0 {
 		return sio.Answer{}, false
 	}
-	return block(ev, cli.RefusedLine(&msg.Refusal{Cause: "/se:" + words[0] + " needs a command",
-		Expectation: "one of " + strings.Join(names, ", "), Remedy: "type one of them; add -h for its usage"})), true
+	return block(ev, cli.RefusedLine(msg.Refuse(errid.AgentCommandGroup, "/se:"+words[0]+" needs a command",
+		"one of "+strings.Join(names, ", "), "type one of them; add -h for its usage"))), true
 }
 
 // call sends the tool's request as the person and gives the answer as the shell shows it, and the warning lines of
 // the verdicts that allow with a cause (cli.Warning).
 func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string, []string, error) {
 	if h.Hub == nil {
-		return "", nil, &msg.Refusal{Cause: "no hub in this hook call", Expectation: "/se:" + t.Name + " asks the hub of the machine",
-			Remedy: "run se once in the project to start the hub, then type the command again"}
+		return "", nil, msg.Refuse(errid.HubNone, "no hub in this hook call", "/se:"+t.Name+" asks the hub of the machine",
+			"run se once in the project to start the hub, then type the command again")
 	}
 	p, err := h.Hub.Port(instance)
 	if err != nil {

@@ -89,10 +89,159 @@ help:
     kind: rule
     text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
     see: [cfg get]
-  - topic: settings.no-mark
-    kind: rule
-    text: "The key project: in se.yaml marks an SE project. Without it, a se.yaml can belong to another tool. Run se new at the top of the repository: it adds the key and keeps the rest."
-    see: [new]
+
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: settings.no-mark
+    description: The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool.
+    remedy: run se new at the top of the repository; it adds the key and keeps the rest
+  - id: settings.no-project
+    description: This folder is no SE project, so SE keeps no settings here.
+    remedy: run se new to make it one, or go to the folder of your project
+  - id: settings.no-chat
+    description: The command would change the setting for one chat, and a shell has no chat.
+    remedy: add --project to change it for the project, or type the command in the chat
+  - id: settings.no-reason
+    description: A change of a guard or of the project's settings needs a reason, so that others can follow it.
+    remedy: "give it with --why \"<why>\", or as why: beside the value in se.yaml"
+  - id: settings.person-only
+    description: Only the person changes settings, never the agent.
+    remedy: type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat
+  - id: settings.query
+    description: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
+    remedy: give the name of a setting; se cfg get '*' lists them all
+  - id: settings.key.unknown
+    description: No setting has this name.
+    remedy: look the name up with se cfg get '*', then correct it
+  - id: settings.key.old
+    description: An older part of SE keeps this setting, and se cfg does not reach it.
+    remedy: use se config show and se config set for it, as the line says
+  - id: settings.key.many
+    description: The name fits more than one setting. SE changes many at once only when you say so.
+    remedy: give the full name of one setting, or add --batch to change them all
+  - id: settings.key.twice
+    description: A settings file sets the same key two times, so nobody can tell which value counts.
+    remedy: delete one of the two lines
+  - id: settings.key.moved
+    description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
+    remedy: move it to the place that the line names
+  - id: settings.module.unknown
+    description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
+    remedy: move it to the place that the line names
+  - id: settings.value
+    description: The setting does not take this value, so it has no effect.
+    remedy: use one of the values that the line names
+  - id: settings.param.schema
+    description: A module declares a setting whose rule for its values SE cannot read.
+    remedy: correct the schema of the setting in the module.yaml that the line names
+  - id: settings.param.no-default
+    description: A module declares a setting that has no default value.
+    remedy: mark the default with * in the schema of the setting, like *"warn" or *5
+  - id: settings.file.unreadable
+    description: SE cannot open a settings file. Until it can, the values of that file do not count.
+    remedy: check that the file is there and that you may read it
+  - id: settings.file.form
+    description: "A settings file is not written as key: value lines, so SE does not use it."
+    remedy: correct the line that the message names; se status shows it again
+  - id: settings.file.field
+    description: A setting that is written over several lines has a part that SE does not know.
+    remedy: keep only value, why and by under the key
+  - id: settings.local.tracked
+    description: Git keeps the file with your local paths. These paths are right on your machine only.
+    remedy: take the file out of Git and add it to .gitignore; the line gives the commands
+  - id: settings.local.key
+    description: The file for your local paths holds a setting that belongs to the whole project.
+    remedy: move it to se.yaml
+  - id: settings.local.path
+    description: An entry in the file for your local paths names a component and no folder.
+    remedy: write the folder of your copy after editable:, or remove the entry
+  - id: settings.local.editable
+    description: The file se.yaml says where your own copy of a component is. That is true on your machine only.
+    remedy: move editable from se.yaml to the file for local paths that the line names
+  - id: settings.component.list
+    description: The list components in se.yaml is not written in the form that SE reads.
+    remedy: "write each entry as <name>: {version: <version>}"
+  - id: settings.component.pin
+    description: SE cannot read the version that is asked for a component.
+    remedy: write it like 1.4.2, ^1.4 or >=1.2,<2
+  - id: settings.component.conflict
+    description: Two parts of the project ask for versions of one component that do not fit together.
+    remedy: change one of the two versions that the line names, so that one release fits both
+  - id: settings.component.release
+    description: SE cannot read the chosen release of a component from its remote.
+    remedy: check that you reach the remote; else remove the component from se.lock, and SE chooses a release again
+  - id: settings.component.copy
+    description: The folder that you named as your copy of a component is not a copy that SE can use.
+    remedy: correct the folder in the file for local paths, or remove the entry to use the release
+  - id: settings.component.unused
+    description: You named a folder for a component that the project does not use.
+    remedy: add the component to components in se.yaml, or remove the entry
+  - id: settings.component.not-found
+    description: None of the remotes of this clone leads to a release of the component that fits.
+    remedy: add a remote of an owner who has the component, with git remote add
+  - id: settings.component.remotes
+    description: Git does not say which remotes this clone has, and SE looks for components there.
+    remedy: run the setup in a clone of the repository
+  - id: settings.component.lock
+    description: SE cannot read se.lock, the list of the releases that it chose.
+    remedy: delete se.lock and run the setup again; SE then chooses each release again
+  - id: state.foreign
+    description: This folder is no SE project, so SE writes nothing here.
+    remedy: go to the folder of your project, or run se new to make this one a project
+  - id: state.newer
+    description: A file of the project was written by a newer SE than yours.
+    remedy: update SE with RUNME --upgrade
+  - id: state.format
+    description: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
+    remedy: correct the file as the line says, or move it away; then run the command again
+  - id: state.process
+    description: SE cannot read the file that holds the steps of your process.
+    remedy: correct the file as the line says, then run the command again
+  - id: state.read
+    description: SE cannot read a file of the project.
+    remedy: check that the file is there and that you may read it, then run the command again
+  - id: state.write
+    description: SE cannot write a file of the project.
+    remedy: check that the disk has room and that you may write in the folder, then run the command again
+  - id: state.step.unknown
+    description: The process of this project has no step of this name.
+    remedy: use the step that the line proposes; se state lists the steps
+  - id: state.step.empty
+    description: The step has written nothing yet, so there is nothing to keep.
+    remedy: write the output of the step where the line says, then run the command again
+  - id: state.step.held
+    description: The output of the step is kept already, and nothing changed since then.
+    remedy: go on with se next; if you want to record that it still holds, use the command that the line names
+  - id: state.step.incomplete
+    description: The step is not done. Its output does not say everything that the step asks for.
+    remedy: write what the line names, then run the command again
+  - id: state.step.tests
+    description: The step is not done, because its tests do not do what the step needs. Before the build they must fail, and after it they must pass.
+    remedy: do what the line says, then run the command again
+  - id: state.step.documents
+    description: The step is not done, because the README does not lead to the list of the documents.
+    remedy: add the line that the message gives to the README, then run the command again
+  - id: state.change.unknown
+    description: The project has no request for a change with this number.
+    remedy: use the number that the line proposes, or make a new one with se change add
+  - id: state.change.closed
+    description: The request for a change is closed already.
+    remedy: nothing to do; for a new idea use se change add
+  - id: state.new.already
+    description: This folder is an SE project already.
+    remedy: go on with se next; for another project, go to another folder
+  - id: state.new.name
+    description: A new project gets a folder of its name, and this name does not work for a folder.
+    remedy: give a plain name with no / or \
+  - id: state.new.taken
+    description: A file or a folder with this name is here already, and SE does not touch it.
+    remedy: choose another name
+  - id: state.new.who
+    description: Git does not know your name and your email, and it needs them to keep your work.
+    remedy: set them with the two commands that the line gives, then run se new again
+  - id: state.new.mark
+    description: SE cannot add its mark to the se.yaml that is here.
+    remedy: "add the line project: to se.yaml by hand, and below it name: and the name of the project"
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -105,6 +254,7 @@ ports:
   findings: {port: out finding, name: findings/settings}
   manifests: {port: in item, name: registry/manifests}
   install: {port: in item, name: install/record}
+  files: {port: in state, name: files/changed}
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   guard: {port: call action verdict, name: guard/check}

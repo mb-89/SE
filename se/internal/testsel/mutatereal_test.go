@@ -155,3 +155,18 @@ func TestRealMutateAfterAKill(t *testing.T) {
 		t.Errorf("left in %s: %q", mutateDir, names)
 	}
 }
+
+// The words of the real go at its time limit: the test that hangs and the one that did not start are not finished.
+func TestRealPackageOverItsTime(t *testing.T) {
+	x, _ := realWorld(t, map[string]string{"a/a_test.go": "package a\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestDone(t *testing.T) {}\n\n" +
+		"func TestHangs(t *testing.T) { t.Run(\"x\", func(t *testing.T) { time.Sleep(time.Hour) }) }\n\nfunc TestLater(t *testing.T) {}\n"})
+	const limit = "-timeout=1s"
+	p := x.Programs.(programs.Real)
+	p.Env = append(os.Environ(), "GOFLAGS="+limit)
+	x.Programs, x.Env = p, map[string]string{RealVar: "1", "GOFLAGS": limit}
+	o, err := All(x, []string{"a/a_test.go"}, "HEAD")
+	const want = "the package a was stopped after 1s; 2 tests had not finished: TestHangs, TestLater; then ran TestHangs for 1s"
+	if err != nil || !slices.Equal(o.OverTime, []string{want}) || o.Passed != 1 || o.Failed != 0 {
+		t.Errorf("%d passed, %d failed, %q, %v; want 1, 0 and %q", o.Passed, o.Failed, o.OverTime, err, want)
+	}
+}

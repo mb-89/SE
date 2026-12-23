@@ -17,6 +17,15 @@ commands:
         help: the question or the words to search for; without it, the general help
         positional: true
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: help.question
+    description: SE takes one question at a time.
+    remedy: write it after the command, like se help <word>
+  - id: help.templates
+    description: SE cannot read the forms of its documents, so it cannot explain their fields.
+    remedy: correct the form that the line names; if you did not change one, run RUNME setup repair
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Help"

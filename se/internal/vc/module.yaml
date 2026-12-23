@@ -21,6 +21,93 @@ help:
     kind: rule
     text: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate. Push the branch.
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: vc.git
+    description: Git could not do a step that SE needs. The line gives the words of Git.
+    remedy: do what the words of Git say, then run the command again
+  - id: vc.owner
+    description: Git does not work in this folder, because it belongs to another user of the machine.
+    remedy: if you trust that user, allow the folder with the command that the line gives
+  - id: vc.no-repository
+    description: This folder is in no Git repository, and SE keeps its work in Git.
+    remedy: go to the folder of your project, or run se new <name> to make one
+  - id: vc.branch.none
+    description: No branch is checked out, so SE does not know where your work belongs.
+    remedy: change to your work branch with git switch <branch>, then run the command again
+  - id: vc.branch.default
+    description: You are on the main branch, and work never goes there directly.
+    remedy: change to a work branch with git switch <branch>, then run the command again
+  - id: vc.default.none
+    description: Git does not say which branch is the main branch of the project.
+    remedy: name it with git config init.defaultBranch <branch>, then run the command again
+  - id: vc.ask
+    description: A part of SE asked for a Git operation in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+  - id: vc.conflict
+    description: Two branches changed the same lines, so Git cannot join them.
+    remedy: merge the target into your branch, solve the conflicts, then try again
+  - id: vc.moved
+    description: Somebody else pushed to this branch in the meantime.
+    remedy: fetch and merge the branch, test it again, then push
+  - id: vc.ref.unknown
+    description: The project has no branch, tag or commit of this name.
+    remedy: check the name; git log lists the commits
+  - id: vc.path.unknown
+    description: The commit does not hold this file.
+    remedy: check the path of the file and the commit
+  - id: vc.id.prefix
+    description: The first part of an ID is 1 to 4 letters, such as REQ or D.
+    remedy: write the prefix in that form
+  - id: vc.id.count
+    description: SE gives a limited number of new IDs at once.
+    remedy: ask for a number that the line allows
+  - id: vc.id.new
+    description: The project does not use IDs with this first part yet.
+    remedy: check the spelling; for a new one, say what it is for, as the line shows
+  - id: vc.id.index
+    description: SE cannot see which IDs the project uses already, so it gives no new one.
+    remedy: run the command again; SE then starts its background program
+  - id: vc.id.random
+    description: The machine gave no random number, and SE needs one for a new ID.
+    remedy: restart the machine; if the line comes again, report it
+  - id: vc.id.ledger
+    description: SE cannot read or write its list of the IDs that it gave on this machine.
+    remedy: check that the disk has room and that you may write in the folder .se
+  - id: vc.decision.incomplete
+    description: A decision needs a title, two or more options, the choice and its reason.
+    remedy: add what the line names
+  - id: vc.decision.unknown
+    description: The project has no decision with this ID.
+    remedy: check the ID in docs/decisions
+  - id: vc.change.incomplete
+    description: A request for a change needs a title, and a reason when you close it.
+    remedy: add what the line names
+  - id: vc.change.other
+    description: The ID belongs to something else than a request for a change.
+    remedy: give an ID that starts with CR-
+  - id: vc.create.exists
+    description: This folder is a Git repository already, and SE does not make a second one.
+    remedy: start in an empty folder
+  - id: vc.create.no-token
+    description: SE may not make a repository on GitHub for you, because it has no right to.
+    remedy: give SE a token that may make repositories, as the line says
+  - id: vc.create.name-taken
+    description: GitHub does not take the name of the repository. You may have one with this name.
+    remedy: choose another name
+  - id: vc.create.local-failed
+    description: The repository on GitHub is there, but the one on this machine failed.
+    remedy: delete the repository on GitHub, or run se new again in an empty folder with another name
+  - id: private.list
+    description: A line of your list of private words is no pattern that SE can read.
+    remedy: correct the line that the message names
+  - id: private.kind
+    description: SE does not know what kind of text is about to leave the machine, so it does not check it.
+    remedy: name one of the kinds that the line gives
+  - id: private.note
+    description: A note of yours was about to leave this machine as you wrote it. SE stopped it.
+    remedy: write what matters in the report of the session, and send that
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"

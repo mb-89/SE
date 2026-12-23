@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"se/internal/errid"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
 	"slices"
@@ -194,6 +195,46 @@ func TestClashIsRefused(t *testing.T) {
 	}
 }
 
+// ER1.0 T4, new 6.5 sentence: load refuses a manifest error whose ID starts with no word of its module, or that two
+// manifests declare. The words of a module are its element name and the last folders of its code.
+func TestManifestErrors(t *testing.T) {
+	entry := func(id, description, remedy string) string {
+		return "errors:\n  - {id: " + id + ", description: \"" + description + "\", remedy: \"" + remedy + "\"}\n"
+	}
+	const code = "code: [internal/tank, cmd/se-pump]\n"
+	for _, id := range []string{"sample.a", "sample.port.not-taken", "tank.a2", "se-pump.b"} {
+		if _, err := resolve.Parse("x.yaml", []byte(minimal+code+entry(id, "d", "r"))); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	for name, c := range map[string]struct{ data, want string }{
+		"a word of no module":  {entry("valve.a", "d", "r"), "valve.a"},
+		"a folder in the path": {entry("internal.a", "d", "r"), "internal.a"},
+		"the shell's word":     {entry("se.unexpected", "d", "r"), "se.unexpected"},
+		"no what":              {entry("sample", "d", "r"), "errors[0].id"},
+		"a capital":            {entry("sample.Bad", "d", "r"), "sample.Bad"},
+		"no description":       {entry("sample.a", "", "r"), "errors[0].description"},
+		"no remedy":            {entry("sample.a", "d", ""), "errors[0].remedy"},
+		"twice":                {entry("sample.a", "d", "r") + "  - {id: sample.a, description: d, remedy: r}\n", "error IDs"},
+	} {
+		_, err := resolve.Parse("x.yaml", []byte(minimal+code+c.data))
+		refusal(t, name, err, c.want)
+	}
+	_, err := resolve.Load(fstest.MapFS{"a.yaml": {Data: []byte(minimal + code + entry("tank.a", "d", "r"))},
+		"b.yaml": {Data: []byte("template: manifest/1\nelement: tank\n" + entry("tank.a", "d", "r"))}}, "root")
+	refusal(t, "two manifests", err, "tank.a", "root/a.yaml")
+}
+
+// ER1.4, new 6.5 sentence: the ID of an error may start with the first word of a request that the module answers.
+func TestIDOfARequestName(t *testing.T) {
+	const add = "errors:\n  - {id: notes.no-text, description: d, remedy: r}\nports:\n  "
+	if _, err := resolve.Parse("x.yaml", []byte(minimal+add+"add: {port: answer request answer, name: notes/add}\n")); err != nil {
+		t.Errorf("a module that answers notes/add: %v", err)
+	}
+	_, err := resolve.Parse("x.yaml", []byte(minimal+add+"add: {port: call request answer, name: notes/add}\n"))
+	refusal(t, "a module that asks notes/add", err, "errors[0].id")
+}
+
 // M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
 // parameter and guard before the extra entries.
 func TestItemCarriesTheManifest(t *testing.T) {
@@ -240,7 +281,7 @@ func TestItemCarriesTheManifest(t *testing.T) {
 		}
 	}
 	want := []string{"command sample run", "command sample list", "parameter sample.cap", "parameter sample.mode",
-		"guard guard.sample.no-delete", "term sample", "topic running samples"}
+		"guard guard.sample.no-delete", "error sample.no-target", "term sample", "topic running samples"}
 	if !slices.Equal(got, want) {
 		t.Errorf("help entries %v, want %v", got, want)
 	}
@@ -309,9 +350,12 @@ func TestReservedIsReadStrictly(t *testing.T) {
 
 // ST1.8 T1 and T2: the refusal of a schema carries the ID of its rule.
 func TestParameterSchemaRefusalIDs(t *testing.T) {
-	for _, c := range []struct{ schema, id string }{
-		{"int & >=1", resolve.IDParamNoDefault},
-		{"'int & >= | *1'", resolve.IDParamSchema},
+	for _, c := range []struct {
+		schema string
+		id     errid.ID
+	}{
+		{"int & >=1", errid.SettingsParamNoDefault},
+		{"'int & >= | *1'", errid.SettingsParamSchema},
 	} {
 		_, err := resolve.Parse("x.yaml", []byte(minimal+"parameters:\n  - {key: sample.cap, schema: "+c.schema+", help: h}\n"))
 		var r *msg.Refusal

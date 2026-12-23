@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -34,8 +35,8 @@ func TestCfgGetFromNewPlace(t *testing.T) {
 // T2 (card, MOD1.13): a key under a module that is no candidate is refused with settings.module.unknown.
 func TestKeyOfNoCandidate(t *testing.T) {
 	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      ghost:\n        finding.no-example: warn\n")
-	if len(probs) != 1 || probs[0].ID != IDModuleUnknown || !strings.Contains(probs[0].Cause, "no module of the project") {
-		t.Fatalf("problems %v; want one %s", probs, IDModuleUnknown)
+	if len(probs) != 1 || probs[0].ID != errid.SettingsModuleUnknown || !strings.Contains(probs[0].Cause, "no module of the project") {
+		t.Fatalf("problems %v; want one %s", probs, errid.SettingsModuleUnknown)
 	}
 	if s := find(t, ss, "finding.no-example"); s.Source != "default" {
 		t.Errorf("the refused value applies: %+v", s)
@@ -46,8 +47,8 @@ func TestKeyOfNoCandidate(t *testing.T) {
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
 	ss, probs := placeOf(t, "finding.no-example: warn\nproject.name: demo\n")
-	if len(probs) != 1 || probs[0].ID != IDKeyMoved || !strings.Contains(probs[0].Remedy, "components.se.config.checks") {
-		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, IDKeyMoved)
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "components.se.config.checks") {
+		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, errid.SettingsKeyMoved)
 	}
 	if s := find(t, ss, "finding.no-example"); s.Source != "default" {
 		t.Errorf("the moved value applies: %+v", s)

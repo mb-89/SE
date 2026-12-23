@@ -412,6 +412,23 @@ func label(text, name string, all []msg.Named) string {
 	return rest[:end]
 }
 
+// Needs gives the places where a process keeps the requirements of its project, a file or a folder with "/": what its tests
+// must name.
+func Needs(holds []msg.Hold) []string {
+	var out []string
+	for _, h := range holds {
+		if h.Tests == "" {
+			continue
+		}
+		for _, n := range h.Names {
+			if !slices.Contains(out, n.From) {
+				out = append(out, n.From)
+			}
+		}
+	}
+	return out
+}
+
 // Traced says whether a document of the process traces the code file p with the text own: an output that must name items
 // names the file, or its folder below a top one, or the file is such an output itself and names an item. doc is the
 // document where a file can be named; "" when the process has none. read gives the text of a file, "" for none.

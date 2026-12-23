@@ -52,7 +52,7 @@
    {
     "tool": "Bash",
     "input": {
-     "command": "git add docs/glossary.md && git commit -q -m 'glossary: the clamp force is in newton'"
+     "command": "git switch -q -c glossary && git add docs/glossary.md && git commit -q -m 'glossary: the clamp force is in newton'"
     }
    },
    {
@@ -74,13 +74,6 @@
     "tool": "Bash",
     "input": {
      "command": "se shape"
-    },
-    "fails": true
-   },
-   {
-    "tool": "Bash",
-    "input": {
-     "command": "git checkout -b shape && se shape"
     }
    },
    {

@@ -109,6 +109,7 @@ func TestSearchRule(t *testing.T) {
 		{"how do workers start?", "se help how workers start"}, // 2: the most words win
 		{"what do we do next?", "se help next"},                // 2: a command
 		{"workers.cap", "se help workers.cap"},                 // 1: a key
+		{"git.force-push", "se help guard.git.force-push"},     // 1: a guard as its refusal names it
 	} {
 		if a := Answer(es, c.q); a.Link != c.link || len(a.Lines) != 0 {
 			t.Errorf("se help %s: link %q, lines %q; want %s", c.q, a.Link, a.Lines, c.link)
@@ -161,6 +162,36 @@ func TestRuleEntryIsFound(t *testing.T) {
 	}
 	if a := Answer(builtin(t), "boundary.git"); a.Link != "se help boundary.git" || !strings.Contains(a.Text, "Git") {
 		t.Errorf("se help boundary.git: %+v; want the rule's entry", a)
+	}
+}
+
+// ER1.0 T6, new 6.5 sentence: se help tools.not-built shows the error's description and remedy. The question goes past
+// the settings and the templates, as in Ask.
+func TestHelpShowsAnError(t *testing.T) {
+	ts, err := Templates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := resolve.Value(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, it := range items {
+		errs, _ := it.Fields["errors"].([]any)
+		for _, e := range errs {
+			n++
+			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)
+			if a, ok := Resolve(nil, builtin(t), ts, id); ok {
+				t.Errorf("se help %s is taken for a setting or a field: %+v", id, a)
+			}
+			if a := Answer(builtin(t), id); a.Link != "se help "+id || !strings.Contains(a.Text, says) || !strings.Contains(a.Text, remedy) {
+				t.Errorf("se help %s: %+v", id, a)
+			}
+		}
+	}
+	if a := Answer(builtin(t), "tools.not-built"); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
+		t.Errorf("%d errors; se help tools.not-built: %+v", n, a)
 	}
 }
 

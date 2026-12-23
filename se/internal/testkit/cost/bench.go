@@ -107,7 +107,7 @@ func referenceText() int {
 }
 
 // Operations are the reference operations of the conversion factor, by name: plain Go, the kind of work SE's own
-// code does. They run in the process alone: the file part of the reference task is left out, since Cachegrind does
+// code does. They run in the process alone: the file part of the reference task is left out, since Callgrind does
 // not count the kernel's work. So is the SHA-256 part: Go picks its SHA code by the CPU's features, and Valgrind's
 // CPU has other features than the real one, so the count would not match the native time.
 func Operations() map[string]func() {

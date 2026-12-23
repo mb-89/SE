@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -13,7 +14,6 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
-	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -191,11 +191,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
-	var holds []msg.Hold
-	for _, s := range t.steps() {
-		holds = append(holds, s.Holds...)
-	}
-	return wstate.Traced(holds, p, string(b), func(p string) string {
+	return wstate.Traced(t.outputs(), p, string(b), func(p string) string {
 		t.rests.links = append(t.rests.links, p)
 		text, _ := t.read(p) // a document that is not there names nothing
 		return string(text)
@@ -283,15 +279,28 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// blockUse is mod-001 (C17, F38): an entry of another module's block list in a code file.
+// blockUse is mod-001 (C17, F38): each line of a code file with an entry of another module's block list.
 func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	ms := t.modules("mod-001")
 	own, _ := ModuleOf(ms, p)
 	var out []Finding
 	for _, m := range ms {
 		for _, e := range m.Blocks {
-			if m.Name != own.Name && strings.Contains(string(b), e) {
-				out = append(out, Finding{Line: lineOf(b, e), Cause: "holds " + e + " of " + m.Name + "'s block list",
+			if m.Name == own.Name || e == "" {
+				continue
+			}
+			for line, at := 0, 0; ; {
+				i := bytes.Index(b[at:], []byte(e))
+				if i < 0 {
+					break
+				}
+				at += i + len(e)
+				if n := bytes.Count(b[:at-len(e)], []byte("\n")) + 1; n > line {
+					line = n
+				} else {
+					continue // the same line holds it twice
+				}
+				out = append(out, Finding{Line: line, Cause: "holds " + e + " of " + m.Name + "'s block list",
 					Remedy: "call the module " + m.Name + " instead"})
 			}
 		}

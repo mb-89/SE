@@ -120,7 +120,7 @@ func mustClaim(t *testing.T, c *Claims, res string, want int) {
 	}
 }
 
-// follower is a connection that tells its client of each new hub, as Real with Follow does.
+// follower is a connection that tells its client of each new hub, as lasting does.
 type follower struct {
 	Conn
 	tell *func()
@@ -215,37 +215,5 @@ func restartReal(t *testing.T, x machine) {
 		return derr != nil
 	}); err != nil {
 		t.Fatal("the killed hub still answers")
-	}
-}
-
-// C-T5 (card): a client with Follow follows a restarted hub to its new port, and its claims count again (C10).
-func TestRealClientFollowsARestartedHub(t *testing.T) {
-	x := realMachine(t)
-	r := x.m.(Real)
-	r.Follow = true
-	conn, _, err := Start(r, x.c, "ws-one")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	c := NewClaims(conn, "log", 0)
-	mustClaim(t, c, "module:log:1.2.0", 1)
-	first, _ := r.Standing()
-	restartReal(t, x)
-	other, _, err := Start(Real{Dir: r.Dir, Exe: r.Exe, Env: r.Env, Doors: r.Doors}, x.c, "ws-two") // a new hub on a new port
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer other.Close()
-	if second, _ := r.Standing(); second.URL == first.URL {
-		t.Fatalf("the new hub has the old address %s", first.URL)
-	}
-	o := NewClaims(other, "hub", 0)
-	if err := waitFor(func() bool { n, _ := o.Count("module:log:1.2.0"); return n == 1 }); err != nil {
-		n, _ := o.Count("module:log:1.2.0")
-		t.Fatalf("on the new hub the count is %d; want 1: the client followed and claimed again", n)
-	}
-	if err := conn.Flush(); err != nil {
-		t.Fatalf("the following client: %v", err)
 	}
 }

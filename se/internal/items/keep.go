@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -111,15 +112,15 @@ func (k *keeper) open(r *run) error {
 	if err != nil {
 		return fail(err)
 	}
+	srv := NewServer(x, k.o.Tree)
+	srv.on(k.o.Port)
 	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
-		Also: k.o.Also, Local: k.o.Local, Moved: k.again})
+		Reporter: srv.rep, Also: k.o.Also, Local: k.o.Local, Moved: k.again})
 	if err != nil {
 		return fail(err)
 	}
-	r.w = w
-	r.s = NewServer(x, k.o.Tree)
-	r.s.Fresh = w.Fresh
-	r.s.on(k.o.Port)
+	srv.Fresh = w.Fresh
+	r.w, r.s = w, srv
 	return nil
 }
 
@@ -173,12 +174,12 @@ func (k *keeper) once(ask msg.Message) ([]msg.Message, *run, error) {
 		select {
 		case <-r.ready: // a clock that a test moved
 		default:
-			return nil, &run{}, refuse("SE still reads the project's items for the first time",
+			return nil, &run{}, refuse(errid.ItemsStarting, "SE still reads the project's items for the first time",
 				"the item index is there before it is asked", "wait some seconds, then run the command again")
 		}
 	}
 	if r.err != nil {
-		return nil, &run{}, refuse("the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
+		return nil, &run{}, refuse(errid.ItemsIndex, "the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
 			"check the files and Git as the cause says, then run the command again")
 	}
 	out, err := r.s.Ask(ask)

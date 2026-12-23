@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -25,10 +24,6 @@ type Real struct {
 	Exe  string
 	Args []string
 	Env  []string
-	// Follow makes a long-lived client (a module, the language server) follow a restarted hub to its new port: it
-	// reconnects, and each dial reads the standing file again (HUB1.7 C9). A hook and a short se call leave it off:
-	// they must fail within their wait (DEC-U84).
-	Follow bool
 	Doors
 }
 
@@ -43,9 +38,6 @@ type Doors struct {
 	Lock TryLock
 	// Procs starts the module programs (programs.Modules, HUB1.4 S17).
 	Procs Procs
-	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
-	// HUB1.7 C9).
-	Redial func(url func() (string, error)) nats.CustomDialer
 	// Program gives the stamp of the daemon's program file (programs.StampOf): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
@@ -174,72 +166,28 @@ func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }
 func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
-// the standing file again (H9).
+// the standing file again (H9), as lasting does for a client that lives long.
 func (r Real) Dial(url, token string) (Conn, error) {
-	hooks, ended := &reconnects{}, make(chan struct{})
-	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
-	if r.Follow {
-		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(r.follower()),
-			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
-			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
-	}
-	nc, err := nats.Connect(url, append(opts, nats.ClosedHandler(func(*nats.Conn) { close(ended) }))...)
+	ended := make(chan struct{})
+	nc, err := nats.Connect(url, nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second),
+		nats.ClosedHandler(func(*nats.Conn) { close(ended) }))
 	if err != nil {
 		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
 			return nil, ErrUnknownToken
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc, hooks, ended}, nil
-}
-
-// follower gives the dialer of a client that follows a restarted hub: each dial goes to the address that the
-// standing file names now, whatever address the client asks for, as a restarted hub listens on a new port (C9). The
-// dial itself is the programs door's (DEC-U63).
-func (r Real) follower() nats.CustomDialer {
-	return r.Redial(func() (string, error) {
-		st, err := r.Standing()
-		return st.URL, err
-	})
-}
-
-// reconnects are the functions a Conn runs after each reconnect.
-type reconnects struct {
-	mu  sync.Mutex
-	fns []func()
-}
-
-func (h *reconnects) add(fn func()) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.fns = append(h.fns, fn)
-}
-
-func (h *reconnects) run() {
-	h.mu.Lock()
-	fns := append([]func(){}, h.fns...)
-	h.mu.Unlock()
-	for _, fn := range fns {
-		go fn() // not in the client's own callback goroutine: fn sends requests
-	}
+	return natsConn{nc, ended}, nil
 }
 
 // natsConn is a Conn over a NATS connection.
 type natsConn struct {
 	nc    *nats.Conn
-	hooks *reconnects
 	ended chan struct{} // closes with the connection; nil: nobody asked for it (Dial)
 }
 
 // Ended gives a channel that closes when the connection ended for good.
 func (c natsConn) Ended() <-chan struct{} { return c.ended }
-
-// onReconnect runs fn after each reconnect of a following connection.
-func (c natsConn) onReconnect(fn func()) {
-	if c.hooks != nil {
-		c.hooks.add(fn)
-	}
-}
 
 func (c natsConn) Publish(subject string, data []byte) error {
 	return closed(c.nc.Publish(subject, data))

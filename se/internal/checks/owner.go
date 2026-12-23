@@ -17,6 +17,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/items"
@@ -66,8 +67,12 @@ type Owner struct {
 	looked  string                       // the commits and the runs that open rests on
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
-	heard atomic.Value // the mark that files/changed told last
-	wake  chan struct{}
+	merges state.Merges // whether a push has the tree
+
+	besides sync.Mutex   // guards theirs
+	theirs  []string     // the files whose findings a run beside the owner kept
+	heard   atomic.Value // the mark that files/changed told last
+	wake    chan struct{}
 }
 
 // followed is what the owner knows of one file: its findings, and what they rest on.
@@ -85,6 +90,7 @@ func Own(x sio.IO, p sio.HubPort) (func(), error) { return own(&Owner{x: x}, p) 
 
 func own(o *Owner, p sio.HubPort) (func(), error) {
 	o.wake, o.due = make(chan struct{}, 1), map[string]bool{}
+	o.merges.Files, o.merges.Git = o.x.Files, o.x.VCS
 	o.said = "?" // an owner before this one can have left its finding
 	unwatch, err := p.Watch(items.FilesName, func(v sio.Value) {
 		for _, m := range v.Messages {
@@ -139,6 +145,7 @@ func (o *Owner) nudge() {
 // tried again.
 func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 	o.mu.Lock()
+	o.after()
 	var err error
 	was := o.mark
 	if o.mark == "" || o.heard.Load() != any(o.mark) { // an index without a watcher gives a new mark at each ask
@@ -160,6 +167,24 @@ func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 		o.mu.Unlock()
 	}
 	return err == nil
+}
+
+// after makes the files due whose findings a run beside the owner kept, and what the owner keeps of the whole tree: that
+// run can have read older texts. A file that Git ignores stays with who checked it. The caller holds o.mu.
+func (o *Owner) after() {
+	o.besides.Lock()
+	ps := o.theirs
+	o.theirs = nil
+	o.besides.Unlock()
+	if len(ps) == 0 {
+		return
+	}
+	for _, p := range ps {
+		if _, held := o.files[p]; held || !exists(o.x.Files, p) {
+			o.due[p] = true
+		}
+	}
+	o.left, o.looked, o.still = nil, "", ""
 }
 
 // step checks a batch of the files that are due, and says whether more can be due. news says whether the work it ends
@@ -214,7 +239,7 @@ func (o *Owner) look() error {
 	if len(o.due) > 0 || len(o.bad) > 0 {
 		return nil
 	}
-	if !o.se {
+	if !o.se || o.merges.Now() { // the push looks at its merge itself
 		return nil
 	}
 	base, err := settled(o.x)
@@ -236,7 +261,9 @@ func (o *Owner) look() error {
 	texts := revs + " " + hashOf(string(now))
 	open, still := []Look(nil), true
 	if o.still != texts {
-		if open, still, err = looks(o.x, g); err != nil {
+		t := newRun(o.x)
+		t.project = o.project
+		if open, still, err = looks(t, g); err != nil {
 			return err
 		}
 	}
@@ -330,7 +357,11 @@ func (o *Owner) pull() error {
 		}
 		return tree, nil
 	}
-	if ch.All || ch.New {
+	for _, p := range ch.Paths {
+		o.merges.Heard(p)
+	}
+	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
+		o.merges.Heard(state.UnderWayPath)
 		if _, err := inTree(); err != nil {
 			return err
 		}
@@ -495,7 +526,7 @@ func (o *Owner) check(ps []string) error {
 			if isCode(p) {
 				f.serves = servedBy(b)
 			}
-			f.nodes = nodesOf(p, b)
+			f.nodes = nodesOf(p, b, t.needs())
 			t.texts[p], now[p] = b, f
 		}
 		run = append(run, p)
@@ -522,6 +553,9 @@ func (o *Owner) check(ps []string) error {
 		f, there := now[p]
 		if held && !slices.Equal(was.serves, f.serves) {
 			o.dueWhere(func(f followed) bool { return f.rests.uses })
+		}
+		if o.doorsChanged(p, t.texts[p]) {
+			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
 		}
 		if !reflect.DeepEqual(was.nodes, f.nodes) {
 			o.trace = nil
@@ -574,8 +608,8 @@ func (o *Owner) tell(err error) {
 func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, &msg.Refusal{Cause: RunName + " got a " + msg.NameOf(ask), Expectation: "a request with paths",
-			Remedy: "send a request message"}
+		return nil, msg.Refuse(errid.MsgType, RunName+" got a "+msg.NameOf(ask), "a request with paths",
+			"send a request message")
 	}
 	all, _ := r.Args["all"].(bool)
 	trace, _ := r.Args["trace"].(bool)
@@ -587,12 +621,20 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			ps = append(ps, p)
 		}
 	}
+	if kept, _ := r.Args["kept"].(bool); kept { // the run waits for no check
+		o.besides.Lock()
+		o.theirs = append(o.theirs, ps...)
+		o.besides.Unlock()
+		o.nudge()
+		return items.Record(RunName, Result{})
+	}
 	if len(ps) == 0 && !all && !trace && !open {
-		return nil, &msg.Refusal{Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
-			Remedy: "name the files to check"}
+		return nil, msg.Refuse(errid.ChecksAsk, "the ask names no file", "paths: at least one path of the repository",
+			"name the files to check")
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.after()
 	if err := o.pull(); err != nil { // what changed before the ask counts
 		return nil, err
 	}

@@ -65,19 +65,23 @@ func alone(fs []Finding) []Finding {
 // grouped gives the findings by rule, the most frequent first: the count, some examples, the folders with the most, and how
 // to work them off. "" when they are few, or all of one file: then a list says more.
 func grouped(found []Finding) string {
-	by := map[string][]Finding{}
+	type kind struct{ rule, severity string } // the old places of a rule can be warnings beside its errors
+	by := map[kind][]Finding{}
 	files := map[string]bool{}
 	for _, f := range found {
-		by[f.Rule], files[f.Path] = append(by[f.Rule], f), true
+		k := kind{f.Rule, f.Severity}
+		by[k], files[f.Path] = append(by[k], f), true
 	}
 	if len(found) <= maxListed || len(files) == 1 {
 		return ""
 	}
-	rules := slices.SortedFunc(maps.Keys(by), func(a, b string) int { return cmp.Or(len(by[b])-len(by[a]), strings.Compare(a, b)) })
+	rules := slices.SortedFunc(maps.Keys(by), func(a, b kind) int {
+		return cmp.Or(len(by[b])-len(by[a]), strings.Compare(a.rule, b.rule), strings.Compare(a.severity, b.severity))
+	})
 	var out []string
 	next := ""
-	for _, id := range rules {
-		fs := by[id]
+	for _, k := range rules {
+		id, fs := k.rule, by[k]
 		in := map[string]bool{}
 		var examples []Finding
 		for _, f := range fs {
@@ -86,7 +90,7 @@ func grouped(found []Finding) string {
 			}
 			in[f.Path] = true
 		}
-		head := fmt.Sprintf("%d %s %s", len(fs), id, fs[0].Severity)
+		head := fmt.Sprintf("%d %s %s", len(fs), id, k.severity)
 		if len(in) > 1 {
 			head += fmt.Sprintf(" in %d files", len(in))
 		}
@@ -109,7 +113,7 @@ func grouped(found []Finding) string {
 		}
 	}
 	if next == "" {
-		next = rules[0]
+		next = rules[0].rule
 	}
 	return strings.Join(append(out,
 		fmt.Sprintf("work them off one rule or one folder at a time: se check <rule>, se check <folder> or se check <rule> <folder> lists them all when they are at most %d; for example: se check %s", maxListed, next),

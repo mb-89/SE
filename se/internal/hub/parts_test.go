@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -92,6 +93,7 @@ func TestASessionIsToldAgainEachHour(t *testing.T) {
 // and each register goes into its book as the daemon's does.
 type machineRig struct {
 	ph      *partHost
+	mu      sync.Mutex     // the workspaces start at the same time
 	started map[string]int // the starts of a part's starter, by top folder
 }
 
@@ -114,7 +116,12 @@ func newMachineRig(t *testing.T) *machineRig {
 		open: func(ws string) (*Bus, error) { return Open(NewFake(c), c, ws, contracts, Options{Wait: time.Second}) }}
 	r.ph.once.Do(func() {})
 	r.ph.starts.each(r.ph.machine.starter)
-	r.ph.starts.each(func(top string, _ sio.Hub) func() { r.started[top]++; return nil })
+	r.ph.starts.each(func(top string, _ sio.Hub) func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.started[top]++
+		return nil
+	})
 	t.Cleanup(r.ph.close)
 	return r
 }
