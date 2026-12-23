@@ -352,11 +352,19 @@ func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) >
 // letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
 const letGo = 50 * time.Millisecond
 
+// How often, and how long apart, a door tries to open the socket of the last daemon. Windows can refuse it while an
+// operation on the socket is at work. A new socket on the same port drops the hooks that wait in this one.
+const (
+	handTries = 10
+	handPause = 10 * time.Millisecond
+)
+
 // Socket is the socket the door listens on, past the end of the door: a daemon that hands over gives it to the next
 // one. A hook that comes between the two waits in the socket's queue, and is not lost.
 type Socket struct {
 	File *os.File // from the last daemon until the door opens, and this door's own once it has ended; nil: none
 	port atomic.Int32
+	open func(*os.File) (net.Listener, error) // nil: net.FileListener
 }
 
 // Port gives the port that the door listens on, also when it has ended; 0 when none opened.
@@ -366,7 +374,16 @@ func (s *Socket) Port() int { return int(s.port.Load()) }
 func (s *Socket) listen(a string) (net.Listener, error) {
 	var ln net.Listener
 	if s.File != nil {
-		ln, _ = net.FileListener(s.File)
+		open := s.open
+		if open == nil {
+			open = net.FileListener
+		}
+		var err error
+		ln, err = open(s.File)
+		for n := 1; err != nil && n < handTries; n++ {
+			clock.Real{}.Sleep(handPause)
+			ln, err = open(s.File)
+		}
 		_ = s.File.Close()
 		s.File = nil
 		if ln != nil && ln.Addr().String() != a { // a new install took another port
