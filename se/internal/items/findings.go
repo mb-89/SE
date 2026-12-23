@@ -8,6 +8,7 @@ package items
 // build them; until then this file builds them itself (finding).
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -17,7 +18,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/std"
 )
 
@@ -55,12 +55,12 @@ const (
 const stateFindings = "items: findings"
 
 // Reporter is the one writer of findings/items. It holds the findings in parts and writes their union, sorted by
-// id, when the union changed (templates.Union). Its calls are safe at the same time.
+// id, when the union changed (union). Its calls are safe at the same time.
 type Reporter struct {
-	*templates.Union
+	*union
 
 	tmu     sync.Mutex             // the template check: one at a time
-	set     *templates.Set         // the templates; nil: no template check
+	on      bool                   // the template check runs
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	checked int                    // the items checked so far, for the tests
 	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
@@ -73,19 +73,19 @@ type checkedItem struct {
 	fs  []msg.Finding
 }
 
-// Templates gives the reporter the template set of the workspace, loaded by the module from the template files the
-// hub pushes (PS2.1 Cache). With a set, each report checks every item that names a template; with nil, none. An item
-// is checked again only when its file or its template's version changed.
-func (r *Reporter) Templates(set *templates.Set) {
+// CheckItems switches the template check on: each report then checks every item that names a template through the gate of
+// the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5). An item is checked
+// again only when its file or its template changed.
+func (r *Reporter) CheckItems() {
 	r.tmu.Lock()
-	r.set = set
+	r.on = true
 	r.tmu.Unlock()
 }
 
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
 // first Set: the hub gives the default, unknown, until then.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{Union: templates.NewUnion(p, FindingsName), docs: &sedoc.Service{Std: std.FS}}
+	return &Reporter{union: newUnion(p), docs: &sedoc.Service{Std: std.FS}}
 }
 
 // Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
@@ -160,12 +160,12 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 }
 
 // templateFindings checks each item of x that names a template against it (PS2.2): one finding per bad field, or
-// one for a template the set does not have. A file without `template:` or with unreadable front matter is not
+// one for a template that there is not. A file without `template:` or with unreadable front matter is not
 // checked.
 func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
-	if r.set == nil {
+	if !r.on {
 		r.cache = nil
 		return nil
 	}
@@ -173,22 +173,22 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 		r.cache = map[string]checkedItem{}
 	}
 	var out []msg.Finding
+	own := r.docs.Own() // a changed template of the project counts from this report on
 	seen := map[string]bool{}
 	for _, e := range x.All() {
 		if e.Template == "" || e.Problem != "" {
 			continue
 		}
 		seen[e.Path] = true
-		name := templates.NameOf(e.Template)
-		t := r.set.Get(name)
-		key := e.Hash + "|"
+		t, err := r.docs.ItemTemplate(e.Template)
+		key := e.Hash + "|" + own
 		if t != nil {
-			key += t.Version
+			key += "|" + t.Ref()
 		}
 		c, ok := r.cache[e.Path]
 		if !ok || c.key != key {
 			r.checked++
-			c = checkedItem{key: key, fs: checkItem(r.docs, e, name, t)}
+			c = checkedItem{key: key, fs: checkItem(r.docs, e, t, err)}
 			r.cache[e.Path] = c
 		}
 		out = append(out, c.fs...)
@@ -207,34 +207,17 @@ func TextRules() []string {
 }
 
 // CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
-// matter that is no YAML, and what the template check of the Reporter finds with the set. With no set no template check
-// runs, as in the Reporter. docs are the templates of the documents of the project; nil: those that SE brings.
-func CheckText(p string, text []byte, set *templates.Set, docs *sedoc.Service) []msg.Finding {
+// matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has.
+func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
 	e := parse(p, text)
 	if e.Problem != "" {
 		return []msg.Finding{unreadable(p, e.Problem)}
 	}
-	if set == nil || e.Template == "" {
+	if e.Template == "" {
 		return nil
 	}
-	if docs == nil {
-		docs = &sedoc.Service{Std: std.FS}
-	}
-	name := templates.NameOf(e.Template)
-	return checkItem(docs, e, name, set.Get(name))
-}
-
-// Choices gives the values that the template ref of an item lists for the field at the path, from the template that CheckText
-// checks the item against (CK6.2). ok is false when it lists none, or when there is no such template.
-func Choices(ref string, path []string, set *templates.Set, docs *sedoc.Service) (templates.Choices, bool) {
-	name := templates.NameOf(ref)
-	if t := set.Get(name); t != nil {
-		return templates.ChoicesOf(t.Value, path)
-	}
-	if docs == nil || !strings.HasPrefix(name, sedoc.Module+"/") {
-		return templates.Choices{}, false
-	}
-	return docs.Choices(strings.TrimSpace(ref), path)
+	t, err := docs.ItemTemplate(e.Template)
+	return checkItem(docs, e, t, err)
 }
 
 // unreadable is the finding of front matter that cannot be read.
@@ -243,16 +226,21 @@ func unreadable(p, problem string) msg.Finding {
 		"the front matter of every item is YAML", "fix the front matter of "+p)
 }
 
-// checkItem gives the template findings of one entry; t is nil for a template the set does not have.
-func checkItem(docs *sedoc.Service, e Entry, name string, t *templates.Template) []msg.Finding {
-	if t == nil && strings.HasPrefix(name, sedoc.Module+"/") {
-		return gateFindings(docs, e)
-	}
-	if t == nil {
+// checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
+// says why it has none.
+func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
+	if err != nil {
+		if docs.Standing(e.Template).State == sedoc.VersionMissing {
+			return nil // versionFindings says it
+		}
+		name := nameOf(e.Template)
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
 			"the template "+name+" of "+e.Path+" is not in the project's templates",
 			"every item names a template that the project has",
 			"fix template: in "+e.Path+", or add the template "+name)
+		if !errors.Is(err, sedoc.ErrNoTemplate) {
+			f.Cause = "the template " + e.Template + " of " + e.Path + " cannot be used: " + err.Error()
+		}
 		f.Line = e.Lines["template"]
 		return []msg.Finding{f}
 	}
@@ -263,7 +251,7 @@ func checkItem(docs *sedoc.Service, e Entry, name string, t *templates.Template)
 		}
 		return e.Lines[top]
 	}
-	return append(templates.Findings(e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line), facetFindings(e)...)
+	return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, e.Fields, e.Body), line), facetFindings(e)...)
 }
 
 // Report makes the server write the findings of the index through r after each put.
@@ -338,45 +326,4 @@ func (r *Reporter) checks() int {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
 	return r.checked
-}
-
-// gateFindings gives the findings of an item that names a template of se-std: the errors of the write gate's check
-// mode (sedoc.CheckOnly, SET1.4 W4), in the rules of the other template findings. A body, if the file has one, is the
-// field "body" as parts.
-func gateFindings(g *sedoc.Service, e Entry) []msg.Finding {
-	if g.Standing(e.Template).State == sedoc.VersionMissing {
-		return nil // versionFindings says it
-	}
-	inst := map[string]any{}
-	maps.Copy(inst, e.Fields)
-	if strings.TrimSpace(e.Body) != "" {
-		inst["body"] = sedoc.Parts(e.Body)
-	}
-	errs, err := g.CheckOnly(e.Template, inst)
-	if err != nil {
-		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
-			"the template "+e.Template+" of "+e.Path+" cannot be used: "+err.Error(),
-			"every item names a template that the project has", "fix template: in "+e.Path)
-		f.Line = e.Lines["template"]
-		return []msg.Finding{f}
-	}
-	kinds := map[string]string{sedoc.RuleValue: RuleFieldValue, sedoc.RuleUnknown: RuleFieldUnknown,
-		sedoc.RuleMissing: RuleFieldMissing}
-	var out []msg.Finding
-	for _, er := range errs {
-		field := strings.ReplaceAll(strings.TrimPrefix(er.Path, "/"), "/", ".")
-		rule := kinds[er.Rule]
-		top, _, _ := strings.Cut(field, ".")
-		line := e.Lines[top]
-		if top == "body" {
-			line = e.BodyLine
-		}
-		f := finding(rule, rule+"@"+e.Path+"#"+strings.ReplaceAll(field, " ", "-"), e.Path,
-			field+" is "+er.Observed+"; the template "+e.Template+" allows "+er.Allowed,
-			"each field has a value that its template allows", er.Remedy)
-		f.Line = line
-		f.Severity = "error"
-		out = append(out, f)
-	}
-	return out
 }

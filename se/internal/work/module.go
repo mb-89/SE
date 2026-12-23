@@ -534,22 +534,7 @@ func (m *Module) answer() (Answer, error) {
 // fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
 // It carries no reason. ok is false when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
-	if !v.Provided || len(v.Messages) != 1 {
-		return state.States{}, false
-	}
-	s, _ := v.Messages[0].(*msg.State)
-	if s == nil {
-		return state.States{}, false
-	}
-	of := map[string]string{}
-	switch m := s.Values["steps"].(type) {
-	case map[string]any:
-		for k, x := range m {
-			of[k], _ = x.(string)
-		}
-	case map[string]string:
-		of = m
-	}
+	of, _ := state.StepsOf(v)
 	if len(of) == 0 {
 		return state.States{}, false
 	}

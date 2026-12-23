@@ -158,26 +158,30 @@ func knowsStepsOf(m, other *Model) {
 
 // ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in
 // process/*.cue, resolved, else the installed process with its guidance. A model that does not load gives its
-// findings and no steps.
-func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
+// findings and no steps. The uses are those of the model, in its order.
+func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []Use, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil {
-		return nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
+		return nil, nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
 			"the process model is readable", "check the folder "+ModelDir)}
 	}
 	if len(project) == 0 {
 		r, fs := InstalledGuidance(SizeOf(f, g))
 		if hasError(fs) {
-			return nil, fs
+			return nil, nil, fs
 		}
-		return withRequests(r.Steps(), f), nil
+		var uses []Use
+		for _, u := range r.Uses() {
+			uses = append(uses, u.Use)
+		}
+		return withRequests(r.Steps(), f), uses, nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
-		return nil, fs
+		return nil, nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return withRequests(r.Steps(), f), nil
+	return withRequests(r.Steps(), f), m.Uses(), nil
 }
 
 // withRequests puts the ID of each open change request at the step that it enters (F37.b). A request that enters at a step
