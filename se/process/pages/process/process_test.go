@@ -13,7 +13,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages/frame"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/real"
 	kit "se/tests/pages"
 )
@@ -46,7 +46,7 @@ func states(values map[string]any) *msg.State {
 // shows gives the page of the process with the values of work/state; nil: nobody wrote it.
 func shows(t *testing.T, values map[string]any) (Model, frame.Page) {
 	t.Helper()
-	h := fakehub.New(t, "pages")
+	h := hubkit.New(t, "pages")
 	h.GivenMessages(stepsName, process()...)
 	if values != nil {
 		h.GivenMessages(stateName, states(values))

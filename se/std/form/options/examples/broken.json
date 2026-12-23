@@ -1,0 +1,17 @@
+[
+  {"fault": "an unknown option",
+   "patch": [{"op": "replace", "path": "/candidates/0/takes/0", "value": "O77"}],
+   "errors": [{"path": "/candidates/0/takes/0", "rule": "doc-101", "says": "O1"}]},
+  {"fault": "a function with no option",
+   "patch": [{"op": "remove", "path": "/candidates/1/takes/2"}],
+   "errors": [{"path": "/candidates", "rule": "doc-120", "says": "for each function"}]},
+  {"fault": "a dropped option",
+   "patch": [{"op": "replace", "path": "/candidates/2/takes/2", "value": "O9"}],
+   "errors": [{"path": "/candidates", "rule": "doc-120", "says": "dropped"}]},
+  {"fault": "two options that do not fit",
+   "patch": [{"op": "replace", "path": "/candidates/2/takes/1", "value": "O4"}],
+   "errors": [{"path": "/candidates", "rule": "doc-120", "says": "do not fit"}]},
+  {"fault": "one ID twice",
+   "patch": [{"op": "add", "path": "/box/-", "value": {"id": "O9", "function": "Stay on", "option": "glue", "source": "model planes"}}],
+   "errors": [{"path": "/box", "rule": "doc-120", "says": "ID of its own"}]}
+]

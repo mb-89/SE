@@ -1,0 +1,11 @@
+[
+  {"fault": "a phase of its own",
+   "patch": [{"op": "replace", "path": "/matrix/0/phases/1", "value": "9"}],
+   "errors": [{"path": "/matrix/0/phases/1", "rule": "doc-101", "says": "5a"}]},
+  {"fault": "a phase that is left out",
+   "patch": [{"op": "add", "path": "/matrix/5/phases/-", "value": "7"}],
+   "errors": [{"path": "/left_out", "rule": "doc-120", "says": "left out"}]},
+  {"fault": "one use case twice",
+   "patch": [{"op": "replace", "path": "/matrix/1/what", "value": "UC1 Ride in the dark"}],
+   "errors": [{"path": "/matrix", "rule": "doc-120", "says": "one row"}]}
+]

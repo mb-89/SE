@@ -52,6 +52,12 @@ errors:
     remedy: run RUNME setup install, so that all parts of SE have one version
     level: error
     fixed: the request lacks what SE needs to do it
+  - id: wrk-002
+    name: work.issue
+    description: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+    remedy: run node .flow/flow.html waiting, which reads the open issues from GitHub, then call again
+    level: error
+    fixed: what the command needs is not there
 help:
   - topic: status bar
     kind: term
@@ -63,7 +69,7 @@ help:
     see: [status]
   - topic: handover
     kind: term
-    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it when you clear the chat, and gives it to the agent after a clear or a compaction. When a line is missing, SE says which one.
+    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it at a clear and at a compaction, and then gives it to the agent. A note of your own is kept under it, once. When a line is missing, SE says which one.
     see: [next]
   - topic: foreign project
     kind: term

@@ -1,0 +1,8 @@
+[
+  {"fault": "no goal",
+   "patch": [{"op": "replace", "path": "/goals", "value": []}],
+   "errors": [{"path": "/goals", "rule": "doc-101", "says": "at least one entry"}]},
+  {"fault": "an empty goal",
+   "patch": [{"op": "replace", "path": "/goals/1", "value": ""}],
+   "errors": [{"path": "/goals/1", "rule": "doc-101", "says": ""}]}
+]

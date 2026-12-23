@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/report",
+    "rule": "doc-101",
+    "observed": "[]",
+    "allowed": "a list with at least one entry"
+  }
+]

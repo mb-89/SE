@@ -51,7 +51,7 @@ func TestCoverAndLastChapter(t *testing.T) {
 		}
 		body := v["anything-else.md"]
 		if !strings.Contains(body, "This report read 1 session log and 2 commits. Missing: the log of session s-3.") ||
-			!strings.Contains(body, "The answer is **Nothing else**, unless you say more") || strings.Contains(body, "note") || strings.Contains(body, "operation log") {
+			!strings.Contains(body, "The answer is **Nothing else**, unless you write more") || strings.Contains(body, "note") || strings.Contains(body, "operation log") {
 			t.Errorf("the last chapter:\n%s", body)
 		}
 	}

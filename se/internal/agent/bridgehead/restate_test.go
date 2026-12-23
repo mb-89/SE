@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // T1 (the card): after a PreCompact, the SessionStart of the compaction starts the next turn with the state.
 func TestCompactionStartsWithState(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status",
 		Values: map[string]any{"Q": 3, "N": 0, "S": 0, "I": 0, "W": 0, "E": 1, "C": 0, "step": "3.2 done, next 3.3"}})
 	h.GivenMessages("findings/checks", &msg.Finding{Type: "finding", V: 1, ID: "a", Rule: "chk-002",
@@ -30,7 +30,7 @@ func TestCompactionStartsWithState(t *testing.T) {
 
 // T2: a resume restates; a new start and a clear do not.
 func TestResumeRestatesStartDoesNot(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status",
 		Values: map[string]any{"Q": 0, "N": 0, "S": 0, "I": 0, "W": 0, "E": 0, "C": 0, "step": "3.2 done, next 3.3"}})
 	code, out, errs := Run(startEvent("resume"), withBar(nil), h.Hub(), barWorld())
