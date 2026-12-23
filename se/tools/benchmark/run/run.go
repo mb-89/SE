@@ -93,8 +93,8 @@ type Options struct {
 	Outcomes Outcomes
 	// Lines gives the lines of SE's code outside tests changed since a version; nil when not known.
 	Lines func(since string) (int, error)
-	// Blessed says whether the person blessed the issue of the step (Ask). Where it is given, a run that no act of a person
-	// started needs that bless; nil: the program has no such issues.
+	// Blessed says whether the person blessed the issue of the step (Ask): a run that no act of a person started needs that
+	// bless. nil: nobody can tell, so only the act of a person starts a run.
 	Blessed func(step string) (bool, error)
 }
 
@@ -159,13 +159,9 @@ func (b *Benchmark) Run(ask msg.Message) ([]msg.Message, error) {
 	if r.Args["no_ask"] != true {
 		return []msg.Message{&msg.Answer{Text: "Run the benchmark on " + b.o.Version + "?", NeedsPerson: true}}, nil
 	}
-	if b.o.Blessed != nil && (r.Actor != "person" || r.Proof == "") {
-		switch yes, err := b.o.Blessed(b.step()); {
-		case err != nil:
+	if r.Actor != "person" || r.Proof == "" {
+		if err := b.blessed(); err != nil {
 			return nil, err
-		case !yes:
-			return nil, refusal(errid.ProcessPersonOnly, "nobody blessed the benchmark run on "+b.o.Version, "a run starts only on the yes of the person",
-				"hand in the issue "+b.step()+", and run again after its bless")
 		}
 	}
 	a, err := b.run()
@@ -173,6 +169,20 @@ func (b *Benchmark) Run(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	return []msg.Message{a}, nil
+}
+
+// blessed refuses a run for which nobody can show the yes of the person.
+func (b *Benchmark) blessed() error {
+	const only = "a run starts only on the yes of the person"
+	if b.o.Blessed == nil {
+		return refusal(errid.ProcessPersonOnly, "nothing here can say who blessed the benchmark run on "+b.o.Version, only, "the person starts the run")
+	}
+	yes, err := b.o.Blessed(b.step())
+	if err == nil && !yes {
+		err = refusal(errid.ProcessPersonOnly, "nobody blessed the benchmark run on "+b.o.Version, only,
+			"hand in the issue "+b.step()+", and run again after its bless")
+	}
+	return err
 }
 
 // step names the question of a run on this version.
