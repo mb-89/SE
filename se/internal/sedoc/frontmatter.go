@@ -17,7 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 // StateKey is the front matter key of a draft.

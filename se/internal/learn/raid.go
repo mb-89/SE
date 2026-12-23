@@ -12,7 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 const (

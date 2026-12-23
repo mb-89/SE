@@ -10,7 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 // manifestPath is the page that lists the documents of a project, each as an Obsidian link, which obs makes a chapter

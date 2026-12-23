@@ -8,7 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 // SetKey gives the settings file b with key set to v. The key's value changes where it is, nested or dotted. A new key

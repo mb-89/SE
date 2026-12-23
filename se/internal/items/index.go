@@ -27,8 +27,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/io/keep"
 	"se/internal/io/statedir"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/vc"
 )

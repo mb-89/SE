@@ -11,7 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	"se/internal/io/keep"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 

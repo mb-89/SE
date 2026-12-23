@@ -6,7 +6,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/keep"
+	"se/internal/keep"
 	"se/internal/msg"
 	registry "se/internal/resolve"
 	"se/internal/settings"

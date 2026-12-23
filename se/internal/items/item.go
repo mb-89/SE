@@ -18,7 +18,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/keep"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"

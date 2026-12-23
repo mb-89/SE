@@ -13,7 +13,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/keep"
+	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"

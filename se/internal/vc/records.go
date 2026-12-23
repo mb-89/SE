@@ -12,7 +12,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 // TrailerRecord names the record that a record's commit holds (R6).

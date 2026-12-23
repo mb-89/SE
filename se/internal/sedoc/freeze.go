@@ -19,7 +19,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 // FrozenDir is the folder of the archive in the project.

@@ -21,7 +21,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/io/files"
-	"se/internal/io/keep"
+	"se/internal/keep"
 )
 
 // Trust is the person's record that a module version may bring code: its version and the hash of its tree (M6).
