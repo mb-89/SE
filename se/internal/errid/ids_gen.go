@@ -397,6 +397,8 @@ const (
 	LearnRetroFailed known = "lrn-016"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
 	// LinksMissing: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
@@ -875,6 +877,8 @@ const (
 	VcRefUnknown known = "vc-016"
 	// WorkAsk: A part of SE asked for the next step in a form that does not work.
 	WorkAsk known = "wrk-001"
+	// WorkIssue: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+	WorkIssue known = "wrk-002"
 )
 
 // Rules gives each entry of the register whose level the person sets, by ID.
@@ -1267,6 +1271,7 @@ func Errors() []Entry {
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1322,5 +1327,6 @@ func Errors() []Entry {
 		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: WorkAsk, Name: "work.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: WorkIssue, Name: "work.issue", Level: "error", Fixed: "what the command needs is not there"},
 	}
 }
