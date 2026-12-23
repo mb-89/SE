@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -50,10 +49,9 @@ func Machine(b Build, dir string, env map[string]string) (hub.Real, error) {
 // it, detached, on first use.
 func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
-	held := programs.Hold(start, programs.GuardBeside(start)) // before an install takes them: they are of the build of this hub
-	build := func(door *os.File) sio.Procs { return held.Starts(programs.WithDoor(door)) }
-	b, handle, _ := programs.Process{}.Left()                                                   // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: build, // the program of the guard serves it
+	held := programs.Hold(start, programs.GuardBeside(start))                                           // before an install takes them: they are of the build of this hub
+	b, handle, _ := programs.Process{}.Left()                                                           // what the daemon left whose place this one takes (hub.HandsOver)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: held.WithDoor, // the program of the guard serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.GuardName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(again.WhyEnv) // told once: no child of this daemon tells it again

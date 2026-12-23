@@ -42,8 +42,8 @@ func (h *Held) Path(path string) (string, error) {
 	return fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), x.file.Fd()), nil
 }
 
-// Starts gives p, which starts the held programs in place of the files that took their names.
-func (h *Held) Starts(p sio.Procs) sio.Procs { return heldProcs{h, p} }
+// WithDoor is WithDoor that starts the held programs in place of the files that took their names.
+func (h *Held) WithDoor(door *os.File) sio.Procs { return heldProcs{h, WithDoor(door)} }
 
 type heldProcs struct {
 	held *Held

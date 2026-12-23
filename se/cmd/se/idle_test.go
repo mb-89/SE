@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"se/internal/hub/core"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -51,7 +52,7 @@ func busy() map[string]struct {
 // jumps from one timer to the next. What wakes in this hour takes memory, and that is counted.
 func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {
 	all := func() map[string]module.Part {
-		parts := hostParts()
+		parts := hostParts(core.Build{})
 		for n, p := range program.Parts(nil) {
 			parts[n+" (guard)"] = p
 		}
