@@ -63,6 +63,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.flow-new",
+  "Value": "off",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.force-push",
   "Value": "block",
   "Source": "default",
