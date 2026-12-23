@@ -1,7 +1,8 @@
 # The check that main requires (the ruleset of main names the status check "check").
 # The job "work" runs the same gate as each merge: every check of .github/checks.yaml, the one list, which se test reads
-# too. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux, and on Windows when the job
-# "select" says that the change reaches them (CI1.6).
+# too. The job "real" runs the tests that ask for the real modules (SE_REAL=1) on Linux, and each test
+# of their packages on Windows when the job "select" says that the change reaches them (CI1.6). So on Linux no test runs twice.
+# se/internal/testkit/real/named says which tests these are.
 # The job "check" passes only when "work" and the Linux part of "real" ran and passed.
 # It runs on each push to main, on each pull request and by hand.
 name: check
@@ -34,7 +35,9 @@ jobs:
       - name: The checks of .github/checks.yaml
         run: |
           pip install -q pyyaml
-          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub)
+          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub && go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd)
+          SKIP_TESTS=$(cd se && "$RUNNER_TEMP/real-tests" faults) # the job "real" runs all of them, and "check" asks for it
+          export SKIP_TESTS
           "$RUNNER_TEMP/se" test --checks || { tail -n +1 .se/results/check.*.output.txt; exit 1; }
 
   # SE says whether the change reaches the tests of the real modules on Windows. Linux always runs: main asks for it.
@@ -59,8 +62,9 @@ jobs:
         id: packages
         working-directory: se
         run: |
+          go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd
           # and the package localdoor: its tests need no SE_REAL, but its sockets and locks are the system's own
-          pkgs=$( (grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname; echo ./internal/io/localdoor) | sort -u | tr '\n' ' ')
+          pkgs=$( ("$RUNNER_TEMP/real-tests" | cut -f1; echo ./internal/io/localdoor) | sort -u | tr '\n' ' ')
           echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
           echo "paths=$(echo "$pkgs" | sed 's#\./#se/#g')" >> "$GITHUB_OUTPUT"
       - id: leg
@@ -125,7 +129,18 @@ jobs:
           PACKAGES: ${{ needs.select.outputs.packages }}
         run: |
           limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
-          go test -count=1 -p 1 -timeout "$limit" -v $PACKAGES 2>&1 | tee "$RUNNER_TEMP/real.txt"
+          if [ "$RUNNER_OS" = Windows ]; then # the only job there, so each test of the packages
+            go test -count=1 -p 1 -timeout "$limit" -v $PACKAGES 2>&1 | tee "$RUNNER_TEMP/real.txt"
+            exit
+          fi
+          go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd
+          "$RUNNER_TEMP/real-tests" > "$RUNNER_TEMP/tests.txt"
+          failed=0
+          while IFS=$'\t' read -r package names; do
+            named=(-run "$names")
+            go test -count=1 -timeout "$limit" -v "${named[@]}" "$package" < /dev/null 2>&1 | tee -a "$RUNNER_TEMP/real.txt" || failed=1
+          done < "$RUNNER_TEMP/tests.txt"
+          exit "$failed"
       # A test that writes into the checkout changes what the next one reads. It happened on Windows only, so both systems look.
       - name: The tests left the checkout as it was
         if: ${{ !cancelled() }}

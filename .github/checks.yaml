@@ -28,8 +28,9 @@ checks:
     run: cd se && go mod tidy -diff
     touches: [go.mod, go.sum]
     with: change
+  # SKIP_TESTS is a pattern of tests that another job runs; not set: every test runs.
   - name: tests
-    run: cd se && go test -count=1 ./...
+    run: 'cd se && go test -count=1 ${SKIP_TESTS:+-skip "$SKIP_TESTS"} ./...'
     suite: true
     tests: [se/tests/modules/core_test.go, se/tests/walltime_test.go]
     touches: ["*.go"]
@@ -37,9 +38,6 @@ checks:
     run: cd se && go test -count=1 ./tests/stories/
     touches: ["*.go", module.yaml, se/tests/cases/, stories/, .flow/]
     within: tests
-  - name: offers
-    run: cd se && SE_REAL=1 go test -count=1 -run TestRealOffersAnswer ./cmd/se/
-    touches: ["*.go", module.yaml]
   # The plan check writes the trace: one that it changes was not current.
   - name: plan
     run: >-
