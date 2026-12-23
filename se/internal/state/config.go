@@ -357,7 +357,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
-	lines, own := machinery(x)
+	lines, own := Machinery(x)
 	lines = append(lines, shell...)
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
@@ -446,10 +446,10 @@ func agentShell(x sio.IO) []string {
 	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
 }
 
-// machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
+// Machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
 // harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
 // keeps them, or the closed finding when the check passes.
-func machinery(x sio.IO) ([]string, api.Finding) {
+func Machinery(x sio.IO) ([]string, api.Finding) {
 	causes := install.Verify(x)
 	if len(causes) == 0 {
 		return nil, api.Closed(machineryRule, "installed SE")

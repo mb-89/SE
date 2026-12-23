@@ -150,6 +150,8 @@ sentinel:
   - name: acts.reserved
     help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
     level: block
+    match:
+      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
   - name: card.direct-write
@@ -327,6 +329,8 @@ owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
   - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
+  # The script that Git runs before a push by hand (PS3.3).
+  - {path: ".githooks/pre-push"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}

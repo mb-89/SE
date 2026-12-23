@@ -26,6 +26,7 @@ func oldHelp() map[string]string {
 		"lsp":         "show SE's findings in an editor, which starts it as a language server (se help lsp): se lsp",
 		"mcp":         "serve the agent tools to the agent over MCP on stdin and stdout",
 		"mode":        "say whether this is an SE project",
+		"pre-push":    "say whether a push by hand may go: se pre-push [<remote>] [--refs -] | --on (Git asks SE before each push in this clone)",
 		"raid":        "add or close an entry of the RAID register docs/raid.md: se raid add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>",
 		"showcase":    "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal",
 		"state":       "show the steps done, open and next: se state [--json]",

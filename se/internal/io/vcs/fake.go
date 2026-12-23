@@ -67,8 +67,10 @@ func (b *Bare) Accept() { b.refused, b.reason = false, "" }
 // is dated by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC. It takes calls at the same time, as git does: SE reads the
 // history in the background too. A test touches its open fields, and those of a Bare, while no call runs.
 type Fake struct {
-	Tree  *files.Fake
-	Clock sio.Clock
+	hooks   string // core.hooksPath
+	ownHook bool
+	Tree    *files.Fake
+	Clock   sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
 	Global map[string]string
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
@@ -1282,3 +1284,12 @@ func (f *Fake) Occupy(dir string) {
 func (f *Fake) inWorktree(branch string) bool {
 	return slices.Contains(slices.Collect(maps.Values(f.worktrees)), branch)
 }
+
+// SetOwnHook puts an active hook pre-push into .git/hooks, as a person does.
+func (f *Fake) SetOwnHook() { f.ownHook = true }
+
+// Hooks: see sio.VersionControl.
+func (f *Fake) Hooks() (string, bool, error) { return f.hooks, f.hooks == "" && f.ownHook, nil }
+
+// SetHooks: see sio.VersionControl.
+func (f *Fake) SetHooks(folder string) error { f.hooks = folder; return nil }
