@@ -27,7 +27,8 @@ type Report struct {
 	CameTrue    []string
 	MissedTests []string
 	SwitchedOff []string
-	Leftover    []string
+	Leftover    []string  // the branches whose every commit the default branch holds
+	Squashed    []string  // the branches whose content it holds without their commits, as after a merge by squash
 	Overhaul    *Overhaul // nil: this retro is no overhaul
 }
 

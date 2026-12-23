@@ -89,6 +89,30 @@ func TestRetroChangesNothing(t *testing.T) {
 	}
 }
 
+// F22.f: a branch that was merged by squash is a leftover, though main lacks its commits; one with its own content is not.
+func TestRetroListsABranchMergedBySquash(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	commit := func(path, text string) {
+		t.Helper()
+		_ = tree.Seed(path, []byte(text))
+		if _, err := g.CommitAll("write "+path, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = g.CheckoutNew("squashed")
+	commit("b.md", "one\n")
+	commit("b.md", "two\n")
+	_ = g.Checkout("main")
+	_ = g.CheckoutNew("own")
+	commit("own.md", "own\n")
+	_ = g.Checkout("main")
+	commit("b.md", "two\n")
+	r := mustRetro(t, x, Ask{}).Report
+	if !slices.Equal(r.Squashed, []string{"squashed"}) || len(r.Leftover) != 0 {
+		t.Errorf("merged by squash: %v, with every commit on main: %v; want squashed alone", r.Squashed, r.Leftover)
+	}
+}
+
 // F22.b, F22.h: the second retro finds the first one in the store and reads only what came after it. A log that is
 // gone is named.
 func TestRetroReadsFromTheLastOne(t *testing.T) {

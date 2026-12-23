@@ -1020,6 +1020,21 @@ func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (s
 	return id, nil, nil
 }
 
+// SameContent: see sio.VersionControl.
+func (f *Fake) SameContent(base, branch string) (bool, error) {
+	defer f.lock()()
+	ours, err := f.resolve(base)
+	if err != nil {
+		return false, err
+	}
+	theirs, err := f.resolve(branch)
+	if err != nil {
+		return false, err
+	}
+	tree, conflicts := f.merged(ours, theirs)
+	return len(conflicts) == 0 && maps.EqualFunc(tree, f.treeOf(ours), bytes.Equal), nil
+}
+
 // merged merges the trees of the commits ours and theirs from their newest common ancestor, by whole files: it
 // gives the merged tree, or the paths that both sides changed.
 func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
