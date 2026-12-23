@@ -12,12 +12,12 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/lsp"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/state"
 	"se/internal/templates"
 )
 
@@ -61,7 +61,7 @@ const readPause = 250 * time.Millisecond
 // languageServer is the server of the route lsp in the daemon of the host h.
 func languageServer(h module.Host, env map[string]string) *lsp.Server {
 	set := sync.OnceValue(func() *templates.Set { s, _ := templates.Load(templates.Default()); return s })
-	return lsp.New(lsp.Options{Version: state.Version, Clock: clock.Real{}, Pause: readPause, Catalog: catalog,
+	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: catalog,
 		Templates: func(string) *templates.Set { return set() },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)

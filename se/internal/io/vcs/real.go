@@ -889,6 +889,16 @@ type RealIdentity struct {
 	Env []string
 }
 
+// Beside is the port of the folder dir, whose commits have the identity that counts in the folder top: a person can have set it
+// for the one project alone.
+func Beside(top, dir string) *Real {
+	r := &Real{Dir: dir}
+	if name, mail, err := (RealIdentity{Dir: top}).Identity(); err == nil && name != "" {
+		r.Env = []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + mail, "GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + mail}
+	}
+	return r
+}
+
 // Identity: see sio.Identity. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the
 // variables: "Name <email> <time> <zone>". A Git with none fails with "Author identity unknown" or cannot
 // auto-detect an email.

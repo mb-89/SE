@@ -42,19 +42,22 @@ func band(env map[string]string, door func() int, above *statusbar.Above) hub.Pa
 
 // below keeps the feed of the folder above the projects, for the events of a session that started there: a cloud session
 // with several repositories does. The projects are the folders one down that are of SE, or that se-flow manages. The hub
-// opens each of SE, as if a session worked there. A tool call looks only when this daemon does not know the folder yet.
+// opens each of SE, as if a session worked there. A tool call looks only where a project can be new (statusbar.Above.Looks).
 func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event, cwd string) {
 	fs := disk(h.Memory, env, "")
 	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
 	return func(event, cwd string) {
 		look := event == "SessionStart" || event == "UserPromptSubmit"
-		folder, names := cwd, []string{cwd}
+		folder, names, own := cwd, []string{cwd}, ""
 		if at, in := fs.Holder(cwd); in { // the session's shell went into a checkout
 			folder = path.Dir(at.Top)
 			names = above.Names(folder, look)
+			if at.SE { // a checkout that is not of SE is no reason to look
+				own = path.Base(at.Top)
+			}
 		}
 		if !look {
-			names = slices.DeleteFunc(names, above.Known)
+			names = slices.DeleteFunc(names, func(n string) bool { return !above.Looks(n, own, event == "PostToolUse") })
 		}
 		if len(names) == 0 {
 			return

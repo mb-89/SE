@@ -134,7 +134,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			case err == nil:
 				texts = append(texts, private.Text{At: s.File, Line: 1, Body: string(b)})
 			case s.Text == "": // the option takes a file, and nothing else
-				return refuse(msg.Refuse(errid.PrivateUnread, "the guard cannot read the file "+s.File+", which goes to "+address, "",
+				return refuse(msg.Refuse(errid.PrivateUnread, "the guard cannot read the file "+s.File+", which goes to "+address, readable,
 					"write the file first, and send it in a second call"))
 			}
 		}
@@ -152,10 +152,13 @@ func cmpDot(dir string) string {
 	return dir
 }
 
+// readable is what the guard expects of a send.
+const readable = "the guard reads each text before it goes to a public host"
+
 // pushes gives why the push p from the repository g does not go out: what the private check finds, or what the guard cannot
 // read; nil when it may. made says that the line makes a commit first, which is not there yet.
 func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, made bool) error {
-	again := func(cause, remedy string) error { return msg.Refuse(errid.PrivateUnread, cause, "", remedy) }
+	again := func(cause, remedy string) error { return msg.Refuse(errid.PrivateUnread, cause, readable, remedy) }
 	switch {
 	case g == nil:
 		return again("the guard cannot follow the line to the repository that it pushes from", "send the push as a call of its own, with the folder written out: git -C <folder> push ...")

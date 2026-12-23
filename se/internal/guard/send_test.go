@@ -25,7 +25,7 @@ func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
 	if mark {
-		_ = tree.Seed("se.yaml", []byte("{}\n"))
+		_ = tree.Seed("se.yaml", []byte(level("process", "git.push-dev", "off")))
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")

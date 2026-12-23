@@ -146,7 +146,7 @@ func TestInstallPlacesThePlugin(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	want := wantPlugin(t, x, "7.4.0")
+	want := wantPlugin(t, x, releases.This())
 	got := filesBelow(t, x, claudePlugin)
 	if len(got) != len(want) {
 		t.Errorf("plugin files %q; want %d files", got, len(want))
@@ -203,11 +203,11 @@ func TestUpgradeGeneratesAgain(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
 	_ = x.Files.Write(claudePlugin+"skills/gone/SKILL.md", []byte("an old skill"), files.Installer)
-	x.Releases.(*releases.Fake).Releases = []string{"7.4.0", "7.5.0"}
+	x.Releases.(*releases.Fake).Releases = []string{releases.This(), "99.0.0"}
 	if a, _ := run(x, "y\n", "upgrade"); a.Kind != cli.Done {
 		t.Fatalf("upgrade: %+v", a)
 	}
-	if b, _ := x.Files.Read(claudePlugin + ".claude-plugin/plugin.json"); !strings.Contains(string(b), `"version": "7.5.0"`) {
+	if b, _ := x.Files.Read(claudePlugin + ".claude-plugin/plugin.json"); !strings.Contains(string(b), `"version": "99.0.0"`) {
 		t.Errorf("plugin.json after the upgrade: %s", b)
 	}
 	if _, err := x.Files.Read(claudePlugin + "skills/gone/SKILL.md"); err == nil {

@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 10 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 116 examples, 25 error cases, 732 generated tests (177 responder, 275 caller, 54 writer, 226 reader), and 135 checks that are always on.
+Counts: 116 examples, 25 error cases, 726 generated tests (177 responder, 275 caller, 54 writer, 220 reader), and 135 checks that are always on.
 
 ## Check
 
@@ -152,7 +152,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 108 tests
+### agent (Agent binding): 107 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -206,7 +206,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
-  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -327,7 +326,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 72 tests
+### checks (Checks): 70 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -351,7 +350,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
-  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
@@ -359,7 +357,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
-  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/checks`
   - Writes example "a link that names no item": the value holds a message that meets then and the invariant
@@ -436,7 +433,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 90 tests
+### shell (Command line): 89 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -503,7 +500,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
-  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -766,7 +762,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 109 tests
+### pages (Pages): 108 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -808,7 +804,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
-  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `items/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1116,7 +1111,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 102 tests
+### work (Work queue): 101 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1129,7 +1124,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
-  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume

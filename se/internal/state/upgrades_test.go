@@ -14,10 +14,10 @@ import (
 func TestStartGivesNoNotes(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	x.Install, tree.Install = "/h/.se", "/h/.se"
-	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.4.0", "components": {}, "files": {}}`)); err != nil {
+	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "`+releases.This()+`", "components": {}, "files": {}}`)); err != nil {
 		t.Fatal(err)
 	}
-	x.Releases = releases.NewFake([]string{"7.4.0", "7.5.0"}, nil)
+	x.Releases = releases.NewFake([]string{releases.This(), "99.0.0"}, nil)
 	_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 6.1.\n"))
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 1\nrule.chk-031.on: false\n"))
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})

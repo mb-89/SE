@@ -54,7 +54,7 @@ func TestSendRefusesSeeded(t *testing.T) {
 	l := listOf(t, "Jane Roe\n")
 	err := l.Send("git@github.com:o/r.git", []Text{{At: "commit 1a2b3c4, notes/a.md", Line: 12, Body: "fine\nwith Jane Roe"}, {At: "body", Body: "jane.roe@corp.net"}})
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != errid.PrivatePublic {
+	if !errors.As(err, &r) || r.ID != errid.PrivateSend {
 		t.Fatalf("%v; want a refusal", err)
 	}
 	for _, w := range []string{"2 places", "github.com", "commit 1a2b3c4, notes/a.md line 13 column 6: private-term", "body column 1: email-address"} {

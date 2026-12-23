@@ -554,6 +554,10 @@ type IO struct {
 	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
 	// rooted at its top folder; nil keeps these.
 	At func(dir string) IO
+	// Folder gives the files port of any folder of the machine, and Repository its Git port: the places that a release goes to
+	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
+	Folder     func(dir string) Files
+	Repository func(dir string) VersionControl
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
 	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its

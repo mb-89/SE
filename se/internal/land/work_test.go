@@ -20,7 +20,7 @@ func TestPushSaysWhatIsDoneAndLeft(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("draft.md", []byte("a draft\n"))
-	a := PushWork(x, schema())
+	a := PushWork(x, schema(), "")
 	for _, want := range []string{"pushed ", "origin/main holds every commit of work", "you are on work", "not committed, so not pushed: draft.md", "nothing is left to do"} {
 		if a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 			t.Errorf("from the work branch: no %q in %+v", want, a)
@@ -29,7 +29,7 @@ func TestPushSaysWhatIsDoneAndLeft(t *testing.T) {
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
-	if a = PushWork(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/main holds every commit of main") ||
+	if a = PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/main holds every commit of main") ||
 		!strings.Contains(a.Result, "you are on main") || !strings.Contains(a.Result, "nothing is left to do") {
 		t.Errorf("again on main: %+v", a)
 	}
@@ -42,7 +42,7 @@ func TestPushSaysThatEveryFileIsCommitted(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "every file is committed") {
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "every file is committed") {
 		t.Errorf("got %+v", a)
 	}
 }
@@ -54,7 +54,7 @@ func TestPushSaysThatTheRemoteRefused(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
 		t.Errorf("got %+v", a)
 	}
 }
@@ -76,7 +76,7 @@ func TestPushCommitsTheScripts(t *testing.T) {
 	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n", "key.py": "open('/home/" + "pat/data.csv')\n"} {
 		_ = tree.Seed(".se/scratch/"+p, []byte(s))
 	}
-	a := PushWork(x, schema())
+	a := PushWork(x, schema(), "")
 	for _, want := range []string{"committed first", "Scripts: `docs/scripts/work/scripts.md` (1 script, 1 file stays on this machine)", "every file is committed"} {
 		if a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 			t.Errorf("no %q in %+v", want, a)
@@ -91,7 +91,7 @@ func TestPushCommitsTheScripts(t *testing.T) {
 	if b, err := g.Show("origin/main", "docs/scripts/work/test_a.py"); err != nil || len(b) == 0 {
 		t.Errorf("not pushed: %v", err)
 	}
-	if a := PushWork(x, schema()); strings.Contains(a.Result, "Scripts") {
+	if a := PushWork(x, schema(), ""); strings.Contains(a.Result, "Scripts") {
 		t.Errorf("a second push: %+v", a)
 	}
 }
@@ -106,14 +106,14 @@ func TestPushLeavesTheScripts(t *testing.T) {
 	}
 	_ = tree.Seed(".se/scratch/a.py", []byte("print(1)\n"))
 	_ = tree.Seed("docs/scripts/work/scripts.md/x", []byte("a folder in the way\n"))
-	if a := PushWork(x, schema()); a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.Contains(a.Warnings[len(a.Warnings)-1].Cause, "one-off scripts") {
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.Contains(a.Warnings[len(a.Warnings)-1].Cause, "one-off scripts") {
 		t.Errorf("a list that cannot be written: %+v", a)
 	}
 	_ = tree.Seed(state.FlowTool, []byte("<html>\n"))
 	if _, err := g.CommitAll("the flow", false); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, schema()); a.Kind != cli.Refusal || strings.Contains(fmt.Sprint(a), "script") {
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || strings.Contains(fmt.Sprint(a), "script") {
 		t.Errorf("on a branch of no card: %+v", a)
 	}
 	if _, err := tree.Read(".se/scratch/a.py"); err != nil {

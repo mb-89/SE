@@ -205,11 +205,41 @@
   v: 1
   value: ""
 - by: se
+  key: release.artifacts
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: release.branch
   source: default
   type: settings
   v: 1
   value: release
+- by: se
+  key: release.build
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.pages
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.places
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.version-file
+  source: default
+  type: settings
+  v: 1
+  value: ""
 - by: se
   key: rule.cfg-001.level
   source: default

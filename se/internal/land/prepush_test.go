@@ -190,7 +190,7 @@ func TestMachineryBeforeThePush(t *testing.T) {
 		t.Fatalf("as installed: %+v", a)
 	}
 	_ = tree.Seed("/se/bin/se", []byte("another\n"))
-	for name, a := range map[string]cli.Answer{"se pre-push": asked(x, lineTo(t, x, "main", none)), "se push": Push(x, Settings())} {
+	for name, a := range map[string]cli.Answer{"se pre-push": asked(x, lineTo(t, x, "main", none)), "se push": Push(x, Settings(), "")} {
 		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "bin/se") {
 			t.Errorf("%s: %+v", name, a)
 		}
