@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"cmp"
 	"path"
 	"slices"
 
@@ -78,6 +79,9 @@ func (e *Element) outside(at Place, abs string) *line.Entry {
 	if at.Files.Within(abs, at.Harness.WorkFolders(at.Env)) {
 		return nil
 	}
+	if _, err := at.Files.Rel(at.Path(".")); err != nil && at.Files.Within(abs, []string{at.Path(".")}) {
+		return nil // the session's own folder, which lies above the project
+	}
 	return &line.Entry{Rule: Outside, Cause: abs + " is outside the repository"}
 }
 
@@ -91,6 +95,24 @@ func (e *Element) held(h sio.Holder) *line.Entry {
 	y := x.At(path.Join(h.Top, h.Path))
 	y.Cause += " (in the SE project " + h.Top + ")"
 	return &y
+}
+
+// Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
+// that holds one of them judges the action.
+func Where(a *msg.Action, env map[string]string) []string {
+	var out []string
+	switch {
+	case a.Tool == "bash" && len(a.Args) > 0:
+		rd := line.Read(a.Args[0], env, func(string) (string, bool) { return "", false }, nil, nil)
+		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
+	case slices.Contains(writeTools(), a.Tool):
+		out = slices.Clone(a.Paths)
+	}
+	x := sio.IO{Dir: a.Cwd}
+	for i, p := range out {
+		out[i] = x.Path(cmp.Or(p, "."))
+	}
+	return out
 }
 
 // Foreign judges the action a from a folder of no SE project, at the place at: the SE project that holds a file the

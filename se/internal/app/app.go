@@ -205,6 +205,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
+	if ps := below(x, args); len(ps) > 0 {
+		return each(args, ps, stdin, stdout, stderr, x)
+	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)

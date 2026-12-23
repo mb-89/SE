@@ -29,6 +29,7 @@ type Reading struct {
 	Folders []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	Links   [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	Hits    []Hit       // the entries the line meets
+	Places  []string    // the folder that each command works in, cd left out, as targets are given; "" is the call's own
 	Commits bool        // the line runs git commit in this repository
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
 	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
@@ -259,6 +260,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if args[0] == "cd" {
 			dir = cd(dir, args[1:], vars["HOME"])
 			continue
+		}
+		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {
+			rd.Places = append(rd.Places, gitAt)
 		}
 		if args[0] == "export" {
 			for _, a := range args[1:] {

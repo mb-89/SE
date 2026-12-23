@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -50,7 +51,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -82,7 +83,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 				x.Hub = &fresh{Hub: hb, clock: clock.Real{}}
 				return x
 			})
-			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+			p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
 				Work: func(ev sio.Event, env map[string]string) sio.Answer {
 					y := x()
