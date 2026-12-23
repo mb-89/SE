@@ -318,3 +318,15 @@ func mapValue(m *yaml.Node, key string) *yaml.Node {
 	}
 	return nil
 }
+
+// otherVersion refuses a document of the template ref, when SE has the version now: the way out is another one for a document
+// of an older SE than for one of a newer.
+func otherVersion(ref, now, newer string) error {
+	mod, name, version := splitRef(ref)
+	remedy := "write " + ref0(mod, name) + "@" + now + " into template: of the document; se check then names what does not fit"
+	if newerThan(version, now) {
+		remedy = newer
+	}
+	return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+ref0(mod, name)+"@"+now,
+		"a document names a version of its template that SE has", remedy)
+}

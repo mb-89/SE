@@ -665,14 +665,6 @@ package msg
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
 }
 
-#requests: "doc/move": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
-	assume: args: close({paths: [...#DocPath], write?: bool})
-	guarantee: #Answer & {text: =~" documents are on another template than SE has$", lines: [...string]}
-}
-
 #requests: "doc/patch": {
 	asks:     "request"
 	answers:  "answer"

@@ -169,16 +169,6 @@ func writers(t *testing.T) []writer {
 	add("se raid close", "docs/raid.md", raid, "by me: done\n", "by me: done\n- I1 closed 2026-12-23 by person: over\n", func(x sio.IO) error {
 		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, "", checks.RaidGate))
 	})
-	moved := ws[0]
-	old := pugh.Name + "@0.9.0"
-	moved.name, moved.old, moved.now = "se new moves "+moved.path, [2]string{"se-std/" + old}, [2]string{pugh.Ref()}
-	moved.file = strings.Replace(moved.file, pugh.Ref(), "se-std/"+old, 1)
-	moved.run = func(x sio.IO) error {
-		s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
-		_, err := s.Move(&msg.Request{Kind: sedoc.MoveName, Actor: "person", Args: map[string]any{"paths": []string{moved.path}, "write": true}})
-		return err
-	}
-	ws = append(ws, moved)
 	return ws
 }
 
