@@ -72,7 +72,7 @@ type Frame struct {
 const writer = "PG1 Pages"
 
 // StyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
-const StyleBranch = "claude/se-ui-provisional"
+const StyleBranch = sio.ObsStyleBranch
 
 // Snippet is the CSS snippet of the vault (F13): the band shows nothing technical. obs-html on its provisional
 // branch shows the live status in the band and has no option to move it into the menu; this rule hides it there.

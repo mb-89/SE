@@ -86,8 +86,8 @@ func TestRedoneAsksOnlyWhatCost(t *testing.T) {
 	if len(cs) != 1 || len(cs[0].Findings) != 1 || !strings.Contains(cs[0].Findings[0].Evidence, "`c1` A1 a; `c2` A1 b") || !strings.HasPrefix(cs[0].Findings[0].Action, "nothing") {
 		t.Errorf("no cost: %+v", cs)
 	}
-	if ds := Decisions(r); len(ds) != 1 || ds[0].ID != AnythingElse || strings.Contains(Count(cs), "decision") || Unfiled(cs) != 0 {
-		t.Errorf("no cost asks: %+v; %s", ds, Count(cs))
+	if ds := Decisions(r); len(ds) != 1 || ds[0].ID != AnythingElse || strings.Contains(Count(cs, true), "decision") || Unfiled(cs) != 0 {
+		t.Errorf("no cost asks: %+v; %s", ds, Count(cs, true))
 	}
 
 	r = Report{Redone: append(dear, cheap...), Scripts: []Script{{Path: "docs/scripts/x/a.py"}}}
@@ -95,7 +95,7 @@ func TestRedoneAsksOnlyWhatCost(t *testing.T) {
 	if len(ds) != 3 || ds[1].ID != "decision-02" || ds[1].Title != redoneClass || len(ds[1].Findings) != 1 || !strings.Contains(ds[1].Findings[0].Evidence, "2 pieces of work") {
 		t.Errorf("with a cost: %+v", ds)
 	}
-	if n := Count(Classes(r)); !strings.Contains(n, "2 are decisions of yours") {
+	if n := Count(Classes(r), true); !strings.Contains(n, "2 are decisions of yours") {
 		t.Errorf("the count: %s", n)
 	}
 }

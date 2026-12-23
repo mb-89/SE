@@ -9,6 +9,7 @@ hub|services|list the modules of SE that run, and what each answers|session=show
 install|update|take the new version of SE and install it|shell=installs the new version and says what is new
 items|requirements|list the requirements that a filter matches, by value, kind or phase|shell=prints the ID and the title of each, or every field with --json
 learn|bench|time SE's overhead per use against its limits|shell=prints each time beside its limit
+learn|note done|close a note, with what became of it|shell=closes the notes and says how many stay open;tool=closes the notes and says how many stay open
 learn|note list|show the open notes with their text|shell=prints a line for each open note
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
 learn|raid|add or close an entry of the RAID register docs/raid.md|shell=writes the entry

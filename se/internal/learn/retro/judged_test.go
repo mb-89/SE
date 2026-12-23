@@ -46,7 +46,7 @@ func TestOnlyContestedFindingsAsk(t *testing.T) {
 	if fs := cs[0].Findings; len(fs) != 3 || fs[1].Action != "cache it" || fs[2].Action != "start less" {
 		t.Errorf("the class of before: %+v", fs)
 	}
-	files := Renewed("- [[what-we-change|What we change]]\n- [[time|Where the time went]]\n- [[the-person-decides|The person decides]]\n  - [[anything-else|Anything else?]]\n", "The facts.", 3, cs, ds)
+	files := Renewed("- [[what-we-change|What we change]]\n- [[time|Where the time went]]\n- [[the-person-decides|The person decides]]\n  - [[anything-else|Anything else?]]\n", "The facts.", 3, cs, ds, true)
 	if m := files["manifest.md"]; m != "- [[what-we-change|What we change]]\n- [[time|Where the time went]]\n- [[the-person-decides|The person decides]]\n  - [[decision-01|1. the check of the texts takes long]]\n  - [[anything-else|Anything else?]]\n" {
 		t.Errorf("the manifest:\n%s", m)
 	}
@@ -137,7 +137,7 @@ func TestTheReportNamesWhereAFindingWent(t *testing.T) {
 	if err != nil || n != 2 || Unfiled(cs) != 0 {
 		t.Fatalf("%v %d %+v", err, n, cs)
 	}
-	s := Renewed("", "", 3, cs, ds)["what-we-change.md"]
+	s := Renewed("", "", 3, cs, ds, true)["what-we-change.md"]
 	if !strings.Contains(s, "| run it once (#12) |") || !strings.Contains(s, "or run it less often (#2950) |") || strings.Contains(s, "no issue yet") || strings.Contains(s, "keep it (#") || strings.Contains(s, "your decision]] (#") {
 		t.Errorf("%s", s)
 	}

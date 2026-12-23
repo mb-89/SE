@@ -28,9 +28,11 @@ commands:
         help: the person agreed to the changes that se new listed; without it, se new asks in a terminal, and lists them in a session
 parameters:
   - key: process.size
+    project: true
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
   - key: process.with-person
+    project: true
     schema: "*4 | (int & >=0 & <=7)"
     help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
   - key: process.file-limit-kb

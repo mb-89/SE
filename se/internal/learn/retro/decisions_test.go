@@ -156,7 +156,7 @@ func TestBriefComesFromTheBlessedDecision(t *testing.T) {
 // A person names a decision by its number, which stands before its title, in the list and at the decision.
 func TestReportNumbersItsDecisions(t *testing.T) {
 	ds := three()
-	v := Renewed("", "The facts.", 3, nil, ds)
+	v := Renewed("", "The facts.", 3, nil, ds, true)
 	for i, d := range ds[:len(ds)-1] {
 		title := strconv.Itoa(i+1) + ". " + d.Title
 		if !strings.Contains(v[d.ID+".md"], "\n# "+title+"\n") || !strings.Contains(v["the-person-decides.md"], "|"+title+"]]: open\n") || !strings.Contains(v["manifest.md"], "|"+title+"]]") {
