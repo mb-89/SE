@@ -49,6 +49,8 @@ import (
 	hooks?:  [...#Hook]
 	agents?: [...string]
 	part?:   bool
+	// The places whose commands it offers, so that it may ask their requests (MOD1.15).
+	shows?: [..."shell" | "session" | "tool"]
 
 	// Each command is declared once, each error, and each setting key: a parameter's key or guard. and a rule's name.
 	"command names": list.UniqueItems() & [for c in *commands | [] {c.name}]                                                                @remedy("declare each command once")
@@ -68,12 +70,18 @@ import (
 	} @remedy("give at least one place, and only the places shell, session and tool")
 	request?:  #Request @remedy("write request as a standard name of contracts.cue, like cfg/set; a session command that runs without the agent gives the request it sends, or sets needs-agent: true when it needs the agent")
 	inputs?:   [...#Input]
+	words?:    #Text @remedy("give words the usage of the command after its name")
 	replaces?: [...string]
 	needs?:    [...string]
 	// A reserved condition names only inputs the command declares, and at least one.
 	reserved?:                   [...struct.MinFields(1) & {for i in *inputs | [] {(i.name)?: string}}] @remedy("name the inputs the command declares and the values that make the command a reserved act")
 	"needs-agent"~(needsAgent)?: bool
 	"input names":               list.UniqueItems() & [for i in *inputs | [] {i.name}]                  @remedy("declare each input once")
+
+	// A command that reads its words itself (RG1.8) is of the shell alone: no input says what they are, no request takes them.
+	if words != _|_ {
+		"words alone": 0 & len([if request != _|_ {1}, if inputs != _|_ {1}, if places.session != _|_ {1}, if places.tool != _|_ {1}]) @remedy("give a command with words the place shell only, no inputs and no request")
+	}
 
 	// AB6 T1: a command that needs the agent goes through the agent, so it has a session place; a session command
 	// that runs without the agent sends a request.
@@ -90,10 +98,12 @@ import (
 	help!:       #Text @remedy("give help a text")
 	required?:   bool
 	positional?: bool
+	path?:       bool // the text names a file: a command takes it from the folder where it runs
 	type!:    "text" | "bool" | "int" | "number" | "list" | "any" @remedy("give one of text, bool, int, number, list, any")
 	values?:  [...string]
 	default?: _                                                   @remedy("give a default of the declared type, and one of values where values are given")
 	if type == "text" {default?: string}
+	if path != _|_ if path {type: "text" @remedy("give an input that names a file the type text")}
 	if type == "bool" {default?: bool}
 	if type == "int" {default?: int}
 	if type == "number" {default?: number}
@@ -120,6 +130,8 @@ import (
 	level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for block")
 	match?:  [...#Pattern]
 	writes?: [...#Pattern]
+	// The rule that held the patterns of this one before (PartOf in manifest.go).
+	"part-of"?: #Key
 	expectation!: #Text @remedy("give expectation a text")
 	remedy!:      #Text @remedy("give remedy a text")
 	// What the rule has instead in a project that se-flow manages (state.Flow).

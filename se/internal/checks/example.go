@@ -43,7 +43,7 @@ func LevelOf(x sio.IO, rule, given string) (string, bool) {
 	if err != nil || p == nil {
 		return given, true
 	}
-	v, err := p.Read(SettingsName)
+	v, err := p.Read("settings/effective")
 	if err != nil {
 		return given, true
 	}

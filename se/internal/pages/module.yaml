@@ -5,12 +5,49 @@ short: pag # the prefix of all that the module registers
 commands:
   - name: cockpit
     purpose: open the cockpit
+    replaces: ["look for the address of the page"]
     help: Gives the link of the cockpit, se-flow's page for the project's cards ({cockpit}). It shows the queue, the plan and what waits for you.
     places:
       shell: prints the link of the cockpit
       session: gives the link of the cockpit in the chat
       tool: gives the agent the link of the cockpit
     request: pages/open
+  - name: snapshot
+    purpose: make a page of SE as one file
+    replaces: ["write a form with its fields and rules by hand"]
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    places:
+      shell: writes the file and prints its path, or what it needs to know first
+      tool: writes the file and gives its path for the person, or what to ask them
+    request: pages/snapshot
+    inputs:
+      - name: page
+        type: text
+        help: the page, docs, process or form-<template>, for example form-requirement
+        positional: true
+        required: true
+      - name: choices
+        type: text
+        help: the answers to what it asks, for example item=new or item=F12
+  - name: form
+    purpose: take the answers of a form that came back
+    replaces: ["copy the answers of a form into the document"]
+    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, nothing is written. The same form can come back with its answers corrected.
+    places:
+      shell: saves the good answers and prints a line for each bad one
+      tool: saves the good answers and names each bad one
+    request: pages/form
+    inputs:
+      - name: file
+        type: text
+        help: the form page that came back
+        path: true
+        positional: true
+        required: true
+      - name: to
+        type: text
+        help: the Markdown file of a new document or item, for example docs/store.md
+        path: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -50,6 +87,60 @@ errors:
     remedy: report the line as a fault of SE
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: pag-007
+    name: pages.form.none
+    description: The file is no form of SE, or its answers cannot be read.
+    remedy: open the form in a browser, press Save, and give the file that it saved
+    level: error
+    fixed: SE cannot read what it needs
+  - id: pag-008
+    name: pages.form.template
+    description: SE does not have the template that the form was made from, or has a newer one.
+    remedy: make a new form, and fill it again
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-009
+    name: pages.form.changed
+    description: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
+    remedy: make a new form of it, and copy the answers over
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-010
+    name: pages.form.file
+    description: SE does not know the file for the answers. Nobody named one for something new, or the named one holds something else.
+    remedy: name a new file with --to, for example --to docs/store.md; for something that is there already, leave --to out
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-011
+    name: pages.form.gone
+    description: The document or item of the form is not there.
+    remedy: check its ID, and whether its file was moved; then make a new form
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-012
+    name: pages.form.answer
+    description: An answer of a returned form is missing, or the template does not allow it. SE left it out, and the value from before stays.
+    remedy: read what the line allows, correct the answer in the form, and give the same form back
+    level: error
+    fixed: the value from before stays, and the first line says how many answers SE took
+  - id: pag-013
+    name: pages.form.other
+    description: The document or item has another template than the form that you asked for.
+    remedy: make the form of its own template, which the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-014
+    name: pages.form.twice
+    description: Two templates give a form of the same name, so SE makes no form.
+    remedy: rename one of the two templates that the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-015
+    name: pages.obs
+    description: This page needs obs and obs-html, which are not on this machine.
+    remedy: install both, and the style of the pages, with the commands that the line gives
+    level: error
+    fixed: what the command needs is not there
 help:
   - topic: cockpit
     kind: term
@@ -59,11 +150,12 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Pages"
+part: true
 io: ["obs", "browser"]
 proof: ["page button"]
 outside:
-  obs: {what: "obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)"}
-  browser: {what: "the browser and its File System Access"}
+  obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
+  browser: {what: "the browser and its File System Access", nodoor: "SE starts no browser; a page saves itself"}
 ports:
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
@@ -80,6 +172,10 @@ ports:
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
+  form: {port: answer request answer, name: pages/form}
+  doc-get: {port: call request answer, name: doc/get}
+  doc-create: {port: call request answer, name: doc/create}
+  doc-patch: {port: call request answer, name: doc/patch}
   review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
@@ -88,15 +184,15 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
-  accept: {port: call request answer, name: retro/accept}
   confirm: {port: call request verdict, name: release/confirm}
   bless: {port: call request verdict, name: work/bless}
   send-back: {port: call request answer, name: work/send-back}
-  backlog: {port: call request verdict, name: work/backlog}
-  unbacklog: {port: call request answer, name: work/unbacklog}
   plan-bless: {port: call request verdict, name: plan/bless}
-  verdict: {port: call request verdict, name: gate/verdict}
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/pages]
+code: [internal/pages, process/pages]
+
+# The paths the module owns (MOD1.5): the files of its pages. A .gitignore in the folder keeps them out of Git.
+owns:
+  - {path: "review/"}

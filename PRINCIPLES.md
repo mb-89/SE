@@ -26,3 +26,6 @@ measures.
 - **Locality.** What changes together lives together. A change to one module touches one folder; nothing is shared
   that only one module uses, and nothing is copied that two modules need.
   The overhaul reports the files with high reach and churn, and the copies (LN2.8).
+- **A check that knows its fix applies it.** Some checks can name the one command or edit that repairs what
+  they found. Such a check does the repair and says what it changed. It refuses only where the repair needs a judgment.
+  The overhaul asks of each remedy text whether the check could apply it itself.

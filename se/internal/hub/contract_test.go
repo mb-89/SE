@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/nats-io/nats.go"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -27,7 +30,7 @@ type machine struct {
 	static *Static
 }
 
-// The contract suite of the hub door, run against the fake machine always and against the real one when
+// The contract suite of the hub door, run against the local machine always and against the real one when
 // SE_REAL=1. Each case gets a new machine with no hub.
 func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("first start spawns the hub", func(t *testing.T) {
@@ -105,43 +108,51 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 		defer b.Close()
 		exchange(t, a, b)
 	})
-	t.Run("one responder of two processes gets a request", func(t *testing.T) {
+	t.Run("only the hub answers a request, and only it hears one (HUB1.6 S1)", func(t *testing.T) {
 		x := newMachine(t)
-		a, token, err := Start(x.m, x.c, "ws-one")
+		b := ownBus(t, x, "ws-one", embedded(t), Options{})
+		stop, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") })
 		if err != nil {
-			t.Fatalf("Start: %v", err)
+			t.Fatal(err)
 		}
-		defer a.Close()
-		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token}, time.Time{})
+		defer stop()
+		client, err := Open(x.m, x.c, "ws-one", embedded(t), Options{})
 		if err != nil {
-			t.Fatalf("Join: %v", err)
+			t.Fatal(err)
 		}
-		defer b.Close()
-		var done, seen atomic.Int32
-		count := func(n *atomic.Int32, reply []byte) func([]byte) []byte {
-			return func([]byte) []byte { n.Add(1); return reply }
+		defer client.Close()
+		_, err = portOf(t, client, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-FALSE") })
+		refusal(t, err, "the hub does not let this connection answer ids/take")
+		spy, _, err := Start(x.m, x.c, "ws-one") // a client that goes around the bus
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, c := range []Conn{a, b} {
-			if _, err := c.Answer("do", count(&done, []byte("ok"))); err != nil {
+		defer spy.Close()
+		var heard atomic.Int32
+		for _, subject := range []string{"se.ws-one.ids.take", "se.>", ">"} {
+			if _, err := spy.Subscribe(subject, func(b []byte) []byte {
+				if bytes.Contains(b, []byte(`"type":"request"`)) { // it does hear the answers of its workspace
+					heard.Add(1)
+				}
+				return nil
+			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := c.Subscribe("do", count(&seen, nil)); err != nil {
-				t.Fatal(err)
-			}
-			if err := c.Flush(); err != nil {
-				t.Fatal(err)
-			}
+		}
+		if err := spy.Flush(); err != nil {
+			t.Fatal(err)
 		}
 		for range 5 {
-			if _, err := a.Request("do", []byte("x"), 5*time.Second); err != nil {
-				t.Fatal(err)
+			ms, err := portOf(t, client, "agent").Call("ids/take", takeID())
+			if err != nil || ms[0].(*msg.Answer).Lines[0] != "REQ-7K3MQ" {
+				t.Fatalf("an ask: %v %v; want the answer of the hub's module", ms, err)
 			}
 		}
-		for i := 0; i < 100 && seen.Load() < 10; i++ { // the last messages may still run
-			time.Sleep(10 * time.Millisecond)
+		if err := spy.Flush(); err != nil {
+			t.Fatal(err)
 		}
-		if done.Load() != 5 || seen.Load() != 10 {
-			t.Errorf("5 requests were done %d times and seen %d times; want 5, one responder each, and 10", done.Load(), seen.Load())
+		if n := heard.Load(); n != 0 {
+			t.Errorf("a client heard %d requests", n)
 		}
 	})
 	t.Run("workspaces do not see each other", func(t *testing.T) {
@@ -254,10 +265,43 @@ func waitFor(cond func() bool) error {
 	return nil
 }
 
-func TestFake(t *testing.T) {
+// ownBus gives a bus of workspace ws as the parts of the daemon of x have it, and closes it at the end.
+func ownBus(t *testing.T, x machine, ws string, k Contracts, o Options) *Bus {
+	t.Helper()
+	open := func() (*Bus, error) {
+		if x.static != nil {
+			return OpenStatic(x.static, x.c, ws, k, o)
+		}
+		if m, ok := x.m.(*Local); ok {
+			return m.Own(x.c, ws, k, o)
+		}
+		client, _, err := Start(x.m, x.c, ws) // the hub makes the account at the register
+		if err != nil {
+			return nil, err
+		}
+		client.Close()
+		st, err := x.m.Standing()
+		if err != nil {
+			return nil, err
+		}
+		nc, err := nats.Connect(st.URL, nats.UserInfo(hubUser+accountOf(ws), st.Admin), nats.Name(hubUser))
+		if err != nil {
+			return nil, err
+		}
+		return NewBus(natsConn{nc: nc, services: &services{}}, x.c, ws, k, o)
+	}
+	b, err := open()
+	if err != nil {
+		t.Fatalf("the hub's own bus of %s: %v", ws, err)
+	}
+	t.Cleanup(b.Close)
+	return b
+}
+
+func TestLocal(t *testing.T) {
 	suite(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	})
 }
 

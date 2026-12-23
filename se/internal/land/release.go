@@ -19,12 +19,15 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/private"
 	"se/internal/state"
 	"se/internal/testsel"
 )
 
 // Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
+func Settings() map[string]any {
+	return map[string]any{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""}
+}
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
@@ -38,8 +41,9 @@ const releases = ".se/releases/"
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning chk-042), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
-// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
-// notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
+// on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
+// notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
+// and sent after the tag (publish.go). At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
@@ -57,6 +61,9 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
 func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+	if err := Machinery(x); err != nil {
+		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
+	}
 	switch _, dirty, err := local(x.VCS); { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
@@ -114,11 +121,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
+		if a := publishAgain(x, schema, t, remote, last, log, tags, dev.ID, log[0].ID, way); a != nil { // a place lacks it
+			return *a
+		}
 		fix := "se push, then se release"
 		if remote != "" { // a release that was ended before its last push
 			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
+	}
+	file := versionFile(x, schema)
+	var own [3]int // the project's own number, where a file holds it
+	if file != "" {
+		if own, err = versionAt(x.VCS, tip, file); err != nil {
+			return unreadable(file, tip, err, "se release")
+		}
+		if no := tagged(tags, format(own)); no != nil {
+			return *no
+		}
 	}
 	files, err := x.VCS.Files(tip)
 	if err != nil {
@@ -157,6 +177,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stopped(err, "read the RAID register")
 	}
 	version, kind := nextVersion(last, since)
+	if file != "" {
+		version, kind = format(own), "first release"
+		if last != "" {
+			kind = bump(mustSemver(last), own)
+		}
+	}
 	items := report(version, kind, branch, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
@@ -167,21 +193,50 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
 	}
+	p, rec, wrong := checkedRecord(version, branch, items)
+	if wrong != nil { // before the branch moves and the person is asked
+		return *wrong
+	}
 	a := testsel.Tell(cli.Result(""), suite)
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
-	if t.In == nil { // an agent or a pipe: the yes is a person's
+	out, places := declared(x, schema)
+	yes, err := confirmed(x.VCS, version, dev.ID)
+	switch {
+	case err != nil:
+		return cli.Fail(errid.VcGit, "cannot read who blessed "+version+" ("+vcs.Line(err)+")", "se release again")
+	case yes:
+		fmt.Fprintln(t.Out, "the person blessed "+version)
+	case t.In == nil && asks(x):
+		more := items
+		if out != nil { // the bless is the yes for the places too
+			more = append(slices.Clone(items), "after the tag, its files and pages go to: "+strings.Join(places, ", "))
+		}
+		b := ask(x, version, branch, dev.ID, tip, more)
+		b.Warnings = append(a.Warnings, b.Warnings...)
+		return b
+	case t.In == nil: // an agent or a pipe: the yes is a person's
 		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
 		return a
 	}
-	if !t.Confirm("Push and tag?") {
+	if out != nil {
+		out.agent = t.In == nil
+		defer out.close()
+		if no := out.open(places); no != nil {
+			return *no
+		}
+		if no := out.make("v"+version, told("v"+version, notes(since), items), dev.ID, tip, way); no != nil {
+			return *no
+		}
+		fmt.Fprintln(t.Out, out.line())
+	}
+	if !yes && !t.Confirm("Push and tag?") {
 		a.Result = "no push, no tag"
 		return a
 	}
 	name := "v" + version
-	p := releases + version + ".yaml"
-	id, rec := tip, record(version, branch, items)
+	id := tip
 	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
 		way.At, way.Making = tip, "release "+version
 		if err := errors.Join(mark(x, way), x.Files.Write(p, rec, owner)); err != nil {
@@ -191,7 +246,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
+	message := "release " + version + "\n\n" + notes(since) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
+		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
+			return *no
+		}
 		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
 			return cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release")
 		} else if cause != "" {
@@ -201,14 +260,21 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
+	if err := x.VCS.Tag(name, message); err != nil {
 		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
+		fix := "a person runs git push " + remote + " " + name
+		if out != nil {
+			fix += ", then se release"
+		}
+		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
+	}
+	if out != nil {
+		a = out.page(out.send(a), remote)
 	}
 	return a
 }
@@ -291,7 +357,7 @@ func mustSemver(s string) [3]int { v, _ := semver(s); return v }
 
 func less(a, b [3]int) bool { return slices.Compare(a[:], b[:]) < 0 }
 
-// nextVersion gives the version of the release (Semantic Versioning 2.0) and the kind of the bump, from the Conventional
+// nextVersion gives the version of the release of a project that names no version file (Semantic Versioning 2.0) and the kind of the bump, from the Conventional
 // Commits 1.0 types of the commits since the last tag: a breaking change ("!" or a BREAKING CHANGE footer) is major, feat
 // minor, anything else patch. With no tag the first release is 0.1.0.
 func nextVersion(last string, since []sio.Commit) (string, string) {
@@ -311,11 +377,7 @@ func nextVersion(last string, since []sio.Commit) (string, string) {
 			level = min(level, 1)
 		}
 	}
-	v := from
-	v[level]++
-	for i := level + 1; i < 3; i++ {
-		v[i] = 0
-	}
+	v := raised(from, level)
 	return format(v), bump(from, v)
 }
 
@@ -404,6 +466,16 @@ func record(version, branch string, items []string) []byte {
 		Report  []string `yaml:"report"`
 	}{"release/1", version, branch, items})
 	return b
+}
+
+// checkedRecord gives the release record and its path, or a refusal when it is not what its template allows (F44.d).
+func checkedRecord(version, branch string, items []string) (string, []byte, *cli.Answer) {
+	p, b := releases+version+".yaml", record(version, branch, items)
+	if bad := checks.ReleaseProblems(p, b); len(bad) > 0 {
+		a := cli.Refuse(errid.ReleaseRecord, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
+		return p, b, &a
+	}
+	return p, b, nil
 }
 
 func orNone(items []string, sep string) string {

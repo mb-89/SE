@@ -15,13 +15,6 @@ package msg
 	}
 }
 
-#values: "findings/*": {
-	examples: "a waiting item with two state labels": {
-		member: "findings/work"
-		then: "work.item.problem@WP-12": #Q5Finding & {rule: "work.item.problem", severity: "warning", remedy: "keep one state label on acme/app#12"}
-	}
-}
-
 #values: "plan/schedule": {
 	actions:   ["open the progress map"]
 	examples: "the progress map": {
@@ -96,7 +89,7 @@ package msg
 }
 
 #requests: "work/bless": {
-	actions:  ["press \"Bless\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
+	actions:  ["press \"Bless\"", "press \"Backlog\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
 	examples: "the design input of WP-12": {
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: keep each switch at its proposal, then press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-input-waiting.yaml"}
@@ -109,13 +102,26 @@ package msg
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		calls: [
-			{name: "checks/verdict", ask: {args: target: "dev"}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 		]
 		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
 		writes: "work/packages": "WP-12": state: "merged"
+	}
+	examples: "the issue that puts F12 into the backlog": {
+		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
+		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
+		ask:  {args: {part: "output", hashes: "F12": "b10c"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
+	}
+	examples: "the issue of gate 6": {
+		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, press \"Bless\""}
+		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
+		ask:  {args: {part: "output", hashes: "gate-6": "9a1b"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
 	}
 	examples: "the architecture": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the architecture, press \"Bless\""}
@@ -142,26 +148,6 @@ package msg
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		ask: {args: {package: "WP-12", part: "output", note: "The cold start case is missing"}, actor: "person", proof: "page button"}
 		writes: "work/packages": "WP-12": state: "sent back"
-	}
-}
-
-#requests: "work/backlog": {
-	actions:  ["press \"Backlog\""]
-	examples: "backlog F12": {
-		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
-		given: "trace/current": #Fixture & {fixture: "trace/f12-with-its-branch.yaml"}
-		ask:  {args: {item: "F12", reason: "not needed for the first customer"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-	}
-}
-
-#requests: "work/unbacklog": {
-	actions: ["press \"Work on it\""]
-	examples: "work on F12": {
-		given: "trace/current": #Fixture & {fixture: "trace/f12-backlogged.yaml"}
-		ask:  {args: item: "F12", actor: "person", proof: "page button"}
-		acts: true
 	}
 }
 

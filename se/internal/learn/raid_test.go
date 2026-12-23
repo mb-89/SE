@@ -98,7 +98,7 @@ func TestBench(t *testing.T) {
 		{Name: "prose", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
 		{Name: "trace", Limit: 2},
 	}
-	a := Bench(x, nil, "", uses)
+	a := Bench(x, nil, "", uses, LiveAsk{})
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
 		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), prose 2.00 s (1), trace not timed yet (2)\n") {
 		t.Fatalf("%+v", a)
@@ -113,22 +113,22 @@ func TestBench(t *testing.T) {
 	if n, _ := tree.Read(benchRepo + "/" + raidPath); string(n) != "1\n" {
 		t.Errorf("scratch commit: %q", n)
 	}
-	if a := Bench(x, nil, "", uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
+	if a := Bench(x, nil, "", uses[1:2], LiveAsk{}); a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Errorf("second run: %+v", a)
 	}
 	progs := programs.NewFake()
 	x.Programs = progs
-	if a := Bench(x, []string{"--agent"}, "", uses); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "not timed") {
+	if a := Bench(x, []string{"--agent"}, "", uses, LiveAsk{}); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "not timed") {
 		t.Errorf("--agent, no harness: %+v", a)
 	}
 	progs.TeachProgram("claude", func(args []string, _ string) sio.Result {
 		c.Sleep(map[bool]time.Duration{true: 3 * time.Second, false: 5 * time.Second}[slices.Contains(args, "--agent")])
 		return sio.Result{}
 	})
-	if a := Bench(x, []string{"--agent"}, "", uses); a.Result != "reference task with SE: 60 % of the plain agent's time (limit 80 %)" {
+	if a := Bench(x, []string{"--agent"}, "", uses, LiveAsk{}); a.Result != "reference task with SE: 60 % of the plain agent's time (limit 80 %)" {
 		t.Errorf("--agent: %+v", a)
 	}
-	if a := Bench(x, nil, "se new <name> starts an SE project", uses); a.Kind != cli.Refusal {
+	if a := Bench(x, nil, "se new <name> starts an SE project", uses, LiveAsk{}); a.Kind != cli.Refusal {
 		t.Errorf("foreign project: %+v", a)
 	}
 }
@@ -212,5 +212,36 @@ func TestRaidChecks(t *testing.T) {
 	got, err := cameTrue(x)
 	if err != nil || !slices.Equal(got, []string{"R1 a"}) {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+
+// serves: F22
+// An entry in a file of its own, raid/R4.md, counts as one: its number is taken, an open high risk stops a release, and a
+// check that comes true is named. A closed one is none of these.
+func TestRaidReadsTheFiles(t *testing.T) {
+	x, tree := project()
+	seed := func(id, state string) {
+		_ = tree.Seed("raid/"+id+".md", []byte("---\nid: "+id+"\ntemplate: \"se-std/item/raid\"\ntype: risk\nprobability: 4\nimpact: 5\nstate: "+
+			state+"\ntripwire: 'it''s so'\ncheck: test -f trip.txt\n---\n\nThe process\ndegenerates\n\n## Notes\n\nMore.\n"))
+	}
+	seed("R4", "open")
+	seed("R7", "'closed: Gate 3'")
+	_ = tree.Seed("raid/README.md", []byte("# No entry\n"))
+	high, err := HighRisks(tree)
+	if want := "R4 The process degenerates (P4 I5; tripwire: it's so)"; err != nil || len(high) != 1 || high[0] != want {
+		t.Errorf("%q %v; want %q", high, err, want)
+	}
+	if a := Raid(x, []string{"add", "risk", "New", "--p", "1", "--i", "1"}, ""); a.Result != "R8 added" {
+		t.Errorf("%+v; want R8, for R4 and R7 are files", a)
+	}
+	if high, err := HighRisks(tree); err != nil || len(high) != 1 {
+		t.Errorf("with a row and a file: %q %v", high, err)
+	}
+	if a := Raid(x, []string{"close", "R4", "--reason", "solved"}, ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "raid/R4.md") {
+		t.Errorf("%+v; want the file to change", a)
+	}
+	_ = tree.Seed("raid/R9.md", []byte("---\ntype: [\n---\n\nx\n"))
+	if _, err := HighRisks(tree); err == nil || !strings.Contains(err.Error(), "raid/R9.md") {
+		t.Errorf("a broken file: %v; want its name", err)
 	}
 }

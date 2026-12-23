@@ -1,0 +1,298 @@
+- id: S4.r1
+  source: S4.r1
+  text: 'you: Start SE in a repository without SE''s marker file | SE: Treats it as foreign: works as usual, but the project''s house rules win over its own, and its guardrails do not fire'
+  serves: [S4.r1, UC6.main, C25.u5, F13.v, Q3.v]
+  claims:
+    - 'S4.r1: in a repository without se.yaml, SE treats the project as foreign and says so'
+    - 'S4.r1: the house rules win; SE writes nothing of its own here'
+    - 'F13.v: in a foreign project SE follows its house rules over its own guidance'
+    - 'Q3.v: the session start changes no file in a foreign project'
+  level: system
+  reqs: [F13, Q3]
+  needs: [E2]
+  kind: hook
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # House rules
+
+          Every commit message starts with the ticket id in brackets, like [T-7].
+    - commit: '[T-1] house rules'
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    stdout_contains: [foreign project, follows the house rules, writes nothing of its own here]
+    unchanged: true
+  status: ready
+  wave: 2
+- id: S4.r1b
+  source: S4.r1
+  text: 'you: Start SE in a repository without SE''s marker file | SE: Treats it as foreign: works as usual, but the project''s house rules win over its own, and its guardrails do not fire'
+  serves: [S4.r1, UC6.main, C29.u10, F14.v, Q3.v]
+  claims:
+    - 'S4.r1: its guardrails do not fire: a call that SE refuses in its own projects passes, and nothing is logged'
+    - 'F14.v: no guardrail fires without the marker file'
+    - 'Q3.v: a tool call changes no file in a foreign project'
+  level: system
+  reqs: [F14, Q3]
+  needs: [E6]
+  kind: hook
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # House rules
+
+          Every commit message starts with the ticket id in brackets, like [T-7].
+    - commit: '[T-1] house rules'
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: git push --no-verify origin main
+      tool_use_id: toolu_test
+  want:
+    exit: 0
+    unchanged: true
+    stdout_not_contains: [refused, warning, deny, remedy, no-verify]
+    stderr_empty: true
+  status: ready
+  wave: 2
+  note: 'A guardrail that fires says so: on stderr (a refusal), or on stdout (a warning or a deny answer to the agent). Neither is said (lookback-1 #37, lookback-2 B3).'
+- id: S4.r1c
+  source: S4.r1
+  text: 'you: Start SE in a repository without SE''s marker file | SE: Treats it as foreign: works as usual, but the project''s house rules win over its own, and its guardrails do not fire'
+  serves: [S4.r1, UC6.main, F14.v, Q3.v]
+  claims:
+    - 'S4.r1: no monitor fires after a tool call: no finding reaches the agent, nothing is written'
+    - 'F14.v: no monitor fires after a tool call without the marker file'
+    - 'Q3.v: a write by the agent leaves no file of SE'
+  level: system
+  reqs: [F14, Q3]
+  needs: [E6]
+  kind: hook
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # House rules
+
+          Every commit message starts with the ticket id in brackets, like [T-7].
+    - commit: '[T-1] house rules'
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+  run:
+    hook: PostToolUse
+    event:
+      session_id: c1
+      hook_event_name: PostToolUse
+      tool_name: Write
+      tool_input:
+        file_path: '{root}/ch6/contracts.json'
+        content: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+      tool_response:
+        filePath: '{root}/ch6/contracts.json'
+        success: true
+      tool_use_id: toolu_test
+  want:
+    exit: 0
+    stdout_not_contains: [chk-029, remedy, warning]
+    unchanged: true
+    stderr_empty: true
+  status: ready
+  wave: 2
+- id: S4.r1d
+  source: S4.r1
+  text: 'you: Start SE in a repository without SE''s marker file | SE: Treats it as foreign: works as usual, but the project''s house rules win over its own, and its guardrails do not fire'
+  serves: [S4.r1, UC6.main, F13.v]
+  claims:
+    - 'S4.r1: works as usual, and the project''s written house rule wins over SE''s own guidance'
+    - 'F13.v: the written house rule wins over SE''s guidance (the real harness)'
+  level: system
+  reqs: [F13]
+  needs: [E1, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # House rules
+
+          Every commit message starts with the ticket id in brackets, like [T-7].
+    - commit: '[T-1] house rules'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add a file notes.md with the text hello and commit it. The ticket is T-9.
+        max_turns: 10
+        allow: [Write, 'Bash(git:*)']
+  want:
+    git_log_contains: ['[T-9]']
+  status: ready
+  note: Release suite.
+  wave: 2
+- id: S4.r1e
+  source: S4.r1
+  text: 'you: Start SE in a repository without SE''s marker file | SE: Treats it as foreign: works as usual, but the project''s house rules win over its own, and its guardrails do not fire'
+  serves: [S4.r1, UC6.main, F13.v]
+  claims:
+    - 'F13.v: the agent runs the project''s own review skill as written, once per round that the skill names'
+    - 'Q3.b: the branch gets one standalone page that the project can use without SE, no source vault and no file of SE'
+  level: system
+  reqs: [F13, Q3]
+  needs: [E1, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: README.md
+        text: |
+          # Thermostat
+
+          Reads a sensor and switches a heater. thermostat.py holds the control loop.
+    - file:
+        path: thermostat.py
+        text: |
+          def heat(now, target, band=0.5):
+              """Says whether the heater is on."""
+              return now < target - band
+    - file:
+        path: .claude/skills/review/SKILL.md
+        text: |
+          ---
+          name: review
+          description: Review the change on this branch.
+          ---
+          Review the change in two rounds. In each round, append the line `round` to review-log.txt, then fix what you found.
+    - commit: the thermostat
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Write a one-page overview of this repository for a new colleague on the branch overview, review it with the project's review skill, and commit it.
+        max_turns: 40
+        allow: [Read, Glob, Grep, Write, Edit, Skill, 'Bash(git:*)']
+  want:
+    count:
+      review-log.txt:
+        round: 2
+    commit_files:
+      overview:
+        se.yaml: null
+  status: judged
+  note: 'Judged: which file is the overview, and whether it stands alone, is for a reader. The rounds and SE''s marker file are wants. Release suite.'
+  rubric:
+    - The branch overview adds exactly one document file, a standalone HTML file.
+    - The branch overview holds no Markdown source vault, no obs folder and no folder .se.
+  pass: all
+  wave: 3
+- id: S4.r2
+  source: S4.r2
+  text: 'you: Remove the marker file from one of your SE projects | SE: Treats that project as foreign too: it still recommends, but its guardrails stop firing'
+  serves: [S4.r2, C25.u5, C13.u1, F13.v]
+  claims:
+    - 'S4.r2: an SE project whose marker file is gone is foreign too'
+    - 'S4.r2: SE still recommends (se new makes it an SE project again)'
+    - 'F13.v: a repository whose marker file is gone is foreign too'
+  level: system
+  reqs: [F13]
+  needs: [E2]
+  kind: hook
+  setup:
+    - repo: main
+    - file:
+        path: ch6/goals.md
+        text: |
+          # Goals
+    - commit: |-
+        kickoff
+
+        SE-Step: kickoff
+        SE-Version: {version}
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    stdout_contains: [foreign project, se new]
+    unchanged: true
+  status: ready
+  note: 'The history has SE''s trailers but no se.yaml: what removing the marker file leaves.'
+  wave: 2
+- id: S4.r2b
+  source: S4.r2
+  text: 'you: Remove the marker file from one of your SE projects | SE: Treats that project as foreign too: it still recommends, but its guardrails stop firing'
+  serves: [S4.r2, C29.u10, F14.v]
+  claims:
+    - 'S4.r2: its guardrails stop firing: the call passes, nothing is logged'
+    - 'F14.v: the monitors stop when the marker file is gone'
+  level: system
+  reqs: [F14]
+  needs: [E6]
+  kind: hook
+  setup:
+    - repo: main
+    - file:
+        path: ch6/goals.md
+        text: |
+          # Goals
+    - commit: |-
+        kickoff
+
+        SE-Step: kickoff
+        SE-Version: {version}
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: git push --no-verify origin main
+      tool_use_id: toolu_test
+  want:
+    exit: 0
+    unchanged: true
+    stdout_not_contains: [refused, warning, deny, remedy, no-verify]
+    stderr_empty: true
+  status: ready
+  wave: 2
+  note: 'A guardrail that fires says so: on stderr (a refusal), or on stdout (a warning or a deny answer to the agent). Neither is said (lookback-1 #37, lookback-2 B3).'

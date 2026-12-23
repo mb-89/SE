@@ -19,6 +19,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/process"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
@@ -62,15 +63,23 @@ type Place struct {
 	sio.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
-	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
-	Handover func() string
+	// Adds gives the private files that the commit of the shell line rd adds: a handover (HND1), a retro (F57.h).
+	Adds func(rd line.Reading) []line.Entry
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
+	// a call sends is not read (send.go).
+	Private func() (*private.List, error)
+	Repo    func(dir string) sio.VersionControl
+	// Card says whether the call is on the branch of an issue in a project that se-flow manages; nil: it is not.
+	Card func() bool
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
+
+func (p Place) card() bool { return p.Card != nil && p.Card() }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
@@ -89,7 +98,6 @@ func (e *Element) WithSettings(follow func() error) *Element {
 const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
-	handover = "git.handover"
 	home     = "templates.home"
 	replaced = "tools.replaced"
 )
@@ -138,6 +146,12 @@ func New(port sio.HubPort, session string) (*Element, error) {
 func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element {
 	rules, commands, writes := Join(ms)
 	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules}
+}
+
+// Of gives the element the sentinel rules of the manifests ms: those of the project.
+func (e *Element) Of(ms []*resolve.Manifest) *Element {
+	e.rules, e.commands, e.writes = Join(ms)
+	return e
 }
 
 // Serve makes the element the responder of guard/check.
@@ -224,6 +238,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 // value that is no level is block (fail closed, DEC-7d).
 func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
+	if was := sw["guard."+e.rules[name].PartOf]; was != nil && was.Source != settings.FromDefault && (s == nil || s.Source == settings.FromDefault) {
+		s = was
+	}
 	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
 		return f.Level, nil
 	}
@@ -250,7 +267,7 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
 	if !shell.Shell(a.Tool) {
-		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+		return []shell.Run{{Words: append([]string{a.Tool}, quietly(a.Args)...)}}
 	}
 	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
 	return runs
@@ -291,6 +308,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, x := range e.read(a, at) {
 		add(x)
 	}
+	if x := e.sends(a, at); x != nil {
+		add(*x)
+	}
 	return out
 }
 
@@ -330,7 +350,7 @@ func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 // (" (warn)" or none), the tool and its arguments. The verdict does not wait on the log: a line the log refuses is
 // lost, and log/append marks the gap.
 func (e *Element) log(kind, rule, mark string, a *msg.Action) {
-	text := strings.Join(append([]string{rule + mark, a.Tool}, a.Args...), " ")
+	text := strings.Join(append([]string{rule + mark, a.Tool}, quietly(a.Args)...), " ")
 	_, _ = e.port.Call(LogName, &msg.Log{Session: e.session, Kind: kind, Text: text})
 }
 

@@ -65,6 +65,98 @@ var date = time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)
 // The contract suite of C37, run against the fake always and against the real module when SE_REAL=1 (the real
 // suite pushes to a local bare repository, never to a service).
 func suite(t *testing.T, make func(t *testing.T) rig) {
+	t.Run("outgoing: the addresses, the commits that the remote lacks and the lines that they add", func(t *testing.T) { // WQ4.4
+		r := make(t)
+		url := r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Fetch("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("a b.md", "one\ntwo\nthree\n")
+		first, err := r.g.Commit("first\n\n+ a line", nil, []string{"a b.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("a b.md", "one\ntwo and more\nthree\n++ four\nfive\n")
+		if _, err = r.g.Commit("second", nil, []string{"a b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Tag("v1", "the message of v1"); err != nil {
+			t.Fatal(err)
+		}
+		added := func(sent []sio.Sent) string {
+			var out []string
+			for _, c := range sent {
+				subject, _, _ := strings.Cut(c.Message, "\n")
+				out = append(out, subject)
+				for _, a := range c.Adds {
+					out = append(out, fmt.Sprintf("%s:%d %q", a.Path, a.Line, a.Text))
+				}
+			}
+			return strings.Join(out, "; ")
+		}
+		const want = `second; a b.md:2 "two and more"; a b.md:4 "++ four\nfive"; first; a b.md:1 "one\ntwo\nthree"`
+		for _, to := range []string{"origin", url} { // the address of a remote counts as the remote
+			at, sent, err := r.g.Outgoing(to, "HEAD", 0, nil)
+			if err != nil || !slices.Equal(at, []string{url}) || added(sent) != want {
+				t.Errorf("to %s: %v %v %s; want %s to %s", to, at, err, added(sent), want, url)
+			} else if last := sent[len(sent)-1]; last.ID != first || last.Author != r.author || last.Message != "first\n\n+ a line" {
+				t.Errorf("the first commit: %+v", last)
+			}
+		}
+		if _, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0, nil); err != nil || len(sent) != 3 {
+			t.Errorf("to an unknown place: %d commits, %v; want the whole history", len(sent), err)
+		}
+		if at, _, err := r.g.Outgoing("origin", "HEAD", 10, nil); !errors.Is(err, sio.ErrTooMuch) || len(at) != 1 {
+			t.Errorf("with a limit: %v %v; want ErrTooMuch and the address", at, err)
+		}
+		if _, sent, err := r.g.Outgoing("origin", "refs/tags/v1", 0, nil); err != nil || len(sent) != 3 || sent[0].Message != "the message of v1" {
+			t.Errorf("a tag: %+v %v; want its message first", sent, err)
+		}
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Fetch("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, sent, err := r.g.Outgoing("origin", "main", 0, nil); err != nil || len(sent) != 0 {
+			t.Errorf("after the push: %+v %v; want nothing", sent, err)
+		}
+		if at, sent, err := r.g.Outgoing("origin", "nosuch", 1, func(string) bool { return false }); err != nil || len(sent) != 0 || len(at) != 1 {
+			t.Errorf("an address that nobody asks for: %v %v %v; want the address, and no commit read", at, sent, err)
+		}
+		if _, _, err := r.g.Outgoing("origin", "nosuch", 0, nil); err == nil {
+			t.Error("a ref that is not there gives no error")
+		}
+	})
+	t.Run("outgoing: of a merge, the lines that no parent has", func(t *testing.T) { // WQ4.4
+		r := make(t)
+		r.write("a.md", "base\n")
+		if _, err := r.g.Commit("base", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		r.branch("side")
+		r.write("b.md", "side\n")
+		if _, err := r.g.Commit("side", nil, []string{"b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("c.md", "main\n")
+		if _, err := r.g.Commit("main", nil, []string{"c.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := r.g.Merge("side", "join", nil); err != nil {
+			t.Fatal(err)
+		}
+		_, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0, nil)
+		if err != nil || len(sent) == 0 || sent[0].Message != "join" || len(sent[0].Adds) != 0 {
+			t.Errorf("%+v %v; want a merge that adds nothing", sent, err)
+		}
+	})
 	t.Run("identity: the one git commits with (the identity door)", func(t *testing.T) { // C37 (CR-13 #846)
 		r := make(t)
 		name, email, err := r.id.Identity()
@@ -149,6 +241,50 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("a merge into the checked-out branch passed")
 		}
 		_ = start
+	})
+	t.Run("same content: a merge would change nothing, whatever the commits (VC2.8)", func(t *testing.T) {
+		r := make(t)
+		commit := func(path, text string) {
+			t.Helper()
+			r.write(path, text)
+			if _, err := r.g.Commit("write "+path, nil, []string{path}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		same := func(branch string, want bool) {
+			t.Helper()
+			if got, err := r.g.SameContent("main", branch); err != nil || got != want {
+				t.Errorf("%s: %v %v; want %v", branch, got, err, want)
+			}
+		}
+		home := func() {
+			t.Helper()
+			if err := r.g.Checkout("main"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.branch("squashed")
+		commit("a.md", "one\n")
+		commit("a.md", "two\n")
+		home()
+		r.branch("own")
+		commit("own.md", "own\n")
+		home()
+		same("squashed", false)
+		commit("a.md", "two\n") // the squash of both commits
+		commit("b.md", "later\n")
+		before, _ := r.g.Tips()
+		same("squashed", true)
+		same("own", false)
+		same("main", true)
+		commit("a.md", "three\n") // a merge would meet a conflict
+		same("squashed", false)
+		if _, err := r.g.SameContent("main", "no-such-branch"); err == nil {
+			t.Error("a branch that is not there passed")
+		}
+		if after, _ := r.g.Tips(); after["squashed"] != before["squashed"] || after["own"] != before["own"] {
+			t.Errorf("a branch moved: %v; want %v", after, before)
+		}
 	})
 	t.Run("worktree: add, remove (WE1.1 D-1)", func(t *testing.T) {
 		r := make(t)

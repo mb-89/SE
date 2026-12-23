@@ -65,7 +65,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	defer unlock()
 	b, _ := files.Read(bookFile)
-	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
+	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
 	// store folder is not emptied at a start: it holds the records. d.Store names it; without one it is jsFolder in
 	// the runtime folder.
@@ -77,7 +77,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	s, err := server.NewServer(&server.Options{
-		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
+		Host: "127.0.0.1", Port: server.RANDOM_PORT, DontListen: d.inside != nil, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
 		JetStream: true, StoreDir: store, JetStreamMaxStore: noLimit, JetStreamMaxMemory: noLimit,
 	})
@@ -85,7 +85,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	a.srv = s
-	go s.Start()
+	url := s.ClientURL
+	if d.inside == nil {
+		go s.Start()
+	} else { // with no port to serve, the start comes back when the server is ready
+		s.Start()
+		d.inside.up.Store(&localUp{srv: s, acc: a})
+		url = func() string { return d.inside.url }
+	}
 	defer func() { s.Shutdown(); s.WaitForShutdown() }()
 	if !ready(s, c) {
 		return errors.New("the hub did not get ready in " + startWait.String())
@@ -100,17 +107,15 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer stopClaims()
-	into := func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
-		c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
-			nats.InProcessServer(s))
-		if err != nil {
-			return nil, err
-		}
-		return natsConn{nc: c}, nil
-	}
+	into := func(account string) (Conn, error) { return into(s, a, account) }
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
-	var stand Left // what the daemon has open at a handover
-	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	var stand Left             // what the daemon has open at a handover
+	modules := d.Modules.now() // first: a new one can come at any time
+	contracts, installed, err := d.installed()
+	if err != nil {
+		return err
+	}
+	ph := &partHost{s: s, a: a, c: contracts, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -137,30 +142,30 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
 	}
-	var fwd atomic.Pointer[forward] // the parts of the module host
+	rec.Components = append(rec.Components, installed...)
+	var fwd forwards // the programs that run parts
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read,
+		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
-			if f := fwd.Load(); f != nil && name == module.HostName {
+			if f := fwd.of(name); f != nil {
 				f.reset()
 			}
 		},
 		Down: ph.down,
 		Up: func(name string) {
+			ph.up(name)
 			if name == module.HostName {
-				ph.up()
 				ph.stands() // a new process knows nothing yet
 			}
 		}})
-	ph.hosted = func(ws, name string) bool {
-		f := fwd.Load()
-		return f != nil && f.serves(ws, name)
-	}
-	ph.endHost = func() { sup.End(module.HostName) }
+	ph.hosted, ph.endHost = fwd.serves, sup.End
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
+	if d.inside != nil {
+		d.inside.supervises(sup)
+	}
 	sup.Start()
 	ph.register = func(data []byte) []byte {
 		return a.register(data, func(changed bool) error {
@@ -184,9 +189,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)
 	}
+	ph.starts.each(servicesPart(d.Version))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+	if _, err := (natsConn{nc: nc}).subscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -216,7 +222,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
+	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -226,22 +232,29 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
-	var hosted func(top string, h sio.Hub) func()
-	if len(d.ModuleHost) > 0 {
-		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
-			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
+	for _, x := range rec.Components {
+		if len(x.parts) == 0 {
+			continue
+		}
+		hc, err := into(ModuleAccount(x.Name, x.Version))
 		if err != nil {
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(natsConn{nc: hc}, host)
+		f, err := newForward(hc, host, x.parts)
 		if err != nil {
 			return err
 		}
-		fwd.Store(f)
-		ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		if x.Name != module.HostName { // the workspaces whose project names the module
+			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
+		} else {
+			ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		}
 		defer f.close()
-		hosted = f.starter
+		fwd.add(x.Name, f)
+	}
+	for _, r := range contracts.Installed.Broken {
+		ph.finding(unfit(r))
 	}
 	var broken []stuck // the parts that are stuck now
 	idled := false
@@ -265,9 +278,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		defer within(partStopWait, stop)
 	}
-	if hosted != nil { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
-		ph.starts.each(hosted)
+	for _, f := range fwd.all() { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
+		ph.starts.each(f.starter)
 	}
+	defer fwd.stopParts(partStopWait) // first of all: the door takes no more hooks, and the rest still answers the last ones
 	// Only now does a client find the hub: its first ask finds every part.
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
@@ -299,6 +313,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			if stop, err := pw.check(); stop {
 				return err
 			}
+			if d.Modules.now() != modules {
+				return ErrReplaced
+			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
 		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
@@ -311,6 +328,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 		}
 	}
+}
+
+// into gives the hub's own connection into account: it counts as no client (S14).
+func into(s *server.Server, a *auth, account string) (Conn, error) {
+	c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
+		nats.InProcessServer(s))
+	if err != nil {
+		return nil, err
+	}
+	return natsConn{nc: c, services: &services{version: a.version}}, nil
 }
 
 // filled gives the workspaces that have values here, also those that came over and that nobody used since.
@@ -399,6 +426,7 @@ type auth struct {
 	*accounts // its mu also guards imported
 	srv       *server.Server
 	sys       string          // the token of the daemon's own connection to the system account (HUB1.7)
+	version   string          // the version of SE, for the services
 	imported  map[string]bool // the workspace accounts that import the claims
 }
 
@@ -406,18 +434,22 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
 	t := o.Token
 	acc, ok := a.of(t)
+	var may *server.Permissions
+	if strings.HasPrefix(acc, "ws-") { // a client asks and does not answer: only the hub hears a request (MOD1 D15)
+		may = &server.Permissions{Subscribe: &server.SubjectPermission{Deny: []string{Requests}}}
+	}
 	if t == a.sys && a.sys != "" {
 		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
 		return true
 	}
 	if own, found := strings.CutPrefix(o.Username, hubUser); found && o.Password == a.admin && own != "" {
-		acc, ok = own, true
+		acc, ok, may = own, true, nil
 	}
 	if !ok {
 		return false
 	}
 	account, _ := a.srv.LookupOrRegisterAccount(acc)
-	c.RegisterUser(&server.User{Username: acc, Account: account})
+	c.RegisterUser(&server.User{Username: acc, Account: account, Permissions: may})
 	return true
 }
 

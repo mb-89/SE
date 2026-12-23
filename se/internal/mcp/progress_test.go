@@ -10,7 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/mcp"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // slowHub is a hub whose calls take a time of the fake clock.
@@ -40,9 +40,9 @@ func (p slowPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 func TestAgentGetsProgressNotifications(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
 	for _, token := range []any{"tok-1", nil} {
-		h := fakehub.New(t, mcp.Instance)
+		h := hubkit.New(t, mcp.Instance)
 		reply, _ := sample(t, "settings")
-		h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+		h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 		s := mcp.Server{Tools: tools(t), Hub: slowHub{h.Hub(), c, 2 * time.Second}, Clock: c}
 		params := map[string]any{"name": "se_cfg_set", "arguments": map[string]any{"key": "a", "value": "b"}}
 		if token != nil {

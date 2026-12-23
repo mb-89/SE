@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -29,6 +30,51 @@ const (
 	twoResults = " gave a pass and a fail on the same inputs"
 )
 
+// notMeasured starts the reason with which a test, or a case of one, skips itself because the machine cannot measure
+// (cost.NotMeasured): "not measured: <cause>; remedy: <remedy>".
+const notMeasured = "not measured: "
+
+// unmeasured gives for each test that measured nothing its first reason; skipped holds the reasons of the tests and cases.
+func unmeasured(skipped map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, id := range slices.Sorted(maps.Keys(skipped)) {
+		test := id
+		if t, sub := caseOf(id); sub {
+			test = t
+		}
+		if out[test] == "" && strings.HasPrefix(skipped[id], notMeasured) {
+			out[test] = skipped[id]
+		}
+	}
+	return out
+}
+
+// measuring gives a finding chk-042 for each of the tests that measured nothing, with the reason in skipped (F10.a): a
+// release waits until it measured.
+func measuring(tests []Result, skipped map[string]string) []api.Finding {
+	why := unmeasured(skipped)
+	var out []api.Finding
+	for _, t := range tests {
+		if why[t.ID] == "" {
+			continue
+		}
+		file, name, _ := strings.Cut(t.ID, "::")
+		cause, remedy, _ := strings.Cut(why[t.ID], "; remedy: ")
+		out = append(out, api.Finding{Rule: NotRunRule, Path: file, Line: t.line, Severity: "warning", Cause: name + " " + cause,
+			Remedy: strings.TrimPrefix(remedy+", then se test "+t.ID, ", then ")})
+	}
+	return out
+}
+
+// measuredBy gives the id of the test that a finding of measuring is about; "" for another finding.
+func measuredBy(f api.Finding) string {
+	name, _, ok := strings.Cut(f.Cause, " "+notMeasured)
+	if f.Rule != NotRunRule || !ok {
+		return ""
+	}
+	return f.Path + "::" + name
+}
+
 // Waits says whether a finding of the rule waits for a pass of its test: se test runs the test again, and a pass closes
 // the finding.
 func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
@@ -36,8 +82,12 @@ func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 // Judged says whether a run of the tests judges the findings of the rule.
 func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
 
-// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed.
+// AllPass closes the findings that wait for a pass, and keeps the pass for the trace: the test command of the project ran,
+// and the tests passed.
 func AllPass(x sio.IO) error {
+	if err := holdAll(x); err != nil {
+		return err
+	}
 	open, err := checks.Open(x)
 	if err != nil {
 		return err
@@ -52,6 +102,56 @@ func AllPass(x sio.IO) error {
 		return nil
 	}
 	return checks.Apply(x, closed)
+}
+
+// holdAll keeps for the files as they are now that each test which serves a requirement passed and did not run here: SE sees
+// no single test of the command. A test that se test saw fail on the same code stays failed.
+func holdAll(x sio.IO) error {
+	if state.Mode(x) != "SE" {
+		return nil
+	}
+	_, serving, err := checks.Served(x)
+	if err != nil || len(serving) == 0 {
+		return err
+	}
+	changed, err := x.VCS.Changed("HEAD")
+	if err != nil {
+		return err
+	}
+	tree, err := treeOf(x, changed)
+	if err != nil {
+		return err
+	}
+	code, err := codeHash(x)
+	if err != nil {
+		return err
+	}
+	r, err := ResultsFor(x.Files, tree)
+	if err != nil {
+		r = Results{Tree: tree}
+	}
+	known := map[string]bool{} // the tests with a result on this code: the newest counts
+	for _, k := range runs(x.Files) {
+		if k.Code != code {
+			continue
+		}
+		for _, t := range k.Tests {
+			if !known[t.ID] && t.Result == "fail" {
+				delete(serving, t.ID)
+				if !slices.ContainsFunc(r.Tests, func(o Result) bool { return o.ID == t.ID }) {
+					r.Tests = append(r.Tests, t)
+				}
+			}
+			known[t.ID] = true
+		}
+	}
+	for id := range serving {
+		if !slices.Contains(r.Held, id) {
+			r.Held = append(r.Held, id)
+		}
+	}
+	slices.Sort(r.Held)
+	return keepResults(x, r)
 }
 
 // findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each

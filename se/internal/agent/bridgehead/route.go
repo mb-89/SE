@@ -19,6 +19,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
@@ -53,6 +54,8 @@ type Place struct {
 	Foreign func(a *msg.Action) *msg.Verdict
 
 	Prompt func(chat, prompt string) (string, bool)
+	// Tools gives the commands that a person can type in the project; nil: those of SE alone.
+	Tools func() (*resolve.Registry, error)
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
 	// gives their answer; env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
@@ -74,6 +77,8 @@ type Bridge struct {
 	At func(cwd string) (Place, bool)
 	// Holder gives the repository that holds a path; nil: each call is of the session's folder.
 	Holder func(abs string) (sio.Holder, bool)
+	// Folder says whether an absolute path is a folder now; nil: each is.
+	Folder func(abs string) bool
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
@@ -275,7 +280,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	var out []Place
 	var tops []string
 	own := false
-	for _, abs := range guard.Where(a, env) {
+	for _, abs := range guard.Where(a, env, b.Folder) {
 		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
 			own = true
 			continue

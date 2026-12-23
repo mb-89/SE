@@ -292,21 +292,14 @@ func (r *Resolution) Uses() []Resolved {
 }
 
 // Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined, with its step model
-// and the text of each of its notes (AB1.4: a session gets the texts, never a file to read). A step carries
-// no state: the Work queue owns the step states (work/state, WQ1.1). A gate keeps its gate state here until PS5.1:
-// gates gives it per gate id, and a gate it does not name is not ready.
-func (r *Resolution) Steps(gates map[string]string) []msg.Step {
+// and the text of each of its notes (AB1.4: a session gets the texts, never a file to read). Neither a step nor
+// a gate carries a state: the Work queue owns both (work/state, WQ1.1, PS5.1).
+func (r *Resolution) Steps() []msg.Step {
 	out := []msg.Step{}
 	for _, u := range r.Uses() {
-		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind,
+		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind, Name: u.Name,
 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
 			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds}
-		if u.Kind == "gate" {
-			s.State = "not ready"
-			if st, ok := gates[u.ID]; ok {
-				s.State = st
-			}
-		}
 		s.Model = u.Model.Rows()
 		for _, n := range u.Notes {
 			if n.Text != "" {

@@ -1,11 +1,15 @@
 package guard
 
 import (
+	"slices"
+	"strings"
+
 	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
+	"se/internal/vc"
 )
 
 // Rung is a rung of the autonomy scale of the method, lowest first.
@@ -39,21 +43,25 @@ type Act struct{ Name, Place string }
 // CloseIssue is the act of closing an issue on GitHub by hand. It is no request of SE: the guard reads it in the line.
 const CloseIssue = "issue/close"
 
+// MoveMark is the act of putting an item into the backlog, or of taking it out: its mark is two lines in its file (F53.a). It
+// is no request of SE: the hook reads it in the tool call. On the branch of an issue it is work that waits for the bless.
+const MoveMark = "item/backlog"
+
 // cockpit is where the person decides on the items of the project.
 const cockpit = "in the cockpit (" + api.Cockpit + "), "
 
-// Acts gives the reserved acts: each reserved request of contracts.cue by its name, and the close of an issue.
+// Acts gives the reserved acts: each reserved request of contracts.cue by its name, the move of the mark of the backlog, and
+// the close of an issue.
 func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
 		{"cfg/renew", "se cfg renew in a terminal"},
 		{"doc/trust", "se trust in a terminal"},
-		{"work/backlog", cockpit + `press "Backlog" on the item`},
-		{"work/unbacklog", cockpit + `press "Work on it" on the item`},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},
-		{"gate/verdict", cockpit + `press "Bless" on the gate`},
 		{"release/confirm", "se release in a terminal, with the answer y"},
+		{MoveMark, cockpit + `bless the issue that moves the mark on its branch work/<id>; in a project without the flow tool, ` +
+			`write "state: backlogged" and "reason: <why>" into the front matter of the item, or take both lines out`},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}
 }
@@ -104,22 +112,32 @@ func place(act string) string {
 }
 
 // reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
-// that one of its commands runs does. nil: it has none, or the act applies. A person's act without a proof is a refusal
+// or a bless that one of its commands writes into a commit. nil: it has none, or the act applies. A person's act without a proof is a refusal
 // of the ask.
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	var r *msg.Refusal
 	switch {
+	case a.Act == MoveMark && at.card():
 	case a.Act != "":
 		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && a.Proof == "" && below(a.Actor, a.Act) == nil {
 			return nil, r
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
+	case slices.ContainsFunc(runs, writesBless):
+		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {
 		return nil, nil
 	}
 	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
+}
+
+// writesBless says whether the command makes a commit with the trailer of a bless by hand: only the flow tool writes it, when
+// it merges what the person blessed (F61.d).
+func writesBless(r shell.Run) bool {
+	return shell.Program(r.Words[0]) == "git" && (slices.Contains(r.Words, "commit") || slices.Contains(r.Words, "commit-tree")) &&
+		(strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed))
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

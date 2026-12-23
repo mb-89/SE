@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 )
 
 // The record suite of LOG1.4: a stream and a bucket of file storage keep their entries across a stopped hub; a
-// bucket of memory does not. It runs on the fake machine always, and on the real machine with SE_REAL=1.
+// bucket of memory does not. It runs on the local machine always, and on the real machine with SE_REAL=1.
 
 // readAll gives the entries of subject in the stream.
 func readAll(t *testing.T, s Stream, subject string) []string {
@@ -121,7 +122,7 @@ func recordSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d, _, err := values.Get("v"); !errors.Is(err, ErrNoKey) {
+		if d, _, err := values.Get("v"); !errors.Is(err, sio.ErrNoKey) {
 			t.Errorf("a value of memory after the restart: %q %v; want none", d, err)
 		}
 	})
@@ -153,10 +154,10 @@ func recordSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 }
 
-func TestRecordsFake(t *testing.T) {
+func TestRecordsLocal(t *testing.T) {
 	recordSuite(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	})
 }
 

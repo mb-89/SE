@@ -6,6 +6,7 @@ from: 101 # the numbers below were those of rules of another module, and none of
 commands:
   - name: doc create
     purpose: create an SE document from a template, through the write gate
+    replaces: ["copy an older document and empty it"]
     help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
     places:
       shell: creates the document from JSON and prints its hash, or the wrong fields
@@ -33,6 +34,7 @@ commands:
         required: true
   - name: doc patch
     purpose: change an SE document by a JSON Patch, all or nothing
+    replaces: ["edit the data of a document by hand"]
     help: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
     places:
       shell: applies the patch and prints the new hash, or the wrong fields
@@ -54,6 +56,7 @@ commands:
         values: [draft, complete]
   - name: doc get
     purpose: read an SE document with its hash
+    replaces: ["open the file and work out its hash"]
     help: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
     places:
       shell: prints the document as JSON with its hash
@@ -69,6 +72,7 @@ commands:
         help: a page that doc render wrote, read back from its data block
   - name: doc render
     purpose: write the standalone HTML page of an SE document
+    replaces: ["export a document with another program"]
     help: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
     places:
       shell: writes the page and prints its path
@@ -90,6 +94,7 @@ commands:
         default: html
   - name: trust
     purpose: trust the code of a template module, by its version and content hash
+    replaces: ["write the hash of a module into the settings by hand"]
     help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
     places:
       shell: prints the version and the hash to record
@@ -223,6 +228,11 @@ errors:
     remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: doc-120
+    name: doc.rule
+    description: Each field of the document is right, but two of them do not fit together.
+    remedy: change the fields that the finding names, so that its rule holds
+    level: error
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
@@ -238,6 +248,7 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
+  move: {port: answer request answer, name: doc/move}
   vc-read: {port: call request item, name: vc/read}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.

@@ -1,7 +1,8 @@
 # The person's standing rules
 
-Every agent that works on SE follows these rules. They were moved here from `HANDOVER.md` on 20 Dec
-(HND1); the rule system of HND1 part 2 will load them into the system prompt.
+Every agent that works on SE follows these rules. `CLAUDE.md` loads them, with `PRINCIPLES.md`, into the prompt of each
+session and each worker. To add or change a rule, edit it here: there is no second copy.
+
 - **End every turn with the one thing.** In an interactive session, always say whether you need something from the person. If you do, name exactly one thing: the decision with the most impact.
 - **Memory first.** Every case runs in memory. Only doors (I/O modules) meet the real world, once, through their I/O suites. Real runs are only agent runs and time measurements. No test runs twice, in two modes or to find flaky tests.
 - **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases.
@@ -10,6 +11,9 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
+- **Derive, do not store.** What can be derived from a source is never kept by hand in a file under version control.
+  A tool writes such a file, or a function works it out. The function may keep its result outside version control. It
+  then keeps a cheap key of the source beside it, such as a hash or an ETag. When the key changed, it works the result out again.
 - **A missing version is the latest.** Whatever wants an old version declares it.
 - **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence. A card that
   fails a check never leaves the box. It is written only through se-flow (`node flow.html new` or `push`, TR1). The plan places a
@@ -29,6 +33,9 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   hard to undo.
 - **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
   checks again, then report. A test must not depend on which fixtures or files other packages add.
+- **A worker checks before it claims.** The newest words of the person beat an old text in an issue. Evidence is checked
+  against the newest base. Lint and type checks run before the full run. A long text goes into a file, not into the
+  shell. Each note goes into the field report.
 - **The cockpit holds only what needs the person.** Every package's design input and output reach the cockpit,
   except boilerplate. Boilerplate is the packages the plan marks trivial (DEC-U32), which the agent blesses and merges. Each item
   opens with an executive summary of exactly what the person blesses, in their terms; the documents are
@@ -39,6 +46,12 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   Warnings are allowed on dev, nothing on the release branch. Dev is the exception. Anything else public that
   keeps an error needs its reason written down. So a card with a known defect is refused before it reaches GitHub,
   as code with an error is refused at the push (TR1).
+- **One review, then the person.** A review lists what to fix. The author applies each fix and logs it, done with its proof
+  or not done with the reason. No second review follows: the person's comes next.
+- **A finding is no fact until it is checked.** A claim about another repository is checked in the code of that repository, and
+  a sub-agent's finding in its source. What was not checked says so.
+- **All input first.** Read every message that waits, the newest correction too, before you act. A remark of the person is a
+  note, no order, until they say to act on it.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).

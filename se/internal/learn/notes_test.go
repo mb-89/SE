@@ -15,14 +15,14 @@ import (
 	"se/internal/learn/notes"
 	"se/internal/log"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // noteBus is a bus of one workspace with nothing on it: a hub that just started.
 func noteBus(t *testing.T) *hub.Bus {
 	t.Helper()
 	c := clock.Real{}
-	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: 5 * time.Second})
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func noteStore(t *testing.T) hub.Bucket {
 	t.Helper()
 	conn := hub.NewStatic(clock.Real{}).Conn()
 	t.Cleanup(conn.Close)
-	b, err := log.OpenNotes(conn, "proj-0000abcd")
+	b, err := conn.Bucket(log.NotesBucket("proj-0000abcd"), hub.File)
 	if err != nil {
 		t.Fatal(err)
 	}

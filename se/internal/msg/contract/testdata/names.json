@@ -35,11 +35,6 @@
     "Type": "request",
     "Answers": "item"
   },
-  "checks/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "clock/minute": {
     "Kind": "value",
     "Type": "state",
@@ -77,6 +72,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "doc/move": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "doc/trust": {
     "Kind": "request",
     "Type": "request",
@@ -89,11 +89,6 @@
     "Default": {
       "unknown": true
     }
-  },
-  "gate/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
   },
   "guard/check": {
     "Kind": "request",
@@ -109,6 +104,11 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "item"
+  },
+  "hub/services": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
   },
   "ids/take": {
     "Kind": "request",
@@ -205,6 +205,11 @@
       "unknown": true
     }
   },
+  "pages/form": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "pages/import": {
     "Kind": "request",
     "Type": "request",
@@ -286,7 +291,7 @@
     "Answers": "",
     "Default": {}
   },
-  "retro/accept": {
+  "retro/decide": {
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
@@ -319,9 +324,7 @@
     "Kind": "value",
     "Type": "step",
     "Answers": "",
-    "Default": {
-      "fixture": "step/every-gate-not-ready.yaml"
-    }
+    "Default": {}
   },
   "steps/resolved": {
     "Kind": "value",
@@ -346,11 +349,6 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
-  },
-  "work/backlog": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
   },
   "work/bless": {
     "Kind": "request",
@@ -386,10 +384,5 @@
         "C": "?"
       }
     }
-  },
-  "work/unbacklog": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   }
 }

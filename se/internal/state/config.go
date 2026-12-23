@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
@@ -336,7 +337,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	if Mode(x) != "SE" {
 		lines := shell
 		if !InRepo(x.VCS) { // se new needs a name here
-			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
+			lines = append(lines, "mode: no project here yet: not a Git repository. What the person wants to build is a new project: "+
+				"SE's process counts, and it begins with your questions",
 				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"))
 		} else {
 			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here")
@@ -356,13 +358,17 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
-	lines, own := machinery(x)
+	lines, own := Machinery(x)
 	lines = append(lines, shell...)
+	if behind := Behind(x); behind != "" {
+		lines = append(lines, behind)
+	}
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status
 	var err, herr, serr error
+	var handover string
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files, x.VCS)
@@ -373,7 +379,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
 		}
-		var handover string
 		handover, herr = LastHandover(x.Files)
 		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
@@ -384,7 +389,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, cause+"; remedy: "+fix)
 	}
 	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
-	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
+	details := []string{"se_version=" + releases.This(), "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
 	}
@@ -399,6 +404,10 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
+	}
+	if no := handoverLacks(handover); handover != "" && len(no) > 0 {
+		a = a.Warn("the last handover does not say all that the next session needs: no "+strings.Join(no, ", no "),
+			"write a line for each into "+handoverPath+", such as \""+no[0]+": <what is so now>\"; a handover has the lines "+strings.Join(handoverParts(), ", "))
 	}
 	return a
 }
@@ -445,10 +454,10 @@ func agentShell(x sio.IO) []string {
 	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
 }
 
-// machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
+// Machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
 // harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
 // keeps them, or the closed finding when the check passes.
-func machinery(x sio.IO) ([]string, api.Finding) {
+func Machinery(x sio.IO) ([]string, api.Finding) {
 	causes := install.Verify(x)
 	if len(causes) == 0 {
 		return nil, api.Closed(machineryRule, "installed SE")

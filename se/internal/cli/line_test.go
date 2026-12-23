@@ -19,7 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.2: the se commands generated from the registry.
@@ -261,8 +261,8 @@ func shellExamples(t *testing.T) []example {
 			}
 		}
 	}
-	c := fakehub.Contracts(t)
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	c := hubkit.Contracts(t)
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	names, err := c.Checker.Names()
@@ -375,9 +375,9 @@ func TestShellTakesTheAnswer(t *testing.T) {
 	reg := tools(t)
 	for _, ex := range offered(t) {
 		t.Run(ex.request+"/"+ex.name, func(t *testing.T) {
-			h := fakehub.New(t, "shell")
+			h := hubkit.New(t, "shell")
 			reply, answer := sample(t, ex.answers)
-			h.Script(fakehub.Call{Name: ex.request, Reply: reply})
+			h.Script(hubkit.Call{Name: ex.request, Reply: reply})
 			// RG1.6: a reserved act asks y/N on a terminal, and the person answers y.
 			l := cli.Line{Tools: reg, Hub: h.Hub(),
 				Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
@@ -421,8 +421,8 @@ func TestShellTakesTheAnswer(t *testing.T) {
 
 // The refusal of a responder reaches the output unchanged (Q5), exit 2.
 func TestShellPassesOnTheRefusal(t *testing.T) {
-	h := fakehub.New(t, "shell")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
+	h := hubkit.New(t, "shell")
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
 		`"expectation":"the shell sets project settings","remedy":"add --project and --why"}}`)})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub()}
 	code, out, errs := run(l, "cfg", "set", "rule.chk-001.level", "warn")
@@ -436,13 +436,13 @@ func TestShellPassesOnTheRefusal(t *testing.T) {
 // L6 (contracts.md, work/state): se status reads the default, marked as not provided, and the example.
 func TestStatusReadsWorkState(t *testing.T) {
 	reg := tools(t)
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	code, out, errs := run(l, "status")
 	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
-	h = fakehub.New(t, "shell")
+	h = hubkit.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml")
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status")
 	if code != 0 || errs != "" || out != "brake-test-rig, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
@@ -459,7 +459,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 // Under I, W, E and C come their findings (CK3.4): the rule, the place, the cause and the remedy.
 func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml") // Q 0 N 2 S 0 I 1 W 1 E 0 C 0
 	h.GivenMessages("findings/checks", &msg.Finding{ID: "f-1", Rule: "chk-002", Severity: "warning",
 		Path: "docs/plan.md", Line: 14, Cause: "a link has no target", Expectation: "each link has a target",
@@ -503,7 +503,7 @@ func TestStatusFilter(t *testing.T) {
 		!strings.Contains(errs, "DEC-U5") {
 		t.Errorf("a filter that is not complete: %d %q %q", code, out, errs)
 	}
-	h = fakehub.New(t, "shell") // the default: every count is not known
+	h = hubkit.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	_, q, _ := run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "Q")
 	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n"+unknownQ {
@@ -519,7 +519,7 @@ func TestStatusFilter(t *testing.T) {
 // CK3.4 T1 and T2: with the port taken, se status C lists hub.port.taken with its place, cause and remedy; with no
 // findings, it says there are none.
 func TestStatusListsTheFindings(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}}) // its writer can be down
 	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
 		Cause: "port 4222 is taken", Expectation: "the local door has its port",
@@ -530,7 +530,7 @@ func TestStatusListsTheFindings(t *testing.T) {
 	if code != 0 || out != want || errs != "" {
 		t.Errorf("a taken port: %d %q %q; want %q", code, out, errs, want)
 	}
-	h = fakehub.New(t, "shell")
+	h = hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
 	h.GivenMessages("findings/hub")
 	if code, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C"); code != 0 ||
@@ -541,7 +541,7 @@ func TestStatusListsTheFindings(t *testing.T) {
 
 // A count that is not whole says so beside the numbers: work/state gives the words.
 func TestStatusSaysThatItsCountIsNotWhole(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"I": 0, "W": 3, "E": 0, "C": 0, "part": "2 rules not checked"}})
 	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status"); out != "Q ? N ? S ? I 0 W 3 E 0 C 0 (2 rules not checked)\n" {
 		t.Errorf("%q", out)
@@ -553,7 +553,7 @@ const unknownQ = "     not known: SE found no saved queue of se-flow for the Git
 
 // In a foreign project SE counts no queue, whatever se-flow saved: no command helps, and the line names none.
 func TestStatusQInAForeignProject(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"Q": "?", "foreign": "other"}})
 	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "Q"); !strings.HasSuffix(out, "\n     not known: this is a foreign project: SE counts no queue there\n") {
 		t.Errorf("%q", out)
@@ -575,7 +575,7 @@ func TestStatusSaysHowOldQIs(t *testing.T) {
 		if w.queued != "" {
 			vs = map[string]any{"Q": 2, "queued": w.queued}
 		}
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: vs})
 		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Clock: c}
 		if _, out, _ := run(l, "status"); out != w.line {
@@ -697,7 +697,7 @@ func TestWarningLine(t *testing.T) {
 }
 
 // warnHub is a hub whose every call answers one message. No contract has a shell command answer with a verdict yet, so
-// the fake hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
+// the test hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
 type warnHub struct {
 	sio.HubPort
 	answer msg.Message
@@ -732,5 +732,56 @@ func TestShowNamesTheSetterItKnows(t *testing.T) {
 		if got := cli.Show(s); got != want {
 			t.Errorf("%q; want %q", got, want)
 		}
+	}
+}
+
+// Each command says what it is for and which steps by hand nobody has to do any more, and its help shows both, the same at
+// each call.
+// serves: C5
+func TestEachCommandSaysWhatItReplaces(t *testing.T) {
+	r := tools(t)
+	n := 0
+	for _, place := range []string{resolve.PlaceShell, resolve.PlaceSession, resolve.PlaceTool} {
+		for _, tl := range r.In(place) {
+			n++
+			if tl.Purpose == "" || len(tl.Replaces) == 0 {
+				t.Errorf("%s: the purpose %q, it replaces %q; write both in its manifest", tl.Name, tl.Purpose, tl.Replaces)
+				continue
+			}
+			if h := cli.Help(tl); !strings.Contains(h, "so nobody has to: "+tl.Replaces[0]) || !strings.Contains(h, tl.Purpose) || h != cli.Help(tl) {
+				t.Errorf("the help of %s:\n%s", tl.Name, h)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no command")
+	}
+}
+
+// IF4.b: a command with words of its own gets them as they are, a flag and @ too, and writes its answer. Its -h shows them,
+// and it is no command of a session or of the agent.
+func TestWordsCommandTakesItsWords(t *testing.T) {
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "work", Commands: []resolve.Command{{Name: "step",
+		Purpose: "mark a step done", Words: "done <id> --reason <why>", Places: map[string]string{resolve.PlaceShell: "makes the checkpoint"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	l := cli.Line{Tools: reg, Stdin: strings.NewReader("in"), Own: map[string]cli.Own{"step": func(words []string, at cli.Term) cli.Answer {
+		b, _ := io.ReadAll(at.In)
+		got = append(words, string(b))
+		return cli.Refuse(errid.CliUsage, "no", "try again")
+	}}}
+	code, out, errs := run(l, "step", "done", "3.2", "--reason", "@why it is so", "--resaon")
+	if want := []string{"done", "3.2", "--reason", "@why it is so", "--resaon", "in"}; !slices.Equal(got, want) {
+		t.Errorf("it got %q; want %q", got, want)
+	}
+	if code != 2 || out != "" || !strings.HasPrefix(errs, "se: refused: cli-005: no; remedy: try again") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
+	got = nil
+	if code, out, _ := run(l, "step", "done", "-h"); code != 0 || got != nil ||
+		!strings.HasPrefix(out, "usage: se step done <id> --reason <why>\nmark a step done\nin the shell: makes the checkpoint\n") {
+		t.Errorf("-h: %d %q, it ran with %q", code, out, got)
 	}
 }

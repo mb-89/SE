@@ -48,7 +48,7 @@ cockpit: on the plan, press "Bless"
 ### Bless each work item, or send it back (Story 10)
 ```page
 cockpit: open the progress map
-# expect: no new design starts while more than 10 issues wait for you; builds go on (F57.c)
+# expect: SE starts workers when 5 or fewer items wait for you, and lets them stop above 10 (F57.c); there is no fixed cap
 ```
 
 ### Go on while a package finds something

@@ -44,7 +44,13 @@ func TestSizes(t *testing.T) {
 }
 
 func TestSizeOf(t *testing.T) {
-	for text, want := range map[string]string{"": Small, "process:\n  size: full\n": Full, "process:\n  size: small\n": Small} {
+	for text, want := range map[string]string{"": Small,
+		"components: {se: {config: {process: {process.size: full}}}}\n":    Full,
+		"components: {se: {config: {process: {process: {size: full}}}}}\n": Full,
+		"components: {se: {config: {process: {process.size: small}}}}\n":   Small,
+		"components: {se: {config: {process: {process.size: huge}}}}\n":    Small,
+		// not in force (settings.key.moved): the settings say small, and so does the process
+		"process:\n  size: full\n": Small, "components: {se: {config: {work: {process.size: full}}}}\n": Small} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed("se.yaml", []byte(text))
 		if got := SizeOf(f, nil); got != want {
@@ -143,6 +149,7 @@ func TestEveryStepCanBeDone(t *testing.T) {
 
 // F61.a and F61.c: the checks at load refuse a step that its gate preparation does not reach, a gate with another
 // input, a gate that owns more than its report, and a step that reads the preparation.
+// serves: F61.a, F61.c
 func TestGateChecks(t *testing.T) {
 	const defs = `package model
 #Prep: #StepDef & {tags: {"gate-prep": true}}
@@ -168,6 +175,7 @@ uses: [string]: tags: "chapter-1": true
 }
 
 // F61.b: the reviewer's brief holds the chapter and the method, and nothing else.
+// serves: F61.b
 func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 	r, fs := InstalledGuidance(Full)
 	if len(fs) > 0 {

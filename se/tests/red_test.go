@@ -30,6 +30,7 @@ func generated(t *testing.T) []Case {
 // case in the memory world in red mode, and fails on each error: a case that no package turned green and that
 // passes, or fails for another reason than "not implemented" or "no responder". With -v it logs the report;
 // SE_RED_REPORT=<file> also writes it to that file. The red loop of TestGeneratedCases lives here.
+// serves: F57.b
 func TestRedRun(t *testing.T) {
 	s, err := contracts.Load(repoDisk)
 	if err != nil {

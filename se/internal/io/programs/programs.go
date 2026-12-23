@@ -222,11 +222,11 @@ func (Real) OnPath(name string, env map[string]string) bool {
 	return false
 }
 
-// noRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
-const noRoute = "http://127.0.0.1:9"
+// NoRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
+const NoRoute = "http://127.0.0.1:9"
 
 // Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
-// noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
+// NoRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	p, err := r.look(name)
 	if err != nil || onList(r.list(), name) != nil {
@@ -250,7 +250,7 @@ func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, erro
 	})
 	env = append(env, "PATH="+dir, "CGO_ENABLED=0", "NO_PROXY=", "no_proxy=")
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-		env = append(env, k+"="+noRoute)
+		env = append(env, k+"="+NoRoute)
 	}
 	return r.run(name, args, stdin, env)
 }
@@ -271,6 +271,12 @@ func (r Real) Detach(args []string) error {
 	return c.Process.Release()
 }
 
+// sessionVars are the variables that say which session of Claude Code a program runs in, and on which surface. An agent that
+// gets them passes for that session: SE would keep its work under the wrong chat, and show it the band of another surface.
+func sessionVars() []string {
+	return []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT"}
+}
+
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
 // with a NUL byte and, on Windows, a batch file; it sets the Windows command line from WindowsCommandLine. env, if
 // set, is the whole environment, else Env, else the process environment. A program that joins the hub gets the bus's token
@@ -285,6 +291,12 @@ func (r Real) command(name, path string, args []string, env []string, joins bool
 		env = r.Env
 	}
 	c.Env = env
+	if slices.Contains([]string{"claude", "copilot"}, name) { // a session of its own, also where a session starts it
+		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return slices.Contains(sessionVars(), k)
+		})
+	}
 	switch {
 	case !joins:
 		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {

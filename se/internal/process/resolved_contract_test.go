@@ -5,12 +5,13 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	wstate "se/internal/work/state"
 )
 
-// The contract tests of steps/resolved for its writer (contracts.md, process). Skipped: example "CR-4 at chapter 3":
-// the state out of date and the change requests belong to the Work queue (WQ1.1) and the change requests.
+// The contract tests of steps/resolved for its writer (contracts.md, process).
 
 const stepFixture = "step/step-6.3-in-work.yaml"
 
@@ -46,7 +47,7 @@ uses: "6.3": #Step & {name: "Design summary", tags: {contracts: true}}
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(nil)
+	steps := r.Steps()
 	within(t, steps)
 	if len(steps) != 1 {
 		t.Fatalf("steps = %+v", steps)
@@ -60,6 +61,35 @@ uses: "6.3": #Step & {name: "Design summary", tags: {contracts: true}}
 	kit.Sends(t, &s, stepFixture)
 }
 
+// C2: Writes example "CR-4 at chapter 3": an open change request stands at the step that it enters, in the order of the
+// requests. A closed one, one of another format and one of a step that is gone stand nowhere.
+func TestWritesExampleCR4AtChapter3(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	seed := func(p, text string) {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("process/steps.cue", "package model\n\nuses: {\n\t\"3.1\": #Step & {name: \"Needs\", owns: [\"docs/requirements/\"], renamed_from: [\"3.0\"]}\n\t\"3.2\": #Step & {name: \"Design\", inputs: [\"3.1\"], owns: [\"docs/design/\"]}\n}\n")
+	request := func(id, enters, state string) {
+		seed(wstate.RequestPath(id), string(wstate.Request{ID: id, Enters: enters, State: state, Idea: "an idea"}.Text()))
+	}
+	request("CR-11", "3.1", "open")
+	request("CR-4", "3.0", "open")
+	request("CR-5", "3.2", "closed")
+	request("CR-6", "9.9", "open")
+	seed("docs/changes/CR-7.md", "---\nid: CR-7\nchapter: 3.2\nstate: open\n---\n\nof another tool\n")
+	seed("docs/changes/README.md", "# Changes\n")
+	steps, fs := ProjectSteps(tree, nil)
+	if len(fs) > 0 || len(steps) != 2 {
+		t.Fatal(steps, fs)
+	}
+	within(t, steps)
+	if !slices.Equal(steps[0].Changes, []string{"CR-4", "CR-11"}) || steps[1].Changes != nil {
+		t.Errorf("3.1 has %v, 3.2 has %v", steps[0].Changes, steps[1].Changes)
+	}
+}
+
 // C3: Writes the default: with only the inputs of the default (no process), the value is empty (#Empty).
 func TestWritesTheDefaultSteps(t *testing.T) {
 	m, fs := Load(fstest.MapFS{})
@@ -70,26 +100,26 @@ func TestWritesTheDefaultSteps(t *testing.T) {
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	if steps := r.Steps(nil); len(steps) != 0 {
+	if steps := r.Steps(); len(steps) != 0 {
 		t.Errorf("steps = %+v, want none", steps)
 	}
 }
 
-// C4: Writes within the invariant: every step of the installed process carries its definition and no state; a gate
-// carries its gate state.
+// C4: Writes within the invariant: every step of the installed process and every gate carries its definition
+// and no state.
 func TestWritesWithinTheInvariantSteps(t *testing.T) {
 	r, fs := InstalledGuidance(Full)
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(nil)
+	steps := r.Steps()
 	if len(steps) != len(r.Uses()) || len(steps) == 0 {
 		t.Fatalf("steps = %d, uses = %d", len(steps), len(r.Uses()))
 	}
 	within(t, steps)
 	for i, u := range r.Uses() {
 		s := steps[i]
-		if (s.State != "") != (u.Kind == "gate") || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
+		if s.State != "" || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
 			t.Errorf("%s = %+v, want no state and the use's inputs, owns and def_hash", s.ID, s)
 		}
 	}
@@ -98,11 +128,7 @@ func TestWritesWithinTheInvariantSteps(t *testing.T) {
 		t.Fatal(fs)
 	}
 	gr, _ := Resolve(g, fstest.MapFS{})
-	within(t, gr.Steps(nil))
-	within(t, gr.Steps(map[string]string{"gate-6": "open"}))
-	if s := gr.Steps(map[string]string{"gate-6": "open"}); s[0].State != "open" {
-		t.Errorf("gate-6 state = %q, want open", s[0].State)
-	}
+	within(t, gr.Steps())
 }
 
 // AB1.4 (IF1.c): Steps gives each step its step model and the text of each of its notes, tool notes too, so a
@@ -120,7 +146,7 @@ func TestStepCarriesModelAndTexts(t *testing.T) {
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(nil)
+	steps := r.Steps()
 	within(t, steps)
 	by := map[string]msg.Step{}
 	for _, s := range steps {

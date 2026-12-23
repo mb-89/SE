@@ -5,7 +5,8 @@ short: prc # the prefix of all that the module registers
 commands:
   - name: new
     purpose: make a new SE project
-    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
+    replaces: ["run git init, and write se.yaml by hand"]
+    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
     places:
       shell: makes the project here, or in a new folder
       session: makes the project here, or in a new folder
@@ -21,10 +22,16 @@ commands:
         help: what the repository holds, a project or a module of SE
         values: [project, module]
         default: project
+      - name: "yes"
+        type: bool
+        help: the person agreed to the changes that se new listed; without it, se new asks in a terminal, and lists them in a session
 parameters:
   - key: process.size
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+  - key: process.with-person
+    schema: "*4 | (int & >=0 & <=7)"
+    help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -64,11 +71,22 @@ sentinel:
       - {pattern: "git push {tag}", cause: push of a tag by hand}
     expectation: the release branch and the tags move only through se release
     remedy: se release
-  - name: git.dev-branch
-    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
-    level: warn
+  - name: git.push-dev
+    part-of: git.dev-branch
+    help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+    level: block
     match:
       - {pattern: "git push {dev}", cause: push to dev by hand}
+    expectation: the default branch moves only through se push
+    remedy: se push
+    flow: # there git.flow-merge refuses the same push, so one rule decides
+      level: off
+      expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
+      remedy: *flow
+  - name: git.dev-branch
+    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
+    level: warn
+    match:
       - {pattern: "git commit {dev}", cause: commit on dev by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
       - {pattern: "git merge {dev}", cause: push to dev by hand}
       - {pattern: "git pull {dev}", cause: push to dev by hand}
@@ -100,6 +118,20 @@ sentinel:
       level: block
       expectation: "only the merge of the flow writes the default branch, after the person's yes"
       remedy: *flow
+  - name: git.flow-new
+    help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
+    level: off
+    match:
+      - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
+      - {pattern: mcp__github__create_issue, cause: the tool files an issue past the checks of the flow}
+      - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
+      - {pattern: mcp__github__create_pull_request, cause: "the tool opens a pull request past the flow, so no issue has it"}
+    expectation: a project without se-flow files its issues and pull requests as it wants
+    remedy: go on
+    flow:
+      level: block
+      expectation: "an issue comes from the flow's new, and a pull request from the flow's push"
+      remedy: "for an issue, fill the template and call the flow's new (mcp__flow__new); for a pull request, hand the card in with the flow's push (mcp__flow__push), which opens it"
   - name: git.handover
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
@@ -112,46 +144,53 @@ sentinel:
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
     expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
-    remedy: "run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "run the command in this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.inline-code
     help: "The shell changes the quotes of code in an argument."
     expectation: "no code through a quoted argument (DEC-U28 rule 1)"
-    remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.ps-expanding
     help: "PowerShell expands $ and the backtick inside double quotes and changes the text."
     expectation: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"
-    remedy: "use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "use single quotes for literal text, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.here-string
     help: "An expanding here-string changes every $ and backtick of the text."
     expectation: "no expanding here-string in PowerShell (DEC-U28 rule 5)"
-    remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.long-text
     help: "The shell changes line breaks, code spans and quotes of long text."
     expectation: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"
-    remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.wrong-shell
     help: "The other shell's syntax does something else here."
     expectation: "the syntax of the shell the call runs in (DEC-U28 rule 6)"
-    remedy: "use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "use the syntax of this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.old-shell
     help: "The old shells pass arguments to programs as one string and break quotes and empty arguments."
     expectation: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
-    remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: acts.reserved
     help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
     level: block
+    match:
+      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
   - name: card.direct-write
     help: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
     expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
+  - name: private.send
+    help: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
+    expectation: "nothing private leaves this computer for a host that everybody can read (F54.d)"
+    remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - name: shell.unparsed
     help: "The guard cannot see what the line runs."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
-    remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [14, 15]
 errors:
   - id: prc-001
     name: step.output-says
@@ -225,18 +264,6 @@ errors:
     remedy: use small letters, digits and -, and start with a letter, such as my-module
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: prc-014
-    name: guidance.broken
-    description: SE cannot read the guidance that came with it.
-    remedy: run RUNME setup repair
-    level: error
-    fixed: SE cannot read what it needs
-  - id: prc-015
-    name: guidance.no-step
-    description: No step is open, so there is no guidance to explain.
-    remedy: start the next step with se next, then run se explain
-    level: error
-    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: need step
     kind: term
@@ -279,7 +306,7 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
   - topic: DSM
     kind: term
@@ -299,27 +326,30 @@ ports:
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: answer action verdict, name: guard/check}
-  verdict: {port: answer request verdict, name: gate/verdict}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}
-  checks: {port: call request verdict, name: checks/verdict}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
   vc-write: {port: call request answer, name: vc/write}
+  cfg-get: {port: call request settings, name: cfg/get}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
+  # The script that Git runs before a push by hand (PS3.3).
+  - {path: ".githooks/pre-push"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
-  - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
+  - {path: "docs/gates/"}
+  - {path: ".se/issues/", local: true}
+  - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard, internal/guidance, process]
+code: [internal/process, internal/guard, process]
+part: true
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

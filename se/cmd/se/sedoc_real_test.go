@@ -37,7 +37,7 @@ func TestRealAgentCreateRefuseFix(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se := real.Build(t, bin, "se", "se/cmd/se")
+	se := real.BuildSE(t, bin)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {

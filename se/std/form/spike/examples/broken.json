@@ -1,0 +1,8 @@
+[
+  {"fault": "a claim that nothing can refute",
+   "patch": [{"op": "remove", "path": "/refuted_if"}],
+   "errors": [{"path": "/refuted_if", "rule": "doc-103", "says": ""}]},
+  {"fault": "no result yet",
+   "patch": [{"op": "remove", "path": "/result"}],
+   "errors": [{"path": "/result", "rule": "doc-103", "says": ""}]}
+]

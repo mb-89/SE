@@ -26,7 +26,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/real"
 )
 
@@ -54,7 +54,7 @@ func TestRealCallCost(t *testing.T) {
 		}
 	}
 	start := []byte(`{"session_id":"s-1","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`)
-	if code, out, errs := r.send(start); code != 0 || errs != "" || !strings.Contains(out, `"systemMessage":"SE `+releases.This) {
+	if code, out, errs := r.send(start); code != 0 || errs != "" || !strings.Contains(out, `"systemMessage":"SE `+releases.This()) {
 		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want exit 0 and the notice that names SE", code, out, errs)
 	}
 	select {
@@ -85,7 +85,7 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This, Install: dir,
+	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This(), Install: dir,
 		Door: plugin.Door{Port: localdoor.First, Token: strings.Repeat("ab", 32)}, Hooks: resolve.BuiltinTable().Hooks})
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func newRealRig(t *testing.T) *realRig {
 	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote", "CLAUDE_CONFIG_DIR="+filepath.Join(tmp, "claude"))
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
 		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
-	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), fakehub.Contracts(t), hub.Options{})
+	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

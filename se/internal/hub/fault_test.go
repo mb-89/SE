@@ -78,7 +78,7 @@ func TestACrashAnswersTheAskItHeld(t *testing.T) {
 // faultBus is a static bus on a fake clock whose faults go to the channel.
 func faultBus(t *testing.T) (*Bus, waitClock, chan Fault) {
 	t.Helper()
-	c := waitClock{clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), make(chan time.Duration, 1)}
+	c := waitClock{Fake: clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), made: make(chan time.Duration, 1)}
 	told := make(chan Fault, 4)
 	b, err := OpenStatic(NewStatic(clock.Real{}), c, "test", embedded(t), Options{Wait: 50 * time.Millisecond,
 		Fault: func(f Fault) { told <- f }})
@@ -200,8 +200,8 @@ func TestAPanicOfAWatcherIsTold(t *testing.T) {
 func TestABrokenModuleIsTold(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	told := make(chan bool, 4)
-	r.sup.c.Down = func(name, _ string, broken bool) { told <- broken }
-	r.sup.Start()
+	r.tune = func(c *SuperviseConfig) { c.Down = func(name, _ string, broken bool) { told <- broken } }
+	r.start()
 	for i := range maxFaults {
 		p := r.procs.Last(echoBin)
 		p.Crash(2, "boom")
@@ -251,13 +251,13 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	missing := testRecord()
 	missing.Components[0].Program = "/no/such/program"
 	r := newRig(t, missing, nil)
-	r.sup.c.Down = down
-	r.sup.Start()
+	r.tune = func(c *SuperviseConfig) { c.Down = down }
+	r.start()
 	wantTold("does not start")
 	wrong := newRig(t, testRecord(), nil)
-	wrong.sup.c.Down = down
+	wrong.tune = func(c *SuperviseConfig) { c.Down = down }
 	wrong.procs.Program(echoBin, wrong.echoMain([]string{"echo/other"}, nil))
-	wrong.sup.Start()
+	wrong.start()
 	wantTold("said hello with")
 }
 
@@ -299,8 +299,8 @@ func TestTheAsksOfAStuckPartEndWithItsBus(t *testing.T) {
 func TestAFindingEndsWithItsFault(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	up := make(chan string, 4)
-	r.sup.c.Up = func(name string) { up <- name }
-	r.sup.Start()
+	r.tune = func(c *SuperviseConfig) { c.Up = func(name string) { up <- name } }
+	r.start()
 	select {
 	case <-up:
 	case <-time.After(5 * time.Second): // a hang guard only
@@ -308,12 +308,13 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	}
 	m := newMachineRig(t)
 	m.ph.again = make(chan stuck, 1)
-	m.ph.hosted = func(_, name string) bool { return name == "doc/get" }
-	m.ph.endHost = func() {}
+	m.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
+	m.ph.endHost = func(string) {}
 	m.ph.down("modules", "panic: planted", true)
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
-	m.ph.up()
+	m.ph.up("echo") // another program
+	m.ph.up("modules")
 	for id, want := range map[string]string{"hub-003@modules": "warning", "hub-002@doc/get@a": "warning",
 		"hub-002@guard/check@a": "critical"} {
 		if got := m.ph.machine.list[id].Severity; got != want {

@@ -9,13 +9,13 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // B1 (AB5): in an SE project, the client writes the band's feed at a session start and refreshes it at each
 // prompt, from work/state. Another event leaves it alone, and a client without the feed's files port writes nothing.
 func TestTheBandFeedFollowsTheSession(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // N 2
 	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(feedAt), Notes: func() statusbar.Notes { return statusbar.Notes{Door: 27190} }}
@@ -43,7 +43,7 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 
 // B2 (AB5): in a foreign project (no se.yaml), the client writes no feed: SE keeps no file there.
 func TestNoBandFeedInAForeignProject(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(feedAt)}
 	foreign := barWorld()

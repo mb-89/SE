@@ -1,0 +1,11 @@
+[
+  {"fault": "a story from no value",
+   "patch": [{"op": "remove", "path": "/from"}],
+   "errors": [{"path": "/from", "rule": "doc-103", "says": ""}]},
+  {"fault": "a step where the product does nothing",
+   "patch": [{"op": "remove", "path": "/story/1/it_does"}],
+   "errors": [{"path": "/story/1/it_does", "rule": "doc-103", "says": ""}]},
+  {"fault": "an ID of another form",
+   "patch": [{"op": "replace", "path": "/id", "value": "US1"}],
+   "errors": [{"path": "/id", "rule": "doc-101", "says": ""}]}
+]

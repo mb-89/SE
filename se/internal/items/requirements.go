@@ -26,6 +26,8 @@ type Requirement struct {
 	On       []string // the IDs that it names as what it rests on: serves, traces, use case, story, from
 	Under    string   // the ID of the section that it stands in
 	Own      bool     // the item of the page itself, not a part of it
+	Later    bool     // it is in the backlog, known and out of the work: its page has state: backlogged, or its text begins with "Backlogged:"
+	End      int      // its last line
 }
 
 // The kinds of the chain, from what a person wants to what SE is built of. Any other kind of an item is one of design.
@@ -35,6 +37,9 @@ const (
 	KindRequirement = "requirement"
 	KindDesign      = "design"
 )
+
+// backlogged is the state of an item that a person took out of the work.
+const backlogged = "backlogged"
 
 const (
 	// IDText is the form of the ID of a requirement.
@@ -64,6 +69,10 @@ var (
 	asideLine = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(?:status|state|tests?|tested by|verified by|priority|prio|owner|source|traces?|serves)[*_]*\s*:`)
 	// reqColumn is the head of the IDs of a table of requirements; isIDColumn is the one of any table.
 	reqColumn = regexp.MustCompile(`(?i)^(?:req(?:uirement)?(?: ?id)?|nr|no\.?|#|key)$`)
+	// later begins the text of a requirement that is in the backlog, where it has no front matter for state: backlogged.
+	later = regexp.MustCompile(`(?i)^backlogged\s*:`)
+	// matrix is the fence of a decision matrix. Its page restates what its options are judged by, with IDs of its own.
+	matrix = regexp.MustCompile("(?m)^```pugh\\s*$")
 	// noID are the names of standards that look like an ID.
 	noID = regexp.MustCompile(`^(?:UTF|ISO|SHA|RFC|MD|IPv|IP|HTTP|AES|X|WCAG|IEEE|EN|DIN)[-_]?\d`)
 )
@@ -71,6 +80,9 @@ var (
 // Requirements gives the requirements of the Markdown page p, in their order, and each other thing with an ID that the page
 // defines and that is no item of its own.
 func Requirements(p string, b []byte) []Requirement {
+	if _, _, state, _, _ := itemHead(b); state == backlogged {
+		return nil
+	}
 	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
 }
 
@@ -116,14 +128,12 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	if slices.ContainsFunc(needs, func(n string) bool { return p == n || strings.HasSuffix(n, "/") && strings.HasPrefix(p, n) }) {
 		page = KindRequirement
 	}
+	judges := matrix.Match(b)
 	id, kind, state, title, on := itemHead(b)
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {
 		}
 		first++
-		if state == "backlogged" {
-			return nil
-		}
 		if kind != "" {
 			page = ""
 		}
@@ -139,6 +149,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	defines := false          // the head of the table says that its first column holds the IDs of its rows
 	var record [7]bool        // heading level -> its text is a record, of bugs or of what was removed
 	place := func() string {  // the kind of what stands here
+		if judges {
+			return ""
+		}
 		k, at := page, 0
 		for lv, a := range above {
 			if a != "" && lv > at {
@@ -152,7 +165,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	}
 	listed := func() bool { return place() != "" }
 	add := func(id string, line int, text string) {
-		q := Requirement{ID: id, Path: p, Line: line + 1, Text: text, Listed: listed(), Kind: place()}
+		q := Requirement{ID: id, Path: p, Line: line + 1, End: line + 1, Text: text, Listed: listed(), Kind: place()}
 		at := 0
 		for lv, u := range under {
 			if u != "" && u != id && lv > at {
@@ -201,7 +214,10 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 				record[n] = aRecord.MatchString(h[2])
 				clear(record[n+1:])
 			}
-			above[len(h[1])] = headKind(h[2])
+			above[len(h[1])] = ""
+			if !sectionID.MatchString(h[2]) { // a title with an ID is about that item, and names no list: "### DEC-1 Time in the requirements"
+				above[len(h[1])] = headKind(h[2])
+			}
 			if open >= 0 && (level == 0 || len(h[1]) <= level) {
 				open = -1
 			}
@@ -267,6 +283,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		if at < 0 {
 			continue
 		}
+		if at == open && level == 0 {
+			out[at].End = i + 1
+		}
 		if m := restLine.FindStringSubmatch(l); m != nil {
 			out[at].On = append(out[at].On, restsOn(m[2])...)
 		} else if !asideLine.MatchString(l) {
@@ -281,8 +300,58 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 		}
 		out[i].Text = plain(out[i].Text)
+		out[i].Later = state == backlogged || later.MatchString(out[i].Text)
+		if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); out[i].Own {
+			out[i].End = len(lines)
+		} else if h != nil {
+			out[i].End = sectionEnd(lines, out[i].Line, len(h[1]))
+		}
 	}
 	return out
+}
+
+// sectionEnd gives the last line of the section that begins with the heading of the level in the line at: the one before the
+// next heading that is no deeper.
+func sectionEnd(lines []string, at, level int) int {
+	fence := false
+	for i := at; i < len(lines); i++ {
+		if t := strings.TrimSpace(lines[i]); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fence = !fence
+		} else if h := headingAt.FindStringSubmatch(lines[i]); h != nil && !fence && len(h[1]) <= level {
+			return i
+		}
+	}
+	return len(lines)
+}
+
+// Without gives the file p as the reviewer of a gate reads it: without what is in the backlog (F53.b). clipped are the IDs of
+// what is out of the work, as trace/current has them. keep is false for a file that is one of them itself. A thing that
+// stands inside one of them and goes on stays.
+func Without(p string, b []byte, clipped []string) (out []byte, keep bool) {
+	if slices.Contains(clipped, p) {
+		return nil, false
+	}
+	if !strings.HasSuffix(p, ".md") || len(clipped) == 0 {
+		return b, true
+	}
+	lines := strings.SplitAfter(string(b), "\n")
+	cut := make([]bool, len(lines)+1)
+	for _, d := range Definitions(p, b) { // in the order of the page: what stands inside comes later
+		gone := slices.Contains(clipped, d.ID)
+		if d.Own && gone {
+			return nil, false
+		}
+		for i := d.Line - 1; !d.Own && i < min(d.End, len(lines)); i++ {
+			cut[i] = gone
+		}
+	}
+	var kept strings.Builder
+	for i, l := range lines {
+		if !cut[i] {
+			kept.WriteString(l)
+		}
+	}
+	return []byte(kept.String()), true
 }
 
 // readBy gives the parts of the line that r reads, when it may: most lines of a page have no ID, and need no reading.

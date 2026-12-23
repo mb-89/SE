@@ -11,10 +11,11 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // F64.b: every actor of an action is in the table, and only the person is at the top.
+// serves: F64.b
 func TestOnlyThePersonAtTheTop(t *testing.T) {
 	d := Defaults()
 	if len(d) != 3 {
@@ -29,6 +30,7 @@ func TestOnlyThePersonAtTheTop(t *testing.T) {
 
 // F64.a, F64.c: an agent and a worker are refused each reserved act, with and without a proof. The refusal names the
 // act, the rung and the place where the person does it; it names the setting that switches the rule off, and the log has one line.
+// serves: F51.c, F53.a, F56.e, F64.a, F64.c, Q20
 func TestAgentRefusedEachAct(t *testing.T) {
 	for _, act := range Acts() {
 		for _, actor := range []string{"agent", "worker"} {
@@ -50,6 +52,7 @@ func TestAgentRefusedEachAct(t *testing.T) {
 }
 
 // F64.a: the person's act applies with each proof.
+// serves: F64.a
 func TestPersonActApplies(t *testing.T) {
 	for _, act := range Acts() {
 		for _, proof := range []string{"page button", "shell prompt", "typed command"} {
@@ -73,16 +76,16 @@ func TestUnknownActorAndAct(t *testing.T) {
 	}
 }
 
-// The list and the catalog agree: the acts are the requests that contracts.cue reserves, and the close of an issue,
-// which is no request of SE.
+// The list and the catalog agree: the acts are the requests that contracts.cue reserves, and two that are no request of SE:
+// the close of an issue, and the move of the mark of the backlog.
 func TestActsAreTheReservedRequests(t *testing.T) {
 	var doc struct {
 		Requests map[string]struct{ Reserved bool }
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{CloseIssue}
+	want := []string{CloseIssue, MoveMark}
 	for n, r := range doc.Requests {
 		if r.Reserved {
 			want = append(want, n)
@@ -102,7 +105,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 // An agent that closes an issue by hand is refused, until the person switches the rule off. The same line of the person passes, as
 // a call that only reads an issue does.
 func TestAgentClosesNoIssue(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	e, err := New(h.Port(), session)
 	if err != nil {
 		t.Fatal(err)
@@ -152,5 +155,24 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	a.Act = "work/bless"
 	if v := verdict(t, h, a); !v.Allow {
 		t.Errorf("switched off, an act that the call names: %+v; want it to pass", v)
+	}
+}
+
+// F61.d: an agent that writes a bless into a commit by hand is refused, as for each reserved act. To read or
+// to name one is none.
+func TestAgentWritesNoBlessByHand(t *testing.T) {
+	h := served(t, "")
+	for line, allow := range map[string]bool{
+		`git commit --allow-empty -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z"`:               false,
+		`git commit --allow-empty -m x --trailer "SE-Blessed=kim"`:                              false,
+		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Blessed: kim 2026-12-22T21:08:00Z\nEOF": false,
+		"git log --grep SE-Blessed":     true,
+		"git commit -m 'the verdict'":   true,
+		"grep -rn SE-Blessed internal/": true,
+	} {
+		v := verdict(t, h, action("agent", "hook", "bash", line))
+		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, `press "Bless"`)) {
+			t.Errorf("%s: %+v; want allow %v", line, v, allow)
+		}
 	}
 }

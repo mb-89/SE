@@ -36,9 +36,10 @@ func Progress(c Timer, report func(time.Duration), op func() error) error {
 			}
 			return err
 		case <-tick:
-			report(due)
+			came := due
 			due = (c.Now().Sub(start)/Every + 1) * Every
-			tick = c.After(start.Add(due).Sub(c.Now()))
+			tick = c.After(start.Add(due).Sub(c.Now())) // before the report, so no report is lost while one is given
+			report(came)
 		}
 	}
 }

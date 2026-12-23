@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -224,7 +225,7 @@ func TestRunnerFailsWithNoTest(t *testing.T) {
  {"name": "/r/bad.test.js", "status": "failed", "message": "SyntaxError: Unexpected token (3:1)", "assertionResults": []},
  {"name": "/r/ok.test.js", "status": "passed", "assertionResults": [{"fullName": "adds", "status": "passed"}]}]}`})
 	r, err := jestTests(x, selection{all: true})
-	if err != nil || len(r.tests) != 2 || r.tests[0] != (Result{ID: "bad.test.js::build", Result: "fail", out: "SyntaxError: Unexpected token (3:1)"}) {
+	if err != nil || len(r.tests) != 2 || !reflect.DeepEqual(r.tests[0], Result{ID: "bad.test.js::build", Result: "fail", out: "SyntaxError: Unexpected token (3:1)"}) {
 		t.Errorf("%+v %v", r, err)
 	}
 	p.Teach(line, sio.Result{Exit: 1, Stdout: `{"numTotalTests": 0, "testResults": []}`, Stderr: "Jest: coverage threshold not met\n"})

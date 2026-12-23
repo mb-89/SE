@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
 	wstate "se/internal/work/state"
@@ -33,11 +34,15 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Size      string              // the size of the installed process: small or full
-	Next      *Step               // the earliest out-of-date step; nil: the work is done
-	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
-	Flow      bool                // se-flow manages the project: it has the next step (wstate.HasFlow)
-	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
+	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
+	HandIn    []string            // the gates whose report is ready for the person
+	Blessed   map[string]wstate.Bless
+	Gate      map[string]string // the state of each gate
+	Size      string            // the size of the installed process: small or full
+	Next      *Step             // the earliest out-of-date step; nil: the work is done
+	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
@@ -62,7 +67,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
 		st.Next = &st.Model[i]
 	}
-	st.Missing = ws.Missing
+	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
@@ -225,8 +230,15 @@ func (st Status) Lines() []string {
 	switch {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
+		if w := st.withYou(); w != "" {
+			lines = append(lines, w)
+		}
 	case st.Next != nil:
-		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+		next := "next: " + st.Next.Label()
+		if w := st.Waits[st.Next.ID]; w != "" {
+			next += ": " + w
+		}
+		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}
@@ -242,6 +254,25 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
+}
+
+// withYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,
+// and for a project that did not take the full process.
+func (st Status) withYou() string {
+	if len(st.OutOfDate) == 0 || st.Size != process.Full { // Next is nil in a project of the flow
+		return ""
+	}
+	next, _ := findStep(st.Model, st.OutOfDate[0])
+	if next.End != process.EndYes {
+		return ""
+	}
+	in := ""
+	for _, g := range st.Model {
+		if g.Gate && g.Chapter == next.Chapter {
+			in = ", in the issue of " + g.ID
+		}
+	}
+	return "next, with you: " + next.Label() + in + WithYou(next)
 }
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id
@@ -295,7 +326,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	var a cli.Answer
 	if len(args) == 1 {
 		// one open step is a string, more than one a list (C03, CR-6 E8)
-		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": Version}
+		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": releases.This()}
 		if len(st.Open) > 1 {
 			v["open"] = st.Open
 		}

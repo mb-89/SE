@@ -7,6 +7,12 @@
   v: 1
   value: "on"
 - by: se
+  key: checks.languages
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: component.release-notes
   source: default
   type: settings
@@ -49,6 +55,12 @@
   v: 1
   value: "off"
 - by: se
+  key: guard.git.flow-new
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
   key: guard.git.force-push
   source: default
   type: settings
@@ -73,13 +85,31 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.push-dev
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.git.push-release
   source: default
   type: settings
   v: 1
   value: block
 - by: se
+  key: guard.git.retro
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.no-example
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.private.send
   source: default
   type: settings
   v: 1
@@ -181,7 +211,25 @@
   v: 1
   value: small
 - by: se
+  key: process.with-person
+  source: default
+  type: settings
+  v: 1
+  value: 4
+- by: se
   key: project.name
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: project.se
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.artifacts
   source: default
   type: settings
   v: 1
@@ -192,6 +240,30 @@
   type: settings
   v: 1
   value: release
+- by: se
+  key: release.build
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.pages
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.places
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.version-file
+  source: default
+  type: settings
+  v: 1
+  value: ""
 - by: se
   key: rule.cfg-001.level
   source: default
@@ -535,6 +607,48 @@
   v: 1
   value: error
 - by: se
+  key: rule.chk-100.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-106.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-107.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-108.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-109.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-110.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-111.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -554,6 +668,12 @@
   value: error
 - by: se
   key: rule.doc-104.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.doc-120.level
   source: default
   type: settings
   v: 1
@@ -588,6 +708,12 @@
   type: settings
   v: 1
   value: info
+- by: se
+  key: rule.hub-081.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
 - by: se
   key: rule.itm-001.level
   source: default

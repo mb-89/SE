@@ -6,7 +6,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/templates"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // T10 (SET1.1): the four requests through the hub, as the agent sends them: create, a refused patch with the
@@ -17,7 +17,7 @@ func TestRequestsOnTheHub(t *testing.T) {
 }
 
 func requestsOnTheHub(t *testing.T, forwarded bool) {
-	h := fakehub.New(t, ModuleName)
+	h := hubkit.New(t, ModuleName)
 	s, fs := service(t)
 	port := h.Port()
 	if forwarded {

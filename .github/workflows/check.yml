@@ -1,6 +1,7 @@
 # The check that main requires (the ruleset of main names the status check "check").
 # The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
-# plan check verify65.py. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux and Windows.
+# plan check verify65.py. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux, and on Windows
+# when the job "select" says that the change reaches them (CI1.6).
 # The job "check" passes only when "work" and the Linux part of "real" ran and passed.
 # It runs on each push to main, on each pull request and by hand.
 name: check
@@ -54,13 +55,52 @@ jobs:
       - name: The trace is current (remedy - run ch6/i2/verify65.py and commit ch6/i2/trace65.json)
         run: git diff --exit-code ch6/i2/trace65.json
 
+  # SE says whether the change reaches the tests of the real modules on Windows. Linux always runs: main asks for it.
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      systems: ${{ steps.systems.outputs.systems }}
+      packages: ${{ steps.packages.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - name: The packages with tests of the real modules
+        id: packages
+        working-directory: se
+        run: |
+          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u | tr '\n' ' ')
+          echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
+          echo "paths=$(echo "$pkgs" | sed 's#\./#se/#g')" >> "$GITHUB_OUTPUT"
+      - id: leg
+        uses: ./.github/actions/leg
+        with:
+          paths: >-
+            ${{ steps.packages.outputs.paths }} se/internal/testkit/real
+            .github/workflows/check.yml .github/actions/leg
+      - id: systems
+        run: |
+          case "${{ steps.leg.outputs.run }}" in
+            skip) echo 'systems=["ubuntu-latest"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo 'systems=["ubuntu-latest", "windows-latest"]' >> "$GITHUB_OUTPUT" ;;
+          esac
+
   # Without SE_REAL=1 these tests skip themselves, so no other job shows that they do not run. A test that skips here,
   # because the runner has no such tool, is a warning on the run and a line of its summary.
   real:
+    needs: select
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.select.outputs.systems) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     outputs:
@@ -77,12 +117,19 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # se check compares each text with the one of main, to see what nobody looked at again
       - uses: actions/setup-go@v5
         with:
           go-version-file: se/go.mod
           cache-dependency-path: se/go.sum
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
+      # The checkout does not say which branch is the default one, and se then takes an older state for the last push.
+      - name: Main is the state of the last push
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: git remote set-head origin "$MAIN"
       - name: A browser and Vale
         run: |
           npm install -g playwright && npx playwright install --with-deps chromium
@@ -90,14 +137,22 @@ jobs:
           pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
           go install "$(pin Module)@$(pin Version)"
       - name: The tests of the real modules
+        env:
+          PACKAGES: ${{ needs.select.outputs.packages }}
         run: |
-          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u)
           limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
-          go test -count=1 -p 1 -timeout "$limit" -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
+          go test -count=1 -p 1 -timeout "$limit" -v $PACKAGES 2>&1 | tee "$RUNNER_TEMP/real.txt"
+      # A test that writes into the checkout changes what the next one reads. It happened on Windows only, so both systems look.
+      - name: The tests left the checkout as it was
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          left=$(git status --porcelain)
+          if [ -n "$left" ]; then echo "$left"; echo "::error::a test wrote into the checkout. Remedy: give it a folder of its own (t.TempDir)"; exit 1; fi
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
         if: ${{ !cancelled() }}
-        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -i '^se\.exe'; else ! pgrep -af ' hub$'; fi
+        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub)?\.exe'; else ! pgrep -af '( hub|/se-hub)$'; fi
       - name: What did not run, and why
         if: ${{ !cancelled() }}
         run: |
@@ -112,7 +167,7 @@ jobs:
       - name: No errors and no warnings
         if: ${{ runner.os == 'Linux' }}
         run: |
-          go build -o "$RUNNER_TEMP/se" ./cmd/se
+          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub
           cd ..
           "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
           "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"

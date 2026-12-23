@@ -1,11 +1,14 @@
 package state
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	wstate "se/internal/work/state"
 )
 
 // changeModel is a process model of four steps and one gate.
@@ -20,7 +23,7 @@ uses: {
 `
 
 // items stands in for E6's trace reader (C30).
-func items(_ sio.Files, _ []string) ([]Item, error) {
+func items(sio.IO) ([]Item, error) {
 	return []Item{
 		{ID: "S3.1", Kind: "story", Path: "ch2/S31.md"},
 		{ID: "F11", Kind: "requirement", Path: "ch3/F11.md", Traces: []string{"S3.1"}},
@@ -34,14 +37,126 @@ func change(t *testing.T, x sio.IO, args ...string) cli.Answer {
 	return Change(x, args, items)
 }
 
+// askWhen is what the agent does with a new change request: the person says when it goes in.
+func askWhen(id string) string {
+	return "ask the person: now, or at the next gate? then se change enter " + id + " now, or se change enter " + id + " gate"
+}
+
+// The change enters at the first step, in the order of the process, that holds an item which the idea changes. The numbers
+// of the steps say nothing, and a gate is no chapter.
+// serves: F37.b
+func TestTheEarliestChapterOfAChange(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(stepsFile, []byte(changeModel))
+	for _, c := range []struct{ changes, enters, says string }{
+		{"C04,F11,S3.1", "s2", "step s2 is the earliest one it touches; "},
+		{"C04,F11", "s3", "step s3 is the earliest one it touches; "},
+		{"F11.b, C04", "s3", "step s3 is the earliest one it touches; "},
+		{"C04", "s6", "step s6 is the earliest one it touches; "},
+	} {
+		a := change(t, x, "add", "an idea", "--changes", c.changes)
+		id := "CR-" + strings.TrimSuffix(strings.TrimPrefix(strings.Fields(a.Result)[4], "CR-"), "\n")
+		if want := "kept as change request " + id + " (enters at " + c.enters + ")\n" + c.says + askWhen(id); a.Result != want {
+			t.Errorf("%s: %+v; want %s", c.changes, a, want)
+		}
+	}
+	if b, _ := tree.Read("docs/changes/CR-2.md"); string(b) != "---\nformat: change/1\nid: CR-2\nenters: s3\nchanges: [C04, F11]\nstate: open\n---\n\nan idea\n" {
+		t.Errorf("%q", b)
+	}
+	if a := change(t, x, "add", "earlier", "--enters", "s2", "--changes", "F11"); !strings.Contains(a.Result, "(enters at s2)") {
+		t.Errorf("an earlier step holds: %+v", a)
+	}
+	_ = tree.Seed(stepsFile, []byte(strings.NewReplacer("s2: #Step & {", `s2: #Step & {tags: "chapter-3": true, `).Replace(changeModel)))
+	if a := change(t, x, "add", "of a chapter", "--changes", "S3.1"); !strings.Contains(a.Result, "chapter 3 is the earliest one it touches") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// Each idea with no place is refused with the way out, and no file is written.
+func TestAChangeWithNoPlace(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(stepsFile, []byte(changeModel))
+	_ = tree.Seed("docs/changes/CR-7.md", []byte("---\nformat: change/1\nid: CR-7\nenters: s2\nchanges: []\nstate: closed\n---\n\nold\n"))
+	const step = `se change add "x" --enters <step>`
+	for _, c := range []struct {
+		args          []string
+		cause, remedy string
+	}{
+		{[]string{"add", "x"}, "the idea has no place", "--changes <id>"},
+		{[]string{"add", "x", "--changes", ""}, "--changes names no item", step},
+		{[]string{"add", "x", "--changes"}, "se change add takes --changes and --enters, not --changes", "--changes <id>"},
+		{[]string{"add", "x", "--changes", "F12"}, "nothing has the ID F12", "use F11"},
+		{[]string{"add", "x", "--changes", "DEC3"}, "no step owns g/DEC3.md, the file of DEC3", step},
+		{[]string{"add", "x", "--changes", "F11", "--enters", "s6"}, "s6 is too late: F11 is changed at s3 already", `se change add "x" --changes F11`},
+		{[]string{"enter", "CR-7", "now"}, "CR-7 is closed", "se change add"},
+		{[]string{"enter", "CR-9", "now"}, "no change request CR-9", "CR-7"},
+		{[]string{"enter", "CR-7", "later"}, "later is no time to enter", "se change enter CR-7 gate"},
+	} {
+		if a := change(t, x, c.args...); a.Kind != cli.Refusal || a.Note.Cause != c.cause || !strings.Contains(a.Note.Remedy, c.remedy) {
+			t.Errorf("%q: %+v", c.args, a)
+		}
+	}
+	if names, _ := tree.List("docs/changes"); len(names) != 1 {
+		t.Errorf("files: %v", names)
+	}
+}
+
+// The person says when a request goes in, and the file keeps the word: now, or the gate that it waits for. SE writes no
+// word before the person gave it, and a request that is dropped keeps it.
+// serves: F37.b
+func TestThePersonSaysWhen(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed(stepsFile, []byte(changeModel))
+	change(t, x, "add", "an idea", "--changes", "F11")
+	change(t, x, "add", "another", "--changes", "S3.1")
+	when := func(id string) string {
+		b, _ := tree.Read("docs/changes/" + id + ".md")
+		c, _ := wstate.ParseRequest(id, b)
+		return c.When
+	}
+	if when("CR-1") != "" {
+		t.Error("a word that the person did not give")
+	}
+	a := change(t, x, "enter", "CR-1", "now")
+	if a.Result != "write CR-1 into s3 now, in ch3/; what rests on it follows\nwhen that is done: se change drop CR-1 --reason \"it is in\"" || when("CR-1") != "now" {
+		t.Errorf("%+v, %q", a, when("CR-1"))
+	}
+	if a := change(t, x, "enter", "CR-2", "gate"); a.Result != "CR-2 waits for G3; the work goes on" || when("CR-2") != "G3" {
+		t.Errorf("%+v, %q", a, when("CR-2"))
+	}
+	change(t, x, "drop", "CR-2", "--reason", "no need")
+	if b, _ := tree.Read("docs/changes/CR-2.md"); !strings.Contains(string(b), "enters: s2\nwhen: G3\n") {
+		t.Errorf("the word is lost: %q", b)
+	}
+	// Every step is done: no gate comes any more.
+	for _, p := range []string{"ch2/a.md", "ch3/a.md", "g/a.md", "ch6/a.md"} {
+		_ = tree.Seed(p, []byte("text\n"))
+	}
+	if _, err := g.CommitAll("all of it", false); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"s2", "s3", "G3", "s6"} {
+		if a := StepCmd(x, []string{"done", s, "--reason", "it is there"}); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", s, a)
+		}
+	}
+	change(t, x, "add", "late", "--changes", "C04")
+	if a := change(t, x, "enter", "CR-3", "gate"); a.Kind != cli.Refusal || a.Note.Cause != "no gate comes any more" || !strings.Contains(a.Note.Remedy, "se change enter CR-3 now") {
+		t.Errorf("%+v", a)
+	}
+	if when("CR-3") != "" {
+		t.Error("a refusal wrote a word")
+	}
+}
+
 // C34 use 4: each new change request takes the next number; an unknown step is refused with the closest names.
 func TestChangeAdd(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(stepsFile, []byte(changeModel))
-	if a := change(t, x, "add", "an idea", "--enters", "s3"); a.Result != "kept as change request CR-1 (enters at s3)" {
+	if a := change(t, x, "add", "an idea", "--enters", "s3"); a.Result != "kept as change request CR-1 (enters at s3)\n"+askWhen("CR-1") {
 		t.Fatalf("%+v", a)
 	}
-	if a := change(t, x, "add", "another", "--enters", "s2"); a.Result != "kept as change request CR-2 (enters at s2)" {
+	if a := change(t, x, "add", "another", "--enters", "s2"); a.Result != "kept as change request CR-2 (enters at s2)\n"+askWhen("CR-2") {
 		t.Fatalf("%+v", a)
 	}
 	b, _ := tree.Read("docs/changes/CR-2.md")
@@ -89,20 +204,70 @@ func TestChangeNewerFormat(t *testing.T) {
 	}
 }
 
-// C34 uses 2 and 3, error 1: an item that traces to a changed item is reworked, one that traces to a reworked item
-// is checked, and is not followed further; a later chapter with no suspect is named; a gate is no chapter.
+// C34 uses 2 and 3, error 1: an item that rests on a changed item is reworked, and all that rests on it is checked, to the
+// end of the trace; a gate is no chapter.
 func TestChangeSuspects(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(stepsFile, []byte(changeModel))
 	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n"))
-	if a := change(t, x, "suspects", "CR-1"); a.Result != "s3: F11 (rework); G3: DEC3 (check); not reached: s6" {
+	if a := change(t, x, "suspects", "CR-1"); a.Result != "s3: F11 (rework); G3: DEC3 (check); s6: C04 (check)" {
 		t.Fatalf("%+v", a)
 	}
-	if a := change(t, x, "gates", "CR-1"); a.Result != "delta review: G3 (requirement, decision touched)" {
+	if a := change(t, x, "gates", "CR-1"); a.Result != "delta review: G3 (requirement, interface, decision touched)" {
 		t.Fatalf("%+v", a)
 	}
 	_ = tree.Seed("docs/changes/CR-2.md", []byte("---\nformat: change/1\nid: CR-2\nenters: s6\nchanges: [C04]\nstate: open\n---\n"))
 	if a := change(t, x, "gates", "CR-2"); a.Result != "no gate after s6: no review" {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// F37.c: the suspects are exactly the items that rest on the change, also over many steps and in a loop. A change of a part
+// (F1.a) reaches what rests on that part or on the whole.
+func TestSuspectsAreExactlyTheItemsThatTraceToTheChange(t *testing.T) {
+	all := []Item{{ID: "S1"}, {ID: "S2"}, {ID: "F1", Traces: []string{"S1"}}, {ID: "F2", Traces: []string{"S2"}},
+		{ID: "D1", Traces: []string{"F1.a", "D2"}}, {ID: "D2", Traces: []string{"F1.b", "D1"}}, {ID: "D3", Traces: []string{"F1"}},
+		{ID: "a.go", Traces: []string{"D3"}}, {ID: "a_test.go::TestA", Traces: []string{"a.go"}}, {ID: "DEC-8", Traces: nil},
+		{ID: "DEC-8e", Traces: nil}, {ID: "D4", Traces: []string{"DEC-8e"}}}
+	keys := func(m map[string]bool) string { return strings.Join(slices.Sorted(maps.Keys(m)), " ") }
+	for _, c := range []struct{ changed, rework, check string }{
+		{"S1", "F1", "D1 D2 D3 a.go a_test.go::TestA"},
+		{"F1", "D1 D2 D3", "a.go a_test.go::TestA"},
+		{"F1.a", "D1 D3", "D2 a.go a_test.go::TestA"},
+		{"F1b", "D2 D3", "D1 a.go a_test.go::TestA"},
+		{"S1 F1", "D1 D2 D3", "a.go a_test.go::TestA"},
+		{"D1", "D2", ""},
+		{"DEC-8", "", ""},
+		{"DEC-8e", "D4", ""},
+		{"X9", "", ""},
+	} {
+		if r, k := suspects(strings.Fields(c.changed), all); keys(r) != c.rework || keys(k) != c.check {
+			t.Errorf("%s: rework %q, check %q; want %q, %q", c.changed, keys(r), keys(k), c.rework, c.check)
+		}
+	}
+}
+
+// F37.f: each later chapter with no suspect is named once, in the order of the process.
+func TestUnreachedChapters(t *testing.T) {
+	step := func(id string, chapter int) Step { return Step{ID: id, Chapter: chapter, Owns: []string{id + "/"}} }
+	gate := func(id string, chapter int) Step { s := step(id, chapter); s.Gate = true; return s }
+	for _, c := range []struct {
+		name  string
+		later []Step
+		hit   string // the step with a suspect
+		want  string
+	}{
+		{"two steps of one chapter", []Step{step("7.1", 7), step("8.1", 8), step("8.2", 8)}, "7.1", "7.1: X (rework); not reached: chapter 8"},
+		{"one suspect in the chapter", []Step{step("8.1", 8), step("8.2", 8), step("8.3", 8)}, "8.2", "8.2: X (rework)"},
+		{"a step of no chapter", []Step{step("7.1", 7), step("s9", 0), step("s10", 0)}, "s10", "s10: X (rework); not reached: chapter 7, s9"},
+		{"the order of the process", []Step{step("9.1", 9), step("10.1", 10), step("8.1", 8)}, "8.1", "8.1: X (rework); not reached: chapter 9, chapter 10"},
+		{"no later chapter", nil, "", "no suspects"},
+		{"no changed item", []Step{step("7.1", 7), step("8.1", 8)}, "", "no suspects; not reached: chapter 7, chapter 8"},
+		{"a gate alone", []Step{gate("G7", 7), gate("G8", 8), step("8.1", 8)}, "", "no suspects; not reached: chapter 8"},
+	} {
+		all, rework := []Item{{ID: "X", Path: c.hit + "/x.md"}}, map[string]bool{"X": true}
+		if got := suspectLines(c.later, rework, nil, all); got != c.want {
+			t.Errorf("%s: %q; want %q", c.name, got, c.want)
+		}
 	}
 }

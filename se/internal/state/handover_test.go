@@ -28,6 +28,7 @@ func TestClearWritesTheHandoverLocally(t *testing.T) {
 	}
 	b, _ := tree.Read(handoverPath)
 	want := "---\nformat: handover/1\nhead: " + before.ID + "\n---\n\nOpen step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.\n"
+	want = strings.Replace(want, "\n---\n\n", "\nsum: "+sumOf("Open step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.")+"\n---\n\n", 1)
 	if string(b) != want {
 		t.Fatalf("note %q", b)
 	}
@@ -94,6 +95,61 @@ func TestStartPassesTheHandoverOn(t *testing.T) {
 	}
 }
 
+// Q5: a handover that does not say what is open, done or next still reaches the next session, with a warning that names what
+// is missing and how to add it. A handover that SE writes says all three.
+func TestAHandoverWithAMissingPart(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	for body, want := range map[string]string{
+		"Open step: none.\nDone: 1 to 5.\nNext: 6.1.\nThe pump test waits for a part.": "",
+		"Open step: none.\nNext: 6.1.":          "no Done",
+		"Done:\nNext: 6.1.":                     "no Open step, no Done",
+		"I was in the middle of the pump test.": "no Open step, no Done, no Next",
+	} {
+		_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\n"+body+"\n"))
+		a := Start(x, schema, startEvent("compact"))
+		var got []cli.Note
+		for _, n := range a.Warnings {
+			if strings.Contains(n.Cause, "the last handover") {
+				got = append(got, n)
+			}
+		}
+		if !strings.Contains(a.Result, body) {
+			t.Errorf("%q does not reach the session: %q", body, a.Result)
+		}
+		switch {
+		case want == "" && len(got) != 0:
+			t.Errorf("%q: %+v; want no warning", body, got)
+		case want != "" && (len(got) != 1 || !strings.HasSuffix(got[0].Cause, ": "+want) || !strings.Contains(got[0].Remedy, handoverPath)):
+			t.Errorf("%q: %+v; want %q", body, got, want)
+		}
+	}
+	st, err := ReadStatus(x)
+	if no := handoverLacks(handoverText(st, "4f2a1c", "")); err != nil || len(no) != 0 {
+		t.Errorf("SE's own handover lacks %v (%v)", no, err)
+	}
+}
+
+// A note that a person or an agent wrote reaches the next session, though SE writes its own at a clear and at a compaction. It
+// is kept once: a note that SE wrote and nobody changed brings nothing over.
+func TestANoteByHandOutlivesTheClear(t *testing.T) {
+	for _, note := range []string{"I was in the middle of the pump test.\n", "---\r\nformat: handover/1\r\n---\r\n\r\nI was in the middle of the pump test.\r\n"} {
+		x, tree, _ := project(t, "work")
+		_ = tree.Seed(handoverPath, []byte(note))
+		if a := Handover(x); a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+		if a := Start(x, schema, startEvent("compact")); !strings.Contains(a.Result, before+"\n\nI was in the middle of the pump test.") || !strings.Contains(a.Result, "Next: kickoff") || len(a.Warnings) != 0 {
+			t.Errorf("after the first clear: %q %+v", a.Result, a.Warnings)
+		}
+		if a := Handover(x); a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+		if b, _ := tree.Read(handoverPath); strings.Contains(string(b), "pump") {
+			t.Errorf("after the second clear: %q", b)
+		}
+	}
+}
+
 // Finding 54 of the prose review: a note that says only what the state line says is left out of the session start.
 func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 	x, tree, _ := project(t, "work")
@@ -101,7 +157,7 @@ func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(handoverPath, []byte(handoverText(st, "")))
+	_ = tree.Seed(handoverPath, []byte(handoverText(st, "", "")))
 	a := Start(x, schema, startEvent("compact"))
 	if a.Kind != cli.Done || strings.Contains(a.Result, "last handover") || !strings.Contains(a.Result, "next: kickoff") {
 		t.Fatalf("%+v", a)

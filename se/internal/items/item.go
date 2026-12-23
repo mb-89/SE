@@ -200,7 +200,7 @@ func args(r *msg.Request, texts, others []string) error {
 
 // put answers items/put: the owner check, the write through the files port, the index, the template check.
 func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, []string{"path", "template"}, []string{"fields", "body"}); err != nil {
+	if err := args(r, []string{"path", "template"}, []string{"fields", "body", "was"}); err != nil {
 		return nil, err
 	}
 	fields, ok := r.Args["fields"].(map[string]any)
@@ -221,6 +221,11 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 				"give the body as a text")
 		}
 	}
+	was, hasWas := r.Args["was"].(string)
+	if !hasWas && (r.Args["was"] != nil || r.Source == "pages") {
+		return nil, refuse(errid.ItemsAsk, "items/put has no text was", "was is the hash of the file that the caller read, and \"\" for none; "+
+			"pages always gives it", "give was as items/get gave the hash")
+	}
 	p, template, source := r.Args["path"].(string), r.Args["template"].(string), r.Source
 	if err := clean(p); err != nil {
 		return nil, err
@@ -234,7 +239,10 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	defer s.mu.Unlock()
 	var written []byte
 	err = s.tree.Update(p, by, func(old []byte) ([]byte, error) {
-		b, err := merge(p, old, template, fields, body, hasBody)
+		if hasWas && was != hashOf(old) {
+			return nil, refuse(errid.ItemsChanged, p+" is not as the caller read it", "a file that nobody else wrote in between", "read "+p+" again, then put")
+		}
+		b, err := merge(p, old, source, template, fields, body, hasBody)
 		written = b
 		return b, err
 	})
@@ -285,11 +293,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 			return "", refuse(errid.ItemsForm, "pages sends a body for "+p, "pages writes only the answer fields of a returned form",
 				"send the answers as fields, without a body")
 		}
-		if _, ok := s.x.Get(p); !ok {
-			return "", refuse(errid.ItemsForm, p+" is no item; pages answers only a returned form",
-				"pages writes only the answer fields of a returned form", "open the form with items/get first")
-		}
-		o := s.items.Owner(p)
+		o := s.items.Owner(p) // a form may make a new item too (PG2.2)
 		if o == "" {
 			return "", refuse(errid.ItemsOwner, "pages does not own "+p, "a form lies in a path that an element owns",
 				"answer a form under docs/ or tools/benchmark/history/")
@@ -305,8 +309,8 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 }
 
 // merge gives the new bytes of the item at p: the fields set in the front matter, key by key, the other keys,
-// their order and comments kept; the template set; a given body replaces the old one.
-func merge(p string, old []byte, template string, fields map[string]any, body any, hasBody bool) ([]byte, error) {
+// their order and comments kept; a null of a page takes its field out; the template set; a given body replaces the old one.
+func merge(p string, old []byte, source, template string, fields map[string]any, body any, hasBody bool) ([]byte, error) {
 	head, oldBody, _ := fenced(string(old))
 	doc := &yaml.Node{Kind: yaml.DocumentNode}
 	if strings.TrimSpace(head) != "" {
@@ -320,6 +324,10 @@ func merge(p string, old []byte, template string, fields map[string]any, body an
 	}
 	m := doc.Content[0]
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
+		if fields[k] == nil && source == "pages" { // an answer that the person cleared
+			dropKey(m, k)
+			continue
+		}
 		if err := setKey(m, k, fields[k]); err != nil {
 			return nil, refuse(errid.ItemsAsk, "the field "+k+" of "+p+" is no YAML value: "+err.Error(),
 				"fields hold YAML values", "give "+k+" a text, a number, a list or a map")
@@ -362,6 +370,16 @@ func setKey(m *yaml.Node, k string, v any) error {
 	}
 	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, &n)
 	return nil
+}
+
+// dropKey takes k out of the mapping m.
+func dropKey(m *yaml.Node, k string) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == k {
+			m.Content = slices.Delete(m.Content, i, i+2)
+			return
+		}
+	}
 }
 
 // findOn reports the findings of the index after a put of p, through the one writer of findings/items (IT1.5).

@@ -182,6 +182,13 @@ func (g git) Tip(ref string) (r0 string, err error) {
 	return g.VersionControl.Tip(ref)
 }
 
+func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) (r0 []string, r1 []sio.Sent, err error) {
+	if err = g.d.fails("Outgoing"); err != nil {
+		return
+	}
+	return g.VersionControl.Outgoing(remote, ref, most, wanted)
+}
+
 func (g git) Trailed(ref string, key string) (r0 []sio.Commit, r1 []string, err error) {
 	if err = g.d.fails("Trailed"); err != nil {
 		return
@@ -320,6 +327,13 @@ func (g git) MergeInto(branch string, into string, message string, trailers sio.
 		return
 	}
 	return g.VersionControl.MergeInto(branch, into, message, trailers)
+}
+
+func (g git) SameContent(base string, branch string) (r0 bool, err error) {
+	if err = g.d.fails("SameContent"); err != nil {
+		return
+	}
+	return g.VersionControl.SameContent(base, branch)
 }
 
 func (g git) FastForward(branch string, id string) (err error) {

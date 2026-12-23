@@ -98,7 +98,8 @@ func moduleFiles(m string) []string {
 }
 
 // goTests is the Go adapter (C19 standard: `go test` with `go list -deps`): a package's tests are affected when a
-// changed file is in a package its test binary builds from (one of moduleFiles changed: every package of the module).
+// changed file is in a package its test binary builds from (one of moduleFiles changed: every package of the module),
+// or in the contract of another module that it builds from.
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
@@ -251,7 +252,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		return ran{}, err
 	}
 	data, gone := testdata(x, s, dirs), goneFiles(x, s.changed, dirs)
-	out := ran{left: map[string]string{}, skipped: map[string]string{}}
+	var contracts map[string]string
+	if !s.dry { // the hook after an edit opens no test of a user
+		contracts = contractsOf(x.Files, modules, s.changed)
+	}
+	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs}}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests
@@ -266,6 +271,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		}
 		deps := goDeps(plain, mains, ip)
 		files := buildFiles(plain, dirs, deps, data[ip])
+		for c, folder := range contracts { // it is part of the tests of a user (Q11.e): a pass from before says nothing of it
+			if !under(dirs[ip], folder) && slices.ContainsFunc(deps, func(d string) bool { return under(dirs[d], folder) }) && !slices.Contains(files, c) {
+				files = append(files, c)
+			}
+		}
 		touched := every || slices.ContainsFunc(s.changed, func(c string) bool {
 			was, isGone := gone[c]
 			return slices.Contains(files, c) || isGone && (was == dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
@@ -311,7 +321,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
-		c := Choose(s.ask, ids, func(string) bool { return touched }, func(id string) string {
+		c := Choose(s.ask, ids, func(id string) bool { return touched || s.walk[byID[id].file] }, func(id string) string {
 			if s.work && byID[id].suiteOnly {
 				return ReasonSuiteOnly
 			}
@@ -329,12 +339,12 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			build = append(build, ip)
 		}
 	}
-	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
-		r := Result{ID: id, Result: "pass", Inputs: inputs}
-		if s.all {
-			r.Rest = rest[ip]
+	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, and for one that walks the tree, it holds for the rest of the tree too
+		p := pass{id: id, inputs: inputs}
+		if file, _, _ := strings.Cut(id, "::"); s.all || s.walk[file] {
+			p.rest = rest[ip]
 		}
-		return s.passed[r]
+		return s.passed[p]
 	}
 	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
 	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
@@ -402,12 +412,19 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]})
+			r := Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]}
+			if r.Inputs != "" { // else nobody knows which files a case read
+				r.Cases = report.cases[t.key()]
+			}
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
 					out.skipped[t.id()+rest] = why
+					if strings.HasPrefix(why, notMeasured) {
+						r.Rest = "" // the pass counts for a change, and never for a run of every test: a release measures
+					}
 				}
 			}
+			out.tests = append(out.tests, r)
 		}
 		for _, md := range modules {
 			if slices.ContainsFunc(group, func(g goPkg) bool { return g.runs(md.Suite) }) {
@@ -769,14 +786,15 @@ type goReport struct {
 	output          map[string][]string
 	failed          map[string]bool // the packages with a failed test that the answer names (explain)
 	stderr          string
-	took            map[string]float64 // the seconds of each test
-	stopped         map[string]string  // each package that go stopped at its time limit -> the limit
-	running         map[string]string  // each test that ran then, by its key -> how long
+	took            map[string]float64           // the seconds of each test
+	stopped         map[string]string            // each package that go stopped at its time limit -> the limit
+	running         map[string]string            // each test that ran then, by its key -> how long
+	cases           map[string]map[string]string // the key of a test -> the name of each case of it that ended -> its result
 }
 
 func newGoReport() goReport {
 	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{},
-		map[string]string{}, map[string]string{}}
+		map[string]string{}, map[string]string{}, map[string]map[string]string{}}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -811,6 +829,11 @@ func (g *goReport) read(r sio.Result) {
 				g.skipped[id] = skipReason(g.output[id])
 			}
 			if top != e.Test {
+				if g.cases[key] == nil {
+					g.cases[key] = map[string]string{}
+				}
+				name := e.Test[len(top)+1:]
+				g.cases[key][name] = worse(g.cases[key][name], e.Action)
 				continue
 			}
 			g.took[key] = e.Elapsed

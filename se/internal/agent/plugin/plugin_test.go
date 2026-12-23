@@ -35,7 +35,7 @@ func input(t *testing.T) Input {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Input{Tools: reg.Tools(), Version: "7.4.0", Install: "/h/.se", Updates: "/h/.se/updates", Folders: "/h/.se/folders.json", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
+	return Input{Tools: reg.Tools(), Version: "1.2.3", Install: "/h/.se", Updates: "/h/.se/updates", Folders: "/h/.se/folders.json", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
 		Agents: map[string][]byte{"se.md": []byte("---\nname: se\n---\nthe agent\n"), "se-prose-review.md": []byte("---\nname: se-prose-review\n---\nx\n")}}
 }
 
@@ -65,7 +65,7 @@ func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 	if err := json.Unmarshal(out[".claude-plugin/plugin.json"], &manifest); err != nil {
 		t.Fatalf("plugin.json: %v: %s", err, out[".claude-plugin/plugin.json"])
 	}
-	if manifest.Name != "se" || manifest.Version != "7.4.0" || manifest.Description == "" {
+	if manifest.Name != "se" || manifest.Version != "1.2.3" || manifest.Description == "" {
 		t.Errorf("plugin.json: %+v", manifest)
 	}
 	if s := manifest.MCPServers["se"]; s.Command != "/h/.se/bin/se" || !slices.Equal(s.Args, []string{"mcp"}) {
@@ -120,7 +120,7 @@ func TestTheHookTable(t *testing.T) {
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
 		"PreToolUse":          {"|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url},
+		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url, "Bash|PowerShell|mcp__.*__se_new|http " + url},
 		"PreCompact":          {"|http " + url},
 		"SessionEnd":          {"|http " + url},
 	}
@@ -248,5 +248,15 @@ func TestThePluginCarriesTheBand(t *testing.T) {
 	}
 	if _, ok := out["skills/status/SKILL.md"]; !ok {
 		t.Error("no skills/status/SKILL.md: the band's dashboard names /se:status")
+	}
+}
+
+// T8 of PS3.8 (IF1.b): the plugin brings no guard of its own beside the sentinel: no shell script, no list of blocked
+// commands, and no file that names one.
+func TestThePluginBringsNoGuardOfItsOwn(t *testing.T) {
+	for p, b := range generate(t, input(t)) {
+		if strings.HasSuffix(p, ".sh") || strings.HasPrefix(p, "checks/") || strings.Contains(string(b), "pre.sh") {
+			t.Errorf("%s: a guard beside the sentinel", p)
+		}
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // types is a manifest of the module checks with one parameter of each type and one guard.
@@ -99,7 +99,7 @@ func TestContractCfgExamples(t *testing.T) {
 		"a chat setting from the shell": "the shell has no chat; give --project",
 	}
 	var doc struct{ Requests map[string]json.RawMessage }
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	ran := 0

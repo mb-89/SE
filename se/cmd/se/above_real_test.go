@@ -33,6 +33,48 @@ func aboveRig(t *testing.T) (r *faultRig, folder string) {
 	return r, folder
 }
 
+// folders gives the feeds of the folders above projects.
+func (r *faultRig) folders() map[string]statusbar.Feed {
+	b, _ := os.ReadFile(filepath.Join(filepath.Dir(r.proj), "home", ".se", statusbar.FoldersFile))
+	all := map[string]statusbar.Feed{}
+	_ = json.Unmarshal(b, &all)
+	return all
+}
+
+// SE_REAL=1, F1.b and IF4.a: a session starts in an empty folder, and the agent makes a project one folder down. The end of
+// that tool call is enough for the bar to show it, also when the shell went into it. So it is for a second project, whose
+// call ends in it. No message of the person comes in between.
+func TestRealTheBandSeesANewProject(t *testing.T) {
+	r := newFaultRig(t)
+	for _, inside := range []bool{false, true} {
+		up := filepath.Join(filepath.Dir(r.proj), fmt.Sprintf("up-%v", inside))
+		if err := os.MkdirAll(up, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		r.post(up, "SessionStart", "", nil)
+		r.post(up, "PostToolUse", "Bash", map[string]any{"command": "ls"}) // it finds none, as the look at the start did
+		time.Sleep(time.Second)
+		for i, name := range []string{"rig", "second"} {
+			top := filepath.Join(up, name)
+			if err := errors.Join(os.MkdirAll(top, 0o700), os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: "+name+"\n"), 0o600)); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command("git", "init", "-q", top).CombinedOutput(); err != nil {
+				t.Fatalf("git init: %v\n%s", err, out)
+			}
+			cwd := up
+			if inside || i > 0 {
+				cwd = top
+			}
+			r.post(cwd, "PostToolUse", "Bash", map[string]any{"command": "se new " + name})
+			r.until("the bar shows "+name, 10*time.Second, func() bool {
+				ps := r.folders()[up].Projects
+				return len(ps) == i+1 && ps[i].Name == name
+			})
+		}
+	}
+}
+
 // SE_REAL=1: a session starts in the folder above its checkouts, as in the cloud with several repositories. The feed of
 // that folder has the projects below it, and SE writes nothing in the folder.
 func TestRealTheBandAboveProjects(t *testing.T) {
@@ -52,10 +94,7 @@ func TestRealTheBandAboveProjects(t *testing.T) {
 	var f statusbar.Feed
 	defer func() { t.Logf("the feed: %+v", f) }()
 	r.until("the feed has the three projects", 30*time.Second, func() bool {
-		b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
-		all := map[string]statusbar.Feed{}
-		_ = json.Unmarshal(b, &all)
-		f = all[folder]
+		f = r.folders()[folder]
 		return len(f.Projects) == 3 && len(f.Projects[0].Counts) > 5 && f.Counts["Q"] == 7 && len(f.Projects[1].Counts) > 5
 	})
 	if p := f.Projects; p[0].Name != "proj" || p[1].Name != "rig" || p[2].Name != "theirs" || p[2].Step != statusbar.Flow || f.Counts["I"] != p[0].Counts["I"]+p[1].Counts["I"] {
@@ -65,9 +104,7 @@ func TestRealTheBandAboveProjects(t *testing.T) {
 	if os.Symlink(folder, link) == nil {       // Windows may refuse it
 		r.post(link, "SessionStart", "", nil)
 		r.until("the feed under the other name has the same counts", 30*time.Second, func() bool {
-			b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
-			all := map[string]statusbar.Feed{}
-			_ = json.Unmarshal(b, &all)
+			all := r.folders()
 			return all[link].Counts["Q"] == 7 && all[folder].Counts["Q"] == 7
 		})
 	}

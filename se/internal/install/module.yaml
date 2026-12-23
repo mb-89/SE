@@ -2,6 +2,13 @@
 template: manifest/1
 element: install
 short: ins # the prefix of all that the module registers
+commands:
+  - name: update
+    purpose: take the new version of SE and install it
+    replaces: ["fetch the new SE and run its RUNME"]
+    help: An open session goes on with the new version. The person or the agent runs it when the status bar names a new version.
+    places:
+      shell: installs the new version and says what is new
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -109,3 +116,4 @@ ports:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/install, cmd/runme, internal/runme]
+part: true

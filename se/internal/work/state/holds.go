@@ -60,13 +60,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, itemFaults(h, text)...)
 		}
 		if h.Verdict {
-			v := words(line(text, "Verdict"))
-			switch {
-			case len(v) > 0 && v[0] == "failed":
-				out = append(out, h.In+` has the verdict "failed": repair the chapter, then review it again`)
-			case len(v) < 2 || v[0] != "passed":
-				out = append(out, h.In+` has no line "Verdict: passed, by <who>" or "Verdict: failed, by <who>"`)
-			}
+			out = append(out, verdictFaults(h, text)...)
 		}
 		for _, n := range h.Names {
 			from, err := textOf(f, n.From)
@@ -115,7 +109,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, `a line "Verdict: passed, by <who>" or "Verdict: failed, by <who>"`)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
@@ -127,6 +121,45 @@ func Asks(h msg.Hold) string {
 		return strings.Join(parts, "; ") + `; or a line "Skipped: ..." with the reason`
 	}
 	return strings.Join(parts, "; ")
+}
+
+// ItemText is an item that an output defines, with its text.
+type ItemText struct{ ID, Text string }
+
+// ItemTexts gives the items that the text of the hold's output defines.
+func ItemTexts(h msg.Hold, text string) []ItemText {
+	if h.Items == nil {
+		return nil
+	}
+	var out []ItemText
+	for _, id := range itemIDs(text, h.Items.Prefix) {
+		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
+	}
+	return out
+}
+
+// Item is an item that an output defines, with what stands after each of its labels.
+type Item struct {
+	ItemText
+	Labels map[string]string
+}
+
+// Items gives the items that the output of a hold defines, in their order; none for an output that is not there or says
+// that it was skipped.
+func Items(h msg.Hold, f sio.Files) ([]Item, error) {
+	text, err := textOf(f, h.In)
+	if err != nil || h.Skip && says(line(text, "Skipped")) {
+		return nil, err
+	}
+	var out []Item
+	for _, t := range ItemTexts(h, text) {
+		i := Item{t, map[string]string{}}
+		for _, l := range h.Items.Labels {
+			i.Labels[l.Name] = strings.TrimSpace(label(t.Text, l.Name, h.Items.Labels))
+		}
+		out = append(out, i)
+	}
+	return out, nil
 }
 
 // itemFaults gives the faults of the items a hold defines.
@@ -238,7 +271,11 @@ func textOf(f sio.Files, p string) (string, error) {
 		if slices.Contains(b, 0) {
 			return "", nil // no text
 		}
-		return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		if form, ok := formText(text); ok {
+			return form, nil
+		}
+		return text, nil
 	}
 	names, lerr := f.List(strings.TrimSuffix(p, "/"))
 	if lerr != nil {
@@ -454,6 +491,16 @@ func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc st
 		}
 	}
 	return doc, false
+}
+
+// Defines says whether a document that the outputs of the process take their items from defines the item id. read gives the
+// text of a file, "" for none.
+func Defines(holds []msg.Hold, id string, read func(p string) string) bool {
+	return slices.ContainsFunc(holds, func(h msg.Hold) bool {
+		return slices.ContainsFunc(h.Names, func(n msg.HoldRef) bool {
+			return strings.HasPrefix(id, n.Prefix) && slices.Contains(itemIDs(read(n.From), n.Prefix), id)
+		})
+	})
 }
 
 // Lack is an item with no example, and the line of the text where it starts.

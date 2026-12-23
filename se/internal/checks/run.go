@@ -30,6 +30,7 @@ type checkRun struct {
 	asked map[string]bool     // the IDs that the index was asked for
 	known map[string]bool     // those that the project holds
 	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
+	kinds map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	index error               // why the index did not answer; nil: it did
 	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
 	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
@@ -50,14 +51,15 @@ type checkRun struct {
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode    string // state.Mode; "" while nobody asked
-	chat    string // the chat of in
-	in      *state.Layers
-	formats map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods    []Module                                       // the elements with a manifest: a module for each folder of their code
-	errs    map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
-	built   bool                                           // mods and errs are read
-	doors   map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
+	languages []string // that the project names (languages.go); nil: not read
+	mode      string   // state.Mode; "" while nobody asked
+	chat      string   // the chat of in
+	in        *state.Layers
+	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
+	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
+	built     bool                                           // mods and errs are read
+	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
 	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt; "" where nobody knows it
 	pushed   string
 	pushedAt string
@@ -68,11 +70,13 @@ type project struct {
 	model    []state.Step // the process model; none when it cannot be read
 	read     bool         // model is read
 	some     *bool        // whether the project holds an item; nil while nobody asked
+	whole    bool         // the run may read every file: a check of the tree, or the owner of the findings
 }
 
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
 type rests struct {
 	ids   []string // the IDs that the index was asked for
+	kinds []string // the letters of the IDs that no item has
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
 	suite string   // the I/O module that holds it
@@ -91,7 +95,7 @@ type Missed struct {
 
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
-	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
+	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
 
@@ -190,7 +194,7 @@ func (t *checkRun) gather(ps []string) {
 			ids = append(ids, vc.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
-		ids = append(ids, traceIDs(to)...)
+		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
 	}
 	t.look(ids)
 }
@@ -211,7 +215,7 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		known, twice, err := items.AskIDs(t.x.Hub, ModuleName, part)
+		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
 		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
 			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
 			return
@@ -221,10 +225,13 @@ func (t *checkRun) look(ids []string) {
 			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
 			return
 		}
-		for _, id := range known {
+		for _, id := range got.Known {
 			t.known[id] = true
 		}
-		for id, ps := range twice {
+		for _, k := range got.Kinds {
+			t.kinds[k] = true
+		}
+		for id, ps := range got.Twice {
 			t.twice[id] = ps
 		}
 	}
@@ -289,13 +296,13 @@ func (t *checkRun) same(rule, id string) []string {
 }
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
-// read stops it.
+// read stops it. A project whose modules have a manifest each needs no list beside them: nothing is missing there.
 func (t *checkRun) modules(rule string) []Module {
 	if !t.modsRead {
 		t.modsRead = true
 		t.mods0, t.modsErr = Modules(t.x.Files)
 	}
-	if rule != "" || !errors.Is(t.modsErr, sio.ErrNotFound) {
+	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && !(t.whole && len(t.elements()) > 0) {
 		t.miss(rule, t.modsErr)
 	}
 	return slices.Clone(t.mods0)

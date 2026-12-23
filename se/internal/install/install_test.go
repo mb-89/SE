@@ -49,7 +49,7 @@ func TestRefusals(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
-		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.4.0"},
+		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: " + releases.This()},
 		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
@@ -114,7 +114,7 @@ func TestListFirstLine(t *testing.T) {
 	run(x, "", "install")
 	a, _ := run(x, "", "list")
 	first, _, _ := strings.Cut(a.Result, "\n")
-	if !strings.HasPrefix(first, "se 7.4.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
+	if !strings.HasPrefix(first, "se "+releases.This()+" (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
 		t.Fatalf("%q", first)
 	}
 }
@@ -232,14 +232,14 @@ func TestAgentFiles(t *testing.T) {
 	x.Programs.(*programs.Fake).TeachProgram("copilot", func([]string, string) sio.Result { return sio.Result{} })
 	run(x, "", "install")
 	for _, dir := range []string{"/h/.claude/skills/se/agents/", "/h/.copilot/agents/"} {
-		for _, f := range []string{"se.md", "se-prose-review.md"} {
+		for _, f := range []string{"se.md", "se-prose-review.md", "se-retro.md"} {
 			if b, err := x.Files.Read(dir + f); err != nil || !strings.Contains(string(b), "name: "+strings.TrimSuffix(f, ".md")+"\n") {
 				t.Errorf("%s%s after install: %v %q", dir, f, err, b)
 			}
 		}
 	}
 	run(x, "y\n", "remove", "--all")
-	for _, p := range []string{"/h/.claude/skills/se/agents/se-prose-review.md", "/h/.copilot/agents/se-prose-review.md"} {
+	for _, p := range []string{"/h/.claude/skills/se/agents/se-prose-review.md", "/h/.copilot/agents/se-prose-review.md", "/h/.claude/skills/se/agents/se-retro.md", "/h/.copilot/agents/se-retro.md"} {
 		if _, err := x.Files.Read(p); err == nil {
 			t.Errorf("%s after remove --all", p)
 		}
@@ -275,12 +275,12 @@ func TestNoHarness(t *testing.T) {
 	x, _ := machine(t)
 	x.Programs = programs.NewFake() // claude is not taught: no harness answers --version
 	a, _ := run(x, "", "install")
-	want := "SE 7.4.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
+	want := "SE " + releases.This() + " installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
 		"then run RUNME setup install again)"
 	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
 		t.Fatalf("%+v", a)
 	}
-	if l, _ := readLock(x); l.SE != "7.4.0" || len(l.Harnesses) != 0 {
+	if l, _ := readLock(x); l.SE != releases.This() || len(l.Harnesses) != 0 {
 		t.Fatalf("lock %+v", l)
 	}
 	if _, err := x.Files.Read("/h/.claude/skills/se/.claude-plugin/plugin.json"); err == nil {
@@ -414,7 +414,7 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 		now, _ := x.Files.Read("/h/.se/" + p)
 		want, _ := x.Releases.Program(strings.TrimPrefix(p, "bin/"))
 		if string(now) != string(want) {
-			t.Errorf("%s after another build of %s: %q; want the new build %q", p, releases.This, now, want)
+			t.Errorf("%s after another build of %s: %q; want the new build %q", p, releases.This(), now, want)
 		}
 	}
 	if string(old) == string(want(x)) {

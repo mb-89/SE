@@ -3,6 +3,7 @@
 package releases
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,14 +15,17 @@ import (
 	sio "se/internal/io"
 )
 
-// This is the SE release this build carries.
-const This = "7.4.0"
+//go:embed VERSION
+var version string
+
+// This is the SE release this build carries. The file VERSION is the one place of the number: se push --bump raises it.
+func This() string { return strings.TrimSpace(version) }
 
 // Real is the release this build carries, and the minimum version of each package it requires. Other releases
 // (GitHub) are not offered yet.
 type Real struct{}
 
-func (Real) SE() ([]string, error) { return []string{This}, nil }
+func (Real) SE() ([]string, error) { return []string{This()}, nil }
 
 func (Real) Package(name string) (string, error) {
 	if v, ok := map[string]string{"git": "2.43"}[name]; ok {
@@ -30,8 +34,7 @@ func (Real) Package(name string) (string, error) {
 	return "", fmt.Errorf("%s: %w", name, sio.ErrNotFound)
 }
 
-// Program reads the program name (se, se-hook) next to the running program: RUNME, se and se-hook are built side
-// by side.
+// Program reads the program name (se, se-hub, se-hook) next to the running program: RUNME and these are built side by side.
 func (Real) Program(name string) ([]byte, error) {
 	self, err := os.Executable()
 	if err != nil {
@@ -40,8 +43,8 @@ func (Real) Program(name string) ([]byte, error) {
 	return os.ReadFile(filepath.Join(filepath.Dir(self), name+map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]))
 }
 
-// Fake offers the SE releases and the package versions a test names (C22 fake). With none named it offers SE
-// 7.4.0, the release of this build, and one version of each package SE installs.
+// Fake offers the SE releases and the package versions a test names (C22 fake). With none named it offers
+// the release of this build and one version of each package SE installs.
 type Fake struct {
 	Releases []string            // SE releases
 	Packages map[string][]string // package versions
@@ -50,7 +53,7 @@ type Fake struct {
 
 // NewFake gives the fake with what a test names; nil keeps the defaults.
 func NewFake(se []string, packages map[string][]string) *Fake {
-	f := &Fake{Releases: []string{This}, Packages: map[string][]string{"git": {"2.43"}}}
+	f := &Fake{Releases: []string{This()}, Packages: map[string][]string{"git": {"2.43"}}}
 	if len(se) > 0 {
 		f.Releases = se
 	}

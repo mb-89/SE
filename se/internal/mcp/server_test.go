@@ -11,7 +11,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.3: the agent's MCP tools, generated from the registry.
@@ -115,7 +115,7 @@ func answerTypes(t *testing.T) map[string]string {
 	var doc struct {
 		Requests map[string]struct{ Answers string }
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -204,9 +204,9 @@ func TestEachToolIsReachableWithItsSchema(t *testing.T) {
 			if asJSON(t, l.InputSchema) != asJSON(t, mcp.Schema(tl)) || l.InputSchema["type"] != "object" {
 				t.Errorf("schema %v, want %v", l.InputSchema, mcp.Schema(tl))
 			}
-			h := fakehub.New(t, mcp.Instance)
+			h := hubkit.New(t, mcp.Instance)
 			reply, show := sample(t, types[tl.Request])
-			h.Script(fakehub.Call{Name: tl.Request, Reply: reply})
+			h.Script(hubkit.Call{Name: tl.Request, Reply: reply})
 			give, args := sampleArgs(tl)
 			s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: "s-41"}
 			got, out := serve(t, s, call(1, tl.AgentName(), give))
@@ -298,9 +298,9 @@ func TestArgumentsAreChecked(t *testing.T) {
 			}
 		})
 	}
-	h := fakehub.New(t, mcp.Instance)
+	h := hubkit.New(t, mcp.Instance)
 	reply, _ := sample(t, "settings")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 	s := mcp.Server{Tools: reg, Hub: h.Hub()}
 	if got, out := serve(t, s, call(1, "se_cfg_set", map[string]any{"key": "a", "value": "b"})); len(got) != 1 || got[0].Result.IsError {
 		t.Fatalf("a good call: %s", out)
@@ -322,7 +322,7 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 			Examples map[string]struct{ Ask json.RawMessage }
 		}
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	byRequest := map[string]resolve.Tool{}
@@ -342,9 +342,9 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 			}
 			n++
 			t.Run(req+"/"+name, func(t *testing.T) {
-				h := fakehub.New(t, mcp.Instance)
+				h := hubkit.New(t, mcp.Instance)
 				reply, show := sample(t, r.Answers)
-				h.Script(fakehub.Call{Name: req, Reply: reply})
+				h.Script(hubkit.Call{Name: req, Reply: reply})
 				s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: ask.Session}
 				got, out := serve(t, s, call(1, tl.AgentName(), ask.Args))
 				h.Done()
@@ -371,12 +371,12 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 // refuses are se: refused. Each is a tool error, not a protocol error.
 func TestNotBuiltAndRefused(t *testing.T) {
 	reg := tools(t)
-	got, out := serve(t, mcp.Server{Tools: reg}, call(1, "se_snapshot", nil))
+	got, out := serve(t, mcp.Server{Tools: reg}, call(1, "se_benchmark_run", nil))
 	if len(got) != 1 || got[0].Error == nil || got[0].Error.Code != -32602 {
 		t.Errorf("a tool that waits for its element is no tool: %s", out)
 	}
-	h := fakehub.New(t, mcp.Instance)
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a project setting by the agent",` +
+	h := hubkit.New(t, mcp.Instance)
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a project setting by the agent",` +
 		`"expectation":"only a person sets the project","remedy":"ask the person"}}`)})
 	s := mcp.Server{Tools: reg, Hub: h.Hub()}
 	got, out = serve(t, s, call(1, "se_cfg_set", map[string]any{"key": "a", "value": "b", "scope": "project"}))
@@ -385,9 +385,9 @@ func TestNotBuiltAndRefused(t *testing.T) {
 		"only a person sets the project; remedy: ask the person" {
 		t.Errorf("refused: %s", out)
 	}
-	h = fakehub.New(t, mcp.Instance)
+	h = hubkit.New(t, mcp.Instance)
 	reply, _ := sample(t, "verdict")
-	h.Script(fakehub.Call{Name: "push/package", Reply: reply})
+	h.Script(hubkit.Call{Name: "push/package", Reply: reply})
 	s.Hub = h.Hub()
 	got, out = serve(t, s, call(1, "se_push", nil))
 	h.Done()
@@ -471,7 +471,7 @@ func TestProtocol(t *testing.T) {
 
 // M8: each agent tool's request is one the instance agent calls in the wiring.
 func TestToolRequestsAreTheAgents(t *testing.T) {
-	c := fakehub.Contracts(t)
+	c := hubkit.Contracts(t)
 	names, err := c.Checker.Names()
 	if err != nil {
 		t.Fatal(err)
@@ -489,11 +489,11 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 func TestMCPShowsAWarning(t *testing.T) {
 	reg := tools(t)
 	tl, _ := reg.Get("push") // its request, push/package, answers a verdict
-	h := fakehub.New(t, mcp.Instance)
+	h := hubkit.New(t, mcp.Instance)
 	b, _ := json.Marshal(map[string]any{"answer": &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify",
 		Cause:       "--no-verify skips the pre-push checks",
 		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}})
-	h.Script(fakehub.Call{Name: tl.Request, Reply: b})
+	h.Script(hubkit.Call{Name: tl.Request, Reply: b})
 	give, _ := sampleArgs(tl)
 	s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: "s-41"}
 	got, out := serve(t, s, call(1, tl.AgentName(), give))

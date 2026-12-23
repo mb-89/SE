@@ -1,7 +1,12 @@
-# The manifest of the element Command line (manifest/1, MF1.2). It offers no command of its own: SE's copy holds no side
-# tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
+# The manifest of the element Command line (manifest/1, MF1.2). SE's copy holds no side tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
 template: manifest/1
 element: shell
+commands:
+  - name: showcase
+    purpose: show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal
+    places:
+      shell: makes the project and starts your agent in it
+    replaces: ["make a sample project to see SE at work"]
 short: cli # the prefix of all that the module registers
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
@@ -130,6 +135,7 @@ ports:
   history: {port: call request answer, name: benchmark/history}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
+  services: {port: call request answer, name: hub/services}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
@@ -137,6 +143,7 @@ ports:
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
   cfg-renew: {port: call request answer, name: cfg/renew}
+  form: {port: call request answer, name: pages/form}
   doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}
   check: {port: call request item, name: checks/run}
@@ -148,3 +155,5 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/cli, cmd/se, internal/app, internal/tools]
+part: true
+shows: [shell] # it asks the requests of their commands, whatever module brings them

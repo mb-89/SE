@@ -39,6 +39,8 @@ const (
 	BenchmarkBadAsk known = "bmk-001"
 	// BenchmarkEmptySuite: The benchmark has no tasks.
 	BenchmarkEmptySuite known = "bmk-003"
+	// BenchmarkHarnessFault: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+	BenchmarkHarnessFault known = "bmk-009"
 	// BenchmarkNoOutcomes: This copy of SE cannot tell whether a task was solved.
 	BenchmarkNoOutcomes known = "bmk-005"
 	// BenchmarkNoSession: The benchmark could not start a session of the agent.
@@ -55,6 +57,8 @@ const (
 	BoundaryGit known = "chk-006"
 	// BoundaryImport: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
 	BoundaryImport known = "chk-005"
+	// BuildDeparts: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+	BuildDeparts known = "chk-107"
 	// ChecksAsk: A part of SE asked for a check in a form that does not work.
 	ChecksAsk known = "chk-070"
 	// ChecksFailed: The checks could not run to their end.
@@ -69,7 +73,7 @@ const (
 	ChecksFindingTwice known = "chk-077"
 	// ChecksFindings: SE cannot read or keep the list of its findings.
 	ChecksFindings known = "chk-067"
-	// ChecksFitsNoReason: You say that something still fits, and others need to know why.
+	// ChecksFitsNoReason: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
 	ChecksFitsNoReason known = "chk-073"
 	// ChecksFitsNothingOpen: Nobody asked for a look at this item, so there is nothing to close.
 	ChecksFitsNothingOpen known = "chk-074"
@@ -131,6 +135,8 @@ const (
 	DocPullPushonly known = "doc-116"
 	// DocRefused: The document does not say everything that its form asks for, or says it in a wrong way.
 	DocRefused known = "doc-105"
+	// DocRule: Each field of the document is right, but two of them do not fit together.
+	DocRule known = "doc-120"
 	// DocState: The state of a document is draft or complete.
 	DocState known = "doc-104"
 	// DocTemplate: SE cannot use the form that the document names.
@@ -147,14 +153,12 @@ const (
 	DocWrite known = "doc-118"
 	// ErrShape: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
 	ErrShape known = "chk-023"
+	// FileForm: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+	FileForm known = "chk-108"
 	// FormatMissing: Every file that SE stores starts with its format line, so that a later SE can read it.
 	FormatMissing known = "chk-038"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
 	GuardUnanswered known = "prc-008"
-	// GuidanceBroken: SE cannot read the guidance that came with it.
-	GuidanceBroken known = "prc-014"
-	// GuidanceNoStep: No step is open, so there is no guidance to explain.
-	GuidanceNoStep known = "prc-015"
 	// HelpQuestion: SE takes one question at a time.
 	HelpQuestion known = "hlp-001"
 	// HelpTemplates: SE cannot read the forms of its documents, so it cannot explain their fields.
@@ -189,18 +193,24 @@ const (
 	HubModuleDown known = "hub-003"
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
+	// HubModuleOther: A part of SE acted as a module that its program does not run.
+	HubModuleOther known = "hub-080"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
 	HubModuleStarting known = "hub-044"
 	// HubModuleStopped: The module stopped while it answered.
 	HubModuleStopped known = "hub-043"
+	// HubModuleUnfit: An installed module does not fit SE or another module, so SE runs without it.
+	HubModuleUnfit known = "hub-081"
 	// HubModuleUnknown: The project has no module of this name.
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
 	HubModulesBroken known = "hub-047"
 	// HubModulesNone: The folder with the workspace's own modules has no install record.
 	HubModulesNone known = "hub-046"
+	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
+	HubNameClient known = "hub-082"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
 	// HubNameKind: The name is of another kind than the operation, such as a value that is called like a request.
@@ -299,6 +309,8 @@ const (
 	IssuerefsDefers known = "chk-021"
 	// ItemsAsk: A part of SE asked for documents of the project in a form that does not work.
 	ItemsAsk known = "itm-016"
+	// ItemsChanged: Somebody else wrote this document at the same moment, so SE changed nothing in it.
+	ItemsChanged known = "itm-026"
 	// ItemsFacet: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
 	ItemsFacet known = "itm-025"
 	// ItemsFieldMissing: Every item has the fields that its template requires.
@@ -347,8 +359,16 @@ const (
 	LandCheckout known = "chk-051"
 	// LandHalfWay: An earlier se push or se release stopped half way. Your changes are safe.
 	LandHalfWay known = "chk-054"
+	// LandHookFailed: SE could not read or write the hook that checks a push by hand.
+	LandHookFailed known = "vc-038"
+	// LandHookOther: This clone has hooks of its own, so SE does not switch its own hook on.
+	LandHookOther known = "vc-037"
 	// LandNothing: Your branch has nothing new to push.
 	LandNothing known = "chk-049"
+	// LandPublishBuild: The build of the release failed, or it did not make what the project declares. Nothing was released.
+	LandPublishBuild known = "chk-102"
+	// LandPublishPlace: A place in the setting release.places cannot take the release. Nothing was released.
+	LandPublishPlace known = "chk-101"
 	// LandPushBlocked: More than one error stops the push. Nothing was pushed.
 	LandPushBlocked known = "chk-048"
 	// LandPutBack: SE could not give you back the files as they were before the push. They are safe in Git.
@@ -369,6 +389,14 @@ const (
 	LandRemoteSilent known = "chk-059"
 	// LandUncommitted: You changed files and did not commit them. A release takes only what is committed and pushed.
 	LandUncommitted known = "chk-052"
+	// LandVersionNone: You asked for a new version, and the project does not say which file holds its version.
+	LandVersionNone known = "chk-103"
+	// LandVersionTagged: The version of the project has a tag already, so it was released before.
+	LandVersionTagged known = "chk-105"
+	// LandVersionUnreadable: The file that holds the version of the project is missing, or holds no number such as 0.1.0.
+	LandVersionUnreadable known = "chk-104"
+	// LanguageNew: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
+	LanguageNew known = "chk-109"
 	// LearnBenchFailed: The benchmark could not time its task with the agent.
 	LearnBenchFailed known = "lrn-012"
 	// LearnRaidClosed: This entry of the list of risks is closed already.
@@ -379,8 +407,18 @@ const (
 	LearnRaidUnknown known = "lrn-014"
 	// LearnReportIncomplete: The report on the notes still has empty fields, so the retro cannot use it.
 	LearnReportIncomplete known = "lrn-001"
+	// LearnRetroAnswer: The answer does not fit the decision, so SE did not write it.
+	LearnRetroAnswer known = "lrn-019"
+	// LearnRetroDecision: The newest retro has no decision of this number.
+	LearnRetroDecision known = "lrn-018"
 	// LearnRetroFailed: The retro could not finish.
 	LearnRetroFailed known = "lrn-016"
+	// LearnRetroFinding: A judged finding lacks something, so SE added none of them to the report.
+	LearnRetroFinding known = "lrn-021"
+	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
+	LearnRetroNone known = "lrn-017"
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
 	// LinksMissing: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
@@ -471,6 +509,24 @@ const (
 	PagesChoice known = "pag-002"
 	// PagesCopies: SE cannot take the copy of a page that you gave back.
 	PagesCopies known = "pag-003"
+	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE left it out, and the value from before stays.
+	PagesFormAnswer known = "pag-012"
+	// PagesFormChanged: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
+	PagesFormChanged known = "pag-009"
+	// PagesFormFile: SE does not know the file for the answers. Nobody named one for something new, or the named one holds something else.
+	PagesFormFile known = "pag-010"
+	// PagesFormGone: The document or item of the form is not there.
+	PagesFormGone known = "pag-011"
+	// PagesFormNone: The file is no form of SE, or its answers cannot be read.
+	PagesFormNone known = "pag-007"
+	// PagesFormOther: The document or item has another template than the form that you asked for.
+	PagesFormOther known = "pag-013"
+	// PagesFormTemplate: SE does not have the template that the form was made from, or has a newer one.
+	PagesFormTemplate known = "pag-008"
+	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
+	PagesFormTwice known = "pag-014"
+	// PagesObs: This page needs obs and obs-html, which are not on this machine.
+	PagesObs known = "pag-015"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -485,6 +541,10 @@ const (
 	PrivateList known = "vc-032"
 	// PrivateNote: A note of yours was about to leave this machine as you wrote it. SE stopped it.
 	PrivateNote known = "vc-034"
+	// PrivateSend: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
+	PrivateSend known = "vc-035"
+	// PrivateUnread: SE cannot read what goes to a host that everybody can read, so it stops it.
+	PrivateUnread known = "vc-036"
 	// ProcessAct: A part of SE asked for the yes of a person for something that needs none.
 	ProcessAct known = "prc-011"
 	// ProcessGate: The process has no gate of this name.
@@ -547,6 +607,8 @@ const (
 	ReleaseNewerStatus known = "chk-090"
 	// ReleaseNoStart: The release could not start.
 	ReleaseNoStart known = "chk-088"
+	// ReleaseRecord: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+	ReleaseRecord known = "chk-106"
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
@@ -581,6 +643,8 @@ const (
 	ResolveTypeMismatch known = "hub-064"
 	// ResolveWriterTwo: Two modules give the same value, or answer the same request. Only one may.
 	ResolveWriterTwo known = "hub-059"
+	// RetroTracked: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+	RetroTracked known = "chk-100"
 	// SeFailed: A command of SE failed by its own fault, not yours.
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
@@ -709,7 +773,7 @@ const (
 	TestFlaky known = "chk-004"
 	// TestMissing: A test names each contract use and each error of the project, so that no promise is untested.
 	TestMissing known = "chk-035"
-	// TestNotRun: A check needed test results, and the tests did not run.
+	// TestNotRun: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
 	TestNotRun known = "chk-042"
 	// TestOs: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects.
 	TestOs known = "chk-044"
@@ -751,7 +815,7 @@ const (
 	ToolsNoGo known = "cli-003"
 	// ToolsNotBuilt: This copy of SE does not hold the side tool.
 	ToolsNotBuilt known = "cli-002"
-	// TraceClipped: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
+	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
 	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
 	TraceLook known = "chk-027"
@@ -759,8 +823,12 @@ const (
 	TraceNothing known = "chk-028"
 	// TraceOrphan: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
 	TraceOrphan known = "chk-045"
+	// TraceTestNotRequirement: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file and its tests without one. A file with no such line at all has the finding chk-028.
+	TraceTestNotRequirement known = "chk-110"
 	// TraceUnknown: Every ID in a trace names an item that exists.
 	TraceUnknown known = "chk-046"
+	// TraceUnserved: Each requirement is served by a design, by code or by a test, so that nothing you ask for is forgotten. The finding names the page and the requirements that nothing serves. It waits until the first requirement of the project is served.
+	TraceUnserved known = "chk-111"
 	// TrailerStep: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
 	TrailerStep known = "chk-040"
 	// ValuesBad: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
@@ -837,6 +905,8 @@ const (
 	VcRefUnknown known = "vc-016"
 	// WorkAsk: A part of SE asked for the next step in a form that does not work.
 	WorkAsk known = "wrk-001"
+	// WorkIssue: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+	WorkIssue known = "wrk-002"
 )
 
 // Rules gives each entry of the register whose level the person sets, by ID.
@@ -896,18 +966,27 @@ func Rules() []Entry {
 		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
-		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: TraceClipped, Name: "trace.clipped", Level: "error", Expects: "nothing outside a backlogged branch links into it"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
+		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
+		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
+		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
+		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
+		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
+		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
 		{ID: DocState, Name: "doc.state", Level: "error"},
+		{ID: DocRule, Name: "doc.rule", Level: "error"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
 		{ID: HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
+		{ID: HubModuleUnfit, Name: "hub.module.unfit", Level: "warning", Expects: "each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has"},
 		{ID: ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: ItemsUnreadable, Name: "items.unreadable", Level: "error"},
@@ -967,6 +1046,7 @@ func Errors() []Entry {
 		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
@@ -1061,6 +1141,11 @@ func Errors() []Entry {
 		{ID: TestkitRefused, Name: "testkit.refused", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestsSandboxUrl, Name: "tests.sandbox.url", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestsSandboxClone, Name: "tests.sandbox.clone", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: LandPublishPlace, Name: "land.publish.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LandPublishBuild, Name: "land.publish.build", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LandVersionNone, Name: "land.version.none", Level: "error", Fixed: "nothing says where the new number goes"},
+		{ID: LandVersionUnreadable, Name: "land.version.unreadable", Level: "error", Fixed: "there is no number to count from"},
+		{ID: LandVersionTagged, Name: "land.version.tagged", Level: "error", Fixed: "one version names one release"},
 		{ID: SeUnexpected, Name: "se.unexpected", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolsNotBuilt, Name: "tools.not-built", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ToolsNoGo, Name: "tools.no-go", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1168,6 +1253,8 @@ func Errors() []Entry {
 		{ID: MsgRuleKind, Name: "msg.rule.kind", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1192,6 +1279,7 @@ func Errors() []Entry {
 		{ID: ItemsFilter, Name: "items.filter", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: ItemsStarting, Name: "items.starting", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ItemsIndex, Name: "items.index", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: ItemsChanged, Name: "items.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesOp, Name: "notes.op", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoContent, Name: "notes.no-content", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesTaken, Name: "notes.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1220,19 +1308,31 @@ func Errors() []Entry {
 		{ID: LearnRaidUnknown, Name: "learn.raid.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRaidClosed, Name: "learn.raid.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroFinding, Name: "learn.retro.finding", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesSnapshotNone, Name: "pages.snapshot.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesSnapshotBroken, Name: "pages.snapshot.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesSnapshotLoads, Name: "pages.snapshot.loads", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormNone, Name: "pages.form.none", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: PagesFormTemplate, Name: "pages.form.template", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormChanged, Name: "pages.form.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "the value from before stays, and the first line says how many answers SE took"},
+		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesObs, Name: "pages.obs", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessGate, Name: "process.gate", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessModuleName, Name: "process.module.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: GuidanceBroken, Name: "guidance.broken", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: GuidanceNoStep, Name: "guidance.no-step", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1264,6 +1364,11 @@ func Errors() []Entry {
 		{ID: PrivateList, Name: "private.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateKind, Name: "private.kind", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateNote, Name: "private.note", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: LandHookOther, Name: "land.hook.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LandHookFailed, Name: "land.hook.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: WorkAsk, Name: "work.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: WorkIssue, Name: "work.issue", Level: "error", Fixed: "what the command needs is not there"},
 	}
 }

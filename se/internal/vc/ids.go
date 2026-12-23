@@ -407,7 +407,7 @@ func isBody(s string) bool {
 func frontID(b []byte) string {
 	id := ""
 	said := false
-	for k, v := range frontKeys(b) {
+	for k, v := range FrontKeys(b) {
 		switch k {
 		case "id":
 			id = v
@@ -435,7 +435,7 @@ func SitePage(b []byte) bool {
 	if frontID(b) != "" {
 		return false
 	}
-	for k := range frontKeys(b) {
+	for k := range FrontKeys(b) {
 		switch k {
 		case "id", "title", "authors", "slug", "layout", "permalink", "sidebar_label", "sidebar_position", "hide_title", "nav_order":
 			return true
@@ -444,17 +444,18 @@ func SitePage(b []byte) bool {
 	return false
 }
 
-// frontKeys gives each top-level key of a Markdown file's front matter with its value, and each key of se:, where a
+// FrontKeys gives each top-level key of a Markdown file's front matter with its value, and each key of se:, where a
 // document from a template of SE has its own. Any other indented one is of something in the page. None for a file with no
 // front matter.
-func frontKeys(b []byte) iter.Seq2[string, string] {
+func FrontKeys(b []byte) iter.Seq2[string, string] {
 	return func(yield func(k, v string) bool) {
-		s, ok := strings.CutPrefix(string(b), "---\n")
-		if !ok {
+		first, s, _ := strings.Cut(string(b), "\n")
+		if strings.TrimSuffix(first, "\r") != "---" {
 			return
 		}
 		s, _, _ = strings.Cut(s, "\n---")
-		own := false // in se:
+		s = strings.ReplaceAll(s, "\r", "") // the line breaks of Windows
+		own := false                        // in se:
 		for _, l := range strings.Split(s, "\n") {
 			if !strings.HasPrefix(l, " ") {
 				own = strings.TrimRight(l, " ") == "se:"

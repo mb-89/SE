@@ -30,11 +30,12 @@ type line struct {
 
 // Simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects that
 // write; Ends gives where each word ends in the line (in runes). A mark of a subshell has no words: Sub is 1 where a
-// subshell starts, -1 where it ends.
+// subshell starts, -1 where it ends. Op is the operator after it, such as && or ;, and "" at the end of the line.
 type Simple struct {
 	Words, Redirects []string
 	Ends             []int
 	Sub              int
+	Op               string
 }
 
 // Split gives the simple commands of a line of bash as they are written.
@@ -188,6 +189,11 @@ func lex(s string, ps bool) (line, error) {
 			cur = append(cur, word{text: "&"}) // before one: the call operator
 		case r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')' || ps && (r == '{' || r == '}'):
 			flush()
+			if n := len(out.simple); n > 0 { // not at the start of the line
+				if last := &out.simple[n-1]; last.Op == "" || last.Op == string(r) && rs[i-1] == r && r != '\n' {
+					last.Op += string(r)
+				}
+			}
 			switch r {
 			case '\n':
 				i = skipBodies(rs, i, pending)

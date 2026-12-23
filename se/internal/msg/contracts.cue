@@ -1,7 +1,8 @@
 // 6.3 Contracts between elements, as CUE assume-guarantee contracts (contract-language-research.md, DEC-U34).
-// This package replaces names.yaml and types.yaml. SE embeds a copy (se/internal/msg/contracts.cue): it generates
-// SE's Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
-// every message it receives with it (MSG1.4). No JSON copy is kept; a tool that needs JSON runs `cue export`.
+// This package replaces names.yaml and types.yaml. It is the one source (MSG2): SE embeds this file, generates
+// its Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
+// every message it receives with it (MSG1.4). No JSON copy is kept; a script that needs JSON runs
+// `go run ./tests/contracts/write -view` in se/.
 // The source is in definitions (#types, #requests, #values); the regular fields at the end are the concrete
 // view that the export writes. `does` and `holds` are text for people; no test reads them.
 //
@@ -10,7 +11,7 @@
 // A request with `reserved: true` is a reserved act (F64) for each ask that meets `act`.
 // This file is the catalog (MOD1.4): each name's meaning and types. The examples, error cases and story lists of
 // a name are in examples.cue in the folder of the module that answers or writes it; examples.cue here holds their
-// shape. The chapter 6 copy, ch6/i2/contracts/contracts.cue, is the record of chapter 6; this file is the source.
+// shape. The page of chapter 6, ch6/i2/contracts.md, is written from them (go run ./tests/contracts/write).
 package msg
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -127,9 +128,10 @@ package msg
 	type: "step"
 	id:   #Text @go(ID,type=string)
 	kind: "step" | "gate"
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
-	state?:       "not ready" | "open" | "passed" | "failed"
+	name?: #Text @go(,type=string) // what a person calls it, such as "User stories" (PG8)
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
+	state?:       "not ready" | "open" | "passed"
 	inputs?:      [...#Text]        @go(,type=[]string)      // the ids of the steps it reads from
 	owns?:        [...#Text]        @go(,type=[]string)      // its owned paths: files, or folders that end in /
 	def_hash?:    #Text             @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
@@ -142,10 +144,24 @@ package msg
 	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
-	open_points?: int & >=0         @go(OpenPoints,type=*int)
+	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+}
+
+// What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
+// openpoint.go.
+#OpenPoint: {
+	id:          =~"^OP[0-9]+$" @go(ID,type=string)
+	point:       #Text          @go(,type=string) // what it is
+	problem:     #Text          @go(,type=string) // why it is a problem, for one who does not know the work
+	needs:       "decision" | "mechanism" | "access" | "design" // a choice, a part that is not there, a right, or a right design
+	why_not:     #Text                     @go(WhyNot,type=string) // who else must act
+	proposal:    #Text                     @go(,type=string)       // what is done on a yes
+	criticality: "high" | "medium" | "low"
+	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
+	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$" @go(,type=string)
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -156,7 +172,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -184,7 +200,8 @@ package msg
 	#Stamp...
 	type:     "trace"
 	links:    {[string]: [...#Text]} @go(,type=map[string][]string)
-	orphans:  [...#Text]             @go(,type=[]string)
+	orphans:  [...#Text]             @go(,type=[]string) // what no requirement needs any more
+	bare?:    [...#Text]             @go(,type=[]string) // the files that trace to nothing
 	suspects: {[string]: [...#Text]} @go(,type=map[string][]string)
 	clipped:  [...#Text]             @go(,type=[]string)
 }
@@ -260,11 +277,14 @@ package msg
 	item:     #Item
 	state:    #State
 	settings: #Settings
-	// A step carries no state; a gate carries its state (WQ1.1).
+	// A step carries no state; a gate may carry its state (WQ1.1).
 	step: #Step & {
 		kind: _
 		if kind == "step" {state?: _|_}
-		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+		if kind == "gate" {state?: "not ready" | "open" | "passed"}
+		// A gate that passed has no point without a place to go (PS2.12).
+		state?: _
+		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
 	}
 	trace:   #Trace
 	result:  #Result
@@ -296,7 +316,7 @@ package msg
 // A value with no record in it.
 #Empty: close({})
 
-// The story line an example or an error case comes from. contracts63.py checks it against stories/.
+// The story line an example or an error case comes from. tests/contracts checks it against stories/.
 #From: {story: =~"^story-", line: #Text}
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -419,9 +439,9 @@ package msg
 	type:      "step"
 	many:      "set"
 	key:       "id"
-	holds:     "each gate with its state (not ready, open, passed, failed) and its open points"
-	invariant: #Steps & {[string]: {kind: "gate", state: "not ready" | "open" | "passed" | "failed"}}
-	default:   #Fixture & {fixture: "step/every-gate-not-ready.yaml"}
+	holds:     "each gate of steps/resolved as it is defined: what it reads, the folder of its report, and its rounds; its state stands in work/state (PS5.1)"
+	invariant: #Steps & {[string]: {kind: "gate"}}
+	default:   #Empty // no process in work
 }
 
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}
@@ -442,7 +462,7 @@ package msg
 
 #values: "trace/current": {
 	type:      "trace"
-	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"
+	holds:     "the trace derived from what exists: links, orphans, files that trace to nothing, suspects, clipped branches, per requirement"
 	invariant: #Trace
 	default:   #Unknown
 }
@@ -504,7 +524,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
-		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
@@ -633,6 +653,14 @@ package msg
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
 }
 
+#requests: "doc/move": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
+	assume: args: close({paths: [...#DocPath], write?: bool})
+	guarantee: #Answer & {text: =~" documents are on another template than SE has$", lines: [...string]}
+}
+
 #requests: "doc/patch": {
 	asks:     "request"
 	answers:  "answer"
@@ -680,7 +708,7 @@ package msg
 	answers:  "answer"
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
 	wait:     60 // Git makes the repository and the first commit
-	assume: args: close({name?: #Text, kind?: "project" | "module"}) // no name: the repository of the call becomes an SE project
+	assume: args: close({name?: #Text, kind?: "project" | "module", yes?: bool}) // no name: the repository of the call becomes an SE project, on the SE that is here
 	guarantee: #Answer
 }
 
@@ -713,24 +741,17 @@ package msg
 	answers:  "answer"
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
-	assume: args: close({overhaul?: bool})
+	assume: args: close({overhaul?: bool, findings?: #Text})
 	guarantee: #Answer
 }
 
-#requests: "retro/accept": {
+#requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
-	assume: args: close({proposal: int & >0})
+	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
+	wait:    600 // it builds the page again
+	assume: args: close({issue: int & >0} | {words: #Text})
 	guarantee: #Answer
-}
-
-#requests: "checks/verdict": {
-	asks:    "request"
-	answers: "verdict"
-	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
-	assume: args: close({tree: #Text, target: "dev" | "release"})
-	guarantee: #Verdict
 }
 
 #requests: "checks/run": {
@@ -778,9 +799,9 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
+	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch; bump raises the project's version first"
 	wait:     600 // the affected tests run before the push
-	assume: args: close({})
+	assume: args: close({bump?: "patch" | "minor" | "major"})
 	guarantee: #Verdict
 }
 
@@ -802,26 +823,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "work/backlog": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "moves an item to the backlog with a reason"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text, reason: #Text})
-	guarantee: #Verdict
-}
-
-#requests: "work/unbacklog": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "takes an item out of the backlog into the plan (F53)"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text})
-	guarantee: #Answer
-}
-
 #requests: "plan/bless": {
 	asks:     "request"
 	answers:  "verdict"
@@ -832,27 +833,11 @@ package msg
 	guarantee: #Verdict
 }
 
-#requests: "gate/verdict": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)"
-	reserved: true
-	act:      {}
-	assume: args: close({
-		gate:    #Text
-		verdict: "passed" | "passed with fixes" | "failed"
-		fixes?:  [...#Text]
-		if verdict == "passed with fixes" {fixes!: [#Text, ...#Text]}
-	})
-	guarantee: #Verdict
-}
-
 #requests: "session/start": {
 	asks:    "request"
 	answers: "session"
 	does:    "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	// se: the benchmark's arm (BM1.2): "off" starts a plain agent with SE switched off, the same harness and settings
-	assume: args: close({role: "main" | "worker", package?: #Text, se?: "on" | "off"})
+	assume: args: close({role: "main" | "worker", package?: #Text})
 	guarantee: #Session & {event: "start"}
 }
 
@@ -864,10 +849,18 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "hub/services": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "lists each module that answers in the workspace, its requests, how often each was asked since the hub started, how long an answer took and how many were refused"
+	assume: args: close({})
+	guarantee: #Answer & {text: #Text}
+}
+
 #requests: "pages/open": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "gives the link of a page, the cockpit by default, and starts its server if needed"
+	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 }
@@ -875,9 +868,17 @@ package msg
 #requests: "pages/snapshot": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
+	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 	guarantee: #Answer
+}
+
+#requests: "pages/form": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2)"
+	assume: args: close({file: #Text, to?: #DocPath})
+	guarantee: #Answer & {text: =~"^Saved "}
 }
 
 #requests: "pages/import": {
@@ -906,9 +907,9 @@ package msg
 #requests: "items/ids": {
 	asks:    "request"
 	answers: "item"
-	does:    "says which of the IDs asked for the project holds, which of them two items name, and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
+	does:    "says which of the IDs asked for the project holds, which of them two items name, of which of their letters the project holds an ID (F of F31, DEC of DEC-U81), and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
 	assume: args: close({ids?: [...string], prefix?: #Text})
-	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], all?: int, used?: [...string], count?: int}}
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], kinds?: [...string], all?: int, used?: [...string], count?: int}}
 }
 
 #requests: "files/since": {
@@ -925,12 +926,13 @@ package msg
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
 		source: "learn" | "pages" | "process" | "benchmark"
-		args:   close({path: #Text, template: #Text, fields: {...}, body?: string})
+		// was: the hash of the file that the caller read, "" for no file; a file that is another one now is refused
+		args: close({path: #Text, template: #Text, fields: {...}, body?: string, was?: string})
 		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
-		if source == "learn" {args: path: =~"^docs/(findings|retro)/"}
+		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
 		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
-		if source == "process" {args: path: =~"^docs/" & !~"^docs/(findings|retro)/"}
-		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
+		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
+		if source == "pages" {args: {was: string, body?: _|_}} // only the answer fields of a returned form
 	}
 	guarantee: #Item
 }
@@ -1019,29 +1021,30 @@ package msg
 // Not commands: words of the stories that look like commands and reach no name.
 
 not_commands: {
-	check: "the start report and se check stay only if spike SP6 fails (DEC-U4); no request until then"
+	check: "se check runs in the process of the caller: it reads the files of the folder it is called in (RG1.8)"
 	tool:  "side tools run standalone, without a session and outside the hub (F62.b); se tool builds and runs them and sends no request"
+	update: "se update takes the new version of SE through the RUNME that installed it (story 1); it runs without the hub and sends no request"
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Choices between code that the contracts make (DEC-U34: no person reviews them), and the points still open.
-// contracts63.py writes both into contracts.md.
+// tests/contracts/write writes both into ch6/i2/contracts.md.
 
 choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list has the id and the session \"*\", refresh has none; notes/open and notes/mirror never carry `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session \"*\", refresh has none. notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
+	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
-	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.",
+	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
-	"An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
+	"An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
 	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
 	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
@@ -1053,7 +1056,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. contracts63.py, cut64.py and verify65.py read the view of the chapter 6 record.
+// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

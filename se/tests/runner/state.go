@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"se/internal/testkit/cost"
 )
 
 // Result is a run's answer.
@@ -18,7 +20,8 @@ type Result struct {
 	// Elapsed is the run's wall time, measured by a real world for the want "within" (overhaul tier). The runner
 	// reads no clock (AT1.1 A4); in memory it stays 0.
 	Elapsed   time.Duration
-	StepFails []string // the steps before the last whose exit is not the one they state
+	Agent     *cost.AgentRun // the record of an agent run: each step with its time and the guidance that it loaded
+	StepFails []string       // the steps before the last whose exit is not the one they state
 }
 
 // Ref is a ref of the world: the commit it names, that commit's message, and its history.

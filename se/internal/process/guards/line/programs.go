@@ -22,7 +22,10 @@ func effects(args []string) effect {
 	if len(args) == 0 {
 		return effect{}
 	}
-	prog := path.Base(args[0])
+	prog := program(args[0])
+	if ef, ok := cmdlet(prog, args[1:]); ok {
+		return ef
+	}
 	g := grammars()[prog]
 	if prog == "tar" {
 		args = append(args[:1:1], unbundled(args[1:], g.short)...)

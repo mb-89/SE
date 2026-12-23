@@ -26,38 +26,62 @@ func (t *Template) Render(d Doc) ([]byte, []Coverage, error) {
 
 // htmlAdapter is the HTML adapter: the layout vocabulary natively, the field table, and one standalone page.
 func htmlAdapter() *Adapter {
-	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure}, Table: htmlTable, Page: htmlPage}
+	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure, "se-std/form": drawForm, "se-std/form/context": drawContext,
+		"se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}, Table: htmlTable, Page: htmlPage}
 }
 
-// htmlPage writes the page: metas, inline CSS with the tokens, the body, the coverage report in the footer, and the
-// data block.
+// htmlPage writes the page of a document: the body, and the coverage report in the footer.
 func htmlPage(t *Template, d Doc, body []byte, report []Coverage) ([]byte, error) {
-	data, err := json.Marshal(d.Instance) // Marshal escapes <, > and &: no <!--, <script or </script in the block
-	if err != nil {
-		return nil, err
-	}
-	var b bytes.Buffer
 	title := ""
 	if p, err := get(d.Instance, t.Layout.Title); err == nil {
 		title, _ = p.(string)
 	}
-	b.WriteString("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-	for _, m := range [][2]string{{"se-template", d.Template}, {"se-id", d.ID}, {"se-state", d.State}, {"se-hash", Hash(d.Instance)}} {
-		fmt.Fprintf(&b, "<meta name=%q content=\"%s\">\n", m[0], html.EscapeString(m[1]))
-	}
-	fmt.Fprintf(&b, "<title>%s</title>\n<style>\n%s%s</style>\n</head>\n<body>\n", html.EscapeString(title), t.cssTokens(), css)
-	b.Write(body)
+	b := bytes.NewBuffer(slices.Clone(body))
 	if len(report) > 0 {
 		b.WriteString("<footer class=\"se-coverage\">\n")
 		for _, c := range report {
-			fmt.Fprintf(&b, "<p>%s</p>\n", html.EscapeString(c.String()))
+			fmt.Fprintf(b, "<p>%s</p>\n", html.EscapeString(c.String()))
 		}
 		b.WriteString("</footer>\n")
 	}
+	return Shell{Doc: d, Title: title, Tokens: t.Tokens, CSS: css, Body: b.Bytes()}.Page()
+}
+
+// Shell is the one shell of SE's own pages: a standalone file with its CSS inline and its document in the data block
+// se-instance, which Pull reads back.
+type Shell struct {
+	Doc
+	Home   string // the file of the document, for a form that comes back; "" for none
+	Title  string
+	Tokens json.RawMessage // the style tokens of se-std
+	CSS    string
+	Body   []byte
+}
+
+// Page writes the page: the metas, the CSS with the tokens, the body and the data block.
+func (s Shell) Page() ([]byte, error) {
+	data, err := json.Marshal(s.Instance) // Marshal escapes <, > and &: no <!--, <script or </script in the block
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	b.WriteString("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+	metas := [][2]string{{"se-template", s.Template}, {"se-id", s.ID}, {"se-state", s.State}, {"se-hash", Hash(s.Instance)}}
+	if s.Home != "" {
+		metas = append(metas, [2]string{HomeMeta, s.Home})
+	}
+	for _, m := range metas {
+		fmt.Fprintf(&b, "<meta name=%q content=\"%s\">\n", m[0], html.EscapeString(m[1]))
+	}
+	fmt.Fprintf(&b, "<title>%s</title>\n<style>\n%s%s</style>\n</head>\n<body>\n", html.EscapeString(s.Title), cssTokens(s.Tokens), s.CSS)
+	b.Write(s.Body)
 	fmt.Fprintf(&b, "<script type=\"application/json\" id=\"se-instance\">%s</script>\n</body>\n</html>\n", data)
 	return b.Bytes(), nil
 }
+
+// HomeMeta names the head entry of a form page with the file of its document or item.
+const HomeMeta = "se-home"
 
 // htmlTable draws the field table (A4).
 func htmlTable(b *bytes.Buffer, label string, rows []Row) {
@@ -68,7 +92,8 @@ func htmlTable(b *bytes.Buffer, label string, rows []Row) {
 	b.WriteString("</tbody>\n</table>\n")
 }
 
-const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: break-word; }
+table { display: block; max-width: 100%; overflow-x: auto; }
 table.pugh-matrix { border-collapse: collapse; }
 table.pugh-matrix th, table.pugh-matrix td { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: center; }
 table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align: left; }
@@ -77,13 +102,36 @@ table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align:
 table.se-fields { border-collapse: collapse; margin: var(--size-space) 0; }
 table.se-fields td, table.se-fields th { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: left; }
 footer.se-coverage { margin-top: 2rem; color: var(--color-muted); font-size: 0.875rem; }
+dl.se-form { display: grid; grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr); gap: 0.375rem 1.25rem; }
+dl.se-form dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
+table.se-form { border-collapse: collapse; margin: var(--size-space) auto; overflow-wrap: break-word; }
+.se-form ul { margin: 0; padding-left: 1.125rem; }
+.se-form th, .se-form td { border: 1px solid var(--color-border); padding: 0.375rem 0.625rem; text-align: left; vertical-align: top; }
+.se-form th { background: var(--color-surface); }
+table.se-grid { border-collapse: collapse; margin: var(--size-space) auto; }
+.se-grid th, .se-grid td { border: 1px solid var(--color-border); padding: 0.25rem 0.375rem; vertical-align: top; }
+.se-marks td + td { text-align: center; color: var(--color-accent); }
+.se-key { text-align: center; color: var(--color-muted); font-size: 0.875rem; } .se-grid small { color: var(--color-muted); font-size: 0.875rem; }
+svg.se-picture { display: block; width: 100%; max-width: 30rem; margin: var(--size-space) auto; }
+.se-picture rect { fill: var(--color-background); stroke: var(--color-muted); } .se-picture .se-us { fill: var(--color-surface); stroke: var(--color-accent); }
+.se-picture path { stroke: var(--color-muted); fill: none; } .se-picture marker path { fill: var(--color-muted); }
+.se-picture text { font: 14px var(--font-body); text-anchor: middle; fill: var(--color-text); }
+.pugh-scroll { overflow-x: auto; }
+@media (max-width: 45rem) {
+  table.pugh-matrix th, table.pugh-matrix td { padding: 0.25rem; font-size: 0.875rem; }
+  .se-form thead, .se-form .se-none { display: none; }
+  table.se-form, .se-form tbody, .se-form tr { display: block; }
+  .se-form tr { border: 1px solid var(--color-border); border-radius: var(--size-radius); padding: var(--size-space); margin: 0 0 var(--size-space); }
+  .se-form td { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.5rem; border: 0; overflow-wrap: anywhere; padding: 0.125rem 0; }
+  .se-form td::before { content: attr(data-label); color: var(--color-muted); }
+}
 dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--color-muted); }
 `
 
 // cssTokens gives the style tokens as CSS custom properties: --<group>-<name>.
-func (t *Template) cssTokens() string {
+func cssTokens(tokens json.RawMessage) string {
 	var groups map[string]map[string]json.RawMessage
-	if json.Unmarshal(t.Tokens, &groups) != nil {
+	if json.Unmarshal(tokens, &groups) != nil {
 		return ""
 	}
 	var lines []string
@@ -156,9 +204,73 @@ func (t *Template) field(b *bytes.Buffer, n Node, inst any) {
 	b.WriteString("</dl>\n")
 }
 
-// matrix writes a decision matrix: a row per criterion with its weight, a column per candidate with its marks and
-// reasons, the totals (weight times mark), and the suggestion: the candidate with the highest total.
+// matrix writes a decision matrix. Below its table stand the choice of the person and the reasons of the marks, for a
+// phone shows no title of a cell.
 func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
+	t.marks(b, n, inst)
+	cols, _ := getAs[[]any](inst, n.Columns)
+	rows, _ := getAs[[]any](inst, n.Rows)
+	labels := map[string]string{}
+	for _, c := range cols {
+		key, _ := getAs[string](c, "/key")
+		labels[key], _ = getAs[string](c, "/label")
+	}
+	if w, err := get(inst, "/winner"); err == nil {
+		key, _ := getAs[string](w, "/candidate")
+		because, _ := getAs[string](w, "/because")
+		changes, _ := getAs[string](w, "/changes_if")
+		formTable(b, []string{"winner", "because", "changes_if"}, []map[string]any{{"winner": labels[key], "because": because, "changes_if": changes}})
+	}
+	var reasons, judged []map[string]any
+	for _, c := range cols {
+		row := map[string]any{}
+		row["candidate"], _ = getAs[string](c, "/label")
+		var of, why []any
+		keys, _ := getAs[[]any](c, "/combines")
+		for _, k := range keys {
+			key, _ := k.(string)
+			of = append(of, labels[key])
+		}
+		for _, r := range rows {
+			key, _ := getAs[string](r, "/key")
+			at := "/marks/" + escapeToken(key)
+			if because, ok := getAs[string](c, at+"/because"); ok {
+				mark, _ := getAs[float64](c, at+"/mark")
+				criterion, _ := getAs[string](r, "/label")
+				why = append(why, signed(mark)+" "+criterion+": "+because)
+			}
+		}
+		for k, v := range map[string][]any{"combines": of, "reasons": why} {
+			if len(v) > 0 {
+				row[k] = v
+			}
+		}
+		if len(row) > 1 {
+			reasons = append(reasons, row)
+		}
+	}
+	for _, r := range rows {
+		row := map[string]any{}
+		for k, at := range map[string]string{"criterion": "/label", "judged_by": "/judged_by", "from": "/from"} {
+			if v, ok := getAs[string](r, at); ok {
+				row[k] = v
+			}
+		}
+		if len(row) > 1 {
+			judged = append(judged, row)
+		}
+	}
+	if len(reasons) > 0 {
+		formTable(b, []string{"candidate", "combines", "reasons"}, reasons)
+	}
+	if len(judged) > 0 {
+		formTable(b, []string{"criterion", "judged_by", "from"}, judged)
+	}
+}
+
+// marks writes the table of the matrix: a row per criterion with its weight, a column per candidate with its marks, the
+// totals (weight times mark), and the suggestion: the candidate with the highest total.
+func (t *Template) marks(b *bytes.Buffer, n Node, inst any) {
 	rows, _ := getAs[[]any](inst, n.Rows)
 	cols, _ := getAs[[]any](inst, n.Columns)
 	datum, _ := getAs[string](inst, n.Datum)
@@ -225,8 +337,8 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 		fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Keep %s: nothing beats it</p>\n", html.EscapeString(datumLabel))
 		return
 	}
-	fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Suggestion: %s (%s against the datum %s)</p>\n",
-		html.EscapeString(label), signed(totals[best]), html.EscapeString(datumLabel))
+	// the choice alone: the matrix above compares it with the others, so no other option stands here
+	fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Suggestion: %s</p>\n", html.EscapeString(label))
 }
 
 func num(x float64) string { return strconv.FormatFloat(x, 'g', -1, 64) }
@@ -273,4 +385,14 @@ func Pull(page []byte) (Doc, error) {
 		return Doc{}, fmt.Errorf("the data block's hash is %s; the page names %s", Hash(inst), h)
 	}
 	return Doc{Template: meta["se-template"], ID: meta["se-id"], State: meta["se-state"], Instance: inst}, nil
+}
+
+// Meta gives the head entry name of a page, such as se-home, or "".
+func Meta(page []byte, name string) string {
+	for _, x := range metaTag.FindAllSubmatch(page, -1) {
+		if string(x[1]) == name {
+			return html.UnescapeString(string(x[2]))
+		}
+	}
+	return ""
 }

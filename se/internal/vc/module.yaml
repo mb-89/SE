@@ -210,12 +210,44 @@ errors:
     remedy: write what matters in the report of the session, and send that
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: vc-035
+    name: private.send
+    description: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
+    remedy: take it out, or write a neutral example such as user or example.org
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-036
+    name: private.unread
+    description: SE cannot read what goes to a host that everybody can read, so it stops it.
+    remedy: do what the line says, then send it again
+    level: error
+    fixed: SE cannot read what it needs
+  - id: vc-037
+    name: land.hook.other
+    description: This clone has hooks of its own, so SE does not switch its own hook on.
+    remedy: put the line that SE names into your own hook
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-038
+    name: land.hook.failed
+    description: SE could not read or write the hook that checks a push by hand.
+    remedy: do what the line says, then switch the hook on again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"
 commands:
+  - name: pre-push
+    purpose: say whether a push by hand may go
+    replaces: ["check your work before a push by hand"]
+    help: With --on Git asks SE before each push of this clone. Only a person switches it on.
+    places:
+      shell: prints what stops the push, or nothing
+    words: '[<remote>] [--refs -] | --on'
   - name: id
     purpose: take new unique IDs of a prefix, such as REQ or RSK
+    replaces: ["look for the last ID in the files and add one"]
     help: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
     places:
       shell: prints the new IDs, one per line
@@ -252,3 +284,4 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/vc, internal/private]
+part: true

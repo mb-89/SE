@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -58,7 +59,7 @@ type Service struct {
 	regSrc    string
 }
 
-// Serve makes the service the responder of the four requests on p, and gives the stop.
+// Serve makes the service the responder of the requests on p, and gives the stop.
 func (s *Service) Serve(p sio.HubPort) (func(), error) {
 	var stops []func()
 	stop := func() {
@@ -67,7 +68,7 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		}
 	}
 	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
-		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust} {
+		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust, MoveName: s.Move} {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -180,24 +181,25 @@ func (s *Service) registry() (*Registry, error) {
 // check refuses a reference to another version of t.
 func check(t *Template, ref string) error {
 	if _, v, ok := strings.Cut(ref, "@"); ok && v != t.Version {
-		return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+t.Ref(),
-			"a document names a version of its template that SE has", "update SE, or create the document again")
+		return otherVersion(ref, t.Version, "update SE: the document is of a newer one")
 	}
 	return nil
 }
 
 // docArgs are the arguments of the four requests; each request reads the ones it takes.
 type docArgs struct {
-	Template string `json:"template"`
-	Path     string `json:"path"`
-	State    string `json:"state"`
-	Instance any    `json:"instance"`
-	Patch    any    `json:"patch"`
-	From     string `json:"from"`
-	Out      string `json:"out"`
-	Adapter  string `json:"adapter"`
-	Module   string `json:"module"`
-	Version  string `json:"version"`
+	Template string   `json:"template"`
+	Path     string   `json:"path"`
+	State    string   `json:"state"`
+	Instance any      `json:"instance"`
+	Patch    any      `json:"patch"`
+	From     string   `json:"from"`
+	Out      string   `json:"out"`
+	Adapter  string   `json:"adapter"`
+	Module   string   `json:"module"`
+	Version  string   `json:"version"`
+	Paths    []string `json:"paths"`
+	Write    bool     `json:"write"`
 }
 
 // args reads the request's arguments.
@@ -273,7 +275,34 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h), d, h), nil
+	return answer(fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h)+t.next(d), d, h), nil
+}
+
+// next gives the end of the answer to a write of a draft: the first field that a complete document still needs, with what the
+// template allows there and an example, so that the one who fills it in tries nothing out. "" for a complete document.
+func (t *Template) next(d Doc) string {
+	if d.State != Draft {
+		return ""
+	}
+	open := slices.DeleteFunc(t.Check(clone(d.Instance), Complete), func(e Error) bool { return e.Rule != RuleMissing })
+	if len(open) == 0 {
+		return "; nothing is open: doc/patch with the state complete ends it"
+	}
+	order := fieldNames(t.schema) // a field can rest on one that the template has before it
+	top := func(e Error) int {
+		name, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
+		return slices.Index(order, name)
+	}
+	slices.SortStableFunc(open, func(a, b Error) int { return top(a) - top(b) })
+	e := open[0]
+	text := "; next: " + e.Path + ", which takes " + e.Allowed
+	if e.Example != "" {
+		text += ", such as " + e.Example
+	}
+	if n := len(open) - 1; n > 0 {
+		text += fmt.Sprintf("; %d more open after it", n)
+	}
+	return text
 }
 
 // Patch applies a JSON Patch through the gate, all or nothing: doc/patch {path, patch, state}. A test of /_hash
@@ -316,7 +345,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h), d, h), nil
+	return answer(fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h)+t.next(d), d, h), nil
 }
 
 // Get gives a document: doc/get {path} or {from: page.html}. A home that a person edited is read through the

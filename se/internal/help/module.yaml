@@ -5,6 +5,7 @@ short: hlp # the prefix of all that the module registers
 commands:
   - name: help
     purpose: answer a question about SE from the help entries
+    replaces: ["search the documentation"]
     help: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
     places:
       shell: searches the entries and prints the match or the list; starts no agent
@@ -45,3 +46,4 @@ ports:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/help]
+part: true
