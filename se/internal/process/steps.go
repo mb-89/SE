@@ -2,8 +2,10 @@ package process
 
 import (
 	"errors"
+	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"testing/fstest"
 
 	sio "se/internal/io"
@@ -31,6 +33,53 @@ func SizeOf(f sio.Files, g wstate.Git) string {
 		return Full
 	}
 	return Small
+}
+
+// WithKey is the setting of the last chapter whose every step is done with the person: 0 is never, 7 is always.
+const WithKey = "process.with-person"
+
+// withPerson is the value of WithKey that no project set.
+const withPerson = 4
+
+// WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it at the place of the module's
+// settings (sizeSet). A session cannot change it.
+func WithPerson(f sio.Files) int {
+	b, err := f.Read(settings.ProjectFile)
+	if err != nil {
+		return withPerson
+	}
+	es, _ := settings.ParseProject(b)
+	e := es[WithKey]
+	if n, err := strconv.Atoi(fmt.Sprint(e.Value)); e.Module == ModuleName && err == nil && n >= 0 && n <= 7 {
+		return n
+	}
+	return withPerson
+}
+
+// What ends a step.
+const (
+	EndGreen = "green" // its checks
+	EndYes   = "yes"   // a yes of the person in the session
+	EndBless = "bless" // the bless of the person on its issue
+)
+
+// End says what ends the step (F8.c). with is the last chapter whose every step is done with the person, and flow says that the
+// project has the flow tool, so that there are issues. No other code decides it.
+func (u Use) End(with int, flow bool) string {
+	asks := u.Step == "Kickoff" || slices.Contains(u.Tags, "asks") // the person has a real choice there
+	switch {
+	case u.Chapter == 0 || slices.Contains(u.Tags, "package"): // the packages are issues already and keep their own rules
+		return EndGreen
+	case u.Kind == "gate":
+		return EndBless
+	case u.Chapter <= with:
+		return EndYes
+	case asks && flow:
+		return EndBless
+	case asks:
+		return EndYes
+	}
+	return EndGreen
 }
 
 // sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one

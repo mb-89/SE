@@ -34,7 +34,7 @@ func (a Ask) Text(day time.Time) string {
 		return "| " + strings.Join(cells, " | ") + " |\n"
 	}
 	var b strings.Builder
-	b.WriteString("---\ntemplate: step\nid: " + a.ID + "\nstep: " + a.Step + "\nestimate_min: 15\n---\n# " + a.ID + " " + a.Name + "\n\n## Versions\n\n")
+	b.WriteString("---\ntemplate: step\nid: " + yamlText(a.ID) + "\nstep: " + yamlText(a.Step) + "\nestimate_min: 15\n---\n# " + a.ID + " " + a.Name + "\n\n## Versions\n\n")
 	b.WriteString("| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n" + row("v1", day.Format("2006-01-02"), "Card", "", a.Event))
 	b.WriteString("\n## Result\n\nOutcome: " + a.Outcome + "\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
 	b.WriteString(row("S1", "What is the result?", "yes", "", a.Result))
@@ -59,6 +59,14 @@ func (a Ask) Text(day time.Time) string {
 	}
 	b.WriteString("\nBottom line: " + a.Bottom + "\n")
 	return b.String()
+}
+
+// yamlText gives an ID as YAML reads it as a text: 5.1 is a number without the quotes.
+func yamlText(id string) string {
+	if id != "" && id[0] >= '0' && id[0] <= '9' {
+		return strconv.Quote(id)
+	}
+	return id
 }
 
 // AskPath is the file with the text of the issue id. It stays on this machine.

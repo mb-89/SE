@@ -1,0 +1,23 @@
+[
+  {"fault": "no items",
+   "patch": [{"op": "remove", "path": "/passes_when"}],
+   "errors": [{"path": "/passes_when", "rule": "doc-103", "says": ""}]},
+  {"fault": "an item with no output",
+   "patch": [{"op": "remove", "path": "/passes_when/0/output"}],
+   "errors": [{"path": "/passes_when/0/output", "rule": "doc-103", "says": ""}]},
+  {"fault": "nobody asked what goes",
+   "patch": [{"op": "remove", "path": "/pruning"}],
+   "errors": [{"path": "/pruning", "rule": "doc-103", "says": ""}]},
+  {"fault": "an item that is there, and nobody says what we lose",
+   "patch": [{"op": "remove", "path": "/pruning/0/without"}],
+   "errors": [{"path": "/pruning/0/without", "rule": "doc-103", "says": ""}]},
+  {"fault": "a state of its own",
+   "patch": [{"op": "replace", "path": "/points_from_earlier_chapters/0/state", "value": "later"}],
+   "errors": [{"path": "/points_from_earlier_chapters/0/state", "rule": "doc-101", "says": "\"done\", \"dropped\", \"open\""}]},
+  {"fault": "a point from no gate",
+   "patch": [{"op": "replace", "path": "/points_from_earlier_chapters/0/point", "value": "chapter 4"}],
+   "errors": [{"path": "/points_from_earlier_chapters/0/point", "rule": "doc-101", "says": ""}]},
+  {"fault": "nowhere to start",
+   "patch": [{"op": "remove", "path": "/handover/start"}],
+   "errors": [{"path": "/handover/start", "rule": "doc-103", "says": ""}]}
+]
