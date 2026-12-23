@@ -310,11 +310,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			fix += ", then se release"
 		}
 		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
+	} else {
+		a.Result += notesAt(x, remote, name)
 	}
 	if out != nil {
 		a = out.page(out.send(a), remote)
 	}
 	return a
+}
+
+// notesAt gives the address of the notes of the release: GitHub shows the message of its tag there. "" for another host.
+func notesAt(x sio.IO, remote, tag string) string {
+	rs, _ := x.VCS.Remotes()
+	for _, r := range rs {
+		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
+			return "; its notes: https://github.com/" + repo + "/releases/tag/" + tag
+		}
+	}
+	return ""
 }
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a

@@ -119,6 +119,26 @@ func TestReleaseTags(t *testing.T) {
 	}
 }
 
+// F15.e: after a release on GitHub the answer gives the address of its notes; for another host it says nothing of an address.
+//
+// serves: F15.e
+func TestReleaseGivesTheAddressOfItsNotes(t *testing.T) {
+	for url, want := range map[string]string{"git@github.com:acme/pump.git": "; its notes: https://github.com/acme/pump/releases/tag/v0.1.0", "https://git.example.org/acme/pump.git": ""} {
+		x, _, g, _ := releaseWorld(t)
+		g.InitBare(url)
+		if err := g.AddRemote("origin", url); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := release(x, "y\n")
+		if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.HasSuffix(a.Result, "tagged v0.1.0 on release"+want) {
+			t.Errorf("%s: %+v", url, a)
+		}
+	}
+}
+
 // openWarning opens one warning, which no check closes.
 func openWarning(t *testing.T, x sio.IO) {
 	t.Helper()

@@ -124,7 +124,7 @@ func TestReleasePublishes(t *testing.T) {
 		t.Fatal("a no sent something")
 	}
 	a, _ = s.release("y\n")
-	if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release; published to origin#pages, ../down; "+
+	if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release; its notes: https://github.com/o/r/releases/tag/v0.1.0; published to origin#pages, ../down; "+
 		"for a page of the release on GitHub a person runs gh release create v0.1.0 dist/* --verify-tag --notes-from-tag") {
 		t.Fatalf("a yes: %+v", a)
 	}
