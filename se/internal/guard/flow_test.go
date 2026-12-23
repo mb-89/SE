@@ -124,3 +124,36 @@ func TestGuardNoFlow(t *testing.T) {
 		t.Errorf("a force push: %+v", a)
 	}
 }
+
+// A tool of a GitHub server meets the rules of the command that does the same, under each name of the server: in a project of the
+// flow it brings nothing into the default branch, and in any project nothing into the release branch or a tag.
+func TestGuardToolsOfGitHub(t *testing.T) {
+	for _, server := range []string{"github", "b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"} {
+		for _, c := range []struct{ tool, args, flow, plain string }{
+			{"merge_pull_request", `{"pullNumber": 12}`, "refuse", "allow"},
+			{"enable_pr_auto_merge", `{"pullNumber": 12}`, "refuse", "allow"},
+			{"push_files", `{"branch": "main", "files": []}`, "refuse", "warn"},
+			{"create_or_update_file", `{"branch": "refs/heads/main", "path": "a.md"}`, "refuse", "warn"},
+			{"delete_file", `{"branch": "main", "path": "a.md"}`, "refuse", "warn"},
+			{"update_ref", `{"ref": "heads/main"}`, "refuse", "warn"},
+			{"push_files", `{"branch": "release", "files": []}`, "refuse", "refuse"},
+			{"create_ref", `{"ref": "refs/tags/v9.9.9"}`, "refuse", "refuse"},
+			{"push_files", `{"branch": "work/12", "files": []}`, "allow", "allow"},
+			{"get_file_contents", `{"ref": "main", "path": "a.md"}`, "allow", "allow"},
+			{"pull_request_read", `{"pullNumber": 12}`, "allow", "allow"},
+			{"add_issue_comment", `{"issue_number": 7, "body": "merge_pull_request into main"}`, "allow", "allow"},
+		} {
+			for managed, want := range map[bool]string{true: c.flow, false: c.plain} {
+				x := flowProject(t, "work", "{}\n", managed)
+				a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__" + c.tool, Cwd: x.Dir, Args: c.args})
+				got := kind(a)
+				if a.Kind == cli.Done && len(a.Warnings) > 0 {
+					got = "warn"
+				}
+				if !strings.HasPrefix(got, want) {
+					t.Errorf("%s of %s %s, flow %v: %s, want %s", c.tool, server, c.args, managed, got, want)
+				}
+			}
+		}
+	}
+}

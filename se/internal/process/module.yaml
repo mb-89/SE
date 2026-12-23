@@ -93,7 +93,6 @@ sentinel:
       - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
       - {pattern: "gh api */merge", cause: the API merges past the flow}
       - {pattern: "gh api */merges", cause: the API merges past the flow}
-      - {pattern: "mcp__*__merge_pull_request", cause: the tool merges past the flow}
     expectation: a project without se-flow merges as it wants
     remedy: se push
     flow:

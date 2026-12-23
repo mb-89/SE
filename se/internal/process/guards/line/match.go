@@ -47,7 +47,7 @@ const (
 // after the last word of m: {args} in a cause or a remedy.
 func Match(m string, args []string, vars map[string]string) (ok bool, branch string, rest []string) {
 	words := strings.Fields(m)
-	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] && !ofAnyServer(words[0], args[0]) {
+	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] {
 		return false, "", nil
 	}
 	rest, words = args[1:], words[1:]
@@ -86,14 +86,6 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 		rest = rest[i+1:]
 	}
 	return true, branch, rest
-}
-
-// ofAnyServer says whether tool is the MCP tool that m names with `*` for its server: mcp__*__merge_pull_request. Each
-// harness names a server as it likes: github, plugin_github_github, or a UUID.
-func ofAnyServer(m, tool string) bool {
-	name, ok := strings.CutPrefix(m, "mcp__*__")
-	i := strings.LastIndex(tool, "__")
-	return ok && i > len("mcp_") && strings.HasPrefix(tool, "mcp__") && tool[i+2:] == name
 }
 
 // Meets gives the entry for the simple command args that it matches, with the variables vars in force: {args} in its

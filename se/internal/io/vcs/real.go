@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -241,7 +242,11 @@ func Line(err error) string {
 	return ""
 }
 
-// Message joins a message and its trailers, in their order, the way both modules write them.
+// breaks are the characters that end a line for a reader of a commit.
+var breaks = regexp.MustCompile(`[\r\n\v\f\x{85}\x{2028}\x{2029}]+`)
+
+// Message joins a message and its trailers, in their order, the way both modules write them. A value is one line: a line
+// break of a caller's text would else begin a trailer of its own, such as a bless that nobody gave.
 func Message(message string, trailers sio.Trailers) string {
 	msg := strings.TrimSpace(message)
 	if len(trailers) == 0 {
@@ -250,7 +255,7 @@ func Message(message string, trailers sio.Trailers) string {
 	var b strings.Builder
 	b.WriteString(msg + "\n")
 	for _, t := range trailers {
-		fmt.Fprintf(&b, "\n%s: %s", t.Key, t.Value)
+		fmt.Fprintf(&b, "\n%s: %s", t.Key, strings.TrimSpace(breaks.ReplaceAllString(t.Value, " ")))
 	}
 	return b.String()
 }

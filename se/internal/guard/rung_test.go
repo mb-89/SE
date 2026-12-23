@@ -163,9 +163,11 @@ func TestAgentWritesNoBlessByHand(t *testing.T) {
 		`git commit --allow-empty -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z"`:               false,
 		`git commit --allow-empty -m x --trailer "SE-Blessed=kim"`:                              false,
 		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Blessed: kim 2026-12-22T21:08:00Z\nEOF": false,
-		"git log --grep SE-Blessed":     true,
-		"git commit -m 'the verdict'":   true,
-		"grep -rn SE-Blessed internal/": true,
+		`git merge --no-ff -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z" work/gate-5`:          false,
+		`git revert HEAD --edit -m "SE-Blessed: kim"`:                                           false,
+		"git log --grep SE-Blessed":                                                             true,
+		"git commit -m 'the verdict'":                                                           true,
+		"grep -rn SE-Blessed internal/":                                                         true,
 	} {
 		v := verdict(t, h, action("agent", "hook", "bash", line))
 		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, `press "Bless"`)) {
