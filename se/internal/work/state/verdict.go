@@ -23,6 +23,10 @@ const (
 	Failed    = "failed"
 )
 
+// TrailerReview stands in the checkpoint of a gate preparation: the review that a late change asks for. In a checkpoint of a
+// gate it says that SE's checks were enough, so what was said of the gate before counts on.
+const TrailerReview = "SE-Review"
+
 // Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
 type Bless struct {
 	By, Issue string
@@ -159,22 +163,28 @@ func (s Step) Judged() bool {
 
 // judge finds the bless that counts for each gate, and what the others wait for. marks are the checkpoints and the merges of
 // blessed steps, newest first, and ids gives the step of a trailer. A bless counts while neither the report nor the gate
-// preparation has a newer checkpoint with other evidence: it is on the text that the person saw.
+// preparation has a newer checkpoint with other evidence: it is on the text that the person saw. A checkpoint of the gate that says that SE's
+// checks were enough lets the older word stand.
 func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, f sio.Files, done map[string]bool) error {
 	for _, s := range steps {
 		if !s.Judged() || !done[s.ID] {
 			continue
 		}
-		newer := "" // the step of the newest checkpoint that counts
+		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
 		var b Bless
 		blessed := false
 		for i, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
-			if id != s.ID && !slices.Contains(s.Inputs, id) {
+			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
 				continue
 			}
 			said, ok := BlessIn(c)
 			if ok = ok && id == s.ID; !ok && again(c, marks[i+1:], ids) {
+				continue
+			}
+			review = c.Trailers.Get(TrailerReview)
+			if id == s.ID && review != "" {
+				carried = true
 				continue
 			}
 			newer, b, blessed = id, said, ok
@@ -188,6 +198,8 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		switch {
 		case err != nil:
 			return err
+		case newer != s.ID && review != "": // it was blessed before
+			st.Waits[s.ID] = review
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
 		case p.Word == Passed:
@@ -209,7 +221,7 @@ func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
 	step := func(m sio.Commit) string { return ids[m.Trailers.Get(vc.TrailerStep)] }
 	i := slices.IndexFunc(older, func(m sio.Commit) bool { return step(m) == step(c) })
 	same := func(key string) bool { return c.Trailers.Get(key) == older[i].Trailers.Get(key) }
-	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput)
+	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput) && same(TrailerReview)
 }
 
 // Text gives the text of the file p, or of every text file below the folder p.
