@@ -27,6 +27,29 @@ type Kept struct {
 	turn module.Turn        // go starts for one edit at a time
 	mu   sync.Mutex         // held for a moment only
 	by   map[string]listing // by the folder of the module
+	look sync.Mutex         // held by view
+	seen sio.Files          // the files as the last edit saw them (view)
+	mark string             // of the index, before seen
+}
+
+// view gives the files of x after the edit of the file p, for one look at the tests that it affects. The packages build from
+// most of the code, and each look would ask the disk for each file of it. The index names what changed since the last
+// look: only these are asked for again. Without an index each file is.
+func (k *Kept) view(x sio.IO, p string) sio.Files {
+	k.look.Lock()
+	defer k.look.Unlock()
+	c, err := since(x, k.mark)
+	if err != nil {
+		k.seen, k.mark = nil, ""
+		return sio.Still(x.Files)
+	}
+	if k.seen == nil || c.New || c.All {
+		k.seen = sio.Still(x.Files)
+	} else {
+		sio.Forget(k.seen, append(c.Paths, p)...)
+	}
+	k.mark = c.Mark
+	return k.seen
 }
 
 // ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of

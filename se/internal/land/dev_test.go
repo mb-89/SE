@@ -475,8 +475,14 @@ func TestPushComparesTheMergeOnce(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if c.n[at.ID] != 1 {
-		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
+	sum := 0
+	for base, n := range c.n { // the commit alone, or up to the merge
+		if from, _, _ := strings.Cut(base, ".."); from == at.ID {
+			sum += n
+		}
+	}
+	if sum != 1 {
+		t.Errorf("compared %d times; want once: %v", sum, c.n)
 	}
 }
 

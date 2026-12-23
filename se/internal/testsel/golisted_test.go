@@ -165,3 +165,49 @@ func pending(k *Kept, x sio.IO, p string) []api.Finding {
 	found, _ := k.pending(x, p)
 	return found
 }
+
+// The answer of go list stands for the next command too, as long as the tree is the same: se push after se test starts no go
+// for it. A changed file, a Go file that Git ignores, another setting of go and a day are each a new question; and so is
+// each run of a module that builds from a folder outside.
+func TestTheNextCommandTakesTheGoList(t *testing.T) {
+	x, tree, _, clk := goWorld(t)
+	starts := 0
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if programs.Line("go", args) == programs.Line("go", goListArgs()) {
+			starts++
+			return sio.Result{Stdout: goList}
+		}
+		return sio.Result{}
+	})
+	x.Programs = p
+	run := func(what string, want int) {
+		t.Helper()
+		before := starts
+		if _, err := goTests(x, selection{changed: []string{"a/a.go"}, work: true}); err != nil {
+			t.Fatal(err)
+		}
+		if starts-before != want {
+			t.Errorf("%s: %d starts of go list; want %d", what, starts-before, want)
+		}
+	}
+	put := func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("the first command", 1)
+	run("the next one", 0)
+	put("a/a.go", "package a\n\nfunc G() {}\n")
+	run("a changed file", 1)
+	run("the same tree again", 0)
+	x.Env = map[string]string{"GOFLAGS": "-tags=x"}
+	run("another setting of go", 1)
+	run("the same setting", 0)
+	clk.Advance(goListFor)
+	run("a day later", 1)
+	put("go.mod", "module m\n\nreplace other => ../other\n")
+	run("a module outside", 1)
+	run("a module outside, again", 1)
+}

@@ -367,6 +367,13 @@ func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
 	if _, err := r.tip(ref); errors.Is(err, errMissing) {
 		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
+	if id, err := r.fixed(ref); err == nil && isID(id) && n > 0 {
+		if os, err := r.walk(id, func(_ object, have int) bool { return have == n }); err == nil {
+			if cs, err := sureOf(os); err == nil {
+				return cs, nil
+			}
+		}
+	}
 	cs, err := r.commits(ref, "log", "-"+strconv.Itoa(n), "--format=%x1e"+format, "-z")
 	if err != nil {
 		return nil, noCommit(ref, err)
@@ -403,6 +410,9 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
+	if cs, from, err := r.trailedOf(ref, key); err == nil {
+		return cs, from, nil
+	}
 	args := []string{"log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e"}
 	if out, ok := r.within(ref, args); ok {
 		if cs, from, err = trailed(out, ref, key); err == nil && len(cs) < 2 && len(from) < 2 { // their order is git's
@@ -548,6 +558,16 @@ func (r *Real) Tip(ref string) (string, error) {
 
 // head asks git for the commit that at names, and keeps it for ref.
 func (r *Real) head(ref, at string) (sio.Commit, error) {
+	if isID(at) {
+		if o, err := r.object(at); err == nil && o.sure {
+			o.Trailers = slices.Clone(o.Trailers)
+			k := r.facts()
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			k.heads[ref] = o.Commit
+			return o.Commit, nil
+		}
+	}
 	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
@@ -995,6 +1015,13 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 
 // Fetch: see sio.VersionControl.
 func (r *Real) Fetch(remote, branch string) error {
+	// Most of the time nobody pushed meanwhile. One question tells, and a fetch starts one or two programs more.
+	if here, err := r.tip("refs/remotes/" + remote + "/" + branch); err == nil {
+		out, err := r.git("", "ls-remote", remote, "refs/heads/"+branch)
+		if id, name, _ := strings.Cut(strings.TrimSpace(out), "\t"); err == nil && id == here && name == "refs/heads/"+branch {
+			return nil
+		}
+	}
 	_, err := r.git("", "fetch", "-q", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/"+remote+"/"+branch)
 	if err != nil && strings.Contains(err.Error(), "couldn't find remote ref") {
 		return fmt.Errorf("%w: %w", err, sio.ErrNotFound)

@@ -1,0 +1,268 @@
+package vcs
+
+import (
+	"cmp"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	sio "se/internal/io"
+)
+
+// This file reads the history through the kept process, commit by commit, so that no git starts for it: a push asks for the
+// history of two branches, for the newest commit and for the checkpoints, and each start costs. It answers only what it can
+// say as git does (errAsk else): the order of git log, and the trailers of a message whose last paragraph is nothing else.
+
+// walkMost is the longest history that SE walks. A longer one takes more round trips than a start of git costs.
+const walkMost = 20000
+
+// object is a commit as Git stores it.
+type object struct {
+	sio.Commit // with no files
+	parents    []string
+	at         int64 // when it was committed, in seconds: git log goes by it
+	sure       bool  // its trailers are read as git reads them
+}
+
+// object gives the commit id. What it says never changes, so each is read once in a process.
+func (r *Real) object(id string) (object, error) {
+	k := r.facts()
+	k.mu.Lock()
+	o, ok := k.objects[id]
+	k.mu.Unlock()
+	if ok {
+		return o, nil
+	}
+	_, typ, b, err := r.ask("contents", id)
+	if err != nil {
+		return object{}, err
+	}
+	if typ != "commit" {
+		return object{}, errAsk
+	}
+	if o, err = objectOf(id, string(b)); err != nil {
+		return object{}, err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.objects == nil || len(k.objects) > 2*walkMost {
+		k.objects = map[string]object{}
+	}
+	k.objects[id] = o
+	return o, nil
+}
+
+// objectOf reads the text of a commit: its headers, a blank line and the message.
+func objectOf(id, text string) (object, error) {
+	head, message, _ := strings.Cut(text, "\n\n")
+	o := object{Commit: sio.Commit{ID: id, Message: strings.TrimSpace(message)}, sure: true}
+	for _, l := range strings.Split(head, "\n") {
+		name, value, _ := strings.Cut(l, " ")
+		switch name {
+		case "parent":
+			o.parents = append(o.parents, value)
+		case "encoding":
+			return o, errAsk // git writes the message in another one
+		case "author", "committer":
+			who, date, err := signed(value)
+			if err != nil {
+				return o, err
+			}
+			if name == "author" {
+				o.Author, o.Date = who, date
+			} else {
+				o.at = date.Unix()
+			}
+		}
+	}
+	if o.Date.IsZero() || o.at == 0 {
+		return o, errAsk
+	}
+	o.Trailers, o.sure = plainTrailers(message)
+	return o, nil
+}
+
+// signed reads "<name> <<mail>> <seconds> <zone>".
+func signed(s string) (who string, at time.Time, err error) {
+	i := strings.LastIndex(s, "> ")
+	f := strings.Fields(s[max(i, 0):])
+	if i < 0 || len(f) != 3 || len(f[2]) != 5 || strings.HasPrefix(s, "<") || strings.HasPrefix(s, " ") || strings.Contains(s[:i], "  ") {
+		return "", at, errAsk
+	}
+	sec, err := strconv.ParseInt(f[1], 10, 64)
+	zone, zerr := strconv.Atoi(f[2])
+	if err != nil || zerr != nil || sec <= 0 {
+		return "", at, errAsk
+	}
+	at, err = time.Parse(time.RFC3339, time.Unix(sec, 0).In(time.FixedZone("", (zone/100*60+zone%100)*60)).Format(time.RFC3339))
+	return s[:i+1], at, err
+}
+
+// mayTrail finds a line that git can take for a trailer, or for one that it wrote.
+var mayTrail = regexp.MustCompile(`(?m)^(?:[A-Za-z0-9-]+[ \t]*:|\(cherry picked from commit )`)
+
+// plainTrailers reads the trailers of a message where nobody can read them in two ways: the last paragraph is not the first
+// one, and each of its lines is "Key: value"; or no line of it can be one. sure is false for any other.
+func plainTrailers(message string) (ts sio.Trailers, sure bool) {
+	text := strings.TrimRight(message, "\n")
+	paragraphs := strings.Split(text, "\n\n")
+	last := strings.Trim(paragraphs[len(paragraphs)-1], "\n")
+	if strings.Contains(text, "\r") || strings.HasPrefix(text, "\n") || strings.Contains("\n"+last, "\n#") {
+		return nil, false // git leaves out a comment, and may look above it
+	}
+	if len(paragraphs) == 1 || !mayTrail.MatchString(last) { // the title is no block of trailers, nor is a text without one
+		return nil, true
+	}
+	for _, l := range strings.Split(last, "\n") {
+		key, value, ok := strings.Cut(l, ": ")
+		if !ok || strings.TrimSpace(value) == "" || strings.Trim(key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") != "" || key == "" {
+			return nil, false
+		}
+		ts = append(ts, sio.Trailer{Key: key, Value: strings.TrimSpace(value)})
+	}
+	return ts, true
+}
+
+// cuts gives the commits at which a shallow clone ends: git takes them for the first ones.
+func (r *Real) cuts() (map[string]bool, error) {
+	h, err := r.where()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(h.common, "info", "grafts")); err == nil { // another way to say who the parents are
+		return nil, errAsk
+	}
+	b, err := r.read(filepath.Join(h.common, "shallow"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, errAsk
+	}
+	out := map[string]bool{}
+	for _, l := range strings.Fields(string(b)) {
+		out[l] = true
+	}
+	return out, nil
+}
+
+// walk gives the commit id and those that it builds on, in the order of git log, until one of them is the last wanted.
+func (r *Real) walk(id string, last func(o object, n int) bool) ([]object, error) {
+	cut, err := r.cuts()
+	if err != nil {
+		return nil, err
+	}
+	var q []object // git's queue: the newest commit last, and of two of one second the one that came first
+	seen := map[string]bool{}
+	add := func(id string) error {
+		if seen[id] {
+			return nil
+		}
+		seen[id] = true
+		o, err := r.object(id)
+		if err == nil && cut[id] {
+			o.parents = nil
+		}
+		if err == nil {
+			i, _ := slices.BinarySearchFunc(q, o.at, func(o object, at int64) int { return cmp.Compare(o.at, at) })
+			q = slices.Insert(q, i, o)
+		}
+		return err
+	}
+	if err := add(id); err != nil {
+		return nil, err
+	}
+	var out []object
+	for len(q) > 0 {
+		o := q[len(q)-1]
+		q = q[:len(q)-1]
+		if out = append(out, o); last(o, len(out)) {
+			return out, nil
+		}
+		if len(out) > walkMost {
+			return nil, errAsk
+		}
+		for _, p := range o.parents {
+			if err := add(p); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+// whole gives the history of the commit id.
+func (r *Real) whole(id string) ([]object, error) {
+	return r.walk(id, func(object, int) bool { return false })
+}
+
+// sureOf gives the commits of os, when the trailers of each are read as git reads them.
+func sureOf(os []object) ([]sio.Commit, error) {
+	out := make([]sio.Commit, len(os))
+	for i, o := range os {
+		if !o.sure {
+			return nil, errAsk
+		}
+		out[i] = o.Commit
+		out[i].Trailers = slices.Clone(o.Trailers)
+	}
+	return out, nil
+}
+
+// trailedOf is Trailed for commits that the walk read; errAsk where only git knows the answer or its order.
+func (r *Real) trailedOf(ref, key string) (cs []sio.Commit, from []string, err error) {
+	ids, err := r.fixed(ref)
+	if err != nil {
+		return nil, nil, errAsk
+	}
+	a, b, isRange := strings.Cut(ids, "..")
+	if !isRange {
+		b = a
+	}
+	if isRange && a == b {
+		return nil, nil, nil
+	}
+	os, err := r.whole(b)
+	if err != nil {
+		return nil, nil, errAsk
+	}
+	outside := map[string]bool{}
+	if isRange {
+		behind, err := r.whole(a)
+		if err != nil {
+			return nil, nil, errAsk
+		}
+		for _, o := range behind {
+			outside[o.ID] = true
+		}
+	}
+	for _, o := range os {
+		if outside[o.ID] {
+			continue
+		}
+		if !o.sure && strings.Contains(strings.ToLower(o.Message), strings.ToLower(key)) { // else it has no such trailer
+			return nil, nil, errAsk
+		}
+		if o.sure && o.Trailers.Get(key) != "" {
+			cs = append(cs, sio.Commit{ID: o.ID, Date: o.Date, Trailers: slices.Clone(o.Trailers)})
+		}
+		if !isRange {
+			from = []string{o.ID} // the oldest one at the end
+			continue
+		}
+		if len(o.parents) == 0 {
+			from = append(from, o.ID)
+		}
+		for _, p := range o.parents {
+			if outside[p] && !slices.Contains(from, p) {
+				from = append(from, p)
+			}
+		}
+	}
+	if isRange && len(from) > 1 { // their order is git's
+		return nil, nil, errAsk
+	}
+	return cs, from, nil
+}

@@ -87,15 +87,22 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	return saysVersion(number, aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) }))
 }
 
+// history gives the commits of ref, newest first, with no files: a push asks who came first and what the trailers say.
+func history(g sio.VersionControl, ref string) ([]sio.Commit, error) {
+	return g.Newest(ref, everyCommit)
+}
+
+const everyCommit = 1 << 30
+
 // leave gives the commits of the dev branch at to.base, and sets to.from to the commit where work leaves them. none: work
 // has no commit of its own, which refuses the push.
 func (to *target) leave(g sio.VersionControl, work string) (onMain []sio.Commit, none bool, no *cli.Answer) {
 	stop := func(a cli.Answer) ([]sio.Commit, bool, *cli.Answer) { return onMain, none, &a }
-	onMain, err := g.Log(to.base)
+	onMain, err := history(g, to.base)
 	if err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot read "+to.main+" ("+vcs.Line(err)+")", "se push again"))
 	}
-	mine, err := g.Log(work)
+	mine, err := history(g, work)
 	if err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again"))
 	}
@@ -199,6 +206,11 @@ func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.
 	} else if !recorded { // once, in the history: from here on it is the same on every machine
 		trailers = append(trailers, sio.Trailer{Key: state.LookLine, Value: line})
 	}
+	if id, done, err := over(x.VCS, to.base, work, mergeMessage(work), trailers); done && err != nil {
+		return cli.Fail(errid.VcGit, "cannot check out the merge of "+work+" ("+vcs.Line(err)+")", "se push again"), ""
+	} else if done {
+		return checked(x, work, to, id, untracked)
+	}
 	if err := x.VCS.Checkout(to.base); err != nil {
 		return cli.Refuse(errid.LandCheckout, "cannot check out "+to.main+" ("+vcs.Line(err)+")",
 				"move the untracked files that "+to.main+" also holds out of the way, then se push"),
@@ -235,7 +247,7 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	main, base := to.main, to.base
+	main := to.main
 	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work), trailers)
 	switch {
 	case err != nil:
@@ -245,10 +257,27 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 				"merge "+main+" into "+work+", solve the conflicts"+joinVersion(conflicts, to.version)+", commit, then se push"),
 			""
 	}
-	changed, err := x.VCS.Changed(base)
+	return checked(x, work, to, id, untracked)
+}
+
+// over makes the merge of a push with the shortcut of the real Git (vcs.Real.MergeOver); done is false where it has none.
+func over(g sio.VersionControl, base, work, message string, trailers sio.Trailers) (id string, done bool, err error) {
+	if d, ok := g.(interface {
+		MergeOver(base, work, message string, trailers sio.Trailers) (string, bool, error)
+	}); ok {
+		return d.MergeOver(base, work, message, trailers)
+	}
+	return "", false, nil
+}
+
+// checked checks the merge commit id, which is checked out, as gate says.
+func checked(x sio.IO, work string, to target, id string, untracked []string) (cli.Answer, string) {
+	main, base := to.main, to.base
+	changed, err := x.VCS.Changed(base + ".." + id) // of the commits: the tree had no other change when the push began
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
+	changed = slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, untracked))))
 	asked := x
 	asked.VCS = compared{x.VCS, base, slices.Clone(changed)}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.

@@ -105,13 +105,18 @@ func moduleFiles(m string) []string {
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
-	x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
+	if s.kept == nil { // else it is the view of an edit already
+		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
+	}
 	if !s.dry {
-		s.loose, s.whole = treeHashes(x)
+		s.loose, s.whole, s.tree = treeHashes(x)
 		defer func() {
+			if !out.started {
+				return // no program ran since: the tree of before is that of now
+			}
 			after := x
 			after.Files = sio.Still(x.Files)
-			loose, whole := treeHashes(after)
+			loose, whole, _ := treeHashes(after)
 			for i, r := range out.tests {
 				if r.Rest != loose && r.Rest != whole {
 					out.tests[i].Rest = ""
@@ -121,7 +126,9 @@ func goTests(x sio.IO, s selection) (ran, error) {
 	}
 	for _, m := range goModules(x, s.changed) {
 		r, err := goModuleTests(x, s, m)
-		x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
+		if r.started {
+			x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
+		}
 		out.add(r)
 		if err != nil {
 			return out, err
@@ -243,6 +250,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
 			return s.kept.packages(x, m, s.changed)
 		}
+	} else if s.whole != "" {
+		list = s.listed
 	}
 	plain, mains, dirs, err := list(x, m)
 	if err != nil {
@@ -387,8 +396,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				}
 			}
 		}
+		out.started = out.started || len(sel) > 0 && !s.dry
 		report, err := goRun(x, s, m, sel, modules)
-		x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
+		if len(sel) > 0 && !s.dry {
+			x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
+		}
 		if err != nil {
 			return ran{}, err
 		}
@@ -439,6 +451,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 	}
+	out.started = out.started || len(build) > 0
 	return out, goBuild(x, s, m, build, plain, dirs, &out)
 }
 
@@ -706,11 +719,12 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 
 // treeHashes gives two hashes of the files of the tree, committed at HEAD or changed: of the loose ones, which are not
 // Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
-// settings of go. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
-func treeHashes(x sio.IO) (loose, whole string) {
+// settings of go; and the paths in them. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
+func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool) {
 	committed, _ := x.VCS.Files("HEAD")
 	changed, _ := x.VCS.Changed("HEAD")
 	var a, b strings.Builder
+	tree = map[string]bool{}
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
 		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
 			fmt.Fprintf(&a, "%s=%s\x00", k, x.Env[k])
@@ -724,6 +738,7 @@ func treeHashes(x sio.IO) (loose, whole string) {
 		if errors.Is(err, sio.ErrNotFound) {
 			continue
 		}
+		tree[p] = true
 		sum := hash(data)
 		if err != nil {
 			sum = err.Error()
@@ -735,7 +750,7 @@ func treeHashes(x sio.IO) (loose, whole string) {
 		fmt.Fprintf(to, "%s\x00%s\x00", p, sum)
 	}
 	loose = hash([]byte(a.String()))
-	return loose, hash([]byte(loose + b.String()))
+	return loose, hash([]byte(loose + b.String())), tree
 }
 
 // testdata gives per package the files of its testdata folder: committed at HEAD, changed, or in the folder though Git

@@ -2,10 +2,12 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,29 +31,31 @@ func TestRealCostOfADay(t *testing.T) {
 	costOfADay(t, "", map[string]most{
 		// Git reads each file of a fresh clone at each look, until SE told it that none changed: once more
 		// in the first check, when that is first.
-		"a session start, no hub, new machine": {18, 4000, 35, 11800},
-		"a session start":                      {3, 25, 5, 430},
-		"a second session in the project":      {3, 25, 5, 330},
-		"ten seconds with no work":             {0, 10, 2, 180},
-		"the first prompt":                     {0, 10, 2, 170},
+		"a session start, no hub, new machine": {16, 4000, 32, 11660},
+		"a session start":                      {3, 25, 5, 420},
+		"a second session in the project":      {3, 25, 5, 340},
+		"ten seconds with no work":             {0, 5, 2, 170},
+		"the first prompt":                     {0, 10, 2, 190},
 		"the first shell call":                 {0, 5, 2, 80},
 		"the first edit of a text":             {0, 10, 2, 250},
-		"the first edit of a Go file":          {3, 955, 7, 17000},
+		"the first edit of a Go file":          {3, 955, 7, 16990},
 		"the first se status":                  {2, 15, 2, 110},
-		"the first se check of a file":         {2, 20, 4, 160},
+		"the first se check of a file":         {2, 20, 4, 140},
 		"the first se check --all":             {5, 530, 5, 2600},
+		"the first se test":                    {17, 860, 20, 22210},
 		"the first git commit":                 {7, 120, 9, 2050},
-		"the first se push":                    {56, 1620, 78, 34260},
-		"the second prompt":                    {8, 140, 11, 2250},
+		"the first se push":                    {17, 500, 40, 11270},
+		"the second prompt":                    {8, 145, 11, 2250},
 		"the second shell call":                {0, 5, 2, 80},
 		"the second edit of a text":            {0, 10, 2, 260},
-		"the second edit of a Go file":         {2, 35, 4, 680},
+		"the second edit of a Go file":         {2, 35, 4, 650},
 		"the second se status":                 {2, 15, 2, 110},
-		"the second se check of a file":        {2, 20, 5, 160},
-		"the second se check --all":            {4, 70, 4, 1430},
-		"the second git commit":                {7, 120, 9, 2050},
-		"the second se push":                   {59, 2005, 80, 35330},
-		"a session start, no hub":              {13, 515, 21, 9080},
+		"the second se check of a file":        {2, 20, 4, 140},
+		"the second se check --all":            {4, 70, 4, 1420},
+		"the second se test":                   {16, 880, 19, 22240},
+		"the second git commit":                {7, 120, 11, 2060},
+		"the second se push":                   {16, 545, 39, 10040},
+		"a session start, no hub":              {15, 560, 22, 9130},
 	})
 }
 
@@ -130,7 +134,7 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 	far := filepath.Join(tmp, "far.git")
 	git("init", "-q", "--bare", "-b", "main", far)
 	git("--git-dir="+far, "config", "receive.shallowUpdate", "true")
-	git("remote", "add", "origin", far)
+	git("remote", "add", "origin", served(t, far)) // what the remote starts is not on the person's machine
 	git("push", "-q", "-u", "origin", "main")
 	git("checkout", "-qb", "work")
 
@@ -203,9 +207,39 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		act("the "+n+" se status", run("Q ", "status"))
 		act("the "+n+" se check of a file", run("findings", "check", text))
 		act("the "+n+" se check --all", run("checked ", "check", "--all"))
+		if from == "" { // the tests of another project can take long, and cost what they cost
+			act("the "+n+" se test", run("selected", "test"))
+		}
 		act("the "+n+" git commit", func() { git("add", "-A"); git("commit", "-qm", "more") })
 		act("the "+n+" se push", run("holds every commit", "push"))
 	}
 	real.StopHub(r.pid())
 	act("a session start, no hub", session("s-3"))
+}
+
+// served gives the address of the bare repository dir at a git server of its own, which ends with the test.
+func served(t *testing.T, dir string) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	_ = l.Close()
+	c := exec.Command("git", "daemon", "--export-all", "--enable=receive-pack", "--listen=127.0.0.1", "--port="+port,
+		"--base-path="+filepath.Dir(dir), dir)
+	if err := c.Start(); err != nil {
+		t.Skipf("no git daemon here: %v", err)
+	}
+	t.Cleanup(func() { _ = c.Process.Kill(); _ = c.Wait() })
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		x, err := net.Dial("tcp", "127.0.0.1:"+port)
+		if err == nil {
+			_ = x.Close()
+			return "git://127.0.0.1:" + port + "/" + filepath.Base(dir)
+		}
+		if time.Now().After(end) {
+			t.Skipf("no git daemon here: %v", err)
+		}
+	}
 }

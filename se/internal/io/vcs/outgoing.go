@@ -46,7 +46,10 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	}
 	var sent []sio.Sent
 	name := strings.TrimPrefix(ref, "refs/tags/")
-	out, err := r.git("", "for-each-ref", "--format=%(objecttype)%1f%(taggername) %(taggeremail)%1f%(contents)", "refs/tags/"+name)
+	out := ""
+	if !isID(ref) { // a commit goes, and no tag
+		out, err = r.git("", "for-each-ref", "--format=%(objecttype)%1f%(taggername) %(taggeremail)%1f%(contents)", "refs/tags/"+name)
+	}
 	if err != nil {
 		return addresses, nil, err
 	}
@@ -74,21 +77,18 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 // pushAddresses gives the addresses that git pushes to for the remote, and the remotes with one of them: what their
 // branches hold here is there. A name that is no remote is an address.
 func (r *Real) pushAddresses(remote string) (addresses, known []string, err error) {
-	out, err := r.git("", "remote", "-v")
+	c, err := r.config()
 	if err != nil {
 		return nil, nil, err
 	}
 	at := map[string][]string{}
-	for _, l := range lines(out) {
-		name, address, _ := strings.Cut(l, "\t")
-		if address, ok := strings.CutSuffix(address, " (push)"); ok {
-			at[name] = append(at[name], address)
-		}
+	for _, n := range c.remotes() {
+		at[n] = c.pushURLs(n)
 	}
 	if len(at[remote]) > 0 {
 		return at[remote], []string{remote}, nil
 	}
-	out, err = r.git("", "ls-remote", "--get-url", "--", remote)
+	out, err := r.git("", "ls-remote", "--get-url", "--", remote)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -243,4 +243,25 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		out = append(out, s)
 	}
 	return []string{address}, out, nil
+}
+
+// pushURLs gives the addresses to which git pushes for the remote named name: its pushurl settings; else those of its url
+// settings of which pushInsteadOf changes the begin; else its url settings. insteadOf changes the begin of the others.
+func (c config) pushURLs(name string) (out []string) {
+	own := c.values["remote."+name+".pushurl"]
+	if len(own) == 0 {
+		own = c.values["remote."+name+".url"]
+		for _, u := range own {
+			if now, ok := c.begins(u, ".pushinsteadof"); ok {
+				out = append(out, now)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	for _, u := range own {
+		out = append(out, c.instead(u))
+	}
+	return out
 }
