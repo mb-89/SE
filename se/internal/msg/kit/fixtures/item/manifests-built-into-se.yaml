@@ -191,10 +191,6 @@
         path: .se/status.json
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
       advice:
         name:
           - benchmark/advice
@@ -218,6 +214,10 @@
       cockpit:
         name:
           - pages/open
+        port: call request answer
+      decide:
+        name:
+          - retro/decide
         port: call request answer
       doc-create:
         name:
@@ -344,7 +344,7 @@
     sentinel: []
     short: agt
     title: Agent binding
-  hash: 3b048b5d54d1
+  hash: 869b0653ac12
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -3857,6 +3857,17 @@
           tool: runs the retro for the agent
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
+      - help: Writes the person's answers to the decisions of the newest retro into its report. The person says them in the chat, in their own words. An answer counts as the session's, never as an act of the person. Say each decision back with its title first. The answer holds what the issue of each blessed decision must say. Words for "Anything else?" become a private note.
+        inputs:
+          - help: 'JSON text, a list with one entry for each decision, such as [{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "yes, with the short name"}]. decision is its number or anything-else; act is bless, decline, ask or pick; a pick names its option; text is what the person said. The last question takes the text alone.'
+            name: answers
+            required: true
+            type: text
+        name: retro answer
+        places:
+          tool: writes the answers of the person into the report, and gives what each issue must say
+        purpose: write what the person said to the decisions of the retro
+        request: retro/decide
     element: learn
     errors:
       - description: The report on the notes still has empty fields, so the retro cannot use it.
@@ -3954,6 +3965,24 @@
         level: error
         name: learn.retro.failed
         remedy: do what the line says, then run se retro again
+      - description: There is no retro on this machine, so there is no decision to answer.
+        fixed: what the command needs is not there
+        id: lrn-017
+        level: error
+        name: learn.retro.none
+        remedy: run se retro
+      - description: The newest retro has no decision of this number.
+        fixed: what the command needs is not there
+        id: lrn-018
+        level: error
+        name: learn.retro.decision
+        remedy: read the report of the newest retro again
+      - description: The answer does not fit the decision, so SE did not write it.
+        fixed: the command stopped here, and nothing after it ran
+        id: lrn-019
+        level: error
+        name: learn.retro.answer
+        remedy: do what the line says, then give the answer again
     help:
       - kind: command
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
@@ -3961,6 +3990,9 @@
       - kind: command
         text: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
+      - kind: command
+        text: Writes the person's answers to the decisions of the newest retro into its report. The person says them in the chat, in their own words. An answer counts as the session's, never as an act of the person. Say each decision back with its title first. The answer holds what the issue of each blessed decision must say. Words for "Anything else?" become a private note.
+        topic: retro answer
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
@@ -4044,6 +4076,21 @@
         topic: lrn-016
         was:
           - learn.retro.failed
+      - kind: error
+        text: 'There is no retro on this machine, so there is no decision to answer. Remedy: run se retro.'
+        topic: lrn-017
+        was:
+          - learn.retro.none
+      - kind: error
+        text: 'The newest retro has no decision of this number. Remedy: read the report of the newest retro again.'
+        topic: lrn-018
+        was:
+          - learn.retro.decision
+      - kind: error
+        text: 'The answer does not fit the decision, so SE did not write it. Remedy: do what the line says, then give the answer again.'
+        topic: lrn-019
+        was:
+          - learn.retro.answer
       - kind: term
         see:
           - note
@@ -4053,7 +4100,7 @@
       - kind: term
         see:
           - retro
-        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
         topic: retro
     owns:
       - format: bench/1
@@ -4078,10 +4125,6 @@
         schema: string | *"~/.se/private.local"
     part: true
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: answer request answer
       add:
         name:
           - notes/add
@@ -4093,6 +4136,10 @@
       collect:
         name:
           - notes/collect
+        port: answer request answer
+      decide:
+        name:
+          - retro/decide
         port: answer request answer
       issues:
         name:
@@ -4149,7 +4196,7 @@
     sentinel: []
     short: lrn
     title: Learn
-  hash: 541c653fde56
+  hash: 889569af06bd
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -4427,10 +4474,6 @@
         what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
       advice:
         name:
           - benchmark/advice
@@ -4567,7 +4610,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: 4e2288a21c50
+  hash: 9cd56369994e
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

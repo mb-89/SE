@@ -66,11 +66,11 @@ package msg
 	}
 }
 
-#requests: "retro/accept": {
-	actions: ["on proposal 2, press \"Accept\""]
-	examples: "accept proposal 2": {
-		from:  {story: "story-07-se-learns-from-its-own-work", line: "retro report: on proposal 2, press \"Accept\""}
-		calls: [{name: "programs/run", ask: {args: {program: "go", args: ["build", ...]}}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: proposal: 2, actor: "person", proof: "page button"}
+#requests: "retro/decide": {
+	commands: ["retro answer"]
+	examples: "bless decision 2": {
+		from: {story: "story-07-se-learns-from-its-own-work", line: "bless decision 2 of the retro, with the short name"}
+		ask: {args: answers: #"[{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "with the short name"}]"#, actor: "agent", session: "s-41"}
+		answer: text: =~"Blessed"
 	}
 }

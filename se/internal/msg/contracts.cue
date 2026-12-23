@@ -717,11 +717,12 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "retro/accept": {
+#requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
-	assume: args: close({proposal: int & >0})
+	does:    "writes what the person said to the decisions of the newest retro into its document, as answers of the session: bless, decline, ask or pick, each with the words; it is no act of the person (F22.e)"
+	wait:    600 // it builds the page again
+	assume: args: close({answers: #Text})
 	guarantee: #Answer
 }
 
