@@ -1,12 +1,16 @@
 package learn
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -17,6 +21,7 @@ import (
 const (
 	raidPath   = "docs/raid.md" // the RAID register (C09)
 	raidFormat = "raid/1"       // C41
+	raidFolder = "raid"         // the entries that are a file each, from the template se-std/item/raid
 	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
 	closeUsage = `se raid close <id> --reason "<why>"`
 	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
@@ -42,7 +47,7 @@ func prefix(kind string) string {
 }
 
 // Raid is `se raid add <type> "<entry>" --p 3 --i 3 --tripwire "..."` (C09): it adds one row to docs/raid.md,
-// with the next id of its type ("R46 added"). A risk names its probability and impact (1 to 5); a risk with
+// with the next id of its type ("R46 added"), after the rows there and the files in raid/. A risk names its probability and impact (1 to 5); a risk with
 // impact 4 or more needs a tripwire. The source is the caller's chat, else the person. Only in an SE project:
 // outside one, foreign is the se new that makes the place one (state.NewRemedy); "" in an SE project.
 func Raid(x sio.IO, args []string, foreign string) cli.Answer {
@@ -59,14 +64,18 @@ func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}
-	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
+	filed, _, err := filedRaid(x.Files)
+	if err != nil {
+		return cli.Fail(errid.StateWrite, "cannot give the entry a number ("+err.Error()+")", "check the files in "+raidFolder+"/, then se raid add again")
+	}
+	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
 		rows, _, err := readRaid(old)
 		if err != nil {
 			return nil, err
 		}
 		top := 0
-		for _, r := range rows {
-			if n, err := strconv.Atoi(strings.TrimPrefix(r[0], prefix(e[1]))); err == nil && r[1] == e[1] {
+		for _, r := range append(rows, filed...) { // a number that a file has is taken too
+			if n, err := strconv.Atoi(strings.TrimPrefix(r[0], prefix(e[1]))); err == nil {
 				top = max(top, n)
 			}
 		}
@@ -172,6 +181,10 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "se raid close takes an id and a reason", closeUsage)
 	}
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
+	if b, err := x.Files.Read(raidFolder + "/" + id + ".md"); err == nil && b != nil {
+		return cli.Refuse(errid.LearnRaidUnknown, id+" is a file of its own, no row of "+raidPath,
+			"write in "+raidFolder+"/"+id+".md: state: 'closed: "+why+"'")
+	}
 	var refusal cli.Answer
 	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
 		rows, closed, err := readRaid(old)
@@ -263,15 +276,63 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	return rows, closed, nil
 }
 
-// loadRaid reads the register from f; no register: no rows.
+// loadRaid reads the register from f, the rows of docs/raid.md and the files in raid/; neither: no rows.
 func loadRaid(f sio.Files) ([]entry, map[string]bool, error) {
+	filed, done, err := filedRaid(f)
+	if err != nil {
+		return nil, nil, err
+	}
 	b, err := f.Read(raidPath)
+	if errors.Is(err, sio.ErrNotFound) {
+		return filed, done, nil
+	} else if err != nil {
+		return nil, nil, err
+	}
+	rows, closed, err := readRaid(b)
+	if err != nil {
+		return nil, nil, err
+	}
+	maps.Copy(closed, done)
+	return append(rows, filed...), closed, nil
+}
+
+// filedRaid reads the entries that are a file each, raid/R1.md, and the ids of those that cannot come true any more. A
+// file with no front matter is no entry.
+func filedRaid(f sio.Files) ([]entry, map[string]bool, error) {
+	names, err := f.List(raidFolder)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil, nil
 	} else if err != nil {
 		return nil, nil, err
 	}
-	return readRaid(b)
+	var rows []entry
+	closed := map[string]bool{}
+	for _, name := range names {
+		id, ok := strings.CutSuffix(name, ".md")
+		if !ok {
+			continue
+		}
+		p := raidFolder + "/" + name
+		b, err := f.Read(p)
+		if err != nil {
+			return nil, nil, err
+		}
+		front, ok := strings.CutPrefix(string(b), "---\n")
+		front, body, end := strings.Cut(front, "\n---\n")
+		if !ok || !end {
+			continue
+		}
+		var v struct{ ID, Type, Probability, Impact, Tripwire, Fallback, From, Check, State string }
+		if err := yaml.Unmarshal([]byte(front), &v); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", p, err)
+		}
+		v.ID = cmp.Or(v.ID, id)
+		text, _, _ := strings.Cut(strings.TrimSpace(body), "\n\n")
+		rows = append(rows, entry{v.ID, v.Type, strings.Join(strings.Fields(text), " "), v.Probability, v.Impact, v.Tripwire,
+			v.Fallback, v.From, v.Check})
+		closed[v.ID] = v.State != "" && v.State != "open" && v.State != "accepted"
+	}
+	return rows, closed, nil
 }
 
 // cellsOf gives the cells of a Markdown table row, or none for another line. "\|" is a "|" in a cell.

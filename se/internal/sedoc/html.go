@@ -337,8 +337,8 @@ func (t *Template) marks(b *bytes.Buffer, n Node, inst any) {
 		fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Keep %s: nothing beats it</p>\n", html.EscapeString(datumLabel))
 		return
 	}
-	fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Suggestion: %s (%s against the datum %s)</p>\n",
-		html.EscapeString(label), signed(totals[best]), html.EscapeString(datumLabel))
+	// the choice alone: the matrix above compares it with the others, so no other option stands here
+	fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Suggestion: %s</p>\n", html.EscapeString(label))
 }
 
 func num(x float64) string { return strconv.FormatFloat(x, 'g', -1, 64) }

@@ -7,6 +7,12 @@
   v: 1
   value: "on"
 - by: se
+  key: checks.languages
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: component.release-notes
   source: default
   type: settings
@@ -602,6 +608,24 @@
   value: error
 - by: se
   key: rule.chk-106.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-107.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-108.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-109.level
   source: default
   type: settings
   v: 1

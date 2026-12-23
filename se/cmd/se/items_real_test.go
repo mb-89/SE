@@ -98,7 +98,7 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	if !strings.Contains(open, "no item REQ-EEEEE") || !strings.Contains(open, "2 open") {
 		t.Errorf("se findings --open: %s\nwant the findings of docs/a.md and docs/z.md", open)
 	}
-	if out := do(se, "check", "--all"); !strings.HasPrefix(out, "checked 3 files: 2 findings") {
+	if out := do(se, "check", "--all"); !strings.HasPrefix(out, "checked 4 files: 2 findings") {
 		t.Errorf("se check --all: %s", out)
 	}
 	if out := do(se, "id", "REQ", "3"); strings.Count(out, "REQ-") != 3 {
