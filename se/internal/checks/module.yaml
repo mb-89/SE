@@ -318,7 +318,7 @@ errors:
     was: se-006
   - id: chk-042
     name: test.not-run
-    description: A check needed test results, and the tests did not run.
+    description: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
     remedy: run se test
     level: warning
     expects: the tests run when a check needs their results

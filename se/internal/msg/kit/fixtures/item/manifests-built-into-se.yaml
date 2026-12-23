@@ -632,7 +632,7 @@
         name: se.failed
         remedy: run it again as the finding says; the finding closes when the command works
         was: se-006
-      - description: A check needed test results, and the tests did not run.
+      - description: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
         expects: the tests run when a check needs their results
         id: chk-042
         level: warning
@@ -1245,7 +1245,7 @@
           - se.failed
           - se-006
       - kind: rule
-        text: 'A check needed test results, and the tests did not run. Remedy: run se test.'
+        text: 'A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it. Remedy: run se test.'
         topic: chk-042
         was:
           - test.not-run
@@ -1725,7 +1725,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 51ee4c7d89a1
+  hash: 3ecdef24db6e
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
