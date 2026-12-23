@@ -3,7 +3,6 @@ package line
 import (
 	"slices"
 	"strings"
-	"sync"
 )
 
 // The option grammar of the programs the guard reads: one table, read by one option reader. Each program names the
@@ -20,7 +19,7 @@ type grammar struct {
 }
 
 // grammars gives the grammar of each program the guard reads options of (C04 error 3; E6: -C, -d, -o, -t, sed -i).
-var grammars = sync.OnceValue(func() map[string]grammar {
+func grammars() map[string]grammar {
 	const run = "unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs " +
 		"delimiter arg-file eof replace output"
 	const writer = "suffix target-directory group mode owner rsh filter exclude include temp-dir expression file " +
@@ -59,7 +58,7 @@ var grammars = sync.OnceValue(func() map[string]grammar {
 		"sort":  {short: "oktST", long: "output key field-separator buffer-size temporary-directory", starts: true},
 		"uniq":  {short: "fsw", long: "skip-fields skip-chars check-chars", starts: true},
 	}
-})
+}
 
 // opt is one option as a command gives it: its name (a letter, or a long name without the dashes) and its value.
 type opt struct{ name, value string }
