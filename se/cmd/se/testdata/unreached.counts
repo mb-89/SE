@@ -4,7 +4,6 @@ internal/help 1
 internal/hub 12
 internal/io/forge 31
 internal/io/harness 1
-internal/io/statedir 1
 internal/io/vcs 1
 internal/items 14
 internal/items/filter 9
@@ -15,8 +14,7 @@ internal/log 1
 internal/module 6
 internal/msg/contract 1
 internal/pages/data 1
-internal/pages/review 39
-internal/pages/review/comments 13
+internal/pages/review 4
 internal/pages/view 18
 internal/private 2
 internal/process 1

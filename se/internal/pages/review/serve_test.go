@@ -62,7 +62,7 @@ func TestImportCommandTakesCopiesOfTheNamedPage(t *testing.T) {
 		"b.html": marked("queue", savedCopy(`"queue.md"`, snap, comment("c-ben-1", "Ben Ray", "2026-12-14T10:00:00Z", "Ben on n3", "n3", "", ""))),
 	}
 	m, s, _ := importer(files)
-	ms, err := m.answer(ask(map[string]any{"files": "a.html b.html"}))
+	ms, err := m.Answer(ask(map[string]any{"files": "a.html b.html"}))
 	a := answerOf(t, ms, err)
 	if !strings.Contains(a.Text, "took 2 of 2 copies of queue") || !strings.Contains(a.Text, "Ana Lima, Ben Ray") {
 		t.Errorf("text %q", a.Text)
@@ -82,7 +82,7 @@ func TestImportCommandRefusesOneCopyAndTakesTheOther(t *testing.T) {
 		"b.html": marked("plan", savedCopy(`"plan.md"`, snap, ana("c-ana-2", "n1"))),
 	}
 	m, _, _ := importer(files)
-	ms, err := m.answer(ask(map[string]any{"page": "queue", "files": "a.html b.html gone.html"}))
+	ms, err := m.Answer(ask(map[string]any{"page": "queue", "files": "a.html b.html gone.html"}))
 	a := answerOf(t, ms, err)
 	all := strings.Join(a.Lines, "\n")
 	for _, want := range []string{"refused b.html: is a copy of plan; expected a copy of queue", "refused gone.html: cannot be read", "taken a.html: Ana Lima"} {
@@ -102,7 +102,7 @@ func TestImportCommandAnswersPlaceGone(t *testing.T) {
 			comment("c-ana-9", "Ana Lima", "2026-12-14T09:00:00Z", "about it", "n9", "", ""))),
 	}
 	m, _, _ := importer(files)
-	ms, err := m.answer(ask(map[string]any{"files": "a.html"}))
+	ms, err := m.Answer(ask(map[string]any{"files": "a.html"}))
 	a := answerOf(t, ms, err)
 	if all := strings.Join(a.Lines, "\n"); !strings.Contains(all, "place gone c-ana-9 of Ana Lima") || !strings.Contains(all, "nearest place is n3") {
 		t.Errorf("lines:\n%s", all)
@@ -128,7 +128,7 @@ func TestImportCommandRefusals(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			m, s, _ := importer(files)
-			_, err := m.answer(ask(c.args))
+			_, err := m.Answer(ask(c.args))
 			r := kit.Refused(t, err)
 			if !strings.Contains(r.Cause, c.want) {
 				t.Errorf("cause %q; want %q", r.Cause, c.want)
@@ -139,7 +139,7 @@ func TestImportCommandRefusals(t *testing.T) {
 		})
 	}
 	var r *msg.Refusal
-	if _, err := mustImporter(files).answer(&msg.Answer{}); !errors.As(err, &r) {
+	if _, err := mustImporter(files).Answer(&msg.Answer{}); !errors.As(err, &r) {
 		t.Errorf("a message that is no request: %v", err)
 	}
 }
@@ -148,10 +148,10 @@ func mustImporter(files map[string][]byte) *Importer { m, _, _ := importer(files
 
 // The page of a copy is read from the meta of its marker, and today's nodes by the reader of a copy (I3).
 func TestCopyPageAndTodayNodes(t *testing.T) {
-	if got := copyPage(marked("queue", []byte("<html></html>"))); got != "queue" {
+	if got := CopyPage(marked("queue", []byte("<html></html>"))); got != "queue" {
 		t.Errorf("copyPage %q", got)
 	}
-	if got := copyPage([]byte("<html></html>")); got != "" {
+	if got := CopyPage([]byte("<html></html>")); got != "" {
 		t.Errorf("copyPage of a bare file %q", got)
 	}
 	nodes := TodayNodes([]byte(`<html><body><h2 id="queue:intro">Intro</h2><p id="n1">One <b>two</b></p></body></html>`))

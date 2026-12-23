@@ -100,6 +100,18 @@ func (s Layers) Get(key string) (Value, error) {
 	return Value{def, "default"}, errors.Join(errs...)
 }
 
+// Who gives the layer that sets key in force, who set it there and why; "default" for none.
+func (s Layers) Who(key string) (scope, by, why string) {
+	for _, l := range s.ls {
+		if text, ok := l.keys[key]; ok {
+			if _, err := s.schema.value(key, text, l.whys[key]); err == nil {
+				return l.scope, l.bys[key], l.whys[key]
+			}
+		}
+	}
+	return "default", "", ""
+}
+
 // SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
 func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
 	var a struct {
@@ -186,13 +198,14 @@ func (s Schema) closest(name string) []string {
 type layer struct {
 	scope, path string
 	keys, whys  map[string]string
+	bys         map[string]string // who set it, where the file says it
 	data        []byte
 }
 
 // read reads one layer as it is on disk (C04: a hand edit applies at the next read, with no finding: CR-11 K8). A
 // layer that is no settings YAML has no keys, and the error says why.
 func read(x sio.IO, scope, p string) (layer, error) {
-	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}}
+	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}, bys: map[string]string{}}
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
 		return l, nil
@@ -210,7 +223,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		mods = keyModules()
 	}
 	for k, e := range entries {
-		l.whys[k] = e.Why
+		l.whys[k], l.bys[k] = e.Why, e.By
 		if e.Module == "" && mods[k] != "" {
 			delete(keys, k)
 		}

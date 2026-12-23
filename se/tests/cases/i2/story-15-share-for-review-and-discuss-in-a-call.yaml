@@ -3,17 +3,17 @@
   text: 'session: export the architecture as a review copy # expect: one HTML file in the project''s review folder; it opens with the network off'
   serves: [S15.r1]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S15.u1.e1
-    call: pending
+    story: story-15-share-for-review-and-discuss-in-a-call
+    look:
+      - told: 1
+      - ran: 2
   want:
-    result:
-      written: true
+    stdout_contains: ['review/form-se-std-pugh-', 'it loads 0 files of others']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The form of a document is its review copy: one file that loads nothing from elsewhere.'
 - id: S15.u2.e1
   source: stories/story-15-share-for-review-and-discuss-in-a-call.md
   text: 'session: bring back the review copies in my downloads # expect: each comment sits at its place in the source as a review comment; no text is changed'
