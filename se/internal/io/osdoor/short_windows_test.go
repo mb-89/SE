@@ -29,7 +29,7 @@ func TestFilesDoorReadsShortNamesAsLong(t *testing.T) {
 	home := os.Getenv("USERPROFILE")
 	short := shortName(t, home)
 	if short == home {
-		t.Skipf("the volume of %s keeps no 8.3 names; the windows-install job's runner does (RUNNER~1)", home)
+		t.Skipf("the volume of %s keeps no 8.3 names; the Windows runner of GitHub does (RUNNER~1)", home)
 	}
 	for _, c := range []struct{ root, p string }{{home, short}, {short, home}} {
 		f := files.Real{Root: t.TempDir(), Rules: files.Rules{Temp: filepath.ToSlash(c.root)}}
