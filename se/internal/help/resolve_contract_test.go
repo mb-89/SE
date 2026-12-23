@@ -37,7 +37,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 	if ss, err := SettingsOf(v); err != nil || len(ss) == 0 {
 		t.Fatalf("SettingsOf the default: %d settings, %v", len(ss), err)
 	}
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 func TestContractSettingsReadsTheExample(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.Given(SettingsName, sessionSetting)
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

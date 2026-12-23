@@ -4,11 +4,11 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
 	"se/internal/process/guards/line"
 	"se/internal/state"
-	"se/internal/templates"
 )
 
 // The rules of the guard for the private files that no commit adds.
@@ -75,20 +75,20 @@ const fewReads = 20
 func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
 	var takes, rest []string
 	for _, p := range untracked {
-		if templates.Viewable(p) && line.Takes(rd.Adds, p) {
+		if derived.Viewable(p) && line.Takes(rd.Adds, p) {
 			takes = append(takes, p)
 		}
 	}
 	for _, p := range changed {
 		switch {
-		case !templates.Viewable(p):
+		case !derived.Viewable(p):
 		case line.Takes(rd.Adds, p) || line.Takes(rd.Updates, p):
 			takes = append(takes, p)
 		default:
 			rest = append(rest, p)
 		}
 	}
-	among, _ := templates.Home(x.Files, rest)
+	among, _ := derived.Home(x.Files, rest)
 	if len(rest) > fewReads || among != "" { // else no start of Git: none of them is a view
 		staged, err := x.VCS.Staged()
 		if err != nil {
@@ -96,6 +96,6 @@ func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remed
 		}
 		takes = append(takes, slices.DeleteFunc(rest, func(p string) bool { return !slices.Contains(staged, p) })...)
 	}
-	cause, remedy = templates.Home(x.Files, takes)
+	cause, remedy = derived.Home(x.Files, takes)
 	return cause, remedy, nil
 }

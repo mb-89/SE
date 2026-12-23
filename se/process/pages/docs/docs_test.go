@@ -16,7 +16,9 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/pages/frame"
+	"se/internal/sedoc"
 	"se/internal/testkit/real"
+	"se/std"
 	kit "se/tests/pages"
 )
 
@@ -27,10 +29,7 @@ func shipped(t *testing.T) []help.Entry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts, err := help.Templates()
-	if err != nil {
-		t.Fatal(err)
-	}
+	ts := help.Templates((&sedoc.Service{Std: std.FS}).ItemTemplates())
 	return append(append(es, help.TemplateEntries(ts)...), help.FieldEntries(ts)...)
 }
 

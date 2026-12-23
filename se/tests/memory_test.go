@@ -139,7 +139,7 @@ func (m *memory) answer(x sio.IO) {
 	x.Hub = hub.Kept(m.daemon)
 	for _, a := range append(app.Answerers(), // and those that the daemon adds
 		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
+		app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}

@@ -2,7 +2,6 @@ package part
 
 import (
 	"io/fs"
-	"sync"
 	"time"
 
 	"se/internal/hub"
@@ -15,7 +14,6 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/templates"
 )
 
 // catalog gives the standard names and the modules that the hub judges a connect value with: those of se, and those in the
@@ -38,9 +36,7 @@ const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
 func languageServer(h module.Host) *lsp.Server {
-	set := sync.OnceValue(func() *templates.Set { s, _ := templates.Load(templates.Default()); return s })
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
-		Templates: func(string) *templates.Set { return set() },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
 			if !at.Known() { // git did not say in time

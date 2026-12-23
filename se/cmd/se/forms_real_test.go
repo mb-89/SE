@@ -13,8 +13,8 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/internal/testkit/real"
+	"se/std"
 )
 
 // PG2.2 (IF5.b, SE_REAL=1): the built se and its daemon take a form that lies outside the project, and write its answers
@@ -42,11 +42,14 @@ func TestRealFormIntoAnItem(t *testing.T) {
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
-	set, _ := templates.Load(templates.Default())
+	requirement, err := (&sedoc.Service{Std: std.FS}).ItemTemplate("requirement")
+	if err != nil {
+		t.Fatal(err)
+	}
 	form := filepath.Join(tmp, "back.html")
 	page := fmt.Sprintf("<!doctype html><html><head><meta name=\"se-template\" content=\"%s\"><meta name=\"se-hash\" content=\"%s\"></head><body>"+
 		"<script type=\"application/json\" id=\"se-answers\">{\"id\":\"F1\",\"title\":\"The road\",\"kind\":\"guess\",\"status\":\"review\"}</script>"+
-		"<script type=\"application/json\" id=\"se-instance\">{}</script></body></html>", set.Get("requirement").Version, sedoc.Hash(map[string]any{}))
+		"<script type=\"application/json\" id=\"se-instance\">{}</script></body></html>", requirement.Ref(), sedoc.Hash(map[string]any{}))
 	if err := os.WriteFile(form, []byte(page), 0o600); err != nil {
 		t.Fatal(err)
 	}
