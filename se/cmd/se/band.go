@@ -65,7 +65,14 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 		list := files.Real{Root: folder, Memory: h.Memory}
 		var ps []statusbar.Below
 		var se []string
-		for _, n := range wstate.Below(list, func(string) bool { return true }) {
+		all := wstate.Below(list, func(string) bool { return true })
+		fresh := all
+		if !look && own == "" {
+			if fresh = above.New(folder, all); len(fresh) == 0 {
+				return
+			}
+		}
+		for _, n := range fresh {
 			top := path.Join(filepath.ToSlash(folder), n)
 			x, ok := fs.Holder(top)
 			switch {
@@ -81,6 +88,16 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 				}
 				ps = append(ps, b)
 			}
+		}
+		if len(ps) == 0 {
+			news := above.New(folder, all)
+			above.Without(folder, all, func(n string) bool {
+				if !slices.Contains(news, n) {
+					return true
+				}
+				in, err := list.List(n)
+				return err != nil || len(in) > 0
+			})
 		}
 		for _, n := range names {
 			_ = above.Watch(n, ps)

@@ -140,6 +140,12 @@ func unfinished(event, cause string, body []byte) sio.Answer {
 	a := sio.Answer{Notice: "SE did not finish its work for the hook " + event + ": " + cause}
 	switch event {
 	case "PostToolUse":
+		var m struct {
+			Tool string `json:"tool_name"`
+		}
+		if _ = json.Unmarshal(body, &m); !slices.Contains([]string{"Write", "Edit", "MultiEdit"}, m.Tool) {
+			return sio.Answer{} // no check follows the end of another tool
+		}
 		a.Event = "post-tool"
 		a.Context = "[SE] not checked yet: SE did not finish the check of this edit (" + cause + "), so that it names no " +
 			"finding does not mean that there is none; remedy: later, run se check on the file"
