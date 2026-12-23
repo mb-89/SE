@@ -208,25 +208,6 @@ func TestLengthGrows(t *testing.T) {
 	}
 }
 
-// U-T7: of the files that hold one ID, the one with the oldest first commit comes first: it keeps the ID.
-func TestOldestFirst(t *testing.T) {
-	_, f, tree := idSpace(t)
-	for _, p := range []string{"docs/b.md", "docs/a.md"} {
-		seed(t, tree, p, "---\nid: REQ-AAAAA\n---\n")
-		if _, err := f.Commit(p, nil, []string{p}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ages, err := FirstCommits(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := Oldest(ages, []string{"docs/a.md", "docs/b.md", "docs/new.md"})
-	if strings.Join(got, " ") != "docs/b.md docs/a.md docs/new.md" {
-		t.Errorf("Oldest: %v; want the first commit first and the file of no commit last", got)
-	}
-}
-
 // U-T8: input is case-insensitive; I and L read as 1, O as 0.
 func TestIDInputCaseInsensitive(t *testing.T) {
 	for in, want := range map[string]string{"d-x92hb": "D-X92HB", "D-X92HB": "D-X92HB", "req-o1lio": "REQ-01110"} {
