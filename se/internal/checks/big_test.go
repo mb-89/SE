@@ -61,3 +61,46 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		}
 	}
 }
+
+// In a repository that holds such files already, only new ones count, and each once: not a new version of one that is there, not a
+// file that an earlier commit took, and not the old recordings beside a small new one.
+func TestOldBigFilesAreLeftAlone(t *testing.T) {
+	tree := files.NewFake(files.Rules{Repo: "/w"})
+	g := vcs.NewFake(tree)
+	_ = g.Init("main")
+	recording := func(p, mark string, n int) { _ = tree.Seed(p, []byte("\x1a\x00"+mark+strings.Repeat("a", n))) }
+	k, _ := shell.KindOf("bash")
+	rd := line.Read(line.Line{Text: "git add -A && git commit -m x", Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
+	commit := func(what, want string) {
+		t.Helper()
+		untracked, changed, err := g.Uncommitted()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cause, _ := Big(sio.IO{Files: tree, VCS: g, Dir: "/w"}, untracked, changed, rd, 1024)
+		if (cause != "") != (want != "") || !strings.Contains(cause, want) || want != "" && strings.Contains(cause, "old") {
+			t.Errorf("%s: %q; want %q", what, cause, want)
+		}
+		if _, err := g.CommitAll(what, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{"old/a.webm", "old/b.webm", "old/c.webm"} {
+		recording(p, "1", 900)
+	}
+	recording("old/large.webm", "1", 5000)
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"old/a.webm", "old/b.webm", "old/c.webm"} {
+		recording(p, "2", 900)
+	}
+	recording("old/large.webm", "2", 6000)
+	recording("small.webm", "1", 100)
+	commit("new versions, and a small new one", "")
+	recording("large.webm", "1", 5000)
+	commit("a large new one", "large.webm (5 KB)")
+	_ = tree.Seed("a.md", []byte("a"))
+	recording("large.webm", "2", 5000)
+	commit("the commit after it", "")
+}
