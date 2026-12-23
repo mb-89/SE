@@ -1286,6 +1286,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   comments can go back to the server instantly… If the review comments are added to a snapshot, then on saving, they
   will be stored, and then you can send back the snapshot with the comments. Again, only the mechanisms are
   generic."
+- **Now:** SE serves no page (DEC-U90): what stands here of a served page is gone; the snapshot stays.
 - **Applies to:** PG3.1 (reworked), PG1.2, PG1.3, PG1.4.
 
 ### DEC-U56 Any page can be reviewed: one menu, one comment system, the review copy is a snapshot
@@ -1304,6 +1305,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, on PG3.1: "A review copy of anything looks the way it looked when we sent it… the document
   view, it's just a setting… a review thing doesn't have to look like a document. A review thing looks like the thing
   we want to review… It's just all going to go through one system… you're over fixating on the documents."
+- **Now:** SE serves no page (DEC-U90): what stands here of a served page is gone; the snapshot stays.
 - **Applies to:** PG3.1 (reworked again), PG1.2, PG1.4, CP1 (the cockpit moves onto the page system later).
 
 ### DEC-U57 Every dependency is a design element; a dependency nothing uses goes
