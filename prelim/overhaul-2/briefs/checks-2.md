@@ -11,6 +11,9 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 | Functions that are not pure | 59 | 30 |
 | Lines of tests | 7,505 | 3,752 |
 
+**Who wins:** the entry that takes away the most lines, starts of programs, reads of files, impure functions or seconds, and loses nothing. Half is the aim; a tenth at
+no loss beats a half with one.
+
 **Ways:** each entry takes its own.
 
 - **a:** Pure first: hand the content in, keep the doors at the edge, then make the tests small.

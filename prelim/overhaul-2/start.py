@@ -18,6 +18,8 @@ WAY = {1: {'a': 'Join first: what stands twice, what only hands on, what no prog
        2: {'a': 'Pure first: hand the content in, keep the doors at the edge, then make the tests small.',
            'b': 'Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.',
            'c': ''}}
+BLANK = ('An empty page: what would the simplest design of {} be that passes these tests? Read the tests, the cases and the callers first, and the old code last. Write '
+         'the design down in half a page, build it beside the old code, and take the old code away when the tests are green.')
 A_WAVE = 5   # groups at once
 
 
@@ -80,8 +82,11 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 |---|---|---|
 {table}
 
+**Who wins:** the entry that takes away the most lines, starts of programs, reads of files, impure functions or seconds, and loses nothing. Half is the aim; a tenth at
+no loss beats a half with one.
+
 **Ways:** each entry takes its own.
-""" + ''.join(f'\n- **{l}:** {WAY[stage][l]}' for l in letters(r, stage)) + (f"\n\n**Seen by others, checked by nobody:**\n{hints}\n" if hints else '\n')
+""" + ''.join(f'\n- **{l}:** {BLANK.format(g["blank"]) if l == "b" and stage == 1 and g.get("blank") else WAY[stage][l]}' for l in letters(r, stage)) + (f"\n\n**Seen by others, checked by nobody:**\n{hints}\n" if hints else '\n')
 
 
 # What runs beside the waves. Their rules are the parts of contests.md with the same name.

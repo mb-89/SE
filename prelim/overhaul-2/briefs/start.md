@@ -38,7 +38,7 @@ These wait:
 - `look-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/look.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
 - `look-d`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/look.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry d. Work to the end and ask nobody.
 
-## Wave 1: learn, pages, testsel, agent, land
+## Wave 1: learn, sedoc, testsel, land, guard
 
 
 **Stage 1**, all at once:
@@ -46,29 +46,29 @@ These wait:
 - `learn-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/learn-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `learn-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/learn-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `learn-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/learn-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
-- `pages-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `pages-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `pages-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
+- `sedoc-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `sedoc-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `sedoc-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
 - `testsel-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/testsel-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `testsel-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/testsel-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `testsel-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/testsel-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
-- `agent-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `agent-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `land-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/land-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `land-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/land-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `guard-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `guard-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
 **Stage 2**, each group as soon as the keeper has joined its stage 1:
 
 - `learn-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/learn-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `learn-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/learn-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `pages-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `pages-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `sedoc-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `sedoc-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `testsel-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/testsel-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `testsel-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/testsel-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `agent-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `agent-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `land-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/land-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `land-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/land-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `guard-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `guard-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
 ## Wave 2: checks, app, page, runner
 
@@ -97,7 +97,7 @@ These wait:
 - `runner-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/runner-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `runner-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/runner-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
-## Wave 3: hub, node, work, guard
+## Wave 3: hub, node, work, pages
 
 
 **Stage 1**, all at once:
@@ -111,8 +111,8 @@ These wait:
 - `work-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/work-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `work-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/work-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `work-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/work-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
-- `guard-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `guard-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `pages-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `pages-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
 **Stage 2**, each group as soon as the keeper has joined its stage 1:
 
@@ -122,10 +122,10 @@ These wait:
 - `node-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/node-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `work-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/work-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `work-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/work-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `guard-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `guard-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/guard-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `pages-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `pages-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/pages-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
-## Wave 4: doors, core, settings, state
+## Wave 4: doors, core, settings, words
 
 
 **Stage 1**, all at once:
@@ -138,8 +138,8 @@ These wait:
 - `core-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/core-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
 - `settings-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/settings-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `settings-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/settings-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `state-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `state-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `words-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `words-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
 **Stage 2**, each group as soon as the keeper has joined its stage 1:
 
@@ -149,10 +149,10 @@ These wait:
 - `core-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/core-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `settings-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/settings-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `settings-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/settings-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `state-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `state-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `words-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `words-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
-## Wave 5: items, git-door, sedoc, words
+## Wave 5: items, git-door, agent, state
 
 
 **Stage 1**, all at once:
@@ -163,10 +163,10 @@ These wait:
 - `git-door-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/git-door-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `git-door-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/git-door-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `git-door-1-c`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/git-door-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry c. Work to the end and ask nobody.
-- `sedoc-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `sedoc-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `words-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `words-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `agent-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `agent-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `state-1-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `state-1-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-1.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
 **Stage 2**, each group as soon as the keeper has joined its stage 1:
 
@@ -174,10 +174,10 @@ These wait:
 - `items-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/items-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 - `git-door-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/git-door-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
 - `git-door-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/git-door-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `sedoc-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `sedoc-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/sedoc-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
-- `words-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
-- `words-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/words-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `agent-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `agent-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/agent-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
+- `state-2-a`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry a. Work to the end and ask nobody.
+- `state-2-b`: Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/state-2.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry b. Work to the end and ask nobody.
 
 ## After the last wave: cases, suite
 

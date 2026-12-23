@@ -11,6 +11,9 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 | Lines of code | 8,655 | 4,328 |
 | Reach: share of the code that a change here can break | 87.7 % | 44 % |
 
+**Who wins:** the entry that takes away the most lines, starts of programs, reads of files, impure functions or seconds, and loses nothing. Half is the aim; a tenth at
+no loss beats a half with one.
+
 **Ways:** each entry takes its own.
 
 - **a:** Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.

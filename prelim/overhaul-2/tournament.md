@@ -69,8 +69,14 @@ One session that took no part decides. Two more machines may run its program. Fo
 5. No entry counts without a green full run at its last commit. The judge runs it again only for the winner.
 6. One review to the winner, 30 minutes for the repair. Single ideas of the others go to the keeper as a list, not as a new round.
 
-**The score** is the sum of the two numbers of the stage, each as less in per cent, and none counts for more than 60. Under 3 points apart,
-the one that loses less for the owner wins.
+**The score.** An entry with a loss that it did not name is out, whatever its numbers. Of the others the most points win:
+
+- the two numbers of the stage, each as less in per cent in its group, by `judge.py measure`; none counts for more than 60
+- the starts of programs, the reads and the writes of one day, each as less in per cent for the whole of SE, times 3: `TestRealCostOfADay` with `SE_REAL=1`.
+  Three times, for on the owner's machines they cost the most
+- the seconds of the full run, as less in per cent for the whole of SE, times 2
+
+Under 3 points apart, the one that a new reader understands sooner wins.
 
 ## The keeper
 
