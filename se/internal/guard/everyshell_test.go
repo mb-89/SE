@@ -291,7 +291,14 @@ func TestTheSameVerdictForAWriteInEveryShell(t *testing.T) {
 	writes := map[string][]string{
 		"bash": {"echo x > %s", "echo x >> %s", "cp a.txt %s", "cp.exe a.txt %s", "mv a.txt %s", "echo x | tee %s", "rm %s", "touch %s", "/usr/bin/cp a.txt %s",
 			`cat a.txt | "/c/Program Files/Git/usr/bin/tee.exe" %s`, "bash.exe -c 'echo x > %s'", "cmd //c 'copy a.txt %s'", "cmd //c 'del /q %s'",
-			"cmd //c 'echo x> %s'", "pwsh -c 'Set-Content %s x'"},
+			"cmd //c 'echo x> %s'", "pwsh -c 'Set-Content %s x'",
+			// a program that changes the file it names, in each form
+			"sed -i s/a/b/ %s", "perl -pi -e s/a/b/ %s", "perl -i -pe 's/a/b/' %s", "perl -pi.bak -e s/a/b/ %s", "perl -i.bak -ne print %s", "perl -0777pi -e s/a/b/ %s",
+			"perl -Mstrict -i -pe s/a/b/ a.txt %s", "perl -pi edit.pl %s", "perl -CSD -i -pe s/a/b/ %s", "perl -pie s/a/b/ %s", "ruby -Eutf-8 -i -pe x %s", "ruby -pi -e x %s", "ruby -i.bak -pe 'gsub(/a/,\"b\")' %s", "ruby -ne print -i %s", "gawk -i inplace '{print}' %s",
+			"awk -iinplace -v a=1 '{print}' %s", "gawk --include=inplace -f a.awk %s", "awk '{print > \"%s\"}' a.txt", "awk '{print \"a -> \" $1 >> \"%s\"}' a.txt", "ed -s %s", "ex -s -c wq %s", "ex -sc '1,$s/a/b/|x' %s", "vim -es -c wq %s",
+			"vim -c 'w! %s' a.txt", "nvim --headless +wq %s", "vi %s", "cat a.txt | sponge %s", "sponge -a %s", "dd if=a.txt of=%s", "truncate -s 0 %s", "install -m 600 a.txt %s",
+			"patch %s a.diff", "patch -p1 -i a.diff %s", "patch -o %s a.txt a.diff", "rsync a.txt %s", "yq -i .a=1 %s", "yq eval --inplace '.a = 1' %s", "dos2unix %s", "unix2dos -n a.txt %s",
+			"pwsh -c 'perl -pi -e s/a/b/ %s'", "find . -name x | xargs perl -pi -e s/a/b/ %s"},
 		"pwsh": {"echo x > %s", "'x' >> %s", "Set-Content %s x", "Set-Content -Path %s -Value x", "Set-Content -Value x -LiteralPath:%s", "set-content -pa %s -enc utf8 x",
 			"sc %s x", "'x' | Set-Content %s", "Add-Content '%s' x", "ac %s x", "'x' | Out-File %s", "Get-Content a.txt | Out-File -Append -FilePath \"%s\"", "Clear-Content %s",
 			"'x' | Tee-Object %s", "Copy-Item a.txt %s", "Copy-Item -Path a.txt -Destination %s -Force", "copy a.txt %s", "cp a.txt %s", "Move-Item a.txt %s", "mi a.txt -Destination:%s",
@@ -337,7 +344,11 @@ func TestTheSameVerdictForAWriteInEveryShell(t *testing.T) {
 		}
 	}
 	for tool, lines := range map[string][]string{
-		"bash": {"cat se.yaml", "cp se.yaml notes/a.md", "pwsh -c 'Get-Content se.yaml'", "cmd //c 'type se.yaml'", "echo 'Set-Content se.yaml x'"},
+		"bash": {"perl -ne print se.yaml", "perl -pe 's/a/b/' se.yaml", "perl -lane print se.yaml", "perl notes/i.pl -i se.yaml", "perl -pe s/a/b/ se.yaml > notes/a.md", "perl -Mi -ne print se.yaml",
+			"perl -Ilib -ne print se.yaml", "ruby -ne print se.yaml", "ruby -rjson -ne print se.yaml", "awk '{print}' se.yaml", "awk -i lib '{print}' se.yaml", "awk '$1 > \"se.yaml\"' a.txt",
+			"awk -F: '{print $1 > \"notes/a.md\"}' se.yaml", "gawk -f inplace se.yaml", "awk '{print \"<b>se.yaml</b>\" \">\" \"se.yaml\"}' a.txt", "vim -R se.yaml", "view se.yaml", "vim -c 'w notes/a.md' -R se.yaml", "yq .a se.yaml", "yq eval .a se.yaml",
+			"patch notes/a.md se.yaml", "patch --dry-run se.yaml a.diff", "patch -i se.yaml notes/a.md", "patch -o notes/a.md se.yaml a.diff", "dos2unix -n se.yaml notes/a.md",
+			"dos2unix -i se.yaml", "git apply --stat a.diff", "cat se.yaml", "cp se.yaml notes/a.md", "pwsh -c 'Get-Content se.yaml'", "cmd //c 'type se.yaml'", "echo 'Set-Content se.yaml x'"},
 		"pwsh": {"Get-Content se.yaml", "gc se.yaml | Select-String x", "Copy-Item se.yaml notes/a.md", "Copy-Item -Destination notes/a.md -Path se.yaml",
 			"Set-Content -Path notes/a.md -Value 'x > se.yaml'", "Set-Content notes/a.md se.yaml", "'se.yaml' | Out-File notes/a.md", "Write-Output 'Set-Content se.yaml x'",
 			"$env:A = 'se.yaml'", "Remove-Item Env:A", "Set-Item Env:A /etc/a", "Test-Path /etc/a", "ls 2>$null", "git status *> $null", "if (1 -gt 0) { ls }",

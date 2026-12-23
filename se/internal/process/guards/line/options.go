@@ -15,6 +15,7 @@ type grammar struct {
 	optional string // the letters that take a value only in their own word (sed -i.bak)
 	long     string // the long options that take a value: after "=", or in the next word
 	starts   bool   // a long option may be written as a start of its name (sort --out)
+	stops    bool   // the options end at the first plain word: what follows are words of the script or of the files (perl)
 	prefix   bool   // the program runs the rest of the line (env, sudo, xargs): the guard strips it
 }
 
@@ -24,6 +25,8 @@ func grammars() map[string]grammar {
 		"delimiter arg-file eof replace output"
 	const writer = "suffix target-directory group mode owner rsh filter exclude include temp-dir expression file " +
 		"line-length size reference iterations random-source"
+	awk := grammar{short: "eEfFilv", long: "source exec file field-separator include load assign", stops: true}
+	vim := grammar{short: "cSuiTwW", long: "cmd listen server"}
 	return map[string]grammar{
 		"env": {short: "uCS", long: run, prefix: true}, "timeout": {short: "sk", long: run, prefix: true},
 		"nohup": {long: run, prefix: true}, "setsid": {long: run, prefix: true}, "nice": {short: "n", long: run, prefix: true},
@@ -39,6 +42,14 @@ func grammars() map[string]grammar {
 		"mkdir": {short: "m", long: writer}, "rmdir": {long: writer}, "chmod": {long: writer},
 		"chown": {long: writer}, "chgrp": {long: writer},
 		"sed": {short: "efl", optional: "i", long: "expression file line-length"},
+
+		// the programs that change the files they name
+		"perl": {short: "eEI", optional: "iMmFxCDd", stops: true}, "ruby": {short: "eIrCE", optional: "iFKWxT", stops: true},
+		"awk": awk, "gawk": awk, "mawk": awk, "nawk": awk, "sponge": {},
+		"patch": {short: "iodprBDFVYzg", long: "input output directory strip reject-file prefix ifdef fuzz version-control basename-prefix suffix get read-only"},
+		"ed":    {short: "p", long: "prompt"}, "ex": vim, "vi": vim, "vim": vim, "nvim": vim,
+		"yq": {short: "opI", long: "output-format input-format indent from-file expression"}, "dos2unix": {short: "cD", long: "convmode display-enc"},
+		"unix2dos": {short: "cD", long: "convmode display-enc"},
 
 		"curl": {short: "AbcCdDeEFHKmoPQrTtuUwxXyYz", long: "output output-dir dump-header cookie-jar trace " +
 			"trace-ascii stderr libcurl etag-save url data data-raw data-binary data-urlencode data-ascii json header " +
@@ -132,6 +143,10 @@ func (g grammar) read(args []string) command {
 		}
 		opts, n := g.option(args[i:])
 		if n == 0 {
+			if g.stops {
+				c.plain = append(c.plain, args[i:]...)
+				break
+			}
 			c.plain = append(c.plain, args[i])
 			continue
 		}

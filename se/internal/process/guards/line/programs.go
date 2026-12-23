@@ -51,6 +51,8 @@ func effects(args []string) effect {
 		}
 	case "sed":
 		ef = sed(c)
+	case "perl", "ruby", "awk", "gawk", "mawk", "nawk", "ed", "ex", "vi", "vim", "nvim", "patch", "sponge", "yq", "dos2unix", "unix2dos":
+		ef.writes = changed(prog, c)
 	case "curl":
 		ef.writes = curl(c)
 	case "wget", "tar", "unzip":
