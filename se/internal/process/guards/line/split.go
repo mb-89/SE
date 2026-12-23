@@ -19,10 +19,13 @@ const (
 	tempDir  = tempRoot + "/1/2/3" // so that ../.. does not leave it: nobody knows what lies around the root
 )
 
+// callDir is the folder of the call in the value of a word ($PWD): the reader takes a path from there.
+const callDir = "/\x02"
+
 // made gives the folder that the substitution s makes with mktemp -d, or names with pwd; unknown for any other one.
 func made(s string, vars func(string) (string, bool)) string {
-	in := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(s, "$("), ")"))
-	if len(in) == 1 && strings.Trim(in[0], "`") == "pwd" {
+	in := strings.Fields(strings.Trim(strings.TrimSuffix(strings.TrimPrefix(s, "$("), ")"), "`"))
+	if len(in) > 0 && in[0] == "pwd" {
 		if dir, ok := vars("PWD"); ok {
 			return dir
 		}
@@ -184,7 +187,9 @@ func varName(rs []rune) (string, int) {
 		return "", len(rs)
 	case n > start:
 		return string(rs[:n]), n
-	case strings.ContainsRune("0123456789?!@*#-$'", rs[0]):
+	case strings.ContainsRune("123456789", rs[0]): // an argument of a function
+		return string(rs[:1]), 1
+	case strings.ContainsRune("0?!@*#-$'", rs[0]):
 		return "", 1
 	}
 	return "", 0

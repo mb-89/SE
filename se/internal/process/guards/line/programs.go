@@ -17,6 +17,7 @@ type effect struct {
 	writes []string    // the files it writes or removes
 	trees  []tree      // the folders it may empty
 	links  [][2]string // each link it makes and the file it leads to
+	but    []string    // the names that a removal leaves (Remove-Item -Exclude)
 }
 
 // effects gives what the simple command args does to files.
@@ -37,7 +38,7 @@ func effects(args []string) effect {
 	case "tee", "truncate", "touch", "mkdir", "rmdir", "shred":
 		ef.writes = c.plain
 	case "rm":
-		ef.writes, ef.trees = c.plain, folders(nil, false, c.plain...)
+		ef.writes, ef.trees, ef.but = c.plain, folders(nil, false, c.plain...), c.values("exclude")
 	case "chmod", "chown", "chgrp":
 		if len(c.plain) > 0 {
 			ef.writes = c.plain[1:] // the mode or the owner

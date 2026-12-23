@@ -27,7 +27,24 @@ func heavy() map[string]string {
 	for i := range 8 {
 		loops += fmt.Sprintf("for v%d in 1 2 3 4 5 6 7 8 9; do cd s$v%d; ", i, i)
 	}
+	files := func(n int, name string) string { return many(n, " "+name+"-#") }
+	in := func(turns int, body string) string { // three loops, one in the other
+		values := strings.TrimSpace(many(turns, "# "))
+		return "for a in " + values + "; do for b in " + values + "; do for c in " + values + "; do " + body + "; done; done; done"
+	}
 	return map[string]string{
+		"settings files in loops":          in(12, "rm -f"+files(10, ".se/sessions/$a-$b-$c")),
+		"files in loops":                   in(12, "touch"+files(20, "o/$a-$b-$c")),
+		"a push in loops":                  in(16, "git push origin r$a-$b-$c"),
+		"a program in loops":               in(16, "node run.js --a $a --b $b --c $c > out/$a-$b-$c.txt"),
+		"folders in loops":                 in(12, "mkdir -p $a/$b/$c; cd $a/$b/$c; ls; cd -"),
+		"a long path":                      "cd " + many(30000, "a/") + "\n" + many(900, "touch #; "),
+		"a long temporary path":            "cd /tmp/" + many(1000, "b#/") + "\n" + many(400, "rm x1 x2 x3; "),
+		"settings files":                   many(200, "rm"+files(60, ".se/sessions/a")+"\n"),
+		"branches":                         many(900, "git push origin"+files(20, "b")+"\n"),
+		"folders of a program":             many(100, "gen"+files(200, "d")+"\n") + many(300, "cd e#; ls\n"),
+		"calls of a function":              "f() { ls $1; }; " + many(900, "f a#; "),
+		"calculations and tests":           many(400, "((#)) && [[ -d x ]]&& ls; "),
 		"folders that are missing":         many(60, "cd gone#; make\n"),
 		"folders, and back":                many(60, "cd gone#; make; cd ..\n"),
 		"folders behind tests":             many(60, "if [ -d p# ]; then cd p#; fi\n"),
@@ -58,7 +75,10 @@ func heavy() map[string]string {
 	}
 }
 
-// Any line has an answer in a bounded work: the test counts what the guard asks of the disk, and a line without a bound would never end it.
+// mostMade bounds the allocations of the reading of a line, a measure of its work that no other program changes: about a tenth of a second.
+const mostMade = 350_000
+
+// Any line has an answer in a bounded work: the test counts what the guard asks of the disk and what it allocates.
 // A line over the bound is judged more strictly, never less: the push in it stays refused.
 func TestEachLineHasAnAnswerInBoundedWork(t *testing.T) {
 	x := newTable(t, "main")
@@ -75,9 +95,36 @@ func TestEachLineHasAnAnswerInBoundedWork(t *testing.T) {
 					t.Errorf("%s: %s: %d looks at %s; want one", tool, name, n, p)
 				}
 			}
+			made := testing.AllocsPerRun(1, func() { Where(action("agent", "hook", tool, text), x.place.Env, nil) })
+			if made > mostMade {
+				t.Errorf("%s: %s: %.0f allocations; want fewer than the work of a line", tool, name, made)
+			}
 			if tool == "bash" && x.rules(tool, text) == "" {
 				t.Errorf("%s: %s: no rule refuses the push in the line", tool, name)
 			}
+		}
+	}
+}
+
+// A list, a loop and a pattern of PowerShell are bounded as those of bash are, and the act behind them stays refused.
+func TestEachListOfPowerShellIsReadInBoundedWork(t *testing.T) {
+	x := newTable(t, "main")
+	var b strings.Builder
+	for i := range 3000 {
+		fmt.Fprintf(&b, "'d%d',", i)
+	}
+	list := b.String() + "'z'"
+	for _, line := range []string{
+		"$r = " + list + "; " + strings.Repeat("Remove-Item $r; ", 300), "foreach ($a in " + list + ") { cd $a; ls }; ", strings.Repeat("@(", 20000) + "; ",
+		"foreach ($a in " + list + ") { foreach ($b in " + list + ") { foreach ($c in " + list + ") { cd $a/$b/$c; ls } } }; ",
+		strings.Repeat("Remove-Item * -Include *.a,*.b,*.c,*.d,*.e,*.f,*.g,*.h -Exclude x,y,z\n", 300),
+	} {
+		line += "git push origin main"
+		if made := testing.AllocsPerRun(1, func() { Where(action("agent", "hook", "pwsh", line), x.place.Env, nil) }); made > mostMade {
+			t.Errorf("%.60s: %.0f allocations; want fewer than the work of a line", line, made)
+		}
+		if x.rules("pwsh", line) == "" {
+			t.Errorf("%.60s: no rule refuses the push in the line", line)
 		}
 	}
 }
@@ -107,6 +154,8 @@ func TestALineWithSomeFoldersIsReadExactly(t *testing.T) {
 		"for d in api web cli docs a b c d e f; do cd /other/$d || exit 1; make; git status | head -3; cd - ; done; cd /other && git push origin main",
 		"cd /other\n" + strings.Repeat("if ls; then make; else make clean; fi\nfor a in 1 2 3; do ls $a; done\n", 20) + "git push origin main",
 		strings.Repeat("cd /other && make && cd /tmp/se && ls; ", 20) + "cd /tmp/se && git commit -m x",
+		"for a in 1 2 3 4 5 6 7 8 9 10 11 12; do for b in 1 2 3 4 5 6 7 8 9 10 11 12; do for c in 1 2 3 4 5; do node run.js --a $a --b $b --c $c > out/$a-$b-$c.txt; done; done; done",
+		"for a in 1 2 3 4 5 6 7 8 9 10 11 12; do for b in 1 2 3 4 5 6 7 8 9 10 11 12; do git push origin work/$a-$b; rm -f o/$a-$b.log; done; done; cd /other && git push origin main",
 	} {
 		if got := x.rules("bash", line); got != "" {
 			t.Errorf("%s: %q; want none", line, got)

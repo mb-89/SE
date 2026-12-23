@@ -203,7 +203,8 @@ func split(s string, ps bool, again *int) (line, error) {
 			i = j
 		case !ps && r == '(' && !inWord && arithmetic(rs, i, again):
 			i, _ = closing(rs, i, ps)
-		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur, again): // [[ a < b && (c || d) ]]
+			raw.Words, raw.Ends = append(raw.Words, string(rs[start:i+1])), append(raw.Ends, i+1) // no program, but && and || may stand behind it
+		case !ps && strings.ContainsRune("()<>|&", r) && !(inWord && !w.quoted && b.String() == "]]") && inTest(cur, again): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
 		case r == '#' && !inWord:

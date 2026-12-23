@@ -76,13 +76,13 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 }
 
 // gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
-func gitFolder(at string, args []string) (dir string, moved bool) {
+func (rd *Reading) gitFolder(at string, args []string) (dir string, moved bool) {
 	if len(args) == 0 || shell.Program(args[0]) != "git" {
 		return at, false
 	}
 	g := gitOf(args[1:])
 	for _, d := range g.chdirs {
-		at = cd(at, []string{d}, "")
+		at = rd.cd(at, []string{d}, "")
 	}
 	return at, len(g.chdirs) > 0
 }

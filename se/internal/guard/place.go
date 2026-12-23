@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"path"
 	"slices"
+	"strings"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -20,9 +21,18 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if at.Files == nil {
 		return nil
 	}
+	dir := path.Clean(at.Path("."))
+	in, none := at.Files.Rel(dir)
+	top := strings.ToLower(strings.TrimSuffix(dir, "/"+in) + "/") // of the repository, when the call works in it
 	rel := func(t string) (string, bool) {
-		p, err := at.Files.Rel(at.Path(t))
-		return p, err == nil
+		abs := at.Path(t)
+		if p, err := at.Files.Rel(abs); err == nil {
+			return p, true
+		}
+		if none != nil || strings.HasPrefix(top, strings.ToLower(strings.TrimSuffix(path.Clean(abs), "/")+"/")) {
+			return "..", false
+		}
+		return "", false
 	}
 	var rd line.Reading
 	switch l, sh := line.Of(a); {
@@ -109,7 +119,7 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 	in := func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) }
 	switch l, sh := line.Of(a); {
 	case sh:
-		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, in, nil, nil)
+		rd := line.Read(l, env, line.Nowhere, in, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)
@@ -127,7 +137,7 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	var writes []string
 	switch l, sh := line.Of(a); {
 	case sh:
-		writes = line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Targets
+		writes = line.Read(l, at.Env, line.Nowhere, nil, nil, nil).Targets
 	case slices.Contains(writeTools(), a.Tool):
 		writes = a.Paths
 	}

@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	sio "se/internal/io"
@@ -44,12 +45,15 @@ type Reading struct {
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
 	made     []string // the tags that the line made, for the pushes after it
-	// rel gives the path in the repository of a path as targets are given; false outside the repository
+	// rel gives the path in the repository of a path as targets are given; false outside the repository, with ".." when the path may
+	// hold it
 	rel func(t string) (string, bool)
 	// there says whether a path, as targets are given, is a folder now; nil: each is
 	there     func(t string) bool
 	news      []string                  // the folders that the line makes
-	unread    []string                  // the words of them that hold a variable, as the line writes them
+	words     []string                  // the words of them that hold a variable, as the line writes them
+	seen      map[string]bool           // the hits and the targets that are kept
+	size      int                       // the text read since the last piece of work
 	looked    map[string]bool           // what there said
 	functions map[string][]shell.Simple // the bodies of the functions of the line
 	calls     map[string]spots          // the functions whose body is read now, with the places of their call
@@ -61,8 +65,8 @@ type Reading struct {
 
 // Written reads a write of the file t by a tool that writes one file, against the entries paths.
 func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
-	rd := Reading{Targets: []string{t}, rel: rel, paths: paths}
-	rd.guarded([]file{{path: t}}, nil)
+	rd := Reading{Targets: []string{t}, rel: rel, paths: paths, seen: map[string]bool{}}
+	rd.guarded([]file{{path: t}}, nil, nil)
 	return rd
 }
 
@@ -121,7 +125,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 }
 
 // shown gives a text for a person: an ellipsis stands for what the guard cannot read.
-func shown(s string) string { return strings.ReplaceAll(s, unknown, "…") }
+func shown(s string) string { return strings.NewReplacer(unknown, "…", callDir, "$PWD").Replace(s) }
 
 // hasBranch says whether the branch b is there.
 func hasBranch(g sio.VersionControl, b string) bool {
@@ -148,7 +152,7 @@ func Of(a *msg.Action) (Line, bool) {
 // too much for the second is Unread: no line goes without an answer.
 func Read(line Line, env map[string]string, rel func(string) (string, bool), there func(string) bool, paths, commands []Entry) Reading {
 	rd := &Reading{rel: rel, there: there, paths: paths, commands: commands,
-		looked: map[string]bool{}, functions: map[string][]shell.Simple{}, calls: map[string]spots{}}
+		looked: map[string]bool{}, seen: map[string]bool{}, functions: map[string][]shell.Simple{}, calls: map[string]spots{}}
 	read := func(work int, at spots) bool {
 		rd.left, rd.named = work, map[string]string{}
 		rd.branch, rd.moved, rd.made = "", false, nil
@@ -176,6 +180,14 @@ func Read(line Line, env map[string]string, rel func(string) (string, bool), the
 func (rd *Reading) work(n int) {
 	if rd.left -= n; rd.left < 0 {
 		panic(errWork)
+	}
+}
+
+// text counts n letters that the guard reads.
+func (rd *Reading) text(n int) {
+	if rd.size += n; rd.size >= bytesOfWork {
+		rd.work(rd.size / bytesOfWork)
+		rd.size %= bytesOfWork
 	}
 }
 
@@ -228,21 +240,19 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 	rd.work(max(1, len(h)))
 	known := looks(vars, k)
 	lookup := func(n string) (string, bool) {
-		switch one := len(h) == 1; {
-		case !strings.EqualFold(n, "PWD") || one && h[0].dir == "": // the shell sets PWD at each cd
+		switch {
+		case !strings.EqualFold(n, "PWD"):
 			return known(n)
-		case one && isAbs(h[0].dir):
+		case len(h) > 1 || h[0].dir == unknownDir: // the shell sets PWD at each cd
+			return "", false
+		case isAbs(h[0].dir):
 			return h[0].dir, true
 		}
-		return "", false
+		return strings.TrimSuffix(callDir+"/"+h[0].dir, "/"), true
 	}
-	size := 0
 	value := func(w string) (string, bool) {
 		v, ok := expand(w, lookup)
-		if size += len(w) + len(v) + 32; size >= bytesOfWork {
-			rd.work(size / bytesOfWork * len(h))
-			size %= bytesOfWork
-		}
+		rd.text((len(w) + len(v) + 100) * len(h))
 		return v, ok
 	}
 	for _, w := range slices.Concat(c.Words, c.Redirects) { // the shell runs their substitutions first
@@ -267,6 +277,10 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 	split := false // a variable gave more than one word
 	for _, w := range words {
 		v, _ := value(w)
+		if k == shell.Pwsh && strings.Contains(v, shell.List) {
+			args = append(args, strings.Split(v, shell.List)...)
+			continue
+		}
 		if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
 			args, split = append(args, fs...), true
 			continue
@@ -315,13 +329,13 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 	at := slices.Clone(h) // where the command runs: env -C and sudo -D move it for the command alone
 	for i := range at {
 		for _, d := range chdirs {
-			at[i] = at[i].to(cd(at[i].dir, []string{d}, ""))
+			at[i] = at[i].to(rd.cd(at[i].dir, []string{d}, ""))
 		}
 	}
 	hint := rd.hint(h)
 	ef := effects(args)
 	git := len(args) > 0 && shell.Program(args[0]) == "git"
-	own := 0 // the places in which git works in this repository
+	own, first := 0, false // the places in which git works in this repository, and whether the first one is
 	unread := false
 	for i, p := range at {
 		sure := i == 0 && (rd.straight || len(at) == 1) // the rules on what lies outside are asked here
@@ -333,11 +347,12 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 					continue
 				}
 				f, known := p.path(t)
+				rd.text(len(f) + 100)
 				if inTemp(f) {
 					continue
 				}
-				if known && sure && !slices.Contains(rd.Targets, f) {
-					rd.Targets = append(rd.Targets, f)
+				if known && sure && !rd.seen[f] {
+					rd.seen[f], rd.Targets = true, append(rd.Targets, f)
 				}
 				written = append(written, file{f, !known, hint})
 			}
@@ -351,13 +366,19 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 			}
 		}
 		for _, t := range ef.trees {
-			if isKnown(t.dir) {
-				t.dir, _ = p.path(t.dir)
-				t.hint = hint
-				trees = append(trees, t)
+			if !isKnown(t.dir) || p.mild && p.dir != unknownDir {
+				continue
 			}
+			rd.text(400) // it is compared with each part of each guarded path
+			in := p
+			if p.mild { // the folder that the line makes
+				in = p.to(join(p.near(), newDir))
+			}
+			t.dir, _ = in.path(t.dir)
+			t.hint = hint
+			trees = append(trees, t)
 		}
-		gitAt, moved := gitFolder(p.dir, args)
+		gitAt, moved := rd.gitFolder(p.dir, args)
 		known := gitAt != unknownDir
 		asked := known || p.dir == unknownDir
 		if !known { // in an unknown folder git works in the last one known
@@ -377,7 +398,7 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 				}
 			}
 			if _, in := rd.rel(gitAt); in && asked {
-				own++
+				own, first = own+1, first || i == 0
 				rd.adds(gitAt, args)
 			}
 			in := place{dir: gitAt}
@@ -390,13 +411,13 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 					trees = append(trees, tree{dir: gitAt, untracked: true, hint: hint})
 				}
 				for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
-					if isKnown(t) {
+					if known || isKnown(t) {
 						written = append(written, file{join(gitAt, t), !known, hint})
 					}
 				}
 			}
 		}
-		rd.guarded(written, trees)
+		rd.guarded(written, trees, ef.but)
 		if len(args) > 0 && !moves(args[0]) && asked && !slices.Contains(rd.Places, gitAt) {
 			rd.Places = append(rd.Places, gitAt)
 		}
@@ -405,7 +426,7 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 		if own == len(at) && !at.lost() && !rd.over && !unread {
 			hint = "" // no other folder helps
 		}
-		rd.git(args, vars, hint)
+		rd.git(args, vars, hint, first || !rd.over)
 	}
 	if len(args) == 0 {
 		return args, nil
@@ -417,7 +438,7 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 				rd.named[n] = v
 			}
 		}
-	case args[0] == "export":
+	case oneOf("export local declare typeset readonly", args[0]):
 		for _, a := range args[1:] {
 			if n, v, ok := assignment(a); ok {
 				vars[n] = v
@@ -454,18 +475,22 @@ func (rd *Reading) hint(h spots) string {
 // plainly are the ways to change the folder that leave no doubt.
 const plainly = "cd FOLDER || exit 1 before the commands, or cd FOLDER && COMMAND, or git -C FOLDER"
 
-// hit keeps the hit h once.
+// hit keeps the hit h once: of a match that asks for no branch, the first one is enough.
 func (rd *Reading) hit(h Hit) {
-	if !slices.ContainsFunc(rd.Hits, func(g Hit) bool {
-		return g.Rule == h.Rule && g.Cause == h.Cause && g.branch == h.branch && g.on == h.on && g.moved == h.moved &&
-			slices.Equal(g.words, h.words) && slices.Equal(g.names, h.names) && slices.Equal(g.made, h.made)
-	}) {
-		rd.Hits = append(rd.Hits, h)
+	key := h.Rule + "\n" + h.Match + "\n"
+	if h.branch != "" {
+		key += strings.Join(slices.Concat([]string{h.branch, h.on, strconv.FormatBool(h.moved)}, h.names, []string{"\n"}, h.made), "\n")
+	}
+	if !rd.seen[key] {
+		rd.seen[key], rd.Hits = true, append(rd.Hits, h)
 	}
 }
 
 // maxTurns bounds the turns of a loop that the guard reads.
 const maxTurns = 16
+
+// Nowhere is the rel of Read for a call in no repository: nobody knows where one is.
+func Nowhere(string) (string, bool) { return "..", false }
 
 // WithChat gives the shell line with ` --chat <chat>` after each se it runs (CR-13 #815), read with the environment
 // env: se reads it as the agent's chat; every other command stays as it was typed, so the person's permission rules of the
@@ -474,7 +499,7 @@ func WithChat(line Line, env map[string]string, chat string) string {
 	if chat == "" {
 		return line.Text
 	}
-	at := Read(line, env, func(string) (string, bool) { return "", false }, nil, nil, nil).chats
+	at := Read(line, env, Nowhere, nil, nil, nil).chats
 	rs := []rune(line.Text)
 	for i := len(at) - 1; i >= 0; i-- {
 		rs = slices.Insert(rs, at[i], []rune(" --chat "+shell.Quote(chat))...)
@@ -483,8 +508,8 @@ func WithChat(line Line, env map[string]string, chat string) string {
 }
 
 // git reads a git command in the repository: the entries with {dev}, {release} or {tag} it matches, with the branches
-// or the tags it writes, the branch it switches to, and the tag it makes.
-func (rd *Reading) git(args []string, vars map[string]string, hint string) {
+// or the tags it writes, and, when it surely works there (here), the branch it switches to and the tag it makes.
+func (rd *Reading) git(args []string, vars map[string]string, hint string, here bool) {
 	sub, rest, _ := gitSub(args[1:])
 	names := landed(sub, rest)
 	for _, e := range rd.commands {
@@ -503,6 +528,9 @@ func (rd *Reading) git(args []string, vars map[string]string, hint string) {
 	}
 	if sub == "commit" {
 		rd.Commits = true
+	}
+	if !here {
+		return
 	}
 	if sub == "tag" && gitWritesIn(args) {
 		if c := landGrammar(sub).read(rest); len(c.plain) > 0 && !c.has("d", "delete") {
@@ -612,24 +640,37 @@ func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) 
 const unknownDir = "?"
 
 // cd gives the folder after `cd args` from dir; home is HOME, where cd with no folder goes ("" unknown).
-func cd(dir string, args []string, home string) string {
+func (rd *Reading) cd(dir string, args []string, home string) string {
 	for len(args) > 0 && slices.Contains([]string{"-P", "-L", "-e", "--"}, args[0]) {
 		args = args[1:]
 	}
 	if len(args) == 0 {
 		args = []string{cmp.Or(home, "-")}
 	}
+	to := args[0]
 	switch {
-	case inTemp(args[0]) && !isKnown(args[0]):
-		return tempDir
-	case args[0] == "-" || !isKnown(args[0]) || strings.ContainsAny(clean(args[0]), "*?[") || leaves(dir, args[0]):
+	case to == "-" || strings.HasPrefix(to, unknown) || leaves(dir, to) || dir == unknownDir && !isAbs(to):
 		return unknownDir
-	case len(args[0]) > 2 && args[0][1] == ':' && !isAbs(args[0]):
+	case strings.ContainsAny(to, unknown+"*?["):
+		return rd.aside(join(dir, to))
+	case len(to) > 2 && to[1] == ':' && !isAbs(to):
 		return dir // C:Usersme: bash took the backslashes of a path with no quotes, so this cd fails
-	case dir == unknownDir && !isAbs(args[0]):
+	}
+	return join(dir, to)
+}
+
+// aside gives the folder at, whose name the guard reads only in part. Where the part before lies outside the repository and does not hold
+// it, the folder is no part of the project, as a temporary one; any other one is unknown.
+func (rd *Reading) aside(at string) string {
+	i := strings.IndexAny(at, unknown+"*?[")
+	if i < 0 || inTemp(at) {
+		return at
+	}
+	in := at[:strings.LastIndex(at[:i], "/")+1]
+	if p, ok := rd.rel(in); in == "" || ok || p == ".." {
 		return unknownDir
 	}
-	return join(dir, args[0])
+	return tempDir + path.Clean("/"+at)
 }
 
 // turn is the argument of pushd that turns its list of folders.
@@ -642,7 +683,13 @@ func moves(w string) bool { return slices.Contains([]string{"cd", "pushd", "popd
 func isAbs(p string) bool { return path.IsAbs(p) || sio.Drive(p) }
 
 // clean cleans a path of a command; Windows takes both slashes.
-func clean(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }
+func clean(p string) string {
+	p = strings.ReplaceAll(p, `\`, "/")
+	if t, ok := strings.CutPrefix(p, callDir); ok {
+		p = "." + t
+	}
+	return path.Clean(p)
+}
 
 // inside gives a file the entry e names: its file, or a file in its folder. A file in a folder entry stands as
 // chat.yaml, as the chat layers in .se/sessions/ are named (C04).
@@ -691,9 +738,13 @@ func reaches(p, q string) bool {
 // targets gives them, with the shell's patterns); of those written after a cd the guard cannot follow, whose folder
 // may be the root (any such path there); of the files a removal of whole folders may take (rm, mv, find -delete and the
 // like: the folders that hold the paths, and their name tests). A file entry is a tracked file: a removal of untracked
-// files leaves it; a folder entry holds local files (C41).
-func (rd *Reading) guarded(written []file, trees []tree) {
+// files leaves it; a folder entry holds local files (C41). The command leaves the names but.
+func (rd *Reading) guarded(written []file, trees []tree, but []string) {
 	add := func(e Entry, p, hint string) {
+		top, _, _ := strings.Cut(e.Match, "/")
+		if slices.ContainsFunc(but, func(b string) bool { return matches(b, top) }) {
+			return
+		}
 		e.Hint = hint
 		rd.hit(Hit{Entry: e.At(p)})
 	}

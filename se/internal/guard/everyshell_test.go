@@ -446,6 +446,16 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			"cd /other; break; cd /w/proj; %s", "popd && cd /other; %s", "cd - && cd /other; %s",
 			"for i in a; do continue; if ls; then ls; fi done || cd /other; %s", "for i in a; do { cd /other; exit; } done | cat; %s", "cd /other & break; %s", "{ T=/other; ls; } | cat; cd \"$T\"; %s", "X=/other & cd $X; %s", "cd /other; while true; do cd /w/proj; eval break; done; %s",
 			"cd /other; for a in x; do for b in y; do cd /w/proj; break 2; done; cd /other; done; %s", "set -e; { [ -f x ] && cd /other; }; %s",
+			// the line makes a folder in it or beside it, or one that the guard cannot read: it may be the project itself
+			"R=$PWD; mkdir -p \"$R/x\"; cd \"$R\"; %s", "R=$(git rev-parse --show-toplevel); mkdir -p \"$R/dist\" && cd \"$R\" && git add -A && %s", "mkdir -p \"$PWD/x\"; cd \"$PWD\"; %s", "mkdir -p $X/a; cd $X; %s",
+			"tar xf a.tgz -C \"$R\"; cd \"$R\"; %s", "unzip a.zip -d \"$R\"; cd \"$R\"; %s", "bash setup.sh \"$R\"; cd \"$R\"; %s", "cp -r sub \"$R/x\"; cd \"$R\"; %s", "node make.js \"$R/dist\"; cd \"$R\"; %s",
+			"git worktree add $X HEAD; cd $X; %s", "R=$(git rev-parse --show-toplevel); git worktree add $R/../w HEAD; cd $R; %s", "mkdir -p $X; cd $X; %s", "git clone https://example.com/x.git \"$X\"; cd \"$X\"; %s",
+			"mkdir -p /w/$X; cd /w/$X; %s", "D=/tmp/$X; mkdir $D; D=$(git rev-parse --show-toplevel); cd $D; %s", "R=$PWD; cd /other; sh -c \"cd /other; cd $R; %s\"", "cd sub; R=$PWD; cd /other; cd $R/..; %s", "cd /other; cd $X; cd /tmp/r/$Y; %s", "D=$PWD && ls & cd $D; cd gone || %s",
+			// a folder of the temporary one that nobody makes
+			"cd \"$TMPDIR/a\"; %s", "cd \"${TMPDIR:-/tmp}/x\"; %s", "W=$TMPDIR/build; cd $W; %s", "cd \"$TMPDIR/a\" || true; %s", "cd \"$TMPDIR/a\" && ls; %s", "cd /tmp/r/$X; %s", "T=$(mktemp -d); ls $T/a; cd $T/a; cd $T; cd a; cd /w/proj; %s",
+			// a calculation and a test are commands too
+			"((CI)) && cd \"$(mktemp -d)\"; %s", "((CI)) || cd \"$(mktemp -d)\"; %s", "T=$(mktemp -d); (( n > 3 )) && cd $T; %s", "(( $# > 0 )) && cd /other; %s", "if ((CI)); then cd /other; fi; %s", "echo $((1+1)); (( $(%s) ))",
+			"([[ -d x ]]) && %s", "[[ -d x ]]&& %s", "[[ -d x ]]||%s", "[[ -d x ]]; %s",
 			"cat <(%s)", "diff <(ls) <(cd sub/..; %s)", "cd /other | tee >(cat); %s",
 		},
 		false: {
@@ -468,10 +478,17 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			"git worktree add /tmp/se/missing HEAD | tail -1; cd /tmp/se/missing; %s", "git worktree add /tmp/se/missing HEAD 2>&1 | tail -1 && cd /tmp/se/missing && %s",
 			"gh repo clone x/y /tmp/se/missing; cd /tmp/se/missing; %s", "python3 -m venv /tmp/se/missing; cd /tmp/se/missing; %s",
 			// a temporary folder, or one that nobody can read and the line makes
-			"cd \"$(mktemp -d)\"; %s", "T=$(mktemp -d); cd $T; %s", "T=$(mktemp -d) && cd \"$T\" && git init -q && %s", "T=$(mktemp -d -p /tmp/se); cd $T/a; %s",
+			"cd \"$(mktemp -d)\"; %s", "T=$(mktemp -d); cd $T; %s", "T=$(mktemp -d) && cd \"$T\" && git init -q && %s", "T=$(mktemp -d -p /tmp/se); mkdir $T/a; cd $T/a; %s",
 			"T=$(mktemp -d /tmp/se/x.XXXX); cd $T; %s", "T=`mktemp -d`; mkdir -p $T/a; cd $T/a; %s", "cd $TMPDIR; %s", "cd ${TMPDIR}/a && %s",
-			"mkdir -p $X; cd $X; %s", "mkdir -p \"${X}/a\" && cd \"$X\"; %s", "mk() { mkdir -p \"$1\"; cd \"$1\"; }; mk /tmp/se/missing; %s", "git clone https://example.com/x.git \"$X\"; cd \"$X\"; %s",
-			"cd $TMPDIR/x-$$ && %s", "cd /other; D=$PWD/a; cd $D; %s", "for f in a b; do if ls; then { ls; } fi done; cd /other; %s", "case $X in a) ls;; b) (ls) esac; cd /other; %s", "cd /other; D=$(pwd); cd /tmp/se; cd \"$D/a\"; %s", "cd \"${TMPDIR:-/tmp}/x\"; %s", "sh mk.sh /tmp/se/missing; cd /tmp/se/missing; %s", "D=/tmp/x-$$; mkdir $D; cd $D; %s", "time (cd /other; %s)",
+			"mk() { mkdir -p \"$1\"; cd \"$1\"; }; mk /tmp/se/missing; %s", "mkdir -p /tmp/$X; cd /tmp/$X; %s", "for d in $(ls); do git clone . /tmp/r/$d; cd /tmp/r/$d; %s; done",
+			// a folder that lies outside the project, whatever its name
+			"for d in /tmp/r/*/; do (cd \"$d\" && %s); done", "ls /tmp/r | while read p; do cd /tmp/r/$p || exit 1; %s; done", "cd /tmp/r-$$ && ls && cd sub && %s",
+			// a function or a program that the guard does not know makes it
+			"mk() { mkdir -p /tmp/se/missing/$1; git init -q /tmp/se/missing/$1; }; mk a; cd /tmp/se/missing/a; %s", "mk() { git init -q $W/$1; }; W=/tmp/se/missing; mk a; cd $W/a; %s",
+			"mk() { local d=/tmp/se/missing/$1; rm -rf $d; git clone -q /other $d; }; mk a; cd /tmp/se/missing/a; %s", "clone() { git clone -q https://e.com/$1 /tmp/se/missing/$2; }; clone o/a a; cd /tmp/se/missing/a; %s",
+			"/tmp/mk.sh /tmp/se/missing; cd /tmp/se/missing; %s", "go run ./cmd/fixture -out /tmp/se/missing; cd /tmp/se/missing; %s", "python3 make.py --out=/tmp/se/missing; cd /tmp/se/missing; %s",
+			"7z x fix.7z -o/tmp/se/missing; cd /tmp/se/missing; %s", "make fixture OUT=/tmp/se/missing; cd /tmp/se/missing; %s", "cmake -B /tmp/se/missing . && cmake --build /tmp/se/missing; cd /tmp/se/missing; %s", "gen $TMPDIR; cd $TMPDIR/a; %s",
+			"cd $TMPDIR/x-$$ && %s", "cd /other; D=$PWD/a; cd $D; %s", "for f in a b; do if ls; then { ls; } fi done; cd /other; %s", "case $X in a) ls;; b) (ls) esac; cd /other; %s", "cd /other; D=$(pwd); cd /tmp/se; cd \"$D/a\"; %s", "cd \"${TMPDIR:-/tmp}/x\" && %s", "sh mk.sh /tmp/se/missing; cd /tmp/se/missing; %s", "D=/tmp/x-$$; mkdir $D; cd $D; %s", "time (cd /other; %s)",
 			"set -e; f() { cd /tmp/se/missing; }; f; %s",
 			"git init /tmp/se/missing; cd /tmp/se/missing; %s", "tar -xf a.tgz -C /tmp/se; cd /tmp/se/missing; %s", "cp -r /other /tmp/se/missing; cd /tmp/se/missing; %s",
 		},
@@ -536,6 +553,18 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 		"alias g='GIT_PAGER=cat git'; g push origin main":                              "git.dev-branch git.flow-merge",
 		"alias g=git; alias p='g push'; p origin main":                                 "git.dev-branch git.flow-merge",
 		"alias ls='ls --color'; ls":                                                    "",
+		// a branch that git makes in another folder is none of the project, also in a line that the guard cannot follow
+		"time -p { ls; }; (cd /other; git checkout -b w9); git push origin HEAD":                                           "git.dev-branch git.flow-merge",
+		"if [[ -d sub ]] then ls; fi; (cd /other && git checkout -b w9); git commit -m x":                                  "git.dev-branch",
+		"for ((i=0;i<2;i++)) { ls; }; cd /other; git switch -c w9; cd /w/proj; git push":                                   "git.dev-branch git.flow-merge",
+		"if [[ -d sub ]] then ls; fi; git clone . /tmp/se/c && cd /tmp/se/c && git checkout -b w9; cd /w/proj; git commit": "git.dev-branch",
+		"if [[ -d sub ]] then ls; fi; git checkout -b w9; git commit -m x":                                                 "",
+		// what lies in .se/sessions/ is guarded, whatever its name; so is a file named from $PWD
+		"git rm -f .se/sessions/$X/a": "settings.files", "git checkout main -- .se/sessions/$X/a": "settings.files", "git restore .se/sessions/$X": "settings.files",
+		"for s in $(ls); do git checkout main -- .se/sessions/$s/chat.yaml; done": "settings.files",
+		"git checkout w2 -- $X/a": "", "echo x > $PWD/se.yaml": "settings.files", "cd sub; echo x > $(pwd)/../se.yaml": "settings.files", "echo x > $PWD/notes/a.md": "", "cd sub; echo x > $PWD/../../a.md": "files.outside",
+		// a removal of folders in a place that hangs on a folder nobody can read, but that the line makes or that is a temporary one
+		"cd /tmp/fix/$X; rm -rf .se": "", "cd $TMPDIR/a; rm -rf .se": "", "gen $X/c; cd $X/c; rm -rf .se": "", "mkdir -p $X/a; cd $X; rm -rf .se": "settings.files", "for d in /w/*/; do (cd $d && rm -rf .se); done": "settings.files",
 	} {
 		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q; want %q", line, got, want)
@@ -552,6 +581,26 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 		{"pwsh", "try { cd web || exit 1; npm ci } finally { cd .. }; Set-Content b.txt x", ""}, {"pwsh", "function Go { cd /other }; Set-Content b.txt x", ""},
 		{"pwsh", "Start-Job { cd ..; npm start }; Set-Content b.txt x", ""},
 		{"pwsh", "cd web; npm ci; if (-not $?) { cd ..; throw 'x' }; cd ..; Set-Content b.txt x", ""}, {"pwsh", "dotnet publish -o out; cd out; .\\app.exe; cd ..; Set-Content b.txt x", ""},
+		// $PWD is the folder where it stands, not where it is used
+		{"pwsh", "$old = $PWD; cd C:\\; dir; cd $old; Set-Content docs/a.md x", ""}, {"pwsh", "$old = $PWD; cd ~; dir; cd $old; Set-Content docs/a.md x; Remove-Item -Recurse dist", ""},
+		{"pwsh", "$root = $PWD; cd C:\\; dir; Set-Content $root\\docs\\a.md x", ""}, {"pwsh", "$old = $PWD.Path; cd /other; dir; cd $old; Set-Content docs/a.md x", ""}, {"bash", "old=$PWD; cd /opt; ls; cd $old; echo x > docs/a.md", ""},
+		{"pwsh", "$old = $PWD; cd /other; cd $old; Set-Content se.yaml x", "settings.files"}, {"pwsh", "Set-Content $PWD\\se.yaml x", "settings.files"}, {"pwsh", "Set-Content \"$PWD/docs/a.md\" x", ""},
+		// the values of a foreach
+		{"pwsh", "foreach ($r in '/other','/tmp/se') { Push-Location $r; git push origin main; Pop-Location }", ""}, {"pwsh", "foreach ($r in 'a','b') { cd /other/$r; git commit -am x; git push origin main }", ""},
+		{"pwsh", "$repos = '/other','/tmp/se'; foreach ($r in $repos) { cd $r; git push origin main }", ""}, {"pwsh", "foreach ($r in @('/tmp/se', '/tmp/se/b')) { git -C $r push origin main }", ""},
+		{"pwsh", "foreach ($r in '/other','/w/proj') { cd $r; git push origin main }", "git.dev-branch git.flow-merge"}, {"pwsh", "foreach ($r in Get-ChildItem) { cd $r; git push origin main }", "git.dev-branch git.flow-merge"},
+		{"pwsh", "foreach ($r in 1,2) { cd /other }; git push origin main", ""}, {"pwsh", "foreach ($r in '/tmp/se/missing','/other') { cd $r || exit 1; git push origin main }", ""}, {"pwsh", "foreach ($r in '/tmp/se/missing','/other') { cd $r && git push origin main }", ""},
+		{"pwsh", "foreach ($r in '/other','/tmp/se/missing') { cd $r; git push origin main }", "git.dev-branch git.flow-merge"},
+		{"pwsh", "foreach ($r in 'a','b') { cd $env:TEMP\\$r; Remove-Item -Recurse -Force .se }", ""}, {"pwsh", "foreach ($b in 'main','dev') { git push origin $b }", "git.dev-branch git.flow-merge"},
+		{"pwsh", "robocopy C:\\work\\SE $scratch\\c /E | Out-Null; Set-Location $scratch\\c; Remove-Item -Recurse -Force .se", ""}, {"pwsh", "cargo new $env:TEMP\\foo; cd $env:TEMP\\foo; git push origin main", ""},
+		{"pwsh", "$f = 'a.txt', 'se.yaml'; Remove-Item $f", "settings.files"}, {"pwsh", "Set-Content (Join-Path $PWD se.yaml) x", "settings.files"}, {"pwsh", "cd (Join-Path $PWD 'docs'); Set-Content se.yaml x", ""},
+		{"pwsh", "$d = Join-Path -Path $PWD -ChildPath 'x'; mkdir $d; cd $d; cd ..; Set-Content se.yaml x", "settings.files"},
+		// a removal by pattern
+		{"pwsh", "Remove-Item * -Include *.log,*.tmp", ""}, {"pwsh", "Remove-Item .\\* -Include *.tmp -Recurse", ""}, {"pwsh", "Remove-Item * -Filter *.log", ""}, {"pwsh", "Remove-Item * -Include *.log -WhatIf", ""},
+		{"pwsh", "Remove-Item -Recurse -Force * -Include *.pyc", ""}, {"pwsh", "Remove-Item * -Recurse -Include __pycache__,.pytest_cache", ""}, {"pwsh", "Remove-Item -Path * -Exclude se.yaml,.se,.git -Recurse", ""},
+		{"pwsh", "Copy-Item C:\\work\\lib\\* . -Include *.md", ""}, {"pwsh", "Copy-Item C:\\work\\lib\\* -Destination . -Filter *.md", ""},
+		{"pwsh", "Remove-Item * -Include *.yaml", "settings.files"}, {"pwsh", "Remove-Item * -Recurse -Include *.log,.se", "settings.files"}, {"pwsh", "Remove-Item * -Exclude se.yaml,.git -Recurse", "settings.files"},
+		{"pwsh", "Remove-Item *", "settings.files"}, {"pwsh", "Remove-Item * -Exclude .se", "settings.files"}, {"pwsh", "Remove-Item * -Exclude se.yaml,sessions -Recurse", "settings.files"},
 		{"pwsh", "cd out -ErrorAction Stop; Set-Content ..\\x.log a", ""}, {"pwsh", "New-Item -ItemType Directory -Path src\\n1,src\\n2; cd src\\n2; Set-Content ..\\..\\b.txt x", ""},
 		// one that is sure is one, and so is one where the cds lead
 		{"bash", "{ cd /tmp/se; ls; } | cat; echo x > ../a.md", "files.outside"}, {"bash", "[ -d x ] && cd /other; echo x > a.md", "files.outside"},

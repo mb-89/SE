@@ -49,6 +49,7 @@ func Split(s string, k Kind) ([]Simple, error) {
 	}
 	var out []Simple
 	named := map[string]string{}
+	l.simple = lists(l.simple)
 	for i, c := range l.simple {
 		if k == Pwsh && i+2 < len(l.simple) && len(c.Words) > 0 && l.simple[i+1].Sub == 1 {
 			if as, paths := netCall(c.Words[len(c.Words)-1]); as != "" { // [IO.File]::WriteAllText('a.md', 'x')
@@ -70,6 +71,10 @@ func Split(s string, k Kind) ([]Simple, error) {
 		case c.Sub == Block || c.Sub == -Block:
 			out = append(out, c)
 		case c.Sub == 0: // the parentheses of PowerShell start no shell of their own
+			if i > 1 && len(c.Words) > 1 && c.Words[1] == "in" && slices.ContainsFunc(l.simple[i-2].Words, func(w string) bool { return strings.EqualFold(w, "foreach") }) {
+				out = append(out, turns(c))
+				continue
+			}
 			if len(c.Words) > 0 {
 				as := pwshNames()[strings.ToLower(c.Words[0])]
 				if c.Op == "(" && as != "" || i > 0 && l.simple[i-1].Op == "|" && (as == "cd" || as == "pushd") { // what ( ) and | give is an argument
@@ -80,6 +85,66 @@ func Split(s string, k Kind) ([]Simple, error) {
 		}
 	}
 	return out, nil
+}
+
+// lists puts the list of @( ), and the path of (Join-Path a b), into the command that takes it.
+func lists(cs []Simple) []Simple {
+	var out []Simple
+	for i := 0; i < len(cs); i++ {
+		c := cs[i]
+		if n := len(c.Words); n > 0 && i+3 < len(cs) && cs[i+1].Sub == 1 && len(cs[i+2].Words) > 0 && cs[i+3].Sub == -1 {
+			in := cs[i+2]
+			if c.Words[n-1] == "@" {
+				n--
+			} else if in.Words = joinPath(in.Words); in.Words == nil {
+				n = 0
+			}
+			if n > 0 {
+				c.Words, c.Ends, c.Op = slices.Concat(c.Words[:n], in.Words), slices.Concat(c.Ends[:n], in.Ends[:len(in.Words)]), cs[i+3].Op
+				i += 3
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// joinPath gives the path that Join-Path makes, as one word; nil for another command.
+func joinPath(words []string) []string {
+	if len(words) < 3 || !strings.EqualFold(words[0], "join-path") {
+		return nil
+	}
+	parts := slices.DeleteFunc(slices.Clone(words[1:]), func(w string) bool {
+		return w[0] == '-' && strings.HasSuffix(strings.ToLower(w), "path")
+	})
+	return []string{strings.Join(parts, "/")}
+}
+
+// values gives the items of a list of texts, numbers and variables, as bash writes them; nil: the words are something else.
+func values(words []string) []string {
+	var out []string
+	more := true // a comma stands before
+	for _, w := range words {
+		if !more && w[0] != ',' || w[0] != ',' && !strings.ContainsAny(w[:1], `'"$0123456789`) || strings.Contains(w, "..") && !strings.ContainsAny(w[:1], `'"`) {
+			return nil
+		}
+		vs := pwshWords(w)
+		more = vs[len(vs)-1] == ""
+		out = append(out, slices.DeleteFunc(vs, func(v string) bool { return v == "" })...)
+	}
+	return out
+}
+
+// turns gives the head of a foreach as the for of bash: its variable and the values.
+func turns(c Simple) Simple {
+	name, _ := pwshVar([]rune(c.Words[0]))
+	vs := values(c.Words[2:])
+	if len(vs) == 0 {
+		vs = []string{"$("} // nobody knows them
+	}
+	c.Words = append([]string{"for", name, "in"}, vs...)
+	c.Ends = slices.Repeat(c.Ends[:1], len(c.Words))
+	return c
 }
 
 // netFile is a method of .NET on a file or a folder.
@@ -178,11 +243,13 @@ func fromPwsh(c Simple, named map[string]string) []Simple {
 				words[0] = rest
 			}
 			value := "$(" // what the guard cannot read
-			if len(words) == 1 && strings.ContainsAny(words[0][:1], `'"$0123456789`) {
-				if vs := pwshWords(words[0]); len(vs) == 1 {
-					value = vs[0]
-				}
-				words = nil
+			if p := joinPath(words); p != nil {
+				words = p
+			}
+			if vs := values(words); len(vs) > 0 {
+				value, words = strings.Join(vs, List), nil
+			} else if len(words) == 1 && strings.ContainsAny(words[0][:1], `'"`) {
+				value, words = "", nil
 			}
 			out = append(out, Simple{Words: []string{name + "=" + value}, Ends: []int{0}})
 		}
@@ -221,8 +288,11 @@ func fromPwsh(c Simple, named map[string]string) []Simple {
 	return append(out, unix(is, raw, pwshNames(), named))
 }
 
-// listed marks a word that belongs to the list of the word before it: a, b.
-const listed = "\x01"
+// listed marks a word that belongs to the list of the word before it: a, b. List stands between the items of one in the value of a variable.
+const (
+	listed = "\x01"
+	List   = listed
+)
 
 // pwshVar reads the variable at the start of rs: its name for bash, and the runes it takes; "" when none starts there. A
 // variable of the environment keeps its name; one of PowerShell gets a name of its own, for its names ignore case.
@@ -328,13 +398,17 @@ func pwshWords(w string) []string {
 				continue
 			case "ps_null":
 				b.WriteString("/dev/null")
-			case "ps_pwd":
-				b.WriteString(".")
 			default:
+				if name == "ps_pwd" {
+					name = "PWD"
+				}
 				if b.Len() == 0 {
 					b.WriteString(`""`) // PowerShell does not part the value at its spaces
 				}
 				b.WriteString("${" + name + "}")
+				if rest := string(rs[i+n:]); quote == 0 && len(rest) >= 5 && strings.EqualFold(rest[:5], ".path") { // the folder of Get-Location
+					n += 5
+				}
 			}
 			i += n - 1
 		case quote == 0 && (r == '\'' || r == '"'):
@@ -451,6 +525,24 @@ func params(words []string, pos ...string) map[string][]string {
 // provider is a path that is no file: Env:X, Variable:x.
 var provider = regexp.MustCompile(`^\w{2,}:`)
 
+// picked gives the paths of a command of PowerShell that takes files: with -Include or -Filter the patterns of those in the place of the last *.
+func picked(p map[string][]string) []string {
+	paths, patterns := slices.Concat(p["path"], p["rest"]), slices.Concat(p["include"], p["filter"])
+	if len(patterns) == 0 {
+		return paths
+	}
+	var out []string
+	for _, at := range paths {
+		if at = strings.TrimSuffix(strings.TrimPrefix(at, listed), "*"); at != "" && !strings.HasSuffix(at, "/") {
+			at += "/"
+		}
+		for _, x := range patterns {
+			out = append(out, at+strings.TrimPrefix(x, listed))
+		}
+	}
+	return out
+}
+
 // unix gives the command c, whose words are raw, as the program of Unix that does the same, by the table of; named are the aliases that
 // the line made. Any other command stays as it is.
 func unix(c Simple, raw []string, of, named map[string]string) Simple {
@@ -478,7 +570,7 @@ func unix(c Simple, raw []string, of, named map[string]string) Simple {
 		}
 	case "cp", "mv", "ren":
 		p := params(args, "path", "destination")
-		from, to := slices.Concat(p["path"], p["rest"]), "."
+		from, to := picked(p), "."
 		if d := slices.Concat(p["destination"], p["newname"]); len(d) > 0 {
 			to = d[0]
 		}
@@ -492,7 +584,10 @@ func unix(c Simple, raw []string, of, named map[string]string) Simple {
 		}
 	case "rm":
 		p := params(args, "path")
-		words = slices.Concat([]string{"rm", "-r"}, p["path"], p["rest"])
+		words = append([]string{"rm", "-r"}, picked(p)...)
+		for _, x := range p["exclude"] {
+			words = append(words, "--exclude="+strings.TrimPrefix(x, listed))
+		}
 	case "mkdir":
 		p := params(args, "path")
 		words = slices.Concat([]string{"mkdir", "-p"}, p["path"], p["rest"])
