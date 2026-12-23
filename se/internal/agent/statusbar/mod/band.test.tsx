@@ -302,3 +302,58 @@ for (const [what, door, answer, least] of never) {
     expect(await shows($, 'iteration 2')).toBe(true)
   })
 }
+
+// folders opens a session in /w, with the file of the feeds of folders above projects.
+const folders = async ($: any, on: any, all: object, git = false) => {
+  const clock = mock.clock(on)
+  const read: string[] = []
+  on('fs.read', (_: unknown, e: any) => {
+    const path = String(e?.path ?? e)
+    read.push(path)
+    if (path.endsWith('/folders.json')) return { value: JSON.stringify(all) }
+    if (git && path.includes('.git')) return { value: 'ref: refs/heads/main' }
+    throw new Error('ENOENT: no such file or directory')
+  })
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  return { clock, read }
+}
+const SE = { v: 1, version: '7.2.0', date: '2026-12-23', counts: {} }
+const TWO = { ...SE, counts: { N: 3, W: 0 }, projects: [
+  { name: 'SE', counts: { N: 2, W: 0 }, step: 'iteration 2' }, { name: 'rig', counts: { N: 1 }, step: 'step 3.2' }] }
+
+test('above two projects: the sum of the counts, whose they are, and the state of each for 10 s', async ($, on) => {
+  const { clock, read } = await folders($, on, { '': SE, '/w': TWO })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^SE/ }))?.text).toBe('SE7   Q?? N03 S?? I?? W00 E?? C??')
+  expect(await ui.find({ type: 'Text', text: 'SE: iteration 2' })).toBeDefined()
+  await ui.press({ key: 'more' })
+  expect(await ui.find({ type: 'Text', text: 'SE 2, rig 1: open notes' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'open findings: warnings' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'SE 7.2.0, 2026-12-23' })).toBeDefined()
+  await ui.unmount()
+  await clock.advance(10_000)
+  expect(await shows($, 'rig: step 3.2')).toBe(true)
+  await clock.advance(10_000)
+  expect(await shows($, 'SE: iteration 2')).toBe(true)
+  expect([...new Set(read)].filter(p => /SE|rig/.test(p)).length).toBe(0) // it reads no file of a project
+})
+
+test('above one project the state stands still', async ($, on) => {
+  const { clock } = await folders($, on, { '': SE, '/w': { ...TWO, projects: TWO.projects.slice(0, 1) } })
+  await clock.advance(10_000)
+  expect(await shows($, 'SE: iteration 2')).toBe(true)
+})
+
+for (const [what, git, text] of [['no project and none below', false, 'no project here yet: say what you want to build'],
+  ['a repository of somebody else', true, 'No SE marker found: SE does not manage this project']] as [string, boolean, string][]) {
+  test(`${what}: the version and the day of SE, no number, and the text`, async ($, on) => {
+    await folders($, on, { '': SE, '/other': TWO }, git)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect((await ui.find({ type: 'Text', text: /^SE/ }))?.text).toBe('SE7   Q?? N?? S?? I?? W?? E?? C??')
+    expect(await ui.find({ type: 'Text', text })).toBeDefined()
+    await ui.press({ key: 'more' })
+    expect(await ui.find({ type: 'Text', text: 'SE 7.2.0, 2026-12-23' })).toBeDefined()
+    await ui.unmount()
+  })
+}

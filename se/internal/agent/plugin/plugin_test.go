@@ -35,7 +35,7 @@ func input(t *testing.T) Input {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se", Updates: "/h/.se/updates", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
+	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se", Updates: "/h/.se/updates", Folders: "/h/.se/folders.json", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
 		Agents: map[string][]byte{"se.md": []byte("---\nname: se\n---\nthe agent\n"), "se-prose-review.md": []byte("---\nname: se-prose-review\n---\nx\n")}}
 }
 
@@ -242,7 +242,7 @@ func TestThePluginCarriesTheBand(t *testing.T) {
 		want, err := fs.ReadFile(m, p)
 		if err != nil || len(want) == 0 || string(out[p]) != strings.NewReplacer("const VERSION = ''", "const VERSION = '"+input(t).Version+"'",
 			"const NO_MARKER = ''", "const NO_MARKER = '"+msg.NoMarker+"'",
-			"const MARKER = ''", "const MARKER = '"+sio.MarkLine+"'", "const UPDATES = ''", "const UPDATES = '"+input(t).Updates+"'").Replace(string(want)) {
+			"const MARKER = ''", "const MARKER = '"+sio.MarkLine+"'", "const UPDATES = ''", "const UPDATES = '"+input(t).Updates+"'", "const FOLDERS = ''", "const FOLDERS = '"+input(t).Folders+"'").Replace(string(want)) {
 			t.Errorf("%s: %d bytes; want the embedded mod's file with SE's version (%v)", p, len(out[p]), err)
 		}
 	}

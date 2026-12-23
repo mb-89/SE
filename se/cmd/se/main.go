@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"se/internal/agent/statusbar"
 	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/hub"
@@ -211,7 +212,10 @@ func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	parts = append(parts, localDoor(env, socket), band(env, socket.Port)) // the band names the door that opened
+	x := installed(env)
+	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port,
+		Date: func() string { return install.Date(x) }}
+	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}
@@ -303,15 +307,21 @@ func serveHub(env map[string]string) int {
 // updatesEvery is how often the hub asks RUNME for a new version of SE, after the one time at its start.
 const updatesEvery = time.Hour
 
+// installed is the I/O of the installation.
+func installed(env map[string]string) sio.IO {
+	home := sio.Home(env)
+	return sio.IO{Install: home + "/.se", Programs: programs.Real{},
+		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
+}
+
 // lookForUpdates asks RUNME for a new version of SE until done, for the star on the band. A test or development hub
 // (SE_HUB_DIR) has no installation.
 func lookForUpdates(env map[string]string, done <-chan struct{}) {
 	if env[hub.DirEnv] != "" {
 		return
 	}
-	home := sio.Home(env)
-	x := sio.IO{Install: home + "/.se", Programs: programs.Real{},
-		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
+	x := installed(env)
+	<-clock.Real{}.After(5 * time.Second) // the install that started this hub writes its record last
 	for {
 		_ = install.Look(x)
 		select {

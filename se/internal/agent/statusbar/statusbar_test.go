@@ -39,7 +39,7 @@ func newTape() *tape {
 func feed(t *testing.T, h *fakehub.Hub) (Feed, error) {
 	t.Helper()
 	fs := newTape()
-	err := Refresh(h.Hub(), fs, refreshAt, Notes{})
+	_, err := Refresh(h.Hub(), fs, refreshAt, Notes{})
 	b, rerr := fs.Read(File)
 	if rerr != nil {
 		t.Fatalf("%s is not written (refresh: %v): %v", File, err, rerr)
@@ -166,7 +166,7 @@ func TestWriterFollowsState(t *testing.T) {
 	fs := newTape()
 	for _, q := range []int{1, 2} {
 		h.GivenMessages("work/state", state(map[string]any{"Q": q}))
-		if err := Refresh(h.Hub(), fs, refreshAt, Notes{}); err != nil {
+		if _, err := Refresh(h.Hub(), fs, refreshAt, Notes{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -179,7 +179,7 @@ func TestWriterFollowsState(t *testing.T) {
 // T9: with no hub, the feed still names SE's version, so the band shows from the session start.
 func TestNoHub(t *testing.T) {
 	fs := newTape()
-	err := Refresh(nil, fs, refreshAt, Notes{})
+	_, err := Refresh(nil, fs, refreshAt, Notes{})
 	b, rerr := fs.Read(File)
 	if err == nil || rerr != nil || !strings.Contains(string(b), `"version":"`+releases.This+`"`) || !strings.Contains(string(b), `"counts":{}`) {
 		t.Errorf("no hub: %v; feed %s (%v)", err, b, rerr)
@@ -240,7 +240,7 @@ func TestRefreshWritesOnlyAChange(t *testing.T) {
 		{"a feed that went", func() { fs.Delete(File) }, 3},
 	} {
 		c.do()
-		if err := Refresh(h.Hub(), fs, at, n); err != nil {
+		if _, err := Refresh(h.Hub(), fs, at, n); err != nil {
 			t.Fatal(err)
 		}
 		if len(fs.writes) != c.writes {

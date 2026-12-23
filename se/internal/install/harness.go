@@ -9,6 +9,7 @@ import (
 
 	"se"
 	"se/internal/agent/plugin"
+	"se/internal/agent/statusbar"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
@@ -58,7 +59,7 @@ func generated(x sio.IO, version string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Updates: x.Install + "/" + UpdatesFile, Agents: agents(),
+	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Updates: x.Install + "/" + UpdatesFile, Folders: x.Install + "/" + statusbar.FoldersFile, Agents: agents(),
 		Hooks: resolve.BuiltinTable().Hooks, Exe: strings.TrimPrefix(Program(x, "se"), "bin/se"),
 		Door: plugin.Door{Port: c.Port, Token: c.Token}})
 }

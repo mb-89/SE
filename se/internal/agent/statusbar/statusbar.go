@@ -48,11 +48,17 @@ func Letters() []string { return []string{"Q", "N", "S", "I", "W", "E", "C"} }
 type Feed struct {
 	V       int            `json:"v"`
 	Version string         `json:"version,omitempty"` // the full SE version
+	Date    string         `json:"date,omitempty"`    // the day of the commit that SE was installed from
 	Counts  map[string]int `json:"counts"`            // the known counts, by letter
 	Part    bool           `json:"part,omitempty"`    // the findings are not of the whole tree with every rule: the band shows + after them
 	Step    string         `json:"step,omitempty"`    // the state text of line 2
 	Door    int            `json:"door,omitempty"`    // the port of SE's local door: localdoor.Alive there says whether the daemon runs (AB5.4)
+	// Projects are, in the feed of a folder above projects (Above), those projects: Counts is their sum.
+	Projects []Project `json:"projects,omitempty"`
 }
+
+// Flow is the state text of a project that se-flow manages.
+const Flow = "the flow has the next step"
 
 // oldQueue is the age from which the band says how old Q is. se status says it always.
 const oldQueue = time.Hour
@@ -103,7 +109,7 @@ func Render(state, record sio.Value) (Feed, error) {
 	}
 	_, f.Part = s.Values["part"]
 	if s.Values["flow"] == true {
-		f.Step = "the flow has the next step"
+		f.Step = Flow
 	} else if step, ok := s.Values["step"]; ok {
 		f.Step = fmt.Sprint(step)
 	} else if allGreen(s.Values["steps"]) {
@@ -140,23 +146,24 @@ func allGreen(v any) bool {
 // Notes are what the band shows beside the values (AB5.7): a retro is due. The daemon's part
 // reads them from the machine and the project, which the band's writer does not reach.
 type Notes struct {
-	RetroDue bool // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
-	Door     int  // Feed.Door; 0: the daemon has no local door
+	RetroDue bool   // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
+	Door     int    // Feed.Door; 0: the daemon has no local door
+	Date     string // Feed.Date
 }
 
 // apply adds the notes to the feed. A foreign project gets no retro.
 func (n Notes) apply(f *Feed) {
-	f.Door = n.Door
+	f.Door, f.Date = n.Door, n.Date
 	if n.RetroDue && f.Step != msg.NoMarker {
 		f.Step = strings.TrimPrefix(f.Step+"; retro due", "; ")
 	}
 }
 
-// Refresh reads work/state and install/record on h and writes the feed to fs, with the notes n on the band (AB5.7), as
+// Refresh reads work/state and install/record on h, writes the feed to fs and gives it, with the notes n on the band (AB5.7), as
 // it is at now. It writes only a feed that is not the one in fs: a write costs more than a read, most of all where a
 // virus scanner reads each written file. With no hub, or a value it cannot read, the feed still holds SE's version, so
 // the band shows from the session start; the error says what failed.
-func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) error {
+func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 	var state, record sio.Value
 	var errs []error
 	if h == nil {
@@ -188,20 +195,21 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) error {
 	errs = append(errs, err)
 	b, _ := json.Marshal(f)
 	if old, err := fs.Read(File); err == nil && bytes.Equal(old, b) {
-		return errors.Join(errs...)
+		return f, errors.Join(errs...)
 	}
 	if err := fs.Write(File, b, Owner); err != nil {
 		errs = append(errs, err)
 	}
-	return errors.Join(errs...)
+	return f, errors.Join(errs...)
 }
 
 // Writer writes the feed with the daemon's clock (AB5.4). A nil Writer writes nothing. Notes, when set, gives the
-// band's notes (AB5.7).
+// band's notes (AB5.7). Took, when set, gets each feed.
 type Writer struct {
 	Files Files
 	Clock interface{ Now() time.Time }
 	Notes func() Notes
+	Took  func(Feed)
 }
 
 // Refresh writes the feed from h at the writer's time.
@@ -210,7 +218,11 @@ func (w *Writer) Refresh(h sio.Hub) error {
 	if w.Notes != nil {
 		n = w.Notes()
 	}
-	return Refresh(h, w.Files, w.Clock.Now(), n)
+	f, err := Refresh(h, w.Files, w.Clock.Now(), n)
+	if w.Took != nil {
+		w.Took(f)
+	}
+	return err
 }
 
 // count gives a count of work/state as a number; "?" or anything else is not known.

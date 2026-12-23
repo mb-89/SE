@@ -65,7 +65,7 @@ func TestBandPartLooksWhenAValueIsWritten(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stop := feeder(c, notes, func(string) (statusbar.Files, bool) { return fs, true })("/work/proj", busHub{b})
+	stop := feeder(c, notes, func(string) (statusbar.Files, bool) { return fs, true }, func(string, statusbar.Feed) error { return nil })("/work/proj", busHub{b})
 	if f := fs.next(t, "at the start"); f.Door != 27190 {
 		t.Errorf("at the start: %+v; want the door", f)
 	}
@@ -92,7 +92,7 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 	fs := feeds(make(chan statusbar.Feed, 8))
 	asked := make(chan bool, 8)
 	_, b := live(t)
-	stop := feeder(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return fs, false })("/work/other", busHub{b})
+	stop := feeder(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return fs, false }, func(string, statusbar.Feed) error { return nil })("/work/other", busHub{b})
 	defer stop()
 	for look := 1; look <= 2; look++ {
 		select {

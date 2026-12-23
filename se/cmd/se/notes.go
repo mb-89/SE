@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/learn"
@@ -74,5 +75,5 @@ func readNotes(x sio.IO, pushes *learn.Pushes) statusbar.Notes {
 		}
 	}
 	due, _ := pushes.RetroDue(x, every)
-	return statusbar.Notes{RetroDue: due}
+	return statusbar.Notes{RetroDue: due, Date: install.Date(x)}
 }

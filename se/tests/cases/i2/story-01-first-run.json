@@ -213,7 +213,7 @@
   },
   "want": {
    "stdout_contains": [
-    "the bar reads: RUNME: this tool has a newer version (",
+    "the bar reads: RUNME: this tool has a newer version; this one is of 20",
     "tested on: linux\ngit 2",
     "to take it: RUNME.cmd update"
    ]
@@ -245,7 +245,7 @@
   "want": {
    "stdout_contains": [
     "SE builds its new version",
-    "RUNME: this tool is at ",
+    "RUNME: this tool is now of 20",
     "This session works with it now",
     "tested on: linux"
    ],

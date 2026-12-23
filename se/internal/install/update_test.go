@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/cli"
 	"se/internal/errid"
@@ -55,6 +56,9 @@ func TestSEAsksRUNMEWhatIsNew(t *testing.T) {
 	head, _ := x.VCS.Head("HEAD")
 	if want := []string{"/c/RUNME.cmd update --dry-run " + head.ID}; head.ID == "" || !slices.Equal(*ran, want) {
 		t.Errorf("SE ran sh %q; want %q", *ran, want)
+	}
+	if got, want := Date(x), head.Date.UTC().Format(time.DateOnly); got != want {
+		t.Errorf("the day of SE: %q; want %q", got, want)
 	}
 	if a, _ := run(x, "", "list"); !strings.HasSuffix(a.Result, "\n"+news) {
 		t.Errorf("the list: %q", a.Result)

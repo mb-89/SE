@@ -40,6 +40,12 @@ func Look(x sio.IO) error {
 	return x.Files.Write(x.Install+"/"+UpdatesFile, []byte(said), files.Installer)
 }
 
+// Date gives the day (UTC) of the commit that the installed SE is of; "" where it is not known.
+func Date(x sio.IO) string {
+	l, _ := readLock(x)
+	return l.Date
+}
+
 // Updates gives what the last Look wrote down.
 func Updates(x sio.IO) []string {
 	b, _ := x.Files.Read(x.Install + "/" + UpdatesFile)

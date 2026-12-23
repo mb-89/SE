@@ -52,7 +52,7 @@ func commands() map[string]command {
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
-		"version":  func(sio.IO, []string, cli.Term) cli.Answer { return cli.Result(state.Version) },
+		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
 		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
@@ -506,3 +506,11 @@ func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
 // PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
 // the harness shows nothing.
 const PromptWait = 1500 * time.Millisecond
+
+// version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
+func version(x sio.IO) cli.Answer {
+	if d := install.Date(x); d != "" {
+		return cli.Result(state.Version + ", " + d)
+	}
+	return cli.Result(state.Version)
+}

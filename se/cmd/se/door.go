@@ -29,7 +29,7 @@ import (
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
 		// the band's notes, also when a hook writes the feed (AB5.7)
@@ -50,7 +50,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -95,7 +95,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}
+			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 			p.Guide = &agent.Guide{}
 			p.Prompt = func(chat, prompt string) (string, bool) {
 				if text, ok := app.Prompt(x, chat, prompt); ok {

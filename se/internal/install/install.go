@@ -82,6 +82,7 @@ type lock struct {
 	SE         string               `json:"se,omitempty"`
 	From       string               `json:"from,omitempty"`   // the folder of the RUNME that installed SE (update.go)
 	Commit     string               `json:"commit,omitempty"` // the commit of that folder then
+	Date       string               `json:"date,omitempty"`   // its day, for people
 	Harnesses  []string             `json:"harnesses,omitempty"`
 	TestedOn   []string             `json:"tested_on,omitempty"`
 	Components map[string]component `json:"components"`
@@ -454,9 +455,11 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	}
 	s.l.Harnesses = found
 	s.l.From = cmp.Or(s.x.Env["here"], s.l.From) // RUNME.cmd says its folder
-	if s.l.Commit = ""; s.x.At != nil && s.l.From != "" {
-		c, _ := s.x.At(s.l.From).VCS.Head("HEAD") // none in a folder that is no clone
-		s.l.Commit = c.ID
+	s.l.Commit, s.l.Date = "", ""
+	if s.x.At != nil && s.l.From != "" {
+		if c, err := s.x.At(s.l.From).VCS.Head("HEAD"); err == nil { // else that folder is no clone
+			s.l.Commit, s.l.Date = c.ID, c.Date.UTC().Format(time.DateOnly)
+		}
 	}
 	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, files.Installer) // of the SE before this one
 	if err := errors.Join(err, s.save()); err != nil {
