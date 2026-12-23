@@ -1,9 +1,9 @@
 // The shape of the examples, error cases and story lists of the names (MOD1.4, MOD1 D1). The catalog
 // contracts.cue holds each name's meaning and types; the module that answers or writes a name holds its examples
 // in examples.cue in its own folder. SE does not embed them: the tests join the catalog, this file and every
-// module's examples.cue into one CUE source (se/tests/contracts, fakehub.ContractsJSON).
+// module's examples.cue into one CUE source (se/tests/contracts, hubkit.ContractsJSON).
 // `commands` lists the story commands (`se <command>`, `/se:<command>`) that reach the name; `actions` lists the
-// page actions of the stories that do. contracts63.py checks both against stories/ on the chapter 6 record.
+// page actions of the stories that do. tests/contracts checks both against stories/.
 package msg
 
 // The shape of each name's examples. A reference to the name's own contract goes through #requests[N] or

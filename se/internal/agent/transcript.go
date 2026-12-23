@@ -8,7 +8,10 @@ package agent
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"se/internal/errid"
@@ -36,11 +39,13 @@ func (u Usage) plus(v Usage) Usage {
 	return Usage{u.Input + v.Input, u.Output + v.Output, u.CacheWrite + v.CacheWrite, u.CacheRead + v.CacheRead}
 }
 
-// Call is one tool call: the tool, the command of a shell call (Bash, PowerShell), the path of a file tool.
+// Call is one tool call: the tool, the command of a shell call (Bash, PowerShell), the path of a file tool, and for a
+// skill or a tool of an MCP server its first text: the skill's name, or the first input by its name.
 type Call struct {
 	Tool    string
 	Command string
 	Path    string
+	Input   string
 }
 
 // Entry is one transcript entry: its line number (from 1), time, kind (user, assistant or system), the id of its
@@ -140,21 +145,32 @@ func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 // calls gives the tool calls of an assistant message's content; a text message has a string as content.
 func calls(content json.RawMessage) []Call {
 	var blocks []struct {
-		Type  string `json:"type"`
-		Name  string `json:"name"`
-		Input struct {
-			Command  string `json:"command"`
-			FilePath string `json:"file_path"`
-		} `json:"input"`
+		Type  string         `json:"type"`
+		Name  string         `json:"name"`
+		Input map[string]any `json:"input"`
 	}
 	if json.Unmarshal(content, &blocks) != nil {
 		return nil
 	}
 	var out []Call
 	for _, b := range blocks {
-		if b.Type == "tool_use" {
-			out = append(out, Call{Tool: b.Name, Command: b.Input.Command, Path: b.Input.FilePath})
+		if b.Type != "tool_use" {
+			continue
 		}
+		c := Call{Tool: b.Name}
+		c.Command, _ = b.Input["command"].(string)
+		c.Path, _ = b.Input["file_path"].(string)
+		if b.Name == "Skill" || strings.HasPrefix(b.Name, "mcp__") {
+			for _, k := range slices.Sorted(maps.Keys(b.Input)) {
+				if s, ok := b.Input[k].(string); ok && c.Input == "" {
+					c.Input = s
+				}
+			}
+			if s, ok := b.Input["skill"].(string); ok {
+				c.Input = s
+			}
+		}
+		out = append(out, c)
 	}
 	return out
 }

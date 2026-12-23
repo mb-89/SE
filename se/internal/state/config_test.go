@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -128,7 +129,7 @@ func startEvent(source string) sio.Event {
 // mode, no state. SE's status band shows them. The start still logs, with exit 0 (finding 20: never a hook error).
 func TestStartAddsNoReport(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"startup", "resume"} {
 		a := Start(x, schema, startEvent(src))
@@ -177,7 +178,7 @@ func TestStartNamesTheWorkBranchBeforeTheFirstCommit(t *testing.T) {
 // step again, with no identity line.
 func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"compact", "clear"} {
 		a := Start(x, schema, startEvent(src))
@@ -225,7 +226,7 @@ func TestStartInAForeignProject(t *testing.T) {
 		t.Fatal("an op log in a foreign project")
 	}
 	x.VCS = vcs.NewFake(tree)
-	want = "mode: foreign: not a Git repository; SE writes nothing of its own here\nnext: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"
+	want = "mode: no project here yet: not a Git repository. What the person wants to build is a new project: SE's process counts, and it begins with your questions\nnext: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"
 	if a := Start(x, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
@@ -253,10 +254,10 @@ func (unread) Newest(string, int) ([]sio.Commit, error) { return nil, errors.New
 // AB5.5: where SE cannot run, the start says so: the critical line of a broken installation, with its remedy.
 func TestStartSaysWhenSECannotRun(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	x.Install, tree.Install = "/h/.se", "/h/.se"
-	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.4.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
+	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "1.2.3", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	a := Start(x, schema, startEvent("startup"))
@@ -542,8 +543,8 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 // AB5.5: the project's name (WQ1.6) is no "project settings changed" line: the band and se status show it.
 func TestStartLeavesOutTheProjectsName(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n"))
-	s := NewSchema(schema, map[string]any{"project.name": ""})
+	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n  se: "+releases.This()+"\n"))
+	s := NewSchema(schema, map[string]any{"project.name": "", VersionKey: ""})
 	if a := Start(x, s, startEvent("startup")); a.Result != "" {
 		t.Errorf("got %q; want no text", a.Result)
 	}

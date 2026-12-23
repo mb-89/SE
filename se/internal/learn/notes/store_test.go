@@ -9,16 +9,16 @@ import (
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of LN1.2 (design input S-1 to S-9 and the caller side of notes/artifact). Learn runs with the shared
-// store on a fake hub; notes/local and notes/artifact are scripted.
+// store on a test hub; notes/local and notes/artifact are scripted.
 
 // sharedOn serves Learn with the shared store, with the saved notes/open.
-func sharedOn(t *testing.T, saved ...msg.Message) (*fakehub.Hub, *Shared, *Learn) {
+func sharedOn(t *testing.T, saved ...msg.Message) (*hubkit.Hub, *Shared, *Learn) {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	s := NewShared(h.Port(), saved)
 	l := NewWith(h.Port(), s, saved)
 	stop, err := l.Serve()
@@ -60,28 +60,28 @@ func noteAnswer(id, session, text string) map[string]any {
 }
 
 // artKeep is the scripted notes/artifact keep of the note; refused "" answers it.
-func artKeep(id, session, text, refused string) fakehub.Call {
+func artKeep(id, session, text, refused string) hubkit.Call {
 	ask, _ := json.Marshal(map[string]any{"op": "keep", "id": id, "session": session, "text": text})
-	return fakehub.Call{Name: "notes/artifact", Ask: ask, Reply: reply(noteAnswer(id, session, ""), refused)}
+	return hubkit.Call{Name: "notes/artifact", Ask: ask, Reply: reply(noteAnswer(id, session, ""), refused)}
 }
 
 // artReturn is the scripted notes/artifact return of id; refused "" gives the stored note.
-func artReturn(id, session, text, refused string) fakehub.Call {
+func artReturn(id, session, text, refused string) hubkit.Call {
 	ask, _ := json.Marshal(map[string]any{"op": "return", "id": id})
-	return fakehub.Call{Name: "notes/artifact", Ask: ask, Reply: reply(noteAnswer(id, session, text), refused)}
+	return hubkit.Call{Name: "notes/artifact", Ask: ask, Reply: reply(noteAnswer(id, session, text), refused)}
 }
 
-func localReturn(id, session, text string) fakehub.Call {
+func localReturn(id, session, text string) hubkit.Call {
 	ask, _ := json.Marshal(map[string]any{"op": "return", "id": id})
-	return fakehub.Call{Name: "notes/local", Ask: ask, Reply: reply(noteAnswer(id, session, text), "")}
+	return hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply(noteAnswer(id, session, text), "")}
 }
 
-func localDelete(id, session string) fakehub.Call {
+func localDelete(id, session string) hubkit.Call {
 	ask, _ := json.Marshal(map[string]any{"op": "delete", "id": id})
-	return fakehub.Call{Name: "notes/local", Ask: ask, Reply: reply(noteAnswer(id, session, ""), "")}
+	return hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply(noteAnswer(id, session, ""), "")}
 }
 
-func answerText(t *testing.T, h *fakehub.Hub, ask msg.Message) string {
+func answerText(t *testing.T, h *hubkit.Hub, ask msg.Message) string {
 	t.Helper()
 	a, err := h.Ask(AddName, ask)
 	if err != nil || len(a) != 1 {

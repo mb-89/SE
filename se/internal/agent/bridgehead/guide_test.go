@@ -8,12 +8,12 @@ import (
 
 	"se/internal/agent"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // stepHub gives a hub whose work/state names the step and whose steps/resolved holds 6.1 and 4.1 (AB1.4).
-func stepHub(t *testing.T, step string) *fakehub.Hub {
-	h := fakehub.New(t, Instance)
+func stepHub(t *testing.T, step string) *hubkit.Hub {
+	h := hubkit.New(t, Instance)
 	atStep(h, step)
 	var ms []msg.Message
 	for _, id := range []string{"6.1", "4.1"} {
@@ -25,7 +25,7 @@ func stepHub(t *testing.T, step string) *fakehub.Hub {
 	return h
 }
 
-func atStep(h *fakehub.Hub, step string) {
+func atStep(h *hubkit.Hub, step string) {
 	h.GivenMessages(agent.StateName, &msg.State{Type: "state", V: 1, Kind: "status",
 		Values: map[string]any{"Q": 0, "step": step}})
 }

@@ -238,6 +238,13 @@
   "Why": ""
  },
  {
+  "Key": "project.se",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.artifacts",
   "Value": "",
   "Source": "default",
@@ -267,6 +274,13 @@
  },
  {
   "Key": "release.places",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.version-file",
   "Value": "",
   "Source": "default",
   "By": "se",
@@ -679,6 +693,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-106.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -701,6 +722,13 @@
  },
  {
   "Key": "rule.doc-104.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-120.level",
   "Value": "error",
   "Source": "default",
   "By": "se",

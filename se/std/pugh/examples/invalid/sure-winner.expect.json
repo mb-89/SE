@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/winner/changes_if",
+    "rule": "doc-103",
+    "observed": "nothing",
+    "allowed": "!=\"\""
+  }
+]

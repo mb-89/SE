@@ -12,13 +12,14 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/files"
+	"se/internal/io/releases"
 	"se/internal/resolve"
 )
 
-// built is a release source that offers SE 7.4.0, Git 2.43 and this build's programs se and se-hook.
+// built is a release source that offers this SE, Git 2.43 and this build's programs se and se-hook.
 type built struct{ dir string }
 
-func (built) SE() ([]string, error)                 { return []string{"7.4.0"}, nil }
+func (built) SE() ([]string, error)                 { return []string{releases.This()}, nil }
 func (built) Package(string) (string, error)        { return "2.43", nil }
 func (b built) Program(name string) ([]byte, error) { return os.ReadFile(filepath.Join(b.dir, name)) }
 
@@ -26,6 +27,7 @@ func (b built) Program(name string) ([]byte, error) { return os.ReadFile(filepat
 type initLine struct {
 	Subtype    string   `json:"subtype"`
 	Agents     []string `json:"agents"`
+	Tools      []string `json:"tools"`
 	Skills     []string `json:"skills"`
 	MCPServers []struct {
 		Name, Status string
@@ -59,9 +61,9 @@ func TestRealPluginLoads(t *testing.T) {
 		t.Fatalf("install: %+v", a)
 	}
 	proj := t.TempDir()
-	start := func() (initLine, string) {
-		cmd := exec.Command(claude, "-p", "/se:cfg get guard.*", "--output-format", "stream-json", "--verbose",
-			"--max-turns", "1")
+	start := func(more ...string) (initLine, string) {
+		cmd := exec.Command(claude, append([]string{"-p", "/se:cfg get guard.*", "--output-format", "stream-json", "--verbose",
+			"--max-turns", "1"}, more...)...)
 		cmd.Dir = proj
 		cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+home+"/.claude", "ANTHROPIC_BASE_URL=http://127.0.0.1:9",
 			"SE_HUB_OFF=1")
@@ -96,6 +98,12 @@ func TestRealPluginLoads(t *testing.T) {
 	}
 	if !slices.Contains(l.Agents, "se:se") || !slices.Contains(l.Agents, "se:se-prose-review") {
 		t.Errorf("agents %q; want se:se and se:se-prose-review", l.Agents)
+	}
+	// The agent of a retro has the tools of its line tools: and no other (LN2.11, F22.e).
+	want := []string{"Glob", "Grep", "Read", "mcp__plugin_se_se__se_help", "mcp__plugin_se_se__se_retro"}
+	r, _ := start("--agent", "se:se-retro")
+	if slices.Sort(r.Tools); !slices.Equal(r.Tools, want) {
+		t.Errorf("the tools of se:se-retro: %q; want %q", r.Tools, want)
 	}
 	for _, w := range []string{"cfg", "help", "next", "note", "retro"} {
 		if !slices.Contains(l.Skills, "se:"+w) {

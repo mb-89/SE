@@ -2,12 +2,12 @@
 
 Chapter 7 writes these tests before the build, from the outside. They come from story rows, use case paths and
 verification sentences (CR-14: contract lines and design behaviours are Go tests next to the code). Each test is a case in a table
-in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of requirement (`RF.json`, `RQ.json`,
-`RC.json`). A few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
+in `cases/`: one file per story (`S2.yaml`), use case (`UC5.yaml`) and kind of requirement (`RF.yaml`, `RQ.yaml`,
+`RC.yaml`). A few cases that also serve a contract line keep their contract's file (`C18.yaml`). The Go runner
 (`go test ./tests/`) runs them. No case needs a person.
 
 The tables of iteration 2's stories and integration tests are generated (AT1.2), in `cases/i2/`: one table per
-story (`story-02-start-a-project.json`) and `integration.json`. Each `# expect:` line of a story's usage block gives
+story (`story-02-start-a-project.yaml`) and `integration.yaml`. Each `# expect:` line of a story's usage block gives
 one case (`S2.u1.e2`: story 2, the usage of row 1, expect line 2). A row with a prose usage gives one (`S2.u3`), and
 each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/casegen/write` writes them;
 `go test ./tests/cases/casegen/` fails when a table is not current. A new case is pending: it runs the call
@@ -30,7 +30,7 @@ loader and the report. It reads no clock. The worlds that set a case up and run 
 folder. A case of `cases/i2` with the kind `installed` says what it looks at (`run.look`) and when (`run.at`: `start`, the
 number of a turn, or nothing for the end). One walk serves all the cases of its story; the runner of the tables skips them.
 
-The agent is a recorded stand-in (`walks/<story>.json`) that plays Claude Code. It runs the hooks, the MCP server and
+The agent is a recorded stand-in (`walks/<story>.yaml`) that plays Claude Code. It runs the hooks, the MCP server and
 the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and
 `claude` on `PATH` the agent is the real one, and it costs model calls. A case about the words of the agent proves the
 agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`: a sealed
@@ -91,6 +91,9 @@ of skip by name (todo, real-mode only, memory only, release tier, overhaul tier)
 
 ## A case
 
+A table is a list of cases in YAML (C10), so a case can hold comments. The short forms below, such as
+`{"repo": "main"}`, are YAML too: write them so, or on lines of their own.
+
 | Field | Meaning |
 |---|---|
 | `id` | `C04.u2` (contract use 2), `C04.e1` (contract error 1), `E2.b7` (design behaviour 7), `UC5.f1` (use case failure 1) |
@@ -125,7 +128,8 @@ run gave it. A case whose run still calls `pending` is no test yet.
 
 ## Setup steps
 
-Each step is an object with one key. They run in order in a new empty folder.
+Each step is an object with one key. They run in order in a new empty folder. `{version}` in a table is the number of this
+SE (`se/internal/io/releases/VERSION`), so a new version changes no table. A made-up newer release is 99.0.0.
 
 | Step | Does |
 |---|---|
@@ -141,7 +145,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
 | `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | It sets the operating system the OS door's fake plays and the package operations it fails. It sets the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager. It sets the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`). It sets the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.4.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.5.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
+| `{"releases": {"se": ["7.1.0", "{version}"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.5.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
 | `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`. A test in `needs` passes only while that file of the repository exists. A test in `reach_git` fails when it runs sealed (C9). `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form, and that SE's Go adapter reads it, is the programs suite (`TestRealGoJSON`, `TestRealGoAdapter`, `SE_REAL=1`). |
 | `{"terminal": false}` | RUNME runs with no terminal (headless, as a benchmark runs it). In memory the programs fake answers so; a spawned program in real mode never has a terminal |
 | `{"git_identity": null}` | Git has no identity (no `user.name`, no `user.email`). Memory only |
@@ -174,14 +178,15 @@ setup put there.
 An agent run starts the real harness headless in the case folder: `claude -p <prompt> --max-turns N
 --output-format stream-json --verbose`. Its home is the case's scratch home. It may use only the tools in `allow`
 (`--allowedTools`). Other tools need a permission it does not get. A step with `"model": "sonnet"` runs that model
-(`--model sonnet`, CR-13 #835); without it, the harness default. Its `PATH` is `se`, the stand-ins, `git`, `go`
+(`--model sonnet`, CR-13 #835); without it, the harness default. A step with `"goes_on": true` is the person's next
+message in the session of the agent step before it (`--continue`). Its `PATH` is `se`, the stand-ins, `git`, `go`
 and the system's basic programs. Of the host's variables it gets only those that reach the model
 (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`, the proxy and its certificates).
 
 The run ends at its answer: when the harness writes its result event, it gets a few seconds to exit. Then it and its
 background jobs are stopped, so a worker the agent left running does not hold the case. stdout is the final answer;
 the transcript (what came until the answer) is kept for `transcript_contains` and for the grader. The want `within`
-of an agent step times its answer. `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript there as `<case id>.jsonl`. Agent runs
+of an agent step times its answer. `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript there as `<case id>.jsonl`, and the time and the guidance of each step as `<case id>.steps.tsv`. The log of the test has these steps too. Agent runs
 belong to the release suite: they need real mode and `SE_SUITE=1`; otherwise they are skipped and listed. `SE_CLAUDE` names the program, if `claude`
 on `PATH` is not the one.
 
@@ -196,6 +201,8 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 |---|---|
 | `exit` | The exit code |
 | `within` | Seconds: the run ends within this wall time. In a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |
+| `counted_within` | Seconds: an agent run ends within this time, without the time that the model took (Q2). A failure names the three slowest steps |
+| `guidance_only` | The guidance that an agent run may load by itself: a skill, a page of help, a file of guidance. `[]` allows none. Each other one fails the case, with its step |
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
@@ -253,4 +260,4 @@ are skipped and counted.
   programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`. The exception is `--version`, which is answered and not recorded.
 - `tests/events/`: hook events recorded from the real harnesses. `Stop` and `PreCompact` of Claude Code are not recorded yet (open, chapter 9). A hook's input is the recorded event of
   that kind with the case's fields over it.
-- `cases/_smoke.json`: two cases that check the runner itself (an agent run, a judged test). They serve no unit.
+- `cases/_smoke.yaml`: two cases that check the runner itself (an agent run, a judged test). They serve no unit.

@@ -28,7 +28,7 @@ func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{} // the agent files of the modules (MOD1.7)
-	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
+	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md", "se-retro.md": "../learn/agents/se-retro.md"} {
 		files[n], _ = os.ReadFile(p)
 	}
 	b, err := x.Files.Read(hookConfig)
@@ -146,7 +146,7 @@ func TestInstallPlacesThePlugin(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	want := wantPlugin(t, x, "7.4.0")
+	want := wantPlugin(t, x, releases.This())
 	got := filesBelow(t, x, claudePlugin)
 	if len(got) != len(want) {
 		t.Errorf("plugin files %q; want %d files", got, len(want))
@@ -203,11 +203,11 @@ func TestUpgradeGeneratesAgain(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
 	_ = x.Files.Write(claudePlugin+"skills/gone/SKILL.md", []byte("an old skill"), files.Installer)
-	x.Releases.(*releases.Fake).Releases = []string{"7.4.0", "7.5.0"}
+	x.Releases.(*releases.Fake).Releases = []string{releases.This(), "99.0.0"}
 	if a, _ := run(x, "y\n", "upgrade"); a.Kind != cli.Done {
 		t.Fatalf("upgrade: %+v", a)
 	}
-	if b, _ := x.Files.Read(claudePlugin + ".claude-plugin/plugin.json"); !strings.Contains(string(b), `"version": "7.5.0"`) {
+	if b, _ := x.Files.Read(claudePlugin + ".claude-plugin/plugin.json"); !strings.Contains(string(b), `"version": "99.0.0"`) {
 		t.Errorf("plugin.json after the upgrade: %s", b)
 	}
 	if _, err := x.Files.Read(claudePlugin + "skills/gone/SKILL.md"); err == nil {
@@ -268,14 +268,14 @@ func TestInstalledBandIsSeenAtStart(t *testing.T) {
 // T3 of MOD1.7: the plugin's agent files are the modules' files, byte for byte.
 func TestAgentFilesFromModules(t *testing.T) {
 	got := agents()
-	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
+	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md", "se-retro.md": "../learn/agents/se-retro.md"} {
 		want, err := os.ReadFile(p)
 		if err != nil || len(want) == 0 || string(got[n]) != string(want) {
 			t.Errorf("%s: %d bytes; want the %d of %s (%v)", n, len(got[n]), len(want), p, err)
 		}
 	}
-	if len(got) != 2 {
-		t.Errorf("agent files %v; want se.md and se-prose-review.md", got)
+	if len(got) != 3 {
+		t.Errorf("agent files %v; want se.md, se-prose-review.md and se-retro.md", got)
 	}
 }
 

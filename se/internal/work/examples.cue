@@ -15,13 +15,6 @@ package msg
 	}
 }
 
-#values: "findings/*": {
-	examples: "a waiting item with two state labels": {
-		member: "findings/work"
-		then: "work.item.problem@WP-12": #Q5Finding & {rule: "work.item.problem", severity: "warning", remedy: "keep one state label on acme/app#12"}
-	}
-}
-
 #values: "plan/schedule": {
 	actions:   ["open the progress map"]
 	examples: "the progress map": {
@@ -115,6 +108,13 @@ package msg
 		acts: true
 		answer: allow: true
 		writes: "work/packages": "WP-12": state: "merged"
+	}
+	examples: "the issue of gate 6": {
+		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, press \"Bless\""}
+		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
+		ask:  {args: {part: "output", hashes: "gate-6": "9a1b"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
 	}
 	examples: "the architecture": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the architecture, press \"Bless\""}

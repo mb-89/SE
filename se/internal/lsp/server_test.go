@@ -12,7 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/templates"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const requirement = `package templates
@@ -35,7 +35,7 @@ type world struct {
 	t     *testing.T
 	s     *Server
 	clock *clock.Fake
-	hubs  map[string]*fakehub.Hub
+	hubs  map[string]*hubkit.Hub
 	set   *templates.Set
 	asks  []string // the folders that the server asked for
 }
@@ -46,9 +46,9 @@ func newWorld(t *testing.T, tops ...string) *world {
 	if len(found) > 0 {
 		t.Fatal(found)
 	}
-	w := &world{t: t, clock: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)), hubs: map[string]*fakehub.Hub{}, set: set}
+	w := &world{t: t, clock: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)), hubs: map[string]*hubkit.Hub{}, set: set}
 	for _, top := range tops {
-		w.hubs[top] = fakehub.New(t, "checks")
+		w.hubs[top] = hubkit.New(t, "checks")
 	}
 	w.s = New(Options{Version: "9.9", Clock: w.clock, Catalog: names(t), Templates: func(string) *templates.Set { return w.set },
 		At: func(dir string) (Place, bool, bool) {

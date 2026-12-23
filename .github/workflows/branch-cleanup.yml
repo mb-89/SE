@@ -1,9 +1,13 @@
-# Deletes each branch whose work is already in main, so the branch list shows only open work.
+# Deletes each branch whose work is already in main, and names the pushed work that nobody would look for.
 # - A branch whose tip is in main's history loses nothing when it goes: main keeps its commits.
-# - A branch with commits that main does not have stays. The run lists it in its summary, with its age.
+# - A branch whose last commit was merged by a pull request goes too: the pull request keeps its commits. SE merges by
+#   squash, so main never holds the commits of such a branch.
 # - A branch at main's tip stays: a new session may have just made it.
-# - A branch that is the head of an open pull request stays.
+# - A branch of an open pull request stays, also the one that an open pull request goes into.
+# - Every other branch stays. One with content that main lacks, no pull request and no open issue is work that nobody
+#   sees: the page of the run lists these first, each with a warning, then the open pull requests whose issue is closed.
 # - The delete happens only while the branch still points at the commit the check read.
+# This step only asks Git and GitHub, and acts. se/internal/vc/leftover decides: its tests hold the rules.
 # It runs on each push to main, once a day and by hand. A cloud session cannot delete a branch itself,
 # so this workflow does it with the run's token.
 # By hand, the input "archive" names branches that hold own commits but are no longer needed. Each one
@@ -26,6 +30,7 @@ on:
 permissions:
   contents: write
   pull-requests: read
+  issues: read
 
 concurrency:
   group: branch-cleanup
@@ -55,41 +60,46 @@ jobs:
             git push -q origin --force-with-lease="refs/heads/$b:$sha" ":refs/heads/$b"
             echo "- $b: tag archive/$b at ${sha:0:8}, branch deleted" >> "$GITHUB_STEP_SUMMARY"
           done
-      - name: Delete the branches that main holds
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - name: Delete the branches that main holds, and name the work that nobody sees
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
+          set -euo pipefail
+          tool="$RUNNER_TEMP/leftover"
+          (cd se && go build -o "$tool" ./internal/vc/leftover/cmd)
           git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'
           main=$(git rev-parse origin/main)
-          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].head.ref')
-          deleted=""; kept=""
-          for b in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/); do
-            case "$b" in HEAD|main) continue;; esac
-            sha=$(git rev-parse "origin/$b")
-            if printf '%s\n' "$open" | grep -qxF "$b"; then
-              kept="$kept$b (open pull request)\n"; continue
-            fi
-            if [ "$sha" != "$main" ] && git merge-base --is-ancestor "$sha" "$main"; then
-              if git push -q origin --force-with-lease="refs/heads/$b:$sha" ":refs/heads/$b"; then
-                deleted="$deleted$b\n"
-              else
-                kept="$kept$b (delete refused; it moved or is protected)\n"
-              fi
-            elif [ "$sha" = "$main" ]; then
-              kept="$kept$b (at main's tip)\n"
-            else
-              ahead=$(git rev-list --count "$main..$sha")
-              age=$(git log -1 --format=%cr "$sha")
-              kept="$kept$b ($ahead commits not in main; last commit $age)\n"
-            fi
-          done
+          tree=$(git rev-parse "$main^{tree}")
+          facts="$RUNNER_TEMP/facts"
           {
-            echo "## Branch cleanup"
-            echo
-            echo "Deleted, all commits in main: $(printf "$deleted" | grep -c . || true)"
-            printf "$deleted" | sed 's/^/- /'
-            echo
-            echo "Kept: $(printf "$kept" | grep -c . || true)"
-            printf "$kept" | sed 's/^/- /'
-          } >> "$GITHUB_STEP_SUMMARY"
+            # a fork can have a branch of the same name: "-" is no name of a branch
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[] | ["pull", .number,
+              (if .head.repo.full_name == .base.repo.full_name then .head.ref else "-" end), .base.ref,
+              (((.body // "") | capture("Work package: #(?<n>[0-9]+)") | .n) // "-")] | @tsv'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&per_page=100" \
+              --jq '.[] | select(.merged_at) | ["merged", .head.sha] | @tsv'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+              --jq '.[] | select(.pull_request | not) | ["issue", .number, ((.title | [scan("[^ \t]+")][0]) // "-")] | @tsv'
+            git for-each-ref --format='%(refname:strip=3) %(objectname)' refs/remotes/origin/ | while read -r b sha; do
+              case "$b" in HEAD|main) continue;; esac
+              tip=0; if [ "$sha" = "$main" ]; then tip=1; fi
+              same=0 # a conflict ends with an error, and its tree says nothing
+              if merged=$(git merge-tree --write-tree --no-messages "$main" "$sha" 2> /dev/null) && [ "$merged" = "$tree" ]; then same=1; fi
+              printf 'branch\t%s\t%s\t%s\t%s\t%s\t%s\n' "$b" "$sha" "$(git rev-list --count "$main..$sha")" "$tip" "$same" \
+                "$(git log -1 --format=%cr "$sha")"
+            done
+          } > "$facts"
+          "$tool" plan < "$facts" > "$RUNNER_TEMP/plan"
+          while IFS=$'\t' read -r what b sha; do
+            case "$what" in
+              delete)
+                git push -q origin --force-with-lease="refs/heads/$b:$sha" ":refs/heads/$b" < /dev/null ||
+                  printf 'refused\t%s\n' "$b" >> "$facts";;
+              unseen) printf '::warning title=Work without a pull request::%s\n' "${b//%/%25}";;
+            esac
+          done < "$RUNNER_TEMP/plan"
+          "$tool" summary "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" < "$facts" >> "$GITHUB_STEP_SUMMARY"
