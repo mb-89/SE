@@ -1728,7 +1728,12 @@
       - cmd/se
       - internal/app
       - internal/tools
-    commands: []
+    commands:
+      - help: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
+        name: tool call-listener check
+        places:
+          shell: prints one line for each route
+        purpose: see which audio route the call listener can use
     element: shell
     errors:
       - description: SE met an error that no part of it names.
@@ -1828,6 +1833,9 @@
         name: app.showcase.folder
         remedy: check that the temp folder of your machine has room, then run se showcase again
     help:
+      - kind: command
+        text: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
+        topic: tool call-listener check
       - kind: error
         text: 'SE met an error that no part of it names. Remedy: report it with the line of the error.'
         topic: cli-001
@@ -2043,7 +2051,7 @@
     sentinel: []
     short: cli
     title: Command line
-  hash: e476a2f98b36
+  hash: 7c3e395c05cf
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
