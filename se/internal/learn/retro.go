@@ -43,6 +43,8 @@ type Ask struct {
 	Rules    []string  // the ids of the rules the person may switch off
 	Commands []Command // the commands that the project can drop
 	Live     LiveAsk   // for the live tests of an overhaul
+
+	IsTest func(path string) bool // whether a code file holds tests; nil: none does
 }
 
 // Retro is the answer of one retro: its report and what the caller tells the person.
@@ -245,6 +247,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the ad hoc scripts", Why: err.Error(), Remedy: "make a first commit"})
 	}
+	r.Scripts = withRuns(x, r.Scripts, r.Chats, ask.IsTest)
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
@@ -915,6 +918,12 @@ type Outcome struct {
 	Refusal                *msg.Refusal
 }
 
+// Noted gives the notes of the newest retro, each with what became of it.
+func Noted(f sio.Files) []retro.Noted {
+	_, r, _ := newest(f) // Decisions says what is broken
+	return r.Notes
+}
+
 // Decisions gives what the person decides in the newest retro, with the answers so far, and the number of the retro.
 func Decisions(f sio.Files) (int, []retro.Decision, error) {
 	n, r, err := newest(f)
@@ -935,8 +944,25 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 	if err != nil {
 		return nil, "", err
 	}
-	if by == retro.BySession {
+	var closing []notes.Open
+	if by == retro.BySession { // the words are of one chat: those on a note answer the note, and the rest the decisions
 		body = retro.Asks(n, last.Decisions)
+		words := ""
+		for _, s := range said {
+			words += clean(s.Body) + "\n"
+		}
+		became, rest := retro.OnNotes(last.Notes, words)
+		if closing, err = settle(last.Notes, became); err != nil {
+			return nil, "", err
+		}
+		for _, c := range closing {
+			i := slices.IndexFunc(last.Notes, func(o retro.Noted) bool { return o.ID == c.ID })
+			out = append(out, Outcome{ID: c.ID, Title: "Note " + strconv.Itoa(i+1), Text: "Closed: " + last.Notes[i].Became})
+		}
+		if !slices.ContainsFunc(last.Notes, func(o retro.Noted) bool { return o.Became == "" }) {
+			rest = retro.Numbered(last.Decisions, rest)
+		}
+		said = []retro.Said{{Body: rest, At: said[0].At}}
 	}
 	replies := retro.Answers(n, last.Decisions, body, said)
 	if by == retro.BySession && len(last.Decisions) == 1 { // nothing to decide: what the person says answers the last question, all of it
@@ -947,14 +973,14 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 			}
 		}
 	}
-	if len(replies) == 0 && by == retro.BySession {
+	if len(replies) == 0 && by == retro.BySession && len(closing) == 0 {
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, "there are no words of the person", "the words of the person, a line for each decision, such as 1 yes", "ask the person in the chat, and give their words")
 	}
-	if len(replies) == 0 {
+	if len(replies) == 0 && by != retro.BySession {
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, fmt.Sprintf("the issue has no answer of the person to a decision of retro #%d", n),
 			"a key that the person pressed on the issue, or a comment that they wrote there", "the person answers on the issue in the cockpit; nobody answers for them")
 	}
-	wrote := false
+	wrote := len(closing) > 0
 	for _, r := range replies {
 		r.By, r.Text = by, clean(r.Text)
 		o, before := Outcome{ID: r.ID}, answerOf(last.Decisions, r.ID)
@@ -967,6 +993,9 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 		}
 		if i := slices.IndexFunc(last.Decisions, func(d retro.Decision) bool { return d.ID == r.ID }); i >= 0 && o.Refusal == nil {
 			o.Title, o.Brief = last.Decisions[i].Title, retro.Brief(n, last.Decisions[i])
+			if by == retro.BySession && r.Act == retro.AskBack {
+				o.Text = last.Decisions[i].Unread(i + 1)
+			}
 		}
 		out = append(out, o)
 	}
@@ -977,11 +1006,30 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return nil, "", err
 	}
-	if err := writeAll(x.Files, dir, retro.Answered(n, last.Decisions)); err != nil {
+	files := retro.Answered(n, last.Decisions)
+	if len(closing) > 0 {
+		maps.Copy(files, retro.Settled(last.Notes))
+	}
+	if err := writeAll(x.Files, dir, files); err != nil {
 		return nil, "", err
 	}
 	page, _ = buildPage(x, dir)
+	if err := closeNotes(x, closing); err != nil {
+		out = append(out, Outcome{Title: "Your notes", Text: "not each of them is closed: " + cause(err)})
+	}
 	return out, cmp.Or(page, dir+"/manifest.md"), nil
+}
+
+// closeNotes closes the notes whose answer stands in the report: only then a note goes.
+func closeNotes(x sio.IO, closing []notes.Open) error {
+	if len(closing) == 0 {
+		return nil
+	}
+	p, err := learnPort(x)
+	if err != nil {
+		return err
+	}
+	return notes.Taken(p, closing)
 }
 
 // writeAll writes the files of a vault below dir.
@@ -1034,14 +1082,8 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 	if len(last.Notes) > 0 {
 		out.Text += "\n" + stay(last.Notes)
 	}
-	if len(closing) > 0 { // the report has the words and the answer: only now the note goes
-		p, err := learnPort(x)
-		if err == nil {
-			err = notes.Taken(p, closing)
-		}
-		if err != nil {
-			out.Text += "; not each of them is closed: " + cause(err)
-		}
+	if err := closeNotes(x, closing); err != nil {
+		out.Text += "; not each of them is closed: " + cause(err)
 	}
 	return out, nil
 }

@@ -266,7 +266,7 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 		}
 	}
 	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "1 - yes, with a short name\nThe report is long."}`)
-	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 1 || !strings.Contains(text, "It is a private note, too.") {
+	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 0 || !strings.Contains(text, "Do now what they ask for") {
 		t.Errorf("%v %q %+v", isErr, text, *noted)
 	}
 	_, ds, _ = learn.Decisions(x.Files)
@@ -298,7 +298,7 @@ func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
 		t.Errorf("no words: %q", text)
 	}
 	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "yes, look at the tea time\nDrop coffee."}`)
-	if isErr || len(*noted) != 1 {
+	if isErr || len(*noted) != 0 { // a note of the answer would only come back in the next retro
 		t.Fatalf("%v %q %+v", isErr, text, *noted)
 	}
 	_, ds, _ := learn.Decisions(x.Files)

@@ -195,7 +195,8 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	refuse := func(cause string) error {
 		return msg.Refuse(errid.LearnRetroFinding, "the findings are not added: "+cause,
 			"a YAML list of findings, each with class, what, evidence, and an action or a decision (today, criteria, ways)",
-			"correct them, and give all of them again")
+			"correct them, and give all of them again, such as: "+
+				`- {class: Slow checks, what: the check takes long, evidence: 31 % of the time, action: check only what changed}, and for a note that needs none: - {note: n-1a2b3c, what: it is done}`)
 	}
 	var in []judged
 	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))

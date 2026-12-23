@@ -331,6 +331,52 @@ func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, e
 	return out, nil
 }
 
+// withRuns adds to scripts how often the chats ran each one, and each other script that they ran again and again (F22.i). A script
+// that a file of the project names, and a test, are the project's own program: the retro proposes nothing for them. A script
+// outside the project counts too, for it goes with the machine.
+func withRuns(x sio.IO, scripts []retro.Script, chats []retro.Chat, isTest func(string) bool) []retro.Script {
+	all, _ := x.VCS.Files("HEAD") // with no commit, only a path that names the file counts
+	ran := map[string]int{}
+	for p, n := range retro.Ran(chats) {
+		p = strings.TrimPrefix(p, strings.TrimSuffix(strings.ReplaceAll(x.Dir, `\`, "/"), "/")+"/")
+		if !strings.Contains(p, "/") { // the call named only the program
+			at := slices.DeleteFunc(slices.Clone(all), func(f string) bool { return path.Base(f) != p })
+			if len(at) == 1 {
+				p = at[0]
+			}
+		}
+		ran[p] += n
+	}
+	for _, p := range slices.Sorted(maps.Keys(ran)) {
+		i := slices.IndexFunc(scripts, func(s retro.Script) bool { return path.Base(s.Path) == path.Base(p) })
+		if i >= 0 && (scripts[i].Path == p || strings.HasPrefix(p, scratchDir) || strings.HasPrefix(p, scriptsDir)) {
+			scripts[i].Runs += ran[p]
+			continue
+		}
+		if ran[p] < retro.RepeatMin || isTest != nil && isTest(p) {
+			continue
+		}
+		if !path.IsAbs(p) && !sio.Drive(p) {
+			if _, err := x.Files.Read(p); err != nil || named(x.Files, all, p) {
+				continue
+			}
+		}
+		scripts = append(scripts, retro.Script{Path: p, Runs: ran[p]})
+	}
+	return scripts
+}
+
+// named says whether another of the files, and no kept script, names the script p.
+func named(f sio.Files, files []string, p string) bool {
+	return slices.ContainsFunc(files, func(o string) bool {
+		if o == p || strings.HasPrefix(o, scriptsDir) || !readable(o) && path.Ext(o) != ".md" {
+			return false
+		}
+		b, err := f.Read(o) // unbatched: a file of this checkout, and only when a script ran again and again
+		return err == nil && len(b) <= mostBytes && bytes.Contains(b, []byte(path.Base(p)))
+	})
+}
+
 // scratchFiles gives the files below dir, by their names there, and the links, both sorted. What a tool put there stays out: a
 // hidden file or folder, the packages of Python and Node, and a repository. What lies behind a link is not of the folder, and
 // the record removes what it commits. The link "" is dir itself, or a folder above it.
