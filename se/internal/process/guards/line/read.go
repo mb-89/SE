@@ -27,6 +27,7 @@ const maxDepth = 8
 // Reading is what the guard reads in one shell line.
 type Reading struct {
 	Targets []string    // the files the line writes: absolute, or relative to the call's folder
+	Also    []string    // the files it writes instead when a cd before it fails
 	Gone    []string    // those of Targets that the line removes or moves away, by rm or mv
 	Folders []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	Links   [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
@@ -245,6 +246,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, fell fa
 			for _, t := range slices.Concat(targets, outs, ef.writes) {
 				if isKnown(t) && !isAbs(t) {
 					written = append(written, join(k, t))
+					rd.Also = append(rd.Also, join(k, t))
 				}
 			}
 		}

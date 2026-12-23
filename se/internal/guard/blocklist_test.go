@@ -3,6 +3,7 @@ package guard_test
 import (
 	"encoding/json"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -172,6 +173,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 	report := ".se/retros/retro-1/retro.yaml"
 	rows := map[string]struct {
 		line string // the act of the agent in the shell
+		test string // or the test elsewhere that shows the way, for one that needs a whole world of its own
 		edit string // or the file that its tool Edit changes
 		way  func(t *testing.T, x sio.IO, g *vcs.Fake)
 	}{
@@ -206,6 +208,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			}
 			holds(t, x, matrix, "title: Which pump of the two?")
 		}},
+		"tests.direct": {line: "go test ./...", test: "../testsel/contract_test.go"},
 		"retro.report": {edit: report, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
 			_, ds, err := learn.Decisions(x.Files)
 			if err != nil || len(ds) == 0 {
@@ -241,6 +244,11 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 				if code := app.Run([]string{"retro"}, strings.NewReader(""), &out, &out, x); code != 0 {
 					t.Fatalf("se retro: %s", out.String())
 				}
+				judged := "- {class: Slow checks, what: the texts, evidence: a note, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], " +
+					"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"
+				if code := app.Run([]string{"retro", "--findings", judged}, strings.NewReader(""), &out, &out, x); code != 0 {
+					t.Fatalf("se retro --findings: %s", out.String())
+				}
 			}
 			a := cli.Answer{}
 			if r.line != "" {
@@ -252,6 +260,12 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 				t.Fatalf("the act by hand: %+v; want it refused with a remedy", a)
 			}
 			t.Logf("%s; remedy: %s", a.Note.Cause, a.Note.Remedy)
+			if r.test != "" {
+				if b, err := os.ReadFile(r.test); err != nil || !strings.Contains(string(b), "go test") {
+					t.Errorf("%s does not show the way: %v", r.test, err)
+				}
+				return
+			}
 			r.way(t, x, g)
 		})
 	}
@@ -334,4 +348,41 @@ func guardPlace(x sio.IO) guard.Place { return guard.Place{IO: x} }
 
 func step(request string) guard.Step {
 	return guard.Step{Does: []resolve.Command{{Name: "x", Request: request}}}
+}
+
+// serves: F8.b
+// A line that only names a blocked act passes, and one that hides the act does not. What the guard cannot read, a script
+// file, stays free: SE sees its call and not its text.
+func TestTheBlockListReadsTheActAndNotTheWords(t *testing.T) {
+	x, tree, _ := blocked(t)
+	tree.Missing = []string{"/w/proj/gone"}
+	document(t, x)
+	_ = tree.Seed("push.sh", []byte("git push origin work:main\n"))
+	for _, line := range []string{
+		`grep -rn "git push origin main" docs`, `git log --grep "se.yaml"`, `git commit -m "say that git push origin main is refused"`,
+		`echo "edit .se/ids.local and ` + matrix + `"`, `git diff -- se.yaml ` + matrix, `sed -n 1,9p se.yaml`, `head ` + matrix + ` | tee /tmp/se/a.txt`,
+		`git push origin work`, `git push -u origin work`, `cp ` + matrix + ` /tmp/se/b.md`, `git add ` + matrix, `git switch main`, "bash push.sh",
+	} {
+		if a := bash(t, x, line); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v; want it free", line, a)
+		}
+	}
+	free := byAgent(t, x, "Write", map[string]any{"file_path": "/w/proj/docs/how.md", "content": "Never run git push origin main, and never edit se.yaml.\n"})
+	if free.Kind != cli.Done {
+		t.Errorf("a file that names the acts: %+v", free)
+	}
+	for _, act := range []string{"git push origin work:main", "cp a.txt .se/ids.local", "cp a.txt " + matrix, "sed -i s/a/b/ " + matrix, "cp a.txt .se/releases/0.1.0.yaml"} {
+		program, rest, _ := strings.Cut(act, " ")
+		for _, line := range []string{act, "/usr/bin/" + act, "bash -c '" + act + "'", "true && " + act, "cd gone; " + act, "cd docs && cd .. && " + act, "echo a | xargs " + act,
+			"env A=1 " + act, "C=" + program + "; $C " + rest, "for i in 1; do " + act + "; done", "(" + act + ")"} {
+			if a := bash(t, x, line); a.Kind != cli.Refusal {
+				t.Errorf("%s: %+v; want it refused", line, a)
+			}
+		}
+	}
+	for _, line := range []string{"git.exe push origin work:main", "& git push origin work:main", "Copy-Item a.txt .se/ids.local", "Set-Content " + matrix + " x", "'x' > " + matrix} {
+		if a := byAgent(t, x, "PowerShell", map[string]any{"command": line}); a.Kind != cli.Refusal {
+			t.Errorf("PowerShell: %s: %+v; want it refused", line, a)
+		}
+	}
 }

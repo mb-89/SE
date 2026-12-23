@@ -22,7 +22,7 @@ func stream(t *testing.T, name string) string {
 	return string(b)
 }
 
-var want = Wanted{Version: "7.4.0", Never: []string{"SE does not answer yet", "retro due"}, Server: "plugin:se:se", HelpTool: "se_help"}
+var want = Wanted{Version: "7.2.3", Never: []string{"SE does not answer yet", "retro due"}, Server: "plugin:se:se", HelpTool: "se_help"}
 
 func without(s, part string) string {
 	var out []string
@@ -64,7 +64,7 @@ func TestStartFails(t *testing.T) {
 		"a hook with no answer":      {without(good, `"output": "{}"`), "the hook UserPromptSubmit gave no answer"},
 		"a hook that failed":         {change(`"outcome": "success"`, `"outcome": "error"`), "the hook SessionStart:startup failed: "},
 		"no hook":                    {without(good, `"hook_id"`), "no hook ran"},
-		"another version":            {strings.ReplaceAll(good, "SE 7.4.0,", "SE 7.3.0,"), "the start does not name SE 7.4.0"},
+		"another version":            {strings.ReplaceAll(good, "SE 7.2.3,", "SE 7.3.0,"), "the start does not name SE 7.2.3"},
 		"an old retro":               {change("SE step context: step need", "Retro due: run se retro"), `the start says "retro due"`},
 		"SE's hub was not up (real)": {stream(t, "start-no-answer.jsonl"), `the start says "SE does not answer yet"`},
 		"and its hook waited (real)": {stream(t, "start-no-answer.jsonl"), "the hook SessionStart:startup took 4.08 s"},

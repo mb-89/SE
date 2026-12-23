@@ -39,7 +39,7 @@ func TestEachShellHasTheSameRules(t *testing.T) {
 		a := action("agent", "hook", tool, line)
 		for _, v := range e.verdicts(a, simple(a, nil), Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
 			Release: func() string { return "release" }}) {
-			if !strings.HasPrefix(v.Guard, "shell.") {
+			if !strings.HasPrefix(v.Guard, "shell.") && v.Guard != "git.flow-merge" { // that one is off here: no flow
 				return v.Guard
 			}
 		}
