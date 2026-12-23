@@ -373,7 +373,7 @@ func read(line string, env map[string]string) Reading {
 	return Read(line, env, func(t string) (string, bool) {
 		c := path.Clean(t)
 		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
-	}, paths, commands)
+	}, nil, paths, commands)
 }
 
 // `~` after `=` and `:` leads a write to the folder the shell expands it to.
