@@ -16,6 +16,8 @@ type Input struct {
 	Stdin io.Reader
 	// ReadFile reads a file at the path the command gives (the files door, from the working folder). nil: none.
 	ReadFile func(path string) ([]byte, error)
+	// Path gives a file that the command names, from the folder where it runs, as the project knows it. nil: as it is.
+	Path func(path string) string
 
 	read bool // stdin was read: it gives its text once
 }

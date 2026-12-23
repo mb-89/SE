@@ -40,6 +40,8 @@ type Line struct {
 	Terminal func(io.Reader) bool
 	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
 	ReadFile func(path string) ([]byte, error)
+	// Path gives the file of an input that names one (Input.Path). nil: as the word says.
+	Path func(path string) string
 	// Theirs says whether the call stands in a repository of somebody else (state.Theirs). nil: it does not.
 	Theirs func() bool
 	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
@@ -98,7 +100,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
 		return l.side(t, rest, stdout, stderr), true
 	}
-	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
+	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile, Path: l.Path}.Parse(t, rest)
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -416,6 +418,8 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 			args[key(in)] = in.Default
 		case !given && in.Required:
 			return nil, nil, bad("se " + t.Name + " needs <" + in.Name + ">")
+		case given && in.Path && src != nil && src.Path != nil:
+			args[key(in)] = src.Path(args[key(in)].(string))
 		}
 	}
 	return args, fixes, nil

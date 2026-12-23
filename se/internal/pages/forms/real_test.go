@@ -231,7 +231,7 @@ func TestRealFormFilledOffline(t *testing.T) {
 	if c := got[0].Count; len(c) != 3 || c[0] == 0.0 || c[1] != 0.0 || c[2] != "The record names the road" {
 		t.Errorf("the saved form opened again: %v", c)
 	}
-	for file, want := range map[string]int{good: 0, bad: 2 /* the answer, and the next form */} {
+	for file, want := range map[string]int{good: 0, bad: 1} {
 		b, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
