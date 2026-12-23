@@ -392,9 +392,10 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if len(run.OverTime) > 0 {
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
-	green, told, err := testsel.GreenPoint(x, run, changed, command != "" && len(own.stop) == 0)
+	passed := command != "" && len(own.stop) == 0
+	green, told, err := testsel.GreenPoint(x, run, changed, passed)
 	if err != nil {
-		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "se push again"))
+		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))
 	}
 	own.stop = append(own.stop, blocking(green)...)
 	for _, f := range green {
@@ -404,7 +405,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	}
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
-		if len(own.stop) == 0 {
+		if passed {
 			if err := testsel.AllPass(x); err != nil {
 				return stop(cli.Fail(errid.StateWrite, "cannot close the findings of the tests ("+err.Error()+")", "se push again"))
 			}
