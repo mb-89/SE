@@ -238,6 +238,13 @@
   "Why": ""
  },
  {
+  "Key": "project.se",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.artifacts",
   "Value": "",
   "Source": "default",

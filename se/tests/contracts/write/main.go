@@ -1,5 +1,5 @@
 // Command write writes the page of the contracts, ch6/i2/contracts.md, and the table of the contract test cases (AT1.4),
-// se/tests/contracts/cases.json, from the contracts that SE runs. Run it in se/: go run ./tests/contracts/write. It keeps
+// se/tests/contracts/cases.yaml, from the contracts that SE runs. Run it in se/: go run ./tests/contracts/write. It keeps
 // each written case whose text is the same, puts a changed case back to pending, and removes the cases that are gone
 // (AT1.2's rules). It ends with 1 on a new error of the contracts. With -view it writes only the concrete view of the
 // contracts, to standard output.

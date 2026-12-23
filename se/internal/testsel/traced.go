@@ -76,7 +76,7 @@ func SeenCall(x sio.IO, _ json.RawMessage) (any, error) {
 }
 
 // HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
-// result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a JSON
+// result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a YAML
 // table has the result that the Go tests give it: one fail wins, then one pass.
 func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var a struct{ Tests []string }

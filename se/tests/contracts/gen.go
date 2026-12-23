@@ -8,7 +8,7 @@
 // "Contract: CT.<instance>.<name>.<n>". Until then the case is pending ("not built yet"). A case claimed twice is
 // an error. A test file that claims a case imports no other element's package and not the real hub (Q11.b).
 //
-//	go run ./tests/contracts/write          writes the page and the table cases.json (run it in se/)
+//	go run ./tests/contracts/write          writes the page and the table cases.yaml (run it in se/)
 //	go run ./tests/contracts/write -view    writes the concrete view of the contracts to standard output, and no file
 package contracts
 
@@ -33,7 +33,7 @@ import (
 // the catalog, each module's examples.cue, and the ports in each module.yaml.
 const (
 	ContractsMD = "ch6/i2/contracts.md"
-	TablePath   = "se/tests/contracts/cases.json"
+	TablePath   = "se/tests/contracts/cases.yaml"
 	// ContractsSource is the source each case of the table names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
 	// StoriesDir holds the stories, whose commands and page actions reach the names; PairsMD the element pairs of 5.5.

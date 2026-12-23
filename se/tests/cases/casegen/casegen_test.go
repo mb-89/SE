@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/api"
 	"se/internal/app"
 	sio "se/internal/io"
@@ -166,10 +168,7 @@ func TestEveryIntegrationTestGivesOneCase(t *testing.T) {
 func TestPendingIsRed(t *testing.T) {
 	l := Line{ID: "S2.u1.e1", Table: "t", Source: "stories/t.md", Text: "shell: x # expect: y", Serves: []string{"S2.r1"}}
 	raw := Pending(l)
-	var c runner.Case
-	if err := json.Unmarshal(raw, &c); err != nil {
-		t.Fatalf("pending case: %v: %s", err, raw)
-	}
+	c := asCase(t, raw)
 	if c.ID != l.ID || c.Text != l.Text || c.Source != l.Source || !slices.Equal(c.Serves, l.Serves) || c.Status != "ready" || c.Todo != "" {
 		t.Errorf("pending case: %+v", c)
 	}
@@ -194,30 +193,40 @@ func TestPendingIsRed(t *testing.T) {
 	}
 }
 
-func written(l Line, cmd string) json.RawMessage {
-	b, _ := json.Marshal(map[string]any{"id": l.ID, "source": l.Source, "text": l.Text, "serves": l.Serves, "level": "system",
+func written(l Line, cmd string) *yaml.Node {
+	return node(map[string]any{"id": l.ID, "source": l.Source, "text": l.Text, "serves": l.Serves, "level": "system",
 		"kind": "cli", "setup": []any{}, "run": map[string]any{"cmd": cmd}, "want": map[string]any{"exit": 0}, "status": "ready"})
-	return b
 }
 
-func table(t *testing.T, cs ...json.RawMessage) []byte {
-	b, err := json.Marshal(cs)
+func table(t *testing.T, cs ...*yaml.Node) []byte {
+	b, err := yaml.Marshal(cs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
 }
 
-func read(t *testing.T, b []byte) map[string]json.RawMessage {
-	var cs []json.RawMessage
-	if err := json.Unmarshal(b, &cs); err != nil {
+// asCase reads a case as the runner does.
+func asCase(t *testing.T, n *yaml.Node) (c runner.Case) {
+	t.Helper()
+	b, err := yaml.Marshal(n)
+	if err == nil {
+		err = runner.Decode(b, &c)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func read(t *testing.T, b []byte) map[string]*yaml.Node {
+	var cs []yaml.Node
+	if err := yaml.Unmarshal(b, &cs); err != nil {
 		t.Fatalf("table: %v: %s", err, b)
 	}
-	out := map[string]json.RawMessage{}
-	for _, c := range cs {
-		var h struct{ ID string }
-		_ = json.Unmarshal(c, &h)
-		out[h.ID] = c
+	out := map[string]*yaml.Node{}
+	for i := range cs {
+		out[asCase(t, &cs[i]).ID] = &cs[i]
 	}
 	return out
 }
@@ -242,10 +251,10 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 	out, rep, _ = Merge([]Line{a, b2}, old)
 	got = read(t, out)
 	if !IsPending(got["S2.u1.e2"]) || IsPending(got["S2.u1.e1"]) || !slices.Equal(rep.Reset, []string{"S2.u1.e2"}) {
-		t.Errorf("changed expect line: %s, report %+v", got["S2.u1.e2"], rep)
+		t.Errorf("changed expect line: %+v, report %+v", asCase(t, got["S2.u1.e2"]), rep)
 	}
-	if !bytes.Contains(got["S2.u1.e2"], []byte("two, and three")) {
-		t.Errorf("the pending case has the old text: %s", got["S2.u1.e2"])
+	if c := asCase(t, got["S2.u1.e2"]); !strings.Contains(c.Text, "two, and three") {
+		t.Errorf("the pending case has the old text: %s", c.Text)
 	}
 
 	a2 := a
@@ -264,8 +273,7 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 	if !IsPending(got["S2.u1.e1"]) || IsPending(got["S2.u1.e2"]) || IsPending(got["S2.u1.e3"]) {
 		t.Errorf("moved lines: %+v", rep)
 	}
-	var c runner.Case
-	_ = json.Unmarshal(got["S2.u1.e2"], &c)
+	c := asCase(t, got["S2.u1.e2"])
 	if c.Text != a.Text || c.ID != "S2.u1.e2" {
 		t.Errorf("moved case: %+v", c)
 	}
@@ -282,10 +290,11 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 	if !IsPending(read(t, out)["S2.u1.e1"]) || !slices.Equal(rep.Pending, []string{"S2.u1.e1"}) {
 		t.Errorf("no table yet: %+v", rep)
 	}
-	// a written case keeps every field of its own, byte for byte after the indent
-	out, _, _ = Merge([]Line{a}, table(t, written(a, "se a")))
-	if !bytes.Contains(out, []byte(`"cmd": "se a"`)) {
-		t.Errorf("written case changed: %s", out)
+	// a written case keeps every field of its own, byte for byte, with its comments (PS2.14)
+	was := "# why this table\n- id: S2.u1.e1\n  source: stories/t.md\n  text: 'shell: se a # expect: one'\n  serves: [S2.r1]\n" +
+		"  # why this command\n  run:\n    cmd: se a # and no other\n  want: {exit: 0}\n"
+	if out, _, _ = Merge([]Line{a}, []byte(was)); string(out) != was {
+		t.Errorf("written case changed:\n%s\nwant\n%s", out, was)
 	}
 }
 
@@ -326,7 +335,7 @@ func TestTables(t *testing.T) {
 	n, expects, its := 0, 0, 0
 	for p, b := range tables {
 		n += len(read(t, b))
-		if strings.HasSuffix(p, "/integration.json") {
+		if strings.HasSuffix(p, "/integration.yaml") {
 			its = len(read(t, b))
 		}
 	}

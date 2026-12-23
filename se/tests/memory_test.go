@@ -165,7 +165,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 		if step == "se_project" {
 			_ = m.files.Seed(fivesteps.Path, []byte(fivesteps.CUE)) // the cases name its steps
-			if err := m.files.Seed("se.yaml", []byte("project: {}\n")); err != nil {
+			if err := m.files.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)
