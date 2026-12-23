@@ -1,13 +1,11 @@
 package state
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
 
 	"se/internal/api"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/process"
 	"se/internal/resolve"

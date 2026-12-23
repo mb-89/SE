@@ -189,30 +189,6 @@ func outputFindings(st Status) []api.Finding {
 	return out
 }
 
-// The sizes at which the small process stops to be enough: SE then proposes the full one, and the person decides.
-const (
-	grownItems = 12
-	grownFiles = 40
-)
-
-// Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
-func Grown(f sio.Files, st Status) string {
-	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
-		return ""
-	}
-	why := ""
-	if n := wstate.Count(f, "docs/need.md", "R"); n > grownItems {
-		why = fmt.Sprintf("%d requirements", n)
-	} else if n := wstate.Files(f, "src/"); n > grownFiles {
-		why = fmt.Sprintf("%d files of code", n)
-	}
-	if why == "" {
-		return ""
-	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
-}
-
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
 // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
 // a crash). In a project that se-flow manages the lines of the flow come first, and no step of SE is next.

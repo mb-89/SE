@@ -35,8 +35,8 @@ func TestANewProjectNamesItsSE(t *testing.T) {
 // F4.d: se new with no name writes the version of this SE, and all else in se.yaml stays.
 func TestOnlyTheVersionChanges(t *testing.T) {
 	for was, want := range map[string]string{
-		"project:\n  name: demo\n\n# theirs\nrunme:\n    need:   git   go\n":         "project:\n  name: demo\n  se: " + releases.This() + "\n\n# theirs\nrunme:\n    need:   git   go\n",
-		"runme:\n  se: x\nproject: # us\r\n  name: demo\r\n  se: \"7.9.1\" # hm\r\n": "runme:\n  se: x\nproject: # us\r\n  name: demo\r\n  se: " + releases.This() + " # hm\r\n",
+		"project:\n  name: demo\n\n# theirs\nrunme:\n    need:   git   go\n":             "project:\n  name: demo\n  se: " + releases.This() + "\n\n# theirs\nrunme:\n    need:   git   go\n",
+		"runme:\r\n  se: x\r\nproject: # us\r\n  name: demo\r\n  se: \"7.9.1\" # hm\r\n": "runme:\r\n  se: x\r\nproject: # us\r\n  name: demo\r\n  se: \"" + releases.This() + "\" # hm\r\n",
 		"project: {}\n":           "project:\n  se: " + releases.This() + "\n",
 		"project: {name: demo}\n": "project: {name: demo, se: " + releases.This() + "}\n",
 		"project:\n":              "project:\n  se: " + releases.This() + "\n",

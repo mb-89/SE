@@ -544,31 +544,3 @@ func names(text, id string) bool {
 	n := strings.TrimPrefix(id, prefix)
 	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`).MatchString(text)
 }
-
-// Count gives how many items of the prefix the file p defines.
-func Count(f sio.Files, p, prefix string) int {
-	text, _ := textOf(f, p) // a file that cannot be read defines none
-	return len(itemIDs(text, prefix))
-}
-
-// Files gives how many files are below the folder p, without the folders that a build makes.
-func Files(f sio.Files, p string) int {
-	p = strings.TrimSuffix(p, "/")
-	names, err := f.List(p)
-	if err != nil {
-		return 0
-	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
-			n++
-		} else {
-			n += Files(f, p+"/"+name)
-		}
-	}
-	return n
-}

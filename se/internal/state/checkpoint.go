@@ -245,7 +245,7 @@ func lastLines(s string, n int) string {
 	return strings.Join(ls[max(0, len(ls)-n):], "\n")
 }
 
-// after gives what follows a checkpoint: the next step with what its output must hold, and the growth notice.
+// after gives what follows a checkpoint: the next step with what its output must hold.
 func after(x sio.IO) []string {
 	st, err := ReadStatus(x)
 	if err != nil {
@@ -258,9 +258,6 @@ func after(x sio.IO) []string {
 		return []string{wstate.FlowNext, wstate.FlowRole}
 	}
 	var out []string
-	if g := Grown(x.Files, st); g != "" {
-		out = append(out, g)
-	}
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done", shipLine+changeLine(st))
 	}

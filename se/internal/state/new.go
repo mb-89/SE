@@ -143,7 +143,7 @@ func Choice(f sio.Files, g wstate.Git) string {
 	if process.SizeOf(f, g) == process.Full {
 		return fmt.Sprintf("process: full, %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
 	}
-	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
+	return "process: small, " + strings.Join(ids(model), ", ") + "; the setting process.size full takes the one with chapters and gates; it starts with se " + model[0].ID
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call, and the version of SE that is here.

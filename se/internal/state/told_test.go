@@ -17,12 +17,12 @@ func TestChatSettingsInForce(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: warning\nlearn.retro_every: 7\n"))
 	for chat, want := range map[string][]string{"c1": {"learn.retro_every=7", "rule.chk-035.level=warning"}, "c2": nil, "": nil} {
-		if got, _, err := ChatSettings(x, schema, chat); err != nil || !slices.Equal(got, want) {
+		if got, err := ChatSettings(x, schema, chat); err != nil || !slices.Equal(got, want) {
 			t.Errorf("chat %q: %q %v; want %q", chat, got, err, want)
 		}
 	}
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("[broken\n"))
-	if _, _, err := ChatSettings(x, schema, "c1"); err == nil {
+	if _, err := ChatSettings(x, schema, "c1"); err == nil {
 		t.Error("a chat file that does not read gives no error: the push would name no setting")
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 
 	"se/internal/api"

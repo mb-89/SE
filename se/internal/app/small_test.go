@@ -355,20 +355,6 @@ func TestANewRequirementIsNoErrorOfTheNextSteps(t *testing.T) {
 	}
 }
 
-// A project that outgrows the small process gets the full one proposed, in one sentence; the person decides.
-func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
-	x, write, _ := small(t)
-	many := goodNeed
-	for i := 3; i < 16; i++ {
-		many += "- R" + string(rune('0'+i/10)) + string(rune('0'+i%10)) + ": It does one more thing. Check: run it once and see that thing.\n"
-	}
-	write("docs/need.md", strings.Replace(many, "## Not in it", "## Left out", 1)+"\n## Not in it\n\nNo similar photos are found.\n")
-	code, out, errs := run(x, "", "need")
-	if code != 0 || strings.Count(out, "has grown") != 1 || !strings.Contains(out, "process.size full") {
-		t.Errorf("a grown project: %d %q %q", code, out, errs)
-	}
-}
-
 // se new answers in the shell (F4): it names the process in one sentence, and the first step.
 func TestNewNamesTheProcess(t *testing.T) {
 	x, _ := world(t, false)
