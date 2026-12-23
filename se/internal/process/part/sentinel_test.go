@@ -208,7 +208,7 @@ func TestHookJudgesWrites(t *testing.T) {
 		{toolCall("Write", map[string]any{"file_path": "se.yaml", "content": "x"}), "settings.files"},
 		{toolCall("Edit", map[string]any{"file_path": "/etc/hosts"}), "files.outside"},
 		{bash("echo x > ~/x"), "files.outside"},
-		{bash("se config set a b"), "settings.agent-change"},
+		{bash("se cfg set a b"), "settings.agent-change"},
 	} {
 		if d, reason, _ := decision(t, br.Route("claude", c.ev, noHeader)); d != "deny" || !strings.HasPrefix(reason, c.rule+": ") {
 			t.Errorf("%s: decision %q, reason %q; want a deny by %s", c.ev, d, reason, c.rule)

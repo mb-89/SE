@@ -36,8 +36,7 @@ func Caught(event string) bool { return filters()[event] }
 
 // Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
 // files port of the status band's feed (AB5; nil: no feed is written), the guide of its chats (AB1.4), and Prompt,
-// which applies a typed prompt that SE's shell commands answer (/se-config) and gives its text; false or nil: the
-// prompt is the agent's alone.
+// which gives the text that SE adds to a prompt of the person; false or nil: none.
 type Place struct {
 	Top   string // the top folder of the workspace
 	Hub   sio.Hub
@@ -166,8 +165,8 @@ func unfinished(event, cause string, body []byte) sio.Answer {
 		a.Event = "pre-compact"
 	case "UserPromptSubmit":
 		a.Event = "prompt"
-		a.Context = "[SE] SE did not finish its work for this prompt (" + cause + "): a new step, an open look or the answer to " +
-			"/se-config can be missing here; remedy: run se status, which names the step and what is open"
+		a.Context = "[SE] SE did not finish its work for this prompt (" + cause + "): a new step or an open look can be " +
+			"missing here; remedy: run se status, which names the step and what is open"
 	case "UserPromptExpansion":
 		var m struct {
 			Command string `json:"command_name"`

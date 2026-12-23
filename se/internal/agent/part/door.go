@@ -101,7 +101,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		}
 		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
-		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
+		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x) }
 		p.Used = func(name string) { c.Used(x(), "typed", name) }
 		p.Tools = func() (*resolve.Registry, error) {
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own

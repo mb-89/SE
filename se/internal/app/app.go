@@ -12,7 +12,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"se/internal/api"
 	"se/internal/checks"
@@ -54,7 +53,6 @@ func commands() map[string]command {
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
 		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
@@ -188,8 +186,7 @@ func manifestSettings() map[string]any {
 func calls() sio.Calls {
 	c := sio.Calls{
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
-			v, found, err := state.SettingCall(x, schema(), args)
-			return v, errors.Join(err, checks.Apply(x, found))
+			return state.SettingCall(x, schema(), args)
 		},
 		"E2.step":        state.StepCall,
 		"E2.gates":       state.GatesCall,
@@ -455,10 +452,8 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 // answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	switch ev.Kind {
-	case "typed-command":
-		return state.Typed(x, schema(), ev)
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		return state.Start(x, ev)
 	case "post-tool":
 		return checks.After(x, ev, kept.AfterChange)
 	}
@@ -494,12 +489,8 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): the answer of a
-// /se-config command (Prompt), else the open looks (Suspects); false: nothing.
-func PromptText(open func() sio.IO, chat, prompt string) (string, bool) {
-	if text, ok := Prompt(open, chat, prompt); ok {
-		return text, true
-	}
+// PromptText gives what SE adds to a prompt that the person typed (agent/part.Commands): the open looks (Suspects); false: nothing.
+func PromptText(open func() sio.IO) (string, bool) {
 	text := Suspects(open())
 	return text, text != ""
 }
@@ -512,36 +503,6 @@ func Suspects(x sio.IO) string {
 	}
 	return checks.LookText(WithCalls(x))
 }
-
-// Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
-// answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
-// open gives the modules of the chat's repository; most prompts need none. A commit runs the hooks of the
-// project, which take as long as they take: after PromptWait the text says that the command still runs.
-func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
-	args, ok := state.TypedLine(prompt)
-	if !ok {
-		return "", false
-	}
-	x := WithCalls(open())
-	done := make(chan string, 1)
-	go func() {
-		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
-		var out strings.Builder
-		a.Write("/se-config "+args, &out, &out)
-		done <- strings.TrimSpace(out.String())
-	}()
-	select {
-	case text := <-done:
-		return text, true
-	case <-x.Clock.After(PromptWait):
-		return "/se-config " + args + " still runs: a commit waits for the hooks of the project; type /se-config show to see " +
-			"whether the setting is made", true
-	}
-}
-
-// PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
-// the harness shows nothing.
-const PromptWait = 1500 * time.Millisecond
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
 func version(x sio.IO) cli.Answer {

@@ -91,8 +91,7 @@ How you use SE:
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
 - In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
   command to enter: `/se:cfg set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--why "<why>"`.
-  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
-  `se config show` lists the keys, and the settings that differ from their defaults.
+  A rule has the key `rule.<id>.level`, and `off` switches it off; `se cfg get '*'` lists the keys with their values.
 
 How you work, in every project:
 - The work may need a decision from the person: a place or a choice that nothing here gives. Then ask the person for it.

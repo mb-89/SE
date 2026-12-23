@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/app"
 	"se/internal/checks"
 	"se/internal/cli"
@@ -30,6 +32,7 @@ import (
 	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/hubkit"
 	"se/internal/vc"
@@ -194,7 +197,16 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			}
 		}},
 		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) { // the person types it
-			done(t, state.Config(x, schema, []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "a test"}))
+			b, err := x.Files.Read("se.yaml")
+			if err == nil {
+				b, err = settings.SetKey(b, "", "rule.chk-035.level", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "warning"})
+			}
+			if err == nil {
+				err = x.Files.Write("se.yaml", b, settings.ModuleName)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
 			holds(t, x, "se.yaml", "rule.chk-035.level")
 		}},
 		"ids.ledger": {line: "echo REQ-AAAAA >> .se/ids.local", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {

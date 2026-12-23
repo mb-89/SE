@@ -242,7 +242,7 @@ func TestHalfWayIsNamed(t *testing.T) {
 		t.Errorf("%v %v", st.Lines(), err)
 	}
 	for _, src := range []string{"startup", "resume", "clear"} { // the session that comes after the killed one hears of it
-		if a := Start(x, schema, startEvent(src)); strings.Count(a.Result, "a se push or se release works on work, or was ended half way") != 1 {
+		if a := Start(x, startEvent(src)); strings.Count(a.Result, "a se push or se release works on work, or was ended half way") != 1 {
 			t.Errorf("the session start (%s): %+v", src, a)
 		}
 	}

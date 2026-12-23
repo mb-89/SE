@@ -184,12 +184,9 @@ func stuck(branch string, err error, again string) cli.Answer {
 // work branch back.
 func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.Commit, untracked []string) (cli.Answer, string) {
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
-	chat, found, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
-	if e := checks.Apply(x, found); e != nil { // before the checks: a critical finding of the chat layer blocks
-		return cli.Fail(errid.ChecksFindings, "cannot keep the findings of the chat settings ("+e.Error()+")", "se push again"), ""
-	}
+	chat, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	if err != nil {
-		return cli.Refuse(errid.SettingsFileUnreadable, "cannot read the chat settings ("+err.Error()+")", "se config show"), ""
+		return cli.Refuse(errid.SettingsFileUnreadable, "cannot read the chat settings ("+err.Error()+")", "se cfg get '*'"), ""
 	}
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})

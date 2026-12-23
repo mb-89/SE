@@ -46,35 +46,6 @@ func TestLayersReadSeYaml(t *testing.T) {
 	}
 }
 
-// T4 (ST1.5): se cfg set --project writes se.yaml; ST1.1's reader gives the value back; a nested key is changed
-// where it is, and the comments stay.
-func TestSetWritesSeYaml(t *testing.T) {
-	x, tree, g := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("# the team agreed\nrule:\n  chk-035:\n    level: warning # for now\n"))
-	if _, err := g.CommitAll("hand", false); err != nil {
-		t.Fatal(err)
-	}
-	for _, kv := range [][2]string{{"rule.chk-035.level", "error"}, {"learn.retro_every", "12"}} {
-		if a := Config(x, schema, []string{"set", kv[0], kv[1], "--project", "--reason", "r"}); a.Kind != cli.Done {
-			t.Fatalf("set %s: %+v", kv[0], a)
-		}
-	}
-	b, err := tree.Read("se.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, probs := st.ParseProject(b)
-	if len(probs) > 0 || got["rule.chk-035.level"].Value != "error" || got["learn.retro_every"].Value != 12 {
-		t.Fatalf("se.yaml %q: %+v %v", b, got, probs)
-	}
-	if s := string(b); !strings.Contains(s, "# the team agreed") || !strings.Contains(s, "# for now") || !strings.Contains(s, "  chk-035:") {
-		t.Fatalf("layout lost: %q", s)
-	}
-	if _, err := tree.Read("se.toml"); err == nil {
-		t.Fatal("se.toml written")
-	}
-}
-
 // T5 (ST1.5): se new makes se.yaml and no se.toml.
 func TestNewWritesSeYaml(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})

@@ -53,7 +53,7 @@ func TestHelp(t *testing.T) {
 			t.Errorf("se %s: %d %q %q", w, code, out, errs)
 		}
 	}
-	for _, name := range strings.Fields("bench check config findings fits mode raid showcase state step test trace version") {
+	for _, name := range strings.Fields("bench check findings fits mode raid showcase state step test trace version") {
 		if !regexp.MustCompile(`(?m)^  ` + name + `  +\w`).MatchString(line.Usage()) {
 			t.Errorf("se -h does not list %s", name)
 		}
@@ -63,7 +63,6 @@ func TestHelp(t *testing.T) {
 		want string
 	}{
 		{[]string{"check", "-h"}, "usage: se check <file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] | --cost\ncheck files\n"},
-		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ntell what an item, a code file or a test rests on, and what a change of it touches\n"},
 		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE\n"},
 		{[]string{"mcp", "--help"}, "usage: se mcp\nserve the agent tools"},

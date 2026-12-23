@@ -173,7 +173,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
-	settings, found := state.OffDefault(x, schema)
+	settings, found := state.OffDefault(x, schema), []api.Finding(nil)
 	o, err := checks.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")

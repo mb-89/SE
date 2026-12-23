@@ -71,13 +71,6 @@ commands:
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: it changes the settings of the project
       - scope: project
-  - name: config
-    purpose: show or set settings of se.yaml
-    by-hand: {refused-by: [settings.files]}
-    places:
-      shell: prints the settings, or changes one
-    words: 'show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>'
-    replaces: ["edit se.yaml by hand"]
   - name: mode
     purpose: say whether this is an SE project
     by-hand: {free: "it only reads"}
@@ -118,19 +111,18 @@ parameters:
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
 sentinel:
   - name: settings.files
-    help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+    help: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
     writes:
-      - {pattern: se.yaml, cause: only se config changes the settings (C04)}
-      - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
-    expectation: a settings file changes only through se config
+      - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
+      - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
+    expectation: a settings file changes only through se cfg
     remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:
       - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se config set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
-      - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}
+      - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
     expectation: the person changes settings
     remedy: tell the person to type /se:cfg set <key> <value>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
@@ -184,7 +176,7 @@ errors:
   - id: cfg-009
     name: settings.key.old
     description: An older part of SE keeps this setting, and se cfg does not reach it.
-    remedy: use se config show and se config set for it, as the line says
+    remedy: write it into se.yaml by hand, as the line says, and commit it
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-010

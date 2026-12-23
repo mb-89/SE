@@ -240,12 +240,6 @@ func TestHookInTheEventsFolder(t *testing.T) {
 	}
 }
 
-// typed is the person's typed command /se-config <args> in the chat c1, as a hook event.
-func typed(x sio.IO, args string) (int, string, string) {
-	return run(x, `{"session_id": "c1", "hook_event_name": "UserPromptExpansion", "command_name": "se-config", `+
-		`"command_args": "`+args+`"}`, "hook", "UserPromptExpansion")
-}
-
 // read gives the text of a file of the tree, "" for none.
 func read(tree *files.Fake, p string) string {
 	b, _ := tree.Read(p)
@@ -259,13 +253,12 @@ func TestSetWhileTheOpLogFails(t *testing.T) {
 	if err := tree.Mkdir(".se/op.log"); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errs := typed(x, "set rule.chk-035.level warning"); code != 0 || !strings.Contains(out, "set for this chat") {
-		t.Fatalf("set: %d %q %q", code, out, errs)
-	}
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: warning\n"))
+	run(x, "", "mode")
 	x.Clock = clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if _, out, errs := run(x, "", "config", "show"); !strings.Contains(out, "rule.chk-035.level = warning (chat") {
-		t.Fatalf("show: %q %q", out, errs)
+	if v, err := state.Read(x, schema(), "c1").Get("rule.chk-035.level"); v != (state.Value{Value: "warning", Scope: "chat"}) || err != nil {
+		t.Fatalf("read: %+v %v", v, err)
 	}
 	f := findingsOf(x)
 	if strings.Contains(f, "se-004") || !strings.Contains(f, "op-log not written since 2026-12-08T00:00:00Z") {
@@ -284,16 +277,11 @@ func TestOpLogGapAfterRepair(t *testing.T) {
 	}
 	run(x, "", "mode")
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	_, out, errs := run(x, "", "config", "show")
-	if f := findingsOf(x); !strings.Contains(out, "rule.chk-035.level = warning (chat") ||
-		strings.Contains(f, "se-00") {
-		t.Fatalf("show: %q %q; findings %s", out, errs, f)
-	}
-	// a hand edit applies at the next read, with no finding (C04 use 6)
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: \"info\"\n"))
-	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "rule.chk-035.level = info (chat") ||
-		strings.Contains(findingsOf(x), "se-00") {
-		t.Fatalf("hand edit: %q", out)
+	for _, level := range []string{"warning", "info"} { // a hand edit applies at the next read, with no finding (C04 use 6)
+		_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: "+level+"\n"))
+		if v, _ := state.Read(x, schema(), "c1").Get("rule.chk-035.level"); v.Value != level || strings.Contains(findingsOf(x), "se-00") {
+			t.Fatalf("%+v; findings %s", v, findingsOf(x))
+		}
 	}
 }
 
@@ -305,8 +293,8 @@ func TestHandCommittedSettings(t *testing.T) {
 	if _, err := g.CommitAll("hand tweak", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "learn.retro_every = 10 (project") {
-		t.Fatalf("show: %q", out)
+	if v, _ := state.Read(x, schema(), "").Get("learn.retro_every"); v != (state.Value{Value: 10, Scope: "project"}) {
+		t.Fatalf("read: %+v", v)
 	}
 	if f := findingsOf(x); strings.Contains(f, "se-004") {
 		t.Fatalf("findings: %s", f)
@@ -339,11 +327,7 @@ func TestOwnRules(t *testing.T) {
 	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	for _, kv := range [][2]string{{"rule.chk-037.on", "false"}, {"rule.chk-039.level", "error"}} {
-		if code, _, errs := run(x, "", "config", "set", kv[0], kv[1], "--project", "--reason", "r"); code != 0 {
-			t.Fatalf("set %s: %q", kv[0], errs)
-		}
-	}
+	_ = tree.Seed("se.yaml", []byte(read(tree, "se.yaml")+"rule.chk-037.on: false\nrule.chk-039.level: error\n"))
 	x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))) // no open findings
 	tree.Delete(".se/op.log")
 	_ = tree.Mkdir(".se/op.log")
@@ -392,17 +376,17 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	}
 }
 
-// Finding 22 of the wave 2 review (E4, C06): each command logs one line; se config set logs its line with the hash.
+// Finding 22 of the wave 2 review (E4, C06): each command logs one line; se raid add logs its line once.
 func TestOneLogLinePerCommand(t *testing.T) {
 	x, tree := world(t, true)
 	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs := run(x, "", "config", "set", "learn.retro_every", "12", "--project", "--reason", "r"); code != 0 {
-		t.Fatalf("set: %q", errs)
+	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 {
+		t.Fatalf("add: %q", errs)
 	}
 	lines := strings.Split(strings.TrimSpace(read(tree, ".se/op.log")), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[1], "se.yaml sha256=") {
+	if len(lines) != 2 || !strings.Contains(lines[1], "se raid add") {
 		t.Fatalf("op log: %q", lines)
 	}
 }
@@ -700,10 +684,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"retro"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
-		{"config", "set", "rule.all.on", "false"},
-		{"config", "reset", "rule.all.on"},
 	}
-	typed := []string{"set rule.all.on false", "reset rule.all.on"}
 	for name, want := range map[string]string{
 		"foreign repository":          "se new makes this repository an SE project",
 		"no repository":               "se new <name> starts an SE project",
@@ -721,11 +702,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 			code, _, errs := run(x, "", args...)
 			check("se "+strings.Join(args, " "), code, errs)
 		}
-		for _, args := range typed {
-			ev := `{"session_id": "c1", "hook_event_name": "UserPromptExpansion", "command_name": "se-config", "command_args": "` + args + `"}`
-			code, _, errs := run(x, ev, "hook", "UserPromptExpansion")
-			check("/se-config "+args, code, errs)
-		}
 		if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
 			t.Errorf("%s: SE wrote files: %v", name, slices.Sorted(maps.Keys(after)))
 		}
@@ -733,7 +709,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 }
 
 // Finding 4 of the CR-9 review (UC6, Story 4, CR-9 K1): outside an SE project a hook event SE does not handle (a
-// compaction, a prompt, a typed command that is not /se-config) answers exit 0 with no output, and SE writes no file.
+// compaction, a prompt, a typed command that is not SE's) answers exit 0 with no output, and SE writes no file.
 func TestForeignUnhandledHooks(t *testing.T) {
 	events := map[string]string{
 		"PreCompact":          `{"session_id": "c1", "hook_event_name": "PreCompact", "trigger": "manual"}`,
@@ -771,15 +747,10 @@ func TestCorrection(t *testing.T) {
 func TestChatOption(t *testing.T) {
 	x, tree := world(t, true)
 	_ = tree.Seed(".se/sessions/c9.yaml", []byte("rule.chk-035.level: \"warning\"\n"))
-	if code, out, errs := run(x, "", "--chat", "c9", "config", "show"); code != 0 ||
-		!strings.Contains(out, "rule.chk-035.level = warning (chat") {
-		t.Fatalf("leading: %d %q %q", code, out, errs)
+	if code, _, errs := run(x, "", "--chat", "c9", "mode"); code != 0 {
+		t.Fatalf("leading: %d %q", code, errs)
 	}
-	if code, _, errs := run(x, "", "--chat", "c9", "config", "set", "rule.x.on", "false"); code != 2 ||
-		!strings.Contains(errs, "only the person") {
-		t.Fatalf("the agent's set: %d %q", code, errs)
-	}
-	if code, _, errs := run(x, "", "config", "show", "--chat", "c9"); code != 2 || !strings.Contains(errs, "se --chat c9 config") {
+	if code, _, errs := run(x, "", "mode", "--chat", "c9"); code != 2 || !strings.Contains(errs, "se --chat c9 mode") {
 		t.Fatalf("after the command: %d %q", code, errs)
 	}
 }

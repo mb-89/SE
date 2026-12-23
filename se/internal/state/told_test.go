@@ -2,37 +2,12 @@ package state
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
-
-	"se/internal/io/harness"
-	st "se/internal/settings"
 )
 
 // What SE tells a person or an agent that lost its context. se test --mutate found that no test saw these parts: the
 // code could leave each one out.
-
-// A setting that the person took back stays taken back when the chat file is built again from the transcript.
-func TestResetIsRebuiltToo(t *testing.T) {
-	x, _, _ := project(t, "work")
-	user := func(text string) string {
-		return `{"type":"user","sessionId":"c1","message":{"role":"user","content":` + strconv.Quote(text) + `}}`
-	}
-	x.Harness.(*harness.Fake).Chats["c1"] = []string{
-		user("/se-config set learn.retro_every 7"),
-		user("/se-config set rule.chk-035.level warning"),
-		user("/se-config reset rule.chk-035.level"),
-	}
-	Start(x, schema, startEvent("resume"))
-	in := Read(x, schema, "c1")
-	if v, err := in.Get("rule.chk-035.level"); err != nil || v != (Value{"error", "default"}) {
-		t.Errorf("the reset key: %+v %v; want the default again", v, err)
-	}
-	if v, err := in.Get("learn.retro_every"); err != nil || v != (Value{7, "chat"}) {
-		t.Errorf("the key that stays: %+v %v", v, err)
-	}
-}
 
 // A push to dev names the chat settings that differ from their defaults, sorted: the commit says under which rules it
 // was checked (F11). The project's settings and those at their default are no chat settings.
@@ -40,12 +15,12 @@ func TestChatSettingsInForce(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: warning\nlearn.retro_every: 7\n"))
 	for chat, want := range map[string][]string{"c1": {"learn.retro_every=7", "rule.chk-035.level=warning"}, "c2": nil, "": nil} {
-		if got, _, err := ChatSettings(x, schema, chat); err != nil || !slices.Equal(got, want) {
+		if got, err := ChatSettings(x, schema, chat); err != nil || !slices.Equal(got, want) {
 			t.Errorf("chat %q: %q %v; want %q", chat, got, err, want)
 		}
 	}
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("[broken\n"))
-	if _, _, err := ChatSettings(x, schema, "c1"); err == nil {
+	if _, err := ChatSettings(x, schema, "c1"); err == nil {
 		t.Error("a chat file that does not read gives no error: the push would name no setting")
 	}
 }
@@ -62,23 +37,11 @@ func TestStateNamesWhatIsOpen(t *testing.T) {
 	}
 }
 
-// The core reads project.name at the top of se.yaml, a module's key below its module (MOD1.13): each is written where
-// it is read, so a set takes effect.
-func TestEachKeyIsWrittenWhereItIsRead(t *testing.T) {
+// The core reads project.name at the top of se.yaml, a module's key below its module (MOD1.13).
+func TestEachKeyIsReadAtItsPlace(t *testing.T) {
 	s := NewSchema(map[string]any{"project.name": "", "tests.quiet": 5, "guard.git.force-push": "block"})
-	b := []byte("# mine\n")
-	for _, kv := range [][2]string{{"project.name", "rig"}, {"tests.quiet", "9"}, {"guard.git.force-push", "warn"}} {
-		var err error
-		if b, err = s.setProject(b, kv[0], kv[1], "because"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, probs := st.ParseProject(b)
-	if len(probs) > 0 || got["project.name"].Module != "" || got["tests.quiet"].Module != "checks" || got["guard.git.force-push"].Module == "" {
-		t.Fatalf("%+v %v in\n%s", got, probs, b)
-	}
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", b)
+	_ = tree.Seed("se.yaml", []byte("project.name: rig\ncomponents: {se: {config: {checks: {tests.quiet: 9}, process: {guard.git.force-push: {value: warn, why: r}}}}}\n"))
 	in := Read(x, s, "")
 	for k, want := range map[string]any{"project.name": "rig", "tests.quiet": 9, "guard.git.force-push": "warn"} {
 		if v, err := in.Get(k); err != nil || v.Value != want {

@@ -62,18 +62,6 @@ func TestCommandsWithAFault(t *testing.T) {
 				return StepCmd(x, []string{"done", "s3", "--reason", "squashed"})
 			},
 			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
-		"a setting of the project": {
-			command: func(x sio.IO) cli.Answer {
-				return config(x, schema, "", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
-			},
-			check: func(x sio.IO, g *vcs.Fake) error {
-				return errors.Join(holds(x, "se.yaml", "rule.chk-035.level"), headAdds(g, "settings: rule.chk-035.level = warning", "se.yaml"))
-			}},
-		"a setting of the chat": {
-			command: func(x sio.IO) cli.Answer {
-				return config(x, schema, "c1", "cli", "se config set", []string{"set", "learn.retro_every", "7"})
-			},
-			check: func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/sessions/c1.yaml", "7") }},
 		"a new project": {
 			given:   func(tree *files.Fake, _ *vcs.Fake) { tree.Delete("se.yaml") }, // the folder of the call is none
 			command: func(x sio.IO) cli.Answer { return New(x, []string{"demo"}) },

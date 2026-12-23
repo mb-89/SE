@@ -96,7 +96,7 @@ func (o *Service) noKey(es []errid.Entry, ss []*msg.Settings, query string, near
 	}
 	if o.Elsewhere != nil && o.Elsewhere(query) {
 		return msg.Refuse(errid.SettingsKeyOld, "se cfg does not have the key "+query+": an older part of SE reads it", want,
-			"run se config show "+query+", or se config set "+query+` <value> --project --reason "<why>" in the shell`)
+			"write "+query+": <value> into "+ProjectFile+", and commit it")
 	}
 	var keys, names []string
 	for _, s := range ss {

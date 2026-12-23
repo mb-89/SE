@@ -214,7 +214,7 @@ func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
 	x.h.GivenMessages("registry/manifests", types())
 	x.s.Elsewhere = func(key string) bool { return key == "learn.retro_every" }
 	x.serve(t)
-	for key, want := range map[string]string{"learn.retro_every": "run se config show learn.retro_every, or se config set learn.retro_every",
+	for key, want := range map[string]string{"learn.retro_every": "write learn.retro_every: <value> into se.yaml",
 		"something.else.entirely": "se cfg get '*' lists the keys"} {
 		_, err := x.ask("", GetName, map[string]any{"query": key})
 		refused(t, err, want)

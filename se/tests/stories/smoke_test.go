@@ -25,7 +25,6 @@ func shellSmoke() map[string][]string {
 		"cfg set":                   {"tests.quiet", "6", "--project"},
 		"check":                     {"--all"},
 		"cockpit":                   {},
-		"config":                    {"show", "process.size"},
 		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
 		"doc get":                   {"docs/pump.md"},
 		"doc patch":                 {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},

@@ -18,7 +18,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
 	"se/internal/testsel"
 )
 
@@ -81,14 +80,14 @@ func TestReleaseNeedsAPerson(t *testing.T) {
 // tag on its tip.
 func TestReleaseTags(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed("se.yaml", []byte("rule.chk-035.level: \"warning\"\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-035.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.yaml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.chk-035.level: {value: warning, why: slow suite, by: person}\n"))
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.chk-029.on=false"}})
 	a, out := release(x, "n\n")
 	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
-		"rule.chk-035.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
+		"rule.chk-035.level = warning (by the person: reason slow suite)\nchat settings: ignored, checks run " +
 		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.chk-029.on=false)\n" +
 		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
@@ -308,12 +307,9 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 // Finding 1 of the wave 4 review (C32, C04, Q9): no level and no on/off in a release comes from a chat, also for
 // SE's own rule chk-042.
 func TestReleaseIgnoresTheChat(t *testing.T) {
-	for _, set := range []string{"rule.chk-042.on false", "rule.chk-042.level info"} {
+	for _, set := range []string{"rule.chk-042.on: false", "rule.chk-042.level: info"} {
 		x, tree, g, _ := releaseWorld(t)
-		// the person types /se-config set in chat c1
-		if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
-			t.Fatalf("%s: %+v", set, a)
-		}
+		_ = tree.Seed(".se/sessions/c1.yaml", []byte(set+"\n"))
 		x.Env["SE_CHAT"] = "c1"
 		commit(t, tree, g, "x.rb", "feat: x")
 		a, out := release(x, "y\n")

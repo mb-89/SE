@@ -23,7 +23,6 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
-	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
 	"se/internal/vc"
@@ -131,11 +130,6 @@ func writers(t *testing.T) []writer {
 		w.old, w.now = one(old, now)
 		ws = append(ws, w)
 	}
-	config1 := func(args ...string) func(x sio.IO) error {
-		return func(x sio.IO) error {
-			return said(state.Config(x, schema(), args))
-		}
-	}
 	add("a change request closed", "docs/changes/CR-00001.md", record, "state: open\n", "state: closed\nclosed: not needed\n", func(x sio.IO) error {
 		_, err := vc.Close(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work"}, "CR-00001", "not needed")
 		return err
@@ -152,7 +146,6 @@ func writers(t *testing.T) []writer {
 			"path": "docs/findings/F1.md", "template": "finding", "fields": map[string]any{"state": "done"}}})
 		return err
 	})
-	add("se config set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x:   3   # three\nrule.chk-035.level: warning\n", config1("set", "rule.chk-035.level", "warning", "--project", "--reason", "r"))
 	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x sio.IO) error {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return settings.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})
