@@ -27,7 +27,7 @@ type machine struct {
 	static *Static
 }
 
-// The contract suite of the hub door, run against the fake machine always and against the real one when
+// The contract suite of the hub door, run against the local machine always and against the real one when
 // SE_REAL=1. Each case gets a new machine with no hub.
 func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("first start spawns the hub", func(t *testing.T) {
@@ -252,14 +252,6 @@ func waitFor(cond func() bool) error {
 		time.Sleep(time.Millisecond)
 	}
 	return nil
-}
-
-// newLocal gives a machine in this process with no hub (local.go), and ends it with the test.
-func newLocal(t *testing.T, c sio.Clock) *Local {
-	t.Helper()
-	m := NewLocal(c, t.TempDir())
-	t.Cleanup(m.Close)
-	return m
 }
 
 func TestLocal(t *testing.T) {

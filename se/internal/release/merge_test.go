@@ -18,7 +18,7 @@ import (
 )
 
 // The element tests of CK5.1 (ch7/i2/packages/CK5.1.md, M-1 to M-7). Each runs in memory: the Git fake, the
-// programs fake and the fake hub as the instance checks. No test pushes or starts a process.
+// programs fake and the test hub as the instance checks. No test pushes or starts a process.
 
 // repo gives a fake repository on main with one committed file, and its files.
 func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
@@ -170,7 +170,7 @@ func TestConflictFails(t *testing.T) {
 	}
 }
 
-// start answers release/start on a fake hub with the programs fake; it gives the hub and the programs.
+// start answers release/start on a test hub with the programs fake; it gives the hub and the programs.
 func start(t *testing.T) (*hubkit.Hub, *programs.Fake) {
 	t.Helper()
 	h := hubkit.New(t, Instance)

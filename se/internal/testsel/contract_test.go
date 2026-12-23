@@ -25,7 +25,7 @@ func reply(t *testing.T, text string) json.RawMessage {
 	return b
 }
 
-// selectOnHub runs a one-file change with the programs of x sent as programs/run on a fake hub, as the instance
+// selectOnHub runs a one-file change with the programs of x sent as programs/run on a test hub, as the instance
 // checks. The door under ViaHub knows no program: every run must go through the hub.
 func selectOnHub(t *testing.T) (*hubkit.Hub, Outcome, error) {
 	t.Helper()

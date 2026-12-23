@@ -334,7 +334,7 @@ func TestTableIsCurrent(t *testing.T) {
 }
 
 // A-6: a test file that claims a contract case imports no other element's package and not the real hub; it
-// uses the stand-ins (msg, kit, fakehub) and doors (Q11.b).
+// uses the stand-ins (msg, kit, hubkit) and doors (Q11.b).
 func TestElementTestsImportNoOtherElement(t *testing.T) {
 	elems := Elements(load(t))
 	if elems["settings"] != "se/internal/settings" {
@@ -344,7 +344,7 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 	if f := ImportFaults(ok, elems); len(f) != 0 {
 		t.Errorf("stand-ins only: %v", f)
 	}
-	badSrc := strings.Replace(claimOne, `"se/internal/testkit/hubkit"`, `"se/internal/hub/fakehub"
+	badSrc := strings.Replace(claimOne, `"se/internal/testkit/hubkit"`, `"se/internal/testkit/hubkit"
 	"se/internal/items"
 	"se/internal/hub"`, 1)
 	bad := claims(t, map[string]string{"se/internal/settings/read_test.go": badSrc})

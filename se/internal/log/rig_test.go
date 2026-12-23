@@ -11,7 +11,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// rig is a fake machine with a hub that a test stops and starts again (LOG1.4 G2, G4). The log stream and the notes
+// rig is a local machine with a hub that a test stops and starts again (LOG1.4 G2, G4). The log stream and the notes
 // bucket of the workspace "ws-log" are opened on a connection to the hub that runs.
 type rig struct {
 	t    *testing.T
@@ -27,7 +27,7 @@ func newRig(t *testing.T) *rig {
 	return r
 }
 
-// start connects to the hub, which the fake machine starts when none runs.
+// start connects to the hub, which the local machine starts when none runs.
 func (r *rig) start() {
 	r.t.Helper()
 	conn, _, err := hub.Start(r.m, clock.NewFake(at), "ws-log")

@@ -20,7 +20,7 @@ func nextAsk(actor, session string) *msg.Request {
 		Args: map[string]any{}, Actor: actor, Proof: "typed command", Session: session}
 }
 
-// contract asks next/get on the fake hub as caller and checks the guarantee: one answer with a text.
+// contract asks next/get on the test hub as caller and checks the guarantee: one answer with a text.
 func contract(t *testing.T, h *hubkit.Hub, caller string, ask *msg.Request) string {
 	t.Helper()
 	m := &Module{Port: h.Port()}

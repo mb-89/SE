@@ -14,7 +14,7 @@ import (
 
 const keepAsk = "note/keep-a-note-locally.yaml"
 
-// notesOn gives the notes store on a fake hub as the instance log, on the fake door store.
+// notesOn gives the notes store on a test hub as the instance log, on the fake door store.
 func notesOn(t *testing.T, bucket hub.Bucket) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, "log")

@@ -50,7 +50,7 @@ type memory struct {
 	os *osdoor.Fake
 	// releases is the fake release source (C22): what the case names, else its defaults
 	releases *releases.Fake
-	// hub is the hub on a fake machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
+	// hub is the hub on a local machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
 	hub *hub.Lazy
 	// settings is the owner of settings/effective, on a bus that stays open as the daemon's does
 	settings *settings.Service

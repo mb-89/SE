@@ -19,7 +19,7 @@ const file = "2026-12-14T09:12:03.120Z\ts-41\tguard\toperation\tpush dev refused
 	"2026-12-14T09:14:00.000Z\ts-41\tsettings\tfinding\tlinks.missing\n" +
 	"2026-12-14T09:15:00.500Z\ts-41\tperson\toverride\tguard=push.main why=\"release\"\n"
 
-// readOn gives the Log element on a fake hub with the fake store holding the file of session s-41.
+// readOn gives the Log element on a test hub with the fake store holding the file of session s-41.
 func readOn(t *testing.T, content string) (*hubkit.Hub, *store) {
 	t.Helper()
 	h, store, _ := served(t)

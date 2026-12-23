@@ -58,7 +58,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 	}
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
-		Clock: c, Env: map[string]string{}, Hub: fakeHub(t, c)}, tree
+		Clock: c, Env: map[string]string{}, Hub: testHub(t, c)}, tree
 }
 
 // findingsOf gives the open findings of x in JSON; "" when there are none.
@@ -71,9 +71,9 @@ func findingsOf(x sio.IO) string {
 	return string(b)
 }
 
-// fakeHub gives a hub on a fake machine. Each command closes it; the next port opens a new bus on the same machine,
+// testHub gives a hub on a local machine. Each command closes it; the next port opens a new bus on the same machine,
 // which keeps the values (HUB1.5), so findings outlive a command (CK1.5).
-func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
+func testHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
 	m := hubkit.Machine(t, c)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{}) })
@@ -82,13 +82,13 @@ func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	return h
 }
 
-// machine is the fake machine of a test's hub, for the daemon's parts (daemon).
+// machine is the local machine of a test's hub, for the daemon's parts (daemon).
 type machine struct {
 	m *hub.Local
 	c *clock.Fake
 }
 
-// machines maps each test hub to its fake machine.
+// machines maps each test hub to its local machine.
 var machines sync.Map
 
 // busOf gives the bus on which a test serves the daemon's parts: x's own hub when it stays open for the test, else, for a
@@ -337,7 +337,7 @@ func TestOwnRules(t *testing.T) {
 			t.Fatalf("set %s: %q", kv[0], errs)
 		}
 	}
-	x.Hub = fakeHub(t, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))) // no open findings
+	x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))) // no open findings
 	tree.Delete(".se/op.log")
 	_ = tree.Mkdir(".se/op.log")
 	run(x, "", "check", "docs/a.md")

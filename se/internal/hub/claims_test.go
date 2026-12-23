@@ -17,7 +17,7 @@ type claimsMachine struct {
 	restart func(t *testing.T) // stops the hub and starts a new one
 }
 
-// The claims suite (HUB1.7), on the fake machine and the static router always, on the real machine with SE_REAL=1.
+// The claims suite (HUB1.7), on the local machine and the static router always, on the real machine with SE_REAL=1.
 func claimsSuite(t *testing.T, newMachine func(t *testing.T) claimsMachine) {
 	const res = "module:log:1.2.0"
 	count := func(t *testing.T, c *Claims, want int) {
@@ -150,7 +150,7 @@ func TestClaimsAgainAfterANewHub(t *testing.T) {
 	}
 }
 
-func TestClaimsFake(t *testing.T) {
+func TestClaimsLocal(t *testing.T) {
 	claimsSuite(t, func(t *testing.T) claimsMachine {
 		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)))
 		return claimsMachine{

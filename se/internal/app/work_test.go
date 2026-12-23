@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 )
 
-// hubWorld gives an SE project with the remote origin on GitHub and an in-memory hub.
+// hubWorld gives an SE project with the remote origin on GitHub and a hub in this process.
 func hubWorld(t *testing.T) sio.IO {
 	t.Helper()
 	x, _ := world(t, true)

@@ -172,7 +172,7 @@ func TestCheckRunsValeThroughPrograms(t *testing.T) {
 		t.Errorf("findings %q; want %q (sorted by id)", ids, want)
 	}
 	// What Vale read: the style, the settings file and the prepared copy; all removed after the run. The copy was
-	// prepared: the fake hub saw the run, so the copy existed then; Prepare has its own test.
+	// prepared: the test hub saw the run, so the copy existed then; Prepare has its own test.
 	for _, p := range []string{dir + "/.vale.ini", dir + "/styles/SE/Sentence.yml", dir + "/files/docs/plan.md"} {
 		if _, err := fw.Read(p); err == nil {
 			t.Errorf("%s is still there after the run", p)

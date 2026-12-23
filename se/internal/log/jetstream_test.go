@@ -12,10 +12,10 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// LOG1.4 G1 to G4 on a fake hub machine with a hub that stops and starts again: the log and the notes are on the
+// LOG1.4 G1 to G4 on a machine with a hub that stops and starts again: the log and the notes are on the
 // hub's streams, not in files.
 
-// appendOn appends one line of session s with text through the element on a fake hub.
+// appendOn appends one line of session s with text through the element on a test hub.
 func appendOn(t *testing.T, h *hubkit.Hub, s, text string) {
 	t.Helper()
 	e := example(t)
@@ -41,7 +41,7 @@ func readOf(t *testing.T, h *hubkit.Hub, s string) []string {
 	return texts(t, askOK(t, h, ask))
 }
 
-// servedOn gives the Log element on a fake hub over the stream of the rig.
+// servedOn gives the Log element on a test hub over the stream of the rig.
 func servedOn(t *testing.T, st *store) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, "log")

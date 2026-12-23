@@ -13,7 +13,7 @@ import (
 
 const askFixture = "request/the-merged-tree-of-wp-12.yaml"
 
-// served gives the element on a fake hub as the instance checks, with items/changed given by fixture.
+// served gives the element on a test hub as the instance checks, with items/changed given by fixture.
 func served(t *testing.T, items string) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, "checks")

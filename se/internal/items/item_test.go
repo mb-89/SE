@@ -14,7 +14,7 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// server is the Items element under test: the instance items on the fake hub, on a files fake whose owner table
+// server is the Items element under test: the instance items on the test hub, on a files fake whose owner table
 // is the owner rule of items/put.
 type server struct {
 	t    *testing.T

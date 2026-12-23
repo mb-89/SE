@@ -13,7 +13,7 @@ import (
 
 const instance = "work"
 
-// write writes work/state on a fake hub and gives what a reader reads.
+// write writes work/state on a test hub and gives what a reader reads.
 func write(t *testing.T, h *hubkit.Hub, w Writer) *msg.State {
 	t.Helper()
 	w.Port = h.Port()

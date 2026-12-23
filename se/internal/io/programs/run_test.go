@@ -25,7 +25,7 @@ func (c *counting) Run(name string, args []string, stdin string) (sio.Result, er
 	return c.Fake.Run(name, args, stdin)
 }
 
-// served gives the Programs element on a fake hub as the instance programs, with a fake door that knows the
+// served gives the Programs element on a test hub as the instance programs, with a fake door that knows the
 // example's vale run.
 func served(t *testing.T) (*hubkit.Hub, *counting) {
 	t.Helper()

@@ -18,7 +18,7 @@ import (
 var waiting = &msg.State{Type: "state", V: 1, Kind: "release",
 	Values: map[string]any{"phase": "waiting for the person", "passes": []any{"suite"}, "fails": []any{}}}
 
-// served gives the benchmark on a fake hub as the instance benchmark, with a one-task suite and outcomes that pass.
+// served gives the benchmark on a test hub as the instance benchmark, with a one-task suite and outcomes that pass.
 func served(t *testing.T) (*hubkit.Hub, *Benchmark) {
 	t.Helper()
 	h := hubkit.New(t, Instance)

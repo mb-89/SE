@@ -13,7 +13,7 @@ import (
 )
 
 // The tests of LN1.2 (design input S-1 to S-9 and the caller side of notes/artifact). Learn runs with the shared
-// store on a fake hub; notes/local and notes/artifact are scripted.
+// store on a test hub; notes/local and notes/artifact are scripted.
 
 // sharedOn serves Learn with the shared store, with the saved notes/open.
 func sharedOn(t *testing.T, saved ...msg.Message) (*hubkit.Hub, *Shared, *Learn) {

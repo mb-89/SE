@@ -77,7 +77,7 @@ func (s silent) Answer(subject string, _ func([]byte) []byte) (func(), error) {
 	return s.Conn.Answer(subject, func([]byte) []byte { return nil })
 }
 
-// The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
+// The bus suite, run on the local machine always and on the real one when SE_REAL=1.
 func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	// T4 of MOD1.4 (the card): a reader of findings/* gets each writer present; a watch sees each member's write.
 	t.Run("a reader of a family gets each writer present", func(t *testing.T) {
@@ -460,7 +460,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 }
 
-func TestBusFake(t *testing.T) {
+func TestBusLocal(t *testing.T) {
 	busSuite(t, func(t *testing.T) machine {
 		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 		return machine{m: f, c: f.Clock, kill: f.Kill}

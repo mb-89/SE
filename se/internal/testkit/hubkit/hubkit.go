@@ -176,7 +176,8 @@ func (h *Hub) Given(name, fixture string) {
 	h.GivenMessages(name, kit.Load(h.t, fixture)...)
 }
 
-// GivenMessages makes ms the value of name, written by its writer.
+// GivenMessages makes ms the value of name, written by its writer. It comes back once the watches of the instance have
+// come back from it.
 func (h *Hub) GivenMessages(name string, ms ...msg.Message) {
 	h.t.Helper()
 	lead, ok := h.bus.Wiring().Lead(name)
@@ -187,6 +188,9 @@ func (h *Hub) GivenMessages(name string, ms ...msg.Message) {
 	p, err := h.bus.Port(lead.Instance)
 	if err == nil {
 		err = p.Write(name, ms...)
+	}
+	if err == nil {
+		err = h.bus.Settle()
 	}
 	if err != nil {
 		h.t.Fatalf("hubkit: the given value of %s: %v", name, err)

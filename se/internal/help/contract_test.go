@@ -17,7 +17,7 @@ const instance = "help"
 // given is the fixture that every example of help/ask gives as registry/manifests.
 const given = "item/registry-help-entries.yaml"
 
-// served gives the element on a fake hub, with registry/manifests given as the examples give it.
+// served gives the element on a test hub, with registry/manifests given as the examples give it.
 func served(t *testing.T) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, instance)

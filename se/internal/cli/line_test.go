@@ -697,7 +697,7 @@ func TestWarningLine(t *testing.T) {
 }
 
 // warnHub is a hub whose every call answers one message. No contract has a shell command answer with a verdict yet, so
-// the fake hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
+// the test hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
 type warnHub struct {
 	sio.HubPort
 	answer msg.Message

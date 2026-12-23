@@ -52,15 +52,15 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
-		Hub: fakeHub(t)}
+		Hub: testHub(t)}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
 		t.Fatal(err)
 	}
 	return x, tree, g
 }
 
-// fakeHub gives a hub on a fake machine: the open findings live in it (CK1.5).
-func fakeHub(t *testing.T) sio.Hub {
+// testHub gives a hub on a local machine: the open findings live in it (CK1.5).
+func testHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hubkit.Machine(t, c)
@@ -365,7 +365,7 @@ func TestPushDevRefusesADerivedPage(t *testing.T) {
 // A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
 func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	x, _, _ := world(t)
-	x.Hub = fakeHub(t) // the hub started again: it lost the findings
+	x.Hub = testHub(t) // the hub started again: it lost the findings
 	if a := Push(x, schema()); a.Kind != cli.Done {
 		t.Errorf("%+v; want the push", a)
 	}

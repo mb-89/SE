@@ -11,9 +11,9 @@ import (
 )
 
 // The contract tests of the instance benchmark for BM1.1 (verification.md: log/append 2, log/read 2). The replay
-// reads and appends through the fake hub's port; the hook client runs on the replay's own bus.
+// reads and appends through the test hub's port; the hook client runs on the replay's own bus.
 
-// scripted gives a fake hub of the instance benchmark whose log/read answers the lines of example "the overrides
+// scripted gives a test hub of the instance benchmark whose log/read answers the lines of example "the overrides
 // since the last retro".
 func scripted(t *testing.T) *hubkit.Hub {
 	t.Helper()
@@ -28,7 +28,7 @@ func scripted(t *testing.T) *hubkit.Hub {
 	return h
 }
 
-// run replays the recording with the fake hub's port as the replay's own.
+// run replays the recording with the test hub's port as the replay's own.
 func run(t *testing.T, h *hubkit.Hub) *Report {
 	t.Helper()
 	o, _ := options(guard("guard.test"))

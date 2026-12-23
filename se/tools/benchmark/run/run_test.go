@@ -15,7 +15,7 @@ import (
 	"se/internal/msg"
 )
 
-// The element tests of BM1.2 (ch7/i2/packages/BM1.2.md, B-T1 to B-T7). Each runs in memory: a fake hub port, a
+// The element tests of BM1.2 (ch7/i2/packages/BM1.2.md, B-T1 to B-T7). Each runs in memory: a test hub port, a
 // suite in a map file system, scripted outcomes and a fake clock. No test starts a real session.
 
 // B-T1: a release asks and runs nothing without yes (F55.a).

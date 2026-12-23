@@ -21,7 +21,7 @@ const (
 	localAnswer = "note/a-note-kept-locally.yaml"
 )
 
-// learnOn serves notes/add on a fake hub as the instance learn, with the saved notes/open and the local store only
+// learnOn serves notes/add on a test hub as the instance learn, with the saved notes/open and the local store only
 // (the capture tests of LN1.1; the shared store has its own tests, store_test.go).
 func learnOn(t *testing.T, saved ...msg.Message) *hubkit.Hub {
 	t.Helper()

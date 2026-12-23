@@ -28,7 +28,7 @@ import (
 	"se/internal/vc"
 )
 
-// world is a project on the git fake, the real bus on the fake machine, with the vc element answering vc/read
+// world is a project on the git fake, the real bus on the local machine, with the vc element answering vc/read
 // and a log stand-in answering log/append. It records every ask.
 type world struct {
 	t     *testing.T
@@ -483,7 +483,7 @@ func vcAnswer(t *testing.T, fields map[string]any) []byte {
 	return []byte(`{"answer": ` + string(it) + `}`)
 }
 
-// script is the vc/read answers of a project with one item, for the fake hub. It gives the working tree.
+// script is the vc/read answers of a project with one item, for the test hub. It gives the working tree.
 func script(t *testing.T, h *hubkit.Hub) sio.Files {
 	t.Helper()
 	h.Script(

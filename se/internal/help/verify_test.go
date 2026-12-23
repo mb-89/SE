@@ -21,7 +21,7 @@ var kinds = []struct{ kind, question, holds string }{
 	{"a template", "item template", "Fields:"},
 }
 
-// servedWithSettings gives help on a fake hub with the manifests of the examples and two effective settings.
+// servedWithSettings gives help on a test hub with the manifests of the examples and two effective settings.
 func servedWithSettings(t *testing.T) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, instance)

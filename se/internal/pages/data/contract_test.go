@@ -11,7 +11,7 @@ import (
 // instance is the module of the wiring that this package is.
 const instance = "pages"
 
-// served gives the module on a fake hub, in the workspace ws, with the page plan registered without a rule.
+// served gives the module on a test hub, in the workspace ws, with the page plan registered without a rule.
 func served(t *testing.T) (*hubkit.Hub, *world) {
 	t.Helper()
 	h := hubkit.New(t, instance)

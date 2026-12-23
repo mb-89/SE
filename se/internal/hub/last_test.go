@@ -11,7 +11,7 @@ import (
 	"se/internal/msg"
 )
 
-// handover ends the hub of the fake machine as a daemon that hands over does, and starts the next one with its values.
+// handover ends the hub of the machine as a daemon that hands over does, and starts the next one with its values.
 func handover(t *testing.T, f *Local, ws string) {
 	t.Helper()
 	c, _, err := Start(f, f.Clock, ws)

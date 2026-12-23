@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -18,10 +19,10 @@ import (
 	"se/internal/io/vcs"
 )
 
-// The suite of CK1.5: the open findings live in the hub value findings/checks, not in a file. It runs on the fake
-// machine of the hub, in memory, with a fake clock.
+// The suite of CK1.5: the open findings live in the hub value findings/checks, not in a file. It runs on the
+// hub's daemon in this process, with a fake clock.
 
-// kvHub gives a hub that opens a new bus on the same fake machine after each Close, as each se command does: a
+// kvHub gives a hub that opens a new bus on the same machine after each Close, as each se command does: a
 // value outlives the bus that wrote it while the hub runs.
 func kvHub(t *testing.T) sio.Hub {
 	t.Helper()
@@ -88,8 +89,14 @@ func TestFindingOutlivesItsWriter(t *testing.T) {
 
 // F-T2 (card): a watcher sees each write that changes the counts once, and gets the counts, not the findings.
 func TestWatcherGetsTheCounts(t *testing.T) {
-	x, _ := kvIO(t, kvHub(t))
-	p, err := x.Hub.Port("pages")
+	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
+	b, err := hub.Open(hubkit.Machine(t, c), c, "test", hubkit.Contracts(t), hub.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	x, _ := kvIO(t, hub.Kept(b))
+	p, err := b.Port("pages")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +120,7 @@ func TestWatcherGetsTheCounts(t *testing.T) {
 		{"the same finding again", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
 		{"the finding closed", func() error { return Resolve(x, "chk-039", ".se/op.log") }, []int{1, 0}},
 	} {
-		if err := c.do(); err != nil || !slices.Equal(got, c.want) {
+		if err := errors.Join(c.do(), b.Settle()); err != nil || !slices.Equal(got, c.want) {
 			t.Fatalf("%s: the watcher got %v, %v; want %v", c.what, got, err, c.want)
 		}
 	}

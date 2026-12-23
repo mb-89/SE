@@ -3,7 +3,6 @@ package hub
 import (
 	"errors"
 	"fmt"
-	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,7 +11,9 @@ import (
 	"github.com/nats-io/nats.go"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/localdoor"
 )
 
 // Local is a machine inside this process, for the tests: each daemon that Spawn starts is the real Serve in a
@@ -106,7 +107,7 @@ func (m *Local) Standing() (Standing, error) {
 }
 
 // Spawn starts a daemon and comes back when it stands or has ended. One that finds the lock held stops, as a detached
-// one does: its caller does not hear of it (Refused).
+// one does: its caller does not hear of it.
 func (m *Local) Spawn() error {
 	m.mu.Lock()
 	h := &localHub{url: fmt.Sprintf("nats://hub-%d", len(m.hubs)+1), done: make(chan struct{}),
@@ -149,23 +150,11 @@ func (m *Local) refuse(err error) {
 	m.refused = append(m.refused, err)
 }
 
-// Refused gives the errors that the daemons ended with, such as that of the hub lock.
-func (m *Local) Refused() []error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return append([]error(nil), m.refused...)
-}
-
 // Spawns counts the daemons that were started.
 func (m *Local) Spawns() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.hubs)
-}
-
-// HoldClaim makes another caller hold the start claim, taken at the time at.
-func (m *Local) HoldClaim(at time.Time) {
-	_ = m.Disk(localDir, nil).Seed(claimFile, []byte(claimLine(at, "")+"\n"))
 }
 
 // running gives the daemon whose server runs, and its server, or nil.
@@ -219,86 +208,9 @@ func (m *Local) Dial(url, token string) (Conn, error) {
 // inProcess gives the options of a client of the hub at url, or an error when no such hub runs.
 func (m *Local) inProcess(url string) ([]nats.Option, error) {
 	if h, up := m.running(); h != nil && h.url == url {
-		return []nats.Option{nats.InProcessServer(localServer{up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
+		return []nats.Option{nats.InProcessServer(localdoor.InProcess{Of: up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
 	}
 	return nil, fmt.Errorf("no hub answers at %s", url)
-}
-
-// localServer gives connections to a server in this process that take what the client writes at once, as those of the
-// system do. The server's own ones hold each side until the other reads, so a server that refuses a token and a client
-// that still writes would wait for each other.
-type localServer struct{ *server.Server }
-
-func (s localServer) InProcessConn() (net.Conn, error) {
-	c, err := s.Server.InProcessConn()
-	if err != nil {
-		return nil, err
-	}
-	l := &localConn{Conn: c, more: make(chan struct{}, 1)}
-	go l.send()
-	return l, nil
-}
-
-// localConn is the client's side of a connection of a localServer.
-type localConn struct {
-	net.Conn
-	mu   sync.Mutex
-	out  []byte
-	err  error         // the end of the connection
-	more chan struct{} // holds a word when there is something to send, or the end
-}
-
-func (c *localConn) Write(b []byte) (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.err != nil {
-		return 0, c.err
-	}
-	c.out = append(c.out, b...)
-	c.tell()
-	return len(b), nil
-}
-
-func (c *localConn) tell() {
-	select {
-	case c.more <- struct{}{}:
-	default:
-	}
-}
-
-// send writes to the server until the connection ends.
-func (c *localConn) send() {
-	for range c.more {
-		c.mu.Lock()
-		out, err := c.out, c.err
-		c.out = nil
-		c.mu.Unlock()
-		if len(out) > 0 {
-			if _, werr := c.Conn.Write(out); werr != nil {
-				c.end(werr)
-				return
-			}
-		}
-		if err != nil {
-			_ = c.Conn.Close()
-			return
-		}
-	}
-}
-
-func (c *localConn) end(err error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.err == nil {
-		c.err = err
-	}
-	c.tell()
-}
-
-// Close sends what was written, then ends the connection.
-func (c *localConn) Close() error {
-	c.end(net.ErrClosed)
-	return nil
 }
 
 // into gives a connection of the hub that runs into account, as the daemon has them.
@@ -357,4 +269,55 @@ func (f localFiles) Remove(p, by string) error {
 		return errDead
 	}
 	return f.Files.Remove(p, by)
+}
+
+// Settle waits until each watch of the values of b has come back from the last write of its name, also from a write that
+// a watch made. A test that writes a value then sees what its watchers did.
+func (b *Bus) Settle() error {
+	end := clock.Real{}.Now().Add(startWait)
+	for quiet := false; !quiet; {
+		quiet = true
+		for key, ws := range watching(b.values) {
+			_, rev, err := b.values.Get(key)
+			if err != nil {
+				continue // deleted: no watch hears of it
+			}
+			for _, w := range ws {
+				for ; w.done.Load() < rev; quiet = false {
+					if (clock.Real{}).Now().After(end) {
+						return fmt.Errorf("a watch of %s does not come back", key)
+					}
+					clock.Real{}.Sleep(poll / 10)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// watching gives the running watches of the bucket bk on its connection, by key. A bucket in memory has none: its puts
+// come back from the watches.
+func watching(bk Bucket) map[string][]*watcher {
+	if l, ok := bk.(*lastBucket); ok {
+		l.l.mu.Lock()
+		bk = l.l.open[l.name]
+		l.l.mu.Unlock()
+	}
+	b, ok := bk.(jsBucket)
+	if !ok {
+		return nil
+	}
+	b.watches.mu.Lock()
+	defer b.watches.mu.Unlock()
+	out := map[string][]*watcher{}
+	for _, c := range b.watches.on {
+		c.mu.Lock()
+		for key, ws := range c.watchers {
+			for w := range ws {
+				out[key] = append(out[key], w)
+			}
+		}
+		c.mu.Unlock()
+	}
+	return out
 }

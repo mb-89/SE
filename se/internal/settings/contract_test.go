@@ -25,7 +25,7 @@ const (
 	defaultFixture = "settings/all-defaults-from-manifests.yaml"
 )
 
-// harness is the owner of the settings on a fake hub, with the settings files of one project in memory.
+// harness is the owner of the settings on a test hub, with the settings files of one project in memory.
 type harness struct {
 	h    *hubkit.Hub
 	tree *files.Fake

@@ -23,7 +23,7 @@ func (f files) read(p string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// collectorOn gives a fake hub with the note capture and the collectors served, the open notes saved, and the
+// collectorOn gives a test hub with the note capture and the collectors served, the open notes saved, and the
 // project files f.
 func collectorOn(t *testing.T, f files, saved ...msg.Message) (*hubkit.Hub, *Learn) {
 	t.Helper()
