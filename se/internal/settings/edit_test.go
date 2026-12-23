@@ -13,8 +13,8 @@ func TestAnEditChangesOneKey(t *testing.T) {
 project.name: rig # its name
 rule:
   # why this rule is off
-  doc-003.on: false
-  tst-002: {level: error}
+  chk-031.on: false
+  chk-035: {level: error}
 guard.git.force-push:
   value: warn
   why: a spike
@@ -35,7 +35,7 @@ components:
 		now  string
 	}{
 		{"a dotted key", func() []byte { return SetKey([]byte(file), "", "project.name", one("arm")) }, "project.name: rig #", "project.name: arm #"},
-		{"a dotted key in a map", func() []byte { return SetKey([]byte(file), "", "rule.doc-003.on", one("maybe")) }, "doc-003.on: false", "doc-003.on: maybe"},
+		{"a dotted key in a map", func() []byte { return SetKey([]byte(file), "", "rule.chk-031.on", one("maybe")) }, "chk-031.on: false", "chk-031.on: maybe"},
 		{"a nested key", func() []byte { return SetKey([]byte(file), "", "learn.x", one("four")) }, "x: 3", "x: four"},
 		{"a value with its reason", func() []byte { return SetKey([]byte(file), "", "guard.git.force-push", one("deny")) }, "value: warn", "value: deny"},
 		{"a new key of a map", func() []byte { return SetKey([]byte(file), "", "learn.y.z", one("new")) }, "  x: 3\n", "  x: 3\n  y.z: new\n"},
@@ -43,8 +43,8 @@ components:
 		{"a key of a module that stood at the top", func() []byte { return SetKey([]byte(file+"c.d: old\n"), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
 		{"the first key of a module", func() []byte { return SetKey([]byte(file), "learn", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n      learn:\n        c.d: new\n"},
 		{"a key taken out", func() []byte { return Unset([]byte(file), "learn.x") }, "learn:\n  x: 3\n", "learn: {}\n"},
-		{"a dotted key taken out", func() []byte { return Unset([]byte(file), "rule.tst-002") }, "  tst-002: {level: error}\n", ""},
-		{"a key that is not there taken out", func() []byte { return Unset([]byte(file), "rule.tst-003") }, "", ""},
+		{"a dotted key taken out", func() []byte { return Unset([]byte(file), "rule.chk-035") }, "  chk-035: {level: error}\n", ""},
+		{"a key that is not there taken out", func() []byte { return Unset([]byte(file), "rule.chk-036") }, "", ""},
 	} {
 		want := file
 		if c.old != "" {

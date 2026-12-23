@@ -277,5 +277,5 @@ func (t Node) ran(id string) bool {
 
 var (
 	reqID       = regexp.MustCompile(`^` + items.IDText + `$`)
-	contractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (tst-002)
+	contractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
 )

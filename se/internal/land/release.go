@@ -36,7 +36,7 @@ const releases = ".se/releases/"
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
 // no branch checked out); at the first release the release branch starts from the dev branch. E6 checks that tree
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
-// shows the report. Any open warning, error or critical finding (tests that did not run are the warning se-007), or
+// shows the report. Any open warning, error or critical finding (tests that did not run are the warning chk-042), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
 // on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
@@ -333,7 +333,7 @@ func bump(a, b [3]int) string {
 
 // report gives the lines of the report the person confirms, which the record keeps (C32): the version on the
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
-// whose tests did not run (se-007 switched off), the tests that skipped themselves, the project settings off their
+// whose tests did not run (chk-042 switched off), the tests that skipped themselves, the project settings off their
 // defaults, the pushes to dev under chat settings and the open high risks.
 func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
@@ -377,7 +377,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
-	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
+	if len(suite.NotRun) > 0 { // only when the person switched chk-042 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
 	}
 	if suite.Skips != "" {

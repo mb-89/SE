@@ -669,7 +669,7 @@ func TestReceiverRefusesABadMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "msg.rule.text") ||
+	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "hub-071") ||
 		!strings.Contains(string(raw), `\"tool\"`) {
 		t.Errorf("an ask with an empty tool: %s", raw)
 	}

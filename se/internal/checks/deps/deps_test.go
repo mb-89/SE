@@ -55,7 +55,7 @@ const unusedDiff = `diff current/go.mod tidy/go.mod
  )
 `
 
-// T2: a module that nothing imports gives one dep-001.
+// T2: a module that nothing imports gives one chk-007.
 func TestUnusedModuleFinding(t *testing.T) {
 	f := programs.NewFake()
 	f.Teach("go mod tidy -diff", sio.Result{Exit: 1, Stdout: unusedDiff})
@@ -111,7 +111,7 @@ func TestTidyFailureAndNoGo(t *testing.T) {
 	}
 }
 
-// T3: a module that requires gopkg.in/yaml.v3 and go.yaml.in/yaml/v3 directly gives one dep-002.
+// T3: a module that requires gopkg.in/yaml.v3 and go.yaml.in/yaml/v3 directly gives one chk-008.
 func TestDuplicateJobFinding(t *testing.T) {
 	got := Duplicates([]byte(`module m
 

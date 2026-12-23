@@ -1,6 +1,8 @@
 # The manifest of the element Documents (manifest/1, SET1.1). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: sedoc
+short: doc # the prefix of all that the module registers
+from: 101 # the numbers below were those of rules of another module, and none of them comes back
 commands:
   - name: doc create
     purpose: create an SE document from a template, through the write gate
@@ -101,11 +103,6 @@ commands:
     reserved: # M7: only the person trusts code (PS3.5)
       - module: "*"
 
-help:
-  - topic: templates.home
-    kind: rule
-    text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item. So no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
-
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:
   - name: templates.home
@@ -113,54 +110,119 @@ sentinel:
     expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
     remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
 
-# The errors of the module (ER1.0): each ID starts with a word of the module.
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
 errors:
-  - id: doc.refused
+  - id: doc-101
+    name: doc.value
+    description: A field of the document has a value that its form does not allow.
+    remedy: write a value that the finding names
+    level: error
+  - id: doc-102
+    name: doc.unknown
+    description: The document has a field that its form does not have.
+    remedy: correct the name of the field, or take it out
+    level: error
+  - id: doc-103
+    name: doc.missing
+    description: The document says that it is complete, and a value that its form requires is not there.
+    remedy: add the value that the finding names
+    level: error
+  - id: doc-104
+    name: doc.state
+    description: The state of a document is draft or complete.
+    remedy: "write state: draft or state: complete"
+    level: error
+  - id: doc-105
+    name: doc.refused
     description: The document does not say everything that its form asks for, or says it in a wrong way.
     remedy: correct each field that the line names
-  - id: doc.template
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-106
+    name: doc.template
     description: SE cannot use the form that the document names.
     remedy: check the name and the version of the form as the line says
-  - id: doc.template.conflict
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-107
+    name: doc.template.conflict
     description: A form of your own contradicts the form that it builds on. It may only ask for more.
     remedy: correct the rule that the line names, or give your form its own name
-  - id: doc.code.untrusted
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-108
+    name: doc.code.untrusted
     description: A module of the project brings code of its own, and nobody said yet that you trust it.
     remedy: read the code; if you trust it, run the command that the line gives
-  - id: doc.trust
+    level: error
+    fixed: only the person decides this
+  - id: doc-109
+    name: doc.trust
     description: You trust a version of a module that the project does not use.
     remedy: trust the version that the line names
-  - id: doc.args
+    level: error
+    fixed: only the person decides this
+  - id: doc-110
+    name: doc.args
     description: A part of the request for the document is missing or cannot be read.
     remedy: correct what the line names
-  - id: doc.path
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: doc-111
+    name: doc.path
     description: A document has to be a .md file inside the project, and a page made from it another file beside it.
     remedy: give a path that fits
-  - id: doc.exists
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-112
+    name: doc.exists
     description: There is a document at this path already, and SE does not write over it.
     remedy: choose another path, or change the document that is there
-  - id: doc.missing-home
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-113
+    name: doc.missing-home
     description: The project has no document at this path.
     remedy: check the path, or make the document first
-  - id: doc.patch
+    level: error
+    fixed: what the command needs is not there
+  - id: doc-114
+    name: doc.patch
     description: The change does not fit the document, so nothing changed.
     remedy: read the document again and make the change to the text that is there now
-  - id: doc.page
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-115
+    name: doc.page
     description: The file is not a page that SE made from a document.
     remedy: make the page again from its document
-  - id: doc.derived
-    description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
-    remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
-  - id: doc.pull.pushonly
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-116
+    name: doc.pull.pushonly
     description: Changes on this kind of page cannot come back into the document.
     remedy: change the document itself, then make the page again
-  - id: doc.adapter
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-117
+    name: doc.adapter
     description: SE makes pages as html or as markdown, and you asked for something else.
     remedy: choose html or markdown
-  - id: doc.write
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: doc-118
+    name: doc.write
     description: SE cannot write the document or its history.
     remedy: check that the disk has room and that you may write in the folder
-
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: doc-119
+    name: doc.derived
+    description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
+    remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"

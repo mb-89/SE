@@ -283,7 +283,7 @@ func TestNoArtifactsStillDeletesLocal(t *testing.T) {
 	h := fakehub.New(t, instance)
 	h.Script(putCall(t))
 	cs := deleteCalls(t, "n-3")
-	cs[0].Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"cause": noArtifacts,
+	cs[0].Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"id": refusedID(noArtifacts), "cause": noArtifacts,
 		"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
 	h.Script(cs...)
 	rp := Reporter{Port: h.Port(), List: private.Public()}

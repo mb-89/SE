@@ -17,9 +17,6 @@ const sampleProject = `components:
         tests:
           quiet: 7
           background: "on"
-        finding:
-          prose:
-            sentence: error
         guard:
           no-example:
             value: warn
@@ -32,6 +29,9 @@ const sampleProject = `components:
           list: ~/.se/other.local
 project:
   name: Sample
+rule:
+  chk-009:
+    level: error
 `
 
 const sameValuesGolden = "testdata/same-values.json"
@@ -40,7 +40,7 @@ const sameValuesGolden = "testdata/same-values.json"
 func snapshot(t *testing.T) []byte {
 	t.Helper()
 	given, probs := ParseProject([]byte(sampleProject))
-	ss, more := Resolve(builtinParams(t), given, []Override{{Key: "release.branch", Value: "next", By: "person"}})
+	ss, more := Resolve(builtinParams(t), nil, given, []Override{{Key: "release.branch", Value: "next", By: "person"}})
 	if probs = append(probs, more...); len(probs) > 0 {
 		t.Fatal(probs)
 	}

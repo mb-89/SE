@@ -471,7 +471,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// Suspects tells the agent the open looks with the person's prompt (trc-002): the person changed a text by hand, and asks
+// Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks
 // for something else. "" for none.
 func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {

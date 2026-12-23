@@ -1,6 +1,7 @@
 # The door harness (MOD1.5): the outside things it leads to. It has no ports: it is no module of the wiring.
 template: manifest/1
 element: harness
+short: hrn # the prefix of all that the module registers
 door:
   leads: [harness]
 

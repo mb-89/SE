@@ -13,6 +13,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	"se/internal/app"
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -129,7 +130,7 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
 // count too, for se status lists a finding with its remedy only.
 func unanswered(n int) msg.Finding {
-	const id = "guard.unanswered"
+	const id = string(errid.GuardUnanswered)
 	return msg.Finding{ID: id, Rule: id, Severity: "warning",
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",
