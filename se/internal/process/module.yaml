@@ -186,7 +186,7 @@ help:
     see: [next]
   - topic: step.output-says
     kind: rule
-    text: The output of a finished step says what the step must hold, such as a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
+    text: The output of a finished step says what the step must hold. Examples are a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
     see: [next]
   - topic: gate review
     kind: term
@@ -194,7 +194,7 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
   - topic: DSM
     kind: term

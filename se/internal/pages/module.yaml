@@ -13,7 +13,7 @@ commands:
 help:
   - topic: cockpit
     kind: term
-    text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
+    text: The cockpit is the set of pages where you read and decide. Its pages are the queue, the trace, the plan, the progress map, the reviews and the settings view.
     see: [cockpit]
 
 # The errors of the module (ER1.0): each ID starts with a word of the module.

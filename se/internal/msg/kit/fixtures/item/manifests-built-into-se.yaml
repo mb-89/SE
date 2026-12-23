@@ -520,7 +520,7 @@
         text: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project sets step.test.manual to refuse.
         topic: guard.tests.direct
       - kind: guard
-        text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+        text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
         topic: guard.files.outside
       - kind: guard
         text: A link in the repository to a file outside it lets a later write leave the repository.
@@ -676,12 +676,12 @@
         text: 'The copy of the sandbox repository cannot be put back to its start. Remedy: delete the copy and clone the sandbox again.'
         topic: tests.sandbox.clone
       - kind: rule
-        text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
+        text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
         topic: no-example
       - kind: term
         see:
           - cfg get
-        text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
+        text: A finding is what a check or a monitor reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
         topic: finding
       - kind: term
         see:
@@ -711,12 +711,12 @@
       - kind: rule
         see:
           - release
-        text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+        text: Only the version control port se/internal/io/vcs and the named doors run git. So every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
       - kind: rule
         see:
           - release
-        text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
+        text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file. So there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
         topic: datalang.other
       - kind: rule
         see:
@@ -811,7 +811,7 @@
       - kind: rule
         see:
           - release
-        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
+        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
         topic: err.shape
       - kind: rule
         see:
@@ -834,7 +834,7 @@
         text: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it. Change what it names, and the next step opens. When it fits as it is, a person says so - se fits <id> --why "<reason>". When only the words of the changed text changed, a person names that text itself in se fits. se trace <id> names all that rests on an item, and se check --trace what is open.
         topic: trc-002
       - kind: rule
-        text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
+        text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it. Or add the comment line traces with the ID.
         topic: trc-001
       - kind: rule
         text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out. SE reads each contracts.json as its own. For the file of another tool, a person switches the rule off.
@@ -858,7 +858,7 @@
         text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.
         topic: tst-002
       - kind: rule
-        text: The tests of an I/O module run against the real thing after its code or its contract changed, so that the stand-in of the other tests stays true. Run se test.
+        text: The tests of an I/O module run against the real thing after its code or its contract changed. So the stand-in of the other tests stays true. Run se test.
         topic: tst-003
       - kind: rule
         text: A check tool that a rule needs did not run, so the rule checked nothing. Install the tool that the finding names, then check again.
@@ -1085,7 +1085,7 @@
         name: tests.direct
         remedy: se test
       - expectation: an agent writes only where the session works, or into the temp folder
-        help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+        help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
         level: block
         match: []
         name: files.outside
@@ -1097,7 +1097,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 8cde0be259ab
+  hash: 0709d629212b
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -2464,7 +2464,7 @@
           tool: records a note for the agent
         purpose: record a note with its source, and go on
         request: notes/add
-      - help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+      - help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         inputs:
           - help: run an overhaul now, due or not
             name: overhaul
@@ -2529,7 +2529,7 @@
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
         topic: note
       - kind: command
-        text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+        text: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
@@ -2683,7 +2683,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 6776e75bc8b0
+  hash: d1d3f9579a37
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -2853,7 +2853,7 @@
       - kind: term
         see:
           - cockpit
-        text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
+        text: The cockpit is the set of pages where you read and decide. Its pages are the queue, the trace, the plan, the progress map, the reviews and the settings view.
         topic: cockpit
     io:
       - obs
@@ -3004,7 +3004,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 3b3620e13c4e
+  hash: c97ac1ac0da7
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -3190,7 +3190,7 @@
       - kind: rule
         see:
           - next
-        text: The output of a finished step says what the step must hold, such as a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
+        text: The output of a finished step says what the step must hold. Examples are a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
         topic: step.output-says
       - kind: term
         see:
@@ -3200,7 +3200,7 @@
       - kind: term
         see:
           - cockpit
-        text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+        text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
         topic: reserved act
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
@@ -3504,7 +3504,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 2ae21dae5f01
+  hash: 1830041bbdf9
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -3606,7 +3606,7 @@
           tool: writes the page and gives its path
         purpose: write the standalone HTML page of an SE document
         request: doc/render
-      - help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+      - help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         inputs:
           - help: the module and its version, such as acme@v1.0.0
             name: module
@@ -3681,7 +3681,7 @@
         text: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
         topic: doc render
       - kind: command
-        text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+        text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         topic: trust
       - kind: guard
         text: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
@@ -3732,7 +3732,7 @@
         text: 'SE cannot write the document or its history. Remedy: check that the disk has room and that you may write in the folder.'
         topic: doc.write
       - kind: rule
-        text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item, so no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
+        text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item. So no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
         topic: templates.home
     io:
       - se-documents
@@ -3777,7 +3777,7 @@
         name: templates.home
         remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     title: Documents
-  hash: 493a86d3ebe1
+  hash: 7a5923fc18e3
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -4555,7 +4555,7 @@
         replaces:
           - git push by the agent
         request: push/package
-      - help: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
+      - help: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         inputs:
           - help: 'the counts to list - for example S, kind: S, or W or E'
             name: filter
@@ -4580,7 +4580,7 @@
         text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
         topic: push
       - kind: command
-        text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
+        text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         topic: status
       - kind: parameter
         text: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
@@ -4591,7 +4591,7 @@
       - kind: term
         see:
           - status
-        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
+        text: The status bar above the prompt shows that SE runs. It has its version, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also has the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
         topic: status bar
       - kind: term
         see:
@@ -4737,7 +4737,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: b1d326fdb96a
+  hash: 0f2da7646139
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
@@ -4799,7 +4799,7 @@
         text: 'SE could not play the recording of a session. Remedy: do what the line says; the replay needs no network.'
         topic: benchmark.replay
       - kind: term
-        text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
+        text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run. So a release of SE can be compared with the one before.
         topic: benchmark
     note: a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository
     owns:
@@ -4846,7 +4846,7 @@
         port: call request session
     sentinel: []
     title: Benchmark
-  hash: 5a7f135bbe28
+  hash: 064efce28416
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item

@@ -88,7 +88,7 @@ commands:
         default: html
   - name: trust
     purpose: trust the code of a template module, by its version and content hash
-    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
     places:
       shell: prints the version and the hash to record
     request: doc/trust
@@ -104,7 +104,7 @@ commands:
 help:
   - topic: templates.home
     kind: rule
-    text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item, so no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
+    text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item. So no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:

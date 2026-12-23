@@ -86,7 +86,7 @@ sentinel:
     expectation: tests run through se test, which runs only the tests the change touches
     remedy: se test
   - name: files.outside
-    help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+    help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
   - name: files.link-outside
@@ -96,10 +96,10 @@ sentinel:
 help:
   - topic: no-example
     kind: rule
-    text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
+    text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
   - topic: finding
     kind: term
-    text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
+    text: A finding is what a check or a monitor reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
     see: [cfg get]
   - topic: guardrail
     kind: term
@@ -123,11 +123,11 @@ help:
     see: [release]
   - topic: boundary.git
     kind: rule
-    text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+    text: Only the version control port se/internal/io/vcs and the named doors run git. So every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
     see: [release]
   - topic: datalang.other
     kind: rule
-    text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
+    text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file. So there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
     see: [release]
   - topic: datalang.stale
     kind: rule
@@ -203,7 +203,7 @@ help:
     see: [release]
   - topic: err.shape
     kind: rule
-    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
+    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
     see: [release]
   - topic: prose.vale
     kind: rule
@@ -223,7 +223,7 @@ help:
     see: [release]
   - topic: trc-001
     kind: rule
-    text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
+    text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it. Or add the comment line traces with the ID.
   - topic: des-004
     kind: rule
     text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out. SE reads each contracts.json as its own. For the file of another tool, a person switches the rule off.
@@ -247,7 +247,7 @@ help:
     text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.
   - topic: tst-003
     kind: rule
-    text: The tests of an I/O module run against the real thing after its code or its contract changed, so that the stand-in of the other tests stays true. Run se test.
+    text: The tests of an I/O module run against the real thing after its code or its contract changed. So the stand-in of the other tests stays true. Run se test.
   - topic: se-001
     kind: rule
     text: A check tool that a rule needs did not run, so the rule checked nothing. Install the tool that the finding names, then check again.
