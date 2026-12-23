@@ -119,6 +119,23 @@ func TestAToolCallLooksForANewProject(t *testing.T) {
 	looks("one project", "/w", "new", true, true)
 }
 
+// F1.b: while a folder has no project, a tool call looks only at the names that are new since the last look, and at the
+// folders that were empty then, for a project may be made in one.
+func TestAToolCallLooksAtTheNewNamesOnly(t *testing.T) {
+	a := &Above{}
+	full := func(n string) bool { return n != "empty" }
+	if got := a.New("/w", []string{"a", "b", "empty"}); len(got) != 3 {
+		t.Errorf("the first look: %q; want every name", got)
+	}
+	a.Without("/w", []string{"a", "b", "empty"}, full)
+	if got := a.New("/w", []string{"a", "b", "empty", "rig"}); !slices.Equal(got, []string{"empty", "rig"}) {
+		t.Errorf("the next look: %q; want empty and rig", got)
+	}
+	if got := a.New("/x", []string{"a"}); len(got) != 1 {
+		t.Errorf("another folder: %q", got)
+	}
+}
+
 // A band opens its files only when it hears of news: so each change of what a band shows is one, and a look that changes
 // nothing is none.
 func TestTheNewsFollowWhatTheBandsShow(t *testing.T) {

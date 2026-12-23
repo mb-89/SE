@@ -239,3 +239,31 @@ func TestANoteWrittenMeanwhileStays(t *testing.T) {
 		t.Errorf("the note is gone:\n%s", b)
 	}
 }
+
+// A note by hand waits until a start has shown it: a second end, a compaction of another session or a new daemon in between takes
+// nothing away.
+func TestANoteByHandWaitsForAStart(t *testing.T) {
+	const mine = "I was in the middle of the pump test."
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(handoverPath, []byte(mine+"\n"))
+	for range 3 {
+		if a := Handover(x); a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+	}
+	b, _ := tree.Read(handoverPath)
+	if strings.Count(string(b), mine) != 1 || strings.Count(string(b), before) != 1 {
+		t.Fatalf("after three notes with no start:\n%s", b)
+	}
+	if a := Start(x, schema, startEvent("startup")); strings.Contains(a.Result, mine) {
+		t.Fatalf("a new session shows it: %+v", a)
+	}
+	Handover(x)
+	if a := Start(x, schema, startEvent("clear")); !strings.Contains(a.Result, mine) {
+		t.Errorf("the start after a clear: %q", a.Result)
+	}
+	Handover(x)
+	if b, _ := tree.Read(handoverPath); strings.Contains(string(b), mine) {
+		t.Errorf("after a start showed it:\n%s", b)
+	}
+}

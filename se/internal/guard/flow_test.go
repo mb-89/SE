@@ -23,7 +23,7 @@ var flowStep = []string{"se push", "work/<id>", "mcp__flow__push"}
 // past the merge of the flow. A line that writes the default branch here passes with a warning, as in any project: it
 // reaches no remote. Each of them names the step of the flow.
 func TestGuardFlow(t *testing.T) {
-	loose := level("process", "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
+	loose := level("git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
 	check := func(on, line, want, toml string) {
 		t.Helper()
 		a := guardProject(t, line, on, toml, true)
@@ -75,9 +75,17 @@ func TestGuardFlow(t *testing.T) {
 	if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__github__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
 		t.Errorf("the merge tool of GitHub: %+v", a)
 	}
+	// Each harness names the server of GitHub as it likes: a cloud session of claude.ai gives it a UUID.
+	for _, server := range servers {
+		if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
+			t.Errorf("the merge tool of the server %s: %+v", server, a)
+		}
+	}
 	// A setting of the person for the project holds, as for every rule (DEC-U6).
-	check("work", "git push origin HEAD:main", "warn", level("process", "git.flow-merge", "warn"))
+	check("work", "git push origin HEAD:main", "warn", level("git.flow-merge", "warn"))
 }
+
+var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"}
 
 // In a project that se-flow manages, an issue and a pull request come from the flow, which checks them. Reading and a comment
 // stay free, and in any other project all of them do.
@@ -117,6 +125,19 @@ func TestGuardRawFiling(t *testing.T) {
 	}
 }
 
+// GitHub's own server files an issue with issue_write, whose method says whether it is a new one.
+func TestGuardRawFilingOfAnyServer(t *testing.T) {
+	for _, server := range append([]string{"github"}, servers...) {
+		for call, want := range map[string]cli.Kind{"create_issue {}": cli.Refusal, "create_pull_request {}": cli.Refusal, `issue_write {"method":"create"}`: cli.Refusal,
+			`issue_write {"method":"update"}`: cli.Done, "add_issue_comment {}": cli.Done, "create_issue_type {}": cli.Done} {
+			name, args, _ := strings.Cut(call, " ")
+			if a := Guard(t, alone(t), sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__" + name, Cwd: "/w/proj", Args: args}); a.Kind != want {
+				t.Errorf("%s of %s: %+v", call, server, a)
+			}
+		}
+	}
+}
+
 // A clone that holds the card's branch only does not know the default branch. The flow's rule then takes both names of it.
 func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
 	for line, want := range map[string]string{"git push origin HEAD:main": "refuse", "git push origin HEAD:master": "refuse",
@@ -152,5 +173,38 @@ func TestGuardNoFlow(t *testing.T) {
 	}
 	if a := guardProject(t, "git push --force origin work", "work", "{}\n", false); a.Kind != cli.Refusal || strings.Contains(a.Note.Remedy, "flow") {
 		t.Errorf("a force push: %+v", a)
+	}
+}
+
+// A tool of a GitHub server meets the rules of the command that does the same, under each name of the server: in a project of the
+// flow it brings nothing into the default branch, and in any project nothing into the release branch or a tag.
+func TestGuardToolsOfGitHub(t *testing.T) {
+	for _, server := range []string{"github", "b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"} {
+		for _, c := range []struct{ tool, args, flow, plain string }{
+			{"merge_pull_request", `{"pullNumber": 12}`, "refuse", "allow"},
+			{"enable_pr_auto_merge", `{"pullNumber": 12}`, "refuse", "allow"},
+			{"push_files", `{"branch": "main", "files": []}`, "refuse", "refuse"},
+			{"create_or_update_file", `{"branch": "refs/heads/main", "path": "a.md"}`, "refuse", "refuse"},
+			{"delete_file", `{"branch": "main", "path": "a.md"}`, "refuse", "refuse"},
+			{"update_ref", `{"ref": "heads/main"}`, "refuse", "refuse"},
+			{"push_files", `{"branch": "release", "files": []}`, "refuse", "refuse"},
+			{"create_ref", `{"ref": "refs/tags/v9.9.9"}`, "refuse", "refuse"},
+			{"push_files", `{"branch": "work/12", "files": []}`, "allow", "allow"},
+			{"get_file_contents", `{"ref": "main", "path": "a.md"}`, "allow", "allow"},
+			{"pull_request_read", `{"pullNumber": 12}`, "allow", "allow"},
+			{"add_issue_comment", `{"issue_number": 7, "body": "merge_pull_request into main"}`, "allow", "allow"},
+		} {
+			for managed, want := range map[bool]string{true: c.flow, false: c.plain} {
+				x := flowProject(t, "work", "{}\n", managed)
+				a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__" + c.tool, Cwd: x.Dir, Args: c.args})
+				got := kind(a)
+				if a.Kind == cli.Done && len(a.Warnings) > 0 {
+					got = "warn"
+				}
+				if !strings.HasPrefix(got, want) {
+					t.Errorf("%s of %s %s, flow %v: %s, want %s", c.tool, server, c.args, managed, got, want)
+				}
+			}
+		}
 	}
 }

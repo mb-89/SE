@@ -28,8 +28,8 @@ const (
 // band keeps the status band's feed right in each workspace the hub opens (AB5.4): at once, and when a value that it shows
 // is written. door gives the port of the local door, which the feed names: the band asks there whether SE lives, so no
 // write has to say it.
-func band(h module.Host, door func() int, above *statusbar.Above) {
-	notes := bandNotes(h.Memory, h.Env, clock.Real{}, door)
+func (c Commands) band(h module.Host, door func() int, above *statusbar.Above) {
+	notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, door)
 	h.Each(func(top string, hb sio.Hub) func() {
 		fs := world.Disk(h.Memory, h.Env, top) // once, not at each look: it parses the manifests of the modules
 		return feeder(clock.Real{}, notes, feedOf(fs, above.Left), above.Take)(top, hb)
@@ -62,7 +62,14 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 		list := files.Real{Root: folder, Memory: h.Memory}
 		var ps []statusbar.Below
 		var se []string
-		for _, n := range sio.Below(list, func(string) bool { return true }) {
+		all := sio.Below(list, func(string) bool { return true })
+		fresh := all
+		if !look && own == "" {
+			if fresh = above.New(folder, all); len(fresh) == 0 {
+				return
+			}
+		}
+		for _, n := range fresh {
 			top := path.Join(filepath.ToSlash(folder), n)
 			x, ok := fs.Holder(top)
 			switch {
@@ -78,6 +85,16 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 				}
 				ps = append(ps, b)
 			}
+		}
+		if len(ps) == 0 {
+			news := above.New(folder, all)
+			above.Without(folder, all, func(n string) bool {
+				if !slices.Contains(news, n) {
+					return true
+				}
+				in, err := list.List(n)
+				return err != nil || len(in) > 0
+			})
 		}
 		for _, n := range names {
 			_ = above.Watch(n, ps)

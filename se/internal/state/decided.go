@@ -64,6 +64,27 @@ func Decided(x sio.IO, s Step) ([]Decision, error) {
 	return out, nil
 }
 
+// decidedThis says whether the person decided on the output of the step as it is committed now: no commit after the one with their
+// newest decision changed it.
+func decidedThis(x sio.IO, s Step) (bool, error) {
+	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
+		return false, err
+	}
+	log, err := x.VCS.Log("HEAD")
+	if err != nil {
+		return false, err
+	}
+	for _, c := range log {
+		if slices.Contains(c.Files, decidedPath(s)) {
+			return true, nil
+		}
+		if slices.ContainsFunc(c.Files, s.owned) {
+			return false, nil
+		}
+	}
+	return false, nil
+}
+
 // yes checks the end of the step against who ends it: a step with the person needs their yes, and any other takes none.
 func yes(s Step, with Ending) *cli.Answer {
 	switch {

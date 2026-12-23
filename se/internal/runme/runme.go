@@ -17,7 +17,7 @@ import (
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
 	// The first line of a person who has nothing yet (story 1). A question for its help installs nothing (F8.g).
 	if len(args) > 0 && args[0] == "showcase" && !slices.ContainsFunc(args[1:], cli.HelpWord) {
-		a := install.Ready(x, cli.Term{In: stdin, Out: stdout}, stderr)
+		a := install.Ready(x, cli.Term{In: stdin, Out: stdout}, stderr, app.Editable())
 		if code := a.Write("RUNME setup install", stdout, stderr); code != 0 {
 			return code
 		}
@@ -25,6 +25,6 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 || args[0] != "setup" {
 		return app.Run(args, stdin, stdout, stderr, x)
 	}
-	a := install.Setup(x, args[1:], cli.Term{In: stdin, Out: stdout}, stderr)
+	a := install.Setup(x, args[1:], cli.Term{In: stdin, Out: stdout}, stderr, app.Editable())
 	return a.Write("RUNME "+strings.Join(args, " "), stdout, stderr)
 }

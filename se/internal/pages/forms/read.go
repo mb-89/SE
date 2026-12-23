@@ -3,7 +3,9 @@
 package forms
 
 import (
+	"cmp"
 	"encoding/json"
+	"html"
 	"io/fs"
 	"path"
 	"regexp"
@@ -35,6 +37,7 @@ const (
 
 // Result is what became of a returned form.
 type Result struct {
+	Comment  string            // what the person wrote beside the fields, with their name; it goes into no file
 	Item     string            // the file that got the answers; "" when nothing was written
 	Saved    int               // how many answers were taken
 	Problems []widgets.Problem // each bad answer with its place, in the order of the form
@@ -53,10 +56,13 @@ func (r Result) Text() string {
 	default:
 		bad = " " + strconv.Itoa(len(r.Problems)) + " answers need a look:"
 	}
-	if r.Item == "" {
-		return "Saved nothing." + bad
+	if r.Comment != "" {
+		r.Comment = " " + r.Comment
 	}
-	return "Saved " + n + " in " + r.Item + "." + bad
+	if r.Item == "" {
+		return "Saved nothing." + r.Comment + bad
+	}
+	return "Saved " + n + " in " + r.Item + "." + r.Comment + bad
 }
 
 // bad is a problem of a value, and whether the value is wrong: a missing one stops no other answer.
@@ -91,9 +97,14 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	home, now, err := m.target(k, d, home, to, was, answers)
+	homed := home != ""
+	home, now, err := m.target(k, d, home, to, answers)
 	if err != nil {
 		return Result{}, err
+	}
+	var others []widgets.Problem
+	if homed && !follows(now.Instance, was, answers) { // somebody changed it since the form went out, such as the copy of another person
+		answers, _ = join(was, now.Instance, answers, "", &others).(map[string]any)
 	}
 	if n := size(answers) - size(now.Instance); n > maxNew {
 		return Result{}, msg.Refuse(errid.PagesFormNone, "the file brings "+strconv.Itoa(n)+" new answers", "at most "+strconv.Itoa(maxNew)+" in one form", "fill the form in parts")
@@ -108,7 +119,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		order = func(p string) []int { return rank(fields, tokens(p)) }
 	}
 	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
-	res, keep, wrong := Result{}, answers, 0
+	res, keep, wrong := Result{Comment: comment(page), Problems: others}, answers, 0
 	for _, p := range found {
 		res.Problems = append(res.Problems, p.Problem)
 		if p.wrong {
@@ -122,6 +133,13 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	left := found
 	if wrong > 0 {
 		left = k.check(keep)
+	}
+	if res.Comment != "" { // no file has a place for it: it is a note of the person, so se note list and the next retro have it
+		if _, err := m.Call(notesAdd, map[string]any{"text": cmp.Or(home, "the form") + ": " + res.Comment}); err != nil {
+			res.Comment += " It is kept nowhere (" + err.Error() + "): write it down."
+		} else {
+			res.Comment += " It is kept as a note."
+		}
 	}
 	open, stops := false, false
 	var before []bad
@@ -145,7 +163,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 
 // target gives the file that the answers go into, and what it holds now. home is the file that the page names, and to the
 // one that the person names.
-func (m *Module) target(k kind, d sedoc.Doc, home, to string, was, answers map[string]any) (string, stored, error) {
+func (m *Module) target(k kind, d sedoc.Doc, home, to string, answers map[string]any) (string, stored, error) {
 	if to = strings.ReplaceAll(to, `\`, "/"); to != "" {
 		to = path.Clean(to)
 	}
@@ -157,7 +175,7 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, was, answers map[s
 		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for "+home+", not for "+to, "the answers go into the file that the form was made for", "leave out --to")
 	case home != "":
 		now, err := k.now(m, home)
-		if err == nil && (!k.fits(now.Template, d.Template) || !follows(now.Instance, was, answers)) {
+		if err == nil && !k.fits(now.Template, d.Template) {
 			err = stale(home)
 		}
 		return home, now, err
@@ -208,6 +226,40 @@ func answersOf(page []byte, was map[string]any) (map[string]any, error) {
 			"open the file in a browser, press Save, and send that file")
 	}
 	return out, nil
+}
+
+// What a person wrote beside the fields (the page of process/pages/form).
+var (
+	whoField     = regexp.MustCompile(`<input id="se-who"[^>]*? value="([^"]*)"`)
+	commentField = regexp.MustCompile(`(?s)<textarea id="se-comment"[^>]*>(.*?)</textarea>`)
+)
+
+// notesAdd is the request that keeps a note.
+const notesAdd = "notes/add"
+
+// maxComment is how much of a comment the answer shows.
+const maxComment = 2000
+
+// comment gives the comment of the page in one line, with who wrote it; "" for none.
+func comment(page []byte) string {
+	text := func(re *regexp.Regexp, most int) string {
+		b := re.FindSubmatch(page)
+		if b == nil {
+			return ""
+		}
+		r := []rune(strings.Map(func(c rune) rune {
+			if strconv.IsPrint(c) {
+				return c
+			}
+			return ' '
+		}, html.UnescapeString(string(b[1]))))
+		return strings.Join(strings.Fields(string(r[:min(len(r), most)])), " ")
+	}
+	says := text(commentField, maxComment)
+	if says == "" {
+		return ""
+	}
+	return "Comment of " + cmp.Or(text(whoField, 80), "somebody with no name") + `: "` + says + `".`
 }
 
 // changed counts the answers that differ from the document as it went out.

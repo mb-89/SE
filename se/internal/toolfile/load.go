@@ -242,6 +242,9 @@ func manifestOf(b []byte) (m manifest, broken string) {
 	if at := strings.Index(script, "-->"); at < 0 || !strings.HasSuffix(script, "\n"+lastLine) || at != len(script)-len("-->") {
 		return m, "its script holds -->, which ends the script for a browser, in another place than its last line " + lastLine
 	}
+	if strings.Contains(script, "--!>") {
+		return m, "its script holds --!>, which ends the script for a browser as --> does"
+	}
 	if n := strings.Count(page, manifestTag); n != 1 {
 		return m, fmt.Sprintf("its page holds %d manifests (%s), and not one", n, manifestTag)
 	}

@@ -83,6 +83,12 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.Unless(func(s guard.Step, at guard.Place) string { // as the daemon does, but every language of tests runs
+		if s.Rule == "tests.direct" {
+			return ""
+		}
+		return processpart.HandWay(x, s, at, func(string) bool { return true })
+	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {
 		t.Fatal(err)
