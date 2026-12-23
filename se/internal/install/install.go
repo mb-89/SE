@@ -155,19 +155,31 @@ func sideTools(x sio.IO) []string {
 	if here == "" {
 		return nil
 	}
-	names, _ := x.Files.List(here + "/" + toolsDir)
+	src, top := cloneFiles(x)
+	names, _ := src.List(top + toolsDir)
 	var out []string
 	for _, n := range names {
 		dir := toolsDir + strings.TrimSuffix(n, "/") + "/"
-		if _, err := x.Files.Read(here + "/" + dir + "go.mod"); err != nil {
+		if _, err := src.Read(top + dir + "go.mod"); err != nil {
 			continue
 		}
-		ps, _ := below(x, here+"/"+dir)
+		in := x
+		in.Files = src
+		ps, _ := below(in, top+dir)
 		for _, p := range ps {
 			out = append(out, dir+p)
 		}
 	}
 	return out
+}
+
+// cloneFiles gives the files of the clone whose RUNME.cmd runs, and how a path of it begins there. The clone can stand anywhere,
+// such as /opt or another drive, where the files port of the working folder reads nothing.
+func cloneFiles(x sio.IO) (src sio.Files, top string) {
+	if x.Folder != nil {
+		return x.Folder(x.Env["here"]), ""
+	}
+	return x.Files, x.Env["here"] + "/"
 }
 
 // binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
@@ -198,7 +210,8 @@ func content(x sio.IO, p string) ([]byte, error) {
 		return x.Releases.Program(n)
 	}
 	if strings.HasPrefix(p, toolsDir) {
-		return x.Files.Read(x.Env["here"] + "/" + p)
+		src, top := cloneFiles(x)
+		return src.Read(top + p)
 	}
 	return release.ReadFile("release/" + p)
 }

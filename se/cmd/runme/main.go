@@ -18,6 +18,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/runme"
 )
@@ -78,7 +79,10 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
-		Answers:  localdoor.Answers,
+		Folder: func(d string) sio.Files { // the clone of SE can stand anywhere
+			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
+		},
+		Answers: localdoor.Answers,
 	}
 }
 

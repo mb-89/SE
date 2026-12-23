@@ -129,6 +129,24 @@ func TestSideToolsAreInstalled(t *testing.T) {
 	}
 }
 
+// The clone can stand where the files port of the working folder reads nothing, such as /opt.
+func TestSideToolsComeFromACloneAnywhere(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/opt/se"}
+	clone := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	_ = clone.Seed("tools/listener/go.mod", []byte("module listener\n"))
+	x.Folder = func(d string) sio.Files {
+		if d != "/opt/se" {
+			t.Errorf("reads the folder %s", d)
+		}
+		return clone
+	}
+	run(x, "", "install")
+	if _, err := x.Files.Read("/h/.se/tools/listener/go.mod"); err != nil {
+		t.Errorf("the tool is not installed: %v", err)
+	}
+}
+
 // A package that was on the machine before SE stays on it at a removal of the component (F17).
 func TestRemoveKeepsWhatWasThere(t *testing.T) {
 	x, o := machine(t)
