@@ -191,8 +191,8 @@ func Grown(f sio.Files, st Status) string {
 	if why == "" {
 		return ""
 	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
+	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with se cfg set " +
+		process.SizeKey + " " + process.Full + ` --project --why "it grew"`
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
@@ -205,10 +205,10 @@ func (st Status) Lines() []string {
 	}
 	for _, p := range []struct {
 		name string
-		IDs  []string
+		ids  []string
 	}{{"green", st.Green}, {"out of date", st.OutOfDate}, {"unknown", st.Unknown}} {
-		if len(p.IDs) > 0 {
-			parts = append(parts, p.name+": "+st.ranges(p.IDs))
+		if len(p.ids) > 0 {
+			parts = append(parts, p.name+": "+st.ranges(p.ids))
 		}
 	}
 	if len(st.Open) > 0 {
@@ -267,7 +267,7 @@ func (st Status) WithYou() string {
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id
 // before its last "."), is shown as "first-last".
-func (st Status) ranges(IDs []string) string {
+func (st Status) ranges(ids []string) string {
 	chapter := func(id string) string {
 		if i := strings.LastIndex(id, "."); i > 0 {
 			return id[:i]
@@ -277,12 +277,12 @@ func (st Status) ranges(IDs []string) string {
 	var out []string
 	for i := 0; i < len(st.Model); {
 		s := st.Model[i]
-		if !slices.Contains(IDs, s.ID) {
+		if !slices.Contains(ids, s.ID) {
 			i++
 			continue
 		}
 		j := i
-		for j+1 < len(st.Model) && slices.Contains(IDs, st.Model[j+1].ID) && chapter(s.ID) != "" &&
+		for j+1 < len(st.Model) && slices.Contains(ids, st.Model[j+1].ID) && chapter(s.ID) != "" &&
 			chapter(st.Model[j+1].ID) == chapter(s.ID) {
 			j++
 		}
