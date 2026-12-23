@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 14 warnings. 27 values, 51 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 123 examples, 25 error cases, 772 generated tests (185 responder, 291 caller, 58 writer, 238 reader), and 147 checks that are always on.
+Counts: 123 examples, 25 error cases, 775 generated tests (185 responder, 291 caller, 58 writer, 241 reader), and 147 checks that are always on.
 
 ## Check
 
@@ -147,7 +147,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | work | 1 | 0 |
-| `settings/effective` | value | settings | settings | agent, checks, help, hub, items, learn, pages, process, toolfile, work | 1 | 0 |
+| `settings/effective` | value | settings | settings | agent, checks, help, hub, items, learn, pages, process, shell, toolfile, work | 1 | 0 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `tool/run` | request | request → answer | toolfile | agent, shell | 1 | 0 |
@@ -459,7 +459,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 97 tests
+### shell (Command line): 100 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -616,6 +616,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
+- `settings/effective`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a session setting" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `tool/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a tool of the project, run by an agent": the fake responder gives it; the caller does not fail
@@ -1564,7 +1568,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Programs | Log | log/append |
 | Settings | Agent binding | cfg/get (answer), cfg/reset (answer), cfg/set (answer), findings/settings, settings/effective |
 | Settings | Checks | findings/settings, settings/effective |
-| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/reset (answer), cfg/set (answer), findings/settings |
+| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/reset (answer), cfg/set (answer), findings/settings, settings/effective |
 | Settings | Documents | doc/create, doc/get, doc/move, doc/patch |
 | Settings | Help | settings/effective |
 | Settings | Hub | settings/effective |

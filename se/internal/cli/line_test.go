@@ -824,3 +824,22 @@ func (h *heardHub) Call(_ string, ask msg.Message) ([]msg.Message, error) {
 	h.ask, _ = ask.(*msg.Request)
 	return []msg.Message{&msg.Answer{Text: "ok"}}, nil
 }
+
+// F11: se status counts and lists the findings at the levels of the chat that asks; another chat and the shell have those of the
+// project.
+//
+// serves: F11
+func TestStatusCountsAtTheLevelsOfTheChat(t *testing.T) {
+	h := hubkit.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"Q": 0, "N": 0, "S": 0, "I": 0, "W": 2, "E": 0, "C": 0}})
+	h.GivenMessages("findings/checks", &msg.Finding{ID: "1", Rule: "chk-030", Severity: "warning", Cause: "a", Expectation: "b", Remedy: "c", Link: "d"},
+		&msg.Finding{ID: "2", Rule: "chk-031", Severity: "warning", Cause: "a", Expectation: "b", Remedy: "c", Link: "d"})
+	h.GivenMessages("settings/effective", &msg.Settings{Key: "rule.chk-030.level", Value: "error", Source: "session", By: "person", Session: "s-1"},
+		&msg.Settings{Key: "rule.chk-031.level", Value: "off", Source: "session", By: "person", Session: "s-1"})
+	for chat, want := range map[string]string{"s-1": "I 0 W 0 E 1 C 0", "s-2": "I 0 W 2 E 0 C 0", "": "I 0 W 2 E 0 C 0"} {
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Caller: func() sio.Caller { return sio.Caller{Chat: chat} }}
+		if _, out, errs := run(l, "status"); !strings.Contains(out, want) {
+			t.Errorf("the chat %q: %q %q; want %s", chat, out, errs, want)
+		}
+	}
+}

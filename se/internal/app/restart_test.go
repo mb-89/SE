@@ -113,7 +113,7 @@ func (r *restarts) file() string {
 // forms are the lines that a person can type to change a setting of the chat: every input of both commands is in one of them.
 var forms = []string{
 	"set learn.retro_every 9",
-	`set 'checks.background' "off" --why "not in this chat"`,
+	`set 'tests.exit' "on" --why "not in this chat"`,
 	"set --scope session rule.chk-035.level warning",
 	"set learn.retro_every 8 --Scope Session",
 	"set guard.files.outside off --why spike",
@@ -173,14 +173,14 @@ func TestASettingComesBackWithTheNextAnswer(t *testing.T) {
 	for what, a := range map[string]string{
 		"start":  r.hook(broken, "SessionStart", map[string]any{"source": "resume"}),
 		"prompt": r.hook(broken, "UserPromptSubmit", map[string]any{"prompt": "go on"}),
-		"change": r.types(broken, "set checks.background off"),
+		"change": r.types(broken, "set tests.exit on"),
 	} {
 		if !strings.Contains(a, "not back yet") || r.file() != "" {
 			t.Errorf("%s with no hub: %q, the file %q; want it said and nothing written", what, a, r.file())
 		}
 	}
-	r.types(r.x, "set checks.background off")
-	if got := r.file(); !strings.Contains(got, "learn.retro_every: {value: 9") || !strings.Contains(got, "checks.background: {value: ") {
+	r.types(r.x, "set tests.exit on")
+	if got := r.file(); !strings.Contains(got, "learn.retro_every: {value: 9") || !strings.Contains(got, "tests.exit: {value: ") {
 		t.Errorf("the file holds %q; want both settings", got)
 	}
 }
