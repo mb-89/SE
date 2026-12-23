@@ -84,22 +84,6 @@ commands:
     reserved: # F64.a: a project setting and a guard override; the act of cfg/reset in contracts.cue
       - scope: project
       - key: guard.*
-  - name: cfg renew
-    purpose: write the old keys of se.yaml as SE names them now
-    help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
-    by-hand: {refused-by: [settings.files]}
-    places:
-      shell: renews the keys and prints each one
-    request: cfg/renew
-    inputs:
-      - name: scope
-        type: text
-        help: the settings of the project, in se.yaml
-        values: [project]
-        default: project
-    replaces: [edit se.yaml by hand]
-    reserved: # F64.a: it changes the settings of the project
-      - scope: project
   - name: change
     purpose: keep an idea for an earlier step as a change request
     by-hand: {free: "only an edit writes the rest of a change request"}
@@ -142,7 +126,7 @@ parameters:
   - key: project.se
     core: true
     schema: 'string | *""'
-    help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
+    help: the version of SE that made the project; se new writes it
   - key: component.release-notes
     schema: '*"on" | "off"'
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
@@ -226,12 +210,12 @@ errors:
   - id: cfg-012
     name: settings.key.moved
     description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
-    remedy: run se cfg renew; it moves the key to its place
+    remedy: move the key by hand to the place that the finding names
     level: warning
   - id: cfg-013
     name: settings.module.unknown
     description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
-    remedy: run se cfg renew; it moves the key to its place
+    remedy: move the key by hand to the place that the finding names
     level: warning
   - id: cfg-014
     name: settings.value
@@ -519,8 +503,6 @@ ports:
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   reset: {port: answer request settings, name: cfg/reset}
-  renew: {port: answer request answer, name: cfg/renew}
-  move: {port: call request answer, name: doc/move}
   # a step makes its file from its form and closes it (TPL1)
   form-create: {port: call request answer, name: doc/create}
   form-get: {port: call request answer, name: doc/get}

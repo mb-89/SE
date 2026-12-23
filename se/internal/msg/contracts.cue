@@ -656,16 +656,6 @@ package msg
 	guarantee: #SettingsSet
 }
 
-#requests: "cfg/renew": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "writes each old key of se.yaml as SE names it now, with its value and its reason; a key that SE cannot name stays, and the answer names it"
-	reserved: true
-	act: args: scope: "project" // F64.a
-	assume: args: close({scope: "project"})
-	guarantee: #Answer & {text: =~"^renewed "}
-}
-
 #requests: "help/ask": {
 	asks:     "request"
 	answers:  "answer"
@@ -682,14 +672,6 @@ package msg
 	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
 	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
-}
-
-#requests: "doc/move": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
-	assume: args: close({paths: [...#DocPath], write?: bool})
-	guarantee: #Answer & {text: =~" documents are on another template than SE has$", lines: [...string]}
 }
 
 #requests: "doc/patch": {

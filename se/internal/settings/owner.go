@@ -98,11 +98,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 		}
 	}
 	next := pace(o.Follow())
-	renew := func(r *msg.Request) ([]msg.Message, error) {
-		a, err := o.renew(r)
-		return []msg.Message{a}, err
-	}
-	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set, RenewName: renew} {
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {

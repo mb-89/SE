@@ -3246,38 +3246,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.cfg/renew.1
-  source: se/internal/msg/contracts.cue
-  text: 'shell cfg/renew: Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.cfg/renew.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.shell.cfg/renew.2
-  source: se/internal/msg/contracts.cue
-  text: 'shell cfg/renew: Takes the answer of example "no old key": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.shell.cfg/renew.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.cfg/reset.1
   source: se/internal/msg/contracts.cue
   text: 'shell cfg/reset: Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)'
@@ -9054,38 +9022,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.sedoc.doc/move.1
-  source: se/internal/msg/contracts.cue
-  text: 'sedoc doc/move: Answers example "a project whose documents fit": the answer meets guarantee and the example; the calls are the scripted ones, in order'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.sedoc.doc/move.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.sedoc.doc/move.2
-  source: se/internal/msg/contracts.cue
-  text: 'sedoc doc/move: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.sedoc.doc/move.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.sedoc.doc/patch.1
   source: se/internal/msg/contracts.cue
   text: 'sedoc doc/patch: Answers example "an agent fixes a mark on its base": the answer meets guarantee and the example; the calls are the scripted ones, in order'
@@ -9304,54 +9240,6 @@
   run:
     args:
       case: CT.settings.cfg/get.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.settings.cfg/renew.1
-  source: se/internal/msg/contracts.cue
-  text: 'settings cfg/renew: Answers example "no old key": the answer meets guarantee and the example; the calls are the scripted ones, in order'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.settings.cfg/renew.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.settings.cfg/renew.2
-  source: se/internal/msg/contracts.cue
-  text: 'settings cfg/renew: Refuses an agent (F64): example "no old key" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg renew`. Nothing is written'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.settings.cfg/renew.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.settings.cfg/renew.3
-  source: se/internal/msg/contracts.cue
-  text: 'settings cfg/renew: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.settings.cfg/renew.3
     call: pending
   want:
     result:
@@ -9736,22 +9624,6 @@
   run:
     args:
       case: CT.settings.doc/get.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.settings.doc/move.1
-  source: se/internal/msg/contracts.cue
-  text: 'settings doc/move: Takes the answer of example "a project whose documents fit": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.settings.doc/move.1
     call: pending
   want:
     result:

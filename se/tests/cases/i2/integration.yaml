@@ -97,13 +97,10 @@
     cmd: se new
   want:
     exit: 0
-    stdout_contains: [it was on 0.4.0]
     files:
-      se.yaml: "\n  se: "
-    files_not_contains:
-      se.yaml: 0.4.0
+      se.yaml: "\n  se: 0.4.0"
   status: ready
-  note: The line of a new project is TestANewProjectNamesItsSE, and the word at the first session after the upgrade is TestASessionSaysThatTheProjectIsBehind.
+  note: The line of a new project is TestANewProjectNamesItsSE. No upgrade moves it any more, so the last clause of the text no longer holds; each commit names its SE in SE-Version.
 - id: IT7
   source: ch6/i2/integration.yaml
   text: 'IT7 (F4.e): given a sandbox project at a green checkpoint; then a seeded breaking commit; then a seeded unresolved merge conflict in a step output that no undo removes; when the what-next answer runs; the person first answers no, then yes, for each seed; then each answer names what broke and the last good state; after the no, nothing changes; after the first yes, the breaking commit is undone; after the second yes, the project is at the last good state; every commit and item recorded before each seed is still in the history or the operation log'

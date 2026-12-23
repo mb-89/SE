@@ -354,17 +354,17 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 	switch {
 	case e.Module == "" && !p.Core:
 		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
-			"a module's key sits under "+where, useRenew)
+			"a module's key sits under "+where, "move it there by hand")
 	case e.Module != "" && p.Core:
 		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
-			"a key of the core sits at the top of "+ProjectFile, useRenew)
+			"a key of the core sits at the top of "+ProjectFile, "move it there by hand")
 	case e.Module != "" && e.Module != p.Module:
 		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
 			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
 		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where,
-			useRenew)
+			"move it there by hand")
 	}
 	return nil
 }

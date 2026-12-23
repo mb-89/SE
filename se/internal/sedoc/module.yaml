@@ -262,7 +262,6 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
-  move: {port: answer request answer, name: doc/move}
   vc-read: {port: call request item, name: vc/read}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.
