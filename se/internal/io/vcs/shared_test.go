@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -17,30 +16,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 )
-
-// counted gives r with a git before the real one that counts its starts; n gives how many there were since the last call.
-func counted(t *testing.T) (n func() []string) {
-	t.Helper()
-	if _, err := exec.LookPath("sh"); err != nil || os.PathListSeparator != ':' {
-		return nil // on Windows the budgets of cmd/se count
-	}
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	log := filepath.Join(dir, "log")
-	script := "#!/bin/sh\necho \"$*\" >> " + log + "\nexec " + git + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
-	return func() []string {
-		b, _ := os.ReadFile(log)
-		_ = os.Remove(log)
-		return lines(string(b))
-	}
-}
 
 // One git status says what git diff and git ls-files say, in each state that a file can have. byTwo is a name of HEAD
 // that only git can read: SE compares with it by the two commands.
@@ -158,17 +133,15 @@ func TestOneStatusSaysWhatTwoCommandsSay(t *testing.T) {
 			if err != nil || !slices.Equal(got, want) {
 				t.Errorf("changed %q, %v; want %q as two commands say", got, err, want)
 			}
-			if n != nil {
-				ls := n()
-				if c.one != (len(ls) == 1) {
-					t.Errorf("%d starts of git, want one: %v\n%s", len(ls), c.one, strings.Join(ls, "\n"))
-				}
-				if _, err := r.Changed(byTwo); err != nil {
-					t.Fatal(err)
-				}
-				if two := n(); len(ls) > len(two) {
-					t.Errorf("%d starts of git, and the two commands take %d", len(ls), len(two))
-				}
+			ls := n()
+			if c.one != (len(ls) == 1) {
+				t.Errorf("%d starts of git, want one: %v\n%s", len(ls), c.one, strings.Join(ls, "\n"))
+			}
+			if _, err := r.Changed(byTwo); err != nil {
+				t.Fatal(err)
+			}
+			if two := n(); len(ls) > len(two) {
+				t.Errorf("%d starts of git, and the two commands take %d", len(ls), len(two))
 			}
 			u, ch, err := r.Uncommitted()
 			rest := slices.DeleteFunc(slices.Clone(want), func(p string) bool { return slices.Contains(free, p) })
@@ -183,9 +156,6 @@ func TestOneStatusSaysWhatTwoCommandsSay(t *testing.T) {
 func TestLooksAtTheSameTimeAreShared(t *testing.T) {
 	r, dir := indexRepo(t)
 	n := counted(t)
-	if n == nil {
-		t.Skip("the git of this test is a shell script")
-	}
 	mem := files.NewMemory()
 	parts := make([]*Real, 12)
 	for i := range parts {
@@ -241,18 +211,16 @@ func TestARangeFromTheWholeHistory(t *testing.T) {
 		if _, _, err := knows.Trailed(b, "K1"); err != nil {
 			t.Fatal(err)
 		}
-		if n != nil {
-			n()
-		}
+		n()
 		got, from, err := knows.Trailed(a+".."+b, "K1")
 		if err != nil || !reflect.DeepEqual(got, want) || !slices.Equal(from, edge) {
 			t.Fatalf("%.7s..%.7s: %v %v %v; want as git %v %v", a, b, got, from, err, want, edge)
 		}
-		if n != nil && len(n()) == 0 {
+		if len(n()) == 0 {
 			saved++
 		}
 	}
-	if n != nil && saved == 0 {
+	if saved == 0 {
 		t.Errorf("none of 150 ranges came from the whole history")
 	}
 }
@@ -288,21 +256,9 @@ func TestThePartsOfAProcessShareWhatGitSaid(t *testing.T) {
 
 // A git that hangs for one part does not hold the others: each asks by itself after a short wait.
 func TestAGitThatHangsHoldsOnePart(t *testing.T) {
-	if _, err := exec.LookPath("sh"); err != nil || os.PathListSeparator != ':' {
-		t.Skip("the git of this test is a shell script")
-	}
 	r := keptRepo(t)
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
+	dir, _ := testGit(t)
 	hang := filepath.Join(dir, "hang") // the next start hangs
-	script := "#!/bin/sh\nif rm " + hang + " 2>/dev/null; then exec sleep 30; fi\nexec " + git + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	put(t, dir, "hang", "")
 	mem := files.NewMemory()
 	part := func() *Real {
@@ -349,9 +305,6 @@ func TestAGitThatHangsHoldsOnePart(t *testing.T) {
 func TestWhatIsKnownStartsNoGit(t *testing.T) {
 	r := keptRepo(t)
 	n := counted(t)
-	if n == nil {
-		t.Skip("the git of this test is a shell script")
-	}
 	head, err := r.Head("HEAD")
 	if err != nil {
 		t.Fatal(err)
