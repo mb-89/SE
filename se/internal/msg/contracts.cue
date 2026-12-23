@@ -718,11 +718,13 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "retro/accept": {
+#requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
-	assume: args: close({proposal: int & >0})
+	does:    "writes the person's answers to the decisions of the newest retro into its document: bless, decline, ask or pick, or a comment alone (F22.e)"
+	reserved: true
+	act: {} // F64: only the person decides
+	assume: args: close({answers: [_, ...] & [...close({decision: #Text, version: #Text, act?: "bless" | "decline" | "ask" | "pick", option?: #Text, text?: #Text})]})
 	guarantee: #Answer
 }
 

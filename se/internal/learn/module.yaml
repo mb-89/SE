@@ -132,6 +132,30 @@ errors:
     remedy: do what the line says, then run se retro again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-017
+    name: learn.retro.none
+    description: There is no retro on this machine, so there is no decision to answer.
+    remedy: run se retro
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-018
+    name: learn.retro.person-only
+    description: A decision of a retro is for the person alone. An agent does not answer it.
+    remedy: the person answers on the page of the retro
+    level: error
+    fixed: only the person decides this
+  - id: lrn-019
+    name: learn.retro.decision
+    description: The newest retro has no decision of this name.
+    remedy: open the retro again
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-020
+    name: learn.retro.answer
+    description: The answer does not fit the decision, so SE did not write it.
+    remedy: do what the line says, then send the answer again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term
@@ -159,7 +183,7 @@ ports:
   list: {port: answer request note, name: notes/list}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
-  accept: {port: answer request answer, name: retro/accept}
+  decide: {port: answer request answer, name: retro/decide}
   store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}

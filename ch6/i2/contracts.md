@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 7 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 26 error cases, 737 generated tests (183 responder, 274 caller, 54 writer, 226 reader), and 134 checks that are always on.
+Counts: 118 examples, 26 error cases, 739 generated tests (184 responder, 275 caller, 54 writer, 226 reader), and 134 checks that are always on.
 
 ## Check
 
@@ -131,7 +131,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
-| `retro/accept` | request | request → answer | learn | agent, pages | 1 | 0 |
+| `retro/decide` | request (act) | request → answer | learn | agent, pages | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
@@ -294,9 +294,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/accept`
+- `retro/decide`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "accept proposal 2": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "bless decision 2": the fake responder gives it; the caller does not fail
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
@@ -680,7 +680,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 38 tests
+### learn (Learn): 39 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -732,8 +732,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `programs/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail
-- `retro/accept`
-  - Answers example "accept proposal 2": the answer meets guarantee and the example; the calls are the scripted ones, in order
+- `retro/decide`
+  - Answers example "bless decision 2": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses an agent (F64): example "bless decision 2" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on decision 2, press "Bless", then "Send"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `retro/run`
   - Answers example "/se:retro": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -760,7 +761,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 105 tests
+### pages (Pages): 106 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -865,9 +866,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "row 4 of story 3 passes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/accept`
+- `retro/decide`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "accept proposal 2": the fake responder gives it; the caller does not fail
+  - Sends proof for an act: an ask that meets act carries proof (page button)
+  - Takes the answer of example "bless decision 2": the fake responder gives it; the caller does not fail
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -1368,7 +1370,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
-| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/accept, retro/run, session/events |
+| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/import, pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
@@ -1433,11 +1435,11 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Settings | files/changed |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
-| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/accept (answer), retro/run (answer) |
+| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/decide (answer), retro/run (answer) |
 | Learn | Command line | notes/add (answer), retro/run (answer) |
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |
-| Learn | Pages | notes/add (answer), notes/list (answer), notes/open, retro/accept (answer) |
+| Learn | Pages | notes/add (answer), notes/list (answer), notes/open, retro/decide (answer) |
 | Learn | Process steps | notes/collect (answer), notes/open |
 | Learn | Programs | programs/run |
 | Learn | Version control | host/issues |
@@ -1457,7 +1459,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Checks | release/confirm |
 | Pages | Command line | pages/import (answer), pages/open (answer), pages/snapshot (answer) |
 | Pages | Items | items/get, items/put, items/query |
-| Pages | Learn | notes/add, notes/list, retro/accept |
+| Pages | Learn | notes/add, notes/list, retro/decide |
 | Pages | Log | log/append |
 | Pages | Process steps | gate/verdict |
 | Pages | Settings | cfg/get, cfg/set |

@@ -16,7 +16,7 @@ As a user, I want SE to learn from its own work, so that steps we repeat become 
 | Say "make a note of this", at any time | Writes the note in your words, with where it came from, and goes on |
 | Let a worker finish its package | Wraps the worker's notes into a field report. Both pass the private check first, so nothing private leaves the session. The notes of your own sessions stay private, in a notes artifact or on your machine, until a gate or a retro collects them |
 | Read the retro, which comes every few iterations, or when you ask for it | Shows where the time went, what repeated, which guards were overridden, and the notes and field reports since the last retro. Proposes tools and changes for the costliest steps |
-| Accept a proposal | Builds the tool and runs that step through it from then on |
+| Bless a proposal | Builds the tool and runs that step through it from then on |
 | Every few retros, read the overhaul at the start of the retro | Runs the overhaul first, and the retro report includes it: guidance, tools or guardrails to switch off |
 
 ## Usage
@@ -42,14 +42,10 @@ A worker writes its field report when its work is done, after the private check.
 ```
 The retro is agent-led, so it has no shell form.
 
-### Accept a proposal
+### Bless a proposal
 ```page
-retro report: on proposal 2, press "Accept"
-# expect: the proposal is accepted; the tool is built, and the step runs through it from then on
-```
-```session
-accept proposal 2 of the retro
-# expect: the same, through the chat
+retro report: on decision 2, press "Bless", then "Send"
+# expect: the decision is blessed; the tool is built, and the step runs through it from then on
 ```
 
 ### Every few retros, read the overhaul at the start of the retro

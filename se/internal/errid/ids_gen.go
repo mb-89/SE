@@ -383,8 +383,16 @@ const (
 	LearnRaidUnknown known = "lrn-014"
 	// LearnReportIncomplete: The report on the notes still has empty fields, so the retro cannot use it.
 	LearnReportIncomplete known = "lrn-001"
+	// LearnRetroAnswer: The answer does not fit the decision, so SE did not write it.
+	LearnRetroAnswer known = "lrn-020"
+	// LearnRetroDecision: The newest retro has no decision of this name.
+	LearnRetroDecision known = "lrn-019"
 	// LearnRetroFailed: The retro could not finish.
 	LearnRetroFailed known = "lrn-016"
+	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
+	LearnRetroNone known = "lrn-017"
+	// LearnRetroPersonOnly: A decision of a retro is for the person alone. An agent does not answer it.
+	LearnRetroPersonOnly known = "lrn-018"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
 	// LinksMissing: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
@@ -1228,6 +1236,10 @@ func Errors() []Entry {
 		{ID: LearnRaidUnknown, Name: "learn.raid.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRaidClosed, Name: "learn.raid.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroPersonOnly, Name: "learn.retro.person-only", Level: "error", Fixed: "only the person decides this"},
+		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

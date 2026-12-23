@@ -11,6 +11,7 @@ most: 423
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
   - {card: "RG1.8 #2864", parts: [internal/app.Call]}
+  - {card: "PG12 #2572", parts: [internal/learn.Decide, internal/learn.Decisions]}
   - card: "RD1.1 #2800"
     parts:
       - internal/hub.Bus.Workspace
@@ -174,7 +175,7 @@ names:
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "PS5.3 #2517", names: [notes/collect, notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
-  - {card: "LN2.4 #2614", names: [retro/accept]}
+  - {card: "PG12 #2572", names: [retro/decide]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}

@@ -478,3 +478,57 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 		t.Errorf("calls %v; want %v", got, want)
 	}
 }
+
+// serves: F22.e
+// A person's answers stand in the document of the newest retro and in its report. The next retro names what is blessed and
+// not built, until a commit names it in its trailer.
+func TestAnsweredDocumentIsTheRecord(t *testing.T) {
+	x, tree, g, h, c := retroWorld(t)
+	me := Who{Actor: "person", Proof: "page button", Name: "Kim"}
+	if _, _, err := Decisions(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
+		t.Errorf("no retro: %v", err)
+	}
+	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
+		`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}
+	r := mustRetro(t, x, Ask{})
+	n, ds, err := Decisions(x.Files)
+	if err != nil || n != 1 || len(ds) < 2 {
+		t.Fatalf("%d %+v %v", n, ds, err)
+	}
+	bless := Reply{ds[0].ID, retro.Answer{Act: retro.Bless, Version: ds[0].Version(1), Text: "Yes, in " + "/root/a"}}
+	x.Home = "/root"
+	for _, who := range []Who{{Actor: "agent", Proof: "page button"}, {Actor: "person"}, {}} {
+		if _, err := Decide(x, who, []Reply{bless}); err == nil || !strings.Contains(err.Error(), "reserved act") {
+			t.Errorf("%+v: %v", who, err)
+		}
+	}
+	before, _ := g.Changed("HEAD")
+	out, err := Decide(x, me, []Reply{bless, {"decision-77", retro.Answer{Act: retro.Bless}}})
+	if err != nil || len(out) != 2 || out[0].Text != "Blessed." || out[0].Refusal != nil || out[1].Refusal == nil {
+		t.Fatalf("one good and one bad answer: %+v %v", out, err)
+	}
+	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.By != "Kim" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "Yes, in ~/a" {
+		t.Errorf("the document: %+v", ds[0].Answer)
+	}
+	if b, _ := tree.Read(r.Dir + "/" + ds[0].ID + ".md"); !strings.Contains(string(b), "**Blessed.** “Yes, in ~/a”") {
+		t.Errorf("the chapter:\n%s", b)
+	}
+	if after, _ := g.Changed("HEAD"); !slices.Equal(before, after) {
+		t.Errorf("Git sees changes: %v, before %v", after, before)
+	}
+	delete(h.Chats, "c1")
+	c.Advance(time.Hour)
+	want := "blessed: retro-1/" + ds[0].ID + ", " + ds[0].Title
+	if r := mustRetro(t, x, Ask{}); !strings.Contains(r.Text, want) {
+		t.Errorf("%q; want %q", r.Text, want)
+	}
+	if out, err := Decide(x, me, []Reply{bless}); err != nil || out[0].Refusal == nil {
+		t.Errorf("an answer from the page of the older retro: %+v %v", out, err)
+	}
+	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/" + ds[0].ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if bs := Blessed(x); len(bs) != 0 {
+		t.Errorf("it is built: %v", bs)
+	}
+}

@@ -30,6 +30,10 @@ type Report struct {
 	Leftover    []string  // the branches whose every commit the default branch holds
 	Squashed    []string  // the branches whose content it holds without their commits, as after a merge by squash
 	Overhaul    *Overhaul // nil: this retro is no overhaul
+
+	// Answerable says that the person can answer in the report: it then has the chapter "The person decides". No program
+	// sets it until the page takes answers (#2572); until then the last chapter is the question "Anything else?".
+	Answerable bool
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
@@ -64,6 +68,10 @@ type note struct {
 	under             bool // a part of the chapter before it
 }
 
+func (n note) file() string {
+	return "---\ntitle: " + n.title + "\n---\n# " + n.title + "\n\n" + strings.TrimSpace(n.body) + "\n"
+}
+
 // Vault gives the files of the report as an obs vault, by path: the cover with its two title lines, the chapters
 // with the actions first and the record last, and the whole of each cut table as a file in rows/.
 func Vault(r Report) map[string]string {
@@ -77,7 +85,12 @@ func Vault(r Report) map[string]string {
 	if len(r.Noted) > 0 {
 		notes = append(notes, b.noted(r))
 	}
-	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r), anything(r))
+	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
+	if r.Answerable {
+		notes = append(notes, decide(r.Number, Decisions(r))...)
+	} else {
+		notes = append(notes, note{slug: AnythingElse, title: "Anything else?", body: anything(r) + "\n"})
+	}
 	var list strings.Builder
 	for _, n := range notes {
 		indent := ""
@@ -85,7 +98,7 @@ func Vault(r Report) map[string]string {
 			indent = "  "
 		}
 		fmt.Fprintf(&list, "%s- [[%s|%s]]\n", indent, n.slug, n.title)
-		files[n.slug+".md"] = "---\ntitle: " + n.title + "\n---\n# " + n.title + "\n\n" + strings.TrimSpace(n.body) + "\n"
+		files[n.slug+".md"] = n.file()
 	}
 	files["manifest.md"] = fmt.Sprintf("---\ntitle: \"SE: %s #%d\"\ndocument type: %s report\n---\n\n%s", r.Kind(), r.Number, r.Kind(), list.String())
 	return files
@@ -185,8 +198,11 @@ func (b *book) actions(r Report, cs []Class) note {
 		s.WriteString("There is nothing to change.\n")
 		return note{slug: "what-we-change", title: "What we change", body: s.String()}
 	}
-	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
-		"No finding has two good options, so there is nothing to decide here. This report changed nothing.\n")
+	next := "No finding has two good options, so there is nothing to decide here. This report changed nothing."
+	if r.Answerable {
+		next = "This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]]."
+	}
+	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " + next + "\n")
 	for _, c := range cs {
 		var rows [][]string
 		for _, f := range c.Findings {
@@ -497,15 +513,13 @@ func (b *book) unchecked(r Report) note {
 	return note{slug: "not-checked", title: "Not checked", body: bluf(line) + b.missing(r.NotChecked, "")}
 }
 
-// anything is the last chapter of every retro and overhaul (PG12.1). Its sentence names only what the run counted.
-func anything(r Report) note {
-	var s strings.Builder
-	s.WriteString("This report read " + sources(r) + ".")
+// anything is the last question of every retro and overhaul (PG12.1). Its sentence names only what the run counted.
+func anything(r Report) string {
+	s := "This report read " + sources(r) + "."
 	for _, m := range r.Missing {
-		s.WriteString(" Missing: " + m.What + ".")
+		s += " Missing: " + m.What + "."
 	}
-	s.WriteString("\n\nThe answer is **Nothing else**, unless you write a comment on this chapter.\n")
-	return note{slug: "anything-else", title: "Anything else?", body: s.String()}
+	return s + "\n\nThe answer is **Nothing else**, unless you write a comment on this chapter."
 }
 
 // sources names what the run read, with its counts. A source with count 0 is left out.
