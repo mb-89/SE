@@ -623,6 +623,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-100.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
