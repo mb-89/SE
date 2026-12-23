@@ -16,6 +16,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -75,7 +76,7 @@ func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 	b := busOf(t, x)
 	here := here(x, "cli")
 	for _, m := range ms {
-		if !m.Part {
+		if !m.Part && m.Element != hub.ModuleName { // the hub answers its own
 			continue
 		}
 		p, err := b.Port(m.Element)

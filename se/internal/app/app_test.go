@@ -21,6 +21,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -794,6 +795,42 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	}
 	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se:se The project: ") {
 		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+}
+
+// The live tests of an overhaul get a new SE project in the temp folder, with the file of the test in its first commit. With no
+// temp folder they get none, for a project inside the person's would load that one's rules.
+func TestLiveTestsGetAScratchProject(t *testing.T) {
+	x, _ := world(t, true)
+	if ask := liveAsk(x); ask.Scratch != nil || ask.Version != releases.This() || len(ask.Never) != 2 {
+		t.Errorf("no temp folder: %+v", ask)
+	}
+	there, tree := world(t, false)
+	x.Temp, x.OS = "/tmp", osdoor.NewFake("linux")
+	x.At = func(dir string) sio.IO {
+		if dir == "/tmp" {
+			return there
+		}
+		y := there
+		f, err := there.Files.In(strings.TrimPrefix(dir, "/tmp/"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		y.Files = f
+		return y
+	}
+	y, folder, err := liveAsk(x).Scratch("se-live-1", map[string]string{"settings.ini": "retries = 3\n"})
+	if err != nil || folder != "/tmp/se-live-1" {
+		t.Fatalf("%q %v", folder, err)
+	}
+	if b, err := y.Files.Read("settings.ini"); err != nil || string(b) != "retries = 3\n" || !sio.IsProject(y.Files) {
+		t.Errorf("the project: %q %v", b, err)
+	}
+	if read(tree, "se-live-1/settings.ini") == "" {
+		t.Error("the project is not in the temp folder")
+	}
+	if _, _, err := liveAsk(x).Scratch("se-live-1", nil); err == nil {
+		t.Error("a folder that is there is taken again")
 	}
 }
 

@@ -69,10 +69,10 @@ commands:
     reserved: # F64.a: it changes the settings of the project
       - scope: project
   - name: change
-    purpose: record a change of the requirements
+    purpose: keep an idea for an earlier step as a change request
     places:
       shell: writes the change request, or lists what it makes suspect
-    words: 'add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
+    words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
     replaces: ["edit a requirement and keep in mind what rests on it"]
   - name: config
     purpose: show or set settings of se.yaml

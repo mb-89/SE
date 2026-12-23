@@ -5,12 +5,13 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	wstate "se/internal/work/state"
 )
 
-// The contract tests of steps/resolved for its writer (contracts.md, process). Skipped: example "CR-4 at chapter 3":
-// the state out of date and the change requests belong to the Work queue (WQ1.1) and the change requests.
+// The contract tests of steps/resolved for its writer (contracts.md, process).
 
 const stepFixture = "step/step-6.3-in-work.yaml"
 
@@ -58,6 +59,35 @@ uses: "6.3": #Step & {name: "Design summary", tags: {contracts: true}}
 		t.Errorf("6.3 = %+v", s)
 	}
 	kit.Sends(t, &s, stepFixture)
+}
+
+// C2: Writes example "CR-4 at chapter 3": an open change request stands at the step that it enters, in the order of the
+// requests. A closed one, one of another format and one of a step that is gone stand nowhere.
+func TestWritesExampleCR4AtChapter3(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	seed := func(p, text string) {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("process/steps.cue", "package model\n\nuses: {\n\t\"3.1\": #Step & {name: \"Needs\", owns: [\"docs/requirements/\"], renamed_from: [\"3.0\"]}\n\t\"3.2\": #Step & {name: \"Design\", inputs: [\"3.1\"], owns: [\"docs/design/\"]}\n}\n")
+	request := func(id, enters, state string) {
+		seed(wstate.RequestPath(id), string(wstate.Request{ID: id, Enters: enters, State: state, Idea: "an idea"}.Text()))
+	}
+	request("CR-11", "3.1", "open")
+	request("CR-4", "3.0", "open")
+	request("CR-5", "3.2", "closed")
+	request("CR-6", "9.9", "open")
+	seed("docs/changes/CR-7.md", "---\nid: CR-7\nchapter: 3.2\nstate: open\n---\n\nof another tool\n")
+	seed("docs/changes/README.md", "# Changes\n")
+	steps, fs := ProjectSteps(tree, nil)
+	if len(fs) > 0 || len(steps) != 2 {
+		t.Fatal(steps, fs)
+	}
+	within(t, steps)
+	if !slices.Equal(steps[0].Changes, []string{"CR-4", "CR-11"}) || steps[1].Changes != nil {
+		t.Errorf("3.1 has %v, 3.2 has %v", steps[0].Changes, steps[1].Changes)
+	}
 }
 
 // C3: Writes the default: with only the inputs of the default (no process), the value is empty (#Empty).

@@ -1,12 +1,18 @@
 package app
 
 import (
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/localdoor"
+	"se/internal/io/releases"
+	"se/internal/learn"
 	"se/internal/state"
 )
 
@@ -24,22 +30,11 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	if len(found) == 0 {
 		return cli.Refuse(errid.AppShowcaseAgent, "the showcase needs an agent", "install Claude Code or Copilot, then RUNME setup install")
 	}
-	name := "se-showcase-" + x.Clock.Now().Format("20060102-150405")
-	here, folder := x, name
-	if x.Temp != "" && x.At != nil && x.OS != nil {
-		var err error
-		if folder, err = x.OS.Join(x.Temp, name); err != nil {
-			return cli.Fail(errid.AppShowcaseFolder, "cannot name the folder of the showcase ("+err.Error()+")", "se showcase again")
-		}
-		here = at(x, x.Temp)
-	}
-	if a := state.Make(here, name, false); a.Kind != cli.Done {
-		return a
+	here, folder, no := scratch(x, "se-showcase-"+x.Clock.Now().Format("20060102-150405"))
+	if no != nil {
+		return *no
 	}
 	fmt.Fprintln(t.Out, "showcase project: "+folder)
-	if x.At != nil && folder != name {
-		here = at(x, folder)
-	}
 	agent := install.Agent(found[0])
 	args := []string{"--agent", agent, showcasePrompt}
 	if found[0] == "copilot" {
@@ -50,6 +45,52 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+folder+", then "+found[0]+" --agent "+agent)
 	}
 	return cli.Answer{Exit: exit} // the agent had the terminal: its exit code is the command's (C38 use 6)
+}
+
+// scratch makes a new SE project of the name in the temp folder, with the files of the starters in its first commit, and gives its
+// modules and its folder. With no temp folder it stands in the working folder, and folder is its name alone.
+func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, folder string, no *cli.Answer) {
+	here, folder = x, name
+	if x.Temp != "" && x.At != nil && x.OS != nil {
+		var err error
+		if folder, err = x.OS.Join(x.Temp, name); err != nil {
+			a := cli.Fail(errid.AppShowcaseFolder, "cannot name the folder of the scratch project ("+err.Error()+")", "run the command again")
+			return here, "", &a
+		}
+		here = at(x, x.Temp)
+	}
+	if a := state.Make(here, name, false, starters...); a.Kind != cli.Done {
+		return here, "", &a
+	}
+	if x.At != nil && folder != name {
+		here = at(x, folder)
+	}
+	return here, folder, nil
+}
+
+// liveAsk gives what the live tests of an overhaul need: a scratch project in the temp folder, and what a start of SE says of
+// this SE. With no temp folder they do not run: a project inside the person's would load the rules of that one.
+func liveAsk(x sio.IO) learn.LiveAsk {
+	ask := learn.LiveAsk{Version: releases.This(), Never: []string{localdoor.NoAnswer, "retro due"}}
+	if x.Temp == "" || x.At == nil || x.OS == nil {
+		return ask
+	}
+	ask.Scratch = func(name string, files map[string]string) (sio.IO, string, error) {
+		here, folder, no := scratch(x, name, func(f sio.Files) ([]string, error) {
+			paths := slices.Sorted(maps.Keys(files))
+			for _, p := range paths {
+				if err := f.Write(p, []byte(files[p]), ""); err != nil {
+					return nil, err
+				}
+			}
+			return paths, nil
+		})
+		if no != nil {
+			return here, folder, errors.New(no.Note.Cause)
+		}
+		return here, folder, nil
+	}
+	return ask
 }
 
 // at gives the modules of the folder dir, with the calls of x.

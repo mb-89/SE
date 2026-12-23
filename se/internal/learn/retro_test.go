@@ -578,3 +578,46 @@ func TestReportNamesItsGaps(t *testing.T) {
 		}
 	}
 }
+
+// F22.i: the scripts that were committed since the last retro stand in its report, each with one disposition: what two pieces
+// of work ran becomes a tool, what has its output stays, and what kept none goes. An old script and one that is gone are not
+// there, and the retro changes none.
+// serves: F22.i
+func TestRetroGivesEachScriptADisposition(t *testing.T) {
+	x, tree, g, _, clk := retroWorld(t)
+	commit := func(m string, fs map[string]string) {
+		t.Helper()
+		clk.Advance(time.Hour)
+		for p, text := range fs {
+			if err := tree.Seed("docs/scripts/"+p, []byte(text)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := g.CommitAll(m, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := "---\nformat: scripts/1\n---\n\n# Scripts\n"
+	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n", "work-A-1/scripts.md": list})
+	clk.Advance(time.Hour)
+	mustRetro(t, x, Ask{})
+	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n", "work-A-2/scripts.md": list})
+	tree.Delete("docs/scripts/work-A-2/gone.py")
+	commit("one goes", nil)
+	clk.Advance(time.Hour)
+	var got []string
+	for _, d := range retro.Dispositions(mustRetro(t, x, Ask{}).Report.Scripts) {
+		got = append(got, d.Path+" "+string(d.Disposition))
+	}
+	want := []string{"docs/scripts/work-A-1/count.py promote", "docs/scripts/work-A-2/look.sh drop", "docs/scripts/work-A-2/sum.py freeze"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	if _, err := tree.Read("docs/scripts/work-A-2/look.sh"); err != nil {
+		t.Error("the retro removed a script")
+	}
+	clk.Advance(time.Hour)
+	if r := mustRetro(t, x, Ask{}); len(r.Report.Scripts) != 0 {
+		t.Errorf("a script comes twice: %v", r.Report.Scripts)
+	}
+}

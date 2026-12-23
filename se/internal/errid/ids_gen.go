@@ -69,7 +69,7 @@ const (
 	ChecksFindingTwice known = "chk-077"
 	// ChecksFindings: SE cannot read or keep the list of its findings.
 	ChecksFindings known = "chk-067"
-	// ChecksFitsNoReason: You say that something still fits, and others need to know why.
+	// ChecksFitsNoReason: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
 	ChecksFitsNoReason known = "chk-073"
 	// ChecksFitsNothingOpen: Nobody asked for a look at this item, so there is nothing to close.
 	ChecksFitsNothingOpen known = "chk-074"
@@ -188,7 +188,7 @@ const (
 	// HubModuleHello: The program of a module is of another version than the hub and the install record.
 	HubModuleHello known = "hub-041"
 	// HubModuleOther: A part of SE acted as a module that its program does not run.
-	HubModuleOther known = "hub-080"
+	HubModuleOther known = "hub-082"
 	// HubModuleStart: The program of a module does not start.
 	HubModuleStart known = "hub-040"
 	// HubModuleStarting: The module starts and cannot answer yet.
@@ -1231,8 +1231,8 @@ func Errors() []Entry {
 		{ID: MsgRuleKind, Name: "msg.rule.kind", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
