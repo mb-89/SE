@@ -1,0 +1,56 @@
+package runme
+
+import (
+	"bytes"
+	"maps"
+	"strings"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/osdoor"
+	"se/internal/io/programs"
+	"se/internal/io/releases"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+)
+
+// F8.g: the help of showcase installs nothing. The test looks at the machine too, not only at the text: with the fault,
+// a second call printed only the help. The word alone installs SE, so the look can see an install.
+func TestShowcaseHelpInstallsNothing(t *testing.T) {
+	for _, c := range []struct {
+		words    []string
+		installs bool
+	}{
+		{[]string{"showcase", "-h"}, false},
+		{[]string{"showcase", "--help"}, false},
+		{[]string{"showcase"}, true},
+	} {
+		fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners),
+			Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
+		p, o, g := programs.NewFake(), osdoor.NewFake("linux"), vcs.NewFake(fs)
+		p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
+		o.Teach("apt", sio.Result{})
+		ck := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+		o.Clock = ck
+		had := maps.Clone(o.Installed)
+		var out, errs bytes.Buffer
+		code := Run(c.words, strings.NewReader(""), &out, &errs, sio.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o,
+			Clock: ck, Harness: harness.NewFake(nil), Releases: releases.NewFake(nil, nil), Home: "/h", Install: "/h/.se"})
+		var home []string
+		for _, dir := range []string{"/h", "/h/.se", "/h/.claude"} {
+			names, _ := fs.List(dir)
+			home = append(home, names...)
+		}
+		if !c.installs && (code != 0 || !strings.HasPrefix(out.String(), "usage: se showcase") || errs.Len() != 0) {
+			t.Errorf("%v: exit %d, %q, %q; want the usage of showcase", c.words, code, out.String(), errs.String())
+		}
+		if installed := len(home) != 0 || !maps.Equal(had, o.Installed); installed != c.installs {
+			t.Errorf("%v: installed %v, want %v; the home holds %v, the packages are %v", c.words, installed, c.installs,
+				home, o.Installed)
+		}
+	}
+}

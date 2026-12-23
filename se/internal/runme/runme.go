@@ -4,6 +4,7 @@ package runme
 
 import (
 	"io"
+	"slices"
 	"strings"
 
 	"se/internal/app"
@@ -14,7 +15,8 @@ import (
 
 // Run runs one RUNME command and answers its exit code.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
-	if len(args) > 0 && args[0] == "showcase" { // the first line of a person who has nothing yet (story 1)
+	// The first line of a person who has nothing yet (story 1). A question for its help installs nothing (F8.g).
+	if len(args) > 0 && args[0] == "showcase" && !slices.ContainsFunc(args[1:], cli.HelpWord) {
 		a := install.Ready(x, cli.Term{In: stdin, Out: stdout}, stderr)
 		if code := a.Write("RUNME setup install", stdout, stderr); code != 0 {
 			return code
