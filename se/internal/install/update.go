@@ -1,6 +1,7 @@
 package install
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -86,7 +87,7 @@ func Update(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if r.Exit != 0 {
 		cause, remedy, _ := strings.Cut(strings.TrimPrefix(last, "RUNME: refused: "), "; remedy: ")
 		fmt.Fprintln(progress, strings.Join(said[max(0, len(said)-12):len(said)-1], "\n")) // what git or the build said
-		return cli.Fail(errid.InstallUpdateFailed, "SE stays as it is. In "+l.From+": "+cause, remedy)
+		return cli.Fail(errid.InstallUpdateFailed, "SE stays as it is. In "+l.From+": "+cause, cmp.Or(remedy, "run RUNME.cmd install in a clone of SE"))
 	}
 	if slices.Contains(l.Harnesses, "claude") {
 		last += "\nThis session works with it now. Read " + pluginDir(x) + "agents/se.md: it holds in place of the text on SE that this session began with."

@@ -40,6 +40,9 @@ type Starter func(f sio.Files) ([]string, error)
 // terminal t, or the yes that the person gave the agent.
 func New(x sio.IO, t cli.Term, yes bool, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
+		if !InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
+			return Make(x, projectName(x), true, starters...)
+		}
 		return here(x, t, yes, starters)
 	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
@@ -149,7 +152,7 @@ func Choice(f sio.Files, g wstate.Git) string {
 // the version last: what stops before it is found again by the next session.
 func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
-		return cli.Refuse(errid.VcNoRepository, "not in a Git repository", "se new <name> makes a new project in a new folder")
+		return cli.Refuse(errid.VcNoRepository, "not in a Git repository, and this folder is not empty", "se new <name> makes a new project in a new folder")
 	}
 	name := projectName(x)
 	mark, err := x.Files.Read(projectFile)

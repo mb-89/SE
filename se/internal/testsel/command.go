@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // The test command of the project (tests.command): the line that a person of the project types to run its tests, in any
@@ -21,13 +22,34 @@ const (
 	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
 )
 
-// Command gives the test command that the project declares; "" for none.
+// Command gives the test command that the project declares: the setting, else the line "Test command:" that a step of the
+// process names, once the code of that step is there. "" for none.
 func Command(x sio.IO) string {
 	v, _ := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
-	if v.Value == nil {
+	if v.Value != nil {
+		if c := strings.TrimSpace(fmt.Sprint(v.Value)); c != "" {
+			return c
+		}
+	}
+	if x.Files == nil || state.Mode(x) != "SE" {
 		return ""
 	}
-	return strings.TrimSpace(fmt.Sprint(v.Value))
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil { // se state says why
+		return ""
+	}
+	for _, s := range model {
+		want, command, err := wstate.TestCommand(s.Holds, x.Files)
+		if err != nil || want != "pass" || command == "" {
+			continue
+		}
+		for _, h := range s.Holds {
+			if text, err := wstate.Text(x.Files, h.In); h.In != "" && err == nil && strings.TrimSpace(text) != "" {
+				return command
+			}
+		}
+	}
+	return ""
 }
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
@@ -101,7 +123,7 @@ func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
 func greenKey(code, command string) []byte { return []byte(code + " " + command + "\n") }
 
 // SetCommand is the command with which a person declares it.
-const SetCommand = `se config set tests.command "<command>" --project --reason "<why>"`
+const SetCommand = `se cfg set tests.command "<command>" --project --why "<why>"`
 
 // Unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
 // for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code
