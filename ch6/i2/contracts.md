@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 13 warnings. 27 values, 49 requests, 15 types, 18 instances, 15 outside things.
+Check: 0 errors, 8 known errors, 13 warnings. 27 values, 49 requests, 15 types, 18 instances, 15 outside things.
 
-Counts: 120 examples, 25 error cases, 749 generated tests (179 responder, 277 caller, 58 writer, 235 reader), and 139 checks that are always on.
+Counts: 122 examples, 25 error cases, 763 generated tests (179 responder, 277 caller, 60 writer, 247 reader), and 139 checks that are always on.
 
 ## Check
 
@@ -31,14 +31,6 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - known error: benchmark/run example "se benchmark run": from "se benchmark run" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 - known error: benchmark/run example "se benchmark run --no-ask": from "se benchmark run --no-ask" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 - known error: benchmark/run example "/se:benchmark": from "/se:benchmark" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
-- known error: checks/run example "a link to a file that is not there": the outside thing project-files is not in the io of checks
-- known error: findings/se: no example
-- known error: findings/settings: no example
-- known error: log/read example "the overrides since the last retro": the outside thing state-folder is not in the io of log
-- known error: notes/local example "a list of the kept notes": the outside thing state-folder is not in the io of log
-- known error: notes/local example "a session without artifact tools": the outside thing state-folder is not in the io of log
-- known error: push/package error case "the package branch moved": its ask meets assume, and its inputs equal an example
-- known error: push/package error case "an open error finding": its ask meets assume, and its inputs equal an example
 
 ## The rules
 
@@ -100,8 +92,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/install` | value | finding | install | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/items` | value | finding | items | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/process` | value | finding | process | agent, checks, pages, shell, work | 1 | 0 |
-| `findings/se` | value | finding | checks | agent, checks, pages, shell, work | 0 | 0 |
-| `findings/settings` | value | finding | settings | agent, checks, pages, shell, work | 0 | 0 |
+| `findings/se` | value | finding | checks | agent, checks, pages, shell, work | 1 | 0 |
+| `findings/settings` | value | finding | settings | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/toolfile` | value | finding | toolfile | agent, checks, pages, shell, work | 1 | 0 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
@@ -158,7 +150,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 109 tests
+### agent (Agent binding): 111 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -208,10 +200,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the Go tool is missing" (MSG1 `Expects`)
   - Reads example "the port of the local door is taken" (MSG1 `Expects`)
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a value that SE cannot use" (MSG1 `Expects`)
   - Reads example "a tool file with another hash" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `guard/check`
@@ -336,7 +330,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 73 tests
+### checks (Checks): 78 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -356,18 +350,22 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the Go tool is missing" (MSG1 `Expects`)
   - Reads example "the port of the local door is taken" (MSG1 `Expects`)
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a value that SE cannot use" (MSG1 `Expects`)
   - Reads example "a tool file with another hash" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the Go tool is missing" (MSG1 `Expects`)
   - Reads example "the port of the local door is taken" (MSG1 `Expects`)
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a value that SE cannot use" (MSG1 `Expects`)
   - Reads example "a tool file with another hash" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/checks`
@@ -375,6 +373,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 - `findings/se`
+  - Writes example "the Go tool is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 - `guard/check`
@@ -446,7 +445,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 94 tests
+### shell (Command line): 96 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -509,10 +508,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the Go tool is missing" (MSG1 `Expects`)
   - Reads example "the port of the local door is taken" (MSG1 `Expects`)
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a value that SE cannot use" (MSG1 `Expects`)
   - Reads example "a tool file with another hash" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `guard/check`
@@ -791,7 +792,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 106 tests
+### pages (Pages): 108 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -829,10 +830,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the Go tool is missing" (MSG1 `Expects`)
   - Reads example "the port of the local door is taken" (MSG1 `Expects`)
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a value that SE cannot use" (MSG1 `Expects`)
   - Reads example "a tool file with another hash" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `items/changed`
@@ -1055,7 +1058,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 40 tests
+### settings (Settings): 41 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1090,6 +1093,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "an edit of a.go" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/settings`
+  - Writes example "a value that SE cannot use": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 - `guard/check`
@@ -1169,7 +1173,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 98 tests
+### work (Work queue): 100 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1178,10 +1182,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
+  - Reads example "the Go tool is missing" (MSG1 `Expects`)
   - Reads example "the port of the local door is taken" (MSG1 `Expects`)
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Reads example "a value that SE cannot use" (MSG1 `Expects`)
   - Reads example "a tool file with another hash" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `guard/check`
@@ -1351,8 +1357,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Fixtures
 
-The examples name 34 fixture files (MSG1 D4). They are written with the kit.
+The examples name 35 fixture files (MSG1 D4). They are written with the kit.
 
+- `finding/a-link-that-names-no-item.yaml`
 - `finding/i2-w1.yaml`
 - `item/clean-tree.yaml`
 - `item/f12-with-two-suspects.yaml`

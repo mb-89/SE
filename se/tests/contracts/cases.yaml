@@ -480,7 +480,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.findings/*.3
   source: se/internal/msg/contracts.cue
-  text: 'agent findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  text: 'agent findings/*: Reads example "the Go tool is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -496,7 +496,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.findings/*.4
   source: se/internal/msg/contracts.cue
-  text: 'agent findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  text: 'agent findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -512,7 +512,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.findings/*.5
   source: se/internal/msg/contracts.cue
-  text: 'agent findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  text: 'agent findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -528,7 +528,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.findings/*.6
   source: se/internal/msg/contracts.cue
-  text: 'agent findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  text: 'agent findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -544,7 +544,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.findings/*.7
   source: se/internal/msg/contracts.cue
-  text: 'agent findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  text: 'agent findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -560,7 +560,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.findings/*.8
   source: se/internal/msg/contracts.cue
-  text: 'agent findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  text: 'agent findings/*: Reads example "a value that SE cannot use" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -568,6 +568,38 @@
   run:
     args:
       case: CT.agent.findings/*.8
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.agent.findings/*.9
+  source: se/internal/msg/contracts.cue
+  text: 'agent findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.agent.findings/*.9
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.agent.findings/*.10
+  source: se/internal/msg/contracts.cue
+  text: 'agent findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.agent.findings/*.10
     call: pending
   want:
     result:
@@ -1936,7 +1968,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.3
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "the Go tool is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -1952,7 +1984,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.4
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -1968,7 +2000,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.5
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -1984,7 +2016,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.6
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2000,7 +2032,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.7
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2016,7 +2048,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.8
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  text: 'checks findings/*: Reads example "a value that SE cannot use" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2032,7 +2064,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.9
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
+  text: 'checks findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2048,7 +2080,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.10
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "a link that names no item" (MSG1 `Expects`)'
+  text: 'checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2064,7 +2096,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.11
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2080,7 +2112,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.12
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "a link that names no item" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2096,7 +2128,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.13
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "the Go tool is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2112,7 +2144,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.14
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2128,7 +2160,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.15
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  text: 'checks findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2144,7 +2176,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/*.16
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  text: 'checks findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2152,6 +2184,70 @@
   run:
     args:
       case: CT.checks.findings/*.16
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.17
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.17
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.18
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "a value that SE cannot use" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.18
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.19
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.19
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.20
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.20
     call: pending
   want:
     result:
@@ -2192,7 +2288,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/se.1
   source: se/internal/msg/contracts.cue
-  text: 'checks findings/se: Writes the default: with only the inputs of the default, the value equals the default'
+  text: 'checks findings/se: Writes example "the Go tool is missing": the value holds a message that meets then and the invariant'
   serves: [Q11.b]
   level: system
   kind: api
@@ -2200,6 +2296,22 @@
   run:
     args:
       case: CT.checks.findings/se.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/se.2
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/se: Writes the default: with only the inputs of the default, the value equals the default'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/se.2
     call: pending
   want:
     result:
@@ -3504,7 +3616,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.findings/*.3
   source: se/internal/msg/contracts.cue
-  text: 'shell findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  text: 'shell findings/*: Reads example "the Go tool is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -3520,7 +3632,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.findings/*.4
   source: se/internal/msg/contracts.cue
-  text: 'shell findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  text: 'shell findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -3536,7 +3648,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.findings/*.5
   source: se/internal/msg/contracts.cue
-  text: 'shell findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  text: 'shell findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -3552,7 +3664,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.findings/*.6
   source: se/internal/msg/contracts.cue
-  text: 'shell findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  text: 'shell findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -3568,7 +3680,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.findings/*.7
   source: se/internal/msg/contracts.cue
-  text: 'shell findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  text: 'shell findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -3584,7 +3696,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.findings/*.8
   source: se/internal/msg/contracts.cue
-  text: 'shell findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  text: 'shell findings/*: Reads example "a value that SE cannot use" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -3592,6 +3704,38 @@
   run:
     args:
       case: CT.shell.findings/*.8
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.findings/*.9
+  source: se/internal/msg/contracts.cue
+  text: 'shell findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.findings/*.9
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.findings/*.10
+  source: se/internal/msg/contracts.cue
+  text: 'shell findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.findings/*.10
     call: pending
   want:
     result:
@@ -6512,7 +6656,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.findings/*.3
   source: se/internal/msg/contracts.cue
-  text: 'pages findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  text: 'pages findings/*: Reads example "the Go tool is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -6528,7 +6672,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.findings/*.4
   source: se/internal/msg/contracts.cue
-  text: 'pages findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  text: 'pages findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -6544,7 +6688,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.findings/*.5
   source: se/internal/msg/contracts.cue
-  text: 'pages findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  text: 'pages findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -6560,7 +6704,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.findings/*.6
   source: se/internal/msg/contracts.cue
-  text: 'pages findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  text: 'pages findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -6576,7 +6720,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.findings/*.7
   source: se/internal/msg/contracts.cue
-  text: 'pages findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  text: 'pages findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -6592,7 +6736,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.findings/*.8
   source: se/internal/msg/contracts.cue
-  text: 'pages findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  text: 'pages findings/*: Reads example "a value that SE cannot use" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -6600,6 +6744,38 @@
   run:
     args:
       case: CT.pages.findings/*.8
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.pages.findings/*.9
+  source: se/internal/msg/contracts.cue
+  text: 'pages findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.pages.findings/*.9
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.pages.findings/*.10
+  source: se/internal/msg/contracts.cue
+  text: 'pages findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.pages.findings/*.10
     call: pending
   want:
     result:
@@ -9312,7 +9488,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.settings.findings/settings.1
   source: se/internal/msg/contracts.cue
-  text: 'settings findings/settings: Writes the default: with only the inputs of the default, the value equals the default'
+  text: 'settings findings/settings: Writes example "a value that SE cannot use": the value holds a message that meets then and the invariant'
   serves: [Q11.b]
   level: system
   kind: api
@@ -9320,6 +9496,22 @@
   run:
     args:
       case: CT.settings.findings/settings.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.findings/settings.2
+  source: se/internal/msg/contracts.cue
+  text: 'settings findings/settings: Writes the default: with only the inputs of the default, the value equals the default'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.findings/settings.2
     call: pending
   want:
     result:
@@ -10160,7 +10352,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.findings/*.3
   source: se/internal/msg/contracts.cue
-  text: 'work findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  text: 'work findings/*: Reads example "the Go tool is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10176,7 +10368,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.findings/*.4
   source: se/internal/msg/contracts.cue
-  text: 'work findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  text: 'work findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10192,7 +10384,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.findings/*.5
   source: se/internal/msg/contracts.cue
-  text: 'work findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  text: 'work findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10208,7 +10400,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.findings/*.6
   source: se/internal/msg/contracts.cue
-  text: 'work findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  text: 'work findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10224,7 +10416,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.findings/*.7
   source: se/internal/msg/contracts.cue
-  text: 'work findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  text: 'work findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10240,7 +10432,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.findings/*.8
   source: se/internal/msg/contracts.cue
-  text: 'work findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  text: 'work findings/*: Reads example "a value that SE cannot use" (MSG1 `Expects`)'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10248,6 +10440,38 @@
   run:
     args:
       case: CT.work.findings/*.8
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.work.findings/*.9
+  source: se/internal/msg/contracts.cue
+  text: 'work findings/*: Reads example "a tool file with another hash" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.work.findings/*.9
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.work.findings/*.10
+  source: se/internal/msg/contracts.cue
+  text: 'work findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.work.findings/*.10
     call: pending
   want:
     result:

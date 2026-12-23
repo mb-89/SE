@@ -860,7 +860,7 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
-io: ["editor", "go"]
+io: ["editor", "go", "project-files read-only"]
 outside:
   go: {what: "the Go tool: tests, builds"}
   editor: {what: "the editor, through SE's language server (8b)"}

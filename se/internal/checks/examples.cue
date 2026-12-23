@@ -10,6 +10,14 @@ package msg
 	}
 }
 
+#values: "findings/*": {
+	examples: "the Go tool is missing": {
+		member: "findings/se"
+		outside: go: installed: false
+		then: [string]: {rule: "chk-037", severity: "warning"}
+	}
+}
+
 #values: "trace/current": {
 	actions:   ["open the trace"]
 	examples: "F12 has 2 suspects": {
