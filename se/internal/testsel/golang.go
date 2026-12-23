@@ -105,10 +105,13 @@ func moduleFiles(m string) []string {
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
+	x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	if !s.dry {
 		s.loose, s.whole = treeHashes(x)
 		defer func() {
-			loose, whole := treeHashes(x)
+			after := x
+			after.Files = sio.Still(x.Files)
+			loose, whole := treeHashes(after)
 			for i, r := range out.tests {
 				if r.Rest != loose && r.Rest != whole {
 					out.tests[i].Rest = ""
@@ -118,6 +121,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 	}
 	for _, m := range goModules(x, s.changed) {
 		r, err := goModuleTests(x, s, m)
+		x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
 		out.add(r)
 		if err != nil {
 			return out, err
@@ -384,6 +388,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		report, err := goRun(x, s, m, sel, modules)
+		x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
 		if err != nil {
 			return ran{}, err
 		}

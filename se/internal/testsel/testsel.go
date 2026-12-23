@@ -237,6 +237,13 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
 	}
+	if slices.ContainsFunc(langs, func(l string) bool { return l != "go" }) { // a Go test has the hash of its inputs instead
+		code, err := Code(x)
+		if err != nil {
+			return o, err
+		}
+		o.Code = code
+	}
 	before := runs(x.Files)
 	if s.fresh || s.reuse {
 		s.passed = passedIn(before)
@@ -440,10 +447,6 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if left := o.suiteLeft(); left != "" {
 		lines = append(lines, left)
 	}
-	traced, err := traceLines(x)
-	if err != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
-	}
 	var own string // the test command of the project
 	var red *cli.Note
 	if ask.Every {
@@ -453,6 +456,10 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		if own != "" {
 			lines = append(lines, own)
 		}
+	}
+	traced, err := traceLines(x) // last: the test command of the project gives results too
+	if err != nil {
+		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
 	if red != nil {

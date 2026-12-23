@@ -125,7 +125,7 @@ func TestThePersonSaysWhen(t *testing.T) {
 		t.Errorf("%+v, %q", a, when("CR-2"))
 	}
 	change(t, x, "drop", "CR-2", "--reason", "no need")
-	if b, _ := tree.Read("docs/changes/CR-2.md"); !strings.Contains(string(b), "enters: s2\nwhen: G3\n") {
+	if b, _ := tree.Read("docs/changes/CR-2.md"); when("CR-2") != "G3" {
 		t.Errorf("the word is lost: %q", b)
 	}
 	// Every step is done: no gate comes any more.
@@ -269,5 +269,23 @@ func TestUnreachedChapters(t *testing.T) {
 		if got := suspectLines(c.later, rework, nil, all); got != c.want {
 			t.Errorf("%s: %q; want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// A key below a key of the person has the name of one of SE's: it is neither read as SE's nor written over.
+func TestAKeyOfThePersonIsNoKeyOfSE(t *testing.T) {
+	const file = "---\nformat: change/1\nmine:\n  state: my own\nid: CR-1\nenters: s2\nchanges: []\nstate: open\nmore:\n  enters: also mine\n---\n\nAn idea.\n"
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(stepsFile, []byte(changeModel))
+	_ = tree.Seed("docs/changes/CR-1.md", []byte(file))
+	if k, _ := wstate.FrontMatter([]byte(file)); k["state"] != "open" || k["enters"] != "s2" {
+		t.Errorf("the keys are %v", k)
+	}
+	if a := change(t, x, "drop", "CR-1", "--reason", "no"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	want := strings.Replace(file, "state: open\n", "state: closed\nreason: no\n", 1)
+	if b, _ := tree.Read("docs/changes/CR-1.md"); string(b) != want {
+		t.Errorf("%s\nwant\n%s", b, want)
 	}
 }

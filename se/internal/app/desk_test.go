@@ -17,6 +17,9 @@ import (
 type noWrite struct{ sio.Files }
 
 func (noWrite) Write(string, []byte, string) error { return errors.New("the disk is full") }
+func (noWrite) Update(string, string, func([]byte) ([]byte, error)) error {
+	return errors.New("the disk is full")
+}
 
 // seNote is a handover as SE writes it: with the mark of its text. One without it is by hand, and SE keeps that.
 func seNote(body string) []byte {
