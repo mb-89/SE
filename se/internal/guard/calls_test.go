@@ -653,7 +653,10 @@ func TestRawPushRefused(t *testing.T) {
 		{"git push origin work", "work", nil, "allow"},
 		{push, "work", []string{"git.push-dev", "warn"}, "warn"},
 		{push, "work", []string{"git.push-dev", "off"}, "allow"},
-		{push, "work", []string{"git.dev-branch", "off"}, "refuse"}, // the rule of the other commands is one of its own
+		// The push was a pattern of git.dev-branch before: a project that set that rule keeps its level for the push.
+		{push, "work", []string{"git.dev-branch", "off"}, "allow"},
+		{push, "work", []string{"git.dev-branch", "warn"}, "warn"},
+		{push, "work", []string{"git.dev-branch", "off", "git.push-dev", "block"}, "refuse"},
 	} {
 		got, a := guardPushDev(t, c.line, c.on, c.set...)
 		if got != c.want {

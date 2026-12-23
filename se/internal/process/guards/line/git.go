@@ -71,7 +71,7 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 
 // gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
 func gitFolder(at string, args []string) (dir string, moved bool) {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || program(args[0]) != "git" {
 		return at, false
 	}
 	g := gitOf(args[1:])
@@ -206,7 +206,7 @@ func configWrites(rest []string) bool {
 // --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
 // settings outside se config (C04: a pull of a committed se.yaml is not flagged).
 func gitWrites(args []string) []string {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || program(args[0]) != "git" {
 		return nil
 	}
 	sub, rest, _ := gitSub(args[1:])

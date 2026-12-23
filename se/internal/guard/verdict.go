@@ -228,6 +228,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 // value that is no level is block (fail closed, DEC-7d).
 func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
+	if was := sw["guard."+e.rules[name].PartOf]; was != nil && was.Source != settings.FromDefault && (s == nil || s.Source == settings.FromDefault) {
+		s = was
+	}
 	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
 		return f.Level, nil
 	}

@@ -64,9 +64,16 @@ func TestWhereACallWorksOnWindows(t *testing.T) {
 		}
 	}
 	for _, line := range []string{`cd C:\w\rig; git push`, `Set-Location -Path "C:\w\rig" && git push`, `sl .\rig; git push`, `Push-Location -LiteralPath 'C:\w\rig'; git push`,
-		`pushd C:/w/rig; git push`, `git -C C:\w\rig push`, `cd $env:USERPROFILE\rig; git push`, "CD rig\ngit push", `if ($true) { cd C:\w\rig; git push }`} {
+		`pushd C:/w/rig; git push`, `git -C C:\w\rig push`, `cd $env:USERPROFILE\rig; git push`, "CD rig\ngit push", `Push-Location; cd C:\w\rig; git push`, `$d="C:\w\rig"; cd $D; git push`, `$x = 'rig'; Set-Location $x; git push`,
+		`Set-Location -Path:C:\w\rig; git push`, `Set-Location -ErrorAction Stop rig; git push`, `cd -LiteralPath rig -ea Stop -PassThru; git push`,
+		`cd ${env:USERPROFILE}\rig; git push`, `$out = git -C rig push`, `cd x; Push-Location; cd C:\; Pop-Location; cd ..\rig; git push`, `if ($true) { cd C:\w\rig; git push }`} {
 		if got := guard.Where(&msg.Action{Tool: "pwsh", Args: []string{line}, Cwd: "C:/w"}, env); !slices.Contains(got, "C:/w/rig") {
 			t.Errorf("PowerShell: %s: %q; want C:/w/rig", line, got)
+		}
+	}
+	for _, git := range []string{"git.exe", "GIT.EXE", `"C:/Program Files/Git/cmd/git.exe"`} {
+		if got := guard.Where(&msg.Action{Tool: "bash", Args: []string{git + " -C rig push --force"}, Cwd: "C:/w"}, env); !slices.Contains(got, "C:/w/rig") {
+			t.Errorf("%s: %q; want C:/w/rig", git, got)
 		}
 	}
 	// bash takes the backslashes of a path with no quotes: that cd fails, and the push runs where the shell was.
