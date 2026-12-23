@@ -42,11 +42,6 @@ func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, err
 	if err != nil {
 		return nil, err
 	}
-	return serve(nc, closed, service, version)
-}
-
-// serve gives the micro service of the connection nc. A connection that ended in between gives an error.
-func serve(nc *nats.Conn, closed chan struct{}, service, version string) (Endpoints, error) {
 	srv, err := micro.AddService(nc, micro.Config{Name: service, Version: version})
 	if err != nil {
 		nc.Close()
