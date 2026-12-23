@@ -228,7 +228,7 @@ func ListLocal(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 		out = append(out, &msg.Note{ID: n.ID, Session: n.Session, Text: n.Text})
 	}
 	for _, id := range slices.Sorted(maps.Keys(unread)) {
-		out = append(out, &msg.Note{ID: id})
+		out = append(out, &msg.Note{ID: id, Session: "unknown"}) // a note message names a session
 	}
 	return out, nil
 }

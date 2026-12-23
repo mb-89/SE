@@ -99,7 +99,7 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 		{"shape", "docs/shape.md", goodShape, "next: red"},
 		{"red", "tests/test_dupes.py", goodTest, "next: build"},
 		{"build", "src/dupes.py", goodCode, "next: acceptance"},
-		{"acceptance", "docs/acceptance.md", goodAcceptance, "the work is done\nse push brings it to the others; se release makes a version of it"},
+		{"acceptance", "docs/acceptance.md", goodAcceptance, "the work is done\nto bring it to the others: se push; to make a version of it"},
 	} {
 		switch s.id {
 		case "red":

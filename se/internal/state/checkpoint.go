@@ -276,7 +276,7 @@ func after(x sio.IO) []string {
 }
 
 // shipLine says how finished work leaves the machine.
-const shipLine = "se push brings it to the others; se release makes a version of it, and the person says yes to that in a terminal"
+const shipLine = "to bring it to the others: se push; to make a version of it, with the yes of the person in a terminal: se release"
 
 // changeLine says where a change of finished work comes in: at the first step it touches.
 func changeLine(st Status) string {
