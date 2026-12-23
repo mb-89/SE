@@ -235,6 +235,8 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
+	asked := x
+	asked.VCS = compared{x.VCS, base, slices.Clone(changed)}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
 	var stop []cli.Note
 	var details []string
@@ -248,7 +250,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
-	r, err := checks.Blocking(x, changed)
+	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer
 	var not sio.NotChecked
 	switch {
@@ -295,6 +297,20 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
+}
+
+// compared is Git with its answer to what differs from the commit base: the merge stays as it is while the checks read it.
+type compared struct {
+	sio.VersionControl
+	base  string
+	paths []string
+}
+
+func (c compared) Changed(base string) ([]string, error) {
+	if base == c.base {
+		return slices.Clone(c.paths), nil
+	}
+	return c.VersionControl.Changed(base)
 }
 
 // still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
@@ -356,6 +372,9 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if ids := run.FailedIDs(); len(ids) > 0 {
 		return stop(cli.Refuse(errid.TestselRed, fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", run.Failed, run.Selected, testsel.Brief(ids)),
 			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", run.Failed)))
+	}
+	if len(run.OverTime) > 0 {
+		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says

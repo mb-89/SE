@@ -111,7 +111,7 @@ func KeepFindings(x sio.IO, o Outcome) error {
 			return false
 		}
 		if r := result[id]; r != "" {
-			return r == "skip"
+			return r == "skip" || r == "stopped"
 		}
 		if why := o.Left[id]; why != "" {
 			return !settled(why)

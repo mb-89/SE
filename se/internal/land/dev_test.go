@@ -90,15 +90,15 @@ func TestPushDevProse(t *testing.T) {
 	}
 	_ = g.Checkout("work")
 	seed := func(p, s string) { _ = tree.Seed(p, []byte(s)) }
-	seed("se.yaml", "rule.chk-031.level: \"error\"\n")
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-031.level=error"}}, []string{"se.yaml"}); err != nil {
+	seed("se.yaml", "rule.chk-011.level: \"error\"\n")
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-011.level=error"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	seed("notes/a.md", "We leverage note two.\n")
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error chk-031 in notes/a.md:1: ") ||
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error chk-011 in notes/a.md:1: ") ||
 		a.Note.Remedy != `replace "leverage" with "use"` {
 		t.Fatalf("error: %+v", a)
 	}
@@ -442,5 +442,38 @@ func TestPushSparesOldPlaces(t *testing.T) {
 		if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 warning (chk-029") {
 			t.Errorf("%s, the old fault: %+v", name, a)
 		}
+	}
+}
+
+// changes counts the comparisons of the files with each commit: each starts programs.
+type changes struct {
+	*vcs.Fake
+	n map[string]int
+}
+
+func (c *changes) Changed(base string) ([]string, error) {
+	c.n[base]++
+	return c.Fake.Changed(base)
+}
+
+// The push compares its merge with the dev branch once, also when the checks look at what the change of a text opens.
+func TestPushComparesTheMergeOnce(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n"))
+	if _, err := g.Commit("work: a requirement", nil, []string{"docs/requirements.md"}); err != nil {
+		t.Fatal(err)
+	}
+	at, err := g.Head("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(".se/results/looks-from.txt", []byte(at.ID+"\n")) // SE knows the project from its first commit on
+	c := &changes{g, map[string]int{}}
+	x.VCS = c
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if c.n[at.ID] != 1 {
+		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
 	}
 }

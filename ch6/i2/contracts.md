@@ -728,7 +728,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### checks (Checks): 59 tests
+### checks (Checks): 74 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -753,6 +753,26 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "a link that names no item": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
+- `findings/hub`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "the port of the local door is taken" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `findings/install`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `findings/items`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "bad YAML in F12" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `findings/process`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `findings/work`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/se`
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes

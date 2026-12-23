@@ -116,6 +116,34 @@ func TestContractFindingsItemsDefault(t *testing.T) {
 	}
 }
 
+// A link in code is an example of a link: it reaches no item, and it is no finding. The text around it is read.
+func TestNoLinkInCode(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", item("A", "A", strings.Join([]string{"The form is `[[one]]`, or ``[[two]]`` [[gone]].", "", "```json",
+		`{"cause": "link [[three]] names no item"}`, "```", "", "~~~~", "[[four]]", "~~~", "[[five]]", "~~~~", "", "> ```", "> [[six]]", "> ```",
+		"", "[[also-gone]]"}, "\n")))
+	w.commit()
+	r := findingRig(t, w)
+	fs, _ := r.findings()
+	if want := []string{"itm-001@docs/a.md#also-gone", "itm-001@docs/a.md#gone"}; !slices.Equal(ids(fs), want) {
+		t.Errorf("findings/items: %v; want %v", ids(fs), want)
+	}
+}
+
+// A tool reads the front matter in its own folder by its own rule: Claude Code takes a description with a colon.
+func TestTheFrontMatterOfATool(t *testing.T) {
+	const head = "---\nname: a\ndescription: The agent: it keeps the loop running.\n---\nBody.\n"
+	w := newWorld(t)
+	w.seed(".claude/agents/a.md", head)
+	w.seed("docs/a.md", head)
+	w.commit()
+	r := findingRig(t, w)
+	fs, _ := r.findings()
+	if want := []string{"itm-003@docs/a.md"}; !slices.Equal(ids(fs), want) {
+		t.Errorf("findings/items: %v; want %v", ids(fs), want)
+	}
+}
+
 // F3: contract findings/items "Writes within the invariant".
 func TestContractFindingsItemsInvariant(t *testing.T) {
 	w := newWorld(t)

@@ -272,6 +272,7 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 	}
 	const n = 50000
 	const budget = 100 * time.Millisecond
+	t.Parallel()
 	es := make([]Entry, 0, n)
 	for i := range n {
 		status := "open"
@@ -287,6 +288,7 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 	}
 	es = append(es, parse("docs/hub.md", []byte("---\nid: HUB\n---\nThe hub.\n")))
 	x := fromEntries(es)
+	var ops []cost.Op
 	for _, q := range []struct {
 		name, filter string
 		want         int
@@ -299,8 +301,9 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 		if err != nil || len(got) != q.want {
 			t.Errorf("%s: %d items, %v; want %d", q.name, len(got), err, q.want)
 		}
-		cost.AtMost(t, q.name, budget/2, func() { _, _ = Query(x, "", q.filter) })
+		ops = append(ops, cost.Op{Name: q.name, Run: func() { _, _ = Query(x, "", q.filter) }})
 	}
+	cost.EachAtMost(t, budget/2, ops...)
 }
 
 // traceOf gives the trace that the index keeps for its generation, or nil.

@@ -325,7 +325,7 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
 // new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
 // SE cannot run, with its remedy; and the state, the next step and the last handover after a compaction or a clear,
-// when the agent lost them (F6). The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
+// when the agent lost them (F6). Where no commit may stand, as on the default branch, it says so. The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
 // the handover is in se next, and se cfg lists the changed settings (C33).
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
@@ -353,6 +353,9 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	lines, own := machinery(x)
 	lines = append(lines, shell...)
+	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
+		lines = append(lines, cause+": before the first commit, "+fix)
+	}
 	var st Status
 	var err, herr, serr error
 	switch Source(ev) {

@@ -131,6 +131,15 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if changed || all || folder {
 		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
 	}
+	if all && len(rules) == 0 {
+		fs, err := beside(x)
+		if err != nil {
+			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --all again")
+		}
+		if len(fs) > 0 {
+			a.Result += fmt.Sprintf("\nand %d open in the project, which stop no push:\n", len(fs)) + strings.Join(lines(fs), "\n")
+		}
+	}
 	return res.Tell(a)
 }
 
@@ -316,9 +325,14 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 }
 
 // paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
-// call, Q1). whole says that ps is the whole tree.
+// call, Q1). whole says that ps is the whole tree. An owner can check the same files beside this run, as at the start of
+// the hub, and the texts that this run read can be the older ones: so the owner checks after it what it kept.
 func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	res, err := unfolded(x, chat, ps, tree, whole)
+	if x.Hub != nil && len(ps) > 0 {
+		// Without an answer there is no owner, and one that comes later reads each file after this run.
+		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+	}
 	res.fold()
 	return res, err
 }
@@ -351,7 +365,7 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	var open []Look
 	if on {
 		var err error
-		if open, _, err = looks(t.x, t.graph()); err != nil {
+		if open, _, err = looks(t, t.graph()); err != nil {
 			return nil, err
 		}
 	}
@@ -470,7 +484,7 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 }
 
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
-// finding of chk-031 at its level in force (warnings now). They replace the file's earlier findings of chk-031, and
+// finding of its rule at the level in force (warnings now). They replace the file's earlier findings of these rules, and
 // of chk-037 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
 func (t *checkRun) prose(chat, p string) ([]Finding, error) {
@@ -483,14 +497,14 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	}
 	in := t.layers(chat)
 	found := []Finding{}
-	if severity, on := level(in, proseRule, ""); on {
-		for _, f := range Prose(b) {
-			f.Rule, f.Path, f.Severity = proseRule, p, severity
+	for _, f := range Prose(b) {
+		if severity, on := level(in, f.Rule, ""); on {
+			f.Path, f.Severity = p, severity
 			found = append(found, f)
 		}
 	}
 	if t.se() {
-		if err := t.keep(p, []string{toolRule, proseRule}, found); err != nil {
+		if err := t.keep(p, append(proseRules(), toolRule), found); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}

@@ -72,7 +72,7 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 	if t.broken != nil {
 		return nil, nil, t.broken
 	}
-	ls, _, err := looks(x, g)
+	ls, _, err := looks(t, g)
 	return g, ls, err
 }
 
@@ -90,7 +90,7 @@ func (t *checkRun) graph() *graph {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b)...)
+			all = append(all, nodesOf(p, b, t.needs())...)
 		}
 	}
 	return newGraph(all)
@@ -99,6 +99,7 @@ func (t *checkRun) graph() *graph {
 // past reads what the project was: at the base, the state of the last push, and at each commit since.
 type past struct {
 	x       sio.IO
+	needs   func() []string // the places of the requirements, as the process of today has them (checkRun.needs)
 	base    string
 	changed []string // the files that differ from the base now
 	log     []sio.Commit
@@ -250,7 +251,8 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
 // change of a test or of code can open a look. Where nothing has a text, it asks Git only for the line, and that once.
-func looks(x sio.IO, g *graph) (open []Look, still bool, err error) {
+func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
+	x := t.x
 	if !slices.ContainsFunc(g.nodes, Node.wants) {
 		if _, err := x.Files.Read(lineFile); err != nil {
 			if _, err := x.VCS.Tip("HEAD"); err != nil { // no commit yet
@@ -266,7 +268,7 @@ func looks(x sio.IO, g *graph) (open []Look, still bool, err error) {
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -413,7 +415,7 @@ func (h *past) at(rev, p string) []Node {
 	ns, ok := h.files[k]
 	if !ok {
 		if b, err := h.x.VCS.Show(rev, p); err == nil {
-			ns = nodesOf(p, b)
+			ns = nodesOf(p, b, h.needs())
 		}
 		h.files[k] = ns
 	}

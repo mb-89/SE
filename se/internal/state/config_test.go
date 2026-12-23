@@ -147,6 +147,32 @@ func TestStartAddsNoReport(t *testing.T) {
 	}
 }
 
+// Story 3: on the default branch of a project with a remote, the first commit by hand would stand where only se push writes.
+// The start says so before it, with the remedy; on a work branch, or with no remote, it says nothing.
+func TestStartNamesTheWorkBranchBeforeTheFirstCommit(t *testing.T) {
+	for _, src := range []string{"startup", "resume", "clear"} {
+		x, tree, g := project(t, "main")
+		_ = tree.Seed("se.yaml", []byte("{}\n"))
+		_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+		if a := Start(x, schema, startEvent(src)); strings.Contains(a.Result, "default branch") {
+			t.Errorf("%s with no remote: %q", src, a.Result)
+		}
+		if err := g.AddRemote("origin", "/o"); err != nil {
+			t.Fatal(err)
+		}
+		const want = "main is the default branch; only se push writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
+		if a := Start(x, schema, startEvent(src)); !strings.Contains(a.Result, want) {
+			t.Errorf("%s on main: %q; want %q", src, a.Result, want)
+		}
+		if err := g.CheckoutNew("work"); err != nil {
+			t.Fatal(err)
+		}
+		if a := Start(x, schema, startEvent(src)); strings.Contains(a.Result, "default branch") {
+			t.Errorf("%s on a work branch: %q", src, a.Result)
+		}
+	}
+}
+
 // AB5.5 (F6): after a compaction or a clear the agent lost its context, so the start gives the state and the next
 // step again, with no identity line.
 func TestStartRestatesAfterCompactAndClear(t *testing.T) {

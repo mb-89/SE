@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -36,6 +37,41 @@ func ReadUnderWay(f sio.Files) (u UnderWay, ok bool, err error) {
 		return UnderWay{}, false, fmt.Errorf("cannot read %s, which says whether uncommitted changes are put aside: %w", UnderWayPath, err)
 	}
 	return u, u.Branch != "", nil
+}
+
+// Merges knows whether a se push or a se release has a commit of its own checked out. What SE would work out from that
+// commit holds for nobody, so its parts wait until the command puts the branch back. After a command that was ended half
+// way that is also when a person checks a branch out.
+type Merges struct {
+	Files sio.Files
+	Git   interface{ Branch() (string, error) }
+
+	mu    sync.Mutex
+	quiet bool // no command has the tree, as long as the record did not change
+}
+
+// Heard takes in that the file p changed. A sender that says only that something changed names UnderWayPath.
+func (m *Merges) Heard(p string) {
+	if p == UnderWayPath {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.quiet = false
+	}
+}
+
+// Now starts no program, and reads the record only at first and after a change of it.
+func (m *Merges) Now() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.quiet {
+		return false
+	}
+	_, ok, err := ReadUnderWay(m.Files)
+	if m.quiet = !ok && err == nil; !ok {
+		return false
+	}
+	_, err = m.Git.Branch()
+	return err != nil
 }
 
 // Said tells what the record means to a person, and the command that puts all back.

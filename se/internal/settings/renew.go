@@ -21,28 +21,30 @@ const RenewName = "cfg/renew"
 const useRenew = "run se cfg renew: it writes the new key in place of each old one, with its value and its reason"
 
 // renamed gives the entry of the register es that an old key of a level names, or a key of an entry that is fixed, and the
-// key it has now; "" where the entry has none.
-func renamed(es []errid.Entry, key string) (e errid.Entry, now string, ok bool) {
+// keys it has now: more than one where a rule of before is several now, and none where the entry is fixed.
+func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool) {
 	old, finding := strings.CutPrefix(key, "finding.")
 	part := "level"
 	if !finding {
 		rest, isRule := strings.CutPrefix(key, "rule.")
 		i := strings.LastIndex(rest, ".")
 		if !isRule || i < 0 {
-			return e, "", false
+			return e, nil, false
 		}
 		old, part = rest[:i], rest[i+1:]
 	}
-	i := slices.IndexFunc(es, func(e errid.Entry) bool {
-		return old != "" && (old == e.Was || old == e.Name) || !finding && old == e.ID.String() && e.Fixed != ""
-	})
-	if i < 0 {
-		return e, "", false
+	for _, x := range es {
+		if (old == "" || old != x.Was && old != x.Name) && (finding || old != x.ID.String() || x.Fixed == "") {
+			continue
+		}
+		if !ok {
+			e, ok = x, true
+		}
+		if x.Fixed == "" && (part == "level" || part == "on") {
+			now = append(now, "rule."+x.ID.String()+"."+part)
+		}
 	}
-	if es[i].Fixed == "" && (part == "level" || part == "on") {
-		now = "rule." + es[i].ID.String() + "." + part
-	}
-	return es[i], now, true
+	return e, now, ok
 }
 
 // renew answers cfg/renew: each old key of se.yaml gets its name and its place of now, with its value, its reason and its
@@ -80,22 +82,31 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 			if known && placed(p, l.project[key], map[string]bool{at: true}) == nil {
 				continue
 			}
-			now, module := key, p.Module
+			names, module := []string{key}, p.Module
 			if !known {
-				_, now, _ = renamed(l.es, key)
+				_, names, _ = renamed(l.es, key)
 				module = ""
 			} else if p.Core {
 				module = ""
 			}
-			switch _, twice := set[now]; {
-			case now == "":
+			if len(names) == 0 {
 				left = append(left, key+" stays: SE has no key for it")
-			case now != key && twice:
-				left = append(left, key+" stays: "+now+" is set too; keep one of the two")
-			default:
-				set[now] = l.project[key]
-				done = append(done, fmt.Sprintf("%s is %s now, with the value %s", key, where(module, now), move(top, at, key, module, now)))
+				continue
 			}
+			if i := slices.IndexFunc(names, func(now string) bool { _, twice := set[now]; return now != key && twice }); i >= 0 {
+				left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
+				continue
+			}
+			value := move(top, at, key, module, names[0])
+			for _, now := range names[1:] { // several rules of now had this one key
+				m, _, i := lookup(top, names[0])
+				mm, rest, _ := lookup(top, now)
+				mm.Content = append(mm.Content, scalarNode(rest), m.Content[i+1])
+			}
+			for i, now := range names {
+				set[now], names[i] = l.project[key], where(module, now)
+			}
+			done = append(done, fmt.Sprintf("%s is %s now, with the value %s", key, strings.Join(names, " and "), value))
 		}
 		if len(done) == 0 {
 			return b, nil

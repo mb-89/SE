@@ -32,18 +32,18 @@ func proseWorld(t *testing.T, settings, text string) (sio.IO, *files.Fake) {
 	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}, tree
 }
 
-// CR-13 #829 (E6, F32, chk-031): SE checks its two prose rules itself: a sentence of more than 25 words, and a word
-// of its list. Each break is a finding of chk-031 at its level in force (warnings now), with the texts Vale gave.
+// CR-13 #829 (E6, F32): SE checks its two prose rules itself: a sentence of more than 25 words, and a word
+// of its list. Each break is a finding of its rule, chk-009 or chk-011, at the level in force (warnings now), with the texts Vale gave.
 func TestProseFindings(t *testing.T) {
 	text := "# A\n\nThis text leverages the tool.\n" + longSentence + "\n"
 	x, _ := proseWorld(t, "", text)
 	want := "2 findings\n" +
-		`docs/a.md:3: chk-031 warning (SE.Words: Use the common word 'use', not 'leverages' (ASD-STE100).); remedy: replace "leverages" with "use"` + "\n" +
-		`docs/a.md:4: chk-031 warning (SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).); remedy: split this sentence into shorter ones`
+		`docs/a.md:3: chk-011 warning (SE.Words: Use the common word 'use', not 'leverages' (ASD-STE100).); remedy: replace "leverages" with "use"` + "\n" +
+		`docs/a.md:4: chk-009 warning (SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).); remedy: split this sentence into shorter ones`
 	if a := Check(x, []string{"docs/a.md"}); a.Kind != cli.Done || a.Result != want {
 		t.Fatalf("got %+v\nwant %q", a, want)
 	}
-	if open := openOf(x); len(open) != 2 || open[0].Rule != "chk-031" || open[0].Line != 3 || open[1].Severity != "warning" {
+	if open := openOf(x); len(open) != 2 || open[0].Rule != "chk-011" || open[0].Line != 3 || open[1].Severity != "warning" {
 		t.Fatalf("open: %+v", open)
 	}
 	_ = x.Files.(*files.Fake).Seed("docs/a.md", []byte("# A\n\nThis text uses the tool.\n"+strings.TrimPrefix(longSentence, "One ")+"\n"))
@@ -54,12 +54,12 @@ func TestProseFindings(t *testing.T) {
 		t.Fatalf("open after the fix: %+v", open)
 	}
 	// The person's level of the rule applies; a rule switched off finds nothing.
-	x, _ = proseWorld(t, "rule.chk-031.level: error\n", text)
-	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "chk-031 error") {
+	x, _ = proseWorld(t, "rule.chk-011.level: error\n", text)
+	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "chk-011 error") || !strings.Contains(a.Result, "chk-009 warning") {
 		t.Fatalf("level error: %+v", a)
 	}
-	x, _ = proseWorld(t, "rule.chk-031.on: false\n", text)
-	if a := Check(x, []string{"docs/a.md"}); a.Result != "0 findings" {
+	x, _ = proseWorld(t, "rule.chk-011.on: false\n", text)
+	if a := Check(x, []string{"docs/a.md"}); !strings.HasPrefix(a.Result, "1 finding\n") || strings.Contains(a.Result, "chk-011") {
 		t.Fatalf("off: %+v", a)
 	}
 }
@@ -204,7 +204,7 @@ func TestProseTables(t *testing.T) {
 			t.Errorf("%s: %+v; want line %d, %s, %s", name, found, c.line, c.cause, c.remedy)
 		}
 	}
-	if e, _ := Expectation(proseRule); !strings.HasSuffix(e, "and each table has a header row (Key and Value on a key-value table)") {
+	if e, _ := Expectation("chk-031"); !strings.HasSuffix(e, "each table has a header row (Key and Value on a key-value table)") {
 		t.Errorf("the expectation of the prose rule is %q", e)
 	}
 }
@@ -239,7 +239,7 @@ func TestAfterRunsProse(t *testing.T) {
 	x, _ := proseWorld(t, "", "# A\n\nThis text leverages the tool.\n"+longSentence+"\n")
 	for _, tool := range []string{"Write", "Edit", "MultiEdit"} {
 		a := After(x, sio.Event{Kind: "post-tool", Name: tool, Args: `{"file_path": "docs/a.md"}`}, nil)
-		if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "2 findings\ndocs/a.md:3: chk-031 warning") {
+		if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "2 findings\ndocs/a.md:3: chk-011 warning") {
 			t.Fatalf("%s: %+v", tool, a)
 		}
 	}

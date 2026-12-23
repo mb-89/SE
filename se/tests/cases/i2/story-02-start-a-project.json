@@ -180,7 +180,7 @@
   },
   "want": {
    "stdout_contains": [
-    "chk-031 warning",
+    "chk-009 warning",
     "remedy: ",
     "E 0 C 0",
     "next: "

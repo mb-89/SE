@@ -217,7 +217,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 func TestReleaseProse(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	commit(t, tree, g, "README.md", "We leverage it.")
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "no tag: 1 open finding: chk-031 warning in "+
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "no tag: 1 open finding: chk-011 warning in "+
 		"README.md:1 (SE.Words: Use the common word 'use', not 'leverage' (ASD-STE100).)" {
 		t.Fatalf("break: %+v", a)
 	}
@@ -301,6 +301,14 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	}
 	o.SuiteOnly = nil
 	if a := refuseRelease(nil, o); len(a.Details) != 0 {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// A suite that go stopped at its time limit has no failed test, and no release goes on with it.
+func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
+	o := testsel.Outcome{OverTime: []string{"the package a was stopped after 10m"}}
+	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
 		t.Fatalf("%+v", a)
 	}
 }

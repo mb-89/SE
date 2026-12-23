@@ -99,7 +99,7 @@ func TestHistoryStyle(t *testing.T) {
 	}
 	for i := range 50 {
 		m := fmt.Sprintf("fix(x): repair %02d", i)
-		if i%2 == 0 {
+		if i%5 != 0 {
 			m += "\n\nWhy.\n\nSigned-off-by: A <a@b.c>"
 		}
 		ms = append(ms, m)
@@ -117,6 +117,55 @@ func TestHistoryStyle(t *testing.T) {
 		"such as \"fix(x): repair 49\", \"fix(x): repair 48\", \"fix(x): repair 47\".\nName a branch as the others: feature/."
 	if !strings.Contains(rules.Text(), want) {
 		t.Errorf("the text:\n%s\nlacks\n%s", rules.Text(), want)
+	}
+}
+
+// A trailer is advice only when a clear majority of the commits that a person made carries it, with a value that a new
+// commit can have too. The counts of obs, obs-html, runme and se-flow are those of their newest 50 commits.
+func TestTrailersOfTheHistory(t *testing.T) {
+	kinds := []string{"patch", "minor", "patch"}
+	kind := func(i int) string { return "Release-kind: " + kinds[i%3] }
+	agent := func(int) string { return "Co-Authored-By: An agent <a@b.c>\nClaude-Session: https://x.example/1" }
+	type some struct {
+		n       int
+		subject string
+		trailer func(i int) string // nil: none
+	}
+	for _, c := range []struct {
+		name string
+		cs   []some
+		want []string
+	}{
+		{"obs", []some{{45, "Integrate part-%d", kind}, {5, "Release v10.%d.0", nil}}, nil},
+		{"obs-html", []some{{44, "Integrate part-%d", kind}, {3, "Release v0.%d.0", nil}, {3, "Stand alone, step %d", nil}}, nil},
+		{"runme", []some{{6, "Windows: start %d", agent}}, nil},
+		{"se-flow", []some{{14, "Merge card/%d", agent}, {36, "The page shows card %d", agent}}, nil},
+		{"a new value each time", []some{{50, "repair %d", func(i int) string { return fmt.Sprintf("Change-Id: I%d", i) }}}, nil},
+		{"just over half", []some{{26, "repair %d", kind}, {24, "more %d", nil}}, nil},
+		{"too few to tell", []some{{4, "repair %d", kind}}, nil},
+		{"a clear majority beside merges", []some{{30, "Merge branch 'b%d'", nil}, {4, "more %d", nil}, {16, "repair %d", kind}},
+			[]string{"Release-kind"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var ms []string
+			for _, s := range c.cs {
+				for i := range s.n {
+					m := fmt.Sprintf(s.subject, i)
+					if s.trailer != nil {
+						m += "\n\n" + s.trailer(i)
+					}
+					ms = append(ms, m)
+				}
+			}
+			r := seed(t, map[string]string{"main.go": "x"})
+			rules, err := foreign.Read(r, history(t, r, ms, nil))
+			if err != nil || !slices.Equal(rules.Trailers, c.want) {
+				t.Errorf("the trailers are %v, %v; want %v", rules.Trailers, err, c.want)
+			}
+			if got := strings.Contains(rules.Text(), "with the trailer"); got != (c.want != nil) {
+				t.Errorf("the text:\n%s", rules.Text())
+			}
+		})
 	}
 }
 

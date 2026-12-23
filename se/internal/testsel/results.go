@@ -18,8 +18,8 @@ const (
 	owner         = checks.ModuleName
 )
 
-// Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip" or "pending" (not
-// run), and the hash of its inputs where the
+// Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip", "pending" (not
+// run) or "stopped" (go stopped its package at the time limit before the test ended), and the hash of its inputs where the
 // selector gives one (Go: the files of the packages the test builds from). A test tool that keeps its own selection
 // key (pytest-testmon, Jest) gives none (A9).
 type Result struct {

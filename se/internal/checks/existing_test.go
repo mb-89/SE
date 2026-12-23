@@ -26,17 +26,17 @@ func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 	x := ruleWorld(t, oldFiles())
 	a := Check(x, []string{"--all"})
 	ls := strings.Split(a.Result, "\n")
-	if a.Kind != cli.Done || len(ls) > 25 || ls[0] != "checked 62 files: 63 findings, 2 rules not checked" || !strings.HasPrefix(ls[1], "60 chk-031 warning in 30 files; ") {
+	if a.Kind != cli.Done || len(ls) > 25 || ls[0] != "checked 62 files: 63 findings, 2 rules not checked" || !strings.HasPrefix(ls[1], "60 chk-009 warning in 30 files; ") {
 		t.Fatalf("%d lines:\n%s", len(ls), a.Result)
 	}
 	for _, want := range []string{"  where: docs/guide 40, docs/api 20", "1 chk-030 warning; se help", "1 chk-038 warning; se help",
-		"1 chk-028 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check chk-031 docs/api", "a release needs every finding closed"} {
+		"1 chk-028 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check chk-009 docs/api", "a release needs every finding closed"} {
 		if !strings.Contains(a.Result, want) {
 			t.Errorf("no %q in:\n%s", want, a.Result)
 		}
 	}
 	for _, c := range []struct{ args, first, has string }{
-		{"chk-031 docs/api", "checked 10 files: 20 findings", "docs/api/p02.md:1: chk-031 warning"},
+		{"chk-009 docs/api", "checked 10 files: 20 findings", "docs/api/p02.md:1: chk-009 warning"},
 		{"docs/decisions", "checked 1 files: 1 finding", "docs/decisions/0001-use-go.md:1: chk-038 warning"},
 		{"chk-038", "checked 62 files: 1 finding", "chk-038 warning"},
 		{"chk-033 src", "checked 30 files: 0 findings, 1 rule not checked", ""},

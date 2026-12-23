@@ -50,7 +50,7 @@ func TestProseInForeignProject(t *testing.T) {
 	_ = tree.Seed("notes/a.md", []byte("We leverage it.\n"))
 	x := sio.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
-	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "chk-031 warning") {
+	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "chk-011 warning") {
 		t.Fatalf("%+v", a)
 	}
 	if o, err := Open(x); err != nil || o.Known {

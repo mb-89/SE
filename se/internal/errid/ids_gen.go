@@ -515,8 +515,6 @@ const (
 	ProseGuess known = "chk-012"
 	// ProseOnce: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
 	ProseOnce known = "chk-015"
-	// ProsePage: Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English).
-	ProsePage known = "chk-031"
 	// ProseParagraph: A paragraph has at most 6 sentences, so that a reader sees its point.
 	ProseParagraph known = "chk-010"
 	// ProseReader: A document names its reader, and holds only what that reader can act on or use (F32.e).
@@ -527,6 +525,8 @@ const (
 	ProseShape known = "chk-018"
 	// ProseSte: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it.
 	ProseSte known = "chk-017"
+	// ProseTable: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
+	ProseTable known = "chk-031"
 	// ProseVale: SE checks prose with Vale and SE's style (DEC-8c).
 	ProseVale known = "chk-024"
 	// ProseWords: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
@@ -856,9 +856,9 @@ func Rules() []Entry {
 		{ID: BoundaryGit, Name: "boundary.git", Level: "error"},
 		{ID: DepTidy, Name: "dep.tidy", Level: "error", Was: "dep-001"},
 		{ID: DepDuplicate, Name: "dep.duplicate", Level: "error", Was: "dep-002"},
-		{ID: ProseSentence, Name: "prose.sentence", Level: "warning"},
+		{ID: ProseSentence, Name: "prose.sentence", Level: "warning", Expects: "each sentence of the prose has at most 25 words", Was: "doc-003"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning"},
-		{ID: ProseWords, Name: "prose.words", Level: "warning"},
+		{ID: ProseWords, Name: "prose.words", Level: "warning", Expects: "the prose uses the common word, and no word of the blocked list", Was: "doc-003"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning"},
 		{ID: ProseForeshadow, Name: "prose.foreshadow", Level: "warning"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning"},
@@ -878,7 +878,7 @@ func Rules() []Entry {
 		{ID: TraceNothing, Name: "trace.nothing", Level: "warning", Expects: "every item, code file and test names an item it serves", Was: "trc-001"},
 		{ID: ContractUnused, Name: "contract.unused", Level: "error", Expects: "every contract of the project is used by an element", Was: "des-004"},
 		{ID: LinkBroken, Name: "link.broken", Level: "warning", Expects: "every Markdown link resolves to a file of the repository", Was: "doc-001"},
-		{ID: ProsePage, Name: "prose.page", Level: "warning", Expects: "prose has sentences of at most 25 words and no word of the blocked list, and each table has a header row (Key and Value on a key-value table)", Was: "doc-003"},
+		{ID: ProseTable, Name: "prose.table", Level: "warning", Expects: "each table has a header row (Key and Value on a key-value table)", Was: "doc-003"},
 		{ID: StepHeading, Name: "step.heading", Level: "warning", Expects: "each output of a step has every heading of the step's template", Was: "tpl-001"},
 		{ID: ModuleBlock, Name: "module.block", Level: "error", Expects: "only a module's own folder holds the entries of its block list", Was: "mod-001"},
 		{ID: TestFailed, Name: "test.failed", Level: "error", Expects: "every test passes", Was: "tst-001"},

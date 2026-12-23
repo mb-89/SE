@@ -322,7 +322,7 @@ func TestOwnRules(t *testing.T) {
 	}
 	x, tree := world(t, true)
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nWe leverage it.\n"))
-	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "chk-031 warning") {
+	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "chk-011 warning") {
 		t.Fatalf("prose: %d %q %q", code, out, errs)
 	}
 	if f := findingsOf(x); !strings.Contains(f, `"warning"`) || strings.Contains(f, "critical") {

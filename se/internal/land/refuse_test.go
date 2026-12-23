@@ -128,6 +128,28 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	}
 }
 
+// A package that go stopped at its time limit stops the push too: no test failed, and nobody knows whether they pass.
+func TestPushDevStopsAtAPackageOverItsTime(t *testing.T) {
+	x, tree, g := world(t)
+	for p, s := range map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	if _, err := g.CommitAll("a test", false); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if !slices.Contains(args, "test") {
+			return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "a", "TestGoFiles": ["a_test.go"]}` + "\n"}
+		}
+		return sio.Result{Exit: 1, Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"panic: test timed out after 10m0s\n"}
+{"Action":"fail","Package":"m/a"}
+`}
+	})
+	x.Programs, x.Clock = p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	refusedDev(t, x, "the package a was stopped after 10m; 1 test had not finished: TestA (on the merged tree)", "run them again when the machine is less busy")
+}
+
 // A test that a change reached and that has no pass since stops the push to dev (chk-003, F26.b). A test that gave two
 // results on the same files is a note: it stops nothing (chk-004, F26.c).
 func TestPushDevStopsAtATestWithNoPass(t *testing.T) {

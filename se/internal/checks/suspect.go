@@ -107,7 +107,7 @@ func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
 	var open []Look
 	var err error
 	if t.se() {
-		if open, _, err = looks(x, g); err != nil {
+		if open, _, err = looks(t, g); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -253,8 +253,12 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	if len(all) == 0 && len(open) == 0 {
+		place := "docs/requirements.md"
+		if at := newRun(x).needs(); len(at) > 0 {
+			place = strings.Join(at, ", ")
+		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
-			"requirements (docs/requirements.md: - R1: <text>), and each ID that a test names in a comment line serves: <id>")
+			"requirements (" + place + ": - R1: <text>), and each ID that a test names in a comment line serves: <id>")
 	}
 	var lines []string
 	if len(names) == 0 {

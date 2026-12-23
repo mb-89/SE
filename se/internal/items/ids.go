@@ -37,7 +37,9 @@ var (
 	sectionID = regexp.MustCompile(`^([A-Z]+-[A-Z]*\d+(?:\.\d+)*[a-z]?)(?:[ \t:]|$)`)
 	heading   = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	fence     = regexp.MustCompile("^(?:```|~~~)")
-	codeSpan  = regexp.MustCompile("`[^`]*`")
+	codeSpan  = regexp.MustCompile("``[^`](?:.*?[^`])?``|`[^`]*`")
+	// fenceMarks are the marks that begin a block of code. Marks of the same kind, as many or more, end it.
+	fenceMarks = regexp.MustCompile("^(?:(`{3,})[^`]*|(~{3,}).*)$")
 	// facetText is the place where the text of an item names a facet: "a. Merge: ...".
 	facetText = regexp.MustCompile(`(?:^|[^\w'’])([a-z])[.:)]\s`)
 	// aRecord is a word that says that a page speaks about items and defines none: a list of bugs or of removed items.

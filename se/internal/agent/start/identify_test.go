@@ -162,6 +162,17 @@ func TestIdentifyCost(t *testing.T) {
 	})
 }
 
+// Story 3: a file outside the steps, such as a glossary, is committed on a work branch: main moves only through se push.
+func TestTheAgentCommitsOnAWorkBranch(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Commit on a work branch, never on the default branch") {
+		t.Error("the agent file does not name the branch of a commit by hand")
+	}
+}
+
 // T11: story 1 makes the status bar the sign that SE is there. The agent file asks for an introduction only when the session
 // start asks for it, which is where no bar shows (I7).
 func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
@@ -178,6 +189,17 @@ func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Only when the session start asks for it (no status bar there), introduce yourself") {
 		t.Error("the agent file has the agent introduce itself where the bar shows")
+	}
+}
+
+// F8.h, story 3: SE gets to the point. The person reads the point first, then what they need to act on it.
+func TestTheAgentLeadsWithThePoint(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "The first sentence of each answer is its point: the result, the verdict or the one question") {
+		t.Error("the agent file does not make the agent lead with the point")
 	}
 }
 

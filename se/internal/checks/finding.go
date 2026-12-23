@@ -19,6 +19,7 @@ import (
 const (
 	FindingsName = "findings/checks"
 	FaultsName   = "findings/se"
+	familyName   = "findings/*" // of every part
 )
 
 // OwnFault says whether a finding of rule is a fault of SE itself, or of its setup, and not one of the project.

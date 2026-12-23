@@ -38,7 +38,7 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	}
 	if f, err := os.OpenFile(os.Getenv(startsLog), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-		line := name
+		line := strconv.Itoa(os.Getppid()) + " " + name
 		for i := 1; i < len(os.Args); i++ {
 			if name == "git" && strings.EqualFold(os.Args[i], "-c") { // the folder and the settings, which each call of git has
 				i++
@@ -72,7 +72,7 @@ func TestRealProgramStarts(t *testing.T) {
 	t.Parallel() // the two budget tests mostly wait, and a package has ten minutes
 	tmp := t.TempDir()
 	home, proj, run, bin, shims := filepath.Join(tmp, "home"), filepath.Join(tmp, "proj"), filepath.Join(tmp, "run"), filepath.Join(tmp, "bin"), filepath.Join(tmp, "shims")
-	for _, d := range []string{home, filepath.Join(proj, "a"), run, bin, shims} {
+	for _, d := range []string{home, filepath.Join(proj, "a"), filepath.Join(proj, "tests"), run, bin, shims} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestRealProgramStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("se.yaml", "{}\n")
-	write(".gitignore", "/.se/\n")
+	write(".gitignore", "/.se/\n/tests/now\n")
 	write("go.mod", "module p\n\ngo 1.24\n")
 	write("a/a.go", "// traces: a\npackage a\n\nfunc A() int { return 1 }\n")
 	write("a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n")
@@ -200,6 +200,19 @@ func TestRealProgramStarts(t *testing.T) {
 	bash := func(line string) func() int {
 		return event("PreToolUse", "Bash", `,"tool_name":"Bash","tool_input":{"command":"`+line+`"}`)
 	}
+	// commit makes a commit. It changes where the steps stand, which SE works out at the turn of a minute, or at once when a
+	// file of a step changes. The change here makes it come in the row of the commit, and in no other.
+	commit := func(text string) func() int {
+		return func() int {
+			if s := time.Now().Second(); s > 50 {
+				time.Sleep(time.Duration(61-s) * time.Second)
+			}
+			git("add", "-A")
+			git("commit", "--allow-empty", "-qm", text)
+			write("tests/now", text)
+			return 0
+		}
+	}
 	command := func(args ...string) func() int { return func() int { sh("", se, args...); return 1 } }
 
 	host := func() int {
@@ -262,23 +275,21 @@ func TestRealProgramStarts(t *testing.T) {
 		{"a session start after it", event("SessionStart", "", `,"source":"compact"`), 3},
 		{"se status", command("status"), 2},
 		{"se check --all", command("check", "--all"), 4},
-		// After a commit the state of the steps is worked out again within a minute, in 5 starts: they can come in any of these.
-		{"se push", func() int { git("commit", "-qam", "the work"); return command("push")() }, 38},
-		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 13},
+		{"a commit", commit("the work"), 12},
+		{"se push", command("push"), 36},
+		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 11},
 		// After a commit SE asks git once what is in it, and what is left. Most of it is no hook's work, so nothing waits.
+		{"the next commit", commit("more"), 12},
 		{"a prompt and two edits after a commit", func() int {
-			git("add", "-A")
-			git("commit", "--allow-empty", "-qm", "more")
 			return event("UserPromptSubmit", "", `,"prompt":"go on"`)() +
 				edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 3 }\n")() + edit("more.md", "# More\n\nGood.\n")()
-		}, 13},
+		}, 5},
 	}...)
 	if now := host(); now != was {
 		t.Errorf("the module host is process %d now and was %d; want one for the whole session", now, was)
 	}
-	// These three can have the 5 starts for the commit above, too.
-	check(row{"se next", command("next"), 9}, // it looks at the tree of now
-		row{"the session start after a clear", event("SessionStart", "", `,"source":"clear"`), 9},
+	check(row{"se next", command("next"), 6}, // it looks at the tree of now
+		row{"the session start after a clear", event("SessionStart", "", `,"source":"clear"`), 5},
 		row{"a prompt after a restart of the daemon", func() int {
 			st, err := daemon.Standing()
 			if err != nil {

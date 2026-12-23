@@ -63,13 +63,14 @@ func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
 	case e.Fixed != "":
 		return msg.Refuse(errid.SettingsLevelFixed, where+" sets the level of "+e.ID.String()+", which is fixed: "+e.Fixed,
 			"the level of a rule; an error that stops what you asked has nothing to turn down", "remove "+key+" from "+where)
-	case now == "":
+	case len(now) == 0:
 		return nil
 	}
-	remedy := "write " + now + " in place of " + key
+	names := strings.Join(now, " and ")
+	remedy := "write " + names + " in place of " + key
 	if where == ProjectFile {
 		remedy = useRenew
 	}
-	return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", which is "+now+" now",
+	return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", which is "+names+" now",
 		"the ID of the rule, as its finding shows it", remedy)
 }

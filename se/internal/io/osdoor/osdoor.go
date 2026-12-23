@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	sio "se/internal/io"
@@ -122,6 +123,7 @@ type Fake struct {
 	FailOut   map[string]string // the output a failing package operation gives: "install git": "E: ..." (C21.e2)
 	// Clock takes the time of a package operation (Takes); nil: no time
 	Clock  interface{ Sleep(time.Duration) }
+	mu     sync.Mutex // guards the maps below and Installed: two parts of SE use the system at the same time
 	taught map[string]sio.Result
 	env    map[string]string
 	locked map[string]bool
@@ -136,10 +138,18 @@ func NewFake(name string) *Fake {
 
 // Teach makes the fake answer a program run: line is the program and its arguments, joined with spaces. A run
 // answers from the longest taught line that is the run's line or its first words.
-func (f *Fake) Teach(line string, r sio.Result) { f.taught[line] = r }
+func (f *Fake) Teach(line string, r sio.Result) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.taught[line] = r
+}
 
 // SetEnv sets a variable of the fake's process environment.
-func (f *Fake) SetEnv(key, value string) { f.env[key] = value }
+func (f *Fake) SetEnv(key, value string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.env[key] = value
+}
 
 func (f *Fake) Name() (string, string, error) { return f.OS, f.Version, nil }
 
@@ -159,6 +169,8 @@ func (f *Fake) Abs(p string) (string, error) {
 
 func (f *Fake) Start(program string, args []string, _ map[string]string, _ string) (sio.Result, error) {
 	line := strings.TrimSpace(program + " " + strings.Join(args, " "))
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var keys []string
 	for k := range f.taught {
 		if line == k || strings.HasPrefix(line, k+" ") {
@@ -181,6 +193,8 @@ func (f *Fake) Start(program string, args []string, _ map[string]string, _ strin
 }
 
 func (f *Fake) Env(key string) (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	v, ok := f.env[key]
 	return v, ok, nil
 }
@@ -196,11 +210,17 @@ func (f *Fake) Lock(path string) (func(), error) {
 
 // TryLock takes the lock of the path at once; held when it is taken and not unlocked.
 func (f *Fake) TryLock(path string) (func(), bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.locked[path] {
 		return nil, true, nil
 	}
 	f.locked[path] = true
-	return func() { delete(f.locked, path) }, false, nil
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		delete(f.locked, path)
+	}, false, nil
 }
 
 // Mode sets the mode of a file on disk; a path that is not on disk is a file of the files fake: nothing to set.
@@ -221,6 +241,8 @@ func (f *Fake) Install(pkg string) error {
 	if err := f.op("install", name, m, args); err != nil {
 		return err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	switch {
 	case version != "":
 		f.Installed[name] = version
@@ -236,12 +258,16 @@ func (f *Fake) Remove(pkg string) error {
 	if err := f.op("remove", pkg, m, args); err != nil {
 		return err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	delete(f.Installed, pkg)
 	return nil
 }
 
 // Packages gives the packages on the machine.
 func (f *Fake) Packages() (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return maps.Clone(f.Installed), nil
 }
 

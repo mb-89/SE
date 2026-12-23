@@ -397,7 +397,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+tempMark) {
+		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+TempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}

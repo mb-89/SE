@@ -108,6 +108,8 @@ errors:
     description: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100).
     remedy: split the sentence
     level: warning
+    expects: each sentence of the prose has at most 25 words
+    was: doc-003
   - id: chk-010
     name: prose.paragraph
     description: A paragraph has at most 6 sentences, so that a reader sees its point.
@@ -118,6 +120,8 @@ errors:
     description: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
     remedy: use the word that the finding names
     level: warning
+    expects: the prose uses the common word, and no word of the blocked list
+    was: doc-003
   - id: chk-012
     name: prose.guess
     description: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point.
@@ -232,11 +236,11 @@ errors:
     expects: every Markdown link resolves to a file of the repository
     was: doc-001
   - id: chk-031
-    name: prose.page
-    description: Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English).
-    remedy: split the sentence, or use the word that the finding names
+    name: prose.table
+    description: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
+    remedy: write the header row that the finding names
     level: warning
-    expects: prose has sentences of at most 25 words and no word of the blocked list, and each table has a header row (Key and Value on a key-value table)
+    expects: each table has a header row (Key and Value on a key-value table)
     was: doc-003
   - id: chk-032
     name: step.heading
@@ -677,6 +681,7 @@ outside:
   editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
 ports:
   findings: {port: out finding, name: findings/checks}
+  open: {port: in finding, name: "findings/*"}
   faults: {port: out finding, name: findings/se}
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}

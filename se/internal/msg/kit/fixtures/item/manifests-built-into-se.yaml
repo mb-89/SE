@@ -419,20 +419,24 @@
         remedy: move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go
         was: dep-002
       - description: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100).
+        expects: each sentence of the prose has at most 25 words
         id: chk-009
         level: warning
         name: prose.sentence
         remedy: split the sentence
+        was: doc-003
       - description: A paragraph has at most 6 sentences, so that a reader sees its point.
         id: chk-010
         level: warning
         name: prose.paragraph
         remedy: split the paragraph, or put its facts in a list
       - description: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
+        expects: the prose uses the common word, and no word of the blocked list
         id: chk-011
         level: warning
         name: prose.words
         remedy: use the word that the finding names
+        was: doc-003
       - description: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point.
         id: chk-012
         level: warning
@@ -546,12 +550,12 @@
         name: link.broken
         remedy: correct the link, or add the file
         was: doc-001
-      - description: Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English).
-        expects: prose has sentences of at most 25 words and no word of the blocked list, and each table has a header row (Key and Value on a key-value table)
+      - description: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
+        expects: each table has a header row (Key and Value on a key-value table)
         id: chk-031
         level: warning
-        name: prose.page
-        remedy: split the sentence, or use the word that the finding names
+        name: prose.table
+        remedy: write the header row that the finding names
         was: doc-003
       - description: Each output of a step has every heading of the step's template, so that a reviewer finds each part.
         expects: each output of a step has every heading of the step's template
@@ -1053,6 +1057,7 @@
         topic: chk-009
         was:
           - prose.sentence
+          - doc-003
       - kind: rule
         text: 'A paragraph has at most 6 sentences, so that a reader sees its point. Remedy: split the paragraph, or put its facts in a list.'
         topic: chk-010
@@ -1063,6 +1068,7 @@
         topic: chk-011
         was:
           - prose.words
+          - doc-003
       - kind: rule
         text: 'Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point. Remedy: say what is known, or name the open point.'
         topic: chk-012
@@ -1168,10 +1174,10 @@
           - link.broken
           - doc-001
       - kind: rule
-        text: 'Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English). Remedy: split the sentence, or use the word that the finding names.'
+        text: 'Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d). Remedy: write the header row that the finding names.'
         topic: chk-031
         was:
-          - prose.page
+          - prose.table
           - doc-003
       - kind: rule
         text: 'Each output of a step has every heading of the step''s template, so that a reviewer finds each part. Remedy: add the heading that the finding names.'
@@ -1617,6 +1623,10 @@
         name:
           - log/append
         port: call log answer
+      open:
+        name:
+          - findings/*
+        port: in finding
       phase:
         name:
           - release/status
@@ -1702,7 +1712,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 908f45a1cdc0
+  hash: 7863e800be58
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

@@ -80,10 +80,16 @@ How you work:
 - A step may need a decision from the person: a decision, a place or a choice that its input does not give. Then ask
   the person for it. Name what is missing and, where you can, offer options with a proposal. Do not assume it, and
   write nothing that depends on it until the person answers.
+- The first sentence of each answer is its point: the result, the verdict or the one question. Then come the details, only
+  as many as the person needs to act.
+- Write simple technical English: common words, and sentences of at most 25 words.
 - A requirement needs an example: an input and the output the person expects. The person can give a
   requirement later, with no example. Then write it at once as they said it, with its check still open. Ask for one
   example, with your proposal. Run `se check` on the file: SE then warns until the example stands there. End no step
   and build nothing for it before the answer.
+- Commit on a work branch, never on the default branch: only `se push` writes that one. On it, run
+  `git switch -c <name>` before your first commit, also for a file outside the steps, such as a glossary. With no remote
+  the default branch is the work branch. In a project that se-flow manages, the flow names the branch.
 - Write no name of a person into a file unless the person gave it for that: say the role, such as "a test engineer". What
   you know of the person from elsewhere, such as their account, stays out of the project.
 - A choice of the person goes into the output of the step at once, with the options and the reason they gave.
