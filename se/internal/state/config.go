@@ -16,7 +16,6 @@ import (
 	"se/internal/io/releases"
 	"se/internal/keep"
 	"se/internal/learn"
-	"se/internal/process"
 	"se/internal/process/foreign"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
@@ -407,26 +406,6 @@ func Start(x sio.IO, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
 	}
 	return a
-}
-
-// sizeSaid is there once SE said on this machine that the project goes on with the full process.
-const sizeSaid = ".se/size.said.txt"
-
-// SizeNote says once on each machine, at the first start, that the project goes on with the full process though it sets
-// no size; "" else. A project with a process of its own has no size.
-func SizeNote(x sio.IO) string {
-	if Mode(x) != "SE" {
-		return ""
-	}
-	if _, err := x.Files.Read(sizeSaid); err == nil {
-		return ""
-	}
-	if own, err := process.ModelFiles(x.Files); err != nil || len(own) > 0 || !process.GoesOn(x.Files, x.VCS) {
-		return ""
-	}
-	_ = x.Files.Write(sizeSaid, []byte("said\n"), owner) // else the next start says it again
-	return "SE: the commits of this project hold steps of the full process, so it goes on with that one; the setting " +
-		process.SizeKey + " in " + settings.ProjectFile + ", small or full, decides it"
 }
 
 // Source says what started the session: startup, resume, clear or compact.

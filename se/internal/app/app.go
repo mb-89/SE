@@ -501,11 +501,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
-		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
-			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
-		}
-		return out
+		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session

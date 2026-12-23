@@ -12,3 +12,4 @@ Start: cc12e4c1d. Each cut has a commit of its own; `git revert` of it brings th
 | The calls E2.step and E2.gates, and the second names of api.Newer and api.CheckFormat | 45 | Nobody: no part of SE made these calls. |
 | The warning that a handover written by hand lacks the line Open step, Done or Next (Q5) | 26 | Who writes the note by hand is not told that a line is missing. The note still reaches the next session. |
 | The sentence that proposes the full process to a project that grew past the small one | 28, and 26 in work/state | Nobody tells the person after a step that the project is large. The answer of `se new` names the setting process.size. |
+| The sentence, once on each machine, that a project goes on with the full process though it sets no size | 21, and the file .se/size.said.txt | The person is not told why the project has the full process. It goes on with it as before, and `se state` shows its steps. |
