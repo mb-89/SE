@@ -435,7 +435,8 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
 	}
-	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
+	a.Need = m.need()
+	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
 }
 
 // answer gives the answer from the step definitions and the states.
