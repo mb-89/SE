@@ -1,7 +1,7 @@
 // Package hub is the machine's hub door (HUB1): an embedded NATS server in a detached `se hub` daemon, with one
 // account per workspace. Start starts the hub or joins the one that runs; Join lets a program that se started join
-// with the workspace token it inherits. The start logic runs against a Machine: the real machine (real.go,
-// daemon.go) in the door suite, the fake (fake.go) in memory.
+// with the workspace token it inherits. The start logic runs against a Machine: the real one (real.go, daemon.go), and
+// in the tests one in this process with the same daemon (local.go).
 package hub
 
 import (
@@ -55,9 +55,9 @@ type Conn interface {
 	Publish(subject string, data []byte) error
 	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
-	// Answer is Subscribe for a responder: of all responders of a subject, in this process and in others, one gets
-	// each request. So a request is done once, however many sessions are open.
-	Answer(subject string, fn func(data []byte) []byte) (stop func(), err error)
+	// Answer gives fn the requests on the subject of e, as an endpoint of a service (services.go). Only the hub's own
+	// connections answer: each other one gets errNoServer.
+	Answer(e Endpoint, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()

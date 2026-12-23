@@ -60,13 +60,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, itemFaults(h, text)...)
 		}
 		if h.Verdict {
-			v := words(line(text, "Verdict"))
-			switch {
-			case len(v) > 0 && v[0] == "failed":
-				out = append(out, h.In+` has the verdict "failed": repair the chapter, then review it again`)
-			case len(v) < 2 || v[0] != "passed":
-				out = append(out, h.In+` has no line "Verdict: passed, by <who>" or "Verdict: failed, by <who>"`)
-			}
+			out = append(out, verdictFaults(h, text)...)
 		}
 		for _, n := range h.Names {
 			from, err := textOf(f, n.From)
@@ -115,7 +109,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, `a line "Verdict: passed, by <who>" or "Verdict: failed, by <who>"`)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
@@ -127,6 +121,21 @@ func Asks(h msg.Hold) string {
 		return strings.Join(parts, "; ") + `; or a line "Skipped: ..." with the reason`
 	}
 	return strings.Join(parts, "; ")
+}
+
+// ItemText is an item that an output defines, with its text.
+type ItemText struct{ ID, Text string }
+
+// ItemTexts gives the items that the text of the hold's output defines.
+func ItemTexts(h msg.Hold, text string) []ItemText {
+	if h.Items == nil {
+		return nil
+	}
+	var out []ItemText
+	for _, id := range itemIDs(text, h.Items.Prefix) {
+		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
+	}
+	return out
 }
 
 // itemFaults gives the faults of the items a hold defines.

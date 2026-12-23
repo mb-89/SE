@@ -201,7 +201,7 @@ func TestLoad(t *testing.T) {
 		t.Errorf("the loaded list: %q", out)
 	}
 	l, err = Load(Config{List: "/elsewhere"}, "/h/jdoe", read)
-	if err != nil || l.Terms() != 0 {
-		t.Errorf("a missing list: %v, %d terms; want the public list alone", err, l.Terms())
+	if out, _, _ := l.Check(KindIssue, "Jane Roe"); err != nil || out != "Jane Roe" {
+		t.Errorf("a missing list: %v, %q; want the public list alone", err, out)
 	}
 }

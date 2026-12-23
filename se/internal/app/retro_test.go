@@ -1,10 +1,20 @@
 package app
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/learn"
+	retrospect "se/internal/learn/retro"
+	"se/internal/sedoc"
+	"se/std"
 )
 
 // F22.b: se retro in the shell writes the report into the local store and prints its bottom line and its place; it
@@ -46,5 +56,126 @@ func TestRetroInAForeignProject(t *testing.T) {
 	}
 	if _, err := tree.List(".se/retros"); err == nil {
 		t.Error("a foreign project has a retro")
+	}
+}
+
+// oneLongCall is the log of a session with one step that took all its time: a retro finds it.
+func oneLongCall(x sio.IO) {
+	x.Harness.(*harness.Fake).Chats = map[string][]string{"c1": {
+		`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
+		`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}}
+}
+
+// serves: F22.e
+// The document that a retro writes is one of its template, before and after the answers.
+func TestRetroDocumentFitsItsTemplate(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	oneLongCall(x)
+	x.Programs = p
+	defer answering(t, x)()
+	tp, err := sedoc.Load(std.FS, "retro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string) {
+		t.Helper()
+		b, err := x.Files.Read(".se/retros/retro-1/retro.yaml")
+		var raw, doc any
+		if err == nil {
+			err = yaml.Unmarshal(b, &raw)
+		}
+		if err == nil {
+			b, err = json.Marshal(raw)
+		}
+		if err == nil {
+			err = json.Unmarshal(b, &doc)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if errs := tp.Check(doc, sedoc.Complete); len(errs) > 0 {
+			t.Errorf("%s: %+v\n%s", when, errs, b)
+		}
+	}
+	if code, _, errs := run(x, "", "retro"); code != 0 {
+		t.Fatal(errs)
+	}
+	check("as written")
+	_, ds, err := learn.Decisions(x.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := learn.Decide(x, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://github.com/acme/app/issues/41#issuecomment-1", Body: "yes to all, and thanks\n1 yes", At: x.Clock.Now()}})
+	if err != nil || len(out) == 0 || out[0].Refusal != nil {
+		t.Fatalf("%+v %v", out, err)
+	}
+	check("answered")
+}
+
+// serves: F22.e
+// The agent gets the rows of the issue in which the person decides. It hands in the number of the issue alone: SE reads the
+// answer of the person there, writes it into the report and gives the brief once. What an agent says is no answer.
+func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	x.Programs = p
+	x.Env = harness.WithChat(x.Env, "s-41")
+	x.Env["FLOW_CACHE"] = "/tmp/copy"
+	x.Files.(*files.Fake).Temp = "/tmp"
+	oneLongCall(x)
+	text, isErr := callTool(t, x, "se_retro", `{}`)
+	_, ds, err := learn.Decisions(x.Files)
+	if err != nil || len(ds) < 2 {
+		t.Fatalf("%+v %v", ds, err)
+	}
+	if isErr || !strings.Contains(text, "Show the report to the person") || !strings.Contains(text, ds[0].Ref(1)) || !strings.Contains(text, "call se_retro_answer with its number") {
+		t.Fatalf("se_retro: %v %q", isErr, text)
+	}
+	before, _ := x.Files.Read(".se/retros/retro-1/retro.yaml")
+	refused := func(name, args, cause, remedy string) {
+		t.Helper()
+		text, isErr := callTool(t, x, "se_retro_answer", args)
+		after, _ := x.Files.Read(".se/retros/retro-1/retro.yaml")
+		if !isErr || !strings.Contains(text, cause) || !strings.Contains(text, remedy) || string(after) != string(before) {
+			t.Errorf("%s: %v %q", name, isErr, text)
+		}
+	}
+	copied := func(app, comment string) {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{
+			"repos/acme/app/issues?state=open": map[string]any{"data": []any{map[string]any{"number": 41, "body": retrospect.Rows(1, ds)}}},
+			"repos/acme/app/issues/41/comments?per_page=100": map[string]any{"data": []any{map[string]any{"html_url": "https://github.com/acme/app/issues/41#issuecomment-5",
+				"created_at": "2026-01-08T09:30:00Z", "author_association": "OWNER", "user": map[string]any{"type": "User"}, "performed_via_github_app": map[string]any{"claude": map[string]any{"slug": "claude"}}[app], "body": comment}}},
+		})
+		if err := x.Files.(*files.Fake).Seed("/tmp/copy/acme__app.json", b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused("no copy", `{"issue": 41}`, "wrk-002", "node .flow/flow.html waiting")
+	refused("an answer of the agent's own", `{"issue": 41, "answers": "[{\"decision\": \"1\", \"act\": \"bless\"}]"}`, "answers", "call se_retro_answer with the arguments its schema lists")
+	refused("no issue", `{"answers": "bless all"}`, "se_retro_answer", "schema")
+	copied("claude", "1 yes, the person said so in the chat")
+	refused("a comment that an agent wrote", `{"issue": 41}`, "1 of its comments are of agents or tools", "answer")
+	copied("", "1 yes, with a short name")
+	text, isErr = callTool(t, x, "se_retro_answer", `{"issue": 41}`)
+	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Count(text, "Write one issue for all of it") != 1 || !strings.Contains(text, "yes, with a short name") || !strings.Contains(text, "The report shows the answers: .se/retros/retro-1/manifest.md") {
+		t.Errorf("the answer of the person: %v %q", isErr, text)
+	}
+	_, ds, _ = learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.By != "person" || a.Source != "https://github.com/acme/app/issues/41#issuecomment-5" || a.At.Hour() != 9 {
+		t.Errorf("the record: %+v", a)
+	}
+}
+
+// Nobody has a command for it in a shell: the answers come from the issue.
+func TestRetroAnswerIsNoShellCommand(t *testing.T) {
+	x := hubWorld(t)
+	if code, _, errs := run(x, "", "retro", "answer"); code == 0 || errs == "" {
+		t.Errorf("%d %q", code, errs)
 	}
 }

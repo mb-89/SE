@@ -78,26 +78,13 @@ func matches(t *testing.T, text string) string {
 	return strings.Join(out, " ")
 }
 
-// R1: each short form runs; case is ignored; name: value needs the property.
+// R1: the short forms that only SE reads: a minus, and a path with a dot. Those that a page reads too are in the one table
+// (TestOneFilterLanguage).
 func TestShortFormRuns(t *testing.T) {
 	for text, want := range map[string]string{
-		"":                      "a.md b.md c.md",
-		"doors":                 "a.md c.md",
-		"DOORS":                 "a.md c.md",
-		"status: done":          "a.md",
-		"status: o*":            "a.md b.md",
-		"not status: done":      "b.md c.md",
 		"-doors":                "b.md",
-		"doors and interface":   "c.md",
-		"doors interface":       "c.md",
-		"windows or interface":  "b.md c.md",
 		"(windows or doors) -c": "a.md b.md",
-		"/wind.ws/":             "b.md",
-		"status: /^do/":         "a.md",
-		`"doors open"`:          "a.md",
-		"kind: inter":           "c.md",
 		"file.path: b":          "b.md",
-		"colour: red":           "",
 	} {
 		if got := matches(t, text); got != want {
 			t.Errorf("%q matches %q; want %q", text, got, want)

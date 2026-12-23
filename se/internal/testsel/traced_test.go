@@ -16,7 +16,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const (
@@ -48,8 +48,8 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 	p, out := programs.NewFake(), feeRun
 	p.TeachProgram("pytest", func([]string, string) sio.Result { return sio.Result{Stdout: out} })
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
 		Calls: sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}}, write, &out
@@ -205,5 +205,37 @@ func TestEveryTestRunsTheTestCommand(t *testing.T) {
 		if ran, no, err := RunCommand(x, c.command); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
 			t.Errorf("%q: the push runs it again: %v %v %v", c.command, ran, no, err)
 		}
+	}
+}
+
+// The test command of the project passed: each test that serves a requirement counts as passed on this code. A test that se
+// test saw fail on the same code stays failed, also when a page changed since.
+// serves: F31.b
+func TestAKeptFailStays(t *testing.T) {
+	x, write, out := feeWorld(t)
+	*out = "PASSED tests/test_fee.py::test_free\nFAILED tests/test_fee.py::test_max - assert 20 == 15\n1 failed, 1 passed in 0.01s\n"
+	Test(x, []string{"--all"}, nil)
+	for _, page := range []string{"", "a page\n"} {
+		if page != "" {
+			write("README.md", page)
+		}
+		x.Clock.(*clock.Fake).Advance(time.Minute)
+		if err := AllPass(x); err != nil {
+			t.Fatal(err)
+		}
+		if got := reqStates(t, x); got != "R1 test failed, R2 fine" {
+			t.Errorf("with the page %q: %s", page, got)
+		}
+	}
+	write("fee.py", "def fee(h): return 15\n\n")
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("the code changed: %s", got)
+	}
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	if err := AllPass(x); err != nil {
+		t.Fatal(err)
+	}
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
+		t.Errorf("the command passed on the new code: %s", got)
 	}
 }

@@ -71,6 +71,7 @@ func TestDerivedValueShowsAtItsUse(t *testing.T) {
 }
 
 // D-2 (the card, C11.c): a derivation with a condition is refused as an error finding; no result is shown.
+// serves: C11.c
 func TestDerivationWithConditionIsRefused(t *testing.T) {
 	p := loadProject()
 	p["docs/F12.md"] = strings.Replace(p["docs/F12.md"], `[[#max-load]] * [[#safety-factor]]`,
@@ -94,6 +95,7 @@ func TestDerivationWithConditionIsRefused(t *testing.T) {
 }
 
 // D-3 (the card, C11.d): a changed input marks the kept result out of date; the next read computes again.
+// serves: C11.d
 func TestChangedInputMarksCachedResultOutOfDate(t *testing.T) {
 	s := newServer(t, loadProject(), nil)
 	if u := uses(t, s.get("docs/A.md"))["F12#design-load"]; u["shown"] != "1800 kg" {
@@ -179,6 +181,7 @@ func TestMissingInputIsAFinding(t *testing.T) {
 
 // D-9 (C11.a, C11.b; an aid to the inspection): the sample project holds inputs (a decision, a measurement, a
 // guess) and derivations over them, and every value resolves with no finding.
+// serves: C11.a, C11.b
 func TestSampleProject(t *testing.T) {
 	dir := "testdata/derived-sample"
 	es, err := os.ReadDir(dir)

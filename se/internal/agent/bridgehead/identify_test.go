@@ -7,7 +7,7 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/io/releases"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The world of the identity tests (AB1.3): the person's home, the installed SE and its README.
@@ -20,7 +20,7 @@ const (
 // seBand seeds f with SE's plugin and the band's module at user scope (MS1.3), as AB1.1's install writes them.
 func seBand(f *files.Fake) error {
 	for p, s := range map[string]string{
-		".claude-plugin/plugin.json": `{"name":"se","version":"7.4.0"}`,
+		".claude-plugin/plugin.json": `{"name":"se","version":"1.2.3"}`,
 		"hooks/hooks.json":           `{"hooks":{},"modules":["./register.tsx"]}`,
 		"hooks/register.tsx":         "export default function register() {}\n",
 	} {
@@ -74,7 +74,7 @@ func identified(t *testing.T, what string, code int, out, errs string) hookOut {
 		t.Errorf("%s: stdout %q is no hook JSON: %v", what, out, err)
 	}
 	for _, s := range []struct{ name, text string }{{"systemMessage", a.Notice}, {"context", a.Spec.Context}} {
-		for _, want := range []string{"SE " + releases.This, idReadme, "/se:help"} {
+		for _, want := range []string{"SE " + releases.This(), idReadme, "/se:help"} {
 			if !strings.Contains(s.text, want) {
 				t.Errorf("%s: %s %q; want %q in it", what, s.name, s.text, want)
 			}
@@ -89,14 +89,14 @@ func identified(t *testing.T, what string, code int, out, errs string) hookOut {
 // T1 (card, no-bar path): a cloud session's start names SE, its version and its documentation, for the person and
 // for the agent.
 func TestStartupNamesSEAndDocs(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	code, out, errs := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
 	identified(t, "startup in a cloud session", code, out, errs)
 }
 
 // T2: clear and resume identify as startup does; a resume adds the restated state after it (AB4.3).
 func TestClearAndResumeIdentify(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	code, out, errs := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
 	first := identified(t, "startup", code, out, errs)
 	for _, src := range []string{"clear", "resume"} {
@@ -114,7 +114,7 @@ func TestClearAndResumeIdentify(t *testing.T) {
 
 // T3: a SessionStart after a compaction adds no identity, on either path; only the restated state (AB4.3).
 func TestCompactIsSilent(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	for _, entry := range []string{"remote", "cli"} {
 		code, out, errs := Run(startEvent("compact"), idEnv(entry), h.Hub(), idFiles(t, false))
 		if code != 0 || errs != "" || !strings.HasPrefix(out, "[SE] state after compaction") ||
@@ -135,7 +135,7 @@ func TestIdentifyWithNoHub(t *testing.T) {
 // T9 (card, bar path; MS1.3 B5): where SE's band shows, in the terminal or in a cloud session in the app, the start
 // adds nothing, with a hub or without. The notice "This session shows no SE status bar" never comes there.
 func TestBarShowsNothingAdded(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	for _, entry := range []string{"cli", "remote"} {
 		for _, src := range []string{"startup", "clear", "resume"} {
 			want := ""
@@ -177,7 +177,7 @@ func withBar(env map[string]string) map[string]string {
 // other project gets it.
 func TestAProjectWithNoMarkSaysSo(t *testing.T) {
 	for text, want := range map[string]int{"learn.retro_every: 10\n": 1, "": 1, "project:\n  name: x\n": 0, "runme:\n  run: x\n": 0} {
-		h := fakehub.New(t, Instance)
+		h := hubkit.New(t, Instance)
 		f := barWorld()
 		_ = f.Seed("se.yaml", []byte(text))
 		_, out, _ := Run(startEvent("startup"), withBar(nil), h.Hub(), f)

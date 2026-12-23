@@ -43,7 +43,7 @@ func TestListEqualsContracts63(t *testing.T) {
 	for _, p := range s.Wiring.Followers("findings/*") {
 		readers[p.Instance] = true
 	}
-	// a reader of the family that writes a member keeps that member's lines (work writes findings/work, WQ5.2)
+	// a reader of the family that writes a member keeps that member's lines
 	want = without(want, func(inst, name string) bool {
 		lead, ok := s.Wiring.Lead(name)
 		return readers[inst] && msg.Family(name) == "findings/*" && !(ok && lead.Instance == inst)
@@ -146,7 +146,6 @@ func TestFamilyReaderCases(t *testing.T) {
 		`Reads example "the project needs SE 0.10" (MSG1 ` + "`Expects`)",
 		`Reads example "bad YAML in F12" (MSG1 ` + "`Expects`)",
 		`Reads example "an output of step 6.3 is missing" (MSG1 ` + "`Expects`)",
-		`Reads example "a waiting item with two state labels" (MSG1 ` + "`Expects`)",
 		"Refuses a newer major version: the example message with v: 2; a refusal with Q5",
 	}
 	for _, r := range []string{"agent", "pages", "work"} {
@@ -247,13 +246,13 @@ const claimOne = `package settings
 import (
 	"testing"
 
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // TestRead reads.
 //
 // Contract: CT.pages.item/changed.1
-func TestRead(t *testing.T) { _ = fakehub.New }
+func TestRead(t *testing.T) { _ = hubkit.New }
 `
 
 // A-3: a case claimed by one Go test passes; claimed by two it is an error that names both.
@@ -334,7 +333,7 @@ func TestTableIsCurrent(t *testing.T) {
 }
 
 // A-6: a test file that claims a contract case imports no other element's package and not the real hub; it
-// uses the stand-ins (msg, kit, fakehub) and doors (Q11.b).
+// uses the stand-ins (msg, kit, hubkit) and doors (Q11.b).
 func TestElementTestsImportNoOtherElement(t *testing.T) {
 	elems := Elements(load(t))
 	if elems["settings"] != "se/internal/settings" {
@@ -344,7 +343,7 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 	if f := ImportFaults(ok, elems); len(f) != 0 {
 		t.Errorf("stand-ins only: %v", f)
 	}
-	badSrc := strings.Replace(claimOne, `"se/internal/testkit/fakehub"`, `"se/internal/hub/fakehub"
+	badSrc := strings.Replace(claimOne, `"se/internal/testkit/hubkit"`, `"se/internal/testkit/hubkit"
 	"se/internal/items"
 	"se/internal/hub"`, 1)
 	bad := claims(t, map[string]string{"se/internal/settings/read_test.go": badSrc})

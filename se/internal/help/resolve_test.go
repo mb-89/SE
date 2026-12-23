@@ -9,7 +9,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/templates"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // setting is one effective setting as ST1.1 writes it.
@@ -73,7 +73,7 @@ func TestNamesCommandRunsNone(t *testing.T) {
 	if !ok || len(a.Lines) == 0 || !strings.Contains(a.Lines[0], "se cfg get guard.git.force-push") {
 		t.Fatalf("the answer: %+v; want a line with se cfg get guard.git.force-push", a)
 	}
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.GivenMessages(SettingsName, toMessages(effective())...)
 	stop, err := Serve(h.Port())
 	if err != nil {
@@ -109,7 +109,7 @@ func TestUnknownKeyGivesClosest(t *testing.T) {
 // ask for another workspace sees only that workspace's settings.
 func TestSameAnswersAfterRestart(t *testing.T) {
 	ask := func(ss []*msg.Settings) *msg.Answer {
-		h := fakehub.New(t, instance)
+		h := hubkit.New(t, instance)
 		if ss != nil {
 			h.GivenMessages(SettingsName, toMessages(ss)...)
 		}
@@ -204,7 +204,7 @@ func TestTemplateEntryIsFound(t *testing.T) {
 		}
 	}
 	a := Answer(es, "requirement template")
-	for _, w := range []string{"Parents: Item.", "title (from Item)", "verification", "states what SE must do"} {
+	for _, w := range []string{"Parents: Item.", "title (from Item)", "facets", "states what SE must do"} {
 		if !strings.Contains(a.Text, w) {
 			t.Errorf("se help requirement template: %q; want %q", a.Text, w)
 		}

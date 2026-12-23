@@ -131,6 +131,30 @@ a change touches: nothing`,
 	}
 }
 
+// A facet is a question of its own (F31.a): what names another facet does not hang on it, and what names the whole does.
+func TestTraceOfAFacet(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"reqs/F1.md": "---\nid: F1\ntitle: Trace\ntemplate: requirement\nkind: functional\nstatement: \"SE shall trace:\"\nfacets:\n" +
+			"  - letter: a\n    name: Design\n    text: each element.\n  - letter: b\n    name: Tests\n    text: each test.\n" +
+			"  - letter: c\n    name: Gaps\n    text: each gap.\ntraces: [UC1]\n---\n",
+		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [F1.a, F1.b]\n---\n",
+		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [F1.b]\n---\n",
+		"src/a.go":     "// traces: D1\npackage src\n",
+	})
+	for id, want := range map[string]string{
+		"F1.a": "a change touches 2, in the order of work:\n  element     D1 (design/D1.md:6): serves F1.a, F1.b\n  code        src/a.go: serves D1",
+		"F1.c": "a change touches: nothing (a gap: nothing serves it)",
+	} {
+		want = id + " of F1 Trace (requirement, reqs/F1.md:2)\nrests on: nothing\n" + want
+		if a := Trace(x, []string{id}); a.Result != want {
+			t.Errorf("got\n%s\nwant\n%s", a.Result, want)
+		}
+	}
+	if a := Trace(x, []string{"F1.d"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet d") || a.Note.Remedy != "se trace F1" {
+		t.Errorf("a facet that is not there: %+v", a)
+	}
+}
+
 // The question goes over the items of a project as they are: an item in front matter, a gap, a loop, a file that is gone and
 // what no other item needs (F37.d).
 func TestTraceOfItems(t *testing.T) {
@@ -609,6 +633,36 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 	if got := looks(); len(got) != 0 || suspects() != 0 {
 		t.Errorf("all is looked at: %v, %d", got, suspects())
 	}
+}
+
+// An item that traces to nothing is an orphan of the trace, and the status counts it in S until it names an item (AB5.6).
+func TestTheTraceHasTheOrphans(t *testing.T) {
+	const f1, bare = "---\nid: F1\nkind: requirement\ntraces: [UC1]\n---\n\nIt works.\n", "docs/F1.md"
+	w := newOwned(t, map[string]string{"docs/UC1.md": "---\nid: UC1\nkind: story\n---\n\nUse it.\n",
+		bare: strings.Replace(f1, "UC1", "UC9", 1)})
+	is := func(what string, want ...string) {
+		t.Helper()
+		if _, err := Open(w.x); err != nil {
+			t.Fatal(err)
+		}
+		p, _ := w.x.Hub.Port(Instance)
+		v, err := p.Read(TraceName)
+		if err != nil || len(v.Messages) != 1 {
+			t.Fatalf("%s: the trace on the hub: %+v %v", what, v, err)
+		}
+		if got := v.Messages[0].(*msg.Trace).Orphans; !slices.Equal(got, want) {
+			t.Errorf("%s: the orphans %v; want %v", what, got, want)
+		}
+	}
+	is("a requirement that names no item", bare)
+	w.edit(bare, f1)
+	is("it names one")
+	w.edit(bare, strings.Replace(f1, "UC1", "", 1))
+	is("it names nothing", bare)
+	w.edit("fee.py", "x = 1\n")
+	is("a file of code with no serves line too", bare, "fee.py")
+	w.edit("fee.py", "# serves: UC1\nx = 1\n")
+	is("the code names an item", bare)
 }
 
 // A comma, a capital, a wrap or a mark-up is no change of a text; a value, a sign and a word are.

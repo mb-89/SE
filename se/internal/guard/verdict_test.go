@@ -2,12 +2,13 @@ package guard
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // manifests gives the built-in manifests.
@@ -88,6 +89,7 @@ func TestShellRulesFirst(t *testing.T) {
 
 // V4: a rule switched off in the session lets its actions through with one override line in the log; the other
 // rules still refuse.
+// serves: F51.c, F51.d, Q10
 func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session",
@@ -137,7 +139,7 @@ sentinel:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Given(SettingsName, "settings/a-session-setting.yaml")
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
@@ -159,6 +161,7 @@ sentinel:
 
 // V9: a rule at warn lets the action through and tells the agent why, with one finding line in the log.
 // git.no-verify ships at block (PS3.7, the person); a project lowers it to warn, so that a push stays possible.
+// serves: F51.b
 func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
@@ -176,6 +179,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 }
 
 // V10: the setting guard.<name> overrides the level of the manifest both ways; a value that is no level blocks.
+// serves: F51.b
 func TestLevelSettingOverrides(t *testing.T) {
 	for _, c := range []struct {
 		key, value string
@@ -258,7 +262,7 @@ commands:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
 	if err != nil {
@@ -277,25 +281,65 @@ commands:
 	}
 }
 
+// F8.b: a hand step of a built-in manifest that begins as a command is one that the guard can meet, never prose about it such as
+// "git push by the agent". A step in plain words is for the help alone. A sample manifest shows that the check tells them apart.
+func TestEachHandStepIsReal(t *testing.T) {
+	built := manifests(t)
+	for _, step := range unreal(t, built, built) {
+		t.Errorf("a built-in manifest replaces %q: the guard never meets it; remedy: name the command, or give the step a sentinel rule", step)
+	}
+	sample := &resolve.Manifest{Element: "sample", Commands: []resolve.Command{{Name: "vet-build",
+		Places: map[string]string{resolve.PlaceShell: "vets"}, Replaces: []string{"go vet ./...", "edit se.yaml by hand", "git push by the agent"}}}}
+	if got := unreal(t, built, []*resolve.Manifest{sample}); !slices.Equal(got, sample.Commands[0].Replaces[2:]) {
+		t.Errorf("the steps that are no command: %q", got)
+	}
+}
+
+// unreal gives the hand steps of the manifests ms that begin with a program which a rule of the built-in manifests watches, and that
+// no command line of an agent meets: a word is prose (by hand, by the agent), or the step does not meet its own entry.
+func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
+	t.Helper()
+	programs := map[string]bool{}
+	for _, m := range built {
+		for _, r := range m.Sentinel {
+			for _, p := range r.Match {
+				programs[strings.Fields(p.Pattern)[0]] = true
+			}
+		}
+	}
+	var out []string
+	_, commands, _ := Join(ms)
+	for _, c := range commands {
+		if c.Rule != replaced {
+			continue
+		}
+		words := strings.Fields(c.Match)
+		if _, ok := c.Meets(words, nil); programs[words[0]] && (!ok || slices.Contains(words, "by")) {
+			out = append(out, c.Match)
+		}
+	}
+	return out
+}
+
 // The switches of the sentinel are read anew for each rule that matches: an edit of se.yaml a moment ago holds. When the
 // files cannot be read, the rule holds at its default, and the refusal says what was not read.
 func TestSwitchesThatCannotBeRead(t *testing.T) {
 	push := action("agent", "hook", "git", "push", "--force", "origin", "main")
 	for _, c := range []struct {
 		name   string
-		follow func(h *fakehub.Hub) error
+		follow func(h *hubkit.Hub) error
 		want   func(v *msg.Verdict, err error) bool
 	}{
-		{"an edit", func(h *fakehub.Hub) error {
+		{"an edit", func(h *hubkit.Hub) error {
 			h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "project", By: "project", Why: "a spike"})
 			return nil
 		}, func(v *msg.Verdict, err error) bool { return err == nil && v.Allow }},
-		{"files that do not read", func(*fakehub.Hub) error { return errors.New("se.yaml is locked") },
+		{"files that do not read", func(*hubkit.Hub) error { return errors.New("se.yaml is locked") },
 			func(v *msg.Verdict, err error) bool {
 				return err == nil && !v.Allow && strings.Contains(v.Cause, "se.yaml is locked") && strings.Contains(v.Cause, SettingsName)
 			}},
 	} {
-		h := fakehub.New(t, Instance)
+		h := hubkit.New(t, Instance)
 		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 		e, err := New(h.Port(), session)
 		if err != nil {

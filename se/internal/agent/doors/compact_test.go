@@ -8,7 +8,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // state gives a work/state with the step, the out-of-date steps and Q.
@@ -30,7 +30,7 @@ func finding(id, rule, severity, path string, line int) *msg.Finding {
 }
 
 // restate gives the lines of the agent's port on h, failing t on an error.
-func restate(t *testing.T, h *fakehub.Hub, source, pkg string) []string {
+func restate(t *testing.T, h *hubkit.Hub, source, pkg string) []string {
 	t.Helper()
 	lines, err := Restate(h.Port(), source, pkg, clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)))
 	if err != nil {
@@ -49,7 +49,7 @@ func same(t *testing.T, what string, got, want []string) {
 
 // T1 (the card, in the module): the four lines of D4.
 func TestCompactionLines(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", []string{"3.3"}, 3))
 	h.GivenMessages("findings/checks", finding("a", "chk-002", "error", "docs/plan.md", 14),
 		finding("b", "prose.long", "warning", "docs/plan.md", 2))
@@ -64,7 +64,7 @@ func TestCompactionLines(t *testing.T) {
 
 // T2: a resume has its own head; with no package the head has none.
 func TestResumeHead(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", nil, 0))
 	same(t, "after a resume", restate(t, h, "resume", ""), []string{
 		"[SE] state after resume",
@@ -74,7 +74,7 @@ func TestResumeHead(t *testing.T) {
 
 // Q can be days old: se-flow counts it, not SE. The line says how old it is, as se status does.
 func TestTheRestateSaysHowOldQIs(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	st := state("", nil, 5)
 	st.Values["queued"] = "2026-12-10T09:00:00Z"
 	h.GivenMessages("work/state", st)
@@ -86,7 +86,7 @@ func TestTheRestateSaysHowOldQIs(t *testing.T) {
 
 // T3: the person's change at bless: no setting key or value in the lines.
 func TestNoSettings(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", nil, 0))
 	h.GivenMessages("settings/effective",
 		&msg.Settings{Type: "settings", V: 1, Key: "rule.chk-001.level", Value: "warn", Source: "session", By: "person"},
@@ -101,7 +101,7 @@ func TestNoSettings(t *testing.T) {
 
 // T4: the most severe first, at most 3, then a count; no warning or info.
 func TestOpenMostSevereFirstCapped(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("", nil, 0))
 	h.GivenMessages("findings/checks", finding("e1", "chk-002", "error", "b.md", 2),
 		finding("e2", "chk-002", "error", "a.md", 0), finding("w1", "prose.long", "warning", "a.md", 1),
@@ -117,18 +117,18 @@ func TestOpenMostSevereFirstCapped(t *testing.T) {
 
 // T5: parts with no value are left out (DEC-U62): only the head.
 func TestEmptyPartsLeftOut(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state("", []string{}, 0))
 	h.GivenMessages("findings/checks", finding("w", "prose.long", "warning", "a.md", 1))
 	same(t, "nothing to restate", restate(t, h, "compact", "AB4.3"), []string{"[SE] state after compaction: package AB4.3"})
-	h2 := fakehub.New(t, "agent")
+	h2 := hubkit.New(t, "agent")
 	h2.GivenMessages("work/state", state("", nil, "?"))
 	same(t, "Q not known", restate(t, h2, "compact", ""), []string{"[SE] state after compaction"})
 }
 
 // T6: no writer of any value: one line that says so, with the remedy.
 func TestNothingProvided(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	same(t, "no writer", restate(t, h, "compact", "AB4.3"), []string{
 		"[SE] state after compaction: package AB4.3; not known; remedy: run se once in the project to start SE's elements",
 	})
@@ -141,7 +141,7 @@ func TestUnderTwoHundredTokens(t *testing.T) {
 	for i := range out {
 		out[i] = long
 	}
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("work/state", state(long, out, 99))
 	var fs []msg.Message
 	for i := range 10 {
@@ -188,7 +188,7 @@ func TestRestateCUE(t *testing.T) {
 // T6b: the hub writes its own empty set into each workspace at once. While the others are still to write, that says
 // nothing about the project, so the state is not known yet.
 func TestOneEmptyWriterKnowsNothing(t *testing.T) {
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	h.GivenMessages("findings/hub")
 	same(t, "the hub alone", restate(t, h, "compact", "AB4.3"), []string{
 		"[SE] state after compaction: package AB4.3; not known; remedy: run se once in the project to start SE's elements",

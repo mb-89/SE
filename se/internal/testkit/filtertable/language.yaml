@@ -1,0 +1,76 @@
+# The filter language (IF4.e), as one table: which items each filter finds in the shell, in a session and on a page. Two
+# programs read a filter: SE's own (internal/items/filter) and the one of obs-html on a page. Both must give this table. A
+# difference is corrected in the program that is wrong; the table gets no exception.
+#
+# The regex signs here are the ones that Go and the browser read alike.
+items:
+  - id: WP1
+    fields: {title: The hall, state: done, owner: Ana Lima, serves: [IF4.c, F2.a]}
+    text: The doors of the hall open.
+  - id: WP2
+    fields: {title: The shed, state: waiting, owner: Tom Berg}
+    text: "The windows of the shed.\n\nThe word lighthouse stands only here."
+  - id: WP3
+    fields: {title: Doors and more, state: build, owner: Ana Sol, blessed: true, estimate_min: 40}
+    text: The doors of the barn.
+
+cases:
+  # nothing: every item
+  - {filter: "", finds: [WP1, WP2, WP3]}
+  # a word, in the title, in a field and in the text, in any letter case
+  - {filter: doors, finds: [WP1, WP3]}
+  - {filter: DOORS, finds: [WP1, WP3]}
+  - {filter: door, finds: [WP1, WP3]}
+  - {filter: lighthouse, finds: [WP2]}
+  - {filter: berg, finds: [WP2]}
+  - {filter: wp2, finds: [WP2]}
+  - {filter: nowhere, finds: []}
+  - {filter: '"hall open"', finds: [WP1]}
+  # a word that also stands in the template: an item is found by what it holds, not by what its template allows
+  - {filter: waiting, finds: [WP2]}
+  - {filter: build, finds: [WP3]}
+  - {filter: required, finds: []}
+  - {filter: queue, finds: []}
+  - {filter: empty, finds: []}
+  # the name of a field is a word of each item that has the field
+  - {filter: serves, finds: [WP1]}
+  # name: value
+  - {filter: "state: done", finds: [WP1]}
+  - {filter: "state:done", finds: [WP1]}
+  - {filter: "state: DONE", finds: [WP1]}
+  - {filter: "state: wait", finds: [WP2]}
+  - {filter: 'owner: "ana lima"', finds: [WP1]}
+  - {filter: "serves: F2", finds: [WP1]}
+  - {filter: "blessed: true", finds: [WP3]}
+  - {filter: "estimate_min: 40", finds: [WP3]}
+  - {filter: "title: shed", finds: [WP2]}
+  - {filter: "colour: red", finds: []}
+  - {filter: "blessed: false", finds: []}
+  # and, or, not, brackets
+  - {filter: doors and barn, finds: [WP3]}
+  - {filter: doors barn, finds: [WP3]}
+  - {filter: doors AND barn, finds: [WP3]}
+  - {filter: shed or barn, finds: [WP2, WP3]}
+  - {filter: "not state: done", finds: [WP2, WP3]}
+  - {filter: not doors, finds: [WP2]}
+  - {filter: "not blessed: true", finds: [WP1, WP2]}
+  - {filter: "shed or doors and barn", finds: [WP2, WP3]}
+  - {filter: "(shed or doors) and barn", finds: [WP3]}
+  - {filter: "doors and not (barn or shed)", finds: [WP1]}
+  # a wildcard
+  - {filter: "state: w*g", finds: [WP2]}
+  - {filter: "owner: a*", finds: [WP1, WP3]}
+  - {filter: "light*se", finds: [WP2]}
+  - {filter: "f2.*", finds: [WP1]}
+  # a regex
+  - {filter: "/d..rs of/", finds: [WP1, WP3]}
+  - {filter: "/DOORS OF THE B/", finds: [WP3]}
+  - {filter: "state: /^(done|build)$/", finds: [WP1, WP3]}
+  - {filter: 'title: /^the \w+$/', finds: [WP1, WP2]}
+  - {filter: "/[0-9]+x/", finds: []}
+  # what no program reads
+  - {filter: "(doors", refused: true}
+  - {filter: "doors)", refused: true}
+  - {filter: "state:", refused: true}
+  - {filter: "doors or", refused: true}
+  - {filter: "/[/", refused: true}

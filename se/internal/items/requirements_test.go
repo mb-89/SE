@@ -54,3 +54,33 @@ func TestTheIndexKnowsTheRequirements(t *testing.T) {
 		t.Errorf("rows of a page of notes: %+v", rs)
 	}
 }
+
+// A requirement item has its text in the front matter (PS2.7). It is a requirement whatever its field kind says, its text is
+// the statement with the facets, and each lettered facet is an ID of the page.
+func TestARequirementItemIsRead(t *testing.T) {
+	const page = "---\nid: F44\ntitle: Templates\ntemplate: requirement@708ee71f\nkind: functional\nstatement: SE shall check every item\n" +
+		"facets:\n  - letter: a\n    name: Derive\n    text: a person derives a template\n  - letter: d\n    name: Check\n    text: %s\n    traces: [UC4]\ntraces: [UC2, UC10]\n---\n"
+	b := []byte(fmt.Sprintf(page, "a wrong field is an error"))
+	rs := Requirements("docs/F44.md", b)
+	if len(rs) != 1 {
+		t.Fatalf("%+v; want one requirement", rs)
+	}
+	if r := rs[0]; r.Kind != KindRequirement || !r.Listed || r.Text != "SE shall check every item a. Derive: a person derives a template d. Check: a wrong field is an error" ||
+		!slices.Equal(r.On, []string{"UC2", "UC10", "UC4"}) {
+		t.Errorf("%+v", r)
+	}
+	if got := parse("docs/F44.md", b).Parts; !slices.Equal(got, []string{"F44.a", "F44.d"}) {
+		t.Errorf("the page defines %v; want its two facets", got)
+	}
+	if other := Requirements("docs/F44.md", []byte(fmt.Sprintf(page, "a wrong field is a warning"))); other[0].Text == rs[0].Text {
+		t.Error("a change of a facet does not change the text of the requirement")
+	}
+}
+
+// An entry of the RAID register in a file of its own is what its type says, and rests on what it comes from (BD1.2).
+func TestARaidEntryIsRead(t *testing.T) {
+	ds := Definitions("raid/R9.md", []byte("---\nid: R9\ntemplate: se-std/item/raid\ntype: risk\nstate: open\nfrom: Story 7, UC9; 5.6 walk\n---\n\nIt breaks\n"))
+	if len(ds) != 1 || ds[0].Kind != "risk" || ds[0].Listed || ds[0].Text != "It breaks" || !slices.Contains(ds[0].On, "UC9") || !slices.Contains(ds[0].On, "Story 7") {
+		t.Errorf("%+v", ds)
+	}
+}

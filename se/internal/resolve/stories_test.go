@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"slices"
 	"sort"
 	"strings"
@@ -162,6 +162,7 @@ func (d declared) command(words []string) (string, []string) {
 }
 
 // S1: every se command of the stories is declared once, in the place the story uses, with each flag as an input.
+// serves: IF4.b, Q20
 func TestStoryCommandsAreInOneManifest(t *testing.T) {
 	lines, runme := storyLines(t)
 	_, d := builtinManifests(t)
@@ -261,7 +262,7 @@ type contractRequests map[string]struct{ Commands []string }
 
 func readContracts(t *testing.T) (contractRequests, map[string]any) {
 	t.Helper()
-	cb, err := fakehub.ContractsJSON(t), error(nil)
+	cb, err := hubkit.ContractsJSON(t), error(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +274,7 @@ func readContracts(t *testing.T) (contractRequests, map[string]any) {
 	}
 	// the wires: each port of the plan with its one name (MOD1.2: the modules' ports, not wiring.yaml)
 	wires := map[string]any{}
-	w := fakehub.Contracts(t).Wiring
+	w := hubkit.Contracts(t).Wiring
 	for _, p := range w.Ports() {
 		if ns := w.NamesOf(p); len(ns) == 1 {
 			wires[p.String()] = ns[0]

@@ -73,13 +73,31 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.push-dev
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.git.push-release
   source: default
   type: settings
   v: 1
   value: block
 - by: se
+  key: guard.git.retro
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.no-example
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.private.send
   source: default
   type: settings
   v: 1
@@ -187,11 +205,41 @@
   v: 1
   value: ""
 - by: se
+  key: release.artifacts
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: release.branch
   source: default
   type: settings
   v: 1
   value: release
+- by: se
+  key: release.build
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.pages
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.places
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: release.version-file
+  source: default
+  type: settings
+  v: 1
+  value: ""
 - by: se
   key: rule.cfg-001.level
   source: default
@@ -535,6 +583,12 @@
   v: 1
   value: error
 - by: se
+  key: rule.chk-100.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -674,6 +728,12 @@
   value: error
 - by: se
   key: rule.itm-015.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.itm-025.level
   source: default
   type: settings
   v: 1

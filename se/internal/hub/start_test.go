@@ -12,17 +12,17 @@ import (
 	"se/internal/msg"
 )
 
-func fakeMachine() (*Fake, *clock.Fake) {
+func localMachine(t *testing.T) (*Local, *clock.Fake) {
 	c := clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))
-	return NewFake(c), c
+	return newLocal(t, c), c
 }
 
 func TestClaimHeldWaits(t *testing.T) {
 	t.Run("a fresh claim of another caller: wait, then join its hub", func(t *testing.T) {
-		f, c := fakeMachine()
+		f, c := localMachine(t)
 		f.HoldClaim(c.Now())
 		looks := 0
-		f.Other = func(f *Fake) { // the other caller's hub comes up after 5 looks
+		f.Other = func(f *Local) { // the other caller's hub comes up after 5 looks
 			if looks++; looks == 5 {
 				f.Other = nil
 				_ = f.Spawn()
@@ -39,9 +39,9 @@ func TestClaimHeldWaits(t *testing.T) {
 		}
 	})
 	t.Run("a fresh claim that never ends: no spawn, a refusal", func(t *testing.T) {
-		f, c := fakeMachine()
+		f, c := localMachine(t)
 		f.HoldClaim(c.Now())
-		f.Other = func(f *Fake) { f.HoldClaim(c.Now()) } // the other caller keeps its claim fresh
+		f.Other = func(f *Local) { f.HoldClaim(c.Now()) } // the other caller keeps its claim fresh
 		_, _, err := Start(f, c, "ws-one")
 		var r *msg.Refusal
 		if !errors.As(err, &r) {
@@ -52,7 +52,7 @@ func TestClaimHeldWaits(t *testing.T) {
 		}
 	})
 	t.Run("a stale claim is taken", func(t *testing.T) {
-		f, c := fakeMachine()
+		f, c := localMachine(t)
 		f.HoldClaim(c.Now().Add(-claimStale - time.Second))
 		conn, _, err := Start(f, c, "ws-one")
 		if err != nil {
@@ -68,7 +68,7 @@ func TestClaimHeldWaits(t *testing.T) {
 // A hook gives up at its own time over all its calls, also when the hub takes longer. The hub that it started may still
 // come: the claim stays, and the calls after it start no other one.
 func TestAHookGivesUpAtItsOwnTime(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	f.Silent = true
 	begin := c.Now()
 	until := begin.Add(localdoor.HookWait)
@@ -87,12 +87,12 @@ func TestAHookGivesUpAtItsOwnTime(t *testing.T) {
 }
 
 func TestStartGivesUp(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	f.Silent = true
 	start := c.Now()
 	_, _, err := Start(f, c, "ws-one")
 	var r *msg.Refusal
-	if !errors.As(err, &r) || !strings.Contains(r.Cause, startWait.String()+": no standing file") || r.Remedy == "" {
+	if !errors.As(err, &r) || !strings.Contains(r.Cause, startWait.String()+": not found") || r.Remedy == "" {
 		t.Fatalf("want a refusal that names the wait and what was missing, got %v", err)
 	}
 	if waited := c.Now().Sub(start); waited < startWait || waited > startWait+10*time.Millisecond {

@@ -130,6 +130,7 @@ ports:
   history: {port: call request answer, name: benchmark/history}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
+  services: {port: call request answer, name: hub/services}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
@@ -137,6 +138,7 @@ ports:
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
   cfg-renew: {port: call request answer, name: cfg/renew}
+  form: {port: call request answer, name: pages/form}
   doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}
   check: {port: call request item, name: checks/run}

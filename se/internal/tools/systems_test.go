@@ -14,6 +14,7 @@ const unsupported = "call-listener: error call-listener.unsupported-system: the 
 
 // E-2 (card, F62.d): the tool fails early on the faked system with its error line and exit 2. se gives exactly that
 // line and that exit code, and adds no line of its own.
+// serves: F62.d
 func TestFakedSystemNamesWhy(t *testing.T) {
 	r := newRig(t)
 	r.programs.TeachTool("call-listener", func([]string, string) sio.Result {

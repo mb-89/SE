@@ -11,14 +11,14 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/templates"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
-// server is the Items element under test: the instance items on the fake hub, on a files fake whose owner table
+// server is the Items element under test: the instance items on the test hub, on a files fake whose owner table
 // is the owner rule of items/put.
 type server struct {
 	t    *testing.T
-	hub  *fakehub.Hub
+	hub  *hubkit.Hub
 	tree *files.Fake
 	x    *Index
 	s    *Server
@@ -40,7 +40,7 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set 
 		es = append(es, parse(p, []byte(text)))
 	}
 	x := fromEntries(es)
-	h := fakehub.New(t, "items")
+	h := hubkit.New(t, "items")
 	s := NewServer(x, tree)
 	if set != nil {
 		rep := NewReporter(h.Port())
@@ -61,7 +61,7 @@ func contract(t *testing.T, name, part, example string) *msg.Request {
 	var c struct {
 		Requests map[string]map[string]json.RawMessage `json:"requests"`
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &c); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &c); err != nil {
 		t.Fatal(err)
 	}
 	var cases map[string]struct {
@@ -238,7 +238,7 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 	}{
 		{"benchmark in docs", "benchmark", put(map[string]any{}, "path", "docs/plan.md")},
 		{"process in findings", "process", put(map[string]any{}, "path", "docs/findings/a.md")},
-		{"process in retro", "process", put(map[string]any{}, "path", "docs/retro/r.md")},
+		{"process in retro", "process", put(map[string]any{}, "path", ".se/retros/r.md")},
 		{"process outside docs", "process", put(map[string]any{}, "path", "src/a.md")},
 		{"learn out by dots", "learn", put(map[string]any{}, "path", "docs/findings/../requirements/F12.md")},
 		{"learn absolute", "learn", put(map[string]any{}, "path", "/r/docs/findings/a.md")},
@@ -364,5 +364,34 @@ func TestItemsPutSourceIsTheStamp(t *testing.T) {
 	_, err := s.hub.AskAs("learn", "items/put", ask)
 	if r := kit.Refused(t, err); r != nil && !strings.HasPrefix(r.Cause, "learn does not own") {
 		t.Errorf("the cause %q", r.Cause)
+	}
+}
+
+// PG2.2: a returned form may make a new item in a path that an element owns, and in no other.
+func TestAPageMakesANewItem(t *testing.T) {
+	s := newServer(t, nil, nil)
+	ask := func(p string) *msg.Request {
+		return &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}}}
+	}
+	if it := answered(t)(s.hub.AskAs("pages", PutName, ask("docs/req/f9.md"))); it.Fields["id"] != "F9" {
+		t.Errorf("the new item: %+v", it)
+	}
+	if _, err := s.hub.AskAs("pages", PutName, ask("src/f9.md")); err == nil || !strings.Contains(err.Error(), "does not own") {
+		t.Errorf("a path that no element owns: %v", err)
+	}
+}
+
+// PG2.2: an answer that the person cleared goes out of the item; the null of another caller stays a value.
+func TestAClearedAnswerGoesOut(t *testing.T) {
+	s := newServer(t, map[string]string{"docs/req/f9.md": "---\nid: F9\nrationale: why\ntitle: T\n---\nBody.\n"}, nil)
+	ask := &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}}}
+	it := answered(t)(s.hub.AskAs("pages", PutName, ask))
+	if _, there := it.Fields["rationale"]; there || it.Fields["title"] != "T" || it.Body != "Body.\n" {
+		t.Errorf("%+v", it)
+	}
+	ask.Source = ""
+	it = answered(t)(s.hub.AskAs("process", PutName, ask))
+	if _, there := it.Fields["rationale"]; !there {
+		t.Errorf("a null of process: %+v", it)
 	}
 }

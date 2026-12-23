@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/probability",
+    "rule": "doc-101",
+    "observed": "6",
+    "allowed": "uint & >=1 & <=5"
+  }
+]

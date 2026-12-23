@@ -15,13 +15,6 @@ package msg
 	}
 }
 
-#values: "findings/*": {
-	examples: "a waiting item with two state labels": {
-		member: "findings/work"
-		then: "work.item.problem@WP-12": #Q5Finding & {rule: "work.item.problem", severity: "warning", remedy: "keep one state label on acme/app#12"}
-	}
-}
-
 #values: "plan/schedule": {
 	actions:   ["open the progress map"]
 	examples: "the progress map": {
@@ -109,7 +102,6 @@ package msg
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		calls: [
-			{name: "checks/verdict", ask: {args: target: "dev"}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 		]
 		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}

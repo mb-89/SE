@@ -104,6 +104,7 @@ func (r *rig) cached() []string {
 const buildLine = "se tool: building demo (first call after a change)\n"
 
 // T1 (F62.c, the card's test): the first call builds the tool and runs it; the second runs it with no build.
+// serves: F62.c
 func TestFirstCallBuildsSecondDoesNot(t *testing.T) {
 	r := newRig(t)
 	code, out, errs, err := r.launch(t, "demo")

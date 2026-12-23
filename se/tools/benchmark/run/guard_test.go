@@ -47,6 +47,7 @@ func stopped(t *testing.T, err error, key string, jobs ...string) {
 }
 
 // F55.d: the same fault in three jobs stops the run and is named. No session starts after it, and no record is written.
+// serves: F55.d
 func TestAFaultInThreeJobsStopsTheRun(t *testing.T) {
 	p := newPort()
 	b, o, _ := bench(p, "opus-4")
@@ -60,6 +61,7 @@ func TestAFaultInThreeJobsStopsTheRun(t *testing.T) {
 }
 
 // F55.d: a fault in two jobs does not stop the run. The record names it at its two jobs, and the answer counts it.
+// serves: F55.d
 func TestTwoFaultsAreRecorded(t *testing.T) {
 	p := newPort()
 	b, o, _ := bench(p, "opus-4")
@@ -90,6 +92,7 @@ func TestTwoFaultsAreRecorded(t *testing.T) {
 }
 
 // F55.d: different faults never add up. One with no ID counts by its cause, and an error that is no refusal by its text.
+// serves: F55.d
 func TestDifferentFaultsDoNotAdd(t *testing.T) {
 	b, o, _ := bench(newPort(), "opus-4")
 	o.faults = map[string]error{"t1-fix-the-typo/on": crash("har-001", "died"), "t1-fix-the-typo/off": crash("", "died"),
@@ -100,6 +103,7 @@ func TestDifferentFaultsDoNotAdd(t *testing.T) {
 }
 
 // F55.d: a task whose own check fails is a result, not a fault, however often it happens.
+// serves: F55.d
 func TestAFailedCheckIsNoFault(t *testing.T) {
 	p := newPort()
 	b, o, _ := bench(p, "opus-4")
@@ -118,6 +122,7 @@ func TestAFailedCheckIsNoFault(t *testing.T) {
 }
 
 // F55.d: a session that does not start is a fault too, also where the harness gives none and no error.
+// serves: F55.d
 func TestARefusedStartIsAFault(t *testing.T) {
 	b, o, _ := bench(newPort(), "opus-4")
 	o.noStart = func() error { return crash("har-002", "not signed in") }
