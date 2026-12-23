@@ -1,6 +1,8 @@
 package state
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"path"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 const (
@@ -41,7 +44,11 @@ func Handover(x sio.IO) cli.Answer {
 	if c, err := x.VCS.Head("HEAD"); err == nil {
 		head = c.ID
 	}
-	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head)), owner); err != nil {
+	was, err := x.Files.Read(handoverPath)
+	if err == nil || errors.Is(err, sio.ErrNotFound) { // a note that cannot be read stays
+		err = keep.Replace(x.Files, handoverPath, owner, was, []byte(handoverText(st, head, byHand(was))))
+	}
+	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
 	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
@@ -57,13 +64,69 @@ func IsHandoverFile(p string) bool {
 	return strings.EqualFold(path.Base(p), "handover.md")
 }
 
-// handoverText gives the note: its format line and the commit it was written at, then its body.
-func handoverText(st Status, head string) string {
+// before heads the text of the note that somebody wrote in the place of SE's own. It stays until a start has shown it (shown), or for as
+// long as somebody changes the note.
+const before = "The note before this one:"
+
+// shown is the key that a start puts into the note when it gave the kept text to a session.
+const shown = "shown"
+
+// byHand gives the text that the next note keeps of the note b: all of it when it is not as SE wrote it (sum), else the text that it
+// keeps itself and no start has shown. A line of the front matter that is none of SE's comes with it.
+func byHand(b []byte) string {
+	f, _ := keep.Cut(b)
+	body, mark, own := strings.TrimSpace(keep.LF(strings.TrimPrefix(f.Body, keep.BOM))), "", []string{}
+	seen := false
+	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
+		k, v, _ := strings.Cut(l, ": ")
+		switch k {
+		case "", "format", "head":
+		case shown:
+			seen = true
+		case "sum":
+			mark = v
+		default:
+			own = append(own, l)
+		}
+	}
+	if mark == sumOf(body) {
+		_, kept, _ := strings.Cut(body, "\n"+before+"\n")
+		if body = strings.TrimSpace(kept); seen {
+			body = ""
+		}
+	}
+	return strings.TrimSpace(strings.Join(own, "\n") + "\n\n" + body)
+}
+
+// tellShown writes into the note that a start has shown the text it keeps. Where that fails, the text stays for the next one.
+func tellShown(files sio.Files) {
+	b, err := files.Read(handoverPath)
+	f, ok := keep.Cut(b)
+	if err != nil || !ok || !strings.Contains(keep.LF(f.Body), "\n"+before+"\n") || strings.Contains(keep.LF("\n"+f.Head), "\n"+shown+": ") {
+		return
+	}
+	f.Head += shown + ": a start gave it to a session" + keep.EOL(f.Open)
+	_ = keep.Replace(files, handoverPath, owner, b, f.Bytes())
+}
+
+// sumOf is the mark of a text that SE wrote.
+func sumOf(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:4])
+}
+
+// handoverText gives the note: its format line, the commit it was written at and its mark, then its body, and the text
+// kept of the note before it.
+func handoverText(st Status, head, kept string) string {
+	body := handoverBody(st)
+	if kept != "" {
+		body += "\n\n" + before + "\n\n" + kept
+	}
 	front := "format: " + handoverFormat + "\n"
 	if head != "" {
 		front += "head: " + head + "\n"
 	}
-	return "---\n" + front + "---\n\n" + handoverBody(st) + "\n"
+	return "---\n" + front + "sum: " + sumOf(body) + "\n---\n\n" + body + "\n"
 }
 
 // handoverBody gives the open step, what was done and what is next.
