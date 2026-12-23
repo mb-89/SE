@@ -157,7 +157,6 @@ waiting:
       - internal/log.Notes.Serve
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
-      - internal/process.BriefOf
       - internal/resolve.CompileSchema
       - internal/resolve.Schema.Source
       - internal/sedoc.Registry.Code
@@ -182,7 +181,6 @@ names:
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [vc/write]}
-  - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}

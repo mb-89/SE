@@ -116,14 +116,14 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 		if hasError(fs) {
 			return nil, fs
 		}
-		return r.Steps(nil), nil
+		return r.Steps(), nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
 		return nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(nil), nil
+	return r.Steps(), nil
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

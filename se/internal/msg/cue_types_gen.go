@@ -228,8 +228,8 @@ type Step struct {
 
 	Kind string `json:"kind"`
 
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
 	State string `json:"state,omitzero"`
 
 	Inputs []string `json:"inputs,omitzero"`
