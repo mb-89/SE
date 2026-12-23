@@ -2208,6 +2208,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.agent.scripts/record.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent scripts/record: Takes the answer of example \"the end of a session with one script\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.scripts/record.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.agent.session/events.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent session/events: Writes example \"a compaction\": the value holds a message that meets then and the invariant",
@@ -5952,6 +5976,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.shell.scripts/record.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell scripts/record: Takes the answer of example \"the end of a session with one script\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.scripts/record.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.shell.work/state.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "shell work/state: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -8052,6 +8100,54 @@
   "run": {
    "args": {
     "case": "CT.learn.retro/run.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.scripts/record.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn scripts/record: Answers example \"the end of a session with one script\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.scripts/record.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.scripts/record.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn scripts/record: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.scripts/record.2"
    },
    "call": "pending"
   },

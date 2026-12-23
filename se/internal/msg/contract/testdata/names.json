@@ -291,6 +291,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "scripts/record": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "session/events": {
     "Kind": "value",
     "Type": "session",

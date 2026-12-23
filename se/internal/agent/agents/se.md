@@ -118,6 +118,9 @@ How you work in an SE project:
   checks in a comment line of its own: `serves: R1`.
 - Before you change a use case, a requirement or a design, run `se trace <id>`. It names all that rests on the item,
   over every step, in the order of work.
+- Write a one-off script and its output into `.se/scratch/`, and run it there. `se push` commits what is in it under
+  `docs/scripts/`. In a project that se-flow manages, run `se scripts` before you hand in an issue. Put its line into F9 of
+  the field report.
 - After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
   `se check --trace` gives it alone. The work is not done while a requirement is not fine.
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a

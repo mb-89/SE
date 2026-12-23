@@ -92,6 +92,7 @@ const (
 	handover = "git.handover"
 	home     = "templates.home"
 	replaced = "tools.replaced"
+	scratch  = "scripts.scratch"
 )
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
@@ -290,6 +291,11 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, x := range e.read(a, at) {
 		add(x)
+	}
+	if shell.Shell(a.Tool) {
+		if x := lost(runs, at); x != nil {
+			add(*x)
+		}
 	}
 	return out
 }

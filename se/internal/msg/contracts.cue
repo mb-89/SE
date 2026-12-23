@@ -707,6 +707,15 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "scripts/record": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "commits each file of the scratch folder with its output below docs/scripts/ after the private check, and gives the line for the field report (F54.e)"
+	wait:     60 // Git makes the commit
+	assume: args: close({})
+	guarantee: #Answer
+}
+
 #requests: "retro/accept": {
 	asks:    "request"
 	answers: "answer"

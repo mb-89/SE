@@ -13,6 +13,7 @@ Counts: 114 examples, 25 error cases, 730 generated tests, and 123 checks that a
 - warning: command 'doc get' (doc/get) is in no story
 - warning: command 'doc render' (doc/render) is in no story
 - warning: command 'id' (ids/take) is in no story
+- warning: command 'scripts' (scripts/record) is in no story
 - warning: command 'snapshot' (pages/snapshot) is in no story
 
 ## The rules
@@ -111,6 +112,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
 | `retro/accept` | request | request → answer | learn | agent, pages | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
+| `scripts/record` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
@@ -128,7 +130,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 118 tests
+### agent (Agent binding): 120 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -293,6 +295,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
+- `scripts/record`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the end of a session with one script": the fake responder gives it; the caller does not fail
 - `session/events`
   - Writes example "a compaction": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -485,7 +490,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 95 tests
+### shell (Command line): 97 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -635,6 +640,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
+- `scripts/record`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the end of a session with one script": the fake responder gives it; the caller does not fail
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)
@@ -820,7 +828,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 38 tests
+### learn (Learn): 40 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -877,6 +885,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `retro/run`
   - Answers example "/se:retro": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `scripts/record`
+  - Answers example "the end of a session with one script": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `session/events`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1373,7 +1384,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
-| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/accept, retro/run, session/events |
+| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/accept, retro/run, scripts/record, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
@@ -1434,7 +1445,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Process steps | items/changed, items/put (answer), items/query (answer) |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
-| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/accept (answer), retro/run (answer) |
+| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/accept (answer), retro/run (answer), scripts/record (answer) |
 | Learn | Command line | notes/add (answer) |
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |

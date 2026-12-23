@@ -685,6 +685,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push"},
 		{"release"},
 		{"retro"},
+		{"scripts"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},

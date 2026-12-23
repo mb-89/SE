@@ -28,6 +28,14 @@ var (
 	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")
 )
 
+// The folders of the one-off scripts of a session (F54.e). ScratchDir is where a session writes and runs them, with their
+// output: each checkout has its own, and Git ignores it. ScriptsDir is where se scripts and se push commit them. No check
+// and no test run reads that folder: a script stays as it ran.
+const (
+	ScratchDir = ".se/scratch/"
+	ScriptsDir = "docs/scripts/"
+)
+
 // Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
 // The text is the contract's text.
 type Refused struct{ Msg string }

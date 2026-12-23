@@ -169,6 +169,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.scripts.scratch
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
   key: guard.settings.agent-change
   source: default
   type: settings

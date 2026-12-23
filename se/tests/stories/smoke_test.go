@@ -34,6 +34,7 @@ func shellSmoke() map[string][]string {
 		"push":       {},
 		"retro":      {},
 		"release":    {},
+		"scripts":    {},
 		"status":     {},
 		"trust":      {"acme@v1.0.0"},
 	}
@@ -60,6 +61,7 @@ func toolSmoke() map[string]map[string]any {
 		"se_push":       {},
 		"se_retro":      {},
 		"se_release":    {},
+		"se_scripts":    {},
 	}
 }
 

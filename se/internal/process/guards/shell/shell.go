@@ -30,7 +30,7 @@ type Rules struct {
 const Guard = "guard.shell"
 
 // FileRoute is the remedy every refusal names (DEC-U28 rule 1).
-const FileRoute = "write the script to a file in the session's scratch folder and run it by its path " +
+const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
 	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
 	"(git commit -F msg.txt, gh issue create --body-file b.md)"
 
@@ -292,6 +292,50 @@ func pwshValued(t string) bool {
 	return slices.ContainsFunc([]string{"-executionpolicy", "-workingdirectory", "-windowstyle", "-outputformat", "-inputformat",
 		"-configurationname", "-configurationfile", "-custompipename", "-settingsfile", "-psconsolefile"},
 		func(full string) bool { return prefixOf(t, full, 4) })
+}
+
+// IsScript says whether the ending of the file name p is that of a script.
+func IsScript(p string) bool {
+	return slices.Contains(strings.Fields(".py .sh .bash .zsh .ps1 .js .mjs .cjs .ts .rb .pl .php .lua .go .r .jl .sql .awk .jq .bat .cmd"),
+		strings.ToLower(path.Ext(strings.ReplaceAll(p, `\`, "/"))))
+}
+
+// ScriptOf gives the file of the script that a simple command runs by its path (python x.py, bash x.sh, node x.js,
+// pwsh -File x.ps1, or the script itself), or "".
+func ScriptOf(words []string) string {
+	if len(words) == 0 {
+		return ""
+	}
+	prog := Program(words[0])
+	ps := prog == "pwsh" || prog == "powershell"
+	runs := ps || strings.HasPrefix(prog, "python") || slices.Contains(strings.Fields("py bash sh zsh dash ksh node nodejs bun perl ruby php"), prog)
+	if IsScript(words[0]) && strings.ContainsAny(words[0], `/\`) {
+		return words[0]
+	}
+	if !runs {
+		return ""
+	}
+	code := "ep" // the options that take code or a module in place of a file
+	switch {
+	case strings.HasPrefix(prog, "py"):
+		code = "cm"
+	case strings.HasSuffix(prog, "sh"):
+		code = "c"
+	}
+	for i := 1; i < len(words); i++ {
+		w := words[i]
+		switch {
+		case ps && pwshValued(strings.ToLower(w)):
+			i++
+		case strings.HasPrefix(w, "-"):
+			if !ps && !strings.HasPrefix(w, "--") && strings.ContainsAny(w, code) {
+				return ""
+			}
+		default:
+			return w
+		}
+	}
+	return ""
 }
 
 // prefixOf is whether t is a prefix of the option full, at least n runes long (PowerShell takes abbreviations).

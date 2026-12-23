@@ -117,8 +117,11 @@ func partsOf(p, id string, b []byte) []string {
 }
 
 // Planted says whether p is test data (a testdata/ folder): its text and its faults are planted for a test, so no
-// rule of the project's own files reads it, and an ID in it is no item.
-func Planted(p string) bool { return slices.Contains(strings.Split(path.Dir(p), "/"), "testdata") }
+// rule of the project's own files reads it, and an ID in it is no item. A one-off script that SE keeps in docs/scripts/
+// (F54.e) is the same: it stays as it ran.
+func Planted(p string) bool {
+	return strings.HasPrefix(p, sio.ScriptsDir) || slices.Contains(strings.Split(path.Dir(p), "/"), "testdata")
+}
 
 // Known gives those of ids that the project holds: the ID of an item, or of a part of a page. twice gives, for each
 // of ids that two or more items name, the paths of these items by the ID in its normal form (VC2.5 U5).

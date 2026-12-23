@@ -79,6 +79,7 @@ ports:
   note: {port: call request answer, name: notes/add}
   notes-list: {port: call request note, name: notes/list}
   retro: {port: call request answer, name: retro/run}
+  scripts: {port: call request answer, name: scripts/record}
   accept: {port: call request answer, name: retro/accept}
   release-start: {port: call request answer, name: release/start}
   benchmark: {port: call request answer, name: benchmark/run}
