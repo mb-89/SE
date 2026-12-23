@@ -115,6 +115,7 @@ errors:
     description: A paragraph has at most 6 sentences, so that a reader sees its point.
     remedy: split the paragraph, or put its facts in a list
     level: warning
+    fixed: no program checks this rule yet
   - id: chk-011
     name: prose.words
     description: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
@@ -127,6 +128,7 @@ errors:
     description: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point.
     remedy: say what is known, or name the open point
     level: warning
+    fixed: no program checks this rule yet
   - id: chk-013
     name: prose.foreshadow
     description: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text.
@@ -137,6 +139,7 @@ errors:
     description: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
     remedy: put the items in a list or a table
     level: warning
+    fixed: no program checks this rule yet
   - id: chk-015
     name: prose.once
     description: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
@@ -193,6 +196,7 @@ errors:
     description: SE checks prose with Vale and SE's style (DEC-8c).
     remedy: install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH
     level: critical
+    fixed: no program checks this rule yet
   - id: chk-025
     name: id.twice
     description: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file.

@@ -371,13 +371,6 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-010.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "rule.chk-011.level",
   "Value": "warning",
   "Source": "default",
@@ -385,21 +378,7 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-012.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "rule.chk-013.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.chk-014.level",
   "Value": "warning",
   "Source": "default",
   "By": "se",
@@ -464,13 +443,6 @@
  {
   "Key": "rule.chk-023.level",
   "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.chk-024.level",
-  "Value": "critical",
   "Source": "default",
   "By": "se",
   "Why": ""

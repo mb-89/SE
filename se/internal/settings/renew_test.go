@@ -25,7 +25,7 @@ components:
   se:
     config:
       checks:
-        finding.prose.guess: info
+        finding.prose.bluf: info
         guard.git.handover: warn
 `})
 	x.s.Elsewhere = func(key string) bool { return strings.HasPrefix(key, "rule.chk-") && strings.HasSuffix(key, ".on") } // as se has it
@@ -41,7 +41,7 @@ components:
 		"# the first release has no examples\nrule.chk-001.level: warning\n",
 		"rule.chk-002.level: {value: warning, why: old notes, by: person}\n",
 		"rule.chk-035.level: {value: \"off\", why: no tests yet, by: person}\n",
-		"rule.chk-007.on: false\n", "rule.chk-012.level: info\n",
+		"rule.chk-007.on: false\n", "rule.chk-016.level: info\n",
 		"rule.chk-009.level: {value: error, why: a page for customers, by: person}\n",
 		"rule.chk-011.level: {value: error, why: a page for customers, by: person}\n",
 		"rule.chk-031.level: {value: error, why: a page for customers, by: person}\n", "my.own: 3 # nobody knows it\n",

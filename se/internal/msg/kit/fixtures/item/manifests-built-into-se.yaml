@@ -426,6 +426,7 @@
         remedy: split the sentence
         was: doc-003
       - description: A paragraph has at most 6 sentences, so that a reader sees its point.
+        fixed: no program checks this rule yet
         id: chk-010
         level: warning
         name: prose.paragraph
@@ -438,6 +439,7 @@
         remedy: use the word that the finding names
         was: doc-003
       - description: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point.
+        fixed: no program checks this rule yet
         id: chk-012
         level: warning
         name: prose.guess
@@ -448,6 +450,7 @@
         name: prose.foreshadow
         remedy: give the fact here, or link to it
       - description: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
+        fixed: no program checks this rule yet
         id: chk-014
         level: warning
         name: prose.enumeration
@@ -504,6 +507,7 @@
         remedy: add an entry to the errors of the module and use its constant
         was: err.shape
       - description: SE checks prose with Vale and SE's style (DEC-8c).
+        fixed: no program checks this rule yet
         id: chk-024
         level: critical
         name: prose.vale
@@ -1058,7 +1062,7 @@
         was:
           - prose.sentence
           - doc-003
-      - kind: rule
+      - kind: error
         text: 'A paragraph has at most 6 sentences, so that a reader sees its point. Remedy: split the paragraph, or put its facts in a list.'
         topic: chk-010
         was:
@@ -1069,7 +1073,7 @@
         was:
           - prose.words
           - doc-003
-      - kind: rule
+      - kind: error
         text: 'Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point. Remedy: say what is known, or name the open point.'
         topic: chk-012
         was:
@@ -1079,7 +1083,7 @@
         topic: chk-013
         was:
           - prose.foreshadow
-      - kind: rule
+      - kind: error
         text: 'Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d). Remedy: put the items in a list or a table.'
         topic: chk-014
         was:
@@ -1132,7 +1136,7 @@
         was:
           - err.shape
           - err.shape
-      - kind: rule
+      - kind: error
         text: 'SE checks prose with Vale and SE''s style (DEC-8c). Remedy: install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go''s bin folder on the PATH.'
         topic: chk-024
         was:
@@ -1712,7 +1716,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 7863e800be58
+  hash: 19a843824753
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

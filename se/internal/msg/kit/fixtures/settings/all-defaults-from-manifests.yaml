@@ -319,31 +319,13 @@
   v: 1
   value: warning
 - by: se
-  key: rule.chk-010.level
-  source: default
-  type: settings
-  v: 1
-  value: warning
-- by: se
   key: rule.chk-011.level
   source: default
   type: settings
   v: 1
   value: warning
 - by: se
-  key: rule.chk-012.level
-  source: default
-  type: settings
-  v: 1
-  value: warning
-- by: se
   key: rule.chk-013.level
-  source: default
-  type: settings
-  v: 1
-  value: warning
-- by: se
-  key: rule.chk-014.level
   source: default
   type: settings
   v: 1
@@ -402,12 +384,6 @@
   type: settings
   v: 1
   value: error
-- by: se
-  key: rule.chk-024.level
-  source: default
-  type: settings
-  v: 1
-  value: critical
 - by: se
   key: rule.chk-025.level
   source: default

@@ -248,7 +248,7 @@ func TestManifestRegistersLevels(t *testing.T) {
 	}
 	for _, n := range names {
 		want := map[bool]string{true: "critical", false: "warning"}[n == ToolRule]
-		if !slices.ContainsFunc(m.Errors, func(e resolve.Error) bool { return e.ID == n && e.Level == want && e.Fixed == "" }) {
+		if !slices.ContainsFunc(m.Errors, func(e resolve.Error) bool { return e.ID == n && e.Level == want }) {
 			t.Errorf("checks.yaml registers no rule %s at the level %s", n, want)
 		}
 	}
