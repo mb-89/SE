@@ -103,6 +103,7 @@ func turns(t *testing.T, n int, near, far *part, out sink) error {
 }
 
 // T4 (F60.a, IF8.b): the mix holds both sides of the call, each as loud as it was.
+// serves: F60.a, IF8.b
 func TestMixHoldsBoth(t *testing.T) {
 	near, far, out := &part{name: "n", from: &recording{hz: 440, each: steady(480)}}, &part{name: "f", from: &recording{hz: 1000, each: steady(480)}}, &speaker{}
 	if err := turns(t, 200, near, far, out); err != nil {
@@ -112,6 +113,26 @@ func TestMixHoldsBoth(t *testing.T) {
 	for hz, want := range map[float64]float64{440: 1, 1000: 1, 700: 0} {
 		if got := strength(s, hz); math.Abs(got-want) > 0.05 {
 			t.Errorf("%.0f Hz: %.2f; want %.0f", hz, got, want)
+		}
+	}
+}
+
+// The range of a telephone, 300 to 3,400 Hz, comes out of the mix within 1 dB, on each side: words stay words.
+// serves: IF8.a
+func TestTheMixKeepsSpeech(t *testing.T) {
+	for _, hz := range []float64{300, 1000, 3400} {
+		for _, near := range []bool{true, false} {
+			sides := []*part{{from: &recording{hz: hz, each: steady(480)}}, {from: &recording{each: steady(480)}}}
+			if !near {
+				sides[0], sides[1] = sides[1], sides[0]
+			}
+			out := &speaker{}
+			if err := turns(t, 100, sides[0], sides[1], out); err != nil {
+				t.Fatal(err)
+			}
+			if got := strength(out.played[ahead*3*channels:], hz); math.Abs(20*math.Log10(got)) > 1 {
+				t.Errorf("%.0f Hz, the near side %v: %.2f of it; want 1", hz, near, got)
+			}
 		}
 	}
 }

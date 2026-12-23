@@ -126,6 +126,7 @@ func refusal(t *testing.T, err error, id errid.ID, want ...string) {
 }
 
 // T1 (F66.a): a request on the hub reaches the command of the tool file, in the process of its session.
+// serves: F66.a
 func TestAHubRequestReachesTheTool(t *testing.T) {
 	h, d := started(t, map[string]string{"greeter": sample(t)})
 	for range 2 {
@@ -231,6 +232,7 @@ func TestAnInstalledModuleIsRegisteredToo(t *testing.T) {
 }
 
 // T4 (F66.c): the tool stands in registry/manifests when the hub opened the workspace, before any request.
+// serves: F66.b, F66.c
 func TestRegisteredWhenTheHubStarts(t *testing.T) {
 	h, d := started(t, map[string]string{"greeter": sample(t)})
 	elements := elements(h)
