@@ -1,0 +1,10 @@
+- person: the help of the one file
+  run: node flow.html help
+- person: what waits for me
+  run: node flow.html waiting
+- person: what a runner needs, and what is missing
+  run: node flow.html setup
+- person: what a worker is told
+  run: node flow.html how agent
+- person: the settings and where each comes from
+  run: node flow.html settings

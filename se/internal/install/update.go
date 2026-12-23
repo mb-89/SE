@@ -59,6 +59,20 @@ func Updates(x sio.IO) []string {
 	return slices.DeleteFunc(strings.Split(string(b), "\n"), func(l string) bool { return strings.TrimSpace(l) == "" })
 }
 
+// Removal says how SE goes from this machine: the start file that installed it removes it, for a program cannot take itself away
+// on each system. A clone that is gone is made again.
+func Removal(x sio.IO) string {
+	const again = "clone SE's repository again, then run RUNME.cmd setup remove in it"
+	l, err := readLock(x)
+	if err != nil || l.From == "" || x.Folder == nil {
+		return again
+	}
+	if _, err := x.Folder(l.From).Read("RUNME.cmd"); err != nil {
+		return again + "; it is no longer in " + l.From
+	}
+	return "run in a terminal: " + l.From + "/RUNME.cmd setup remove"
+}
+
 // Update is `se update`: it calls RUNME's update, which builds the new version and installs it, or goes back. A session
 // that is open works with the new one; only the agent text is one that the harness read at its start.
 func Update(x sio.IO, args []string, progress io.Writer) cli.Answer {

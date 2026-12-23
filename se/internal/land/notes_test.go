@@ -67,6 +67,33 @@ func TestNotesSinceLastTag(t *testing.T) {
 	}
 }
 
+// Story 2: the notes of a small project say which requirements are new, changed or gone since the last release. Git has them.
+func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	m := &messages{Fake: g}
+	x.VCS = m
+	need := func(lines string) {
+		t.Helper()
+		_ = tree.Seed("docs/need.md", []byte("# Need\n\n"+lines))
+		if _, err := g.Commit("step need", nil, []string{"docs/need.md"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	need("- R1: It counts pumps. Check: run it and see `2 pumps`.\n- R2: It counts valves. Check: see `3`.\n")
+	release(x, "y\n")
+	need("- R1: It counts pumps. Check: run it and see `4 pumps`.\n- R3: It prints a table. Check: run it with `-t` and see `2 | pumps`.\n")
+	a, out := release(x, "y\n")
+	if len(m.tags) != 2 {
+		t.Fatalf("got %+v\n%s\ntags %q", a, out, m.tags)
+	}
+	for i, want := range []string{"release 0.1.0\n\n- New: It counts pumps. (R1)\n- New: It counts valves. (R2)\n\n0.1.0 ",
+		"release 0.1.1\n\n- New: It prints a table. (R3)\n- Gone: It counts valves. (R2)\n\n0.1.1 "} {
+		if !strings.HasPrefix(m.tags[i], want) {
+			t.Errorf("tag %d says %q; want %q first", i, m.tags[i], want)
+		}
+	}
+}
+
 // An issue has one line, its newest; a commit that was taken back has none, and has it again when the revert is taken back.
 func TestOneNoteForAnIssue(t *testing.T) {
 	a, b, r := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
@@ -89,7 +116,7 @@ func TestOneNoteForAnIssue(t *testing.T) {
 	} {
 		log := slices.Clone(c.log)
 		slices.Reverse(log)
-		if got := notes(log); got != c.want {
+		if got := notes(log, nil); got != c.want {
 			t.Errorf("%s: %q; want %q", name, got, c.want)
 		}
 	}
@@ -129,7 +156,7 @@ func TestGitReadsTheNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "- A page opens at once (AA1.1)\n- The hooks wait no more (BB1.1)\n\n"
-	if got := notes(log); got != want {
+	if got := notes(log, nil); got != want {
 		t.Errorf("the notes %q; want %q", got, want)
 	}
 	git("config", "user.name", "SE Test")

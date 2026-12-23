@@ -21,7 +21,7 @@ func TestTheManifestListsEachDocument(t *testing.T) {
 		"- R1: It counts pumps. Check: run `go run ./src 2` and see `2 pumps`.\n"
 	end := func(step string) {
 		t.Helper()
-		if a := CommitStep(x, step); a.Kind != cli.Done {
+		if a := CommitStep(x, step, Ending{Own: true}); a.Kind != cli.Done {
 			t.Fatalf("%s: %+v", step, a)
 		}
 	}

@@ -3,65 +3,62 @@
   text: 'session: /se:release # expect: runs every guardrail at full strictness; lists what passes and what fails'
   serves: [S5.r1]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S5.u1.e1
-    call: pending
+    story: story-05-deliver
+    look:
+      - told: 3
   want:
-    result:
-      written: true
+    stdout_contains: ['passes: all checks', 'a release needs the yes of a person']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The agent reads the report and cannot say yes.'
 - id: S5.u1.e2
   source: stories/story-05-deliver.md
   text: 'shell: se release # expect: the same; exit 1 while anything fails'
   serves: [S5.r1]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S5.u1.e2
-    call: pending
+    story: story-05-deliver
+    look:
+      - ran: 1
   want:
-    result:
-      written: true
+    stdout_contains: ['would lack them', 'it stops with 2']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'Work that is not on main stops the release, for the release would lack it. The exit code is that of a refusal, 2.'
 - id: S5.u2.e1
   source: stories/story-05-deliver.md
   text: 'shell: se release # expect: exit 0 once everything passes; asks "Release 1.2.0? [y/N]"'
   serves: [S5.r2]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S5.u2.e1
-    call: pending
+    story: story-05-deliver
+    look:
+      - ran: 4
   want:
-    result:
-      written: true
+    stdout_contains: ['passes: all checks', 'Push and tag? [y/N]']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'A project with no release before gets 0.1.0.'
 - id: S5.u3.e1
   source: stories/story-05-deliver.md
   text: 'shell: y # expect: the commit is on `release`, tagged v1.2.0'
   serves: [S5.r3]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S5.u3.e1
-    call: pending
+    story: story-05-deliver
+    look:
+      - ran: 4
+      - ran: 5
   want:
-    result:
-      written: true
+    stdout_contains: ['tagged v0.1.0 on release', '- New: It gives the clamp force', 'docs/need.md']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The tag says what the project does now, and the branch release holds the work.'
 - id: S5.u3.e2
   source: stories/story-05-deliver.md
   text: 'page: release confirmation: press "Release 1.2.0" # expect: the same, from a cloud session'

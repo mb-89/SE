@@ -250,7 +250,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if no := out.open(places); no != nil {
 			return *no
 		}
-		if no := out.make("v"+version, told("v"+version, notes(since), items), dev.ID, tip, way); no != nil {
+		if no := out.make("v"+version, told("v"+version, notes(since, wants(x, last)), items), dev.ID, tip, way); no != nil {
 			return *no
 		}
 		fmt.Fprintln(t.Out, out.line())
@@ -270,7 +270,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
-	message := "release " + version + "\n\n" + notes(since) + strings.Join(items, "\n") + "\n"
+	message := "release " + version + "\n\n" + notes(since, wants(x, last)) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
 		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
 			return *no

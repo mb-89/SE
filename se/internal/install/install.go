@@ -485,7 +485,11 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return withWarn(cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not "+
 			"registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n")))
 	}
-	report := strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n")
+	lines = append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", "))
+	if l := offPath(s.x); l != "" {
+		lines = append(lines, l)
+	}
+	report := strings.Join(lines, "\n")
 	if !start {
 		return withWarn(cli.Result(report))
 	}
@@ -663,6 +667,20 @@ func (s *setup) removePackage(name string) error {
 	}
 	delete(s.l.Components, name)
 	return s.save()
+}
+
+// offPath says how a person gets se in a terminal whose PATH does not have it; "" where it has. The agents find SE without it, and
+// SE changes no file of the person's shell.
+func offPath(x sio.IO) string {
+	bin, at := strings.ReplaceAll(x.Install, `\`, "/")+"/bin", strings.ReplaceAll(x.Env["PATH"], `\`, "/")
+	if at == "" || strings.Contains(strings.ToLower(at+";"), strings.ToLower(bin)) {
+		return ""
+	}
+	add := `export PATH="` + bin + `:$PATH"`
+	if sio.Drive(x.Install) {
+		add = `$env:Path = "` + bin + `;$env:Path"`
+	}
+	return "your agent finds SE; to type se in a terminal yourself, run there: " + add
 }
 
 // remove is `RUNME setup remove <component>`: it names what used the component (C21).

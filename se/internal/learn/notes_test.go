@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -101,6 +102,37 @@ func openIs(t *testing.T, b *hub.Bus, n int) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("notes/open: %d notes, known %v, %v; want %d", len(v.Messages), v.Provided, err, n)
+}
+
+// Story 7: se note list gives the person each open note with its text, and an agent none.
+func TestThePersonReadsTheOpenNotes(t *testing.T) {
+	b := noteBus(t)
+	serveNotes(t, b, noteStore(t))
+	capture(t, b)
+	for _, text := range []string{"one", "two"} {
+		if err := take(t, b, "s-1", text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := b.Port("cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func(actor, proof string) ([]msg.Message, error) {
+		return p.Call(notes.ListName, &msg.Request{Kind: notes.ListName, Args: map[string]any{}, Actor: actor, Proof: proof})
+	}
+	ms, err := list("person", "typed command")
+	var got []string
+	for _, m := range ms {
+		got = append(got, m.(*msg.Note).Text)
+	}
+	if slices.Sort(got); err != nil || !slices.Equal(got, []string{"one", "two"}) {
+		t.Errorf("the notes %q, %v", got, err)
+	}
+	var no *msg.Refusal
+	if ms, err := list("agent", ""); !errors.As(err, &no) || no.ID != errid.NotesPersonOnly {
+		t.Errorf("an agent reads %v, %v", ms, err)
+	}
 }
 
 // LN1.6 T1: the count comes from the store. A hub that starts again with no values counts the

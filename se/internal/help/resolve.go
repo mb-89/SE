@@ -7,6 +7,9 @@ package help
 
 import (
 	"fmt"
+	"io/fs"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,6 +22,7 @@ import (
 	"se/internal/msg"
 	"se/internal/settings"
 	"se/internal/templates"
+	"se/std"
 )
 
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
@@ -228,7 +232,7 @@ func TemplateEntries(ts *templates.Set) []Entry {
 		for _, d := range t.Value.Doc() {
 			doc = append(doc, strings.TrimSpace(d.Text()))
 		}
-		text := strings.Join(doc, " ")
+		text := strings.Join(doc, " ") + " A step, a command or a form of SE makes such an item; se doc create makes documents only."
 		if p := strings.TrimPrefix(text, "#"+t.Name+" "); p != text {
 			text = "The template " + t.Name + " " + p
 		}
@@ -311,4 +315,33 @@ func dotted(w string) bool {
 		}
 	}
 	return true
+}
+
+// DocumentEntries gives one help entry for each document that se doc create makes, kind document, topic "<name> document":
+// what its template says of itself, and the command that makes it. The two bases, form and item, are no documents.
+func DocumentEntries() []Entry {
+	var out []Entry
+	number := regexp.MustCompile(` \([A-Z][^)]*\d[^)]*\)`) // of a work package: nothing for a reader
+	_ = fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
+		name := path.Dir(p)
+		if err != nil || path.Base(p) != "content.cue" || name == "form" || name == "item" {
+			return err
+		}
+		b, err := fs.ReadFile(std.FS, p)
+		if err != nil {
+			return err
+		}
+		var says []string
+		for l := range strings.Lines(string(b)) {
+			l, comment := strings.CutPrefix(strings.TrimSpace(l), "//")
+			if !comment {
+				break
+			}
+			says = append(says, strings.TrimSpace(l))
+		}
+		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(name), "-", " ") + " document", Kind: "document",
+			Text: number.ReplaceAllString(strings.Join(says, " "), "") + " se doc create " + name + " <file.md> --instance '{}' starts one, and its answer names each field."})
+		return nil
+	})
+	return out
 }
