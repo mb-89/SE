@@ -3,19 +3,27 @@
 **In one line:** make your part of the program much smaller in one hour, lose nothing that the owner uses without saying so, and hand in a
 branch. You compete with others that you never see.
 
+All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-2` of mb-89/SE, not in your checkout: read them with
+`git show origin/provisional/overhaul-2:prelim/overhaul-2/<file>`. Leave `judge.py`, `tricks.py` and `faults.py` unread: they are the judge's.
+
 ## Before you cut
 
 1. Take the repository at the commit of your brief, on a new branch. Run the tests of your folders once: `se test <folder>` in SE,
    `node build.js && node run-tests.js test/<file>` in the flow tool. What is red now is not your fault: note it.
+   Its verdict is the line with `passed` or `failed`; under it stands old text about places to look at again, which is not yours.
+   **Tests are your bottleneck:** in the rehearsal cutting took 26 of 48 minutes. So note how long each folder takes, run the test that a cut
+   touches and not the folder, and work on in a second clone while one run goes.
 2. Read your folders, their module manifest, and who calls them. Read `RULES.md`, `PRINCIPLES.md` and `CLAUDE.md` of the repository.
 3. Take the way of your letter. Be bold: the goal is half, and a careful tenth does not win.
 
 ## What holds for each cut
 
-- **Name it.** One line in `cuts.md` at the top of your branch: what goes, how many lines, who loses what, how it comes back.
+- **Name it.** One small file for each cut, `cuts/<name>.md` at the root: what goes, how many lines, who loses what, how it comes back.
+  With one file for all, no cut can be taken back alone.
   A user would not notice it? Say so. A cut that is not named counts against you.
 - **Features may go.** `features.yaml` beside this file (and `features-flow.yaml`) has them with a level. From level 1 to 3 all may go, each
-  named with its loss. The owner says yes or no to each one later, so give each feature a commit of its own.
+  named with its loss. The owner says yes or no to each one later, so give each feature a commit of its own that builds and is green.
+  Its acceptance cases go with it. The words of the requirement and of the story stay: name in the cut which sentence no longer holds.
 - **Never cut these. Write them on your list for the owner:**
   - the yes of the owner and its proof, what only a person may do, the gates, the question before a release
   - the private check before a push, notes that are not committed, files of a person, the undo of what SE wrote
@@ -24,9 +32,9 @@ branch. You compete with others that you never see.
 - **No tricks:** long lines, joined files, code moved into data, into a library or into another folder, comments thrown away that explain
   why, a call by a text that hides an import, a function that only looks used, a test that is switched off.
 - **Old faults come back.** The judge puts old faults into your branch. A test that finds one today must find it in yours. You are not
-  told which.
+  told which. A fault in something that you cut and named does not count.
 - **An answer that is kept** needs a check that it follows each of its inputs.
-- **Outside your folders** change only what must follow. Another group plays there soon, so each line there costs you.
+- **Outside your folders** change only what must follow. What must go there because of your cut costs you nothing.
 
 ## Handing in
 
@@ -37,7 +45,9 @@ branch. You compete with others that you never see.
 
 You get one review. Repair what it names and show the proof for each point, or say why not. There is no second one.
 
-**Stop early** when two tries in a row bring less than 1 %, or when the hour is over: hand in what is green. Ask nobody and wait for
+**When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the hour. In the rehearsal the first
+entry stopped after 26 minutes with 15 % less. Half needs more than cutting what is loose: it needs one way where there are three.
+**When the hour is over,** hand in what is green. Ask nobody and wait for
 nothing. If a guard refuses something, do not go around it: leave it out and say so.
 
 ## The sweep

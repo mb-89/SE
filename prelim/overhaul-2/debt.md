@@ -16,8 +16,8 @@ Measured at `provisional/dev` on 23 December, 18:30 UTC: SE 82cd2410d, the flow 
 | 4 | **Not pure**, functions | They cannot be tested or kept without the real world | 663 | 385 | 115 | 387 | 331 |
 | 5 | **Tests**, lines | Each test changes with the code it holds | 122,064 | 21,309 | 17,406 | 42,112 | 61,000 |
 | 6 | **Check time** | Each change waits for it | 32 min | 5.5 min | not read | not read | 16 min |
-|   | the same here, 4 cores, all tests | | 18 min | 8.6 min | 15 s | 13.6 min | 9 min |
-| 7 | **Size** of the files | Each clone and each agent carries it | 15.8 MB | 3.9 MB | 2.0 MB | 55.7 MB | 7.9 MB |
+|   | the same here, 4 cores, all tests | | 18 min | 8.6 min | 15 s | 2 min | 9 min |
+| 7 | **Size** of the files | Each clone and each agent carries it | 15.8 MB | 3.9 MB | 2.0 MB | 8.6 MB | 7.9 MB |
 |   | the same with the history, packed | | 36 MB, and 22 of one program | 5 MB | 8 MB | 18 MB | may not grow |
 
 The order is the order of the contests. The time on GitHub is the median of the green runs on the main branch, as the tab
@@ -72,9 +72,8 @@ words of the commits, and about 3 in 10 of these were wrong.
   `bars/comments.js`, `artifact.js`, `table.js`, `tables.js` in obs-html.
 - **Size, SE:** of the history 21.7 MB are one compiled program, `se/se`, that came in with a commit of 17 December and is gone from the files.
   10 MB are pictures. Of the files 1.5 MB are the built flow tool, and 1.3 MB one picture, `ch4/i2/box/box.png`.
-- **Size, obs-html:** 48.3 of 55.7 MB are recordings of the browser in `test/browser/recordings`. Packed they are about 13 MB. **Does
-  it make sense?** Partly. The owner asked for them: one real browser is asked once, and all other tests run against what it answered.
-  So the way stays. What can halve is how many answers are kept, and how much of each.
+- **Size, obs-html:** it was 55.7 MB, and 48.3 of them were recordings of the browser. Another session cut them on the same evening:
+  8.6 MB now, 1.0 of them recordings, and all tests in 2 minutes where they took 4. So half was easy here, and this contest is won.
 - **The history can only shrink by writing it anew.** That is a force push, and it changes the name of each commit. No contest does that,
   and the compiled program is counted apart. A new clone can be small in another way: only the newest state of SE is 6 MB.
 
@@ -128,6 +127,6 @@ and the owner named both.
 - Which card holds a function was guessed for those that the list does not name one by one: the card with the most parts of the same
   package. A case counts as planned only when an open card names its line of a story, so a few of the 108 may be planned all the same.
 - SE's own lists give "unfinished". What nobody wrote into a list is missing, so 0 for the others means "no list", not "nothing open".
-- One full run each gave the times here. That of the flow tool ran nearly alone, and that of obs while others worked. In the run
-  of obs-html 1 of 2,749 tests failed, and 345 did not run: it had the newest obs beside it, and not the release that it asks for.
+- One full run each gave the times here. That of the flow tool ran nearly alone, and that of obs while others worked. The time and the
+  size of obs-html are those that its own session measured.
 - Nobody but the people who build SE was asked what they use.

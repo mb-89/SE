@@ -49,7 +49,9 @@ One session that took no part decides. Two more machines may run its program. Fo
 1. `python3 judge.py measure <start> <entry> --flow <flow tool> --group <name> --stage <n>` for each entry. The start is
    the commit where the branch of the entry begins: `git merge-base`.
 2. The best score first. An entry that breaks the rule is out: the program says why.
-3. Read by hand what it names, `cuts.md`, and 20 changes. Take tricks out of the number.
+3. `python3 tricks.py look <start> <entry> --group <name>` for the best two. It lists nine kinds of places where a loss can hide. Read each
+   place against the folder `cuts/`: what is not named there counts as hidden. Then `tricks.py old-tests`, which runs the tests of the start
+   on the entry. Take tricks out of the number.
 4. `python3 judge.py faults <entry> <list> --group <name> --seen <answers of the start>`. One that was found and is unseen now: out, or
    repaired in the one review.
 5. The full run, `se test --all`, only for the winner.
@@ -87,8 +89,7 @@ No contest goes on because it has cost much already.
 
 ## Left out
 
-- **obs and obs-html** play no part. The recordings of obs-html are being cut in a session of its own. Its contest on size comes back only if
-  that fails.
+- **obs and obs-html** play no part. The size of obs-html is done: 8.6 MB in place of 55.7.
 - **The history of SE** stays as it is.
 - **What is still being built** on 23 December: a branch that joins after the start commit meets a changed program. So join all that is ready
   before the start.

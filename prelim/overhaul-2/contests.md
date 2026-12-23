@@ -72,8 +72,8 @@ This is what depends on what. In the tournament each group of folders goes throu
 | 7 | Size | beside 1 to 6 | It touches other files: pictures, recordings, old records | 1, and the judge | SE |
 | 8 | A new look | beside 1 to 6 | It touches only the look | 4 | all pages |
 
-- **obs and obs-html** have their own overhaul. Their contests are 2, 3, 4 and 5, and for obs-html also 6 and 7. obs needs no contest on time:
-  all its tests take 15 seconds.
+- **obs and obs-html** have their own overhaul. Their contests are 2, 3, 4 and 5, and none on time: all tests take 15 seconds in obs and
+  2 minutes in obs-html.
 - A measure that is small needs no contest. The judge says so in one line.
 
 ## 1. Half of what is unfinished
@@ -144,9 +144,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 
 ## 7. Half the size
 
-- **Number:** `size_mb`. At the start 15.8 in SE and 55.7 in obs-html. `clone_mb` may not grow by more than the commits of the overhaul.
-- **For obs-html** the question is which recordings a test needs: one for each thing that it proves, and not one for each width and
-  each page. The way itself stays, for the owner asked for it: one real browser, and all other tests against its answers.
+- **Number:** `size_mb`. At the start 15.8 in SE. obs-html is done: 8.6 in place of 55.7. `clone_mb` may not grow by more than the commits of the overhaul.
 - **The history** is no contest, and it stays as it is unless the owner says otherwise. The compiled program in SE's history, 21.7 of
   58 MB, is counted apart. Taking it out needs a force push, new names for all commits, and new clones for everybody. Agents
   can clone only the newest state: 6 MB.

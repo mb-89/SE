@@ -138,10 +138,13 @@ def measure(a, b, flow, name, stage):
 
 
 def tests(d, args, real=''):
-    """found, unseen or not run: what se test says of the checkout as it stands."""
+    """(found, unseen or not run; the tests that failed): what se test says of the checkout as it stands."""
     r = subprocess.run(['se', 'test', *args], cwd=d, capture_output=True, text=True, env={**os.environ, 'SE_REAL': real})
     said = r.stdout + r.stderr
-    return 'found' if re.search(r'\d+ tests? failed', said) else 'unseen' if r.returncode == 0 else 'not run: ' + said.strip().splitlines()[-1][:160]
+    red = re.findall(r'(?m)^(\S+::\S+): fail', said)
+    if 'build failed' in said:
+        return 'the tests do not build', []
+    return ('found' if red or re.search(r'\d+ tests? failed', said) else 'unseen' if r.returncode == 0 else 'not run: ' + said.strip().splitlines()[-1][:160]), red
 
 
 def faults(d, path, name, seen, wide=False):
@@ -163,11 +166,17 @@ def faults(d, path, name, seen, wide=False):
             what = 'does not fit'
         else:
             try:
-                what = tests(d, [os.path.dirname(f)])
-                if what == 'unseen' and wide:   # the real programs of its folder, then each test that the change reaches
-                    what = tests(d, [os.path.dirname(f)], '1').replace('found', 'found by a real run')
-                    if what == 'unseen':
-                        what = tests(d, []).replace('found', 'found elsewhere')
+                tries = [([os.path.dirname(f)], '', 'found')] + ([([os.path.dirname(f)], '1', 'found by a real run'), ([], '', 'found elsewhere')] if wide else [])
+                for args, real, word in tries:   # its folder, then the real programs there, then each test that the change reaches
+                    what, red = tests(d, args, real)
+                    if what == 'found' and red:   # a test that is red without the fault too has found nothing
+                        subprocess.run(['git', '-C', d, 'stash', '-q'], check=True)
+                        still = set(tests(d, red[:3], real)[1])
+                        subprocess.run(['git', '-C', d, 'stash', 'pop', '-q'], check=True)
+                        real_red = [t for t in red if t not in still] if len(still) < len(red[:3]) else []
+                        what = f'{word}\t{len(real_red)} red, first {real_red[0]}' if real_red else 'unseen'
+                    if what != 'unseen':
+                        break
             finally:
                 subprocess.run(['git', '-C', d, 'checkout', '-q', '--', f], check=True)
         worse = before.get(key, '').startswith('found') and what == 'unseen'
