@@ -34,6 +34,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
   - name: retro answer
     purpose: write the person's answers from the issue into the report of the retro
+    replaces: ["copy the answers of the person from the issue into the report by hand"]
     help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. It gives what the issue of each blessed decision must say.
     places:
       tool: writes the answers of the person from the issue into the report, and gives what each new issue must say
