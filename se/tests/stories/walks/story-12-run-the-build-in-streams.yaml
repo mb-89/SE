@@ -1,0 +1,13 @@
+# the space at the end tells the stand-in that it is a command with no words after it
+- person: '/se:cockpit '
+- person: a feature is in the backlog, with its design; another one is in the work
+  run: >-
+    mkdir -p docs/reqs docs/design && git switch -q -c work &&
+    printf -- '---\nid: S1\nkind: story\n---\n\nA person runs the rig.\n' > docs/reqs/S1.md &&
+    printf -- '---\nid: F3\nkind: requirement\ntraces: [S1]\n---\n\nThe pump runs.\n' > docs/reqs/F3.md &&
+    printf -- '---\nid: D3\nkind: element\nserves: [F3]\n---\n\nThe motor.\n' > docs/design/D3.md &&
+    printf -- '---\nid: F12\nkind: requirement\ntraces: [S1]\nstate: backlogged\nreason: not needed for the first customer\n---\n\nThe lamp shines.\n' > docs/reqs/F12.md &&
+    printf -- '---\nid: D4\nkind: element\nserves: [F12]\n---\n\nThe bulb.\n' > docs/design/D4.md &&
+    git add -A && git commit -qm "two features" && se check --all; se status E
+- person: the design of F3 links F12
+  run: sed -i 's/F3/F3, F12/' docs/design/D3.md && se check --all; se status E

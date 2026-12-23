@@ -2,25 +2,10 @@ package vcs
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	sio "se/internal/io"
 )
-
-// AddWorktree: see sio.VersionControl. Git itself refuses only a folder that is not empty; the module refuses any
-// folder that is there, before Git makes the branch.
-func (r *Real) AddWorktree(dir, branch, base string) error {
-	if _, err := os.Lstat(dir); err == nil {
-		return fmt.Errorf("fatal: '%s' already exists", dir)
-	}
-	return r.run("", "worktree", "add", "-q", "-b", branch, dir, base)
-}
-
-// RemoveWorktree: see sio.VersionControl.
-func (r *Real) RemoveWorktree(dir string) error {
-	return r.run("", "worktree", "remove", "--force", "--force", dir)
-}
 
 // MergeInto: see sio.VersionControl. git merge-tree computes the merged tree with no checkout; commit-tree and
 // update-ref (with the old id) make the merge commit and move into.

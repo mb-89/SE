@@ -48,6 +48,7 @@ type Report struct {
 	Copies               []CopyResult
 	Added, Changed, Same int
 	Moved, Gone          []Placed
+	Said                 []string // each added or changed entry in words, as its note has it
 }
 
 // place is the record of a lost place, as places.json keeps it.
@@ -218,6 +219,9 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 		if err := in.Notes.Add(t); err != nil {
 			return rep, fmt.Errorf("a comment on %s is not kept as a note, and the store is unchanged: %w", p.Name, err)
 		}
+	}
+	for _, t := range texts {
+		rep.Said = append(rep.Said, strings.TrimPrefix(t, notePrefix))
 	}
 	for _, pr := range principals {
 		if !touched[pr] || bytes.Equal(mustFile(final[pr]), mustFile(stored[pr])) {

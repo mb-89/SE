@@ -12,16 +12,16 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// This file finds what a dropped requirement leaves behind: its part, its test, its code and its result. Git knows which
-// requirements there were, so another name of the same form, such as the resistor R12, is no finding.
+// This file finds what a dropped requirement leaves behind: its test, its result, its part and its code. Git knows which
+// requirements there were. It reads a file that defines items, as the small process has; the folders of the full process it leaves.
 
-// dropped gives a line for each item that an earlier end of a step defined, that nothing defines now, and that the output of
-// the step still names.
-func dropped(x sio.IO, model []Step, step Step) ([]string, error) {
+// dropped looks for each item that an earlier end of a step defined and that nothing defines now. sure has what belongs to it for
+// certain: its result, or a test with its name; the step waits for that. maybe has where its name still stands: it can be a word
+// of the project, such as a resistor R2, or the reason why it went, so it stops nothing.
+func dropped(x sio.IO, model []Step, step Step) (sure, maybe []string, err error) {
 	if x.VCS == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
-	var out []string
 	for _, from := range model {
 		if from.ID == step.ID {
 			continue
@@ -31,20 +31,28 @@ func dropped(x sio.IO, model []Step, step Step) ([]string, error) {
 				continue
 			}
 			gone, err := goneItems(x, from, h)
-			if err != nil || len(gone) == 0 {
-				return out, err
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(gone) == 0 {
+				continue
 			}
 			for _, own := range step.Holds {
-				if left, err := wstate.Named(own, x.Files, gone); err != nil {
-					return nil, err
-				} else if len(left) > 0 {
-					out = append(out, fmt.Sprintf("%s still has %s, which %s dropped: take out what belongs to it, or write it in %s again",
-						own.In, strings.Join(left, ", "), h.In, h.In))
+				its, named, err := wstate.Named(own, x.Files, gone)
+				if err != nil {
+					return nil, nil, err
+				}
+				if len(its) > 0 {
+					sure = append(sure, fmt.Sprintf("%s still has %s, which %s dropped: take out what belongs to it, or write it in %s again",
+						own.In, strings.Join(its, ", "), h.In, h.In))
+				}
+				if len(named) > 0 {
+					maybe = append(maybe, fmt.Sprintf("%s still names %s, which %s dropped", own.In, strings.Join(named, ", "), h.In))
 				}
 			}
 		}
 	}
-	return out, nil
+	return sure, maybe, nil
 }
 
 // goneItems gives the items that the output of h had at an earlier end of its step and lacks now.
