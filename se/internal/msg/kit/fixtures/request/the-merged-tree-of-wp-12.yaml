@@ -1,7 +1,0 @@
-# checks/verdict, example "the merged tree of WP-12": the Work queue asks for the agent's merged tree, to dev.
-type: request
-v: 1
-kind: checks/verdict
-args: {tree: 4f2a1c, target: dev}
-actor: agent
-session: w-12

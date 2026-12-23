@@ -220,6 +220,22 @@ func TestBlockingReadsTheValue(t *testing.T) {
 	}
 }
 
+// A push stops for an error and for a critical finding of a file that it holds; a warning and an information never stop it.
+// The level that a person set decides, and a rule that is off gives no finding (F26.a).
+func TestTheLevelDecidesWhatStopsAPush(t *testing.T) {
+	for level, want := range map[string]struct{ found, stops int }{
+		"critical": {1, 1}, "error": {1, 1}, "warning": {1, 0}, "info": {1, 0}, "off": {0, 0},
+	} {
+		x, tree := kvIO(t, kvHub(t))
+		_ = tree.Seed("se.yaml", []byte("rule.chk-011.level: \""+level+"\"\n"))
+		_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
+		r, err := Blocking(x, []string{"docs/a.md"})
+		if err != nil || len(r.Found) != want.found || len(r.Blocking) != want.stops {
+			t.Errorf("%s: %d found, %d stop the push (%v); want %+v", level, len(r.Found), len(r.Blocking), err, want)
+		}
+	}
+}
+
 // F-T5: no findings file is written.
 func TestNoFindingsFile(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))

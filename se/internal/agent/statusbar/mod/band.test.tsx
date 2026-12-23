@@ -59,7 +59,7 @@ test('a fresh clone of an SE project has no feed yet, and is not somebody else\'
 })
 
 test('a project whose se.yaml went: the band does not show its old feed, not even for a moment', async ($, on) => {
-  await start($, on, '{ "version": "7.4.0", "step": "every step is green", "counts": { "N": 1 } }', 0, true, false)
+  await start($, on, '{ "version": "7.2.3", "step": "every step is green", "counts": { "N": 1 } }', 0, true, false)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: 'every step is green' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeDefined()
@@ -78,7 +78,7 @@ test('a se.yaml of other tools is no marker of SE', async ($, on) => {
 })
 
 test('a project that left SE, with a se.yaml of other tools: its old feed does not show', async ($, on) => {
-  await start($, on, '{ "version": "7.4.0", "step": "every step is green", "counts": { "N": 1 } }', 0, true, OTHER)
+  await start($, on, '{ "version": "7.2.3", "step": "every step is green", "counts": { "N": 1 } }', 0, true, OTHER)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: 'every step is green' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeDefined()
@@ -87,14 +87,14 @@ test('a project that left SE, with a se.yaml of other tools: its old feed does n
 
 test('a project of SE from before the marker: the feed shows once the program writes it anew', async ($, on) => {
   const clock = mock.clock(on)
-  let feed = '{ "version": "7.4.0", "step": "an old step" }'
+  let feed = '{ "version": "7.2.3", "step": "an old step" }'
   on('fs.read', (_: unknown, e: any) => {
     const path = String(e?.path ?? e)
     return { value: path.endsWith('/updates') ? '' : path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'steps: {}\n' : feed }
   })
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  feed = '{ "version": "7.4.0", "step": "a new step" }'
+  feed = '{ "version": "7.2.3", "step": "a new step" }'
   await clock.advance(2000)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: 'a new step' })).toBeDefined()
@@ -102,7 +102,7 @@ test('a project of SE from before the marker: the feed shows once the program wr
 })
 
 test('a feed with the version only: the major version, the rest ??', async ($, on) => {
-  await start($, on, '{ "version": "7.4.0", "counts": {} }')
+  await start($, on, '{ "version": "7.2.3", "counts": {} }')
   const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
   // Line 1 keeps every slot: five cells for SE<major><*>, a space, then the seven counts.
   expect((await ui.find({ type: 'Text', text: /^SE7/ }))?.text).toBe('SE7   Q?? N?? S?? I?? W?? E?? C??')
@@ -111,7 +111,7 @@ test('a feed with the version only: the major version, the rest ??', async ($, o
 })
 
 test('counts from se status: two digits, 99 for 99 or more, ?? for not known', async ($, on) => {
-  await start($, on, '{ "version": "7.4.0", "step": "iteration 2", "counts": {"Q": 3, "W": 1, "C": 120} }')
+  await start($, on, '{ "version": "7.2.3", "step": "iteration 2", "counts": {"Q": 3, "W": 1, "C": 120} }')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: 'Q03' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'W01' })).toBeDefined()
@@ -122,7 +122,7 @@ test('counts from se status: two digits, 99 for 99 or more, ?? for not known', a
 })
 
 test('findings that are not whole: one + after the counts', async ($, on) => {
-  await start($, on, '{ "version": "7.4.0", "part": true, "counts": {"Q": 3, "I": 0, "W": 1, "E": 0, "C": 0} }')
+  await start($, on, '{ "version": "7.2.3", "part": true, "counts": {"Q": 3, "I": 0, "W": 1, "E": 0, "C": 0} }')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /^SE7/ }))?.text).toBe('SE7   Q03 N?? S?? I00 W01 E00 C00+')
   await ui.unmount()
@@ -140,19 +140,19 @@ test('a survey holds the band: the band yields', async ($, on) => {
     const { Text } = $.ui.resolve(e)
     return <Text>survey</Text>
   })
-  await start($, on, '{ "version": "7.4.0" }')
+  await start($, on, '{ "version": "7.2.3" }')
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, hasSurvey: true }, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: 'STATE' })).toBeUndefined()
   await ui.unmount()
 })
 
 test('[+] opens the dashboard with the slash command for each count', async ($, on) => {
-  await start($, on, '{ "version": "7.4.0", "counts": {} }')
+  await start($, on, '{ "version": "7.2.3", "counts": {} }')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: '/se:status S' })).toBeUndefined()
   await ui.press({ key: 'more' })
   expect(await ui.find({ type: 'Text', text: '/se:status S' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'SE 7.4.0' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'SE 7.2.3' })).toBeDefined()
   // The version row carries /se:status; the dashboard does not repeat the STATE line (DEC-U62).
   expect(await ui.find({ type: 'Text', text: '/se:status' })).toBeDefined()
   const band = await ui.find({ type: 'Box', key: 'se-band' })
@@ -169,7 +169,7 @@ const lastCell = async (ui: any, line: string) => {
 
 test('[?] stands under [+] at the far right, also with the dashboard open, a long state and no marker', async ($, on) => {
   const long = 'a long state '.repeat(40)
-  const feed = JSON.stringify({ version: '7.4.0', step: long, counts: {} })
+  const feed = JSON.stringify({ version: '7.2.3', step: long, counts: {} })
   const see = async (surface: (typeof SURFACES)[number], state: string) => {
     const ui = await $.ui.mount({ ...BAND, surface })
     for (const more of ['[+]', '[-]']) {
@@ -204,7 +204,7 @@ test('[?] puts /se:help in the prompt box, on every surface, and keeps a draft',
   on('prompt.read', () => ({ value: { text: draft, cursor: 0 } }))
   on('prompt.fill', (_: unknown, e: any) => { filled.push(e.text); return { isFilled: true } })
   on('ui.toast', () => { toasts++; return { value: undefined } })
-  await start($, on, '{ "version": "7.4.0", "counts": {} }')
+  await start($, on, '{ "version": "7.2.3", "counts": {} }')
   for (const surface of SURFACES) {
     filled = []
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -222,7 +222,7 @@ test('[?] puts /se:help in the prompt box, on every surface, and keeps a draft',
 })
 
 test('RUNME would take a newer SE: * after the major version, and the dashboard says what', async ($, on) => {
-  await start($, on, '{ "v": 1, "version": "7.4.0", "counts": {"Q": 0} }', 0, false, true, 'a newer version (a here, b there)\n')
+  await start($, on, '{ "v": 1, "version": "7.2.3", "counts": {"Q": 0} }', 0, false, true, 'a newer version (a here, b there)\n')
   const ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
   expect((await ui.find({ type: 'Text', text: /^SE7/ }))?.text).toBe('SE7*  Q00 N?? S?? I?? W?? E?? C??')
   await ui.press({ key: 'more' })
@@ -240,7 +240,7 @@ test('the star stands in a folder with no project too: SE belongs to the machine
 
 // AB5.4: the feed names SE's local door, and the band asks there whether the hub runs.
 const fed = (door?: number) =>
-  JSON.stringify({ v: 1, version: '7.4.0', step: 'iteration 2', counts: { Q: 3, C: 0 }, ...(door === undefined ? {} : { door }) })
+  JSON.stringify({ v: 1, version: '7.2.3', step: 'iteration 2', counts: { Q: 3, C: 0 }, ...(door === undefined ? {} : { door }) })
 
 // meet opens a session on the feed; answer answers each question to the door. It gives the clock and the questions.
 const meet = async ($: any, on: any, feed: string, answer: () => any) => {
@@ -318,7 +318,7 @@ const folders = async ($: any, on: any, all: object, git = false) => {
   await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
   return { clock, read }
 }
-const SE = { v: 1, version: '7.4.0', date: '2026-12-23', counts: {} }
+const SE = { v: 1, version: '7.2.3', date: '2026-12-23', counts: {} }
 const TWO = { ...SE, counts: { N: 3, W: 0 }, projects: [
   { name: 'SE', counts: { N: 2, W: 0 }, step: 'iteration 2' }, { name: 'rig', counts: { N: 1 }, step: 'step 3.2' }] }
 
@@ -330,7 +330,7 @@ test('above two projects: the sum of the counts, whose they are, and the state o
   await ui.press({ key: 'more' })
   expect(await ui.find({ type: 'Text', text: 'SE 2, rig 1: open notes' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'open findings: warnings' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'SE 7.4.0, 2026-12-23' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'SE 7.2.3, 2026-12-23' })).toBeDefined()
   await ui.unmount()
   await clock.advance(10_000)
   expect(await shows($, 'rig: step 3.2')).toBe(true)
@@ -353,7 +353,7 @@ for (const [what, git, text] of [['no project and none below', false, 'no projec
     expect((await ui.find({ type: 'Text', text: /^SE/ }))?.text).toBe('SE7   Q?? N?? S?? I?? W?? E?? C??')
     expect(await ui.find({ type: 'Text', text })).toBeDefined()
     await ui.press({ key: 'more' })
-    expect(await ui.find({ type: 'Text', text: 'SE 7.4.0, 2026-12-23' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'SE 7.2.3, 2026-12-23' })).toBeDefined()
     await ui.unmount()
   })
 }

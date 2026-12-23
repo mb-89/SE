@@ -15,7 +15,7 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// stepsPart is the part of the daemon that writes steps/resolved in each workspace it opens (PS1.5): the process
+// stepsPart is the part of the daemon that writes steps/resolved, and its gates as steps/gates, in each workspace it opens (PS1.5): the process
 // model of the project, resolved by the process module, at once and again when a file of the model changes. The
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
 func stepsPart(env map[string]string) hub.Part {
@@ -38,7 +38,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		return func() {}
 	}
 	var mu sync.Mutex
-	last, size := "", "" // of the last write: the digest of the model, and the size that the settings had
+	last, size := "", "" // of the last write: the digest of the model, and what the settings said of the size
 	var faults []msg.Finding
 	tell := func() {
 		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
@@ -58,13 +58,15 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		v, _ := p.Read(settings.Name) // before the files: an edit after it comes as one more change
 		size = sizeOf(v)
 		steps, found := process.ProjectSteps(f, g) // a model that does not load has no steps: readers show it unknown
-		ms := make([]msg.Message, len(steps))
+		ms, gates := make([]msg.Message, len(steps)), []msg.Message{}
 		for i := range steps {
-			ms[i] = &steps[i]
+			if ms[i] = &steps[i]; steps[i].Kind == "gate" {
+				gates = append(gates, &steps[i])
+			}
 		}
 		faults = found
 		tell()
-		if p.Write("steps/resolved", ms...) == nil {
+		if p.Write("steps/gates", gates...) == nil && p.Write("steps/resolved", ms...) == nil {
 			last = sum
 		}
 	}
@@ -101,13 +103,14 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	return func() { quiet(); stop() }
 }
 
-// sizeOf gives the process.size of a value of the settings, "" for none. The size is the project's: a value that only a
-// session has does not count.
+// sizeOf gives what a value of the settings says of process.size: the size and who set it, "" for none. A project that goes on
+// with the full process while it sets no size takes the small one when a person sets that, though small is the default too. The
+// size is the project's: a value that only a session has does not count.
 func sizeOf(v sio.Value) string {
 	for _, m := range v.Messages {
 		if s, ok := m.(*msg.Settings); ok && s.Key == process.SizeKey && s.Source != "session" {
 			size, _ := s.Value.(string)
-			return size
+			return s.Source + " " + size
 		}
 	}
 	return ""

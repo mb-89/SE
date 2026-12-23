@@ -1,13 +1,18 @@
 package app
 
 import (
+	"path"
+	"path/filepath"
 	"slices"
 	"sync"
 
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/vcs"
+	"se/internal/learn"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/process/guards/line"
 	"se/internal/release"
 	"se/internal/state"
@@ -35,17 +40,21 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				branch, _ := v.Value.(string)
 				return branch
 			},
-			Handover: func() string {
+			Adds: func() (out []line.Entry) {
 				o, err := uncommitted()
-				var ps []string
-				if err == nil {
-					ps, err = checks.Handovers(x, slices.Concat(o.untracked, o.changed), "HEAD")
+				if err != nil {
+					return nil
 				}
-				if err != nil || len(ps) == 0 {
-					return ""
+				all := slices.Concat(o.untracked, o.changed)
+				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
+					cause, _ := checks.HandoverRefusal(ps)
+					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
 				}
-				cause, _ := checks.HandoverRefusal(ps)
-				return cause
+				if ps, err := checks.Retros(x, all, "HEAD"); err == nil && len(ps) > 0 {
+					cause, _ := checks.RetroRefusal(ps)
+					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
+				}
+				return out
 			},
 			Home: func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
@@ -55,8 +64,19 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return cause, remedy
 			},
+			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
+}
+
+// repo gives the Git door of the repository at a folder: that of x for the folder of the call.
+func repo(x sio.IO) func(dir string) sio.VersionControl {
+	return func(dir string) sio.VersionControl {
+		if x.VCS != nil && dir == path.Clean(filepath.ToSlash(x.Dir)) {
+			return x.VCS
+		}
+		return vcs.At(filepath.FromSlash(dir))
+	}
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (guard.Foreign), with the I/O parts x: nil when the
@@ -70,6 +90,8 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 	return func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
-		return e.Foreign(a, guard.Place{IO: y})
+		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Private: func() (*private.List, error) {
+			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
+		}})
 	}
 }

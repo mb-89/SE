@@ -818,30 +818,6 @@
  {
   "id": "CT.agent.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "agent findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -851,7 +827,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.agent.findings/*.8"
+    "case": "CT.agent.findings/*.7"
    },
    "call": "pending"
   },
@@ -2208,9 +2184,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.agent.retro/accept.1",
+  "id": "CT.agent.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent retro/accept: Takes the answer of example \"accept proposal 2\": the fake responder gives it; the caller does not fail",
+  "text": "agent retro/decide: Takes the answer of example \"bless decision 2\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -2219,7 +2195,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.agent.retro/accept.1"
+    "case": "CT.agent.retro/decide.1"
    },
    "call": "pending"
   },
@@ -2664,78 +2640,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.checks.checks/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks checks/verdict: Answers example \"the merged tree of WP-12\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.checks/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.checks/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks checks/verdict: Answers error case \"an open error finding\": the answer meets guarantee and the case",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.checks/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.checks/verdict.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks checks/verdict: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.checks/verdict.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.checks.clock/minute.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "checks clock/minute: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -3050,30 +2954,6 @@
  {
   "id": "CT.checks.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -3083,7 +2963,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.checks.findings/*.8"
+    "case": "CT.checks.findings/*.7"
    },
    "call": "pending"
   },
@@ -5186,30 +5066,6 @@
  {
   "id": "CT.shell.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "shell findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -5219,7 +5075,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.shell.findings/*.8"
+    "case": "CT.shell.findings/*.7"
    },
    "call": "pending"
   },
@@ -8448,9 +8304,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.learn.retro/accept.1",
+  "id": "CT.learn.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn retro/accept: Answers example \"accept proposal 2\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "learn retro/decide: Answers example \"bless decision 2\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -8459,7 +8315,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.learn.retro/accept.1"
+    "case": "CT.learn.retro/decide.1"
    },
    "call": "pending"
   },
@@ -8472,9 +8328,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.learn.retro/accept.2",
+  "id": "CT.learn.retro/decide.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn retro/accept: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "learn retro/decide: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
   "serves": [
    "Q11.b"
   ],
@@ -8483,7 +8339,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.learn.retro/accept.2"
+    "case": "CT.learn.retro/decide.2"
    },
    "call": "pending"
   },
@@ -9530,30 +9386,6 @@
  {
   "id": "CT.pages.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "pages findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -9563,127 +9395,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.pages.findings/*.8"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.gate/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages gate/verdict: Sends proof for an act: an ask that meets act carries proof (page button)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.gate/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.gate/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages gate/verdict: Takes the answer of example \"bless gate 6\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.gate/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.gate/verdict.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages gate/verdict: Takes the answer of example \"gate 6 passed with fixes\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.gate/verdict.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.gate/verdict.4",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages gate/verdict: Takes the answer of example \"gate 6 failed\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.gate/verdict.4"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.gate/verdict.5",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages gate/verdict: Passes on the refusal of error case \"an item has no answer\": its cause, expectation and remedy reach the output unchanged (Q5)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.gate/verdict.5"
+    "case": "CT.pages.findings/*.7"
    },
    "call": "pending"
   },
@@ -10776,30 +10488,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.pages.retro/accept.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages retro/accept: Takes the answer of example \"accept proposal 2\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.retro/accept.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.pages.settings/effective.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "pages settings/effective: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -11592,54 +11280,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.process.checks/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process checks/verdict: Takes the answer of example \"the merged tree of WP-12\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.checks/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.checks/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process checks/verdict: Takes the answer of error case \"an open error finding\"",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.checks/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.process.findings/process.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "process findings/process: Writes example \"an output of step 6.3 is missing\": the value holds a message that meets then and the invariant",
@@ -11676,198 +11316,6 @@
   "run": {
    "args": {
     "case": "CT.process.findings/process.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Answers example \"bless gate 6\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Answers example \"gate 6 passed with fixes\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Answers example \"gate 6 failed\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.4",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses error case \"an item has no answer\": a refusal with Q5 that meets the case. Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.4"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.5",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses an agent (F64): example \"bless gate 6\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on gate 6, press \"Bless\"\". Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.5"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.6",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses an agent (F64): example \"gate 6 passed with fixes\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on gate 6, press \"Bless\"\". Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.6"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.7",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses an agent (F64): example \"gate 6 failed\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on gate 6, press \"Bless\"\". Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.process.gate/verdict.8",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.process.gate/verdict.8"
    },
    "call": "pending"
   },
@@ -14760,54 +14208,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.work.checks/verdict.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work checks/verdict: Takes the answer of example \"the merged tree of WP-12\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.checks/verdict.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.checks/verdict.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work checks/verdict: Takes the answer of error case \"an open error finding\"",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.checks/verdict.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.work.clock/minute.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "work clock/minute: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -15026,30 +14426,6 @@
  {
   "id": "CT.work.findings/*.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/*: Reads example \"a waiting item with two state labels\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.findings/*.7"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.findings/*.8",
-  "source": "se/internal/msg/contracts.cue",
   "text": "work findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
@@ -15059,7 +14435,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.work.findings/*.8"
+    "case": "CT.work.findings/*.7"
    },
    "call": "pending"
   },

@@ -124,20 +124,32 @@ func TestRealFormKit(t *testing.T) {
 	}
 }
 
+// theRest gives the steps that fill the form of a requirement, but for its ID.
+func theRest() []step {
+	add := func(name, entry, what string) []step {
+		return []step{{"click", at(name) + "> .btn[data-act=add]", ""}, {map[bool]string{true: "select", false: "fill"}[entry == "select"], at(name) + ".list " + entry, what}}
+	}
+	out := []step{{"check", at("status") + `input[value='"review"']`, ""}, {"fill", at("statement") + "textarea", "SE shall name the road"},
+		{"check", at("kind") + `input[value='"functional"']`, ""}, {"fill", at("why") + "textarea", "It is so"}}
+	out = append(out, add("phases", "select", "6")...)
+	out = append(out, add("traces", "input", "UC1")...)
+	out = append(out, step{"click", at("facets") + "> .btn[data-act=add]", ""}, step{"fill", at("pass") + "textarea", "Test: it does"})
+	return append(out, add("methods", "select", "test")...)
+}
+
 // F-R2 (IF5.b, IT24): with the network off, the form of a requirement is filled, saved, opened again and read by SE. With one
 // bad answer SE names one, and takes the others.
 func TestRealFormFilledOffline(t *testing.T) {
 	needNode(t)
 	w := newWorld(t, nil)
-	fill := []step{{"fill", at("id") + "input", "F31"}, {"fill", at("title") + "textarea", "The record names the road"},
-		{"check", at("verification") + `input[value='"test"']`, ""}, {"check", at("status") + `input[value='"review"']`, ""}}
+	fill := append([]step{{"fill", at("id") + "input", "F31"}, {"fill", at("title") + "textarea", "The record names the road"}}, theRest()...)
 	dir := t.TempDir()
 	good, bad := filepath.Join(dir, "good.html"), filepath.Join(dir, "bad.html")
 	url := "file://" + w.file("form-requirement", "new")
 	got := drive(t,
 		job{URL: url, Offline: true, Steps: append(slices.Clone(fill), step{"save", "", good}, step{"open", "", good}, step{"count", ".dictate", ""}, step{"count", ".dictate-wrap .dictate-wrap", ""}, step{"value", at("title") + "textarea", ""})},
 		job{URL: url, Offline: true, Steps: append(slices.Clone(fill), step{"fill", at("id") + "input", "31"}, step{"save", "", bad})})
-	if want := `{"id":"F31","title":"The record names the road","verification":"test","status":"review"}`; !same(t, got[0].Read, want) {
+	if want := `{"id":"F31","title":"The record names the road","kind":"functional","status":"review","statement":"SE shall name the road","phases":["6"],"facets":[{"verification":{"methods":["test"],"pass":"Test: it does"}}],"why":"It is so","traces":["UC1"]}`; !same(t, got[0].Read, want) {
 		t.Errorf("the saved form holds %s; want %s", got[0].Read, want)
 	}
 	if c := got[0].Count; len(c) != 3 || c[0] == 0.0 || c[1] != 0.0 || c[2] != "The record names the road" {

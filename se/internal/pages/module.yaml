@@ -5,6 +5,7 @@ short: pag # the prefix of all that the module registers
 commands:
   - name: cockpit
     purpose: open the cockpit
+    replaces: ["look for the address of the page"]
     help: Gives the link of the cockpit, se-flow's page for the project's cards ({cockpit}). It shows the queue, the plan and what waits for you.
     places:
       shell: prints the link of the cockpit
@@ -13,6 +14,7 @@ commands:
     request: pages/open
   - name: snapshot
     purpose: make a page of SE as one file
+    replaces: ["write a form with its fields and rules by hand"]
     help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     places:
       shell: writes the file and prints its path, or what it needs to know first
@@ -29,6 +31,7 @@ commands:
         help: the answers to what it asks, for example item=new or item=F12
   - name: form
     purpose: take the answers of a form that came back
+    replaces: ["copy the answers of a form into the document"]
     help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
     places:
       shell: saves the good answers and prints a line for each bad one
@@ -131,11 +134,11 @@ errors:
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: pag-015
-    name: pages.topics
-    description: Two topics of the help have the same address on the page of the documentation.
-    remedy: give one of the two topics another name in the module that brings it
+    name: pages.obs
+    description: This page needs obs and obs-html, which are not on this machine.
+    remedy: install both, and the style of the pages, with the commands that the line gives
     level: error
-    fixed: the command stopped here, and nothing after it ran
+    fixed: what the command needs is not there
 help:
   - topic: cockpit
     kind: term
@@ -150,7 +153,7 @@ io: ["obs", "browser"]
 proof: ["page button"]
 outside:
   obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
-  browser: {what: "the browser and its File System Access"}
+  browser: {what: "the browser and its File System Access", nodoor: "SE starts no browser; a page saves itself"}
 ports:
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
@@ -179,14 +182,12 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
-  accept: {port: call request answer, name: retro/accept}
   confirm: {port: call request verdict, name: release/confirm}
   bless: {port: call request verdict, name: work/bless}
   send-back: {port: call request answer, name: work/send-back}
   backlog: {port: call request verdict, name: work/backlog}
   unbacklog: {port: call request answer, name: work/unbacklog}
   plan-bless: {port: call request verdict, name: plan/bless}
-  verdict: {port: call request verdict, name: gate/verdict}
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

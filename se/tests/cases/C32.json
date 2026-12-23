@@ -2,7 +2,7 @@
  {
   "id": "C32.u1",
   "source": "C32 use 1",
-  "text": "se release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.chk-031.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+  "text": "se release  ->  \"2.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.chk-031.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
   "serves": [
    "C32.u1",
    "Q9.v"

@@ -166,10 +166,15 @@ func (r *Real) gitWith(env []string, stdin string, args ...string) (string, erro
 
 // gitAt is gitWith with more flags before the name of the command.
 func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, error) {
+	return r.gitTo(&capped{}, env, at, stdin, args...)
+}
+
+// gitTo is gitAt with the buffer o for what git writes.
+func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) (string, error) {
 	c := r.command(env, append([]string{"-C", r.Dir}, at...), args...)
 	c.Stdin = strings.NewReader(stdin)
-	var o, e bytes.Buffer
-	c.Stdout, c.Stderr = &o, &e
+	var e bytes.Buffer
+	c.Stdout, c.Stderr = o, &e
 	limit := r.limitOf(args[0])
 	if limit > 0 { // else what git itself started holds the caller
 		c.WaitDelay = time.Second
@@ -879,6 +884,16 @@ func (r *Real) AddRemote(name, url string) error {
 type RealIdentity struct {
 	Dir string
 	Env []string
+}
+
+// Beside is the port of the folder dir, whose commits have the identity that counts in the folder top: a person can have set it
+// for the one project alone.
+func Beside(top, dir string) *Real {
+	r := &Real{Dir: dir}
+	if name, mail, err := (RealIdentity{Dir: top}).Identity(); err == nil && name != "" {
+		r.Env = []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + mail, "GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + mail}
+	}
+	return r
 }
 
 // Identity: see sio.Identity. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the

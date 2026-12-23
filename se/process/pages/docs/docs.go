@@ -7,11 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/errid"
+	"se/internal/api"
 	"se/internal/help"
-	"se/internal/msg"
 	"se/internal/pages/data"
-	"se/internal/pages/sheet"
+	"se/internal/pages/frame"
 )
 
 // Name is the name of the page: se snapshot docs.
@@ -40,108 +39,121 @@ func chapters() []chapter {
 	}
 }
 
+// PathFile is the learning path in the repository of SE; its front matter has the kind PathKind.
+const (
+	PathFile = "stories/README.md"
+	PathKind = "kind: learning-path"
+	pathDir  = api.Source + "/blob/main/stories/"
+	pathSlug = "learning-path"
+)
+
 // Page gives the entry of the page list: read gives the inputs at each snapshot.
 func Page(read func(data.Ask) (Input, error)) data.Page {
-	return data.Page{Name: Name, Kind: data.Ready, Document: true, Rule: data.HoldsAll{},
-		Bytes: func(ask data.Ask, _ map[string]string) ([]byte, error) {
+	return data.Page{Name: Name, Kind: data.Vault, Document: true, Rule: data.HoldsAll{},
+		Content: func(ask data.Ask) (frame.Page, error) {
 			in, err := read(ask)
 			if err != nil {
-				return nil, err
+				return frame.Page{}, err
 			}
-			p, err := Content(in)
-			if err != nil {
-				return nil, err
-			}
-			return p.HTML(), nil
+			return Content(in)
 		}}
 }
 
-// Content gives the page. A topic with entries of two kinds is one row, in the chapter of its first kind, with both texts, as
-// se help answers it. A chapter with nothing in it is left out.
-func Content(in Input) (sheet.Page, error) {
-	out := sheet.Page{Title: "SE documentation"}
+// Content gives the page as Markdown notes: one for each chapter, with a heading for each topic. A topic with entries of two
+// kinds has one heading, in the chapter of its first kind, with both texts, as se help answers it. A chapter with nothing in it is
+// left out.
+func Content(in Input) (frame.Page, error) {
+	out := frame.Page{Title: "SE documentation"}
 	if len(in.Path) > 0 {
-		out.Parts = append(out.Parts, sheet.Part{Slug: "chapter-path", Title: "Learning path", Body: markdown(string(in.Path))})
+		out.Views = append(out.Views, frame.View{Note: frame.Note{Slug: pathSlug, Title: "Learning path", Body: path(string(in.Path))}})
 	}
-	topics, slugs, err := group(in.Entries)
-	if err != nil {
-		return sheet.Page{}, err
-	}
+	topics := group(in.Entries)
+	at := map[string]string{} // a topic in lower case -> the link to its heading
 	for _, c := range chapters() {
-		p := sheet.Part{Slug: "chapter-" + c.slug, Title: c.title}
 		for _, es := range topics {
 			if slices.Contains(c.kinds, es[0].Kind) {
-				p.Rows = append(p.Rows, row(es, slugs))
+				at[strings.ToLower(es[0].Topic)] = "[[" + c.slug + "#" + es[0].Topic + "|" + es[0].Topic + "]]"
 			}
 		}
-		if p.Count = len(p.Rows); p.Count > 0 {
-			out.Parts = append(out.Parts, p)
+	}
+	for _, c := range chapters() {
+		var b strings.Builder
+		for _, es := range topics {
+			if slices.Contains(c.kinds, es[0].Kind) {
+				entry(&b, es, at)
+			}
+		}
+		if b.Len() > 0 {
+			out.Views = append(out.Views, frame.View{Note: frame.Note{Slug: c.slug, Title: c.title, Body: b.String()}})
 		}
 	}
 	return out, nil
 }
 
-// unsafe are the characters of a topic that its address does not keep.
-var unsafe = regexp.MustCompile(`[^a-z0-9._]+`)
-
-// group gives the entries by topic, in the order of their first entry, and the slug of each topic in lower case. Two topics
-// with one slug are refused: a link would lead to the wrong one.
-func group(es []help.Entry) (topics [][]help.Entry, slugs map[string]string, err error) {
-	at, by := map[string]int{}, map[string]string{}
-	slugs = map[string]string{}
+// group gives the entries by topic, in the order of their first entry.
+func group(es []help.Entry) (topics [][]help.Entry) {
+	at := map[string]int{}
 	for _, e := range es {
 		k := strings.ToLower(e.Topic)
 		if i, ok := at[k]; ok {
 			topics[i] = append(topics[i], e)
 			continue
 		}
-		s := unsafe.ReplaceAllString(k, "-")
-		if by[s] != "" {
-			return nil, nil, msg.Refuse(errid.PagesTopics, "the topics "+by[s]+" and "+e.Topic+" have one address, "+s,
-				"each topic of the help has an address of its own", "give one of the two topics another name")
-		}
-		by[s], slugs[k], at[k] = e.Topic, s, len(topics)
+		at[k] = len(topics)
 		topics = append(topics, []help.Entry{e})
 	}
-	return topics, slugs, nil
+	return topics
 }
 
-// row gives the row of one topic: Help's text of each entry, how to reach it, and the topics it sees.
-func row(es []help.Entry, slugs map[string]string) sheet.Row {
-	var b strings.Builder
+// entry writes the heading of one topic: Help's text of each entry, how to reach it, and the topics it sees.
+func entry(b *strings.Builder, es []help.Entry, at map[string]string) {
+	b.WriteString("## " + es[0].Topic + "\n\n")
 	var see []string
 	for _, e := range es {
-		b.WriteString(sheet.Para(e.Text))
+		b.WriteString(plain(e.Text) + "\n\n")
 		if r := help.Reach(e); r != "" {
-			b.WriteString("<p class=\"how\">" + sheet.Text(r) + "</p>\n")
+			b.WriteString(plain(r) + "\n\n")
 		}
 		for _, s := range e.See {
-			if !slices.Contains(see, s) && !strings.EqualFold(s, e.Topic) {
-				see = append(see, s)
+			link := at[strings.ToLower(s)]
+			if link == "" {
+				link = plain(s)
+			}
+			if !strings.EqualFold(s, e.Topic) && !slices.Contains(see, link) {
+				see = append(see, link)
 			}
 		}
 	}
 	if len(see) > 0 {
-		b.WriteString("<p class=\"how\">See ")
-		for i, s := range see {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString(link(s, slugs))
-		}
-		b.WriteString("</p>\n")
+		b.WriteString("See " + strings.Join(see, ", ") + ".\n\n")
 	}
-	text := es[0].Purpose
-	if text == "" {
-		text = help.Sentence(es[0].Text)
-	}
-	return sheet.Row{Slug: slugs[strings.ToLower(es[0].Topic)], Name: es[0].Topic, Text: text, Body: b.String()}
 }
 
-// link leads to the topic s; a topic that Help does not have is its name alone.
-func link(s string, slugs map[string]string) string {
-	if at := slugs[strings.ToLower(s)]; at != "" {
-		return "<a href=\"#" + at + "\">" + sheet.Text(s) + "</a>"
+// plain writes a text of the help so that Markdown shows it as it is.
+func plain(s string) string {
+	return strings.NewReplacer("\\", "\\\\", "<", "\\<", "*", "\\*", "_", "\\_", "`", "\\`", "[", "\\[", "]", "\\]", "|", "\\|", "#", "\\#", "$", "\\$", "~", "\\~", "^", "\\^").Replace(s)
+}
+
+// authors starts what the learning path holds for the authors of the stories; the page ends before it.
+const authors = "**Decisions and open points**"
+
+var (
+	wiki  = regexp.MustCompile(`\[\[([^\]|#]+)\|([^\]]+)\]\]`)
+	local = regexp.MustCompile(`\]\(([^)#:\s]+)\)`)
+)
+
+// path gives the learning path without its front matter and its title. A link to another file leads to it on GitHub.
+func path(src string) string {
+	src = strings.ReplaceAll(src, "\r\n", "\n")
+	if rest, ok := strings.CutPrefix(src, "---\n"); ok {
+		if _, body, found := strings.Cut(rest, "\n---\n"); found {
+			src = body
+		}
 	}
-	return sheet.Text(s)
+	src, _, _ = strings.Cut(strings.TrimSpace(src), authors)
+	if strings.HasPrefix(src, "# ") {
+		_, src, _ = strings.Cut(src, "\n")
+	}
+	src = wiki.ReplaceAllString(src, "[$2]("+pathDir+"$1.md)")
+	return strings.TrimSpace(local.ReplaceAllString(src, "]("+pathDir+"$1)"))
 }

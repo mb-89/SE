@@ -232,9 +232,9 @@ func TestEachBadAnswerIsNamed(t *testing.T) {
 	for name, c := range map[string]struct {
 		field string
 		v     any
-	}{"a choice": {"verification", "guess"}, "a missing answer": {"verification", nil}, "an unknown field": {"colour", "red"}, "a text for a list": {"tags", "x"}} {
+	}{"a choice": {"kind", "guess"}, "a missing answer": {"kind", nil}, "an unknown field": {"colour", "red"}, "a text for a list": {"tags", "x"}} {
 		w := newWorld(t, nil)
-		it := map[string]any{"id": "F7", "title": "T", "verification": "test", "status": "review"}
+		it := aRequirement("F7")
 		if c.v == nil {
 			delete(it, c.field)
 		} else {
@@ -280,7 +280,13 @@ func TestGoodAnswersAreTaken(t *testing.T) {
 	}
 }
 
-const requirement = "---\nid: F1\ntitle: Old\nverification: test\nrationale: why\nstatus: review\ntemplate: requirement\n---\n\n## A chapter\n\nText.\n"
+const requirement = "---\nid: F1\ntitle: Old\nstatement: SE shall do it\nkind: functional\nphases: [\"6\"]\nfacets: [{verification: {methods: [test], pass: \"Test: it does\"}}]\nwhy: it is so\ntraces: [UC1]\nadds: more\nstatus: review\ntemplate: requirement\n---\n\n## A chapter\n\nText.\n"
+
+// aRequirement gives the answers of a whole requirement.
+func aRequirement(id string) map[string]any {
+	return map[string]any{"id": id, "title": "N", "status": "review", "statement": "SE shall do it", "kind": "functional", "phases": []any{"6"},
+		"facets": []any{map[string]any{"verification": map[string]any{"methods": []any{"test"}, "pass": "Test: it does"}}}, "why": "it is so", "traces": []any{"UC1"}}
+}
 
 // PG2.2 (IF5.b): the answers go into an item, a cleared one goes out of it, and its chapters stay.
 func TestAnItemTakesItsAnswers(t *testing.T) {
@@ -292,16 +298,16 @@ func TestAnItemTakesItsAnswers(t *testing.T) {
 	was := Answers(a.(*msg.Item))
 	now := maps.Clone(was)
 	now["title"], now["status"] = "New", "old"
-	delete(now, "rationale")
+	delete(now, "adds")
 	r := w.read(w.filled(w.Items.Get("requirement").Version, "docs/req/f1.md", was, now), "")
 	b, _ := w.tree.Read("docs/req/f1.md")
 	s := string(b)
 	if !slices.Equal(places(r), []string{"/status"}) || r.Saved != 2 || !strings.Contains(s, "title: New") || !strings.Contains(s, "status: review") ||
-		strings.Contains(s, "rationale") || !strings.Contains(s, "## A chapter\n\nText.") {
+		strings.Contains(s, "adds:") || !strings.Contains(s, "## A chapter\n\nText.") {
 		t.Errorf("%+v\n%s", r, s)
 	}
 	w.refused(w.filled(w.Items.Get("requirement").Version, "docs/req/f1.md", was, now), "", errid.PagesFormChanged)
-	w.read(w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, map[string]any{"id": "F2", "title": "N", "verification": "test", "status": "review"}), "docs/new.md")
+	w.read(w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, aRequirement("F2")), "docs/new.md")
 	if b, _ := w.tree.Read("docs/new.md"); !strings.Contains(string(b), "id: F2") {
 		t.Errorf("no new item: %s", b)
 	}
@@ -351,7 +357,7 @@ func TestNewItemNeedsItsFile(t *testing.T) {
 	doc := w.filled(ref(t, "pugh"), "", map[string]any{}, pugh(t))
 	w.refused(doc, "", errid.PagesFormFile)
 	w.refused(doc, "decisions/store.txt", errid.DocPath)
-	it := w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, map[string]any{"id": "F2", "title": "N", "verification": "test", "status": "review"})
+	it := w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, aRequirement("F2"))
 	w.refused(it, "", errid.PagesFormFile)
 	if _, err := w.Read(it, "src/f2.md"); err == nil {
 		t.Error("an item in a path that no element owns")

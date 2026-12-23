@@ -24,6 +24,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/module"
@@ -76,8 +77,12 @@ func here(x sio.IO, source string) map[string]cli.Here {
 		}
 	}
 	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
-	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.PushWork(x, schema()) })
+	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
+		bump, _ := args["bump"].(string)
+		return land.PushWork(x, schema(), bump)
+	})
 	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
+	add("retro/decide", "retro answer", x, func(args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
 	return out
@@ -282,7 +287,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		run = commands()[args[0]]
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
 			s := model[i] // a step target (C42)
-			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
+			run = func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
 		}
 	}
 	if slices.ContainsFunc(args[1:], cli.HelpWord) {
@@ -513,7 +518,7 @@ const PromptWait = 1500 * time.Millisecond
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
 func version(x sio.IO) cli.Answer {
 	if d := install.Date(x); d != "" {
-		return cli.Result(state.Version + ", " + d)
+		return cli.Result(releases.This() + ", " + d)
 	}
-	return cli.Result(state.Version)
+	return cli.Result(releases.This())
 }

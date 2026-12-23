@@ -97,6 +97,7 @@ func storedTarget(t *testing.T, s *memStore, file, id string) map[string]any {
 }
 
 // P-T1: two copies merge at their places; a comment in both copies counts once.
+// serves: F59.c, IF5.a
 func TestTwoCopiesMergeAtTheirPlaces(t *testing.T) {
 	in, s, n := rig()
 	a := savedCopy(`"queue.md"`, snap, ana("c-ana-1", "n2"))
@@ -128,6 +129,7 @@ func TestTwoCopiesMergeAtTheirPlaces(t *testing.T) {
 }
 
 // P-T2: a lost place keeps the comment and names the nearest earlier node left.
+// serves: F59.d
 func TestLostPlaceNamesTheNearest(t *testing.T) {
 	in, s, _ := rig()
 	p := today

@@ -201,7 +201,7 @@ The last step before every gate, always done: prune, read what the gate checks, 
 **Words and IDs** (the prose scan checks both)
 - Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
 - IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
-- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+- Views such as the heat map and the open list are derived by a tool, never kept by hand.
 
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
