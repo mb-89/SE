@@ -14,7 +14,7 @@ var update = flag.Bool("update", false, "write the golden file")
 
 // T10 (F60.f): a transcript, as a dictation app writes it, gives each open item its passages and a draft of the answer. It
 // names the item that nobody spoke of, and keeps the small talk apart. The transcript is made for this test: it has a byte
-// order mark, line ends of Windows, German words, an ID that is spoken by its letters, and a long part with no full stop.
+// order mark, German words, an ID that is spoken by its letters, and a long part with no full stop.
 func TestRecordedTranscriptGivesDrafts(t *testing.T) {
 	var out strings.Builder
 	silent, err := Run([]string{"testdata/items.json", "testdata/call.txt"}, nil, &out)
