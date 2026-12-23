@@ -317,7 +317,7 @@ func filedRaid(f sio.Files) ([]entry, map[string]bool, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		front, ok := strings.CutPrefix(string(b), "---\n")
+		front, ok := strings.CutPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n")
 		front, body, end := strings.Cut(front, "\n---\n")
 		if !ok || !end {
 			continue
