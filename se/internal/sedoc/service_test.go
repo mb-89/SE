@@ -3,6 +3,7 @@ package sedoc
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -233,5 +234,50 @@ func TestTheAnswerNamesARuleThatStillFails(t *testing.T) {
 	}
 	if strings.Contains(a.Text, "nothing is open") || !strings.Contains(a.Text, "each candidate takes one option for each function") {
 		t.Errorf("%q; want the rule that still fails", a.Text)
+	}
+}
+
+// A patch that cannot be written around what a person wrote changes nothing: it names the lines and the way on.
+func TestAPatchThatCannotKeepTheTextIsRefused(t *testing.T) {
+	s, fs := service(t)
+	const p = "docs/transport.md"
+	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := fs.Read(p)
+	title := transport(t).(map[string]any)["title"].(string)
+	home := strings.Replace(string(b), "\ntitle: "+title, "\ntitle: &t "+title, 1)
+	home = strings.Replace(home, "\nse:\n", "\nmine: 1\nse:\n", 1)
+	line := 1 + strings.Count(home[:strings.Index(home, "title: &t")], "\n")
+	// another field holds the same text through the anchor of the person
+	at := strings.Index(home, "criteria:")
+	label := strings.Index(home[at:], "label: ")
+	if label < 0 {
+		t.Fatalf("no label in\n%s", home)
+	}
+	end := at + label + strings.IndexByte(home[at+label:], '\n')
+	home = home[:at+label] + "label: *t" + home[end:]
+	_ = fs.Seed(p, []byte(home))
+	_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+	r, ok := err.(*msg.Refusal)
+	if !ok || !strings.Contains(r.Cause, fmt.Sprintf("line %d: title: &t", line)) || !strings.Contains(r.Cause, "nothing is written") || !strings.Contains(r.Remedy, "by hand") {
+		t.Errorf("%v; want a refusal that names line %d", err, line)
+	}
+	if now, _ := fs.Read(p); string(now) != home {
+		t.Errorf("the home changed:\n%s", now)
+	}
+}
+
+// A field may hold a block of code: the home reads back whole.
+func TestAFieldHoldsABlockOfCode(t *testing.T) {
+	tp := pugh(t)
+	v := clone(transport(t)).(map[string]any)
+	v["title"] = "Run\n```sh\nse test\n```\nthen look"
+	home, err := tp.Home(Doc{Template: tp.Ref(), ID: "x", State: Draft, Instance: v})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := ReadHome(home); err != nil || Hash(d.Instance) != Hash(v) {
+		t.Errorf("the home reads as another document: %v\n%s", err, home)
 	}
 }

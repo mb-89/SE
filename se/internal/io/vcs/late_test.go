@@ -21,6 +21,8 @@ func TestAGitThatHangsIsEnded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	run(t, r.Dir, "commit", "-q", "--allow-empty", "-m", "second")
+	put(t, r.Dir, "new.md", "new\n") // the tree is not as in HEAD, so git compares it with an older commit
 	dir := t.TempDir()
 	hang := filepath.Join(dir, "hang") // the next start of the command that it names hangs
 	script := "#!/bin/sh\nif [ -e " + hang + " ]; then case \"$*\" in *\"$(cat " + hang + ")\"*) rm " + hang + "; exec sleep 30;; esac; fi\nexec " + git + " \"$@\"\n"
@@ -33,8 +35,8 @@ func TestAGitThatHangsIsEnded(t *testing.T) {
 		"config":    func(r *Real) error { _, err := r.Remotes(); return err },
 		"cat-file":  func(r *Real) error { _, err := r.Show("HEAD", "a.md"); return err },
 		"status":    func(r *Real) error { _, err := r.Changed("HEAD"); return err },
-		"diff":      func(r *Real) error { _, err := r.Changed("HEAD^{commit}"); return err }, // git alone reads this name
-		"ls-files":  func(r *Real) error { _, err := r.Changed("HEAD^{commit}"); return err },
+		"diff":      func(r *Real) error { _, err := r.Changed("HEAD~1"); return err },
+		"ls-files":  func(r *Real) error { _, err := r.Untracked(); return err },
 		"log":       func(r *Real) error { _, err := r.Log("HEAD"); return err },
 	} {
 		q := real(t, &Real{Dir: r.Dir, Env: r.Env, limit: 500 * time.Millisecond})

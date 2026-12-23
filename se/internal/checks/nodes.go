@@ -235,8 +235,8 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b, needs...) {
-			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own,
-				Facets: r.Facets}
+			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own,
+				Own: r.Own, Facets: r.Facets}
 			for _, id := range r.On {
 				n.rests(id, whyServes)
 			}

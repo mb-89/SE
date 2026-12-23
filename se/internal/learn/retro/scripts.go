@@ -48,11 +48,27 @@ func Dispositions(scripts []Script) []Disposed {
 	return out
 }
 
+const onYes = "on your yes, "
+
 // action is what the yes of the person does with the script.
 func (d Disposed) action() string {
-	return "on your yes, " + string(d.Disposition) + " it: " + map[Disposition]string{
+	return onYes + string(d.Disposition) + " it: " + map[Disposition]string{
 		Promote: "build one tool for it, then remove the script",
 		Freeze:  "leave it as it is, and change it no more",
 		Drop:    code("git rm " + d.Path),
 	}[d.Disposition]
+}
+
+// finding gives the script as a finding of the report.
+func (d Disposed) finding() Finding { return plan(code(d.Path), d.Reason, d.action()) }
+
+// moving gives the scripts that a yes of the person changes: one that stays as it is asks nobody.
+func moving(scripts []Script) []Finding {
+	var out []Finding
+	for _, d := range Dispositions(scripts) {
+		if d.Disposition != Freeze {
+			out = append(out, d.finding())
+		}
+	}
+	return out
 }

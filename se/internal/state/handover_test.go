@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // E2 behaviour 13 (F5), HND1 (the person's decision of 20 Dec): a clear writes the handover note (handover/1) to the
@@ -198,5 +199,43 @@ func TestStepsNeverPush(t *testing.T) {
 	}
 	if st, _ := ReadStatus(x); !strings.HasPrefix(st.Local, "not pushed") {
 		t.Fatalf("not pushed, yet %q", st.Local)
+	}
+}
+
+// Words added to a note that already keeps another stay with it, and so does a key of the front matter.
+func TestWordsAddedToAKeptNoteStay(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(handoverPath, []byte("First words.\n"))
+	Handover(x)
+	b, _ := tree.Read(handoverPath)
+	_ = tree.Seed(handoverPath, []byte(strings.Replace(string(b), "format:", "mine: a key\nformat:", 1)+"\nAdded words.\n"))
+	Handover(x)
+	b, _ = tree.Read(handoverPath)
+	for _, want := range []string{"First words.", "Added words.", "mine: a key"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%q is gone:\n%s", want, b)
+		}
+	}
+}
+
+// changing is a tree in which another hand writes the note just before SE does.
+type changing struct{ *files.Fake }
+
+func (c changing) Write(p string, b []byte, by string) error {
+	_ = c.Seed(handoverPath, []byte("Second hand.\n"))
+	return c.Fake.Write(p, b, by)
+}
+
+func (c changing) Update(p, by string, change func([]byte) ([]byte, error)) error {
+	_ = c.Seed(handoverPath, []byte("Second hand.\n"))
+	return c.Fake.Update(p, by, change)
+}
+
+func TestANoteWrittenMeanwhileStays(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	x.Files = changing{tree}
+	Handover(x)
+	if b, _ := tree.Read(handoverPath); !strings.Contains(string(b), "Second hand.") {
+		t.Errorf("the note is gone:\n%s", b)
 	}
 }

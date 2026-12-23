@@ -227,6 +227,8 @@ func TestRaidReadsTheFiles(t *testing.T) {
 	seed("R4", "open")
 	seed("R7", "'closed: Gate 3'")
 	_ = tree.Seed("raid/README.md", []byte("# No entry\n"))
+	b, _ := tree.Read("raid/R4.md")
+	_ = tree.Seed("raid/R4.md", []byte(strings.ReplaceAll(string(b), "\n", "\r\n"))) // as an editor of Windows writes it
 	high, err := HighRisks(tree)
 	if want := "R4 The process degenerates (P4 I5; tripwire: it's so)"; err != nil || len(high) != 1 || high[0] != want {
 		t.Errorf("%q %v; want %q", high, err, want)
@@ -239,11 +241,6 @@ func TestRaidReadsTheFiles(t *testing.T) {
 	}
 	if a := Raid(x, []string{"close", "R4", "--reason", "solved"}, ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "raid/R4.md") {
 		t.Errorf("%+v; want the file to change", a)
-	}
-	b, _ := tree.Read("raid/R4.md")
-	_ = tree.Seed("raid/R4.md", []byte(strings.ReplaceAll(string(b), "\n", "\r\n"))) // an editor on Windows
-	if high, err := HighRisks(tree); err != nil || len(high) != 1 {
-		t.Errorf("with the line ends of Windows: %q %v", high, err)
 	}
 	if a := Raid(x, []string{"close", "R4", "--reason", "it's solved"}, ""); !strings.Contains(a.Note.Remedy, "state: 'closed: it''s solved'") {
 		t.Errorf("%+v; want a line that YAML reads", a)
