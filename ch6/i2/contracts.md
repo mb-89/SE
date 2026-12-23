@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 11 warnings. 26 values, 49 requests, 15 types, 19 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 11 warnings. 27 values, 49 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 119 examples, 25 error cases, 745 generated tests (179 responder, 278 caller, 56 writer, 232 reader), and 139 checks that are always on.
+Counts: 120 examples, 25 error cases, 750 generated tests (179 responder, 278 caller, 58 writer, 235 reader), and 140 checks that are always on.
 
 ## Check
 
@@ -112,6 +112,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `items/ids` | request | request → item | items | checks, vc | 2 | 0 |
 | `items/put` | request | request → item | items | benchmark, learn, pages, process | 1 | 2 |
 | `items/query` | request | request → item | items | benchmark, checks, help, pages, process, work | 1 | 0 |
+| `joins/compared` | value | state | checks | checks | 1 | 0 |
 | `log/append` | request | log → answer | log | agent, benchmark, checks, items, learn, pages, process, programs, settings, vc, work | 1 | 0 |
 | `log/read` | request | request → log | log | benchmark, learn | 1 | 0 |
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
@@ -336,7 +337,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 72 tests
+### checks (Checks): 77 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -394,6 +395,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `items/query`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
+- `joins/compared`
+  - Writes example "a push that brought one join": the value holds a message that meets then and the invariant
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "a push that brought one join" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail

@@ -194,6 +194,12 @@ errors:
     remedy: repair each one that the line names, then hand all of them in again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-022
+    name: learn.raid.template
+    description: SE cannot read its own form of an entry for the list of risks.
+    remedy: run RUNME setup repair
+    level: error
+    fixed: SE cannot read what it needs
 help:
   - topic: note
     kind: term

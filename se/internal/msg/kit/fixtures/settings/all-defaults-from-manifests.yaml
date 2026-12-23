@@ -667,6 +667,18 @@
   v: 1
   value: error
 - by: se
+  key: rule.chk-116.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-117.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
