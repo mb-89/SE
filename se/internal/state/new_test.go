@@ -38,7 +38,7 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 func TestNewAsksForTheIdentityFirst(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs), Identity: nobody{}}
-	a := New(x, cli.Term{}, false, []string{"p"})
+	a := New(x, []string{"p"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
 		t.Fatalf("%+v; want a refusal with the commands that set the identity", a)
 	}
@@ -56,7 +56,7 @@ func (nobody) SetIdentity(string, string) error  { return nil }
 func TestNewWithNoGitIdentity(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
-	a := New(x, cli.Term{}, false, []string{"p"})
+	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)
 	want := "se: critical: vc-007: cannot commit the files of p (Author identity unknown); remedy: " + cli.IdentityRemedy + "; then commit se.yaml, .gitignore\n"
@@ -69,7 +69,7 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 func TestNewInsideARepository(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete("se.yaml") // a repository that is no SE project
-	if a := New(x, cli.Term{}, false, []string{"demo"}); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "demo is a repository inside this one") {
+	if a := New(x, []string{"demo"}); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "demo is a repository inside this one") {
 		t.Errorf("%+v", a)
 	}
 }
@@ -77,10 +77,10 @@ func TestNewInsideARepository(t *testing.T) {
 // A .gitignore with Windows line ends has the lines of SE too: a second se new adds nothing.
 func TestNewReadsWindowsLineEnds(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = New(x, cli.Term{}, false, nil)
+	_ = New(x, nil)
 	b, _ := tree.Read(".gitignore")
 	_ = tree.Seed(".gitignore", []byte(strings.ReplaceAll(string(b), "\n", "\r\n")))
-	if a := New(x, cli.Term{}, false, nil); strings.Contains(a.Result, "wrote") {
+	if a := New(x, nil); strings.Contains(a.Result, "wrote") {
 		t.Errorf("%+v; want nothing written", a)
 	}
 }

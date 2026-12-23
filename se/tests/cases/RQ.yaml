@@ -314,7 +314,7 @@
           session_id: c1
           hook_event_name: SessionStart
           source: startup
-      - cmd: se new --yes
+      - cmd: se new
   want:
     exit: 0
     stdout_contains: [it was on 7.1.0]
@@ -379,7 +379,7 @@
           session_id: c1
           hook_event_name: SessionStart
           source: startup
-      - cmd: se new --yes
+      - cmd: se new
   want:
     exit: 0
     stdout_contains: [it was on 99.0.0]
