@@ -240,6 +240,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		r.Missing = append(r.Missing, retro.Missing{What: "the logs of " + count(len(ids), "session", "sessions") + " that the commits name: " + strings.Join(ids, ", "),
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
+	r.Repo = repository(x, log)
 	readProject(x, ask, &r)
 	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the ad hoc scripts", Why: err.Error(), Remedy: "make a first commit"})
@@ -252,6 +253,40 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		return out, err // with no report, each note stays open
 	}
 	return closeNotes(x, out, taken), nil
+}
+
+// packs is where Git keeps the versions of all files, packed. A linked worktree has none of its own.
+const packs = ".git/objects/pack"
+
+// repository gives what Git holds packed, and what the commits of the log added and is still there. It
+// reads sizes alone and starts no program.
+func repository(x sio.IO, log []sio.Commit) (out retro.Repo) {
+	names, _ := x.Files.List(packs)
+	for _, n := range names {
+		if path.Ext(n) == ".pack" {
+			size, _, _ := x.Files.Look(packs+"/"+n, 0)
+			out.Packed += size
+		}
+	}
+	seen := map[string]bool{}
+	for _, c := range log {
+		if c.Cut {
+			continue // each file looks new there
+		}
+		for _, p := range slices.Sorted(maps.Keys(c.Texts)) {
+			if c.Texts[p].Was != "" || seen[p] {
+				continue
+			}
+			seen[p] = true
+			if size, _, err := x.Files.Look(p, 0); err == nil {
+				out.Grown += size
+				if size > out.Size {
+					out.Largest, out.Size = p, size
+				}
+			}
+		}
+	}
+	return out
 }
 
 // commitsSince gives the commits since from. A shallow clone brings what it lacks of them first, as a push does for its joins; whole is

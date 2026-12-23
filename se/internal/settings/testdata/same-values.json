@@ -56,6 +56,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.big-files",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.dev-branch",
   "Value": "warn",
   "Source": "default",
@@ -270,6 +277,13 @@
   "Value": "~/.se/other.local",
   "Source": "project",
   "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "process.file-limit-kb",
+  "Value": 1024,
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {

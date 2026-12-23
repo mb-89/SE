@@ -29,7 +29,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	if err != nil {
 		return nil, err
 	}
-	keys := state.NewSchema(land.Settings())
+	keys := state.NewSchema(land.Settings(), map[string]any{checks.LimitKey: 1024})
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }
@@ -59,6 +59,9 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 					cause, _ := checks.RetroRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
 				}
+				if cause, remedy := checks.Big(x, o.untracked, o.changed, rd, limit(state.Read(x, keys, a.Session))); cause != "" {
+					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: cause, Remedy: remedy})
+				}
 				return out
 			},
 			Home: func(rd line.Reading) (cause, remedy string) {
@@ -77,6 +80,13 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return err == nil && state.CardBranch(branch) && flow()
 			}}, done
 	}), nil
+}
+
+// limit gives the bytes from which a new file in a commit is large (checks.Big).
+func limit(ls state.Layers) int64 {
+	v, _ := ls.Get(checks.LimitKey)
+	kb, _ := v.Value.(int)
+	return int64(kb) << 10
 }
 
 // documents gives guard.Place.Document over the files of x, and over the disk for another project.
