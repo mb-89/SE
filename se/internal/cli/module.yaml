@@ -1,8 +1,14 @@
-# The manifest of the element Command line (manifest/1, MF1.2). It offers no command of its own: SE's copy holds no side
-# tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
+# The manifest of the element Command line (manifest/1, MF1.2). It offers no command of its own but the side tools of SE's
+# copy. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
 template: manifest/1
 element: shell
 short: cli # the prefix of all that the module registers
+commands:
+  - name: tool call-listener check
+    purpose: see which audio route the call listener can use
+    help: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
+    places:
+      shell: prints one line for each route
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:

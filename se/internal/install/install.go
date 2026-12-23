@@ -140,6 +140,32 @@ func owned(x sio.IO, name string) []string {
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
+		out = append(out, sideTools(x)...)
+	}
+	return out
+}
+
+// toolsDir holds the source of the side tools, in the clone of SE and in the installation: se tool builds a tool there on
+// its first call.
+const toolsDir = "tools/"
+
+// sideTools gives the source files of the side tools in the clone whose RUNME.cmd runs: each folder of tools/ with a go.mod.
+func sideTools(x sio.IO) []string {
+	here := x.Env["here"]
+	if here == "" {
+		return nil
+	}
+	names, _ := x.Files.List(here + "/" + toolsDir)
+	var out []string
+	for _, n := range names {
+		dir := toolsDir + strings.TrimSuffix(n, "/") + "/"
+		if _, err := x.Files.Read(here + "/" + dir + "go.mod"); err != nil {
+			continue
+		}
+		ps, _ := below(x, here+"/"+dir)
+		for _, p := range ps {
+			out = append(out, dir+p)
+		}
 	}
 	return out
 }
@@ -170,6 +196,9 @@ func content(x sio.IO, p string) ([]byte, error) {
 	if n, ok := binaries(x)[p]; ok {
 		return x.Releases.Program(n)
 	}
+	if strings.HasPrefix(p, toolsDir) {
+		return x.Files.Read(x.Env["here"] + "/" + p)
+	}
 	return release.ReadFile("release/" + p)
 }
 
@@ -187,7 +216,13 @@ func write(x sio.IO, p string) ([]byte, error) {
 
 // put writes the release files of a component into the installation and records them in the lock.
 func put(x sio.IO, l *lock, name string) error {
-	for _, p := range owned(x, name) {
+	ps := owned(x, name)
+	if name == "se" { // a file that a side tool has no more would be built with it
+		if err := dropTools(x, l, ps); err != nil {
+			return err
+		}
+	}
+	for _, p := range ps {
 		b, err := write(x, p)
 		if err != nil {
 			return err
@@ -212,6 +247,19 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 	return out, nil
 }
 
+// dropTools removes the installed files of the side tools but those of keep.
+func dropTools(x sio.IO, l *lock, keep []string) error {
+	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
+		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
+			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+				return err
+			}
+			delete(l.Files, p)
+		}
+	}
+	return nil
+}
+
 // drop removes the files of a component from the installation and the lock.
 func drop(x sio.IO, l *lock, name string) error {
 	for _, p := range owned(x, name) {
@@ -219,6 +267,9 @@ func drop(x sio.IO, l *lock, name string) error {
 			return err
 		}
 		delete(l.Files, p)
+	}
+	if name == "se" {
+		return dropTools(x, l, nil)
 	}
 	return nil
 }
