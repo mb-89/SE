@@ -803,8 +803,8 @@ button.t-box { cursor: pointer; }
 .stats .more a { color: var(--accent); }
 .stats .more span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>
-<meta name="flow-built" content="2026-12-23T19:13:57Z">
-<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"2370121d75","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
+<meta name="flow-built" content="2026-12-23T19:17:51Z">
+<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"f614e97c25","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
 <script>document.addEventListener('DOMContentLoaded',function(){var s='*'+'/';var c=[].slice.call(document.childNodes).reverse().filter(function(n){return n.nodeType===8&&n.data.indexOf(s)===0;})[0];if(c)(new Function(c.data.slice(2)))();});</script>
 </head>
 <body data-conn="idle" data-polls="0">
@@ -2039,7 +2039,7 @@ module.exports = { add, sum, rateOf, plus, HOUR };
 // { number, title, body, labels, open, state, marks: { parked, urgent, withPerson }, blockedBy, blocking,
 //   milestone, updatedAt, createdAt }, with `repo` and `ref` (src/ref.js). blockedBy, blocking and milestone hold refs
 // `owner/name#n` (card #12). Beside the shape, what the engine and pull read from the issue:
-// kind ('card' | 'milestone' | 'issue'), trusted, claimed, suspect, size, commentCount, and from the comments once
+// repoName (the repository as GitHub writes it), kind ('card' | 'milestone' | 'issue'), trusted, claimed, suspect, size, commentCount, and from the comments once
 // read: comments, answer, sentBack, stopped (null while not read).
 const def = require('./definition.js');
 const B = require('./body.js');
@@ -2134,6 +2134,7 @@ function fromIssue(issue, more) {
   return {
     number: issue.number,
     repo,
+    repoName: R.nameOfIssue(issue) || repo,
     ref: R.make(repo, issue.number),
     title: issue.title || '',
     body: issue.body || '',
@@ -3080,18 +3081,29 @@ function entry(x) {
   return Object.assign({ card: brief(x.card), move: x.move, ...asks(x), chapters: chapters(x.card, x.move.to), model }, x.keys ? { keys: x.keys } : { tiers: x.tiers, terms: x.terms, size: x.size, score: x.score });
 }
 
+const forAgents = (plan, values) => pull.order({ role: 'agent', plan, settings: values });
 // How much there is for an agent now, by repository, and only the repositories that have some: the cards that a worker may take, the claims
 // that nobody seems to work any more, and the outputs for the merge. The dispatcher starts or wakes an integrator by it alone.
-async function workOf({ plan, repo, api }, values, effective, now = Date.now()) {
+async function workOf({ plan, api }, values, effective, now = Date.now()) {
   const out = {};
-  const of = (c) => c.repo || repo;
+  const of = plan.nameOf;
   const add = (cards) => { for (const c of cards) out[of(c)] = (out[of(c)] || 0) + 1; };
   const open = [...plan.cards.values()].filter((c) => c.kind === 'card' && c.open);
-  add(pull.order({ role: 'agent', plan, settings: values }).order.map((x) => x.card));
+  add(forAgents(plan, values).order.map((x) => x.card));
   add(open.filter((c) => engine.held(c) && engine.silent(c, effective, now)));
   // An output costs a read of its comments, so they are asked only where nothing else is work.
   for (const r of new Set(open.map(of))) if (!out[r]) add(await merges(open.filter((c) => of(c) === r), { repo: r, api }, effective, now));
   return out;
+}
+// Why `work` is less than the cards that are ready: one line for the plan's own repository in `ready`, and the broken ones in `broken`.
+// What holds a ready issue and is no wait for an issue or the person.
+const NO_WAIT = new Set(['trusted_author', 'no_lease', 'good_form']);
+function sayReady(answer, plan, values) {
+  const { order, held, broken } = forAgents(plan, values);
+  answer.broken.push(...broken.filter((b) => !answer.broken.some((x) => x.card === b.card)));
+  const ready = (list) => list.filter(({ card: c }) => c.kind === 'card' && c.state === 'ready' && (!c.repo || c.repo === plan.home));
+  const [all, wait] = [ready([...order, ...held]), ready(held).filter((x) => !NO_WAIT.has(x.held.id))];
+  if (wait.length) (answer.ready = answer.ready || {})[plan.nameOf(wait[0].card)] = `${wait.length} of ${all.length} ready issues wait for another issue or for the person`;
 }
 // The settings of a repository that is no checkout here: its files as GitHub holds them.
 async function settingsThere({ repo, api }) {
@@ -3156,15 +3168,17 @@ module.exports = {
       answer.first = r.order.slice(0, 3).map(({ card }) => ({ ref: card.ref, title: card.title }));
       answer.work = await workOf(src, values, project.effective(o.dir).values);
       if (src.save) src.save();
+      sayReady(answer, plan, values);
       // The other repositories that the person named. One that this session may not read is no end: its integrator reads it.
       for (const name of [...new Set(String(o.repos || '').split(/[\s,]+/).filter(Boolean))]) {
-        const there = (name.includes('/') ? name : `${repo.split('/')[0]}/${name}`).toLowerCase();
-        if (there === repo.toLowerCase()) continue;
+        const there = name.includes('/') ? name : `${repo.split('/')[0]}/${name}`;
+        if (there.toLowerCase() === repo.toLowerCase()) continue;
         try {
           if (!/^[\w.-]+\/[\w.-]+$/.test(there)) throw new Error('it is no owner/name');
           const other = await source.cardsFor({ repo: there, now: true });
           const theirs = await settingsThere(other);
           for (const [k, n] of Object.entries(await workOf(other, theirs, theirs))) answer.work[k] = Math.max(answer.work[k] || 0, n);
+          sayReady(answer, other.plan, theirs);
           if (other.save) other.save();
         } catch (e) { (answer.unseen = answer.unseen || {})[there] = String(e.message).split('; expected')[0].slice(0, 200); }
       }
@@ -17140,9 +17154,11 @@ function build(cards, opts) {
   // The border: open cards, not done, whose dependencies are all done.
   const border = [...by.keys()].filter((r) => isOpenWork(by.get(r)) && open(r).length === 0);
 
-  // The repositories with open cards on the plan, the urgent path included: each needs its integrator (card #12).
+  // The repositories with open cards on the plan, the urgent path included: each needs its integrator (card #12), whose title has
+  // the name as GitHub writes it.
+  const nameOf = (c) => c.repoName || c.repo || home || '';
   const repos = {};
-  for (const c of by.values()) if (isOpenWork(c)) repos[c.repo || home || ''] = (repos[c.repo || home || ''] || 0) + 1;
+  for (const c of by.values()) if (isOpenWork(c)) repos[nameOf(c)] = (repos[nameOf(c)] || 0) + 1;
 
   return {
     home,
@@ -17175,6 +17191,7 @@ function build(cards, opts) {
     },
     urgent: (x) => urgent.has(k(x)),
     border,
+    nameOf,
     repos,
     short: (r) => R.short(r, home),
   };
@@ -17678,11 +17695,12 @@ function make(repo, number) {
 const repoOf = (r) => r.slice(0, r.indexOf('#')) || null;
 const numberOf = (r) => Number(r.slice(r.indexOf('#') + 1));
 
-// The repository of an issue object of GitHub's REST API, from its repository_url.
-function repoOfIssue(issue) {
+// The repository of an issue object of GitHub's REST API, from its repository_url: as GitHub writes it, and as a ref has it.
+function nameOfIssue(issue) {
   const m = /\/repos\/([^/]+\/[^/]+)$/.exec((issue && issue.repository_url) || '');
-  return m ? m[1].toLowerCase() : null;
+  return m ? m[1] : null;
 }
+const repoOfIssue = (issue) => (nameOfIssue(issue) || '').toLowerCase() || null;
 
 // The ref as text: `#n` in the home repository, else `owner/name#n`.
 function short(r, home) {
@@ -17690,7 +17708,7 @@ function short(r, home) {
   return !repo || (home && repo === String(home).toLowerCase()) ? '#' + numberOf(r) : r;
 }
 
-module.exports = { ref, make, repoOf, numberOf, repoOfIssue, short };
+module.exports = { ref, make, repoOf, numberOf, nameOfIssue, repoOfIssue, short };
 
 },
 "./release-note.js": function (module, exports, require) {
@@ -17741,6 +17759,8 @@ const withShell = `${own}. Your session has none of them? Say so, once; then eac
 // The dispatcher has a shell only where it starts above several checkouts: there no .mcp.json is loaded.
 const above = `${own}. Your session has none of them, for it started in a folder above its checkouts? Then each is the command that stands below: run it as it stands, from the folder you asked this in, and go on. That is no fault, so say nothing of it`;
 const session = (name) => `mcp__claude-code-remote__${name}`;
+// The list is in pages, the newest first, and an older integrator may be on a later one. No time tells a dead one: updated_at stands still in a long turn.
+const integrators = `${session('list_sessions')} with limit 100, and on with after_id while has_more, by the whole title integrator <owner>/<name> (capitals do not count). Dead: archived, failed, or in its row session_status running with connection_status disconnected. Any other lives, however old its updated_at`;
 
 // Each step of each procedure: (settings, the role that asks) -> the detail that goes after the label, or ''.
 const steps = {
@@ -17765,9 +17785,9 @@ const steps = {
     started: () => `in Auto mode, by the agent file .claude/agents/dispatcher.md, or as a plain session that they told to work on the project. ${above}`,
     talk: () => `${tool('new')} puts a card in, ${tool('new')} with attach puts a find on an open card that it fits, ${tool('waiting')} lists what waits for the person; their answers are theirs, in the page; ${tool('retro')} counts what went in by the rule and what they changed afterwards, for their retro`,
     look: () => `${tool('waiting')}. They named other projects too? Give them in "repos"`,
-    work: () => `"work" in that answer names each repository with work, and how much: the issues that a worker may take now, the claims that nobody seems to work any more, and, where there is nothing else, the finished outputs to merge. Empty means no: then start no integrator and wake none, for it would find nothing to do; one that lives sleeps on. Issues that wait for the person are no work for an agent. This session may not read the ones in "unseen", so for these the answer is yes: their integrators look themselves. What the person answered on the page (blessed, sent back) is work at once: ask them for no further word. They said to look only, or to start nothing? Then tell them what is there, and start nothing`,
-    wake: () => `${session('list_sessions')}, found by the title integrator <owner>/<name>: it takes no tag. One that is there and is neither archived nor failed lives: ${session('send_message')} "There is work: do a round." Else ${session('create_session')} with that title, source_url https://github.com/<owner>/<name> and no other source (with several, a session reads no project's settings), model opus, permission_mode auto, and the prompt below; for another repository its own name stands in all of these. One that has not moved since your last message (updated_at in ${session('get_session')}) is dead: start a new one. One that says that the tool on the base is newer than its own is done too: start a new one, which it replaces, and tell the person that they can close the old one. Did the person say something else about its timer? Add it to the message or to the prompt, in their words`,
-    sleep: () => `your last message is this report itself, never a word that it comes; for example: "Started the integrator of <owner>/<name>: 2 issues are ready. 5 issues wait for you in the cockpit, first #12 <title> and #9 <title>: ${DEV_URL}#repos=<owner>/<name>". Or: "Nothing to do for agents in <owner>/<name>. 5 issues wait for you ..." Their number and the first of them are "waiting" and "first" in the answer of ${tool('waiting')}. Always give the link; the cockpit has their questions and choices, so tell those only when asked. An old integrator did not answer? Say that they can close it. Never wait in a turn for another agent`,
+    work: () => `"work" in that answer names each repository with work, and how much: the issues that a worker may take now, the claims that nobody seems to work any more, and, where there is nothing else, the finished outputs to merge. Empty means no: then start no integrator and wake none. Issues that wait for the person are no work for an agent. This session may not read the ones in "unseen", so for these the answer is yes: their integrators look themselves. What the person answered on the page (blessed, sent back) is work at once: ask them for no further word. They said to look only, or to start nothing? Then tell them what is there, and start nothing`,
+    wake: () => `${integrators}. Read on until one lives: ${session('send_message')} "There is work: do a round. Report to me from now on." None on any page? ${session('create_session')} with that title, source_url https://github.com/<owner>/<name> and no other source, model opus, permission_mode auto, and the prompt below; for another repository its own name, as "work" writes it, stands in all of these. One that says that the tool on the base is newer than its own is done too: start a new one, which it replaces. Did the person say something else about its timer? Add it to the message or to the prompt, in their words`,
+    sleep: () => `your last message is this report itself, never a word that it comes; for example: "Started the integrator of <owner>/<name>: 2 issues are ready. 5 issues wait for you in the cockpit, first #12 <title> and #9 <title>: ${DEV_URL}#repos=<owner>/<name>". Or: "Nothing to do for agents in <owner>/<name>. 5 issues wait for you ..." Their number and the first of them are "waiting" and "first" in the answer of ${tool('waiting')}. Tell their questions and choices only when asked. You replaced an integrator? Say that they can close the old one. Never wait in a turn for another agent`,
   },
   agent: {
     started: () => `the agent file .claude/agents/worker.md starts you, in Auto mode; start no session and make no scheduled task. ${withShell}`,
@@ -17780,7 +17800,7 @@ const steps = {
   },
   integrator: {
     started: () => `the agent file .claude/agents/integrator.md starts you, on Opus, effort high, in Auto mode. You work no card and use no shell. ${noShell}`,
-    twin: (v) => `${session('list_sessions')}, found by the title integrator <owner>/<name>: it takes no tag; integrators_per_repo is ${v.integrators_per_repo}. Your prompt names the dead one you replace, if there is one: then its workers are yours, the sessions titled worker <owner>/<name>#<n> that are not archived. Name each to the first round in started, as <n>=<session id>: the round says which of them are done`,
+    twin: (v) => `${integrators}; integrators_per_repo is ${v.integrators_per_repo}. Your prompt names the dead one you replace, if there is one: then its workers are yours, the sessions titled worker <owner>/<name>#<n> that are not archived. Name each to the first round in started, as <n>=<session id>: the round says which of them are done`,
     end_twin: () => `the older ones stay; ${session('send_message')} to the dispatcher`,
     round: () => `${tool('round')}; with lift only when the person asks for more designs. ${tool('watch')} says how one run goes, when somebody asks`,
     start: () => `${session('create_session')} with title, model, source_url, permission_mode and prompt of each entry of "start", unchanged; one of them may be the second look at designs, on a small model`,
@@ -17808,7 +17828,7 @@ const steps = {
 // names its card or its repository. `round` fills the worker's. `repo` fills <owner>/<name>.
 const PROMPTS = {
   integrator: (repo) => `You are the integrator agent (.claude/agents/integrator.md) for ${repo}. The dispatcher's session is
-<dispatcher's session id>: report to it. You replace: <the dead integrator's session id, or none>.`,
+<your session id, from ${session('get_session')} without an id>: report to it. You replace: <the dead integrator's session id, or none>.`,
   looker: (repo, { cards, me }) => `You are a worker agent (.claude/agents/worker.md) for ${repo}, for one thing: the second look at designs that you did not write.
 Call ${tool('how')} with role agent, then claim nothing, change nothing, and start nothing. For each of the cards ${cards.join(', ')}:
 1. ${tool('look')} with the card gives you the design, what a person of this project sees, and two questions, apart: would the owner notice it, and would the build be right?
@@ -17830,6 +17850,7 @@ const GOES_ON = 'These steps are what the person asked for when they started the
 const REFUSED = 'A call may be refused, by a rule or by the check of Auto mode. Then say in one plain sentence what was refused and what stays undone, once, and go on with the rest. Do not try the same act another way, and do not ask another session to do it.';
 const STOPS = {
   dispatcher: [
+    ['a page of the session list, refused or failed (list_sessions)', 'start none, and say so'],
     ['starting the integrator (create_session)', 'tell the person: they can start it themselves in the Claude app, with the repository and the agent integrator'],
     ['a message to an integrator (send_message)', 'tell the person what it should know; the integrator sees the cards at its next look anyway'],
   ],
@@ -20616,7 +20637,7 @@ module.exports = {
         },
         {
           "id": "wake",
-          "label": "Only for each repository that has work: wake its integrator, found in the session list by its title. Where none lives, start one, as a session of its own that the person sees. Do not ask whether to: their word was the go",
+          "label": "Only for each repository that has work: wake its integrator. Where none lives, start one, as a session of its own that the person sees. Do not ask whether to: their word was the go",
           "new": true
         },
         {
@@ -20743,7 +20764,7 @@ module.exports = {
         },
         {
           "id": "end_twin",
-          "label": "The newest one ends itself",
+          "label": "The newest one says so and archives itself, as in the last step",
           "new": true
         },
         {
@@ -21395,7 +21416,7 @@ module.exports = {
 };
 },
 "./version.js": function (module, exports, require) {
-module.exports = {"name":"se-flow","version":"0.1.0","build":"2370121d75"};
+module.exports = {"name":"se-flow","version":"0.1.0","build":"f614e97c25"};
 }
 }, typeof require === 'function' ? require : (n) => { throw new Error('flow: ' + n + ' is only there in node'); });
 //-->
