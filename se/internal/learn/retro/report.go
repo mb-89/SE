@@ -374,6 +374,15 @@ func (b *book) overhaul(o Overhaul) []note {
 		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}
 	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
+	if len(o.NeverFired) > 0 {
+		var rows [][]string
+		for _, id := range o.NeverFired {
+			rows = append(rows, []string{cell(ruleWords(id)), code(id)})
+		}
+		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
+			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
+			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
+	}
 	if len(o.Principles) == 0 {
 		return out
 	}

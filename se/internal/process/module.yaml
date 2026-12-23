@@ -16,7 +16,7 @@ commands:
     inputs:
       - name: name
         type: text
-        help: the project's name, in lower case with -; no name makes this repository an SE project
+        help: the project's name, in lower case with -; no name makes this repository an SE project. A sentence is no name - in an empty folder it is the goal of the project, which has the name of the folder
         positional: true
       - name: kind
         type: text
