@@ -77,7 +77,7 @@ func TestContractNextWithCR4(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := contract(t, h, "agent", nextAsk("person", "s-41"))
-	if text != "next: 3.1: out of date\nthen: 3.2 3.3 wait until 3.1 is green" {
+	if text != "next: 3.1: out of date\nthen: 3.2 3.3 wait until 3.1 is green\n"+notKnown {
 		t.Fatalf("text %q", text)
 	}
 }

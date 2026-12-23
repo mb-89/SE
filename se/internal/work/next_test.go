@@ -75,7 +75,7 @@ func TestTheEarliestOutOfDateStep(t *testing.T) {
 	r.all()
 	_ = r.tree.Seed("3.1.md", []byte("# 3.1 changed\n"))
 	a := r.answer()
-	want := "next: 3.1: out of date (changed: 3.1.md)\nthen: 3.2 3.3 wait until 3.1 is green"
+	want := "next: 3.1: out of date (changed: 3.1.md)\nthen: 3.2 3.3 wait until 3.1 is green\n" + notKnown
 	if got := a.Text(); got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}
@@ -95,7 +95,7 @@ func TestAStepNotDoneYet(t *testing.T) {
 func TestDone(t *testing.T) {
 	r := newRig(t)
 	r.all()
-	if got := r.answer().Text(); got != "done: every step is green" {
+	if got := r.answer().Text(); got != "done: every step is green\n"+notKnown {
 		t.Fatalf("text = %q", got)
 	}
 }
