@@ -160,6 +160,41 @@ func TestTraceOfAFacet(t *testing.T) {
 	}
 }
 
+// The facets of a requirement item are those of its front matter (F31.a): a letter that was deleted moves no other, a "b. " in
+// a text begins none, and each rests on what it names itself. The item wins from the line of a design note with its ID.
+func TestTheFacetsAreThoseOfTheFrontMatter(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"design/N1.md": "# Design\n\n## N1 Notes\n\n- F1: a note on the budget\n",
+		"reqs/F1.md": "---\nid: F1\ntitle: Budget\ntemplate: requirement\nkind: functional\nstatement: \"SE shall:\"\nfacets:\n" +
+			"  - letter: a\n    name: Time\n    text: stay in mode b. fast.\n  - letter: c\n    name: Size\n    text: stay small.\n    traces: [UC2]\ntraces: [UC1]\n---\n",
+		"use-cases/UC1.md": "---\nid: UC1\nkind: use-case\ntitle: Start\n---\n\nStart it\n",
+		"use-cases/UC2.md": "---\nid: UC2\nkind: use-case\ntitle: Remove\n---\n\nRemove it\n",
+	})
+	for id, want := range map[string]string{"F1.a": "UC1", "F1.c": "UC2", "F1": "UC1 UC2"} {
+		a := Trace(x, []string{id})
+		if a.Kind != cli.Done || !strings.Contains(a.Result, "requirement, reqs/F1.md:2)") {
+			t.Errorf("%s: %+v; want the item, and not the line of the note", id, a)
+		}
+		var got []string
+		for _, u := range []string{"UC1", "UC2"} {
+			if strings.Contains(a.Result, "use case    "+u) {
+				got = append(got, u)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s rests on %v; want %s\n%s", id, got, want, a.Result)
+		}
+	}
+	if a := Trace(x, []string{"F1.b"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet b") {
+		t.Errorf("a facet that was deleted: %+v", a)
+	}
+	n := newRun(x).graph()
+	i, _, _ := n.find("F1")
+	if got := n.nodes[i].as(edge{part: "c"}).says(); got != "SE shall: c. Size: stay small." {
+		t.Errorf("F1.c says %q", got)
+	}
+}
+
 // The question goes over the items of a project as they are: an item in front matter, a gap, a loop, a file that is gone and
 // what no other item needs (F37.d).
 func TestTraceOfItems(t *testing.T) {

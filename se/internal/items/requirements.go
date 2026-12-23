@@ -26,6 +26,7 @@ type Requirement struct {
 	On       []string // the IDs that it names as what it rests on: serves, traces, use case, story, from
 	Under    string   // the ID of the section that it stands in
 	Own      bool     // the item of the page itself, not a part of it
+	Facets   []Facet  // of a requirement item: its lettered facets, as the front matter has them
 	Later    bool     // its text begins with "Backlogged:": it is known, and out of the work
 }
 
@@ -175,7 +176,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		for at+1 < len(lines) && strings.TrimSpace(lines[at]) == "" {
 			at++
 		}
-		head, _, _ := fenced(string(b))
+		head := headOf(b)
 		said := saidOf(head)
 		if said != "" {
 			at = 1 // its text is in the front matter
@@ -183,6 +184,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		add(id, at, said)
 		item = 0
 		out[0].Kind, out[0].Title, out[0].Own, out[0].On = kind, title, true, on
+		out[0].Facets = lettered(head)
 		out[0].Listed = kind == KindRequirement || kind == KindUseCase || kind == KindStory
 	}
 	for i := first; i < len(lines); i++ {
@@ -285,6 +287,15 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			out[at].Text += " " + l
 		}
 	}
+	if item == 0 { // what the requirement itself rests on holds for each facet that names nothing of its own
+		traced := len(tracedOf(headOf(b)))
+		whole := slices.Concat(on[:len(on)-traced], out[0].On[len(on):])
+		for i := range out[0].Facets {
+			if f := &out[0].Facets[i]; len(f.On) == 0 {
+				f.On = whole
+			}
+		}
+	}
 	for i := range out {
 		for _, m := range restIn.FindAllStringSubmatch(out[i].Text, -1) { // "... (serves UC1)"
 			if on := restsOn(m[1]); slices.ContainsFunc(on, anID.MatchString) {
@@ -335,10 +346,16 @@ func headKind(title string) string {
 // IsRaid says whether the reference of an item to its template names the one of an entry of a RAID register.
 func IsRaid(ref string) bool { return templates.NameOf(ref) == "se-std/item/raid" }
 
+// headOf gives the front matter of a page, or "".
+func headOf(b []byte) string {
+	head, _, _ := fenced(string(b))
+	return head
+}
+
 // itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
 // serves or traces to. The kind is that of the template when the item names none.
 func itemHead(b []byte) (id, kind, state, title string, on []string) {
-	head, _, _ := fenced(string(b))
+	head := headOf(b)
 	template, entry, from, raid := "", "", "", false
 	for l := range strings.Lines(head) {
 		k, v, _ := strings.Cut(l, ":")
