@@ -47,6 +47,7 @@ package msg
 	examples: "a project setting from the shell": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set rule.chk-001.level warning --project --why \"the old requirements have no examples yet\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "rule.chk-001.level", value: "warning", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "rule.chk-001.level": {value: "warning", source: "project", by: "person", why: "the old requirements have no examples yet"}
@@ -73,6 +74,7 @@ package msg
 	examples: "a component off for the project": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set component.release-notes off --project --why \"we release no notes\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-component-release-notes.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "component.release-notes", value: "off", scope: "project", why: "we release no notes"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "component.release-notes": {value: "off", source: "project"}
@@ -81,6 +83,7 @@ package msg
 	examples: "the deadline": {
 		from: {story: "story-12-run-the-build-in-streams", line: "se cfg set plan.deadline 2027-03-01 --project --why \"first customer delivery\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-plan-deadline.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "plan.deadline", value: "2027-03-01", scope: "project", why: "first customer delivery"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "plan.deadline": {value: "2027-03-01", source: "project", why: "first customer delivery"}

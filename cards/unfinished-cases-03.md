@@ -6,11 +6,10 @@ Two of them, and the installer half of a third, already have an open issue.
 ## A project setting says who and why, but not when (S3.1.u2.e1, S3.1.u4.e3)
 
 - **What:** Story 3.1 expects who, when and why in `se.yaml`. SE writes the value, the reason and `by: person`.
-  The time is missing. For a setting that is no guard, SE also writes no line into the log.
+  The time is missing. The log line is there: each change with `se cfg set` and `se cfg reset` has its reason, who and when.
 - **For whom:** a person who later asks when a rule was switched off, and the retro, which reads the log (F11.c).
-- **How big:** small. The log line is one condition in `se/internal/settings/cfg.go`. A time in `se.yaml` needs a new field
-  in each reader of the file.
-- **Proposal:** Log every change of a project setting, with its reason. Leave the time out of `se.yaml`: Git says when a line came in.
+- **How big:** small. A time in `se.yaml` needs a new field in each reader of the file.
+- **Proposal:** Leave the time out of `se.yaml`: Git says when a line came in.
   The owner changes the words of the two lines in the story.
 
 ## The refusal in the chat names only the shell (S3.1.u2.e3)
