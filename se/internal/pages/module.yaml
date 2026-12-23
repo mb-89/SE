@@ -13,20 +13,36 @@ commands:
     request: pages/open
   - name: snapshot
     purpose: make a page of SE as one file
-    help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. In a session the agent shows you the file. An unknown name lists the pages.
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     places:
-      shell: writes the file and prints its path
-      tool: writes the file and gives its path, for you to show it to the person
+      shell: writes the file and prints its path, or what it needs to know first
+      tool: writes the file and gives its path for the person, or what to ask them
     request: pages/snapshot
     inputs:
       - name: page
         type: text
-        help: the page, for example docs
+        help: the page, docs or form-<template>, for example form-requirement
         positional: true
         required: true
       - name: choices
         type: text
-        help: the answers to the questions of the page, as key=value
+        help: the answers to what it asks, for example item=new or item=F12
+  - name: form
+    purpose: take the answers of a form that came back
+    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+    places:
+      shell: saves the good answers and prints a line for each bad one
+      tool: saves the good answers and names each bad one
+    request: pages/form
+    inputs:
+      - name: file
+        type: text
+        help: the form page that came back
+        positional: true
+        required: true
+      - name: to
+        type: text
+        help: the Markdown file of a new document or item, for example docs/store.md
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -67,6 +83,54 @@ errors:
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: pag-007
+    name: pages.form.none
+    description: The file is no form of SE, or its answers cannot be read.
+    remedy: open the form in a browser, press Save, and give the file that it saved
+    level: error
+    fixed: SE cannot read what it needs
+  - id: pag-008
+    name: pages.form.template
+    description: SE does not have the template that the form was made from, or has a newer one.
+    remedy: make a new form, and fill it again
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-009
+    name: pages.form.changed
+    description: The document or item changed since the form went out, so SE wrote none of the answers.
+    remedy: make a new form of it, and copy the answers over
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-010
+    name: pages.form.file
+    description: The form is for something new, and nobody named the file that it goes into.
+    remedy: name the file with --to, for example --to docs/store.md
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-011
+    name: pages.form.gone
+    description: The document or item of the form is not there.
+    remedy: check its ID, and whether its file was moved; then make a new form
+    level: error
+    fixed: what the command needs is not there
+  - id: pag-012
+    name: pages.form.answer
+    description: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
+    remedy: read what the line allows, correct the answer in the form, and give the form back
+    level: error
+    fixed: SE took every other answer, and this one stays as it was
+  - id: pag-013
+    name: pages.form.other
+    description: The document or item has another template than the form that you asked for.
+    remedy: make the form of its own template, which the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-014
+    name: pages.form.twice
+    description: Two templates give a form of the same name, so SE makes no form.
+    remedy: rename one of the two templates that the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-015
     name: pages.topics
     description: Two topics of the help have the same address on the page of the documentation.
     remedy: give one of the two topics another name in the module that brings it
@@ -81,10 +145,11 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Pages"
+part: true
 io: ["obs", "browser"]
 proof: ["page button"]
 outside:
-  obs: {what: "obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)"}
+  obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
   browser: {what: "the browser and its File System Access"}
 ports:
   settings: {port: in settings, name: settings/effective}
@@ -102,6 +167,10 @@ ports:
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
+  form: {port: answer request answer, name: pages/form}
+  doc-get: {port: call request answer, name: doc/get}
+  doc-create: {port: call request answer, name: doc/create}
+  doc-patch: {port: call request answer, name: doc/patch}
   review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
@@ -123,6 +192,6 @@ ports:
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/pages, process/pages]
 
-# The paths the module owns (MOD1.5): the pages that it writes as files. A .gitignore in the folder keeps them out of Git.
+# The paths the module owns (MOD1.5): the files of its pages. A .gitignore in the folder keeps them out of Git.
 owns:
   - {path: "review/"}

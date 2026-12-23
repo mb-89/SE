@@ -167,3 +167,6 @@ func clone(v any) any {
 	out, _ := decode(b)
 	return out
 }
+
+// At gives the value at the JSON Pointer p of doc, or an error for a place that it does not have.
+func At(doc any, p string) (any, error) { return get(doc, p) }

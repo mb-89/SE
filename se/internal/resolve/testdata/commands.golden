@@ -3,7 +3,8 @@ help|help|answer a question about SE from the help entries|session=the agent sho
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
 learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
-pages|snapshot|make a page of SE as one file|shell=writes the file and prints its path;tool=writes the file and gives its path, for you to show it to the person
+pages|form|take the answers of a form that came back|shell=saves the good answers and prints a line for each bad one;tool=saves the good answers and names each bad one
+pages|snapshot|make a page of SE as one file|shell=writes the file and prints its path, or what it needs to know first;tool=writes the file and gives its path for the person, or what to ask them
 process|new|make a new SE project|session=makes the project here, or in a new folder;shell=makes the project here, or in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
 sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values
 sedoc|doc get|read an SE document with its hash|shell=prints the document as JSON with its hash;tool=gives the agent the document and its hash

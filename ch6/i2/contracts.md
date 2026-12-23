@@ -128,7 +128,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 118 tests
+### agent (Agent binding): 121 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -249,6 +249,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `pages/form`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se form form-pugh.html --to docs/store.md": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no file for a new document": its cause, expectation and remedy reach the output unchanged (Q5)
 - `pages/import`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "se review import a.html b.html": the fake responder gives it; the caller does not fail
@@ -314,7 +318,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 115 tests
+### pages (Pages): 127 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -337,6 +341,18 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/create`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a mark the template does not allow": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/get`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the agent reads the matrix": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a home a person broke": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/patch`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an agent fixes a mark on its base": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a stale base": its cause, expectation and remedy reach the output unchanged (Q5)
 - `findings/checks`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
@@ -400,6 +416,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `pages/form`
+  - Answers example "se form form-pugh.html --to docs/store.md": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses error case "no file for a new document": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `pages/import`
   - Answers example "se review import a.html b.html": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "no copy names its page": a refusal with Q5 that meets the case. Nothing is written
@@ -485,7 +505,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 98 tests
+### shell (Command line): 101 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -596,6 +616,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a note on the climate chamber": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
+- `pages/form`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se form form-pugh.html --to docs/store.md": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no file for a new document": its cause, expectation and remedy reach the output unchanged (Q5)
 - `pages/import`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "se review import a.html b.html": the fake responder gives it; the caller does not fail

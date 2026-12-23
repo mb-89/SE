@@ -469,6 +469,22 @@ const (
 	PagesChoice known = "pag-002"
 	// PagesCopies: SE cannot take the copy of a page that you gave back.
 	PagesCopies known = "pag-003"
+	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
+	PagesFormAnswer known = "pag-012"
+	// PagesFormChanged: The document or item changed since the form went out, so SE wrote none of the answers.
+	PagesFormChanged known = "pag-009"
+	// PagesFormFile: The form is for something new, and nobody named the file that it goes into.
+	PagesFormFile known = "pag-010"
+	// PagesFormGone: The document or item of the form is not there.
+	PagesFormGone known = "pag-011"
+	// PagesFormNone: The file is no form of SE, or its answers cannot be read.
+	PagesFormNone known = "pag-007"
+	// PagesFormOther: The document or item has another template than the form that you asked for.
+	PagesFormOther known = "pag-013"
+	// PagesFormTemplate: SE does not have the template that the form was made from, or has a newer one.
+	PagesFormTemplate known = "pag-008"
+	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
+	PagesFormTwice known = "pag-014"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -476,7 +492,7 @@ const (
 	// PagesSnapshotNone: Nobody said what a copy of this page holds, so SE makes none.
 	PagesSnapshotNone known = "pag-004"
 	// PagesTopics: Two topics of the help have the same address on the page of the documentation.
-	PagesTopics known = "pag-007"
+	PagesTopics known = "pag-015"
 	// PagesUnknown: SE has no page of this name.
 	PagesUnknown known = "pag-001"
 	// PrivateKind: SE does not know what kind of text is about to leave the machine, so it does not check it.
@@ -1225,6 +1241,14 @@ func Errors() []Entry {
 		{ID: PagesSnapshotNone, Name: "pages.snapshot.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesSnapshotBroken, Name: "pages.snapshot.broken", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesSnapshotLoads, Name: "pages.snapshot.loads", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormNone, Name: "pages.form.none", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: PagesFormTemplate, Name: "pages.form.template", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormChanged, Name: "pages.form.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
+		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesTopics, Name: "pages.topics", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},

@@ -145,11 +145,9 @@ func TestMarkerInEverySnapshot(t *testing.T) {
 	}
 }
 
-// S-7: a snapshot never goes live: no obs-live, no obs-answers, no server address, even with the page served.
+// S-7: a snapshot never goes live: no obs-live, no obs-answers, no server address.
 func TestSnapshotNeverGoesLive(t *testing.T) {
 	w := newWorld(t)
-	_, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "status")
-	must(t, err)
 	r, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "status", nil)
 	must(t, err)
 	got := string(w.files[r.Path])
@@ -182,42 +180,5 @@ func TestSnapshotGoesToReviewOutOfGit(t *testing.T) {
 	}
 	if strings.Join(w.git.lines, ",") != "review/" {
 		t.Errorf(".git/info/exclude: %v; want review/ once", w.git.lines)
-	}
-}
-
-// S-9: pages/open serves the page without the marker.
-func TestServedPageHasNoMarker(t *testing.T) {
-	w := newWorld(t)
-	_, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "status")
-	must(t, err)
-	files := w.vaults["/state/pages/ws/status"]
-	if len(files) == 0 {
-		t.Fatalf("vaults %v; want the vault of status", w.vaults)
-	}
-	for name, body := range files {
-		if strings.Contains(body, "Static snapshot") || strings.Contains(body, "se-snapshot") {
-			t.Errorf("the served %s holds the marker", name)
-		}
-	}
-}
-
-// A page that its package draws whole goes into the file as it is, with the marker under its title.
-func TestReadyPageIsAFile(t *testing.T) {
-	w := newWorld(t)
-	must(t, w.list.Register(Page{Name: "docs", Kind: Ready, Rule: HoldsAll{}, Bytes: func(_ Ask, c map[string]string) ([]byte, error) {
-		return []byte("<html><head></head><body><h1>Docs " + c["x"] + "</h1></body></html>"), nil
-	}}))
-	d := w.doors()
-	d.Build = nil // nothing builds it
-	r, err := Snapshot(w.list, d, Ask{}, "docs", map[string]string{"x": "y"})
-	must(t, err)
-	got := string(w.files[r.Path])
-	if !strings.Contains(got, `<h1>Docs y</h1><p class="marker">Static snapshot of docs, 2026-12-14 09:00 UTC</p>`) || !strings.Contains(got, `name="se-snapshot"`) {
-		t.Errorf("the file: %s", got)
-	}
-	_, err = Open(w.list, w.open(), Ask{}, "docs")
-	refusal(t, err, "the page docs is a file")
-	if err := w.list.Register(Page{Name: "empty", Kind: Ready}); err == nil {
-		t.Error("a page with no bytes is registered")
 	}
 }

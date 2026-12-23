@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 407
+most: 398
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -123,11 +123,28 @@ waiting:
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG1.6 #2661"
     parts:
-      - internal/pages/data.Module.Serve
       - internal/pages/data.ReadBack
       - internal/pages/frame.Frame.Build
-  - {card: "PG2.1 #2558", parts: [internal/pages/view]}
-  - {card: "PG2.2 #2559", parts: [internal/pages/save]}
+  - {card: "#2988", parts: [internal/io/browser]}
+  - card: "PG5 #2564" # the view of an item list, for the pages that obs draws
+    parts:
+      - internal/pages/view.Embed
+      - internal/pages/view.Holds.Keep
+      - internal/pages/view.Page
+      - internal/pages/view.ParseTemplate
+      - internal/pages/view.Table
+      - internal/pages/view.cut
+      - internal/pages/view.firstText
+      - internal/pages/view.humanize
+      - internal/pages/view.indexText
+      - internal/pages/view.lead
+      - internal/pages/view.node.get
+      - internal/pages/view.node.str
+      - internal/pages/view.readNode
+      - internal/pages/view.refuse
+      - internal/pages/view.resolve
+      - internal/pages/view.text
+      - internal/pages/view.title
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
