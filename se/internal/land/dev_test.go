@@ -537,7 +537,7 @@ func TestGreenPointStopsThePush(t *testing.T) {
 		}
 	}
 	commit(map[string]string{
-		"se.yaml": "process.size: full\ncomponents: {se: {config: {checks: {tests.command: make test}}}}\n", "go.mod": "module m\n\ngo 1.24\n",
+		"se.yaml": "components: {se: {config: {process: {process.size: full}, checks: {tests.command: make test}}}}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"src/report/p.go": "package report\n", "src/billing/b.go": "package billing\n", "src/util/x.rb": "x = 1\n",
 		"tests/one_test.go":          "package tests\n",
 		"ch5/element-structure/e.md": "- E2: It prints. Files: src/report. Uses: nothing.\n- E5: It bills. Files: src/billing. Uses: E2.\n",

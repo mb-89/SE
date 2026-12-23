@@ -76,6 +76,11 @@ func TestTheLabelsAreRead(t *testing.T) {
 	}
 }
 
+// fullSize is a se.yaml with the full process and a setting of the checks, "" for none.
+func fullSize(check string) string {
+	return "components: {se: {config: {process: {process.size: " + process.Full + "}, checks: {" + check + "}}}}\n"
+}
+
 // planned is goWorld at the full process with b and c as elements, and a of no element; b may not use c, but imports it.
 func planned(t *testing.T) sio.IO {
 	t.Helper()
@@ -85,7 +90,7 @@ func planned(t *testing.T) sio.IO {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	for f, s := range map[string]string{
-		"se.yaml":                    "process.size: " + process.Full + "\n",
+		"se.yaml":                    fullSize(""),
 		"ch5/element-structure/e.md": "- E1: It prints. Files: `b/`. Uses: nothing.\n- E2: It counts. Files: c. Uses: nothing.\n",
 		"ch6/integration-tests/t.md": "- IT1: It prints what it counts. Test: `b/b_test.go::TestB`. Needs: W1, W2.\n",
 		"ch5/spikes/try.go":          "package try\n",
@@ -158,7 +163,7 @@ func TestGreenPointIsAnIntegrationTestThatPasses(t *testing.T) {
 func TestTheLevelOfTheGreenPoint(t *testing.T) {
 	for level, want := range map[string]string{"rule.chk-107.on: false": "", "rule.chk-107.level: warning": "warning"} {
 		x := planned(t)
-		put(t, x, "se.yaml", "process.size: "+process.Full+"\n"+level+"\n")
+		put(t, x, "se.yaml", fullSize(level))
 		fs, _, err := GreenPoint(x, Outcome{Left: map[string]string{"b/b_test.go::TestB": ReasonPassed}}, nil, false)
 		if err != nil || (len(fs) > 0) != (want != "") || want != "" && fs[0].Severity != want {
 			t.Errorf("%s: %+v %v", level, fs, err)
