@@ -42,15 +42,15 @@ type Sight struct {
 	Look  []Look `json:"look"`
 }
 
-// Cases reads the cases of the story table (cases/i2/<table>.json) that look at a walk.
+// Cases reads the cases of the story table (cases/i2/<table>.yaml) that look at a walk.
 func Cases(t testing.TB, table string) []runner.Case {
 	t.Helper()
-	b, err := os.ReadFile("../cases/i2/" + table + ".json")
+	b, err := os.ReadFile("../cases/i2/" + table + ".yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var cs []runner.Case
-	if err := json.Unmarshal(b, &cs); err != nil {
+	if err := runner.Decode(b, &cs); err != nil {
 		t.Fatal(err)
 	}
 	return cs
@@ -59,12 +59,12 @@ func Cases(t testing.TB, table string) []runner.Case {
 // Walk walks the story of the table once with an agent in the folder dir, and judges each case of the table.
 func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 	t.Helper()
-	b, err := os.ReadFile("walks/" + table + ".json")
+	b, err := os.ReadFile("walks/" + table + ".yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var turns []Turn
-	if err := json.Unmarshal(b, &turns); err != nil {
+	if err := runner.Decode(b, &turns); err != nil {
 		t.Fatal(err)
 	}
 	cases := Cases(t, table)

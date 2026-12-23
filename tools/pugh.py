@@ -2,15 +2,15 @@
 # traces: F54.e
 """Pugh engine: totals, vetoes, the suggestion, the Pareto front, weak spots and sensitivity.
 
-Usage: pugh.py CRITERIA.json MARKS.json [--datum L0] [--prefer L2] [--json OUT.json]
+Usage: pugh.py CRITERIA.yaml MARKS.yaml [--datum L0] [--prefer L2] [--json OUT.json]
 
-CRITERIA.json: [{name, weight}, ...]. MARKS.json: {marks: {cand: {criterion: {mark, because, basis}}},
+CRITERIA.yaml: [{name, weight}, ...]. MARKS.yaml: {marks: {cand: {criterion: {mark, because, basis}}},
 vetoes: {cand: reason}}. The datum marks 0 on every criterion. The same input gives the same output.
 """
-import argparse, json, itertools
+import argparse, json, itertools, yaml
 
 def load(crit_path, marks_path, datum):
-    C = json.load(open(crit_path)); M = json.load(open(marks_path))
+    C = yaml.safe_load(open(crit_path)); M = yaml.safe_load(open(marks_path))
     W = {c['name']: c['weight'] for c in C}
     marks = {datum: {c: {'mark': 0, 'basis': 'datum'} for c in W}}
     marks.update(M['marks'])

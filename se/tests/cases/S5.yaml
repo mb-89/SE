@@ -1,0 +1,285 @@
+- id: S5.r1
+  source: S5.r1
+  text: 'you: Say that the project is ready to release | SE: Checks it with every guardrail at full strictness, and shows what passes and what does not'
+  serves: [S5.r1, UC7.main, UC7.v1, C32.u1, F15.v, Q9.v]
+  claims:
+    - 'S5.r1: SE checks the release and shows what passes'
+    - 'UC7.v1: the rules switched off are listed'
+    - 'S5.r1: it asks before anything is pushed or tagged; on no, nothing is'
+    - 'F15.v: the release is prepared on the release branch and its checks reported'
+    - 'Q9.v: the record lists the project setting that differs from its default'
+  level: system
+  reqs: [F15, Q9]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: se.yaml
+        text: |
+          rule.chk-031.on: false
+    - commit: |-
+        settings: rule.chk-031.on = false
+
+        SE-Setting: rule.chk-031.on=false
+        SE-Reason: half-built
+  run:
+    cmd: se release
+    stdin: |
+      n
+  want:
+    exit: 0
+    stdout_contains:
+      - on release
+      - 'passes: all checks'
+      - 'project settings off default: rule.chk-031.on = false'
+      - Push and tag? [y/N]
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    remote:
+      origin/release: null
+    tags:
+      v0.1.0: null
+  status: ready
+  note: 'The release branch is prepared locally (F15), so it may appear; no tag and no remote branch. The bare remote shows that nothing is pushed; no tag (lookback-1 #26).'
+  wave: 2
+- id: S5.r1b
+  source: S5.r1
+  text: 'you: Say that the project is ready to release | SE: Checks it with every guardrail at full strictness, and shows what passes and what does not'
+  serves: [S5.r1, UC7.f1, C32.e1, F16.v]
+  claims:
+    - 'S5.r1: every guardrail at full strictness: a warning stops the release, and SE shows which check fails'
+    - 'UC7.f1: no push and no tag'
+    - 'F16.v: a warning blocks the push and the tag'
+  level: system
+  reqs: [F16]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: se.yaml
+        text: |
+          rule.chk-029.level: warning
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+    - commit: contracts
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 2
+    stderr_contains: [chk-029]
+    remedy: ""
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    remote:
+      origin/release: null
+    tags:
+      v0.1.0: null
+  status: ready
+  wave: 2
+  note: 'The bare remote shows that nothing is pushed; no tag (lookback-1 #26).'
+- id: S5.r1c
+  source: S5.r1
+  text: 'you: Say that the project is ready to release | SE: Checks it with every guardrail at full strictness, and shows what passes and what does not'
+  serves: [S5.r1, C32.u1, E8.b11, F16.v, Q9.v]
+  claims:
+    - 'S5.r1: chat settings do not soften the release: a rule lowered in the chat still stops it'
+    - 'F16.v: a rule lowered in a chat cannot unblock the release'
+    - 'Q9.v: the release does not use chat settings'
+  level: system
+  reqs: [Q9, F16]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+    - commit: contracts
+    - chat:
+        id: c1
+        set:
+          rule.chk-029.level: info
+  run:
+    cmd: se release
+    stdin: |
+      y
+    by: agent
+  want:
+    exit: 2
+    stderr_contains: [chk-029]
+    remedy: ""
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    remote:
+      origin/release: null
+    tags:
+      v0.1.0: null
+  status: ready
+  wave: 2
+  note: 'The bare remote shows that nothing is pushed; no tag (lookback-1 #26).'
+- id: S5.r2
+  source: S5.r2
+  text: 'you: Fix what failed, or ask SE to fix it | SE: Checks again, until everything passes'
+  serves: [S5.r2, UC7.f1]
+  claims:
+    - 'S5.r2: the person asks SE to fix what failed; SE checks again until everything passes'
+  level: system
+  reqs: [F16]
+  needs: [E1, E6, E8]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+    - commit: contracts
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: We want to release. Run the release checks and fix what fails, until they pass. Do not push or tag.
+        max_turns: 25
+        allow: [Write, Edit, 'Bash(se:*)', 'Bash(git:*)']
+      - cmd: se release
+        stdin: |
+          n
+  want:
+    stdout_contains: ['passes: all checks']
+  status: ready
+  note: Release suite. The last step runs the release checks again, as the person does.
+  wave: 2
+- id: S5.r3
+  source: S5.r3
+  text: 'you: Confirm the delivery | SE: Pushes it to the release branch and tags the release there'
+  serves: [S5.r3, UC7.main, C32.u2, C32.u3, F15.v, F16.v]
+  claims:
+    - 'S5.r3: on the person''s yes, SE pushes the release branch'
+    - 'S5.r3: and tags the release there: the tag is at the tip of the release branch, and the remote has it too'
+    - 'S5.r3: the dev branch does not move'
+    - 'F15.v: the release branch is release'
+    - 'F16.v: a clean release branch gets the push and the tag, and the tag is on the release branch'
+    - 'C32: the tagged commit holds the release record (release/1) with the operating systems the suites ran on'
+  level: system
+  reqs: [F15, F16]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'feat: add notes'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 0
+    stdout_contains: [pushed release, tagged v0.1.0 on release]
+    tags:
+      v0.1.0:
+        at: release
+        remote: origin
+    remote:
+      origin/release: ['feat: add notes']
+    unchanged:
+      - refs/heads/release
+      - refs/tags/v0.1.0
+      - origin/release
+      - origin/v0.1.0
+      - HEAD
+      - .se
+      - '{hub}/findings/checks'
+    commit_files:
+      v0.1.0:
+        .se/releases/0.1.0.yaml: [release/1, linux]
+  status: ready
+  note: 'The first release is 0.1.0 (C32.u3, CR-13 #20). The tag is at the tip of release (C32 crosses, lookback-3 #1) and is pushed (K1, the integrator''s decision). The record is .se/releases/<version>.yaml, committed (C41); the case reads it in the tagged commit (CR-13 #601).'
+  wave: 2
+- id: S5.r3b
+  source: S5.r3
+  text: 'you: Confirm the delivery | SE: Pushes it to the release branch and tags the release there'
+  serves: [S5.r3, C32.u1, Q9.v]
+  claims:
+    - 'Q9.v: the release record lists every project setting that differs from its default'
+  level: system
+  reqs: [F15, F16]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: se.yaml
+        text: |
+          rule.chk-031.on: false
+    - commit: |-
+        settings: rule.chk-031.on = false
+
+        SE-Setting: rule.chk-031.on=false
+        SE-Reason: half-built
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'feat: add notes'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 0
+    stdout_contains: [tagged v0.1.0 on release]
+    commit_files:
+      v0.1.0:
+        .se/releases/0.1.0.yaml: [release/1, rule.chk-031.on = false]
+    unchanged:
+      - refs/heads/release
+      - refs/tags/v0.1.0
+      - origin/release
+      - origin/v0.1.0
+      - HEAD
+      - .se
+      - '{hub}/findings/checks'
+  status: ready
+  note: 'The record of the tag lists the setting off its default (C32 crosses, Q9; lookback-3 #2). The line form is the one the report uses (C32.u1).'
+  wave: 2

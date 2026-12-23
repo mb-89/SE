@@ -1,0 +1,20 @@
+- person: the line of the README
+  run: RUNME showcase
+- person: the line again
+  run: RUNME setup install
+- person: a named version
+  run: RUNME setup install --version 7.4.0
+- person: the help
+  run: RUNME setup -h
+- person: the line again, on a machine set up with an older release
+  older: 7.1.0
+  run: RUNME setup install
+- person: a session, when the clone that SE came from has a newer version to take
+  newer: true
+  run: session
+- person: the list that a click on the bar names
+  run: RUNME setup list
+- person: please update SE
+  run: se update
+- person: the list again
+  run: RUNME setup list

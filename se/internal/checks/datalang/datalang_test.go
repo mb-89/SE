@@ -122,42 +122,16 @@ func TestLoadRefusesABadRow(t *testing.T) {
 	}
 }
 
-// open are the files of today's tree that people or agents edit and that fit no kind of the list: C10 wants them as
-// YAML. The list says nothing about them, so each stays a finding. Take a line off once its files are YAML or gone.
-func open() []string {
-	return []string{
-		"ch4/i2/box/box.json", // the options of step 4.4
-		"ch5/i2/*.json",       // the criteria and reviews of the decision
-		"ch5/i2/elements/*.json",
-		"ch5/i2/facets/*.json", // the marks of the scorers
-		"ch5/i2/scoring/*.json",
-		"se/tests/cases/**", // the cases of the runner
-		"se/tests/stories/path.json",
-		"se/tests/stories/walks/*.json",
-	}
-}
-
-// PS2.5 (C10): SE's own tree has no other finding than the files of open, and no stale row.
+// PS2.5, PS2.14 (C10): SE's own tree has no finding: each data file that people or agents edit is YAML, and no row of
+// the list is stale.
 func TestTodaysTree(t *testing.T) {
 	const top = "../../../.."
-	paths := tracked(t, top)
-	fs, err := Check(os.DirFS(top), paths, SE())
+	fs, err := Check(os.DirFS(top), tracked(t, top), SE())
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[string]bool{}
 	for _, f := range fs {
-		i := slices.IndexFunc(open(), func(o string) bool { return f.Rule == OtherRule && Match(o, f.Path) })
-		if i < 0 {
-			t.Errorf("%s: %s; remedy: %s", f.ID, f.Cause, f.Remedy)
-			continue
-		}
-		seen[open()[i]] = true
-	}
-	for _, o := range open() {
-		if !seen[o] {
-			t.Errorf("%s has no finding any more: take it off open", o)
-		}
+		t.Errorf("%s: %s; remedy: %s", f.ID, f.Cause, f.Remedy)
 	}
 }
 

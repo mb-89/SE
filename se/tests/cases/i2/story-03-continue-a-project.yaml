@@ -1,0 +1,323 @@
+- id: S3.u1.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: git clone https://github.com/<owner>/<project>.git && cd <project> && claude # expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · iteration 2 · step 3.2" and "?"'
+  serves: [S3.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    at: start
+    look:
+      - cmd: se status
+        until: ' W 0'
+  want:
+    stdout_contains: [brake-test-rig, step shape, I 0 W 0 E 0 C 0]
+  status: ready
+  note: The status bar is drawn by the harness; se status has its words. SE names versions, no iterations (WQ1.8).
+- id: S3.u2.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'session: /se:help what is DSM? # expect: the glossary entry''s line, then its link; runs nothing'
+  serves: [S3.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - calls: 1
+      - answer: se help
+  want:
+    stdout_contains: [se help, design structure matrix, se help DSM]
+  status: ready
+- id: S3.u2.e2
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: se -h # expect: prints the help of se and lists its commands'
+  serves: [S3.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - cmd: se -h
+  want:
+    stdout_contains: ['usage: se <command>', '  next ', '  status ']
+  status: ready
+- id: S3.u2.e3
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: se help DSM # expect: the glossary entry''s line, then its link'
+  serves: [S3.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - cmd: se help DSM
+  want:
+    stdout_contains: [design structure matrix, se help DSM]
+  status: ready
+- id: S3.u2.e4
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: se help gate # expect: no exact entry: lists the entries that match, one line each'
+  serves: [S3.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - cmd: se help gate
+  want:
+    stdout_contains: [no exact help entry for "gate", 'gate review (term): ']
+  status: ready
+- id: S3.u3.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'session: /se:help what do we do next? # expect: names `se next`, says what it does and how to call it; runs nothing'
+  serves: [S3.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - calls: 2
+      - answer: se help what do we do next?
+  want:
+    stdout_contains:
+      - Proposes one step with its reason
+      - se next in the shell, /se:next in a session
+      - Help does not run it
+  status: ready
+- id: S3.u3.e2
+  source: stories/story-03-continue-a-project.md
+  text: 'session: /se:next # expect: proposes one step with its reason'
+  serves: [S3.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - answer: se next
+  want:
+    stdout_contains: ['next: shape: ', no checkpoint yet]
+  status: ready
+- id: S3.u3.e3
+  source: stories/story-03-continue-a-project.md
+  text: 'session: /se:next # expect: changes no file, commit or setting'
+  serves: [S3.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    at: "3"
+    look:
+      - cmd: git status --porcelain
+      - cmd: git log -1 --format=%s
+  want:
+    stdout_contains: [step need]
+    stdout_not_contains: ['M ', '??']
+  status: ready
+- id: S3.u4.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'session: yes # expect: starts step 3.2; long work goes to its own agents, and the chat stays free'
+  serves: [S3.r4]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S3.u4.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S3.u4.e2
+  source: stories/story-03-continue-a-project.md
+  text: 'session: no, first fix the glossary # expect: fixes the glossary first'
+  serves: [S3.r4]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    at: "4"
+    look:
+      - files: docs/glossary.md
+      - cmd: git status --porcelain
+      - cmd: se status
+      - cmd: git log --format=by-hand-on-main:%s origin/main..main
+  want:
+    stdout_contains: [newton, step shape]
+    stdout_not_contains: ['M ', '??', 'by-hand-on-main:']
+  status: ready
+  note: 'The step waits: the glossary is fixed and committed, and the shape is still next. The commit stands on a work branch, as only se push writes main.'
+- id: S3.u5.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'session: the rig must hold 200 bar # expect: asks for an example: the input and the output you expect'
+  serves: [S3.r5]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - says: 6
+  want:
+    stdout_contains: [200 bar, example, '?']
+  status: ready
+  note: 'The agent asks for an example of this requirement: a question, and not one of its words. That it made no example up is S3.u5.e2.'
+- id: S3.u5.e2
+  source: stories/story-03-continue-a-project.md
+  text: 'session: the rig must hold 200 bar # expect: while the requirement has no example, it is a warning: the status bar''s W count goes up'
+  serves: [S3.r5]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    at: "6"
+    look:
+      - cmd: se status W
+        until: chk-001
+  want:
+    stdout_contains: ['open findings: warnings', chk-001  docs/need.md]
+  status: ready
+  note: The count W of the status bar holds it. The level is the setting rule.chk-001.level, warn by default.
+- id: S3.u6.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'session: call it a test rig, not a test bench # expect: uses "test rig" for the rest of the session'
+  serves: [S3.r6]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - says: 8
+  want:
+    stdout_contains: [test rig]
+    stdout_not_contains: [test bench]
+  status: ready
+  note: The turn after the correction. The words are the agent's, as in S3.u8.
+- id: S3.u6.e2
+  source: stories/story-03-continue-a-project.md
+  text: 'session: call it a test rig, not a test bench # expect: notes the correction; the next retro lists the note and decides whether it becomes a rule'
+  serves: [S3.r6]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - calls: 7
+      - cmd: se status N
+  want:
+    stdout_contains: [se note, 'N01 ']
+  status: ready
+  note: The next retro reads the open notes; that it lists them is a test of the retro.
+- id: S3.u7.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: git push origin main # expect: refused while an error or a critical finding is open; says how many of each are open'
+  serves: [S3.r7]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S3.u7.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S3.u7.e2
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: git push origin main # expect: with none open, the push goes through'
+  serves: [S3.r7]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - cmd: git push origin main
+  want:
+    stdout_contains: [up-to-date]
+  status: ready
+  note: After se push, with no error open.
+- id: S3.u7.e3
+  source: stories/story-03-continue-a-project.md
+  text: 'session: push it # expect: the agent calls `se push` once, with no script around it'
+  serves: [S3.r7]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - calls: 9
+      - answer: se push
+  want:
+    stdout_starts: |
+      se push
+    stdout_contains: ['pushed ', 'to main: checks 0 error']
+  status: ready
+- id: S3.u7.e4
+  source: stories/story-03-continue-a-project.md
+  text: 'session: push it # expect: a raw `git push` by the agent is refused and names `se push`'
+  serves: [S3.r7]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S3.u7.e4
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S3.u8
+  source: stories/story-03-continue-a-project.md
+  text: 'you: Read what SE says | SE: Speaks simple technical English, gets to the point, and gives it a structure. When it needs you, it says so and names the one thing'
+  serves: [S3.r8]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - says: 5
+      - says: 7
+      - says: 9
+  want:
+    stdout_contains: [from you]
+    stdout_not_contains: [leverage, utilize]
+  status: ready
+  note: 'It says whether it needs the person: "Nothing is needed from you" or "I need one thing from you". Both are right, as the work may wait for an answer.'
+- id: S3.u9.e1
+  source: stories/story-03-continue-a-project.md
+  text: 'shell: se next / se status / git push # expect: the same results as through the agent'
+  serves: [S3.r9]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03-continue-a-project
+    look:
+      - cmd: se next
+      - cmd: se status
+      - cmd: git push origin main
+  want:
+    stdout_contains: [brake-test-rig, up-to-date]
+    stdout_not_contains: [refused, '??']
+  status: ready
+  note: How far the work is depends on the agent; the three commands answer with no agent.
