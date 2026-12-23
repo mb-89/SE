@@ -56,8 +56,11 @@ func shipped(t *testing.T) map[string]example {
 				decls = append(decls, x)
 			}
 		}
-		base := path.Base(name)
-		v := cuecontext.New().BuildFile(&ast.File{Decls: decls}).LookupPath(cue.ParsePath("#" + strings.ToUpper(base[:1]) + base[1:]))
+		def := ""
+		for _, w := range strings.Split(path.Base(name), "-") {
+			def += strings.ToUpper(w[:1]) + w[1:]
+		}
+		v := cuecontext.New().BuildFile(&ast.File{Decls: decls}).LookupPath(cue.ParsePath("#" + def))
 		e := example{schema: v, docs: map[string]any{}}
 		files, _ := fs.Glob(std.FS, name+"/examples/valid/*.json")
 		for _, f := range files {
@@ -288,6 +291,11 @@ func TestShapeFollowsInstance(t *testing.T) {
 	holds(t, "the empty form", empty.HTML, "No options yet", "No fields yet")
 	if len(empty.ReadOnly) > 0 {
 		t.Errorf("read-only in an empty form: %v", empty.ReadOnly)
+	}
+	draft := form(t, shipped(t)["se-std/form/function-structure"].schema, map[string]any{"title": "T", "stores": []any{map[string]any{"name": "Power"}}})
+	_, reads, _ := strings.Cut(draft.HTML, `data-n="read_by"`)
+	if holds(t, "a list of picks from an empty list", reads, "No options yet"); len(draft.ReadOnly) > 0 {
+		t.Errorf("read-only in a draft: %v", draft.ReadOnly)
 	}
 	// One criterion without its key, as a person who starts a new one leaves it: the marks of the others stay.
 	doc := copied(t, pugh.docs["transport.json"])

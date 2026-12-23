@@ -64,6 +64,11 @@ func TestRead(t *testing.T) {
 		{"git config core.hooksPath", "allow"},
 		{"git config --get core.hooksPath", "allow"},
 		{"git config --unset core.hooksPath", "allow"},
+		// PS3.3: only a person switches the hook of a clone on.
+		{"se pre-push --on", "refuse acts.reserved"},
+		{`bash -c "cd sub && /usr/local/bin/se pre-push --on"`, "refuse acts.reserved"},
+		{"se pre-push", "allow"},
+		{"se pre-push origin --refs -", "allow"},
 		{"sort -o se.yaml x", "refuse settings.files"},
 		{"sort -ose.yaml x", "refuse settings.files"},
 		{"sort -ro ./se.yaml x", "refuse settings.files"},
@@ -368,7 +373,7 @@ func read(line string, env map[string]string) Reading {
 	return Read(line, env, func(t string) (string, bool) {
 		c := path.Clean(t)
 		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
-	}, paths, commands)
+	}, nil, paths, commands)
 }
 
 // `~` after `=` and `:` leads a write to the folder the shell expands it to.

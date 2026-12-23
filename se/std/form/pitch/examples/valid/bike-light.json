@@ -1,0 +1,19 @@
+{
+  "title": "Pitch of the bike light",
+  "pitch": "Commuters ride in the dark without a light, because they forget it. Our light has no switch. It comes on when it is dark and the bike moves, and it stays on the bike. Unlike a dynamo, it fits on every bike in five minutes.",
+  "announcement": "The light that you never switch on. Screw it on once. It shines when you ride in the dark. It tells you one week before it needs a plug.",
+  "hard_questions": [
+    {
+      "question": "Why not a brighter light?",
+      "answer": "The brightest light does not help in a drawer."
+    },
+    {
+      "question": "What if the battery is empty?",
+      "answer": "It blinks one week before. It can still run empty (R1)."
+    },
+    {
+      "question": "When do we stop?",
+      "answer": "When testers do not charge it."
+    }
+  ]
+}

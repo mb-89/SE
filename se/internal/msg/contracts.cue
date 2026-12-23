@@ -1,7 +1,8 @@
 // 6.3 Contracts between elements, as CUE assume-guarantee contracts (contract-language-research.md, DEC-U34).
-// This package replaces names.yaml and types.yaml. SE embeds a copy (se/internal/msg/contracts.cue): it generates
-// SE's Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
-// every message it receives with it (MSG1.4). No JSON copy is kept; a tool that needs JSON runs `cue export`.
+// This package replaces names.yaml and types.yaml. It is the one source (MSG2): SE embeds this file, generates
+// its Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
+// every message it receives with it (MSG1.4). No JSON copy is kept; a script that needs JSON runs
+// `go run ./tests/contracts/write -view` in se/.
 // The source is in definitions (#types, #requests, #values); the regular fields at the end are the concrete
 // view that the export writes. `does` and `holds` are text for people; no test reads them.
 //
@@ -10,7 +11,7 @@
 // A request with `reserved: true` is a reserved act (F64) for each ask that meets `act`.
 // This file is the catalog (MOD1.4): each name's meaning and types. The examples, error cases and story lists of
 // a name are in examples.cue in the folder of the module that answers or writes it; examples.cue here holds their
-// shape. The chapter 6 copy, ch6/i2/contracts/contracts.cue, is the record of chapter 6; this file is the source.
+// shape. The page of chapter 6, ch6/i2/contracts.md, is written from them (go run ./tests/contracts/write).
 package msg
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -313,7 +314,7 @@ package msg
 // A value with no record in it.
 #Empty: close({})
 
-// The story line an example or an error case comes from. contracts63.py checks it against stories/.
+// The story line an example or an error case comes from. tests/contracts checks it against stories/.
 #From: {story: =~"^story-", line: #Text}
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -651,6 +652,14 @@ package msg
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
 }
 
+#requests: "doc/move": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
+	assume: args: close({paths: [...#DocPath], write?: bool})
+	guarantee: #Answer & {text: =~" documents are on another template than SE has$", lines: [...string]}
+}
+
 #requests: "doc/patch": {
 	asks:     "request"
 	answers:  "answer"
@@ -698,7 +707,7 @@ package msg
 	answers:  "answer"
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
 	wait:     60 // Git makes the repository and the first commit
-	assume: args: close({name?: #Text, kind?: "project" | "module"}) // no name: the repository of the call becomes an SE project
+	assume: args: close({name?: #Text, kind?: "project" | "module", yes?: bool}) // no name: the repository of the call becomes an SE project, on the SE that is here
 	guarantee: #Answer
 }
 
@@ -731,7 +740,7 @@ package msg
 	answers:  "answer"
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
-	assume: args: close({overhaul?: bool})
+	assume: args: close({overhaul?: bool, findings?: #Text})
 	guarantee: #Answer
 }
 
@@ -1041,29 +1050,30 @@ package msg
 // Not commands: words of the stories that look like commands and reach no name.
 
 not_commands: {
-	check: "the start report and se check stay only if spike SP6 fails (DEC-U4); no request until then"
+	check: "se check runs in the process of the caller: it reads the files of the folder it is called in (RG1.8)"
 	tool:  "side tools run standalone, without a session and outside the hub (F62.b); se tool builds and runs them and sends no request"
+	update: "se update takes the new version of SE through the RUNME that installed it (story 1); it runs without the hub and sends no request"
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Choices between code that the contracts make (DEC-U34: no person reviews them), and the points still open.
-// contracts63.py writes both into contracts.md.
+// tests/contracts/write writes both into ch6/i2/contracts.md.
 
 choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list has the id and the session \"*\", refresh has none; notes/open and notes/mirror never carry `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session \"*\", refresh has none. notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
+	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
-	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.",
+	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and .se/retros/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
-	"An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).",
+	"An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
 	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
 	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
@@ -1075,7 +1085,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. contracts63.py, cut64.py and verify65.py read the view of the chapter 6 record.
+// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

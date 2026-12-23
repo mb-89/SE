@@ -1,0 +1,13 @@
+{
+  "format": "release/1",
+  "version": "0.4.0",
+  "branch": "release",
+  "report": [
+    "checks: 0 errors",
+    "tests: 1204 passed",
+    "high risks: none"
+  ],
+  "missed": [
+    "TestReleaseTag"
+  ]
+}

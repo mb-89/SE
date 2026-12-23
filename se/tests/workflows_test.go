@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -24,7 +25,7 @@ func emptyRuns(b []byte, module string) (empty []string, seen int, err error) {
 		Jobs map[string]struct {
 			On       any `yaml:"runs-on"`
 			Strategy struct {
-				Matrix struct{ OS []string }
+				Matrix struct{ OS any }
 			}
 			Steps []struct{ Run string }
 		}
@@ -33,7 +34,15 @@ func emptyRuns(b []byte, module string) (empty []string, seen int, err error) {
 		return nil, 0, err
 	}
 	for _, job := range w.Jobs {
-		systems := job.Strategy.Matrix.OS
+		var systems []string
+		switch os := job.Strategy.Matrix.OS.(type) {
+		case []any:
+			for _, s := range os {
+				systems = append(systems, fmt.Sprint(s))
+			}
+		case string: // another job names the systems: each of them can come
+			systems = []string{"ubuntu-latest", "windows-latest"}
+		}
 		if s, ok := job.On.(string); ok && !strings.Contains(s, "matrix.os") {
 			systems = []string{s}
 		}

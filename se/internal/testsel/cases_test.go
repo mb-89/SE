@@ -18,7 +18,7 @@ func TestACaseKeepsItsResult(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
 	table := func(more string) {
-		_ = tree.Seed("tests/cases.json", []byte(`[
+		_ = tree.Seed("tests/cases.yaml", []byte(`[
  {"id": "one", "serves": ["R1"], "status": "ready"},
  {"id": "two/b", "serves": ["R2"], "status": "ready"`+more+`},
  {"id": "three", "serves": ["R3"], "status": "ready"},

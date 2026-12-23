@@ -230,8 +230,7 @@ func (r *Registry) Template(mod, name, version string) (*Template, error) {
 	}
 	tag := strings.TrimPrefix(m.Component.Version, "v")
 	if version != "" && version != tag {
-		return nil, refuse(errid.DocTemplate, "the document needs "+mod+"/"+name+"@"+version+"; the module is at "+tag,
-			"a document names the version of its module", "update the module in se.yaml, or create the document again")
+		return nil, otherVersion(ref0(mod, name)+"@"+version, tag, "update the module "+mod+" in se.yaml: the document is of a newer one")
 	}
 	var base *Template
 	if ext := extends(m.FS, name); ext != "" {

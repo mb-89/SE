@@ -6,7 +6,7 @@ commands:
   - name: new
     purpose: make a new SE project
     replaces: ["run git init, and write se.yaml by hand"]
-    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
+    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
     places:
       shell: makes the project here, or in a new folder
       session: makes the project here, or in a new folder
@@ -22,6 +22,9 @@ commands:
         help: what the repository holds, a project or a module of SE
         values: [project, module]
         default: project
+      - name: "yes"
+        type: bool
+        help: the person agreed to the changes that se new listed; without it, se new asks in a terminal, and lists them in a session
 parameters:
   - key: process.size
     schema: '*"small" | "full"'
@@ -123,34 +126,36 @@ sentinel:
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
     expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
-    remedy: "run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "run the command in this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.inline-code
     help: "The shell changes the quotes of code in an argument."
     expectation: "no code through a quoted argument (DEC-U28 rule 1)"
-    remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.ps-expanding
     help: "PowerShell expands $ and the backtick inside double quotes and changes the text."
     expectation: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"
-    remedy: "use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "use single quotes for literal text, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.here-string
     help: "An expanding here-string changes every $ and backtick of the text."
     expectation: "no expanding here-string in PowerShell (DEC-U28 rule 5)"
-    remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.long-text
     help: "The shell changes line breaks, code spans and quotes of long text."
     expectation: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"
-    remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.wrong-shell
     help: "The other shell's syntax does something else here."
     expectation: "the syntax of the shell the call runs in (DEC-U28 rule 6)"
-    remedy: "use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "use the syntax of this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.old-shell
     help: "The old shells pass arguments to programs as one string and break quotes and empty arguments."
     expectation: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
-    remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: acts.reserved
     help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
     level: block
+    match:
+      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
   - name: card.direct-write
@@ -164,9 +169,10 @@ sentinel:
   - name: shell.unparsed
     help: "The guard cannot see what the line runs."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
-    remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [14, 15]
 errors:
   - id: prc-001
     name: step.output-says
@@ -240,18 +246,6 @@ errors:
     remedy: use small letters, digits and -, and start with a letter, such as my-module
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: prc-014
-    name: guidance.broken
-    description: SE cannot read the guidance that came with it.
-    remedy: run RUNME setup repair
-    level: error
-    fixed: SE cannot read what it needs
-  - id: prc-015
-    name: guidance.no-step
-    description: No step is open, so there is no guidance to explain.
-    remedy: start the next step with se next, then run se explain
-    level: error
-    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: need step
     kind: term
@@ -323,8 +317,9 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
+  # The script that Git runs before a push by hand (PS3.3).
+  - {path: ".githooks/pre-push"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
@@ -333,7 +328,7 @@ owns:
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard, internal/guidance, process]
+code: [internal/process, internal/guard, process]
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

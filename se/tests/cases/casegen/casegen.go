@@ -10,7 +10,6 @@ package casegen
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -162,94 +161,55 @@ func Tests(data []byte) ([]Line, error) {
 	return out, errors.Join(errs...)
 }
 
-// pending is the form of a pending case, its fields in the order of the iteration 1 tables.
+// pending is the form of a pending case, its fields in the order of a written one.
 type pending struct {
-	ID     string         `json:"id"`
-	Source string         `json:"source"`
-	Text   string         `json:"text"`
-	Serves []string       `json:"serves"`
-	Level  string         `json:"level"`
-	Kind   string         `json:"kind"`
-	Setup  []any          `json:"setup"`
-	Run    map[string]any `json:"run"`
-	Want   map[string]any `json:"want"`
-	Status string         `json:"status"`
-	Note   string         `json:"note"`
+	ID     string         `yaml:"id"`
+	Source string         `yaml:"source"`
+	Text   string         `yaml:"text"`
+	Serves []string       `yaml:"serves,flow"`
+	Level  string         `yaml:"level"`
+	Kind   string         `yaml:"kind"`
+	Setup  []any          `yaml:"setup"`
+	Run    map[string]any `yaml:"run"`
+	Want   map[string]any `yaml:"want"`
+	Status string         `yaml:"status"`
+	Note   string         `yaml:"note"`
 }
 
 const pendingNote = "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, " +
 	"and keeps id, source, text and serves"
 
-func marshal(v any) json.RawMessage {
-	var b bytes.Buffer
-	e := json.NewEncoder(&b)
-	e.SetEscapeHTML(false)
-	_ = e.Encode(v) // the values are strings, lists and maps of them
-	return bytes.TrimSpace(b.Bytes())
+// node gives the YAML of a value that is made of texts, lists and maps.
+func node(v any) *yaml.Node {
+	var n yaml.Node
+	_ = n.Encode(v) // such a value always has a YAML
+	return &n
 }
 
 // Pending gives the pending case of a line.
-func Pending(l Line) json.RawMessage {
-	return marshal(pending{ID: l.ID, Source: l.Source, Text: l.Text, Serves: l.Serves, Level: "system", Kind: "api",
+func Pending(l Line) *yaml.Node {
+	return node(pending{ID: l.ID, Source: l.Source, Text: l.Text, Serves: l.Serves, Level: "system", Kind: "api",
 		Setup: []any{}, Run: map[string]any{"call": PendingCall, "args": map[string]string{"case": l.ID}},
 		Want: map[string]any{"result": map[string]bool{"written": true}}, Status: "ready", Note: pendingNote})
 }
 
 // IsPending says whether a case is still pending: its run is the pending call.
-func IsPending(c json.RawMessage) bool {
+func IsPending(c *yaml.Node) bool {
 	var x struct{ Run struct{ Call string } }
-	return json.Unmarshal(c, &x) == nil && x.Run.Call == PendingCall
+	return c.Decode(&x) == nil && x.Run.Call == PendingCall
 }
 
-// field is one field of a case, in the order of the table.
-type field struct {
-	key string
-	val json.RawMessage
-}
-
-// fields reads a case's fields in their order.
-func fields(c json.RawMessage) ([]field, error) {
-	d := json.NewDecoder(bytes.NewReader(c))
-	if t, err := d.Token(); err != nil || t != json.Delim('{') {
-		return nil, fmt.Errorf("a case is not an object: %.60s", c)
-	}
-	var out []field
-	for d.More() {
-		t, err := d.Token()
-		if err != nil {
-			return nil, err
+// rename gives a written case the id, source and serves of its line; every other field stays as it is, with its
+// comments.
+func rename(c *yaml.Node, l Line) {
+	set := map[string]*yaml.Node{"id": node(l.ID), "source": node(l.Source), "serves": node(l.Serves)}
+	set["serves"].Style = yaml.FlowStyle
+	for i := 0; i+1 < len(c.Content); i += 2 {
+		if v, ok := set[c.Content[i].Value]; ok {
+			v.HeadComment, v.LineComment, v.FootComment = c.Content[i+1].HeadComment, c.Content[i+1].LineComment, c.Content[i+1].FootComment
+			c.Content[i+1] = v
 		}
-		var v json.RawMessage
-		if err := d.Decode(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, field{t.(string), v})
 	}
-	return out, nil
-}
-
-// renamed gives a written case with the id, source and serves of its line; every other field stays as it is.
-func renamed(c json.RawMessage, l Line) (json.RawMessage, error) {
-	fs, err := fields(c)
-	if err != nil {
-		return nil, err
-	}
-	set := map[string]json.RawMessage{"id": marshal(l.ID), "source": marshal(l.Source), "serves": marshal(l.Serves)}
-	var b bytes.Buffer
-	b.WriteByte('{')
-	for i, f := range fs {
-		if v, ok := set[f.key]; ok {
-			f.val = v
-		}
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.Write(marshal(f.key))
-		b.WriteByte(':')
-		b.Write(f.val)
-	}
-	b.WriteByte('}')
-	return b.Bytes(), nil
 }
 
 // Report is what a merge did.
@@ -266,45 +226,40 @@ func (r *Report) add(o Report) {
 // text is kept under the line's id, source and serves; every other line gets its pending case. A written case
 // whose text no line has any more is reset when its id is still a line's, else removed.
 func Merge(lines []Line, old []byte) ([]byte, Report, error) {
-	var olds []json.RawMessage
-	if len(bytes.TrimSpace(old)) > 0 {
-		if err := json.Unmarshal(old, &olds); err != nil {
-			return nil, Report{}, fmt.Errorf("the table does not read: %w", err)
-		}
+	var olds []yaml.Node
+	if err := yaml.Unmarshal(old, &olds); err != nil {
+		return nil, Report{}, fmt.Errorf("the table does not read: %w", err)
 	}
 	type head struct{ ID, Text string }
 	pool := map[string][]int{} // text -> the written cases with it, in table order
 	heads := make([]head, len(olds))
-	for i, c := range olds {
-		if err := json.Unmarshal(c, &heads[i]); err != nil {
+	for i := range olds {
+		if err := olds[i].Decode(&heads[i]); err != nil {
 			return nil, Report{}, err
 		}
-		if !IsPending(c) {
+		if !IsPending(&olds[i]) {
 			pool[heads[i].Text] = append(pool[heads[i].Text], i)
 		}
 	}
 	var rep Report
 	used, ids := map[int]bool{}, map[string]bool{}
-	out := make([][]byte, 0, len(lines))
+	out := make([]*yaml.Node, 0, len(lines))
 	for _, l := range lines {
 		ids[l.ID] = true
 		if p := pool[l.Text]; len(p) > 0 {
 			pool[l.Text], used[p[0]] = p[1:], true
-			c, err := renamed(olds[p[0]], l)
-			if err != nil {
-				return nil, Report{}, fmt.Errorf("%s: %w", heads[p[0]].ID, err)
-			}
-			out = append(out, c)
+			rename(&olds[p[0]], l)
+			out = append(out, &olds[p[0]])
 			rep.Kept = append(rep.Kept, l.ID)
 			continue
 		}
 		out = append(out, Pending(l))
 	}
 	reset := map[string]bool{}
-	for i, c := range olds {
+	for i := range olds {
 		switch {
 		case used[i]:
-		case ids[heads[i].ID] && !IsPending(c):
+		case ids[heads[i].ID] && !IsPending(&olds[i]):
 			reset[heads[i].ID] = true
 			rep.Reset = append(rep.Reset, heads[i].ID)
 		case !ids[heads[i].ID]:
@@ -317,10 +272,11 @@ func Merge(lines []Line, old []byte) ([]byte, Report, error) {
 		}
 	}
 	var b bytes.Buffer
-	if err := json.Indent(&b, append(append([]byte("["), bytes.Join(out, []byte(","))...), ']'), "", " "); err != nil {
+	e := yaml.NewEncoder(&b)
+	e.SetIndent(2)
+	if err := errors.Join(e.Encode(out), e.Close()); err != nil {
 		return nil, Report{}, err
 	}
-	b.WriteByte('\n')
 	return b.Bytes(), rep, nil
 }
 
@@ -371,7 +327,7 @@ func Tables(r Reader) (tables map[string][]byte, gone []string, rep Report, err 
 	}
 	tables = map[string][]byte{}
 	for _, t := range order {
-		p := TablesDir + "/" + t + ".json"
+		p := TablesDir + "/" + t + ".yaml"
 		old, err := r.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, nil, rep, err
@@ -388,7 +344,7 @@ func Tables(r Reader) (tables map[string][]byte, gone []string, rep Report, err 
 		return nil, nil, rep, err
 	}
 	for _, n := range have {
-		if p := TablesDir + "/" + n; strings.HasSuffix(n, ".json") && tables[p] == nil {
+		if p := TablesDir + "/" + n; strings.HasSuffix(n, ".yaml") && tables[p] == nil {
 			gone = append(gone, p)
 		}
 	}

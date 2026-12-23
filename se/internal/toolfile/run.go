@@ -167,18 +167,10 @@ type ask struct {
 
 // run answers tool/run: it runs the command as the session that asks.
 func (x *project) run(m msg.Message) ([]msg.Message, error) {
-	r, ok := m.(*msg.Request)
-	if !ok {
-		return nil, errors.New("tool/run takes a request")
-	}
+	r := m.(*msg.Request) // the contract of tool/run says so, and checked its args
 	var a ask
-	b, err := json.Marshal(r.Args)
-	if err == nil {
-		err = json.Unmarshal(b, &a)
-	}
-	if err != nil {
-		return nil, err
-	}
+	b, _ := json.Marshal(r.Args)
+	_ = json.Unmarshal(b, &a)
 	l := x.look()
 	t, why := l.Get(a.Tool)
 	if why != nil {
@@ -195,10 +187,7 @@ func (x *project) run(m msg.Message) ([]msg.Message, error) {
 	if !c.ForAgent() { // the request comes from an agent only: a person's shell runs the tool itself
 		return nil, t.NotForAgents(c)
 	}
-	line, err := json.Marshal(map[string]any{"id": 1, "cmd": a.Command, "args": append([]string{}, a.Args...), "stdin": a.Stdin})
-	if err != nil {
-		return nil, err
-	}
+	line, _ := json.Marshal(map[string]any{"id": 1, "cmd": a.Command, "args": append([]string{}, a.Args...), "stdin": a.Stdin})
 	out, err := x.process(t, r.Session).Ask(line, callLimit)
 	if err != nil {
 		return nil, x.failed(t, a.Command, err)

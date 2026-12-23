@@ -29,7 +29,8 @@ import (
 	"se/internal/state"
 )
 
-// localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
+// localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route and the
+// route of the language server. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
 func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
 	return func(h hub.Host) (func(), error) {
@@ -52,7 +53,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, Folder: disk(h.Memory, env, "").Folder, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -111,8 +112,13 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+		editors := languageServer(h, env)
+		stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
+		return func() { // first the posts that wait for a finding: the door waits for each post in hand
+			editors.Close()
+			stop()
+		}, err
 	}
 }
 

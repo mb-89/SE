@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 
@@ -51,8 +52,18 @@ func agents() map[string][]byte {
 	return out
 }
 
-// generated gives SE's plugin for Claude Code, generated from the registry (DEC-3a), with the door of hook.json.
-func generated(x sio.IO, version string) (map[string][]byte, error) {
+// generated gives SE's plugin for Claude Code: SE's own files, and the skills of the components in the lock (MOD1.17).
+func generated(x sio.IO, l lock) (map[string][]byte, error) {
+	out, err := own(x, l.SE)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(out, skillsOf(x, l, out).files)
+	return out, nil
+}
+
+// own gives the files of the plugin that SE itself makes, generated from the registry (DEC-3a), with the door of hook.json.
+func own(x sio.IO, version string) (map[string][]byte, error) {
 	reg, err := resolve.Default()
 	if err != nil {
 		return nil, err
@@ -120,9 +131,9 @@ func ensureDoor(x sio.IO, renew bool) error {
 // isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
 func isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
 
-// register writes the files of SE at version for the harness h: for Claude Code the plugin, whole, and no file of an older plugin;
-// for Copilot the agent files.
-func register(x sio.IO, h, version string) error {
+// register writes the files of SE, as the lock l has it, for the harness h: for Claude Code the plugin, whole, and no file
+// of an older plugin; for Copilot the agent files.
+func register(x sio.IO, h string, l lock) error {
 	if h != "claude" {
 		for name, b := range agents() {
 			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
@@ -131,7 +142,7 @@ func register(x sio.IO, h, version string) error {
 		}
 		return nil
 	}
-	want, err := generated(x, version)
+	want, err := generated(x, l)
 	if err != nil {
 		return err
 	}
@@ -140,12 +151,17 @@ func register(x sio.IO, h, version string) error {
 	if err != nil {
 		return err
 	}
+	var gone []string
 	for _, p := range there {
 		if _, keep := want[p]; !keep && !toolSkill(x, p) {
 			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
 				return err
 			}
+			gone = append(gone, p)
 		}
+	}
+	if err := emptied(x, dir, gone, want); err != nil {
+		return err
 	}
 	for p, b := range want {
 		if err := x.Files.Write(dir+p, b, files.Installer); err != nil {
@@ -176,7 +192,7 @@ func unregister(x sio.IO, h string) error {
 
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
 // is generated, and no other file.
-func registered(x sio.IO, h, version string) bool {
+func registered(x sio.IO, h string, l lock) bool {
 	if h != "claude" {
 		for name := range agents() {
 			if _, err := x.Files.Read(x.Home + agentDir(h) + name); err != nil {
@@ -185,7 +201,7 @@ func registered(x sio.IO, h, version string) bool {
 		}
 		return true
 	}
-	want, err := generated(x, version)
+	want, err := generated(x, l)
 	if err != nil {
 		return false
 	}

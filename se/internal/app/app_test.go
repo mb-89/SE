@@ -21,6 +21,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn"
@@ -44,7 +45,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
-		if err := tree.Seed("se.yaml", []byte("project: {}\n")); err != nil {
+		if err := tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 			t.Fatal(err)
 		}
 		if old {
@@ -157,7 +158,7 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSettings()}).Serve(x.Clock)
+	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OwnSettings()}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +445,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
 		t.Fatalf("findings: %s", f)
 	}
-	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
+	if _, err := api.Call(WithCalls(x), "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
 		t.Fatalf("logged: %v", err)
 	}
 }
@@ -565,7 +566,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		!strings.Contains(out, "git remote add origin") {
 		t.Fatalf("se new demo in an empty folder: %d %q %q", code, out, errs)
 	}
-	if got := read(tree, "se.yaml"); got != "project:\n  name: demo\n" {
+	if got := read(tree, "se.yaml"); got != "project:\n  name: demo\n  se: "+releases.This()+"\n" {
 		t.Fatalf("se.yaml %q", got)
 	}
 	if code, _, errs := run(x, "", "new", "other"); code != 2 || !strings.Contains(errs, "an SE project already") {
@@ -685,7 +686,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push"},
 		{"release"},
 		{"retro"},
-		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
 		{"config", "set", "rule.all.on", "false"},

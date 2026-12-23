@@ -245,7 +245,8 @@ func TestARetroReportInTheRepository(t *testing.T) {
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("a retro", true); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before
+	_ = x.Files.(*files.Fake).Seed("ch7/retro.md", []byte("# Retro\n\nOne line more.\n"))
+	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before, also when it changes
 	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-100" || r.Blocking[0].Path != "ch8/retro.md" {
 		t.Errorf("a push: %+v %v; want chk-100 for the new retro alone", r.Blocking, err)
 	}
