@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -254,6 +255,10 @@ func restore(x sio.IO, schema Schema, chat string) error {
 	if l.data != nil || err != nil {
 		return nil // a file SE cannot read stays: its reader says so
 	}
+	tools := sync.OnceValue(func() *resolve.Registry {
+		r, _ := resolve.Default() // the built-in manifests load: their tests say so
+		return r
+	})
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
 	for _, e := range entries {
 		if !strings.Contains(e, "/se-config") && !strings.Contains(e, typedCfg) { // most entries: to parse them all takes longer than a hook waits
@@ -272,7 +277,7 @@ func restore(x sio.IO, schema Schema, chat string) error {
 					l.take(schema, words[0], words[1], why)
 				}
 			}
-		} else if key, value, why, ok := typedSet(line); ok {
+		} else if key, value, why, ok := typedSet(tools(), line); ok {
 			for _, k := range settings.Keys(slices.Sorted(maps.Keys(schema)), key) {
 				l.take(schema, k, value, why)
 			}
@@ -297,33 +302,26 @@ func (l layer) take(schema Schema, key, text, why string) {
 // typedCfg is the typed command of the settings (cfg set).
 const typedCfg = "/se:cfg"
 
-// typedSet reads a typed /se:cfg set of a chat setting; false for any other line. The project's settings are in se.yaml.
-func typedSet(line string) (key, value, why string, ok bool) {
+// typedSet reads a typed /se:cfg set of a chat setting; false for any other line. It reads the words as the command itself does
+// (agent/typed), with the inputs of its manifest, so no form of the line counts there and not here. The project's settings are
+// in se.yaml.
+func typedSet(tools *resolve.Registry, line string) (key, value, why string, ok bool) {
 	words := cli.Fields(line)
-	if len(words) < 2 || words[0] != typedCfg || words[1] != "set" {
+	if tools == nil || len(words) < 2 || words[0] != typedCfg || slices.ContainsFunc(words, cli.HelpWord) {
 		return "", "", "", false
 	}
-	var plain []string
-	for i := 2; i < len(words); i++ {
-		name, v, eq := strings.Cut(words[i], "=")
-		if (name == "--why" || name == "--scope") && !eq && i+1 < len(words) {
-			i++
-			v = words[i]
-		}
-		switch {
-		case name == "--why":
-			why = v
-		case name == "--project", name == "--scope" && v != "session", words[i] == "-h", name == "--help":
-			return "", "", "", false
-		case name == "--scope", name == "--batch":
-		default:
-			plain = append(plain, words[i])
-		}
-	}
-	if len(plain) != 2 {
+	words[0] = strings.TrimPrefix(words[0], "/se:")
+	name, _ := cli.Line{Tools: tools}.Find(words)
+	t, _ := tools.Get(name)
+	if t.Request != settings.SetName {
 		return "", "", "", false
 	}
-	return plain[0], plain[1], why, true
+	args, _, err := cli.ParseCorrected(t, words[len(strings.Fields(name)):])
+	if err != nil || args["scope"] != "session" {
+		return "", "", "", false
+	}
+	why, _ = args["why"].(string)
+	return fmt.Sprint(args["key"]), fmt.Sprint(args["value"]), why, true
 }
 
 // TypedLine gives the arguments of the /se-config command that text is.
