@@ -329,6 +329,13 @@ func (g git) MergeInto(branch string, into string, message string, trailers sio.
 	return g.VersionControl.MergeInto(branch, into, message, trailers)
 }
 
+func (g git) SameContent(base string, branch string) (r0 bool, err error) {
+	if err = g.d.fails("SameContent"); err != nil {
+		return
+	}
+	return g.VersionControl.SameContent(base, branch)
+}
+
 func (g git) FastForward(branch string, id string) (err error) {
 	if err = g.d.fails("FastForward"); err != nil {
 		return

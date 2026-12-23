@@ -26,6 +26,7 @@ import (
 // unreached is testdata/unreached.yaml: what no program reaches today, each with the card that will connect it.
 type unreached struct {
 	TestTools []string `yaml:"test-tools"` // folders of code that only tests use
+	workflow  []string // the main functions of the programs that only a workflow runs
 	Most      int      // the functions that no program and no test tool reaches
 	Waiting   []struct {
 		Card  string
@@ -376,6 +377,32 @@ func (c *code) reach(parts map[string]bool) (map[string]bool, map[types.Object]b
 	return pkgs, seen
 }
 
+// inWorkflows gives the folders of the module that the workflows of this repository build: a program there has no release.
+func inWorkflows(t *testing.T) map[string]bool {
+	t.Helper()
+	files, err := filepath.Glob("../../../.github/workflows/*.yml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no workflow file: %v", err)
+	}
+	out := map[string]bool{}
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range strings.Split(string(b), "\n") {
+			if _, args, ok := strings.Cut(l, "go build "); ok {
+				for _, w := range strings.Fields(args) {
+					if f, ok := strings.CutPrefix(w, "./"); ok {
+						out[strings.TrimRight(f, "/)")] = true // a subshell ends with )
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // programs gives the main function of each program in cmd/.
 func (c *code) programs() map[string]bool {
 	out := map[string]bool{}
@@ -393,6 +420,9 @@ func (d *decl) fake() bool { return strings.Contains(strings.ToLower(d.name+" "+
 // judge gives the faults of the code against the list, and the number of functions that wait.
 func (c *code) judge(l unreached) (faults []string, waiting int) {
 	parts := c.programs()
+	for _, m := range l.workflow {
+		parts[m] = true
+	}
 	livePkgs, live := c.reach(parts)
 	for p := range c.pkgs {
 		if under(p, l.TestTools) {
@@ -466,6 +496,11 @@ func readList(t *testing.T) unreached {
 // a manifest reads has one that writes it. No program asks GitHub. TestOffersAnswer asks the requests of the commands for real.
 func TestEveryPartIsReached(t *testing.T) {
 	c, l := readCode(t, "../..", "se"), readList(t)
+	for f := range inWorkflows(t) { // such as the cleanup of the branches
+		if slices.Contains(c.mains, f) {
+			l.workflow = append(l.workflow, f+".main")
+		}
+	}
 	faults, waiting := c.judge(l)
 	for _, f := range faults {
 		t.Error(f)

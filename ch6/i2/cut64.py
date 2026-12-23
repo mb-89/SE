@@ -108,18 +108,18 @@ for s, ps in served.items():
     elif s not in known_units:
         errors.append(f'{s}: unknown requirement or facet, served by {ps}')
 
-def cue_export(d):
-    """The concrete view of the contracts: `cue export` of contracts.cue. No JSON copy is kept (MSG1.4)."""
-    import shutil, subprocess
-    c = shutil.which('cue') or os.path.expanduser('~/go/bin/cue')
-    r = subprocess.run([c, 'export', '.', '--out', 'json'], cwd=d, capture_output=True, text=True)
+def contracts_view():
+    """The concrete view of the contracts that SE runs, a family as its members (MSG2). No copy of it is kept."""
+    import subprocess
+    r = subprocess.run(['go', 'run', './tests/contracts/write', '-view'], cwd=os.path.join(R, 'se'), capture_output=True,
+                       encoding='utf-8')
     if r.returncode:
-        sys.exit('error: cue export of ' + d + ' failed:\n' + r.stderr)
+        sys.exit('error: the view of the contracts failed:\n' + r.stderr)
     return json.loads(r.stdout)
 
 
 # standard names: each written or answered by exactly one package
-names_y = cue_export(os.path.join(R, 'ch6', 'i2', 'contracts'))
+names_y = contracts_view()
 std_names = list(names_y['values']) + list(names_y['requests'])
 owner = defaultdict(list)
 for p in P.values():
@@ -130,7 +130,7 @@ for n in std_names:
         errors.append(f'name {n}: owned by {owner[n] or "no package"}')
 for n in owner:
     if n not in std_names:
-        errors.append(f'name {n}: not in contracts.json ({owner[n]})')
+        errors.append(f'name {n}: not in the contracts ({owner[n]})')
 
 # pages: each page of IF4.c is its own page package
 for page, pid in (Y.get('pages') or {}).items():

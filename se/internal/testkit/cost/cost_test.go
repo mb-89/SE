@@ -108,3 +108,31 @@ func TestSummary(t *testing.T) {
 		t.Errorf("a missing file: %v", err)
 	}
 }
+
+// F10.a: each cause for which no count can run gives one form of words, with its remedy: se test keeps it as a warning.
+// Where a count can run there is none.
+func TestNoCountStatesAWarning(t *testing.T) {
+	for _, c := range []struct {
+		name, goos, goarch       string
+		requests, race, valgrind bool
+		cause, remedy            string
+	}{
+		{"all present", "linux", "amd64", true, false, true, "", ""},
+		{"another system", "windows", "amd64", true, false, false, "windows/amd64", "run the cost tests on linux/amd64"},
+		{"another processor", "linux", "arm64", false, false, true, "linux/arm64", "run the cost tests on linux/amd64"},
+		{"the race detector", "linux", "amd64", true, true, true, "race detector", "run se test without -race"},
+		{"no Valgrind", "linux", "amd64", true, false, false, "valgrind", "install valgrind: apt install valgrind"},
+	} {
+		got := whyNot(c.goos, c.goarch, c.requests, c.race, c.valgrind)
+		if c.cause == "" {
+			if got != "" {
+				t.Errorf("%s: %q, want none", c.name, got)
+			}
+			continue
+		}
+		cause, remedy, _ := strings.Cut(strings.TrimPrefix(got, NotMeasured), "; remedy: ")
+		if !strings.HasPrefix(got, NotMeasured) || !strings.Contains(cause, c.cause) || remedy != c.remedy {
+			t.Errorf("%s: %q; want %q, %q and the remedy %q", c.name, got, NotMeasured, c.cause, c.remedy)
+		}
+	}
+}

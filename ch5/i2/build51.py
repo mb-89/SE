@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # traces: F54.e
 """Build ch5/i2/5.1-pugh.md: the note head, the pugh fence (note51.py) and the tabs after it."""
-import json, os, random, subprocess, sys
+import json, os, random, subprocess, sys, yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 D = os.path.join(ROOT, 'ch5', 'i2'); sys.path.insert(0, os.path.join(ROOT, 'tools')); import pugh
 sys.path.insert(0, D); import marks51
 wo = marks51.load()
 o = json.load(open(os.path.join(D, 'optimal.json')))
-SR = json.load(open(os.path.join(D, 'synergy-review.json')))
+SR = yaml.safe_load(open(os.path.join(D, 'synergy-review.yaml')))
 tmp = os.path.join(D, '.me.json')
 json.dump({'marks': {k: {c: dict(v, basis=v.get('basis', 'guessed')) for c, v in wo[k].items()} for k in 'OW'}, 'vetoes': {}}, open(tmp, 'w'))
-W, M, V = pugh.load(os.path.join(D, 'criteria.json'), tmp, 'A'); os.remove(tmp)
+W, M, V = pugh.load(os.path.join(D, 'criteria.yaml'), tmp, 'A'); os.remove(tmp)
 A = pugh.analyse(W, M, V)
 live = [k for k in M if k not in V]
 rnd = random.Random(5); wins = {}
@@ -26,7 +26,7 @@ wo_diff = "\n".join(f"- **{d['facet']}** ({d['criterion']}, favours {d['favours'
 tail = f"""
 ## Matrix and sensitivity
 
-The person's line W and the optimal line O (the best option per facet, from five fresh facet scorers in `facets/`), marked side by side against A by one fresh agent at the same level of detail (`scoring/marks-W-vs-O.json`). Totals and sensitivity by `tools/pugh.py`.
+The person's line W and the optimal line O (the best option per facet, from five fresh facet scorers in `facets/`), marked side by side against A by one fresh agent at the same level of detail (`scoring/marks-W-vs-O.yaml`). Totals and sensitivity by `tools/pugh.py`.
 
 {pugh.report(W, M, A)}
 
@@ -51,7 +51,7 @@ Each is a row of the table in "The optimal line" with its runner-up.
 
 ## Interactions in W
 
-Found by the 5.3 review (`synergy-review.json`).
+Found by the 5.3 review (`synergy-review.yaml`).
 
 {inter}
 

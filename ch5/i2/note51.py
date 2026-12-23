@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # traces: F54.e
-"""Write the iteration 2 5.1 decision note (Obsidian Markdown with an obs pugh fence) from marks-W-vs-O.json and the engine.
+"""Write the iteration 2 5.1 decision note (Obsidian Markdown with an obs pugh fence) from marks-W-vs-O.yaml and the engine.
 
 Usage (from the repository root): python3 ch5/i2/note51.py
-Inputs: ch5/i2/criteria.json, ch5/i2/scoring/marks-W-vs-O.json (O and W marked by one fresh agent), ch5/i2/checklist.json.
+Inputs: ch5/i2/criteria.yaml, ch5/i2/scoring/marks-W-vs-O.yaml (O and W marked by one fresh agent), ch5/i2/checklist.yaml.
 """
-import json, os, sys
+import json, os, sys, yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import pugh
 D = os.path.join(ROOT, 'ch5', 'i2')
-CR = json.load(open(os.path.join(D, 'criteria.json')))
+CR = yaml.safe_load(open(os.path.join(D, 'criteria.yaml')))
 sys.path.insert(0, D); import marks51
 SC = marks51.load()
-CL = json.load(open(os.path.join(D, 'checklist.json'))) if os.path.exists(os.path.join(D, 'checklist.json')) else []
+CL = yaml.safe_load(open(os.path.join(D, 'checklist.yaml'))) if os.path.exists(os.path.join(D, 'checklist.yaml')) else []
 
 TEXT = {
  'A': dict(label='Old SE on the hub (keep what we have)', short='Baseline',

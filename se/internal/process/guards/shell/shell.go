@@ -30,7 +30,7 @@ type Rules struct {
 const Guard = "guard.shell"
 
 // FileRoute is the remedy every refusal names (DEC-U28 rule 1).
-const FileRoute = "write the script to a file in the session's scratch folder and run it by its path " +
+const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
 	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
 	"(git commit -F msg.txt, gh issue create --body-file b.md)"
 
@@ -292,6 +292,12 @@ func pwshValued(t string) bool {
 	return slices.ContainsFunc([]string{"-executionpolicy", "-workingdirectory", "-windowstyle", "-outputformat", "-inputformat",
 		"-configurationname", "-configurationfile", "-custompipename", "-settingsfile", "-psconsolefile"},
 		func(full string) bool { return prefixOf(t, full, 4) })
+}
+
+// IsScript says whether the ending of the file name p is that of a script.
+func IsScript(p string) bool {
+	return slices.Contains(strings.Fields(".py .sh .bash .zsh .ps1 .js .mjs .cjs .ts .rb .pl .php .lua .go .r .jl .sql .awk .jq .bat .cmd"),
+		strings.ToLower(path.Ext(strings.ReplaceAll(p, `\`, "/"))))
 }
 
 // prefixOf is whether t is a prefix of the option full, at least n runes long (PowerShell takes abbreviations).

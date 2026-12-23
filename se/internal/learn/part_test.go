@@ -2,6 +2,9 @@ package learn
 
 import (
 	"errors"
+	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,7 +12,9 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/learn/retro"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
 
@@ -62,5 +67,36 @@ func TestLearnPartStarts(t *testing.T) {
 		if !w.project && (!errors.As(askErr, &no) || no.ID != errid.NotesNoProject) {
 			t.Errorf("%s: notes/add gave %v; want the refusal notes.no-project", w.what, askErr)
 		}
+	}
+}
+
+// serves: F22.e
+// The harness gives the agent of a retro the tools of its line tools: and no other. So the line is the wall: three tools that
+// read, and two of SE by the names that the plugin gives them.
+func TestRetroAgentHasNoToolThatWrites(t *testing.T) {
+	b, err := os.ReadFile("agents/se-retro.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := resolve.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Read", "Glob", "Grep"}
+	for _, name := range []string{"retro", "help"} {
+		i := slices.IndexFunc(reg.Tools(), func(x resolve.Tool) bool { return x.Name == name })
+		if i < 0 {
+			t.Fatalf("SE has no tool %s", name)
+		}
+		want = append(want, "mcp__plugin_se_se__"+reg.Tools()[i].AgentName())
+	}
+	if line := "\ntools: " + strings.Join(want, ", ") + "\n"; !strings.Contains(string(b), line) {
+		t.Errorf("the agent's tools are not %q", line)
+	}
+	// The example of its text is one that SE takes.
+	_, example, _ := strings.Cut(string(b), "```yaml\n")
+	example, _, _ = strings.Cut(example, "```")
+	if _, ds, n, err := retro.Judge(nil, nil, example, strings.ToLower); err != nil || n != 2 || len(ds) != 1 || ds[0].Suggest != "A" {
+		t.Errorf("the example: %d %v", n, err)
 	}
 }

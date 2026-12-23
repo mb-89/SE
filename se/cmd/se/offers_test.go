@@ -207,6 +207,9 @@ func TestRealOffersAnswer(t *testing.T) {
 		}
 	}
 	for _, o := range offers(t, resolve.PlaceShell) {
+		if o.tool.Name == "showcase" { // it starts the agent of this machine; the smoke test of the stories has a stand-in for it
+			continue
+		}
 		check(o, d.run("", d.se, o.words()...))
 	}
 	tools := offers(t, resolve.PlaceTool)

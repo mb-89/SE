@@ -16,8 +16,8 @@ D = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(os.path.dirn
 sys.path.insert(0, os.path.join(R, 'tools'))
 from requirements import lettered, load, waits  # noqa: E402
 model = json.load(open(os.path.join(R, 'ch4', 'i2', 'v2', 'model.json')))
-dmm = json.load(open(os.path.join(R, 'ch5', 'i2', 'elements', 'dmm.json')))
-chosen = json.load(open(os.path.join(R, 'ch5', 'i2', 'elements', 'chosen.json')))
+dmm = yaml.safe_load(open(os.path.join(R, 'ch5', 'i2', 'elements', 'dmm.yaml')))
+chosen = yaml.safe_load(open(os.path.join(R, 'ch5', 'i2', 'elements', 'chosen.yaml')))
 rules = model.get('rules', {})
 
 reqs = {r['id']: {'facets': [f['letter'] for f in lettered(r)], 'backlogged': waits(r)} for r in load(R)}
@@ -25,7 +25,7 @@ funcs = {f['id']: f for f in model['functions']}
 for s in model.get('side', []):
     funcs[s[0]] = {'id': s[0], 'name': s[1], 'reqs': s[2]}
 # The hub is a fixed block (DEC17) and the call listener a side tool off the hub (blackboxes.md 15): neither is
-# in chosen.json, which holds the elements built from 5.1 facets.
+# in chosen.yaml, which holds the elements built from 5.1 facets.
 serves = yaml.safe_load(open(os.path.join(D, 'facet-reqs.yaml')))
 el_of_fc = {fc: e['element'] for e in chosen['elements'] for fc in e['decisions']}
 fcs_of_fn = {}

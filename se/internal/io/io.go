@@ -28,6 +28,14 @@ var (
 	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")
 )
 
+// The folders of the one-off scripts of a session (F54.e). ScratchDir is where a session writes and runs them, with their
+// output: each checkout has its own, and Git ignores it. ScriptsDir is where se push commits them. No check
+// and no test run reads that folder: a script stays as it ran.
+const (
+	ScratchDir = ".se/scratch/"
+	ScriptsDir = "docs/scripts/"
+)
+
 // Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
 // The text is the contract's text.
 type Refused struct{ Msg string }
@@ -231,6 +239,9 @@ type VersionControl interface {
 	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
 	// 2.38 or later (git merge-tree --write-tree).
 	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
+	// SameContent says whether a merge of branch into base would change no file: base has the content of branch, whatever
+	// its commits, as after a merge by squash. A conflict gives false. It changes no branch, and needs Git 2.38 or later.
+	SameContent(base, branch string) (bool, error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 
@@ -275,6 +286,11 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
+	// Hooks gives the folder of hooks that the clone names (core.hooksPath), "" for none, and whether a hook
+	// pre-push stands where Git looks now.
+	Hooks() (folder string, there bool, err error)
+	// SetHooks names the folder of hooks for this clone, and lets Git run the hooks in it.
+	SetHooks(folder string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)
 }

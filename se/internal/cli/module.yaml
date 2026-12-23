@@ -4,6 +4,11 @@ template: manifest/1
 element: shell
 short: cli # the prefix of all that the module registers
 commands:
+  - name: showcase
+    purpose: show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal
+    places:
+      shell: makes the project and starts your agent in it
+    replaces: ["make a sample project to see SE at work"]
   - name: tool call-listener start
     purpose: let your dictation app hear both sides of a call
     replaces: ["route the sound of a call into the dictation app by hand"]

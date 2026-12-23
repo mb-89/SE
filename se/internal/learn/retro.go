@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -56,6 +57,8 @@ type record struct {
 	At       time.Time `yaml:"at"`
 	Overhaul bool      `yaml:"overhaul"`
 
+	Facts     string           `yaml:"facts,omitempty"`   // the bottom line without the count of the findings (LN2.11)
+	Classes   []retro.Class    `yaml:"classes,omitempty"` // what we change
 	Decisions []retro.Decision `yaml:"decisions,omitempty"`
 }
 
@@ -370,11 +373,45 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	}
 	r.MissedTests = missed(x)
 	r.SwitchedOff = switchedOff(x, ask.Rules)
-	left, err := leftover(x.VCS)
-	r.Leftover = left
+	left, squashed, err := leftover(x.VCS)
+	r.Leftover, r.Squashed = left, squashed
 	if err != nil {
 		not("the leftover branches", err.Error(), "git branch --merged lists them")
 	}
+	if r.Corrections, err = loose(x.Files); err != nil {
+		not("the corrections in "+correctionsPath, err.Error(), "repair the file, then se retro again")
+	}
+}
+
+// correctionsPath keeps the corrections of the person (corrections/1).
+const correctionsPath = ".se/corrections.yaml"
+
+// loose gives the words of each correction that became no check yet.
+func loose(f sio.Files) (out []string, err error) {
+	b, err := f.Read(correctionsPath)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Format     string `yaml:"format"`
+		Correction []struct {
+			Words string         `yaml:"words"`
+			Check string         `yaml:"check"`
+			Rest  map[string]any `yaml:",inline"`
+		} `yaml:"correction"`
+	}
+	if err := api.YAML(correctionsPath, "corrections/1", b, &file); err != nil {
+		return nil, err
+	}
+	for _, c := range file.Correction {
+		if words := strings.Join(strings.Fields(c.Words), " "); c.Check == "" && words != "" {
+			out = append(out, words)
+		}
+	}
+	return out, nil
 }
 
 // readNotes puts the open notes into r, without private data, and gives them.
@@ -423,27 +460,31 @@ func learnPort(x sio.IO) (sio.HubPort, error) {
 	return x.Hub.Port(ModuleName)
 }
 
-// leftover gives the branches whose every commit the default branch holds, without the default branch and the one
-// checked out. It removes none (LN2.11).
-func leftover(g sio.VersionControl) ([]string, error) {
+// leftover gives the branches whose every commit the default branch holds, and those whose content alone it holds,
+// without the default branch and the one checked out. It removes none (LN2.11).
+func leftover(g sio.VersionControl) (left, squashed []string, err error) {
 	def, _, err := g.DefaultBranch()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cur, _ := g.Branch()
 	bs, err := g.Branches()
-	var out []string
 	for _, b := range bs { // unbatched: git compares one branch with the default branch per call
 		if b == def || b == cur {
 			continue
 		}
-		left, e := g.Unpushed(def, b)
-		if e == nil && len(left) == 0 {
-			out = append(out, b)
+		own, e := g.Unpushed(def, b)
+		if e == nil && len(own) == 0 {
+			left = append(left, b)
+			continue
 		}
-		err = errors.Join(err, e)
+		same, e2 := g.SameContent(def, b)
+		if e2 == nil && same {
+			squashed = append(squashed, b)
+		}
+		err = errors.Join(err, e, e2)
 	}
-	return out, err
+	return left, squashed, err
 }
 
 func setting(x sio.IO, key string) (value any, scope string) {
@@ -777,21 +818,25 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	if err := x.Files.Write(retrosDir+"/.gitignore", []byte("*\n"), owner); err != nil {
 		return Retro{}, fmt.Errorf("%s/.gitignore cannot be written: %w", retrosDir, err)
 	}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := x.Files.Write(out.Dir+"/"+p, []byte(clean(files[p])), owner); err != nil {
-			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
-		}
+	for p := range files {
+		files[p] = clean(files[p])
+	}
+	if err := writeAll(x.Files, out.Dir, files); err != nil {
+		return Retro{}, err
 	}
 	page, how := buildPage(x, out.Dir)
 	out.Page = page
-	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil}
+	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil, Facts: clean(retro.Facts(r))}
+	for _, c := range retro.Classes(r) {
+		doc.Classes = append(doc.Classes, c.Each(clean))
+	}
 	for _, d := range retro.Decisions(r) {
 		doc.Decisions = append(doc.Decisions, d.Each(clean))
 	}
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
-	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, Blessed(x)...), "\n"))
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, append(Blessed(x), unfiled(x.Files, r.Number)...)...), "\n"))
 	return out, nil
 }
 
@@ -846,14 +891,65 @@ func Decide(x sio.IO, body string, said []retro.Said) (out []Outcome, page strin
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return nil, "", err
 	}
-	files := retro.Answered(n, last.Decisions)
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := x.Files.Write(dir+"/"+p, []byte(files[p]), owner); err != nil {
-			return nil, "", fmt.Errorf("%s/%s cannot be written: %w", dir, p, err)
-		}
+	if err := writeAll(x.Files, dir, retro.Answered(n, last.Decisions)); err != nil {
+		return nil, "", err
 	}
 	page, _ = buildPage(x, dir)
 	return out, cmp.Or(page, dir+"/manifest.md"), nil
+}
+
+// writeAll writes the files of a vault below dir.
+func writeAll(f sio.Files, dir string, files map[string]string) error {
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if err := f.Write(dir+"/"+p, []byte(files[p]), owner); err != nil {
+			return fmt.Errorf("%s/%s cannot be written: %w", dir, p, err)
+		}
+	}
+	return nil
+}
+
+// AddFindings adds the judged findings in text, a YAML list, to the newest retro, and builds its page again (LN2.11,
+// F22.d). It starts no retro and writes only in the folder of that one.
+func AddFindings(x sio.IO, text string) (Retro, error) {
+	n, last, err := newest(x.Files)
+	if err != nil {
+		return Retro{}, err
+	}
+	clean, err := cleaner(x)
+	if err != nil {
+		return Retro{}, err
+	}
+	dir := fmt.Sprintf("%s/retro-%d", retrosDir, n)
+	manifest, err := x.Files.Read(dir + "/manifest.md")
+	if err != nil {
+		return Retro{}, fmt.Errorf("%s/manifest.md cannot be read: %w", dir, err)
+	}
+	cs, ds, added, err := retro.Judge(last.Classes, last.Decisions, text, clean)
+	if err != nil {
+		return Retro{}, err
+	}
+	last.Classes, last.Decisions = cs, ds
+	if err := writeRecord(x.Files, dir, last); err != nil {
+		return Retro{}, err
+	}
+	if err := writeAll(x.Files, dir, retro.Renewed(string(manifest), last.Facts, n, cs, ds)); err != nil {
+		return Retro{}, err
+	}
+	page, how := buildPage(x, dir)
+	return Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs), how)}, nil
+}
+
+// unfiled names each retro before the retro n that has findings with no issue.
+func unfiled(f sio.Files, n int) (out []string) {
+	names, _ := f.List(retrosDir)
+	for _, k := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
+		if r, err := readRecord(f, k); err == nil && k < n {
+			if left := retro.Unfiled(r.Classes); left > 0 {
+				out = append(out, fmt.Sprintf("Retro #%d: %s no issue.", k, count(left, "finding has", "findings have")))
+			}
+		}
+	}
+	return out
 }
 
 func writeRecord(f sio.Files, dir string, r record) error {
