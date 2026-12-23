@@ -140,16 +140,17 @@ func retroNumbers(names []string) []int {
 	return slices.Compact(out)
 }
 
-// Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: the log is read only
+// Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: Git is asked only
 // after a new commit or a new retro.
 type Pushes struct {
 	head string
 	last time.Time
+	of   int // how many are enough: no more are read
 	n    int
 }
 
-// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
-// reads the history from the last retro on.
+// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. Git
+// searches these pushes, and the newest ones tell.
 func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
@@ -165,12 +166,12 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if c.ID != p.head || !last.At.Equal(p.last) {
-		log, err := x.VCS.LogSince(c.ID, last.At)
+	if c.ID != p.head || !last.At.Equal(p.last) || every != p.of {
+		log, err := sio.WithTrailer(x.VCS, c.ID, "SE-Push-Dev", every)
 		if err != nil {
 			return false, err
 		}
-		*p = Pushes{c.ID, last.At, pushesAfter(log, last.At)}
+		*p = Pushes{c.ID, last.At, every, pushesAfter(log, last.At)}
 	}
 	return p.n >= every, nil
 }
@@ -244,6 +245,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		r.Missing = append(r.Missing, retro.Missing{What: "the logs of " + count(len(ids), "session", "sessions") + " that the commits name: " + strings.Join(ids, ", "),
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
+	r.Repo = repository(x, log)
 	readProject(x, ask, &r)
 	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the ad hoc scripts", Why: err.Error(), Remedy: "make a first commit"})
@@ -271,6 +273,40 @@ func stay(ns []retro.Noted) string {
 		return "each note has its answer, and none is open"
 	}
 	return count(len(ids), "note stays", "notes stay") + " open until a finding says what became of it, with note: <id>: " + strings.Join(ids, ", ")
+}
+
+// packs is where Git keeps the versions of all files, packed. A linked worktree has none of its own.
+const packs = ".git/objects/pack"
+
+// repository gives what Git holds packed, and what the commits of the log added and is still there. It
+// reads sizes alone and starts no program.
+func repository(x sio.IO, log []sio.Commit) (out retro.Repo) {
+	names, _ := x.Files.List(packs)
+	for _, n := range names {
+		if path.Ext(n) == ".pack" {
+			size, _, _ := x.Files.Look(packs+"/"+n, 0)
+			out.Packed += size
+		}
+	}
+	seen := map[string]bool{}
+	for _, c := range log {
+		if c.Cut {
+			continue // each file looks new there
+		}
+		for _, p := range slices.Sorted(maps.Keys(c.Texts)) {
+			if c.Texts[p].Was != "" || seen[p] {
+				continue
+			}
+			seen[p] = true
+			if size, _, err := x.Files.Look(p, 0); err == nil {
+				out.Grown += size
+				if size > out.Size {
+					out.Largest, out.Size = p, size
+				}
+			}
+		}
+	}
+	return out
 }
 
 // commitsSince gives the commits since from. A shallow clone brings what it lacks of them first, as a push does for its joins; whole is
@@ -1144,7 +1180,6 @@ func Blessed(x sio.IO) []string {
 	}
 	type open struct{ name, brief string }
 	var found []open
-	var from time.Time
 	for _, n := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
 		r, err := readRecord(x.Files, n)
 		if err != nil {
@@ -1153,17 +1188,14 @@ func Blessed(x sio.IO) []string {
 		for _, d := range r.Decisions {
 			if b := retro.Brief(n, d); b != "" {
 				found = append(found, open{retro.Name(n, d.ID), b})
-				if from.IsZero() || d.Answer.At.Before(from) {
-					from = d.Answer.At
-				}
 			}
 		}
 	}
 	if len(found) == 0 {
 		return nil
 	}
-	log, _ := x.VCS.LogSince("HEAD", from)  // with no log, each one still stands
-	need, _ := x.Files.Read("docs/need.md") // a requirement of a project without se-flow can take one up
+	log, _ := sio.WithTrailer(x.VCS, "HEAD", retro.Trailer, 0) // with no answer, each one still stands
+	need, _ := x.Files.Read("docs/need.md")                    // a requirement of a project without se-flow can take one up
 	var out []string
 	for _, o := range found {
 		if !bytes.Contains(need, []byte("("+o.name+")")) && !slices.ContainsFunc(log, func(c sio.Commit) bool {

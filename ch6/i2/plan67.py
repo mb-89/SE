@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # traces: F54.e
 """6.7 work plan (ad hoc, until the Go plan tool PL1 replaces it). Reads ch6/i2/packages.yaml and the schedule of
-ch6/i2/packages.md (cut64.py), ch6/i2/streams.yaml, ch6/i2/integration.md (it66.py) and the story citations in
+ch6/i2/packages.md, ch6/i2/streams.yaml, ch6/i2/integration.md (it66.py) and the story citations in
 se/internal/msg/contracts.cue. Step 1: every package in exactly one stream; the sync points between streams.
 Step 3: the green points, the only milestones: each integration test and each story acceptance test at the last
 package it needs, in the order the schedule reaches them. Projection: packages

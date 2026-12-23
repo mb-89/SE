@@ -127,7 +127,7 @@ func TestGreenPointIsAnIntegrationTestThatPasses(t *testing.T) {
 	slices.Sort(want)
 	point := func(changed []string, own bool) []string {
 		t.Helper()
-		run, err := Select(x, "HEAD", changed, "t")
+		run, err := Select(x, "HEAD", changed, "t", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

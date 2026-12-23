@@ -46,7 +46,7 @@ func TestSuiteOnly(t *testing.T) {
 		runs = append(runs, strings.Join(args, " "))
 		return sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
 	})
-	o, err := Select(x, "HEAD", []string{"a/a.go", "c/c.go"}, "t1")
+	o, err := Select(x, "HEAD", []string{"a/a.go", "c/c.go"}, "t1", nil)
 	if err != nil || o.Selected != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("select: %+v %v %q", o, err, runs)
 	}

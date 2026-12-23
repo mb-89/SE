@@ -54,12 +54,10 @@ type Results struct {
 	// Held are the tests that the run left out and whose last pass holds (pytest-testmon), and those that the test command of
 	// the project passed (AllPass).
 	Held []string `json:"held,omitempty"`
-	// What the run saw, for the verdict per requirement (traced.go): when it ran on this tree the first and the last time,
-	// the hash of the code, the text of each requirement that a test serves, and the hash of each of these tests.
-	First  string            `json:"first,omitempty"`
+	// What the run saw, for the verdict per requirement (traced.go): when it ran, the hash of the code, and the
+	// hash of each test that serves a requirement.
 	At     string            `json:"at,omitempty"`
 	Code   string            `json:"code,omitempty"`
-	Texts  map[string]string `json:"texts,omitempty"`
 	Traced map[string]string `json:"traced,omitempty"`
 }
 
@@ -113,7 +111,7 @@ func keepSeen(x sio.IO, r Results, s *sight) error {
 			}
 		}
 	}
-	if r, err = noted(x, r, last, s); err != nil {
+	if r, err = noted(x, r, s); err != nil {
 		return err
 	}
 	r.Format = resultsFormat

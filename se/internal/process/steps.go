@@ -29,7 +29,7 @@ const (
 // SizeOf gives the size of the installed process: the one that se.yaml sets, else full for a project that GoesOn with it.
 // Any other project starts small.
 func SizeOf(f sio.Files, g wstate.Git) string {
-	if size, _ := sizeSet(f); size == Full || GoesOn(f, g) {
+	if size, _ := SizeSet(f); size == Full || GoesOn(f, g) {
 		return Full
 	}
 	return Small
@@ -42,7 +42,7 @@ const WithKey = "process.with-person"
 const withPerson = 4
 
 // WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it at the place of the module's
-// settings (sizeSet). A session cannot change it.
+// settings (SizeSet). A session cannot change it.
 func WithPerson(f sio.Files) int {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
@@ -84,9 +84,9 @@ func (u Use) End(with int, flow bool) string {
 	return EndGreen
 }
 
-// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
+// SizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
 // of the module's settings, or of another name, is not in force: the owner of the settings says so, and the size is then none.
-func sizeSet(f sio.Files) (size string, project bool) {
+func SizeSet(f sio.Files) (size string, project bool) {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
 		return "", false
@@ -102,7 +102,7 @@ func sizeSet(f sio.Files) (size string, project bool) {
 // step that only the full process has, with the output of that step: the id alone can be of a process before the sizes.
 // With no Git (g nil) SE knows of no such step.
 func GoesOn(f sio.Files, g wstate.Git) bool {
-	if size, project := sizeSet(f); size != "" || !project || g == nil {
+	if size, project := SizeSet(f); size != "" || !project || g == nil {
 		return false
 	}
 	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
@@ -133,15 +133,16 @@ func Installed(size string) (*Model, []msg.Finding) {
 	}
 	m, fs := Load(files)
 	if !hasError(fs) {
-		knowsSteps(m, ids(other))
+		m = knowsSteps(m, ids(other))
 	}
 	return m, fs
 }
 
-// knowsSteps lets the first step of m take the checkpoints of the steps others of the other size: a project that grew keeps
-// its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
-// is not in it.
-func knowsSteps(m *Model, others []string) {
+// knowsSteps gives m with a first step that takes the checkpoints of the steps others of the other size: a project that grew
+// keeps its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
+// is not in it. The model m stays as it is.
+func knowsSteps(m *Model, others []string) *Model {
+	m = &Model{uses: m.Uses()}
 	known := map[string]bool{}
 	for _, u := range m.uses {
 		known[u.ID] = true
@@ -156,6 +157,7 @@ func knowsSteps(m *Model, others []string) {
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)
 		}
 	}
+	return m
 }
 
 // ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in

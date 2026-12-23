@@ -14,6 +14,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.acts.flow",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.acts.reserved",
   "Value": "block",
   "Source": "default",
@@ -44,6 +51,13 @@
  {
   "Key": "guard.files.outside",
   "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.big-files",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -312,6 +326,13 @@
   "Value": "~/.se/other.local",
   "Source": "project",
   "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "process.file-limit-kb",
+  "Value": 1024,
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {

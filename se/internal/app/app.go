@@ -184,7 +184,6 @@ func calls() sio.Calls {
 		"E5.delegate":    delegate.DelegateCall,
 		"E7.results_for": testsel.ResultsCall,
 		"E7.io_stale":    testsel.IOStaleCall,
-		"E7.seen":        testsel.SeenCall,
 		"E7.holds":       testsel.HoldsCall,
 		"E7.os_suite":    testsel.OSSuiteCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
@@ -213,9 +212,12 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if x.Hub != nil { // the hub of HUB1.2: the elements open their ports on it; it closes when the command ends
 		defer x.Hub.Close()
 	}
-	if len(args) > 1 && args[0] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
-		x.Env, args = harness.WithChat(x.Env, args[1]), args[2:]
+	for i := 0; i+1 < len(args) && (args[i] == "--chat" || args[i] == cli.InOption); i += 2 {
+		if args[i] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
+			x.Env = harness.WithChat(x.Env, args[i+1])
+		}
 	}
+	in, args := cli.Options(args)
 	cmd := strings.Join(args, " ")
 	if i := slices.Index(args, "--chat"); i > 0 && i+1 < len(args) {
 		rest := slices.Delete(slices.Clone(args), i, i+2)
@@ -224,8 +226,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
-	if ps := below(x, args); len(ps) > 0 {
-		return each(args, ps, stdin, stdout, stderr, x)
+	if ps, alone, why, asks := below(x, in, args); asks != nil {
+		return asks.Write(cmd, stdout, stderr)
+	} else if len(ps) > 0 {
+		if alone { // the caller sees which project it is
+			fmt.Fprintln(stderr, "se: in "+strings.TrimSuffix(ps[0].project.Name+": "+why, ": "))
+		}
+		return each(ps, stdin, stdout, stderr, x, alone)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)

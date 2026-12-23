@@ -274,14 +274,16 @@ func checked(x sio.IO, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}
-	head, err := x.VCS.Log("HEAD")
-	if err != nil || len(head) == 0 {
-		return a
+	files, err := x.VCS.Changed("HEAD~1..HEAD")
+	if err != nil { // the first commit: all that it has
+		if files, err = x.VCS.Files("HEAD"); err != nil {
+			return a
+		}
 	}
-	if says := learn.CommentsOn(x, head[0].Files); says != "" {
+	if says := learn.CommentsOn(x, files); says != "" {
 		a.Result += "\n" + says
 	}
-	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, head[0].Files)
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, files)
 	if err != nil {
 		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
 	}

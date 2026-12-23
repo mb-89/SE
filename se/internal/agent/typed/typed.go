@@ -100,6 +100,24 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	return a, true
 }
 
+// Asks says whether the typed command name asks SE for something of a project: it is one of the session commands of tools
+// (nil: SE's own) that SE answers itself.
+func Asks(name string, tools func() (*resolve.Registry, error)) bool {
+	name, ok := strings.CutPrefix(name, prefix)
+	if !ok || name == "" {
+		return false
+	}
+	if tools == nil {
+		tools = resolve.Default
+	}
+	reg, err := tools()
+	if err != nil {
+		return false
+	}
+	t, ok := reg.Get(name)
+	return !ok || t.In(resolve.PlaceSession) && !t.NeedsAgent
+}
+
 // group answers a typed name that starts the names of session commands, like /se:cfg alone; any other name goes to
 // the agent.
 func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {

@@ -40,8 +40,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	if no != nil {
 		return *no
 	}
-	theirs, _, no := to.leave(x.VCS, work)
-	if no != nil {
+	if _, no := to.leave(x.VCS, work); no != nil {
 		return *no
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)
@@ -67,7 +66,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 		return cli.Fail(errid.VcGit, "cannot read what "+work+" does to the backlog ("+vcs.Line(err)+")", "se push again")
 	}
 	return saysVersion(number, aside(x, work, to.main, to.base, func(untracked []string) cli.Answer {
-		a, id := merged(x, schema, work, to, theirs, untracked)
+		a, id := merged(x, schema, work, to, untracked)
 		if a.Kind != cli.Done {
 			return a
 		}

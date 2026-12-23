@@ -1104,7 +1104,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
+// for the tests. verify65.py of chapter 6 reads it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 

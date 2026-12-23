@@ -13,7 +13,7 @@ import (
 	"se/internal/resolve"
 )
 
-// C17: --changed checks the files changed since the last checkpoint (with none, since the first commit), --all
+// C17: --changed checks the files changed since the last checkpoint (with none, since the last push), --all
 // every file of the tree, --release with the project settings only; a path outside the repository is refused.
 func TestCheckForms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
@@ -26,9 +26,14 @@ func TestCheckForms(t *testing.T) {
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}}
+	_ = tree.Seed("notes.txt", []byte("one line\n"))
+	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || a.Result != "checked 1 files: 0 findings" {
+		t.Errorf("one changed file that no check reads: %+v", a)
+	}
+	tree.Delete("notes.txt")
 	_ = tree.Seed("b/contracts.json", []byte(`{"contracts": {"C2": {"users": []}}}`))
 	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 1 files: 1 finding\nb/contracts.json") {
-		t.Fatalf("since the first commit: %+v", a)
+		t.Fatalf("since the last push: %+v", a)
 	}
 	if _, err := g.CommitEmpty("step 6.1", sio.Trailers{{Key: "SE-Step", Value: "6.1"}}); err != nil {
 		t.Fatal(err)

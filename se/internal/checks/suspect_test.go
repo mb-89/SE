@@ -23,7 +23,6 @@ func fees(t *testing.T, more map[string]string, results map[string]string) (sio.
 	maps.Copy(fs, more)
 	x := ruleWorld(t, fs)
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return results, nil }
-	x.Calls["E7.seen"] = func(sio.IO, json.RawMessage) (any, error) { return []Seen(nil), nil }
 	tree := x.Files.(*files.Fake)
 	write := func(p, text string) {
 		t.Helper()
@@ -44,7 +43,7 @@ func fees(t *testing.T, more map[string]string, results map[string]string) (sio.
 // looked is SE's first look at the project: from here on a changed text opens what rests on it.
 func looked(t *testing.T, x sio.IO) {
 	t.Helper()
-	if _, _, err := Line(x); err != nil {
+	if _, _, err := lastPush(x); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -125,33 +124,6 @@ func TestMovedTestKeepsItsAge(t *testing.T) {
 	want(t, x, "after the move", "R1 suspect, R2 fine")
 }
 
-// Nothing is committed between the test and the change of the text: the kept runs of se test tell the order.
-func TestSuspectWithNoCommitBetween(t *testing.T) {
-	x, write, commit := fees(t, nil, passes())
-	write("tests/test_fee.py", feeTest+"\n\n# serves: R3\ndef test_lost():\n    assert fee_lost() == 30\n")
-	tests := map[string]string{}
-	for _, s := range testsIn("tests/test_fee.py", []byte(feeTest+"\n\n# serves: R3\ndef test_lost():\n    assert fee_lost() == 30\n")) {
-		tests[s.ID] = s.Hash
-	}
-	x.Calls["E7.seen"] = func(sio.IO, json.RawMessage) (any, error) {
-		return []Seen{{Texts: map[string]string{"R3": "a lost ticket costs 40 euros"}, Tests: tests},
-			{Texts: map[string]string{"R3": "a lost ticket costs 30 euros"}, Tests: tests}}, nil
-	}
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) {
-		m := passes()
-		m["tests/test_fee.py::test_lost"] = "pass"
-		return m, nil
-	}
-	write("docs/requirements.md", feeReq+"- R3: a lost ticket costs 40 euros\n")
-	want(t, x, "the kept runs", "R1 fine, R2 fine, R3 suspect")
-	commit()
-	want(t, x, "both committed at once", "R1 fine, R2 fine, R3 suspect")
-	if a := Fits(x, []string{"test_lost", "--why", "the test reads the value"}); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	want(t, x, "confirmed", "R1 fine, R2 fine, R3 fine")
-}
-
 // The other states: no test, a failed test, a test with no result for the files as they are. A test for a facet serves
 // the requirement.
 func TestOtherStates(t *testing.T) {
@@ -185,7 +157,7 @@ func TestSuspectAnswer(t *testing.T) {
 	commit()
 	a := Check(x, []string{"--trace", "R1"})
 	want := `NOT fine: 1 of 1 requirement (1 suspect)
-R1 suspect (docs/requirements.md:3): its text changed after tests/test_fee.py::test_max last changed
+R1 suspect (docs/requirements.md:3): its text changed and tests/test_fee.py::test_max did not
   it was written for: a day costs at most 15 euros
   the text now:       a day costs at most 20 euros
   remedy: change test_max, or say that it still fits: se fits tests/test_fee.py::test_max --why "<reason>"`
