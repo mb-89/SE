@@ -17,7 +17,7 @@ sees the queues fill one item at a time (CP1.2).
 You bless these points. Everything after this list is technical and mine to decide.
 
 1. **What you get:** one file, `tools/cockpit/cockpit.html`. Open it from disk with a double click. It needs no
-   install, keeps no data of its own and talks only to GitHub.
+   install and talks only to GitHub. It keeps an answer that you give without a connection, and sends it later.
 2. **What you see:** three collapsible queues with counts: "Waiting for you", "Being worked on" and "Buffer" (work
    agents can do without you). Done work and blocked work are not shown; a line at the bottom counts them.
 3. **How you answer:** a waiting item opens with its "For the person" summary and a link to the full issue. It has
@@ -89,7 +89,7 @@ six points above.
 
 ## Issue protocol
 
-IS1.1 writes it, WQ2 and the dispatcher (WQ3) read and set it, the worker skill (IS1.2) sets its own states. The
+IS1.1 writes it, WQ2 and the dispatcher (WQ3) read and set it, and se-flow sets the states for the worker. The
 cockpit reads all of it and writes only the person's answers. All SE labels start with `se:`, so they never clash
 with the old SE's labels in `mb-89/SE` (`ready`, `in-progress`, and others).
 
@@ -106,14 +106,14 @@ with the old SE's labels in `mb-89/SE` (`ready`, `in-progress`, and others).
 |---|---|---|---|
 | none, with `blocked_by` 0 | IS1.1 | ready to start | Buffer |
 | none, with `blocked_by` above 0 | IS1.1 | waits for another package | not shown, counted as blocked |
-| `se:design` | worker | design input in work | Being worked on |
-| `se:wait-input` | worker | design input waits for the person | Waiting for you |
+| `se:design` | se-flow | design input in work | Being worked on |
+| `se:wait-input` | se-flow | design input waits for the person | Waiting for you |
 | `se:input-blessed` | cockpit | input blessed, build not started | Buffer |
-| `se:build` | worker | build in work | Being worked on |
-| `se:wait-output` | worker | output waits for the person | Waiting for you |
+| `se:build` | se-flow | build in work | Being worked on |
+| `se:wait-output` | se-flow | output waits for the person | Waiting for you |
 | `se:sent-back` | cockpit | sent back, rework not started | Buffer |
 | `se:accepted` | cockpit | output accepted, merge by SE | not shown (done) |
-| closed issue | SE (WQ2.3) | merged | not shown (done) |
+| closed issue | se-flow (WQ2.3) | merged | not shown (done) |
 
 `blocked_by` is `issue_dependencies_summary.blocked_by` in the list, so the cockpit needs no link read (SP4 finding
 3). An open issue with two state labels shows under "Problems" in the bottom line, with its number.
@@ -165,7 +165,7 @@ any host other than the fake fails the test.
 1. **Two buffers.** The person's "Buffer" is the agents' ready work. DEC-U27 counts the items that wait for the
    person, which is the cockpit's "Waiting for you". WQ3.2 must count `se:wait-input` and `se:wait-output`. The
    words in DEC-U27 and F57.c should follow the person's meaning (open point for WQ3.2).
-2. **State in labels, not the assignee.** IF6.b says the assignee shows whose turn it is. All agents act through one
+2. **State in labels, not the assignee.** IF6.b asks for a label. All agents act through one
    GitHub login, so the assignee cannot tell a worker from the person. The protocol uses state labels; the assignee
    stays a hint. IS1.1 and WQ2.1 take this protocol.
 3. **Who answered.** Agents write as the person's login through the Claude app (SP4). The person accepts this

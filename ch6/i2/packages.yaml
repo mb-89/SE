@@ -118,7 +118,7 @@ groups:
     review: person
     packages:
       PL1.1: {title: Plan read and checked, kind: tool, serves: [F57.a], in: [IS1.1], estimate_min: 120, do: "Read the plan from the issues and check it.", out: plan check, where: [se/internal/plan/read.go], test: "a cycle, a missing field, an uncovered requirement and a missing enabler phase each give one finding; same findings as cut64.py on this cut"}
-      PL1.2: {title: Schedule by count, kind: tool, serves: [F58.a], in: [PL1.1], estimate_min: 75, do: "Schedule the packages by count on N workers, enablers first.", out: schedule, where: [se/internal/plan/schedule.go], test: "same order as cut64.py; its own tests pass on Windows and Linux before a worker uses it", names: [plan/schedule]}
+      PL1.2: {title: Schedule by count, kind: tool, serves: [F58.a], in: [PL1.1], estimate_min: 75, do: "Order the packages by what each one waits for, for N workers.", out: schedule, where: [se/internal/plan/schedule.go], test: "same order as cut64.py; its own tests pass on Windows and Linux before a worker uses it", names: [plan/schedule]}
       PL1.3: {title: Card checks, kind: tool, serves: [F57.h], in: [PL1.1], estimate_min: 45, do: "Warn on long cards and on two unordered packages owning one file.", out: card checks, where: [se/internal/plan/cards.go], test: "a 120-word card and a shared file outside the registration points each give a warning"}
       PL1.4: {title: Projection, kind: feature, serves: [F58.b], in: [PL1.2, IS1.4], estimate_min: 90, do: "Project each stream's end from packages left and measured times.", out: projection, where: [se/internal/plan/projection.go], test: "projections with and without a deadline; no measured time in the repository"}
 
@@ -129,7 +129,7 @@ groups:
     review: person
     packages:
       IS1.1: {title: Issues from the cut, kind: tool, serves: [IF6.b, DEC-9d], in: [SP4], estimate_min: 90, do: "Write one issue per package with label and blocked-by links.", out: plan as issues, where: [se/internal/issues/write.go], test: "this cut round-trips through sandbox issues"}
-      IS1.2: {title: Worker skill, kind: tool, serves: [F57.d, C1.a], in: [IS1.1, PC1], estimate_min: 120, do: "Take issue N, work, write output and field report back once.", out: worker skill, where: [se/process/skills/worker/], test: "a sandbox package goes from issue to dev; one read, conditional checks, one write; a planted private value removed"}
+      IS1.2: {title: Worker skill, kind: tool, serves: [F57.d, C1.a], in: [IS1.1, PC1], estimate_min: 120, do: "Take issue N, work, hand the output in once.", out: worker skill, where: [se/process/skills/worker/], test: "a sandbox package goes from issue to dev; one read, conditional checks, one write; a planted private value removed"}
       IS1.3: {title: The brief, kind: tool, serves: [F54.c], in: [IS1.2, SH1.1, WE1.1], estimate_min: 45, do: "Give each worker its card, shell, worktree step and standing rules.", out: brief template, where: [se/process/skills/worker/brief.md], test: "a brief names the shell and the worktree step and carries the DEC-U29 rules", refs: ["ch5/i2/records.md DEC-U29: the brief rules"]}
       IS1.4: {title: Measured time, kind: tool, serves: [F57.h], in: [IS1.2, LOG1.1], estimate_min: 40, do: "Log each worker's start and done in the local log.", out: measured times, where: [se/internal/issues/timing.go], test: "start and done reach the local log and no file of the repository or issue", trivial: true}
 
@@ -418,7 +418,7 @@ groups:
       PS3.1: {title: Verdict for any actor, kind: feature, serves: [F51.a, DEC-7f, Q3.a], in: [ST1.1, MSG1.3, LOG1.1], estimate_min: 75, do: "Answer a verdict for any actor's action from the block list.", out: guard verdicts, where: [se/internal/guard/verdict.go], test: "a blocked action is refused with cause, expectation and remedy", names: [guard/check]}
       PS3.2: {title: Guards as settings, kind: feature, serves: [F51.b, F51.c, F51.d, Q10, DEC-U6], in: [PS3.1, ST1.4], estimate_min: 60, do: "Switch a guard off only by a person, with a reason, logged.", out: guard switches, where: [se/internal/guard/switch.go], test: "a switched-off guard lets its actions through and is logged; removing one changes no other"}
       PS3.3: {title: Tracked pre-push hook, kind: feature, serves: [F26.a, F26.d, DEC-7e], in: [PS3.1, CK1.2], estimate_min: 45, do: "Ask the checks' verdict in a tracked pre-push hook, also by hand.", out: pre-push hook, where: [se/internal/guard/prepush.go], test: "a push by hand with an open error is refused with the counts"}
-      PS3.4: {title: Tools first, kind: feature, serves: [F26.e, F8.b], in: [PS3.1, RG1.1], estimate_min: 40, do: "Refuse a raw git push and warn when a tool exists.", out: tool-first rules, where: [se/internal/vc/], test: "an agent's raw git push is refused and names the push tool"}
+      PS3.4: {title: Tools first, kind: feature, serves: [F26.e, F8.b], in: [PS3.1, RG1.1], estimate_min: 40, do: "Refuse a raw git push to the dev or release branch; warn when a tool exists.", out: tool-first rules, where: [se/internal/vc/], test: "an agent's raw git push to the dev branch is refused and names the push tool; one of a work branch goes through"}
       PS3.5: {title: Reserved acts, kind: feature, serves: [F64.a, F64.b, F64.c, F64.d], in: [PS3.1], estimate_min: 60, do: "Refuse a reserved act from any actor below the top rung.", out: rung check, where: [se/internal/guard/rung.go], test: "per reserved act, an agent is refused and the person told"}
 
   PS4:
@@ -547,7 +547,7 @@ groups:
     element: Agent binding
     review: person
     packages:
-      AB2.1: {title: Start port, kind: feature, serves: [C1.e, IF1.d, DEC28], in: [HUB1.2, IS1.3], estimate_min: 75, do: "Start a session for a package with its brief, through adapters best first.", out: start port and fake, where: [se/internal/agent/start/port.go], test: "a refused start falls to the next adapter; never a sub-agent", names: [session/start]}
+      AB2.1: {title: Start port, kind: feature, serves: [C1.e, IF1.d, DEC28], in: [HUB1.2, IS1.3], estimate_min: 75, do: "Start each session that a round names, with its brief.", out: start port and fake, where: [se/internal/agent/start/port.go], test: "a refused start falls to the next adapter; never a sub-agent", names: [session/start]}
       AB2.2: {title: ACP adapter, kind: feature, serves: [DEC-3c, DEC19, DEC23], in: [AB2.1, SP12], estimate_min: 120, do: "Drive a session over ACP in default mode with its brief.", out: ACP adapter, where: [se/internal/agent/acp/], test: "a start gives a running ACP session in default mode"}
       AB2.3: {title: Usage and notes from the stream, kind: feature, serves: [DEC-3e, DEC-10a], in: [AB2.2, LOG1.1], estimate_min: 60, do: "Take usage and notes out of the ACP stream into the log.", out: stream reader, where: [se/internal/agent/acp/stream.go], test: "a session's usage reaches the log", trivial: true, open: ["Gate 5 GN5-4: one effort unit per harness, or tokens only"]}
       AB2.4: {title: Transcript reader, kind: feature, serves: [IF1.e], in: [AB1.2, LOG1.1], estimate_min: 60, do: "Read times, commands and tokens from the harness transcript.", out: transcript reader, where: [se/internal/agent/transcript.go], test: "a recorded transcript gives each step's time and tokens", trivial: true}
@@ -558,7 +558,7 @@ groups:
     review: person
     packages:
       AB3.1: {title: Headless adapter, kind: feature, serves: [C1.a], in: [AB2.1], estimate_min: 60, do: "Start a session through the harness's print mode.", out: headless adapter, where: [se/internal/agent/headless/], test: "with ACP unavailable a start runs headless", trivial: true}
-      AB3.2: {title: Person adapter, kind: feature, serves: [IF5.c], in: [AB2.1], estimate_min: 45, do: "Turn a start into a ticket for a person when no harness runs.", out: person adapter, where: [se/internal/agent/person/], test: "with no harness the package becomes a ticket with its brief", names: [person/ask]}
+      AB3.2: {title: Person adapter, kind: feature, serves: [IF5.c], in: [AB2.1], estimate_min: 45, do: "Let a person claim an issue by command when no session runs.", out: person adapter, where: [se/internal/agent/person/], test: "with no harness a person claims the package and gets its brief", names: [person/ask]}
       AB3.3: {title: Second harness, kind: feature, serves: [Q13], in: [AB2.2], estimate_min: 90, do: "Drive a stand-in harness over ACP; Story 13's harness stays backlogged.", out: stand-in harness adapter, where: [se/internal/agent/acp/standin.go], test: "the same contract suite passes through both adapters; the guidance is unchanged (IT30)"}
 
   AB4:
@@ -630,7 +630,7 @@ groups:
     element: Pages
     review: person
     packages:
-      PG6: {title: Plan view, kind: page, serves: [F57.a, F57.b, F53.a], in: [PG5, WQ7.1], estimate_min: 150, do: "Design and build the plan view in the cockpit file, with its bless and backlogging (DEC-U77).", out: plan view, where: [tools/cockpit/], test: "page test kit passes; bless and backlog are reserved acts"}
+      PG6: {title: Plan view, kind: page, serves: [F57.a, F57.b, F53.a], in: [PG5, WQ7.1], estimate_min: 150, do: "Design and build the plan view in the cockpit file, for the look at gate 6 and backlogging (DEC-U77).", out: plan view, where: [tools/cockpit/], test: "page test kit passes; backlog is a reserved act"}
 
   PG7:
     title: Cockpit progress map
@@ -712,19 +712,19 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], estimate_min: 60, do: "Read the packages, links and assignees of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips", trivial: true}
-      WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], estimate_min: 60, do: "Write design input and output into the issue body once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write", trivial: true}
-      WQ2.3: {title: Only SE closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], estimate_min: 45, do: "Close an issue only after its pull request merged.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; SE closes after the merge", trivial: true}
+      WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], estimate_min: 60, do: "Read the packages, links and state labels of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips", trivial: true}
+      WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], estimate_min: 60, do: "Write design and output on the issue through se-flow, once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write", trivial: true}
+      WQ2.3: {title: Only se-flow closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], estimate_min: 45, do: "Close an issue only after its work is in the dev branch.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; se-flow closes after the merge", trivial: true}
 
   WQ3:
     title: The dispatcher
     element: Work queue
     review: person
     packages:
-      WQ3.1: {title: Start ready packages, kind: feature, serves: [C1.a, DEC-9e], in: [WQ2.1, AB2.1], estimate_min: 60, do: "Send a start for each ready package, deterministically.", out: dispatcher, where: [se/internal/work/dispatch/start.go], test: "runs with the fake start adapter; same input, same starts"}
-      WQ3.2: {title: Buffer marks, kind: feature, serves: [F57.c, C1.d], in: [WQ3.1, WQ5.1], estimate_min: 60, do: "Start workers at the low mark; stop them above the high mark.", out: buffer control, where: [se/internal/work/dispatch/buffer.go], test: "at 7 waiting the count stays; at 5 one starts; at 11 one finishes and stops"}
-      WQ3.3: {title: Front choice, kind: feature, serves: [F57.c], in: [WQ3.2], estimate_min: 40, do: "Send the next worker to the front with fewer items waiting.", out: front choice, where: [se/internal/work/dispatch/front.go], test: "the new worker goes to the front with fewer waiting"}
-      WQ3.4: {title: Cap outside the flow, kind: feature, serves: [C1.d], in: [WQ3.1, ST1.1], estimate_min: 40, do: "Keep the worker cap outside the flow.", out: cap, where: [se/internal/work/dispatch/cap.go], test: "outside the flow a second worker waits for the first"}
+      WQ3.1: {title: Start ready packages, kind: feature, serves: [C1.a, DEC-9e], in: [WQ2.1, AB2.1], estimate_min: 60, do: "Give each ready issue a run or a session, deterministically.", out: dispatcher, where: [se/internal/work/dispatch/start.go], test: "runs with the fake start adapter; same input, same starts"}
+      WQ3.2: {title: Buffer marks, kind: feature, serves: [F57.c, C1.d], in: [WQ3.1, WQ5.1], estimate_min: 60, do: "Hold new designs above the high mark; widen them under the low one.", out: buffer control, where: [se/internal/work/dispatch/buffer.go], test: "at 11 waiting no new design starts and a build does; at 2 a design one step further out starts"}
+      WQ3.3: {title: One order, kind: feature, serves: [F57.c], in: [WQ3.2], estimate_min: 40, do: "Give all ready issues one order.", out: front choice, where: [se/internal/work/dispatch/front.go], test: "the next worker takes the first issue of the one order"}
+      WQ3.4: {title: Worker cap, kind: feature, serves: [C1.d], in: [WQ3.1, ST1.1], estimate_min: 40, do: "Cap the worker sessions by the setting max_workers.", out: cap, where: [se/internal/work/dispatch/cap.go], test: "at max_workers the next ready issue waits"}
       WQ3.5: {title: One taker, kind: feature, serves: [F57.d, IF5.c], in: [WQ3.1], estimate_min: 75, do: "Let one taker own a package through push.Claim; refuse a second take; free a dead taker's claim (WQ4.1 C7).", out: take rule, where: [se/internal/work/dispatch/take.go], test: "per taker, the hand-filled form included; a second take is refused; a claim whose taker is gone can be taken again"}
 
   WQ4:
@@ -741,27 +741,27 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], estimate_min: 60, do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed", names: [work/packages, findings/work]}
+      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], estimate_min: 60, do: "List waiting items, those of most value first, once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed", names: [work/packages, findings/work]}
       WQ5.2: {title: Input bless, kind: feature, serves: [F56.b], in: [WQ5.1, PS3.5], estimate_min: 45, do: "Freeze the design input on the person's bless.", out: input bless, where: [se/internal/work/bless/input.go], test: "a blessed input refuses changes", names: [work/bless]}
       WQ5.3: {title: Output bless, kind: feature, serves: [F56.c, DEC-9b], in: [WQ5.2, DI1.2], estimate_min: 60, do: "Bind the output bless to its content hash; refuse it while tests fail.", out: output bless, where: [se/internal/work/bless/output.go], test: "a failing test run blocks the bless; a deviation is listed"}
       WQ5.4: {title: Send back, kind: feature, serves: [F56.d], in: [WQ5.3], estimate_min: 45, do: "Send a tab back with a note and count the round.", out: send back, where: [se/internal/work/bless/sendback.go], test: "a sent-back tab is reworked and counted", names: [work/send-back]}
       WQ5.5: {title: Bless through the merge, kind: feature, serves: [F56.f], in: [WQ5.3, WQ4.2], estimate_min: 60, do: "Keep a bless through an unchanged merge; lapse it otherwise.", out: merge rule, where: [se/internal/work/bless/merge.go], test: "a merge after a tool fix keeps the bless; a changed output returns"}
       WQ5.6: {title: Fix to a later package, kind: feature, serves: [F57.e], in: [WQ5.3], estimate_min: 45, do: "Attach a fix as an open point of a later package.", out: forwarded fix, where: [se/internal/work/bless/forward.go], test: "the fix shows as an open point of the named package; the plan is unchanged"}
-      WQ5.7: {title: Change travels, kind: feature, serves: [F57.i], in: [WQ5.4], estimate_min: 75, do: "Send dependants back; align trivial changes; note broken designs.", out: change travel, where: [se/internal/work/bless/travel.go], test: "a trivial change gets no note; a broken decision gets an align note"}
-      WQ5.8: {title: Trivial package, kind: feature, serves: [F56.g], in: [WQ5.2, PL1.1], estimate_min: 75, do: "Take a trivial package from the plan to the merge under the plan bless.", out: trivial package rule, where: [se/internal/work/bless/trivial.go], test: "a trivial package merges without the queue once SE's test run passes; one with a decision or a changed interface loses the mark and joins the queue"}
+      WQ5.7: {title: Change travels, kind: feature, serves: [F57.i], in: [WQ5.4], estimate_min: 75, do: "Name the issues that wait; log new wording; open a point for a changed decision.", out: change travel, where: [se/internal/work/bless/travel.go], test: "new wording gives a line in the history; a changed decision gives one open point"}
+      WQ5.8: {title: By the rule, kind: feature, serves: [F56.g], in: [WQ5.2, PL1.1], estimate_min: 75, do: "Let an output that nobody sees go in by the rule.", out: trivial package rule, where: [se/internal/work/bless/trivial.go], test: "an output with green checks and no visible path merges without a yes; one with a visible path waits"}
 
   WQ7:
     title: The flow
     element: Work queue
     review: person
     packages:
-      WQ7.1: {title: Red first, kind: feature, serves: [F57.b], in: [WQ2.1, PS3.5], estimate_min: 45, do: "Refuse a build start before plan and tests are blessed.", out: red-first rule, where: [se/internal/work/flow/redfirst.go], test: "a start before both blessings is refused", names: [plan/bless]}
+      WQ7.1: {title: Red first, kind: feature, serves: [F57.b], in: [WQ2.1, PS3.5], estimate_min: 45, do: "Refuse a build start before its design has a yes.", out: red-first rule, where: [se/internal/work/flow/redfirst.go], test: "a start before the yes is refused", names: [plan/bless]}
       WQ7.2: {title: Green points, kind: feature, serves: [F57.f], in: [WQ7.1, CK2.1], estimate_min: 75, do: "Check the build against the architecture at each green point.", out: green point check, where: [se/internal/work/flow/green.go], test: "a seeded departure is named"}
       WQ7.3: {title: Offer per role, kind: feature, serves: [F57.g], in: [WQ1.3], estimate_min: 60, do: "Offer the flow's waiting actions per role through one interface.", out: flow offer, where: [se/internal/work/flow/offer.go], test: "each system runs alone"}
       WQ7.4: {title: Backlog and unbacklog, kind: feature, serves: [F53.a, F53.e], in: [PS3.5, CK2.4], estimate_min: 45, do: "Backlog an item as a reserved act; unbacklog it later.", out: backlog acts, where: [se/internal/work/backlog.go], test: "an agent's backlog is refused; unbacklog a parent, backlog a child", names: [work/backlog, work/unbacklog]}
       WQ7.5: {title: Streams and sync points, kind: feature, serves: [F58.a, F58.c], in: [PL1.2], estimate_min: 75, do: "Run streams inside chapter 7 and wait at sync points.", out: streams, where: [se/internal/work/streams.go], test: "a stream that crosses a gate is refused; a fast stream waits"}
       WQ7.6: {title: se status, kind: feature, serves: [F10.a, F4.d], in: [WQ1.1, CK1.3], estimate_min: 45, do: "Show findings and work state in the shell without an agent; read step states from work/state.steps (WQ1.1 finding).", out: se status, where: [se/internal/work/status.go], test: "with no agent, se status counts a seeded finding"}
-      WQ7.7: {title: Escalate and stay free to talk, kind: feature, serves: [C1.c, C1.f], in: [WQ3.1], estimate_min: 75, do: "Send what a worker cannot do to the SE agent; answer within a minute.", out: escalation, where: [se/internal/work/escalate.go], test: "a message during a long step is answered in time"}
+      WQ7.7: {title: Escalate and stay free to talk, kind: feature, serves: [C1.c, C1.f], in: [WQ3.1], estimate_min: 75, do: "Give an issue back with its reason; answer the person within a minute.", out: escalation, where: [se/internal/work/escalate.go], test: "an issue that was given back names the reason; a message during a long step is answered in time"}
 
   # ---------------------------------------------------------------- learn
   LN1:

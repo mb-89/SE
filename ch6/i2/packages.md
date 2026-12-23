@@ -101,7 +101,7 @@ Work queue; review: person; enabler phase
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
 | PL1.1 | Plan read and checked | tool | Read the plan from the issues and check it. | plan check | IS1.1 | F57.a | 12 |
-| PL1.2 | Schedule by count | tool | Schedule the packages by count on N workers, enablers first. | schedule | PL1.1 | F58.a | 14 |
+| PL1.2 | Schedule by count | tool | Order the packages by what each one waits for, for N workers. | schedule | PL1.1 | F58.a | 14 |
 | PL1.3 | Card checks | tool | Warn on long cards and on two unordered packages owning one file. | card checks | PL1.1 | F57.h | 19 |
 | PL1.4 | Projection | feature | Project each stream's end from packages left and measured times. | projection | PL1.2, IS1.4 | F58.b | 16 |
 
@@ -112,7 +112,7 @@ Work queue; review: person; enabler phase
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
 | IS1.1 | Issues from the cut | tool | Write one issue per package with label and blocked-by links. | plan as issues | SP4 | IF6.b, DEC-9d | 6 |
-| IS1.2 | Worker skill | tool | Take issue N, work, write output and field report back once. | worker skill | IS1.1, PC1 | F57.d, C1.a | 8 |
+| IS1.2 | Worker skill | tool | Take issue N, work, hand the output in once. | worker skill | IS1.1, PC1 | F57.d, C1.a | 8 |
 | IS1.3 | The brief | tool | Give each worker its card, shell, worktree step and standing rules. | brief template | IS1.2, SH1.1, WE1.1 | F54.c | 11 |
 | IS1.4 | Measured time (trivial) | tool | Log each worker's start and done in the local log. | measured times | IS1.2, LOG1.1 | F57.h | 13 |
 
@@ -396,7 +396,7 @@ Process steps; review: person
 | PS3.1 | Verdict for any actor | feature | Answer a verdict for any actor's action from the block list. | guard verdicts | ST1.1, MSG1.3, LOG1.1 | F51.a, DEC-7f, Q3.a | 25 |
 | PS3.2 | Guards as settings | feature | Switch a guard off only by a person, with a reason, logged. | guard switches | PS3.1, ST1.4 | F51.b, F51.c, F51.d, Q10, DEC-U6 | 69 |
 | PS3.3 | Tracked pre-push hook | feature | Ask the checks' verdict in a tracked pre-push hook, also by hand. | pre-push hook | PS3.1, CK1.2 | F26.a, F26.d, DEC-7e | 69 |
-| PS3.4 | Tools first | feature | Refuse a raw git push and warn when a tool exists. | tool-first rules | PS3.1, RG1.1 | F26.e, F8.b | 69 |
+| PS3.4 | Tools first | feature | Refuse a raw git push to the dev or release branch; warn when a tool exists. | tool-first rules | PS3.1, RG1.1 | F26.e, F8.b | 69 |
 | PS3.5 | Reserved acts | feature | Refuse a reserved act from any actor below the top rung. | rung check | PS3.1 | F64.a, F64.b, F64.c, F64.d | 28 |
 
 ### PS4 Foreign projects
@@ -531,7 +531,7 @@ Agent binding; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| AB2.1 | Start port | feature | Start a session for a package with its brief, through adapters best first. | start port and fake | HUB1.2, IS1.3 | C1.e, IF1.d, DEC28 | 30 |
+| AB2.1 | Start port | feature | Start each session that a round names, with its brief. | start port and fake | HUB1.2, IS1.3 | C1.e, IF1.d, DEC28 | 30 |
 | AB2.2 | ACP adapter | feature | Drive a session over ACP in default mode with its brief. | ACP adapter | AB2.1, SP12 | DEC-3c, DEC19, DEC23 | 40 |
 | AB2.3 | Usage and notes from the stream (trivial) | feature | Take usage and notes out of the ACP stream into the log. | stream reader | AB2.2, LOG1.1 | DEC-3e, DEC-10a | 52 |
 | AB2.4 | Transcript reader (trivial) | feature | Read times, commands and tokens from the harness transcript. | transcript reader | AB1.2, LOG1.1 | IF1.e | 24 |
@@ -543,7 +543,7 @@ Agent binding; review: person
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
 | AB3.1 | Headless adapter (trivial) | feature | Start a session through the harness's print mode. | headless adapter | AB2.1 | C1.a | 53 |
-| AB3.2 | Person adapter | feature | Turn a start into a ticket for a person when no harness runs. | person adapter | AB2.1 | IF5.c | 53 |
+| AB3.2 | Person adapter | feature | Let a person claim an issue by command when no session runs. | person adapter | AB2.1 | IF5.c | 53 |
 | AB3.3 | Second harness | feature | Drive a stand-in harness over ACP; Story 13's harness stays backlogged. | stand-in harness adapter | AB2.2 | Q13 | 53 |
 
 ### AB4 Verdicts at the agent's doors
@@ -630,7 +630,7 @@ Pages; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| PG6 | Plan view | page | Design and build the plan view with its bless and backlogging. | plan view | PG5, WQ7.1 | F57.a, F57.b, F53.a | 66 |
+| PG6 | Plan view | page | Design and build the plan view in the cockpit file, for the look at gate 6 and backlogging (DEC-U77). | plan view | PG5, WQ7.1 | F57.a, F57.b, F53.a | 66 |
 
 ### PG7 Cockpit progress map
 
@@ -722,9 +722,9 @@ Work queue; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| WQ2.1 | Plan from the issues (trivial) | feature | Read the packages, links and assignees of an iteration. | plan reader | VC3.1, IS1.1 | IF6.b, DEC-9d | 26 |
-| WQ2.2 | Output into the issue (trivial) | feature | Write design input and output into the issue body once. | issue body writer | WQ2.1, PS2.6 | IF6.b | 39 |
-| WQ2.3 | Only SE closes (trivial) | feature | Close an issue only after its pull request merged. | close rule | WQ2.1, PS3.1 | IF6.b | 75 |
+| WQ2.1 | Plan from the issues (trivial) | feature | Read the packages, links and state labels of an iteration. | plan reader | VC3.1, IS1.1 | IF6.b, DEC-9d | 26 |
+| WQ2.2 | Output into the issue (trivial) | feature | Write design and output on the issue through se-flow, once. | issue body writer | WQ2.1, PS2.6 | IF6.b | 39 |
+| WQ2.3 | Only se-flow closes (trivial) | feature | Close an issue only after its work is in the dev branch. | close rule | WQ2.1, PS3.1 | IF6.b | 75 |
 
 ### WQ3 The dispatcher
 
@@ -732,10 +732,10 @@ Work queue; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| WQ3.1 | Start ready packages | feature | Send a start for each ready package, deterministically. | dispatcher | WQ2.1, AB2.1 | C1.a, DEC-9e | 39 |
-| WQ3.2 | Buffer marks | feature | Start workers at the low mark; stop them above the high mark. | buffer control | WQ3.1, WQ5.1 | F57.c, C1.d | 50 |
-| WQ3.3 | Front choice | feature | Send the next worker to the front with fewer items waiting. | front choice | WQ3.2 | F57.c | 75 |
-| WQ3.4 | Cap outside the flow | feature | Keep the worker cap outside the flow. | cap | WQ3.1, ST1.1 | C1.d | 75 |
+| WQ3.1 | Start ready packages | feature | Give each ready issue a run or a session, deterministically. | dispatcher | WQ2.1, AB2.1 | C1.a, DEC-9e | 39 |
+| WQ3.2 | Buffer marks | feature | Hold new designs above the high mark; widen them under the low one. | buffer control | WQ3.1, WQ5.1 | F57.c, C1.d | 50 |
+| WQ3.3 | One order | feature | Give all ready issues one order. | front choice | WQ3.2 | F57.c | 75 |
+| WQ3.4 | Worker cap | feature | Cap the worker sessions by the setting max_workers. | cap | WQ3.1, ST1.1 | C1.d | 75 |
 | WQ3.5 | One taker | feature | Let one taker own a package; refuse a second take. | take rule | WQ3.1 | F57.d, IF5.c | 76 |
 
 ### WQ4 Workers push their own package
@@ -754,14 +754,14 @@ Work queue; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| WQ5.1 | The person's queue | feature | List waiting items in plan order once their checks pass. | person's queue | WQ2.1, DI1.1 | F56.a, DEC21 | 29 |
+| WQ5.1 | The person's queue | feature | List waiting items, those of most value first, once their checks pass. | person's queue | WQ2.1, DI1.1 | F56.a, DEC21 | 29 |
 | WQ5.2 | Input bless | feature | Freeze the design input on the person's bless. | input bless | WQ5.1, PS3.5 | F56.b | 33 |
 | WQ5.3 | Output bless | feature | Bind the output bless to its content hash; refuse it while tests fail. | output bless | WQ5.2, DI1.2 | F56.c, DEC-9b | 40 |
 | WQ5.4 | Send back | feature | Send a tab back with a note and count the round. | send back | WQ5.3 | F56.d | 51 |
 | WQ5.5 | Bless through the merge | feature | Keep a bless through an unchanged merge; lapse it otherwise. | merge rule | WQ5.3, WQ4.2 | F56.f | 76 |
 | WQ5.6 | Fix to a later package | feature | Attach a fix as an open point of a later package. | forwarded fix | WQ5.3 | F57.e | 77 |
-| WQ5.7 | Change travels | feature | Send dependants back; align trivial changes; note broken designs. | change travel | WQ5.4 | F57.i | 77 |
-| WQ5.8 | Trivial package | feature | Take a trivial package from the plan to the merge under the plan bless. | trivial package rule | WQ5.2, PL1.1 | F56.g | 77 |
+| WQ5.7 | Change travels | feature | Name the issues that wait; log new wording; open a point for a changed decision. | change travel | WQ5.4 | F57.i | 77 |
+| WQ5.8 | By the rule | feature | Let an output that nobody sees go in by the rule. | trivial package rule | WQ5.2, PL1.1 | F56.g | 77 |
 
 ### WQ7 The flow
 
@@ -769,13 +769,13 @@ Work queue; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| WQ7.1 | Red first | feature | Refuse a build start before plan and tests are blessed. | red-first rule | WQ2.1, PS3.5 | F57.b | 51 |
+| WQ7.1 | Red first | feature | Refuse a build start before its design has a yes. | red-first rule | WQ2.1, PS3.5 | F57.b | 51 |
 | WQ7.2 | Green points | feature | Check the build against the architecture at each green point. | green point check | WQ7.1, CK2.1 | F57.f | 78 |
 | WQ7.3 | Offer per role | feature | Offer the flow's waiting actions per role through one interface. | flow offer | WQ1.3 | F57.g | 78 |
 | WQ7.4 | Backlog and unbacklog | feature | Backlog an item as a reserved act; unbacklog it later. | backlog acts | PS3.5, CK2.4 | F53.a, F53.e | 79 |
 | WQ7.5 | Streams and sync points | feature | Run streams inside chapter 7 and wait at sync points. | streams | PL1.2 | F58.a, F58.c | 79 |
 | WQ7.6 | se status | feature | Show findings and work state in the shell without an agent. | se status | WQ1.1, CK1.3 | F10.a, F4.d | 79 |
-| WQ7.7 | Escalate and stay free to talk | feature | Send what a worker cannot do to the SE agent; answer within a minute. | escalation | WQ3.1 | C1.c, C1.f | 80 |
+| WQ7.7 | Escalate and stay free to talk | feature | Give an issue back with its reason; answer the person within a minute. | escalation | WQ3.1 | C1.c, C1.f | 80 |
 
 ### LN1 Notes and the field report
 
