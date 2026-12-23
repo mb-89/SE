@@ -40,6 +40,7 @@ func shellSmoke() map[string][]string {
 		"new":        {}, // in a repository with no name: the files that an SE project lacks
 		"next":       {},
 		"note":       {"the pump is loud"},
+		"pre-push":   {},
 		"push":       {},
 		"raid":       {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
 		"retro":      {},
@@ -53,6 +54,7 @@ func shellSmoke() map[string][]string {
 		"test":       {},
 		"trace":      {"R1"},
 		"trust":      {"acme@v1.0.0"},
+		"update":     {"now"}, // refused: a real one takes the new version in the clone that this test runs from
 		"version":    {},
 	}
 }
@@ -91,6 +93,7 @@ func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
 		"se_retro_answer": "no copy of the issues",
+		"update":          "takes no arguments",
 		"fits":            "R1 has no open look", "step": "switch to a work branch"}
 }
 

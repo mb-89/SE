@@ -150,10 +150,11 @@ How you work in an SE project:
   opens when one is done. The push stops while one is open.
 - Read each named place whole, with the sentences that changed. Where it fits the new text as it is, say why, one reason for
   each place: `se fits <id> --why "<reason>" <id> --why "<reason>"`. Go on until nothing is open: a use case that
-  fits opens the requirements below it.
+  fits opens the requirements below it. Your word prepares the answer; only the person closes the look, with
+  `se fits --yes` in a terminal of their own or with their bless of the work. Never say it for them.
 - Where code or a test does not fit, change it at once. Any other text is the person's: change it only when their words
   already say how. Else put it into one issue for the whole change: the place, the old sentence, the new
-  sentence and why, and how many places fitted. Then `se fits <id> --issue <number>` closes the look. After their yes, put the
+  sentence and why, and how many places fitted. Then say so: `se fits <id> --issue <number>`. After their yes, put the
   new sentences in. With no misfit, make no issue. With no issues in the project, ask the person in the chat.
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".
