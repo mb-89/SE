@@ -291,19 +291,19 @@ func (b *book) live(ts []live.Test) note {
 func (b *book) noted(ns []Noted) note {
 	var rows [][]string
 	open := 0
-	for _, n := range ns {
+	for i, n := range ns {
 		if n.Became == "" {
 			open++
 		}
 		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
-		rows = append(rows, []string{flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
+		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
 	}
 	says := " here, and each has its answer."
 	if open > 0 {
 		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
 	}
 	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
-		b.table("", []string{"Note", "What became of it", "Session", "ID"}, rows)}
+		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}
 }
 
 func (b *book) actions(facts string, cs []Class) note {

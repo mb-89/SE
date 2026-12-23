@@ -17,6 +17,13 @@ func HomeOn(goos string, env map[string]string) string {
 	return cmp.Or(env["HOME"], env["USERPROFILE"])
 }
 
+// ObsStyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
+const ObsStyleBranch = "claude/se-ui-provisional"
+
+// GetObs installs what makes a page of notes: obs, obs-html and their style.
+const GetObs = `uv tool install "git+https://github.com/mb-89/obs-html@` + ObsStyleBranch + `" --with-executables-from obs, ` +
+	`and git clone -b ` + ObsStyleBranch + ` https://github.com/mb-89/obs-html-style-generic ~/.se/obs-style`
+
 // ObsStyleEnv names a folder with the style of the pages that obs-html makes.
 const ObsStyleEnv = "SE_OBS_STYLE"
 

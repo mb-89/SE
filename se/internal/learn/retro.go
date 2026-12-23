@@ -1213,6 +1213,9 @@ func buildPage(x sio.IO, dir string) (page, how string) {
 	if x.Programs == nil {
 		return "", byHand
 	}
+	if !x.Files.Folder(sio.ObsStyle(x.Env)) {
+		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
+	}
 	for _, s := range steps { // unbatched: two look-ups on this machine
 		if !x.Programs.OnPath(s[0], x.Env) {
 			return "", byHand + "\n" + s[0] + " is not installed here."

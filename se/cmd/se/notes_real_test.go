@@ -21,7 +21,8 @@ import (
 
 // F54.a, F54.b (SE_REAL=1): with the built programs and a real daemon, a note from the shell, a typed /se:note and the
 // agent's se_note are each kept at once. No file of the project holds the text, Git's included, and the state folder
-// of the hub does. N counts the notes, also after a kill -9 of the hub. The retro shows them, and then none is open.
+// of the hub does. N counts the notes, also after a kill -9 of the hub. The retro shows them. They are open until somebody says what
+// became of them, and then the store has none.
 func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the built programs and their daemon: SE_REAL=1")
@@ -134,16 +135,23 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 	}
 	n("4")
 
-	if out := sh("", se, "retro"); !strings.Contains(out, "4 notes") || strings.Contains(out, "quince") {
-		t.Errorf("se retro: %q; want the 4 notes named, without their text", out)
+	retro := sh("", se, "retro")
+	ids := regexp.MustCompile(`n-[0-9a-f]{12}`).FindAllString(retro, -1)
+	slices.Sort(ids)
+	if ids = slices.Compact(ids); len(ids) != 4 || strings.Contains(retro, "quince") {
+		t.Errorf("se retro: %q; want the 4 notes named, without their text", retro)
 	}
 	report := holds(filepath.Join(proj, ".se", "retros", "retro-1"))
 	if len(report) == 0 {
 		t.Error("the report of the retro shows no note")
 	}
+	n("4") // they stay open until somebody says what became of them
+	if out := sh("", se, "note", "done", strings.Join(ids, ","), "--why", "they were a test"); !strings.Contains(out, "4 notes are done; 0 stay open") {
+		t.Errorf("se note done: %q", out)
+	}
 	n("0")
 	if got := holds(run); len(got) > 0 {
-		t.Errorf("after the retro the store still holds %v", got)
+		t.Errorf("once the notes are done, the store still holds %v", got)
 	}
 	if out := sh("", "git", "status", "--porcelain", "--untracked-files=all"); strings.Contains(out, "retros") {
 		t.Errorf("Git sees the report: %s", out)

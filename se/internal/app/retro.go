@@ -149,7 +149,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		}
 	}
 	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !state.Flow(x.VCS) {
-		lines = append(lines, "Notes with no answer yet. Did the words answer one? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
+		lines = append(lines, "Did the words answer an open note? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
 	}
 	if page != "" {
 		lines = append(lines, "The report shows the answers: "+page)

@@ -98,16 +98,19 @@ func (d Decision) ways() []string {
 	return out
 }
 
-// NoteQuestions gives the open notes for a chat, each with the number by which the person answers it. A note keeps its number
-// when another one closes.
+// NoteQuestions names the open notes for a chat, each with the number by which the person answers it. A note is private: the agent
+// gets no text of one, and the person reads it in the report. A note keeps its number when another one closes.
 func NoteQuestions(ns []Noted) string {
-	var s strings.Builder
+	var open []string
 	for i, n := range ns {
 		if n.Became == "" {
-			fmt.Fprintf(&s, "Note %d (%s): %s\n", i+1, n.ID, strings.Join(strings.Fields(n.Text), " "))
+			open = append(open, fmt.Sprintf("note %d (%s)", i+1, n.ID))
 		}
 	}
-	return s.String()
+	if len(open) == 0 {
+		return ""
+	}
+	return "Open notes, whose words the person reads in the chapter Your notes of the report: " + strings.Join(open, ", ") + "\n"
 }
 
 var noteLine = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?(?:note\s+(\d+)|(n-[0-9a-f]+))\s*[:.)–—-]?\s+(\S.*)$`)
