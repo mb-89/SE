@@ -15,6 +15,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/localdoor"
+	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
 
@@ -31,8 +32,7 @@ func TestRealAHookPassesTheSentinelWithTheCoreAsHub(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	real.Build(t, bin, "se", "se/cmd/se")
-	core := real.Build(t, bin, "se-hub", "se/cmd/se-hub")
+	core := programs.HubBeside(real.BuildSE(t, bin))
 	if err := os.WriteFile(filepath.Join(proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

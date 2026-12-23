@@ -56,7 +56,7 @@ func (r *rig) stream() *store {
 
 func (r *rig) notes() hub.Bucket {
 	r.t.Helper()
-	b, err := OpenNotes(r.conn, "ws-log")
+	b, err := r.conn.Bucket(NotesBucket("ws-log"), hub.File)
 	if err != nil {
 		r.t.Fatalf("OpenNotes: %v", err)
 	}

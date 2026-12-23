@@ -16,7 +16,7 @@ import (
 	"se/internal/resolve"
 )
 
-// built is a release source that offers this SE, Git 2.43 and this build's programs se and se-hook.
+// built is a release source that offers this SE, Git 2.43 and this build's programs.
 type built struct{ dir string }
 
 func (built) SE() ([]string, error)                 { return []string{releases.This()}, nil }
@@ -46,7 +46,7 @@ func TestRealPluginLoads(t *testing.T) {
 		t.Skip("no claude on the path")
 	}
 	bin := t.TempDir()
-	build := exec.Command("go", "build", "-o", bin+"/", "se/cmd/se", "se/cmd/se-hook")
+	build := exec.Command("go", "build", "-o", bin+"/", "se/cmd/se", "se/cmd/se-hub", "se/cmd/se-hook")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}

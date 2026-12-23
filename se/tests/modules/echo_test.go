@@ -51,7 +51,7 @@ func newRig(t *testing.T) *rig {
 			t.Fatal(err)
 		}
 	}
-	r.se = real.Build(t, filepath.Join(tmp, "bin"), "se", "se/cmd/se")
+	r.se = real.BuildSE(t, filepath.Join(tmp, "bin"))
 	for _, p := range []string{r.proj, r.other} {
 		r.write(filepath.Join(p, "se.yaml"), "project:\n  name: "+filepath.Base(p)+"\n")
 		if out, err := exec.Command("git", "init", "-q", p).CombinedOutput(); err != nil {

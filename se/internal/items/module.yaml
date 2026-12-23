@@ -163,3 +163,4 @@ ports:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/items]
+part: true

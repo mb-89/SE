@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	sio "se/internal/io"
 )
 
 // ErrStuck is the end of a daemon with a part that is stuck: Go cannot end a goroutine, so the daemon ends, and a
@@ -180,7 +182,7 @@ func (k Left) take(open func(ws string) (Conn, error)) {
 			continue
 		}
 		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
-			if _, _, err := bk.Get(seedKey); errors.Is(err, ErrNoKey) {
+			if _, _, err := bk.Get(seedKey); errors.Is(err, sio.ErrNoKey) {
 				_ = putAll(bk, es)
 			}
 		}

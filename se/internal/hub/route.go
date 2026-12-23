@@ -572,7 +572,7 @@ func (p *port) each(name string, one func(member string) (sio.Value, error)) (si
 // value gives the value of name from the bucket: the last write, or the default, not provided.
 func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, error) {
 	data, _, err := p.b.values.Get(name)
-	if errors.Is(err, ErrNoKey) {
+	if errors.Is(err, sio.ErrNoKey) {
 		return sio.Value{}, refused(errid.HubValuesNone, "the hub's bucket holds no entry of "+name,
 			"the bus seeds every value of "+msg.Contracts+" when it opens",
 			"run the command again: a newer se may have reset the values")

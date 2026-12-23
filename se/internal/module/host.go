@@ -92,11 +92,31 @@ const (
 	OpCall     = "call"
 	OpAnswer   = "answer"
 	OpUnanswer = "unanswer"
+	// OpRecord is an operation on the records of the workspace (sio.Recorder): Op.Name is one of the Record names.
+	OpRecord = "record"
 )
+
+// The operations on the records.
+const (
+	RecordOpen   = "open" // makes what is not there
+	RecordGet    = "get"
+	RecordPut    = "put"
+	RecordDelete = "delete"
+	RecordKeys   = "keys"
+	RecordAppend = "append"
+	RecordRead   = "read" // the lines come as Lines on EventSubject(Op.ID)
+)
+
+// Lines are a piece of the lines that a read of a stream gives. End says that it is the last one; Error why it is.
+type Lines struct {
+	Lines []string `json:"lines,omitempty"`
+	End   bool     `json:"end,omitempty"`
+	Error string   `json:"error,omitempty"`
+}
 
 // Ops gives the operations the hub forwards.
 func Ops() []string {
-	return []string{OpRead, OpCount, OpWrite, OpChange, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
+	return []string{OpRead, OpCount, OpWrite, OpChange, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer, OpRecord}
 }
 
 // OpSubject gives the subject of op in workspace: host.<op>.<workspace>.
@@ -119,6 +139,9 @@ type Op struct {
 	Groups   []string          `json:"groups,omitempty"`
 	Messages []json.RawMessage `json:"messages,omitempty"`
 	ID       string            `json:"id,omitempty"`
+	Records  *sio.RecordNames  `json:"records,omitempty"` // of OpRecord, with its key and data
+	Key      string            `json:"key,omitempty"`
+	Data     []byte            `json:"data,omitempty"`
 }
 
 // OpReply is the answer of an operation, and the value of a watch: the messages, the flags of a value, and the
@@ -130,6 +153,10 @@ type OpReply struct {
 	Unknown  bool              `json:"unknown,omitempty"`
 	Missing  []string          `json:"missing,omitempty"`
 	Fixture  string            `json:"fixture,omitempty"`
+	Data     []byte            `json:"data,omitempty"` // of OpRecord, with the number of the entry, the keys, and None: no such key
+	Number   uint64            `json:"number,omitempty"`
+	Keys     []string          `json:"keys,omitempty"`
+	None     bool              `json:"none,omitempty"`
 	Refused  *msg.Refusal      `json:"refused,omitempty"`
 	Error    string            `json:"error,omitempty"`
 }
@@ -194,6 +221,9 @@ func ErrorReply(err error) OpReply {
 
 // Err gives the error of a reply, or nil.
 func (r OpReply) Err() error {
+	if r.None {
+		return sio.ErrNoKey
+	}
 	if r.Refused != nil {
 		return r.Refused
 	}

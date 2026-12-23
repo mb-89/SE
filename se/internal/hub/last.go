@@ -269,7 +269,7 @@ func (l *lasting) keep(start func() (func(), error)) (func(), error) {
 
 // again says that an operation which gives the same when it is done twice goes to the next hub.
 func (l *lasting) again(err error) bool {
-	if errors.Is(err, ErrNoKey) || errors.Is(err, ErrMoved) {
+	if errors.Is(err, sio.ErrNoKey) || errors.Is(err, ErrMoved) {
 		return false
 	}
 	return errors.Is(err, ErrClosed) || errors.Is(err, errCut) || l.moved()

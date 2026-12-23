@@ -518,7 +518,7 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
-	// Program gives a program of the release on offer: se (CR-13 #812) or se-hook (AB1.2).
+	// Program gives a program of the release on offer: se (CR-13 #812), se-hub (MOD2) or se-hook (AB1.2).
 	Program(name string) ([]byte, error)
 }
 
@@ -611,6 +611,43 @@ type Hub interface {
 	// Close ends the connection to the hub. The values this process writes are then no longer read.
 	Close()
 }
+
+// RecordNames name what a module keeps on the disk of the hub in one workspace, past a stopped hub (LOG1.4): a bucket of
+// entries by key, and a stream of lines on Subjects, whose oldest lines go past MaxBytes.
+type RecordNames struct {
+	Bucket   string   `json:"bucket,omitempty"`
+	Stream   string   `json:"stream,omitempty"`
+	Subjects []string `json:"subjects,omitempty"`
+	MaxBytes int64    `json:"maxBytes,omitempty"`
+}
+
+// Recorder is a Hub that keeps records for a module. The hub of a workspace that the daemon opened is one, in the daemon
+// and in the programs that run parts.
+type Recorder interface {
+	// Bucket opens the bucket of n, or makes it. instance is the module that asks.
+	Bucket(instance string, n RecordNames) (Bucket, error)
+	// Stream opens the stream of n, or makes it.
+	Stream(instance string, n RecordNames) (Stream, error)
+}
+
+// Bucket holds entries by key. A write gives the number of the entry.
+type Bucket interface {
+	Get(key string) (data []byte, revision uint64, err error) // ErrNoKey: there is none
+	Put(key string, data []byte) (revision uint64, err error)
+	Delete(key string) error
+	Keys() ([]string, error)
+}
+
+// Stream is an ordered record of lines, each on a subject.
+type Stream interface {
+	// Append adds data on subject, waits until the hub keeps it, and gives its number.
+	Append(subject, data string) (seq uint64, err error)
+	// Read calls fn with each line on subject that the stream holds now, in order. An error of fn ends the read with it.
+	Read(subject string, fn func(data string) error) error
+}
+
+// ErrNoKey is the error of Bucket.Get for a key that the bucket does not hold.
+var ErrNoKey = errors.New("the bucket holds no such key")
 
 // HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.

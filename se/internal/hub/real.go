@@ -120,17 +120,16 @@ func (d Doors) read(path string) ([]byte, error) {
 	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
 }
 
-// ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.
-func ForSE(dir string, env map[string]string, d Doors) (Real, error) {
-	exe, err := d.Process.Exe()
-	if err != nil {
-		return Real{}, err
+// ForSE gives the real machine of SE: the runtime folder dir (see Dir), and exe with args as the daemon.
+func ForSE(dir, exe string, args []string, env map[string]string, d Doors) (Real, error) {
+	if exe == "" {
+		return Real{}, errors.New("no program of the hub")
 	}
 	var vars []string
 	for k, v := range env {
 		vars = append(vars, k+"="+v)
 	}
-	return Real{Dir: dir, Exe: exe, Args: []string{"hub"}, Env: vars, Doors: d}, nil
+	return Real{Dir: dir, Exe: exe, Args: args, Env: vars, Doors: d}, nil
 }
 
 // The hub's files in the runtime folder, and their owner.
@@ -360,7 +359,7 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 	defer cancel()
 	e, err := b.kv.Get(c, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return nil, 0, ErrNoKey
+		return nil, 0, sio.ErrNoKey
 	}
 	if err != nil {
 		return nil, 0, closed(err)

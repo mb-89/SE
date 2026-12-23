@@ -205,7 +205,7 @@ func newBucket(t *testing.T) hub.Bucket {
 	t.Helper()
 	conn := hub.NewStatic(clock.NewFake(at)).Conn()
 	t.Cleanup(conn.Close)
-	b, err := OpenNotes(conn, "ws-log")
+	b, err := conn.Bucket(NotesBucket("ws-log"), hub.File)
 	if err != nil {
 		t.Fatal(err)
 	}
