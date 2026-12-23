@@ -22,6 +22,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -449,14 +450,12 @@ func SitePage(b []byte) bool {
 // front matter.
 func FrontKeys(b []byte) iter.Seq2[string, string] {
 	return func(yield func(k, v string) bool) {
-		first, s, _ := strings.Cut(string(b), "\n")
-		if strings.TrimSuffix(first, "\r") != "---" { // an editor on Windows can write CRLF
+		f, ok := keep.Cut(b)
+		if !ok {
 			return
 		}
-		s, _, _ = strings.Cut(s, "\n---")
-		s = strings.ReplaceAll(s, "\r", "")
 		own := false // in se:
-		for _, l := range strings.Split(s, "\n") {
+		for _, l := range strings.Split(keep.LF(f.Head), "\n") {
 			if !strings.HasPrefix(l, " ") {
 				own = strings.TrimRight(l, " ") == "se:"
 			} else if own {

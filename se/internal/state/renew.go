@@ -12,6 +12,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/releases"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/settings"
@@ -150,8 +151,7 @@ func documents(x sio.IO) ([]string, error) {
 		if err != nil {
 			continue // removed, and not committed yet
 		}
-		head, _, _ := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n"), "\n---")
-		if strings.HasPrefix(string(b), "---") && strings.Contains(head, "template:") && strings.Contains(head, "@") {
+		if f, ok := keep.Cut(b); ok && strings.Contains(f.Head, "template:") && strings.Contains(f.Head, "@") {
 			out = append(out, p)
 		}
 	}

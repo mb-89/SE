@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/keep"
 )
 
 // This file reads a filled form (TPL1) as the text that a hold asks for: a form is an output like any other, so one
@@ -23,12 +25,13 @@ func FieldName(k string) string {
 // formText gives the text of the home of a document that SE keeps: a heading for each field, and a line for each item of a
 // list. A document with an ID is one item itself. ok is false for any other text.
 func formText(text string) (string, bool) {
-	if !strings.HasPrefix(text, "---\nse:\n") {
+	f, ok := keep.Cut([]byte(text))
+	if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
 		return "", false
 	}
-	_, block, _ := strings.Cut(text, "\n```se:")
+	_, block, _ := strings.Cut("\n"+keep.LF(f.Body), "\n```se:")
 	_, block, _ = strings.Cut(block, "\n")
-	block, _, ok := strings.Cut(block, "\n```")
+	block, _, ok = strings.Cut(block, "\n```")
 	var doc yaml.Node
 	if !ok || yaml.Unmarshal([]byte(block), &doc) != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
 		return "", false

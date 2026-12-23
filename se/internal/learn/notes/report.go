@@ -440,8 +440,8 @@ func (rp Reporter) issue(number int, body string) error {
 // reportBody gives the report for the issue: the file without its front matter and title, with each note heading
 // one level down.
 func reportBody(file string) string {
-	_, body, _ := strings.Cut(strings.TrimPrefix(file, "---\n"), "\n---\n")
-	_, body, _ = strings.Cut(body, "\n# ")
+	f, _ := keep.Cut([]byte(file))
+	_, body, _ := strings.Cut("\n"+keep.LF(f.Body), "\n# ")
 	_, body, _ = strings.Cut(body, "\n")
 	body = strings.ReplaceAll(strings.TrimSpace(body), "\n## ", "\n### ")
 	return body + "\n"
