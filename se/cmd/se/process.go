@@ -3,14 +3,19 @@ package main
 import (
 	"crypto/sha256"
 	"maps"
-	"se/internal/api"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"sync"
 
+	"se/internal/api"
+	"se/internal/errid"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/resolve"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
 )
@@ -22,17 +27,23 @@ func stepsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
 			g := gitOf(h.Memory, top)
-			stop := startSteps(disk(h.Memory, env, top), g, hb)
+			stop := startSteps(disk(h.Memory, env, top), g, hb, modulesFolder(env))
 			return func() { stop(); _ = g.Close() }
 		})
 		return func() {}, nil
 	}
 }
 
+// modulesFolder is the folder of the installed modules, each in a folder with its name.
+func modulesFolder(env map[string]string) string {
+	return filepath.Join(sio.Home(env), ".se", "modules")
+}
+
 // startSteps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
 // names a file of the model, when the item index starts, and when the project sets another process.size.
-// findings/process says why a model gives no steps. It gives the stop.
-func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
+// findings/process says why a model gives no steps. It also writes registry/manifests where se.yaml names a module that is
+// installed below the folder installed. It gives the stop.
+func startSteps(f sio.Files, g wstate.Git, h sio.Hub, installed string) func() {
 	p, err := h.Port(process.ModuleName)
 	if err != nil {
 		return func() {}
@@ -40,10 +51,11 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	var mu sync.Mutex
 	last, size := "", "" // of the last write: the digest of the model, and the size that the settings had
 	var faults []msg.Finding
+	mods := &moduleManifests{files: f, dir: installed}
 	tell := func() {
 		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
 		var fs []msg.Message
-		for _, x := range api.Leveled(faults, levels) {
+		for _, x := range api.Leveled(slices.Concat(faults, mods.faults), levels) {
 			fs = append(fs, &x)
 		}
 		_ = p.Write("findings/process", fs...)
@@ -68,6 +80,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 			last = sum
 		}
 	}
+	mods.write(p)
 	write(true) // before the bus is given out: a reader finds the steps at once
 	stop, err := p.Watch("items/changed", func(v sio.Value) {
 		if len(v.Messages) == 0 { // the index starts to follow the files: they may have changed before
@@ -98,7 +111,67 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return stop
 	}
-	return func() { quiet(); stop() }
+	unfollow, err := p.Watch("files/changed", func(sio.Value) { // se.yaml can name another module now
+		mu.Lock()
+		defer mu.Unlock()
+		if mods.write(p) {
+			tell()
+		}
+	})
+	if err != nil {
+		unfollow = func() {}
+	}
+	return func() { unfollow(); quiet(); stop() }
+}
+
+// moduleManifests writes registry/manifests: the manifests of SE, and those of the installed modules that se.yaml names, each
+// from <dir>/<name>/module.yaml. Until a project uses one, it writes nothing, and each reader has the ones built into SE.
+type moduleManifests struct {
+	files  sio.Files
+	dir    string
+	last   string // the manifests of the last write, "" for none
+	faults []msg.Finding
+}
+
+// moduleName is the form of the name of a module, so that it names a folder below dir and no other.
+var moduleName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// write writes the value when a manifest came, went or changed since the last write, and says whether it did.
+func (m *moduleManifests) write(p sio.HubPort) bool {
+	text, _ := m.files.Read(settings.ProjectFile)
+	found, sum := map[string][]byte{}, ""
+	for _, name := range settings.ComponentNames(text) {
+		if !moduleName.MatchString(name) {
+			continue
+		}
+		if b, err := m.files.Read(filepath.Join(m.dir, name, "module.yaml")); err == nil { // else a component that is no module, or not installed
+			found[name] = b
+			sum += name + "\x00" + string(b) + "\x00"
+		}
+	}
+	if sum == m.last {
+		return false
+	}
+	items, refused, err := resolve.WithInstalled(found)
+	if err != nil {
+		return false
+	}
+	ms := make([]msg.Message, len(items))
+	for i, it := range items {
+		ms[i] = it
+	}
+	if p.Write(help.ManifestsName, ms...) != nil {
+		return false
+	}
+	m.last, m.faults = sum, nil
+	for _, name := range slices.Sorted(maps.Keys(refused)) {
+		id := errid.ProcessModuleInstalled.String()
+		m.faults = append(m.faults, msg.Finding{Type: "finding", V: msg.Version("finding"), ID: id + "@" + name, Rule: id, Severity: "error",
+			Path: settings.ProjectFile, Cause: "the module " + name + " adds nothing: " + resolve.RefusedLine(refused[name]),
+			Expectation: "each installed module has a manifest that SE can read, and declares only its own",
+			Remedy:      "correct the manifest, or take " + name + " out of components in se.yaml", Link: "se help " + id})
+	}
+	return true
 }
 
 // sizeOf gives the process.size of a value of the settings, "" for none. The size is the project's: a value that only a

@@ -505,6 +505,8 @@ const (
 	ProcessGuidance known = "prc-004"
 	// ProcessModel: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
 	ProcessModel known = "prc-002"
+	// ProcessModuleInstalled: The manifest of an installed module that se.yaml names can be read, and declares nothing that another module has. SE leaves out the settings and the help of a module that breaks this.
+	ProcessModuleInstalled known = "prc-016"
 	// ProcessModuleName: The name does not work for a module.
 	ProcessModuleName known = "prc-013"
 	// ProcessParam: A step gets only the parameters that it declares.
@@ -948,6 +950,7 @@ func Rules() []Entry {
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
+		{ID: ProcessModuleInstalled, Name: "process.module.installed", Level: "error", Expects: "each installed module has a manifest that SE can read, and declares only its own"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
 		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
 		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning", Was: "vc/gate-not-pushed/not-merged"},

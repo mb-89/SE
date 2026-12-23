@@ -340,6 +340,14 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		ms = append(ms, m)
 	}
+	if errs = append(errs, together(ms)...); len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return ms, nil
+}
+
+// together checks the manifests as one set: what one declares no other declares, and each `see` names a command.
+func together(ms []*Manifest) (errs []error) {
 	owner := map[string]string{} // what is declared -> the path of the manifest that declares it
 	clash := func(m *Manifest, what, name string) {
 		key := what + " " + name
@@ -383,10 +391,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 			}
 		}
 	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
-	}
-	return ms, nil
+	return errs
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,

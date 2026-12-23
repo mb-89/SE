@@ -248,6 +248,12 @@ errors:
     remedy: start the next step with se next, then run se explain
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: prc-016
+    name: process.module.installed
+    description: The manifest of an installed module that se.yaml names can be read, and declares nothing that another module has. SE leaves out the settings and the help of a module that breaks this.
+    remedy: do what the line says, or take the module out of components in se.yaml
+    level: error
+    expects: each installed module has a manifest that SE can read, and declares only its own
 help:
   - topic: need step
     kind: term
@@ -307,6 +313,7 @@ ports:
   manifests: {port: out item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
+  files: {port: in state, name: files/changed}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: answer action verdict, name: guard/check}

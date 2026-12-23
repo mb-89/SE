@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	}
 	seed(sampleModel("a"))
 	h := fakehub.New(t, process.ModuleName)
-	stop := startSteps(tree, nil, h.Hub())
+	stop := startSteps(tree, nil, h.Hub(), "/home/.se/modules")
 	defer stop()
 	ids := func() []string {
 		var out []string
@@ -62,7 +63,7 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 	}
 	size("small")
 	tell("project", "small")
-	defer startSteps(tree, nil, h.Hub())()
+	defer startSteps(tree, nil, h.Hub(), "/home/.se/modules")()
 	has := func(id string) bool {
 		return slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == id })
 	}
@@ -91,7 +92,7 @@ func TestABrokenModelHasNoSteps(t *testing.T) {
 		if err := tree.Seed("process/model.cue", []byte(c.src)); err != nil {
 			t.Fatal(err)
 		}
-		startSteps(tree, nil, h.Hub())()
+		startSteps(tree, nil, h.Hub(), "/home/.se/modules")()
 		steps, faults := h.Read("steps/resolved"), h.Read("findings/process")
 		if len(steps.Messages) != c.steps || len(faults.Messages) != c.faults {
 			t.Errorf("%.8q: %d steps, %d findings; want %d, %d", c.src, len(steps.Messages), len(faults.Messages), c.steps, c.faults)
@@ -144,4 +145,54 @@ func sampleModel(id string) string {
 
 uses: {"` + id + `": #Kickoff & {with: chapter: "x"}}
 `
+}
+
+// F66.c: an installed module that se.yaml names adds its setting and its help with no new build of SE. A module with a broken
+// manifest, or with a key of SE, adds nothing, and a finding names it. A project with no module writes nothing.
+func TestAnInstalledModuleAddsItsSettings(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Home: "/home", Install: "/home/.se"})
+	seed := func(p, text string) {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest := func(name, short, key string) string {
+		return "template: manifest/1\nelement: " + name + "\nshort: " + short + "\nparameters:\n  - key: " + key +
+			"\n    schema: int | *3\n    help: how often it says it\n"
+	}
+	seed("se.yaml", "project:\n  name: p\n")
+	seed("/home/.se/modules/echo/module.yaml", manifest("echo", "ech", "echo.times"))
+	seed("/home/.se/modules/twice/module.yaml", manifest("twice", "twi", "process.size"))
+	h := fakehub.New(t, process.ModuleName)
+	defer startSteps(tree, nil, h.Hub(), "/home/.se/modules")()
+	keys := func() (out []string) {
+		for _, m := range h.Read("registry/manifests").Messages {
+			ps, _ := m.(*msg.Item).Fields["parameters"].([]any)
+			for _, p := range ps {
+				if k, _ := p.(map[string]any)["key"].(string); k == "echo.times" || k == "process.size" {
+					out = append(out, k)
+				}
+			}
+		}
+		return out
+	}
+	if h.Read("registry/manifests").Provided {
+		t.Error("a project with no module has a list of manifests of its own")
+	}
+	seed("se.yaml", "project:\n  name: p\ncomponents:\n  echo: {version: \"1\"}\n  twice: {version: \"1\"}\n  gone: {version: \"1\"}\n")
+	h.GivenMessages("files/changed", &msg.State{Type: "state", V: msg.Version("state"), Kind: "files", Values: map[string]any{"mark": "2"}})
+	for end := time.Now().Add(5 * time.Second); len(keys()) < 2 && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	if got := keys(); !slices.Contains(got, "echo.times") || len(got) != 2 {
+		t.Errorf("the keys %v; want the one of echo beside the one of SE", got)
+	}
+	var said []string
+	for _, m := range h.Read("findings/process").Messages {
+		if f := m.(*msg.Finding); f.Rule == "prc-016" {
+			said = append(said, f.Cause)
+		}
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "the module twice adds nothing") || !strings.Contains(said[0], "process.size") {
+		t.Errorf("the findings %q; want one, of twice", said)
+	}
 }
