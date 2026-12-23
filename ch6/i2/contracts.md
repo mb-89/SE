@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 1 errors, 16 known errors, 13 warnings. 27 values, 51 requests, 15 types, 19 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 13 warnings. 27 values, 51 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 122 examples, 25 error cases, 757 generated tests (183 responder, 281 caller, 58 writer, 235 reader), and 143 checks that are always on.
+Counts: 122 examples, 25 error cases, 760 generated tests (183 responder, 281 caller, 58 writer, 238 reader), and 143 checks that are always on.
 
 ## Check
 
@@ -31,7 +31,6 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - known error: benchmark/run example "se benchmark run": from "se benchmark run" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 - known error: benchmark/run example "se benchmark run --no-ask": from "se benchmark run --no-ask" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 - known error: benchmark/run example "/se:benchmark": from "/se:benchmark" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
-- error: checks/call example "an edit by hand of a file that is no document": the outside thing project-files is not in the io of checks
 - known error: checks/run example "a link to a file that is not there": the outside thing project-files is not in the io of checks
 - known error: findings/se: no example
 - known error: findings/settings: no example
@@ -157,7 +156,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `work/bless` | request (act) | request → verdict | work | pages | 6 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
 | `work/send-back` | request | request → answer | work | pages | 1 | 0 |
-| `work/state` | value | state | work | agent, pages, shell | 1 | 0 |
+| `work/state` | value | state | work | agent, pages, process, shell | 1 | 0 |
 
 ## Contract tests per instance
 
@@ -962,7 +961,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 46 tests
+### process (Process steps): 49 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -1038,6 +1037,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "no GitHub token": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
+- `work/state`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "se status" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
 ### sedoc (Documents): 19 tests
 
@@ -1574,7 +1577,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Learn | notes/collect |
 | Work queue | Log | log/append |
 | Work queue | Pages | plan/bless (answer), plan/schedule, work/bless (answer), work/packages, work/send-back (answer), work/state |
-| Work queue | Process steps | guard/check |
+| Work queue | Process steps | guard/check, work/state |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
 New against 5.5 (80), from each element to the elements listed:

@@ -16,13 +16,12 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/module"
+	projects "se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
-	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/process/pages/form"
 	"se/std"
 )
@@ -33,7 +32,7 @@ const Name = "pages/form"
 // Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the pages as files and
 // takes the forms that come back.
 func Run(h module.Host) (func(), error) {
-	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
+	owned, home := projects.Table(h.Memory), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
 		if err != nil {
@@ -70,9 +69,9 @@ type Workspace struct {
 	Clock sio.Clock
 	Build func(frame.Page) ([]byte, error) // makes the file of a page of notes
 
-	mu     sync.Mutex // one form at a time: a template of CUE is not for several goroutines at once
-	loaded bool
-	in     form.Input
+	mu    sync.Mutex     // one form at a time: a template of CUE is not for several goroutines at once
+	in    form.Input     // the templates of documents
+	items *sedoc.Service // the templates of items
 }
 
 // Serve answers pages/snapshot and pages/form until stop. The templates load at the first of them, so a workspace that
@@ -92,12 +91,8 @@ func (w *Workspace) Serve() (stop func(), err error) {
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
-			if !w.loaded {
-				in, err := Shipped()
-				if err != nil {
-					return nil, err
-				}
-				w.in, w.loaded = in, true
+			if err := w.load(); err != nil {
+				return nil, err
 			}
 			return answer(r)
 		})
@@ -110,13 +105,24 @@ func (w *Workspace) Serve() (stop func(), err error) {
 	return stopAll, nil
 }
 
-// Shipped gives the templates that SE ships: each folder of se-std with a content.cue, and the items of the process.
+// load reads the templates: those of SE at the first call, and those of the project as they are now.
+func (w *Workspace) load() error {
+	if w.items == nil {
+		in, err := Shipped()
+		if err != nil {
+			return err
+		}
+		w.in, w.items = in, &sedoc.Service{Std: std.FS, Files: w.Files}
+	}
+	w.in.Items = w.items.ItemTemplates()
+	return nil
+}
+
+// Shipped gives the templates that SE ships: each folder of se-std with a content.cue, and the ones of items.
 func Shipped() (form.Input, error) {
-	in := form.Input{}
-	set, _ := templates.Load(templates.Default()) // its own test reports a finding; what loads is there
-	in.Items = set
+	in := form.Input{Items: (&sedoc.Service{Std: std.FS}).ItemTemplates()}
 	err := fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
-		if err != nil || path.Base(p) != "content.cue" {
+		if _, item := sedoc.ItemName(sedoc.Module + "/" + path.Dir(p)); err != nil || path.Base(p) != "content.cue" || item {
 			return err
 		}
 		t, err := sedoc.Load(std.FS, path.Dir(p))
@@ -131,7 +137,7 @@ func Shipped() (form.Input, error) {
 
 // reader gives the reader of forms that asks the hub for whoever sent by.
 func (w *Workspace) reader(by *msg.Request) *Module {
-	return &Module{Std: std.FS, Items: w.in.Items, Call: func(name string, args map[string]any) (msg.Message, error) {
+	return &Module{Docs: w.items, Call: func(name string, args map[string]any) (msg.Message, error) {
 		ms, err := w.call(by, name, args)
 		if err != nil {
 			return nil, err

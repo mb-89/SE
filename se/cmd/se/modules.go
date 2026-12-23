@@ -15,7 +15,7 @@ import (
 	"se/internal/learn"
 	"se/internal/log"
 	"se/internal/module"
-	"se/internal/module/world"
+	"se/internal/module/kept"
 	"se/internal/pages/forms"
 	processpart "se/internal/process/part"
 	"se/internal/sedoc"
@@ -25,12 +25,12 @@ import (
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name.
 func hostParts() map[string]module.Part {
-	mem := world.Memory(world.Environ())
+	mem := kept.Memory(kept.Environ())
 	vcs.Tidy(mem, clock.Real{}.Now())
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door.News), "checks": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News(h)) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
-	parts = world.KeptParts(mem, world.MemoryFile, parts)
+	parts = kept.Parts(mem, kept.File, parts)
 	parts["clock"] = clockpart.Run
 	return parts
 }

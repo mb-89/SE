@@ -22,8 +22,16 @@ se-std/form/value-propositions@1.0.0: 86bde0c1a745d0b3
 se-std/form/vision@1.0.0: 93cfbe8690c7974b
 se-std/form@1.0.0: d69d98cda45dd70a
 se-std/item/card@1.0.0: 5ee55bf80871484c
+se-std/item/card@2.0.0: 73a7e501ed529d72
+se-std/item/designinput@1.0.0: 323519c5f0efa928
+se-std/item/designoutput@1.0.0: 111d9537701f96f0
+se-std/item/part@1.0.0: f6cf5b1c1c2c857a
 se-std/item/raid@1.0.0: efd653c10761b05b
+se-std/item/requirement@1.0.0: a5e47d957025ab89
+se-std/item/sipoc@1.0.0: e71684c76dc72de1
+se-std/item/stepitem@1.0.0: 02fae76448742b8c
 se-std/item@1.0.0: fb99e6f71fff31d2
+se-std/item@1.0.1: 4f33c7e2211bf6ee
 se-std/pugh@1.0.0: 01c18c3b4a5efbec
 se-std/pugh@1.1.0: 70e170f04665ee6e
 se-std/release@1.0.0: 4c77d0c81cfbfe3e

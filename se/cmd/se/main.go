@@ -33,6 +33,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/module/kept"
 	"se/internal/module/world"
 	processpart "se/internal/process/part"
 	"se/internal/release"
@@ -49,7 +50,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := world.Environ()
+	env := kept.Environ()
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(core.Serve(coreProgram(env)))
 	}
@@ -65,7 +66,7 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
-	mem := world.Memory(env)
+	mem := kept.Memory(env)
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
 	code := 0
@@ -120,12 +121,12 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
-	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	owned := world.Table(mem) // the owned and local paths of the modules (MOD1.5)
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static, mem, until)
-	if folder, err := world.Kept(env, top); err == nil {
-		mem.Recall(folder, world.MemoryFile, top, owned.Local)
+	if folder, err := kept.Folder(env, top); err == nil {
+		mem.Recall(folder, kept.File, top, owned.Local)
 	}
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
@@ -152,7 +153,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		GitHub:  forge.Ask(forge.API, clock.Real{}.Now),
+		Forge:   forge.Ask(forge.API, clock.Real{}.Now),
 		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
 		Answers: localdoor.Answers,
 	}

@@ -109,8 +109,13 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	full, _ := Load(processfiles.Full) // no id of it is one of the small process
-	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
+	steps := ids(processfiles.Full) // no id of it is one of the small process
+	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
+	if len(named) == 0 {
+		return false
+	}
+	full, _ := Load(processfiles.Full)
+	return slices.ContainsFunc(named, func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -127,16 +132,16 @@ func Installed(size string) (*Model, []msg.Finding) {
 		files, other = other, files
 	}
 	m, fs := Load(files)
-	if o, ofs := Load(other); !hasError(fs) && !hasError(ofs) {
-		knowsStepsOf(m, o)
+	if !hasError(fs) {
+		knowsSteps(m, ids(other))
 	}
 	return m, fs
 }
 
-// knowsStepsOf lets the first step of m take the checkpoints of the steps of the other size: a project that grew keeps
+// knowsSteps lets the first step of m take the checkpoints of the steps others of the other size: a project that grew keeps
 // its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
 // is not in it.
-func knowsStepsOf(m, other *Model) {
+func knowsSteps(m *Model, others []string) {
 	known := map[string]bool{}
 	for _, u := range m.uses {
 		known[u.ID] = true
@@ -145,10 +150,7 @@ func knowsStepsOf(m, other *Model) {
 		}
 	}
 	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes"} // the process before the sizes
-	for _, u := range other.uses {
-		add = append(add, u.ID)
-	}
-	for _, id := range add {
+	for _, id := range append(add, others...) {
 		if !known[id] {
 			known[id] = true
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)
@@ -158,26 +160,30 @@ func knowsStepsOf(m, other *Model) {
 
 // ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in
 // process/*.cue, resolved, else the installed process with its guidance. A model that does not load gives its
-// findings and no steps.
-func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
+// findings and no steps. The uses are those of the model, in its order.
+func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []Use, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil {
-		return nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
+		return nil, nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
 			"the process model is readable", "check the folder "+ModelDir)}
 	}
 	if len(project) == 0 {
 		r, fs := InstalledGuidance(SizeOf(f, g))
 		if hasError(fs) {
-			return nil, fs
+			return nil, nil, fs
 		}
-		return withRequests(r.Steps(), f), nil
+		var uses []Use
+		for _, u := range r.Uses() {
+			uses = append(uses, u.Use)
+		}
+		return withRequests(r.Steps(), f), uses, nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
-		return nil, fs
+		return nil, nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return withRequests(r.Steps(), f), nil
+	return withRequests(r.Steps(), f), m.Uses(), nil
 }
 
 // withRequests puts the ID of each open change request at the step that it enters (F37.b). A request that enters at a step

@@ -28,7 +28,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/io/statedir"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -44,15 +43,6 @@ const Version = 9
 type Store interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
-}
-
-// Folder gives the state folder of the index of a workspace: <state>/se/<workspace>/items.
-func Folder(o sio.OS, workspace string) (string, error) {
-	root, err := statedir.Root(o, workspace)
-	if err != nil {
-		return "", err
-	}
-	return o.Join(root, "items")
 }
 
 // Entry is one indexed Markdown file. An item stores inputs only (C11): what is derived is computed on read.

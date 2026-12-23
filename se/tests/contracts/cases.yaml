@@ -8670,6 +8670,54 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.work/state.1
+  source: se/internal/msg/contracts.cue
+  text: 'process work/state: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.work/state.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.work/state.2
+  source: se/internal/msg/contracts.cue
+  text: 'process work/state: Reads example "se status" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.work/state.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.work/state.3
+  source: se/internal/msg/contracts.cue
+  text: 'process work/state: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.work/state.3
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.sedoc.doc/create.1
   source: se/internal/msg/contracts.cue
   text: 'sedoc doc/create: Answers example "an agent creates the transport matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order'

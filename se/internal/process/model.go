@@ -246,6 +246,24 @@ func resolveAgain(f *ast.File) {
 	astutil.Resolve(f, func(token.Pos, string, ...any) {})
 }
 
+// ids gives the ids of the uses that the .cue files of fsys write, in their order. It resolves none of them, which is most
+// of the work of a Load.
+func ids(fsys fs.FS) (out []string) {
+	files, _ := read(fsys)
+	for _, f := range files {
+		af, err := parser.ParseFile(f.name, f.src)
+		if err != nil {
+			continue
+		}
+		for _, s := range usesOf(af) {
+			if !slices.Contains(out, s.id) {
+				out = append(out, s.id)
+			}
+		}
+	}
+	return out
+}
+
 // usesOf gives the uses a file writes under `uses:`, in the file's order.
 func usesOf(f *ast.File) []useSite {
 	var out []useSite

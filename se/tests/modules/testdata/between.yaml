@@ -3,7 +3,7 @@
 # to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
 
 # The number of them. It only goes down.
-most: 114
+most: 111
 
 imports:
   agent:
@@ -16,7 +16,6 @@ imports:
     - internal/process/guards/line
     - internal/settings
     - internal/state
-    - internal/templates
     - internal/work
     - internal/work/state
   benchmark:
@@ -42,15 +41,15 @@ imports:
     - internal/sedoc
     - internal/settings
     - internal/state
-    - internal/templates
     - internal/vc
     - internal/work
     - internal/work/state
     - std
   help:
     - internal/cli
+    - internal/sedoc
     - internal/settings
-    - internal/templates
+    - std
   install:
     - internal/agent/plugin
     - internal/agent/statusbar
@@ -58,7 +57,7 @@ imports:
     - internal/cli
   items:
     - internal/sedoc
-    - internal/templates
+    - internal/settings
     - internal/vc
     - std
   learn:
@@ -71,20 +70,19 @@ imports:
     - internal/items
     - internal/process
     - internal/sedoc
-    - internal/templates
     - std
   process:
     - internal/agent/door
     - internal/cli
     - internal/private
+    - internal/sedoc
     - internal/settings
     - internal/vc
     - internal/work/state
+    - std
   sedoc:
-    - internal/process
     - internal/settings
     - internal/work/state
-    - process/templates
   settings:
     - internal/cli
     - internal/install
@@ -94,7 +92,6 @@ imports:
     - internal/process
     - internal/process/foreign
     - internal/sedoc
-    - internal/templates
     - internal/vc
     - internal/work/state
   shell:

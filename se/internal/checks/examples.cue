@@ -64,7 +64,6 @@ package msg
 
 #requests: "checks/call": {
 	examples: "an edit by hand of a file that is no document": {
-		outside: "project-files": {"docs/plan.md": "The plan."}
 		ask: {args: document: "docs/plan.md", actor: "agent"}
 		answer: fields: patched: false
 	}

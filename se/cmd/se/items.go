@@ -12,6 +12,7 @@ import (
 	"se/internal/io/watch"
 	"se/internal/items"
 	"se/internal/module"
+	"se/internal/module/kept"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
@@ -33,12 +34,11 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	if err != nil {
 		return func() {}
 	}
-	folder, err := world.Kept(env, top)
+	folder, err := kept.Folder(env, top)
 	if err != nil {
 		return func() {}
 	}
 	table, tree := world.Table(mem), world.Disk(mem, env, top)
-	tree.Rules.Owners = maps.Clone(tree.Rules.Owners)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := files.Patient(tree), table.Local
 	owned, stopSteps := followSteps(p)

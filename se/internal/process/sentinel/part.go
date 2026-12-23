@@ -42,7 +42,7 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x.VCS = g
 	u, quiet := holdNothing(p)
 	o := &others{HubPort: u}
-	e, err := judge(o, func(cwd string) (sio.IO, func()) {
+	e, err := judge(o, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
@@ -50,9 +50,6 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	if err != nil {
 		quiet()
 		return func() {}
-	}
-	if ms != nil {
-		e.Of(ms)
 	}
 	stop, err := e.WithSettings(o.look).
 		Unless(func(s guard.Step, at guard.Place) string {

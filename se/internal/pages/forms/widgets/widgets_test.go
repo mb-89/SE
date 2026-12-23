@@ -13,12 +13,10 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
-	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
-	"cuelang.org/go/cue/parser"
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/templates"
+	"se/internal/sedoc"
 	"se/std"
 )
 
@@ -28,7 +26,7 @@ type example struct {
 	docs   map[string]any
 }
 
-// shipped gives each template that SE ships: those of se-std, with the files of their ancestors, and the item templates.
+// shipped gives each template that SE ships.
 func shipped(t *testing.T) map[string]example {
 	t.Helper()
 	out := map[string]example{}
@@ -37,31 +35,11 @@ func shipped(t *testing.T) map[string]example {
 			return err
 		}
 		name := path.Dir(p)
-		var decls []ast.Decl
-		for dir := name; dir != "."; dir = path.Dir(dir) { // an ancestor is a folder above
-			b, err := fs.ReadFile(std.FS, dir+"/content.cue")
-			if err != nil {
-				return err
-			}
-			f, err := parser.ParseFile(dir, b, parser.ParseComments)
-			if err != nil {
-				return err
-			}
-			for _, x := range f.Decls {
-				if fd, ok := x.(*ast.Field); ok {
-					if n, _, _ := ast.LabelName(fd.Label); n == "template" {
-						continue
-					}
-				}
-				decls = append(decls, x)
-			}
+		tp, err := sedoc.Load(std.FS, name)
+		if err != nil {
+			return err
 		}
-		def := ""
-		for _, w := range strings.Split(path.Base(name), "-") {
-			def += strings.ToUpper(w[:1]) + w[1:]
-		}
-		v := cuecontext.New().BuildFile(&ast.File{Decls: decls}).LookupPath(cue.ParsePath("#" + def))
-		e := example{schema: v, docs: map[string]any{}}
+		e := example{schema: tp.Schema(), docs: map[string]any{}}
 		files, _ := fs.Glob(std.FS, name+"/examples/valid/*.json")
 		for _, f := range files {
 			b, err := fs.ReadFile(std.FS, f)
@@ -75,13 +53,6 @@ func shipped(t *testing.T) map[string]example {
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	set, found := templates.Load(templates.Default())
-	if len(found) > 0 {
-		t.Fatal(found)
-	}
-	for _, n := range set.Names() {
-		out[n] = example{schema: set.Get(n).Value}
 	}
 	return out
 }
@@ -172,7 +143,7 @@ func holds(t *testing.T, what, html string, want ...string) {
 
 // W-1 (IF4.c): each field of each template that SE ships has a widget. The open structs here have none.
 func TestEveryTemplateHasWidgets(t *testing.T) {
-	open := regexp.MustCompile(`^(Part/sections|se-std/item/raid/body(/sections/[^/]+)*/sections|DesignInput/body(/sections/[^/]+)*/sections|DesignOutput(/sections/[^/]+)*/sections)$`)
+	open := regexp.MustCompile(`^se-std/item/(part|raid/body|designinput/body|designoutput)(/sections/[^/]+)*/sections$`)
 	all := shipped(t)
 	if len(all) < 8 {
 		t.Fatalf("only %d templates", len(all))

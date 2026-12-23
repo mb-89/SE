@@ -4,6 +4,7 @@ package world
 
 import (
 	"io/fs"
+	"maps"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -13,13 +14,15 @@ import (
 	"se/internal/resolve"
 )
 
-// Table gives the table of the modules built into SE. The process that mem belongs to works it out once: it costs more than all
-// else that a project needs at its start. Nobody changes it.
+// Table gives the table of the modules built into SE. It never changes, and the start of each workspace asks for it many
+// times: so a process keeps it in its memory mem. nil: it is read at each ask.
 func Table(mem *files.Memory) resolve.Table {
 	if mem == nil {
 		return resolve.BuiltinTable()
 	}
-	return mem.Beside("the table of the modules", func() any { return resolve.BuiltinTable() }).(resolve.Table)
+	t := mem.Beside("world.Table", func() any { return resolve.BuiltinTable() }).(resolve.Table)
+	t.Owners = maps.Clone(t.Owners) // items adds its own paths to the owners of its files
+	return t
 }
 
 // Disk gives the files of the repository at top, or of no repository when top is "", with the home folder and the

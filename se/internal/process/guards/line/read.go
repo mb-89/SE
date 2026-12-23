@@ -362,7 +362,7 @@ func (rd *Reading) judge(args, redirects []string, k shell.Kind, vars map[string
 		sure := gitAt != unknownDir
 		// in an unknown folder git works in the last one known; git -C $X is another repository, but nobody takes a push back
 		if len(args) > 1 && oneOf("git gh node", shell.Program(args[0])) {
-			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: !sure, Host: vars["GH_HOST"], Line: rd.text})
+			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: !sure || inTemp(gitAt), Host: vars["GH_HOST"], Line: rd.text})
 		}
 		if !sure {
 			gitAt = p.near()
