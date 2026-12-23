@@ -107,7 +107,7 @@ func viaAgent(t *testing.T, o offer) {
 func TestOffersAnswer(t *testing.T) {
 	dir := t.TempDir()
 	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", "HOME": t.TempDir()}, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{})
+	x := modules(dir, map[string]string{hub.OffEnv: "1", "HOME": t.TempDir()}, &opened, hub.NewStatic(clock.Real{}), nil, way{})
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	owned := resolve.BuiltinTable()

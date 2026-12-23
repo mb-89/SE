@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"se/internal/agent"
 	"se/internal/agent/bridgehead"
@@ -81,7 +80,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, makes func(hub.B
 			}
 			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
-				x := modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{})
+				x := modules(top, env, new([]*vcs.Real), nil, h.Memory, way{})
 				x.Hub = &fresh{Hub: hb, clock: clock.Real{}}
 				return x
 			})

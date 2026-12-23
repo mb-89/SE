@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -24,9 +23,9 @@ import (
 
 // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
 // the requests of items and follows the changes of the files. MOD1.12 moves it into the items module program.
-func itemsPart(env map[string]string) hub.Part {
+func itemsPart(env map[string]string, me program) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, env, top, hb, true) })
+		h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, env, top, hb, me, true) })
 		return func() {}, nil
 	}
 }
@@ -84,7 +83,7 @@ func remembers(mem *files.Memory) func(module.Part) module.Part {
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. In a daemon the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
-func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, daemon bool) func() {
+func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, me program, daemon bool) func() {
 	p, err := h.Port(items.ModuleName)
 	if err != nil {
 		return func() {}
@@ -95,7 +94,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	fs, local := files.Patient(disk(mem, env, top)), resolve.BuiltinTable().Local
 	owned, stopSteps := followSteps(p)
-	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top, Build: cmp.Or(ownID(), mine().Stamp)}, Clock: clock.Real{},
+	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top, Build: me.kept()}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}

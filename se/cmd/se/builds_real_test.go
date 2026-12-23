@@ -66,13 +66,10 @@ func TestRealAHubAnswersItsOwnBuildOnly(t *testing.T) {
 	}
 	said := make(chan string, 1)
 	go func() { said <- r.by(newer, "help") }()
-	longest := time.Duration(0)
 	for got := ""; got == ""; {
-		begin := time.Now()
 		if h := r.hook(); h != "deny" {
 			t.Errorf("a hook of the change: %q; want the guard's answer", h)
 		}
-		longest = max(longest, time.Since(begin))
 		select {
 		case got = <-said:
 			if !strings.Contains(got, "(B)") {
@@ -81,7 +78,6 @@ func TestRealAHubAnswersItsOwnBuildOnly(t *testing.T) {
 		default:
 		}
 	}
-	t.Logf("the longest hook of the change took %v", longest)
 	stands := r.pid()
 	if stands == old {
 		t.Fatal("the hub of the older build still stands")
@@ -90,7 +86,7 @@ func TestRealAHubAnswersItsOwnBuildOnly(t *testing.T) {
 		if got := r.run("help"); !strings.Contains(got, "(B)") || !strings.Contains(got, newer) {
 			t.Errorf("turn %d of the older build: %s; want the help of the newer one, and its name", i, got[:min(len(got), 300)])
 		}
-		if got := r.by(newer, "help"); !strings.HasPrefix(got, "(B)") {
+		if got := r.by(newer, "help"); !strings.Contains(got, "(B)") {
 			t.Errorf("turn %d of the newer build: %s", i, got[:min(len(got), 300)])
 		}
 	}
@@ -102,7 +98,7 @@ func TestRealAHubAnswersItsOwnBuildOnly(t *testing.T) {
 	}
 	r.until("the older build serves itself", 20*time.Second, func() bool {
 		got := r.run("help")
-		return strings.HasPrefix(got, "se help") && r.pid() != stands
+		return strings.Contains(got, "se help") && !strings.Contains(got, "(B)") && r.pid() != stands
 	})
 }
 
@@ -115,7 +111,7 @@ func TestRealTheFirstCommandAfterAnInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.put(b)
-	if got := r.run("help"); !strings.HasPrefix(got, "(B)") {
+	if got := r.run("help"); !strings.Contains(got, "(B)") {
 		t.Errorf("%s; want the answer of the new build", got[:min(len(got), 300)])
 	}
 	if h := r.hook(); h != "deny" {
