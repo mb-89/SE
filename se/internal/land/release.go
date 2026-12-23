@@ -120,6 +120,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
+	file := versionFile(x, schema)
+	var own [3]int // the project's own number, where a file holds it
+	if file != "" {
+		if own, err = versionAt(x.VCS, tip, file); err != nil {
+			return unreadable(file, tip, err, "se release")
+		}
+		if no := tagged(tags, format(own)); no != nil {
+			return *no
+		}
+	}
 	files, err := x.VCS.Files(tip)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
@@ -157,6 +167,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stopped(err, "read the RAID register")
 	}
 	version, kind := nextVersion(last, since)
+	if file != "" {
+		version, kind = format(own), "first release"
+		if last != "" {
+			kind = bump(mustSemver(last), own)
+		}
+	}
 	items := report(version, kind, branch, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
@@ -291,7 +307,7 @@ func mustSemver(s string) [3]int { v, _ := semver(s); return v }
 
 func less(a, b [3]int) bool { return slices.Compare(a[:], b[:]) < 0 }
 
-// nextVersion gives the version of the release (Semantic Versioning 2.0) and the kind of the bump, from the Conventional
+// nextVersion gives the version of the release of a project that names no version file (Semantic Versioning 2.0) and the kind of the bump, from the Conventional
 // Commits 1.0 types of the commits since the last tag: a breaking change ("!" or a BREAKING CHANGE footer) is major, feat
 // minor, anything else patch. With no tag the first release is 0.1.0.
 func nextVersion(last string, since []sio.Commit) (string, string) {
@@ -311,11 +327,7 @@ func nextVersion(last string, since []sio.Commit) (string, string) {
 			level = min(level, 1)
 		}
 	}
-	v := from
-	v[level]++
-	for i := level + 1; i < 3; i++ {
-		v[i] = 0
-	}
+	v := raised(from, level)
 	return format(v), bump(from, v)
 }
 

@@ -50,7 +50,7 @@ func Cases(t testing.TB, table string) []runner.Case {
 		t.Fatal(err)
 	}
 	var cs []runner.Case
-	if err := json.Unmarshal(b, &cs); err != nil {
+	if err := json.Unmarshal(runner.Filled(b), &cs); err != nil {
 		t.Fatal(err)
 	}
 	return cs
@@ -64,7 +64,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 		t.Fatal(err)
 	}
 	var turns []Turn
-	if err := json.Unmarshal(b, &turns); err != nil {
+	if err := json.Unmarshal(runner.Filled(b), &turns); err != nil {
 		t.Fatal(err)
 	}
 	cases := Cases(t, table)

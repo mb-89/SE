@@ -139,7 +139,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 		lock, want string
 		exit       int
 	}{
-		{`{"format": "apm-lock/1", "se": "` + releases.This + `", "components": {}, "files": {}}`, "another build; replaced ", 0},
+		{`{"format": "apm-lock/1", "se": "` + releases.This() + `", "components": {}, "files": {}}`, "another build; replaced ", 0},
 		{`{`, "RUNME setup repair", 2},
 	} {
 		if err := os.WriteFile(lock, []byte(c.lock), 0o600); err != nil {

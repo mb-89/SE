@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
@@ -384,7 +385,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, cause+"; remedy: "+fix)
 	}
 	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
-	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
+	details := []string{"se_version=" + releases.This(), "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
 	}

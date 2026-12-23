@@ -224,6 +224,13 @@
   "Why": ""
  },
  {
+  "Key": "release.version-file",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.cfg-001.level",
   "Value": "warning",
   "Source": "default",

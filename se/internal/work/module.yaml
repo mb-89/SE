@@ -20,6 +20,11 @@ commands:
       tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
     request: push/package
     replaces: [git push by the agent]
+    inputs:
+      - name: bump
+        type: text
+        values: [patch, minor, major]
+        help: raises the version of the project first, in the file that the setting release.version-file names. Two branches that raise from the same number get the same one. Without it the number stays
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
     help: "Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE. It has words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S."

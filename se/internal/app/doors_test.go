@@ -136,7 +136,7 @@ func TestFlowDoors(t *testing.T) {
 			}
 		}},
 		{door: "the push to dev that se push calls", do: func(t *testing.T, p flowProject) {
-			if a := land.Push(p.x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "to work/12") {
+			if a := land.Push(p.x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "to work/12") {
 				t.Errorf("%+v", a)
 			}
 		}},
