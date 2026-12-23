@@ -79,6 +79,19 @@ func Components(x sio.IO, root string) Plan {
 	return plan
 }
 
+// Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
+// the project, or of another editable component, names. It asks no remote.
+func Editable(x sio.IO, root string) Plan {
+	tags, probs := readLocal(x)
+	r := &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), editable: tags, here: true}
+	plan := Plan{}
+	if len(tags) > 0 {
+		plan = r.run()
+	}
+	plan.Refused = append(probs, plan.Refused...)
+	return plan
+}
+
 // Pin resolves the pins that se.lock does not meet and writes se.lock, then gives the install plan. The editable
 // tags have no effect on se.lock (C12). A tree with a refusal writes no lock.
 func Pin(x sio.IO, root string) (Plan, error) {
@@ -157,10 +170,17 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 	var out []Spec
 	var probs []*msg.Refusal
 	for _, name := range slices.Sorted(maps.Keys(raw.Components)) {
+		if name == self { // SE's own ports and settings, and no component that the project asks for
+			continue
+		}
+		if _, file := raw.Components[name]["sha256"]; file { // a tool file, which the module toolfile reads
+			continue
+		}
 		ok := true
 		for _, f := range slices.Sorted(maps.Keys(raw.Components[name])) {
 			switch f {
 			case "version", "optional", "dev":
+			case "remote", "path", "trust": // of a module with templates (sedoc.Component)
 			case "editable":
 				ok = false
 				probs = append(probs, msg.Refuse(errid.SettingsLocalEditable,
@@ -195,7 +215,8 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+
 			" is readable", "check the file's rights; until then every component comes from its release")}
 	}
-	if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
+	if x.VCS == nil { // the caller has no Git: the setup, which has it, refuses a tracked file
+	} else if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
 		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
 			LocalFile+" is per clone and never committed: its paths are true on one machine only",
 			"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")}
@@ -264,6 +285,7 @@ type resolver struct {
 	editable map[string]string // name to the path as written; nil for se.lock's run
 	tags     map[string]tagsOf // by url
 	extra    map[string][]use  // pins a name must also meet, from an earlier run
+	here     bool              // take the editable components alone: a released one is left out, and no remote is asked
 	chosen   map[string]*choice
 	plan     Plan
 }
@@ -354,6 +376,9 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 			if r.fromWorkingCopy(s, u, path) {
 				return true
 			}
+			continue
+		}
+		if r.here {
 			continue
 		}
 		c := &choice{uses: []use{u}, item: Item{Name: s.Name, Dev: s.Dev, Optional: s.Optional, Via: u.via}}

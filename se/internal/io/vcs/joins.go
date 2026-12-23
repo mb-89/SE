@@ -1,0 +1,113 @@
+package vcs
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	sio "se/internal/io"
+)
+
+// Joins: see sio.VersionControl. One git log, and one git merge-base for each join; in a shallow clone one git rev-list more.
+func (r *Real) Joins(ref string) ([]sio.Join, error) {
+	out, err := r.git("", "log", "--merges", "--format=%x1e%H%x1f%P%x1f%B", ref, "--")
+	if err != nil {
+		return nil, noCommit(ref, err)
+	}
+	cuts, err := r.cuts()
+	if err != nil {
+		return nil, err
+	}
+	var js []sio.Join
+	for _, rec := range strings.Split(out, "\x1e")[1:] {
+		f := strings.SplitN(rec, "\x1f", 3)
+		j := sio.Join{ID: f[0], Parents: strings.Fields(f[1]), Message: strings.TrimSpace(f[2])}
+		// git ends with an error where there is no common commit
+		if bases, err := r.git("", append([]string{"merge-base", "--all"}, j.Parents...)...); err == nil {
+			j.Bases = strings.Fields(bases)
+		}
+		if len(cuts) > 0 {
+			between, err := r.git("", append(append([]string{"rev-list"}, j.Parents...), append([]string{"--not"}, j.Bases...)...)...)
+			if err != nil {
+				return nil, err
+			}
+			for _, id := range strings.Fields(between) {
+				if cuts[id] {
+					j.Cut = append(j.Cut, id)
+				}
+			}
+		}
+		js = append(js, j)
+	}
+	return js, nil
+}
+
+// cuts gives the commits at which a shallow clone cuts the history; none for a whole repository.
+func (r *Real) cuts() (map[string]bool, error) {
+	h, err := r.where()
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(filepath.Join(h.common, "shallow"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	out := map[string]bool{}
+	for _, id := range strings.Fields(string(b)) {
+		out[id] = true
+	}
+	return out, err
+}
+
+// Deepen: see sio.VersionControl. The remote has each of these commits, for this clone got them from it.
+func (r *Real) Deepen(remote string, by int, cut []string) error {
+	return r.run("", append([]string{"fetch", "-q", "--no-tags", "--deepen=" + strconv.Itoa(by), remote}, cut...)...)
+}
+
+// Deepen: see sio.VersionControl. The fake brings the whole history.
+func (f *Fake) Deepen(remote string, _ int, cut []string) error {
+	defer f.lock()()
+	if _, ok := f.remotes[remote]; !ok {
+		return errors.New("fatal: '" + remote + "' does not appear to be a git repository")
+	}
+	if slices.Contains(cut, f.cut) {
+		f.cut = ""
+	}
+	return nil
+}
+
+// Joins: see sio.VersionControl.
+func (f *Fake) Joins(ref string) ([]sio.Join, error) {
+	cs, err := f.Log(ref)
+	if err != nil {
+		return nil, err
+	}
+	defer f.lock()()
+	var js []sio.Join
+	for _, c := range cs {
+		ps := f.parents(c.ID)
+		if len(ps) < 2 {
+			continue
+		}
+		both := f.ancestors(ps[0])
+		for id := range both {
+			if !f.ancestors(ps[1])[id] {
+				delete(both, id)
+			}
+		}
+		ids := f.sorted(both)
+		bases := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { // one that another of them holds is no base
+			return slices.ContainsFunc(ids, func(o string) bool { return o != id && f.ancestors(o)[id] })
+		})
+		j := sio.Join{ID: c.ID, Message: strings.TrimSpace(c.Message), Parents: slices.Clone(ps), Bases: bases}
+		if all := f.ancestors(ps[0]); f.cut != "" && (all[f.cut] || f.ancestors(ps[1])[f.cut]) &&
+			!slices.ContainsFunc(bases, func(b string) bool { return f.ancestors(b)[f.cut] }) {
+			j.Cut = []string{f.cut}
+		}
+		js = append(js, j)
+	}
+	return js, nil
+}

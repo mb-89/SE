@@ -1,0 +1,299 @@
+// serves: F60
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+// This file is the call microphone without Windows (F60.a): which devices take part, and how the two sides of a call become
+// one. All sound here is 48,000 frames a second, a frame is a left and a right sample of 16 bits.
+
+const (
+	rate     = 48000
+	channels = 2
+
+	// ahead is how much sound waits in the playback device: a late turn of the loop then makes no gap.
+	ahead = 60 * rate / 1000
+	// low and high are the limits of what one side may have waiting. The clocks of two devices differ a little, so one side
+	// slowly gets ahead of the other: outside the limits it plays a hundredth faster or slower, which nobody hears.
+	low  = 30 * rate / 1000
+	high = 100 * rate / 1000
+	// late is the most that waits: what is older goes.
+	late = 200 * rate / 1000
+	// turn is the time between two turns of the loop.
+	turn = 10 * time.Millisecond
+)
+
+// queue holds the sound of one side of the call until it is played.
+type queue struct {
+	samples []int16
+	flows   bool // enough came to play without a gap
+}
+
+func (q *queue) frames() int { return len(q.samples) / channels }
+
+// add takes the sound that a device gave, and drops the oldest when too much waits.
+func (q *queue) add(s []int16) {
+	q.samples = append(q.samples, s...)
+	if q.frames() > late {
+		q.samples = append([]int16(nil), q.samples[len(q.samples)-ahead*channels:]...)
+	}
+}
+
+// take gives the next n frames. A side that is silent sends nothing, so silence stands for what is not there.
+func (q *queue) take(n int) []int16 {
+	out := make([]int16, n*channels)
+	have := q.frames()
+	if n == 0 || !q.flows && have < ahead {
+		return out
+	}
+	q.flows = true
+	from := n // the frames of the queue that become n frames
+	switch {
+	case have > high:
+		from += n/100 + 1
+	case have < low:
+		from -= n / 100
+	}
+	if have < from { // it runs dry: the rest as it is, then silence until enough is there again
+		copy(out, q.samples)
+		q.samples, q.flows = q.samples[:0], false
+		return out
+	}
+	for i := range n {
+		copy(out[i*channels:(i+1)*channels], q.samples[i*from/n*channels:])
+	}
+	q.samples = q.samples[from*channels:]
+	return out
+}
+
+// mix gives the sum of both sides. Above three quarters of the scale it grows five times slower, so that two loud voices at
+// once stay clear and never leave the scale.
+func mix(a, b []int16) []int16 {
+	const knee = 24576
+	out := make([]int16, len(a))
+	for i := range a {
+		s := int(a[i]) + int(b[i])
+		switch {
+		case s > knee:
+			s = knee + (s-knee)/5
+		case s < -knee:
+			s = -knee + (s+knee)/5
+		}
+		out[i] = int16(s)
+	}
+	return out
+}
+
+// source is a device that is recorded.
+type source interface {
+	read() ([]int16, error) // what came since the last read
+	close()
+}
+
+// sink is a device that plays.
+type sink interface {
+	room() (int, error) // the frames that it takes now, up to ahead
+	write([]int16) error
+	close()
+}
+
+// lost is the end of a device while the tool ran.
+type lost struct {
+	device string
+	err    error
+}
+
+func (l lost) Error() string { return l.device + ": " + l.err.Error() }
+
+// part is a source with the name of its device; no source is silence.
+type part struct {
+	name string
+	from source
+	q    queue
+}
+
+// play plays the mix of near and far into out, one turn for each tick, until stop closes or a device ends.
+func play(near, far *part, into string, out sink, tick <-chan time.Time, stop <-chan struct{}) error {
+	for {
+		select {
+		case <-stop:
+			return nil
+		case <-tick:
+		}
+		for _, p := range []*part{near, far} {
+			if p.from == nil {
+				continue
+			}
+			s, err := p.from.read()
+			if err != nil {
+				return lost{p.name, err}
+			}
+			p.q.add(s)
+		}
+		n, err := out.room()
+		if err == nil && n > 0 {
+			err = out.write(mix(near.q.take(n), far.q.take(n)))
+		}
+		if err != nil {
+			return lost{into, err}
+		}
+	}
+}
+
+// wish is what the person names on the command line: a part of the name of each device, "" for the usual one.
+type wish struct{ mic, call, into string }
+
+// setup is which devices take part.
+type setup struct {
+	mic, call device
+	into      device
+	records   string // the recording device to select in the dictation app
+	nearOnly  bool   // the other side is in the recording device already
+	say       []string
+}
+
+// plan chooses the devices for a call, or says why it cannot work. mic and call are the ids of the devices that Windows uses
+// for calls.
+func plan(ds []device, w wish, mic, call string) (s setup, err error) {
+	if s.mic, err = choose(ds, true, w.mic, mic, "microphone", "--mic"); err != nil {
+		return s, err
+	}
+	if s.call, err = choose(ds, false, w.call, call, "speaker of the call", "--call"); err != nil {
+		return s, err
+	}
+	kind, rec, ok := route(ds)
+	switch {
+	case w.into != "":
+		if s.into, err = choose(ds, false, w.into, "", "playback device", "--into"); err != nil {
+			return s, err
+		}
+		if !ok || s.into.card != rec.card { // a cable from its output to an input
+			kind, rec = loopCable, device{}
+			s.records = "the input where the cable of \"" + s.into.name + "\" ends"
+		}
+	case !ok:
+		return s, fault{errNoRoute, "this computer has no way that is ready to bring the call into a recording device", "run se tool call-listener check, which says what to do for each way"}
+	default:
+		if s.into, ok = pair(rec, ds); !ok {
+			return s, fault{errNoRoute, "no playback device belongs to \"" + rec.name + "\"", "name it with --into, as the sound settings show it"}
+		}
+	}
+	if s.records == "" {
+		s.records = "\"" + rec.name + "\""
+	}
+	switch {
+	case s.mic.id == rec.id && rec.id != "":
+		return s, fault{errLoop, "the microphone \"" + s.mic.name + "\" is the device that the mix goes to, so it would hear itself without end",
+			"name your real microphone with --mic, or select it in Windows"}
+	case s.call.id == s.into.id && kind != stereoMix:
+		return s, fault{errLoop, "the call plays on \"" + s.call.name + "\", the device that the mix goes to, so it would hear itself without end",
+			"let the call app play on your headset or speaker"}
+	case kind == stereoMix && s.call.card == s.into.card:
+		s.nearOnly = true
+		s.say = append(s.say, "The call plays on the same sound card, so you will hear your own voice. A headset that is not on this card, or a virtual cable, avoids that.")
+	case kind == stereoMix:
+		s.say = append(s.say, "\""+s.into.name+"\" plays the call aloud. Plug something into the headphone jack of this computer, or mute that speaker in Windows; when Stereo Mix is silent then, use the jack.")
+	}
+	return s, nil
+}
+
+// route gives the way that start takes: a virtual cable that is ready before Stereo Mix, for it makes no sound.
+func route(ds []device) (kind string, rec device, ok bool) {
+	for _, k := range []string{cable, stereoMix} {
+		if d, ok := find(k, ds); ok && d.state == isOn {
+			return k, d, true
+		}
+	}
+	return "", device{}, false
+}
+
+// pair gives the playback device whose sound comes in at the recording device rec: one that is on, of the same card. Of
+// several it takes the input of a cable, or the speaker, before a digital output.
+func pair(rec device, ds []device) (device, bool) {
+	rank := func(d device) int {
+		name := strings.ToLower(d.name)
+		has := func(words ...string) bool {
+			return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(name, w) })
+		}
+		switch {
+		case has("digital", "spdif", "s/pdif", "hdmi", "optical", "16ch"):
+			return 2
+		case has("input", "speaker", "lautsprecher", "haut-parleur", "headphone", "kopfhörer", "altavoz"):
+			return 0
+		}
+		return 1
+	}
+	var best []device
+	for _, d := range ds {
+		if !d.records && d.state == isOn && d.card != "" && d.card == rec.card {
+			best = append(best, d)
+		}
+	}
+	slices.SortStableFunc(best, func(a, b device) int { return rank(a) - rank(b) })
+	if len(best) == 0 {
+		return device{}, false
+	}
+	return best[0], true
+}
+
+// choose gives the device that is on and whose name has the text name; with no name the one with the id.
+func choose(ds []device, records bool, name, id, what, option string) (device, error) {
+	var on, met []device
+	for _, d := range ds {
+		if d.records != records || d.state != isOn {
+			continue
+		}
+		on = append(on, d)
+		switch {
+		case name == "" && d.id == id, name != "" && strings.EqualFold(d.name, name):
+			return d, nil
+		case name != "" && strings.Contains(strings.ToLower(d.name), strings.ToLower(name)):
+			met = append(met, d)
+		}
+	}
+	if len(met) == 1 {
+		return met[0], nil
+	}
+	of := func(ds []device) string {
+		var names []string
+		for _, d := range ds {
+			names = append(names, "\""+d.name+"\"")
+		}
+		return strings.Join(names, ", ")
+	}
+	switch {
+	case len(on) == 0:
+		return device{}, fault{errDevice, "no " + what + " is on", "plug one in, or switch it on in the sound settings"}
+	case name == "":
+		return device{}, fault{errDevice, "Windows names no " + what + " for calls", fmt.Sprintf("name one with %s: %s", option, of(on))}
+	case len(met) > 1:
+		return device{}, fault{errDevice, fmt.Sprintf("%q names %d devices: %s", name, len(met), of(met)), "write more of the name"}
+	}
+	return device{}, fault{errDevice, fmt.Sprintf("no %s that is on has %q in its name", what, name), "use a part of one of these names: " + of(on)}
+}
+
+// The reasons of Windows that a person can act on. The door of Windows gives them, whatever its numbers are.
+var (
+	errBlocked = errors.New("Windows does not let programs use the microphone")
+	errHeld    = errors.New("another program has the device for itself alone")
+	errGone    = errors.New("the device went away")
+)
+
+// refusal gives the fault for an error of the device name.
+func refusal(name string, err error) error {
+	switch {
+	case errors.Is(err, errBlocked):
+		return fault{errOpen, "Windows does not let programs use \"" + name + "\"", "Settings, Privacy & security, Microphone: switch on the access of desktop apps"}
+	case errors.Is(err, errHeld):
+		return fault{errOpen, "another program has \"" + name + "\" for itself alone", "close that program; or in the sound settings, properties of the device, Advanced, switch off exclusive mode"}
+	case errors.Is(err, errGone):
+		return fault{errLost, "\"" + name + "\" went away", "plug it in, then run se tool call-listener start again"}
+	}
+	return fault{errOpen, "\"" + name + "\" does not work: " + err.Error(), "check the device in the sound settings, then start again"}
+}

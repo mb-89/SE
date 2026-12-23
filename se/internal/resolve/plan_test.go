@@ -75,13 +75,26 @@ func TestBuiltinPlanEqualsWiring(t *testing.T) {
 	if err := json.Unmarshal(b, &want); err != nil {
 		t.Fatal(err)
 	}
+	sorted := func(ls []string) (out []string) { // a join of two branches keeps the lines of both, in any order
+		for _, l := range ls {
+			out = append(out, followers(l))
+		}
+		slices.Sort(out)
+		return out
+	}
+	got, want = sorted(got), sorted(want)
+	for _, l := range got {
+		if !slices.Contains(want, l) {
+			t.Errorf("new: %s; remedy: %s", l, golden.Remedy(t))
+		}
+	}
+	for _, l := range want {
+		if !slices.Contains(got, l) {
+			t.Errorf("gone: %s; remedy: %s", l, golden.Remedy(t))
+		}
+	}
 	if len(got) != len(want) {
 		t.Errorf("%d lines, want %d; remedy: %s", len(got), len(want), golden.Remedy(t))
-	}
-	for i := range min(len(got), len(want)) {
-		if followers(got[i]) != followers(want[i]) {
-			t.Errorf("line %d; remedy: %s\n got  %s\n want %s", i+1, golden.Remedy(t), got[i], want[i])
-		}
 	}
 }
 

@@ -147,8 +147,8 @@ func tracked(t *testing.T, top string) []string {
 		t.Fatal(err)
 	}
 	var ignored []string
-	for _, l := range strings.Fields(string(b)) {
-		if !strings.ContainsAny(l, "*!#") {
+	for l := range strings.Lines(string(b)) {
+		if l = strings.TrimSpace(l); l != "" && !strings.ContainsAny(l, "*!#") {
 			ignored = append(ignored, strings.Trim(l, "/"))
 		}
 	}

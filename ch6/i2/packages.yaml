@@ -871,3 +871,11 @@ groups:
     review: person
     packages:
       SET1.1: {title: "SE templates: the smallest end-to-end loop", kind: feature, serves: [R1, R4, R6, R8, R11, DEC-U88], in: [MSG1.7], estimate_min: 400, do: "Create, patch, read and render a Pugh matrix through SE's write gate.", out: sedoc and se-std/pugh, where: [se/internal/sedoc/, se/std/], test: "a wrong mark is refused with the allowed values; home to HTML to home is exact", names: [doc/create, doc/patch, doc/get, doc/render]}
+
+  TF2:
+    title: Tool files
+    element: Tool files
+    phase: feature
+    review: person
+    packages:
+      TF2: {title: "Tool files as modules: one wrapper", kind: port, serves: [F66.a, F66.b, F66.c, F66.d, F65.a, F65.b, F65.c, F65.d, F65.e], in: [], estimate_min: 300, do: "Take a tool file into a project with four lines in se.yaml, and offer its commands.", out: the module toolfile, where: [se/internal/toolfile/], test: "a tool file of another hash is refused; the commands of a tool stand in se tool, in the session and for the agent"}

@@ -70,6 +70,7 @@ type Name struct {
 	Kind    string
 	Type    string
 	Answers string
+	Each    bool          // a request: each ask runs beside the others, and holds none of them
 	Wait    time.Duration // how long a caller waits for the answer of a request; 0: the hub's wait
 	// Stuck is how much longer than Wait the responder of a request may take before it counts as stuck; 0: the hub's
 	// rule.

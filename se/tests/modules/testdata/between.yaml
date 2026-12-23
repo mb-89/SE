@@ -10,7 +10,6 @@ imports:
     - internal/cli
     - internal/guard
     - internal/install
-    - internal/items
     - internal/learn
     - internal/lsp
     - internal/private
@@ -125,6 +124,7 @@ imports:
     - internal/state
     - internal/testsel
     - internal/testsel/part
+    - internal/toolfile
     - internal/vc
     - internal/work
     - internal/work/state

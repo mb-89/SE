@@ -13,6 +13,12 @@ import (
 // IsItem says whether the page with the text b is an item: its front matter names its ID.
 func IsItem(b []byte) bool { return vc.ItemID(b) != "" }
 
+// Mark reads the mark of the page with the text b: whether it is an item, whether that is in the backlog, and why.
+func Mark(b []byte) (item bool, reason string, parked bool) {
+	reason, parked = Backlog(b)
+	return IsItem(b), reason, parked
+}
+
 // Backlog says whether the item with the text b is in the backlog, and why; false for a text that is no item.
 func Backlog(b []byte) (reason string, in bool) {
 	id, _, state, _, _ := itemHead(b)
