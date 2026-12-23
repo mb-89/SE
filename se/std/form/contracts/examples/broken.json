@@ -7,5 +7,8 @@
    "errors": [{"path": "/contracts", "rule": "doc-120", "says": "never both"}]},
   {"fault": "a module with no ID",
    "patch": [{"op": "replace", "path": "/contracts/0/from", "value": "Sensor"}],
-   "errors": [{"path": "/contracts/0/from", "rule": "doc-101", "says": ""}]}
+   "errors": [{"path": "/contracts/0/from", "rule": "doc-101", "says": ""}]},
+  {"fault": "a module that stands alone for no reason",
+   "patch": [{"op": "add", "path": "/alone", "value": [{"module": "E4 Case"}]}],
+   "errors": [{"path": "/alone/0/because", "rule": "doc-103", "says": ""}]}
 ]

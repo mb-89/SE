@@ -31,11 +31,7 @@ func unraised(t *testing.T, data fs.FS, known map[string]string) (changed []stri
 		if err != nil {
 			return err
 		}
-		set := fstest.MapFS{} // the files that the archive keeps
-		for q, b := range tp.files {
-			set[q] = &fstest.MapFile{Data: lines(b)}
-		}
-		h, err := folderName(set)
+		h := setHash(t, tp)
 		now[tp.Ref()] = h
 		if was, ok := known[tp.Ref()]; ok && was != h {
 			changed = append(changed, tp.Ref())
@@ -46,6 +42,20 @@ func unraised(t *testing.T, data fs.FS, known map[string]string) (changed []stri
 		t.Fatal(err)
 	}
 	return changed, now
+}
+
+// setHash gives the hash of the files of tp that the archive keeps.
+func setHash(t *testing.T, tp *Template) string {
+	t.Helper()
+	set := fstest.MapFS{}
+	for q, b := range tp.files {
+		set[q] = &fstest.MapFile{Data: lines(b)}
+	}
+	h, err := folderName(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
 
 func rows(t *testing.T) map[string]string {
@@ -96,6 +106,23 @@ func TestAChangedTemplateHasANewVersion(t *testing.T) {
 	}
 	for _, ref := range missing {
 		t.Errorf("the version %s is not recorded; remedy: %s", ref, golden.Remedy(t))
+	}
+}
+
+// PS2.3: SE still has each version that a later one took the place of, as it was: with the hash of its row.
+func TestSEHasEachEarlierVersion(t *testing.T) {
+	_, now := unraised(t, std.FS, nil)
+	for ref, want := range rows(t) {
+		if now[ref] != "" {
+			continue
+		}
+		_, name, version := splitRef(ref)
+		tp := older(name, version, std.FS)
+		if tp == nil {
+			t.Errorf("SE has no %s any more; remedy: put its content.cue and layout.cue of before the change into se/std/was/%s@%s/", ref, name, version)
+		} else if h := setHash(t, tp); h != want {
+			t.Errorf("%s has the hash %s, and its row %s: an earlier version never changes", ref, h, want)
+		}
 	}
 }
 

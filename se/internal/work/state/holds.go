@@ -27,14 +27,32 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		if h.Skip && says(line(text, "Skipped")) {
+			continue
+		}
+		docs, _, err := Documents(f, h.In)
+		if err != nil {
+			return nil, err
+		}
+		draft, formed := false, false
+		for _, d := range docs {
+			if d.Draft && strings.HasPrefix(d.Template, FormPrefix) {
+				draft = true
+				out = append(out, d.Path+" is a draft: answer its open questions")
+			}
+			formed = formed || !d.Draft && (d.Template == matrix || strings.HasPrefix(d.Template, FormPrefix))
+		}
+		if draft {
+			continue
+		}
 		if len(words(text)) == 0 {
 			out = append(out, h.In+" says nothing; it must have "+Asks(h))
 			continue
 		}
-		if h.Skip && says(line(text, "Skipped")) {
-			continue
-		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names) == 0 && h.Items == nil && !h.Verdict
+		if formed { // the gate of the documents judged what each field says
+			h.Sections, h.Items = nil, nil
+		}
 		if (plain || h.Tests != "") && !says(text) {
 			out = append(out, h.In+" says too little; it must have "+Asks(h))
 		}
@@ -82,6 +100,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	}
 	return out, nil
 }
+
+// The documents that stand for the headings and items of a hold (TPL1): each form of se-std, and the Pugh matrix. A draft of
+// a matrix can be older than the forms, beside a text that says all: it holds up no step.
+const (
+	FormPrefix = "se-std/form/"
+	matrix     = "se-std/pugh"
+)
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
 func Asks(h msg.Hold) string {
@@ -176,12 +201,12 @@ func itemFaults(h msg.Hold, text string) []string {
 	}
 	for _, id := range ids {
 		body := item(text, i.Prefix, id)
-		lead := body
-		for _, l := range i.Labels {
+		lead, labels := body, asWritten(i.Labels, body)
+		for _, l := range labels {
 			if at := labelAt(lead, l.Name); at >= 0 {
 				lead = lead[:at]
 			}
-			switch value := label(body, l.Name, i.Labels); {
+			switch value := label(body, l.Name, labels); {
 			case labelAt(body, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
 			case l.Short && !tells(value), !l.Short && !says(value):
@@ -197,6 +222,19 @@ func itemFaults(h msg.Hold, text string) []string {
 			}
 		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
 			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
+		}
+	}
+	return out
+}
+
+// asWritten gives the labels with the names that the item body has: one from before the register's words (tripwire, fallback)
+// counts as well, so an older output stays done.
+func asWritten(labels []msg.Named, body string) []msg.Named {
+	was := map[string]string{"Tripwire": "Sign", "Fallback": "Answer"}
+	out := slices.Clone(labels)
+	for i, l := range out {
+		if old := was[l.Name]; old != "" && labelAt(body, l.Name) < 0 && labelAt(body, old) >= 0 {
+			out[i].Name = old
 		}
 	}
 	return out
@@ -265,38 +303,45 @@ func Junk() []string {
 	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
 }
 
-// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing.
+// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. A
+// document that SE keeps gives the text of its fields.
 func textOf(f sio.Files, p string) (string, error) {
-	b, err := f.Read(strings.TrimSuffix(p, "/"))
-	if err == nil {
-		if slices.Contains(b, 0) {
-			return "", nil // no text
-		}
-		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	var out []string
+	err := eachText(f, p, func(_, text string) {
 		if form, ok := formText(text); ok {
-			return form, nil
+			text = form
 		}
-		return text, nil
+		out = append(out, text)
+	})
+	return strings.Join(out, "\n"), err
+}
+
+// eachText calls do with the text of the file p, or of every text file below the folder p, by its path.
+func eachText(f sio.Files, p string, do func(p, text string)) error {
+	p = strings.TrimSuffix(p, "/")
+	b, err := f.Read(p)
+	if err == nil {
+		if !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix) {
+			do(p, strings.ReplaceAll(string(b), "\r\n", "\n"))
+		}
+		return nil
 	}
-	names, lerr := f.List(strings.TrimSuffix(p, "/"))
+	names, lerr := f.List(p)
 	if lerr != nil {
 		if errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound) {
-			return "", nil
+			return nil
 		}
-		return "", err
+		return err
 	}
-	var out []string
 	for _, n := range names {
 		if slices.Contains(Junk(), path.Base(n)) {
 			continue
 		}
-		t, err := textOf(f, strings.TrimSuffix(p, "/")+"/"+path.Base(n))
-		if err != nil {
-			return "", err
+		if err := eachText(f, p+"/"+path.Base(n), do); err != nil {
+			return err
 		}
-		out = append(out, t)
 	}
-	return strings.Join(out, "\n"), nil
+	return nil
 }
 
 // fillers gives the words that stand where a text is still to come.
