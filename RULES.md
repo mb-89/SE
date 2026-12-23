@@ -12,8 +12,8 @@ session and each worker. To add or change a rule, edit it here: there is no seco
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
 - **Derive, do not store.** What can be derived from a source is never kept by hand in a file under version control.
-  A tool writes such a file, or a function works it out. The function may keep its result outside version control, with a
-  key that shows at little cost that the source changed (a hash, a time and size, an ETag).
+  A tool writes such a file, or a function works it out. The function may keep its result outside version control. It
+  then keeps a cheap key of the source beside it, such as a hash or an ETag, and works it out again when the key changed.
 - **A missing version is the latest.** Whatever wants an old version declares it.
 - **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence. A card that
   fails a check never leaves the box. It is written only through se-flow (`node flow.html new` or `push`, TR1). The plan places a
