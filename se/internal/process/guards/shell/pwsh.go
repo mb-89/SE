@@ -269,6 +269,20 @@ func pwshVar(rs []rune) (string, int) {
 	return "ps_" + name, end
 }
 
+// pwshEscape gives the character that a backtick makes of the letter behind it: `n is a line break. Any other one stands
+// for itself.
+func pwshEscape(r rune) rune {
+	switch r {
+	case 'n':
+		return '\n'
+	case 'r':
+		return '\r'
+	case 't':
+		return '\t'
+	}
+	return r
+}
+
 // pwshWords gives a word of PowerShell as words of bash, with no quotes: an escape stands before each letter that bash would read.
 // A comma outside quotes parts a list.
 func pwshWords(w string) []string {
@@ -280,6 +294,8 @@ func pwshWords(w string) []string {
 		switch {
 		case r == '\\':
 			b.WriteRune('/')
+		case r == '\n': // bash drops a line break behind an escape
+			b.WriteString("'\n'")
 		case r > 127 || unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("_-./:+@%{}*?[]", r):
 			b.WriteRune(r)
 		default:
@@ -303,7 +319,7 @@ func pwshWords(w string) []string {
 		case quote == '\'':
 			letter(r)
 		case r == '`' && next != 0:
-			letter(next)
+			letter(pwshEscape(next))
 			i++
 		case r == '$' && next == '(':
 			end, ok := closing(rs, i+1, true)

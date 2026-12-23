@@ -1,6 +1,7 @@
 package state
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -95,5 +96,59 @@ func TestEachKeyIsWrittenWhereItIsRead(t *testing.T) {
 	}
 	if v, _ := Read(x, s, "").Get("project.name"); v.Value != "rig" {
 		t.Errorf("project.name at the top does not apply: %+v", v)
+	}
+}
+
+// blocked is the entry that Claude Code 2.1.357 writes for a line that a hook of SE answered: no message of the user, but a
+// notice of the system with the answer and the line. event is the hook.
+func blocked(event, answer, line string) string {
+	text := event + " operation blocked by hook:\n" + answer + "\n\nOriginal prompt: " + line
+	return fmt.Sprintf(`{"parentUuid":null,"isSidechain":false,"type":"system","subtype":"informational","content":%q,"isMeta":false,"level":"warning",`+
+		`"preventContinuation":true,"promptHookNotice":{"kind":"blocked","event":%q},"sessionId":"c1","version":"2.1.357"}`, text, event)
+}
+
+// F11.b: a chat setting stays after a restart of its machine, which has the transcript and no chat file. The person typed
+// /se:cfg set, or /se-config of an older SE, and the hook of SE answered it.
+//
+// serves: F11.b
+func TestATypedSettingOutlastsTheMachine(t *testing.T) {
+	const fits = "learn.retro_every = 9 (session, person)"
+	for name, c := range map[string]struct {
+		log  []string
+		want map[string]Value
+	}{
+		"/se:cfg set": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
+		"with a reason of several words": {[]string{blocked("UserPromptExpansion", "rule.chk-035.level = warning", `/se:cfg set --why "not in this chat" rule.chk-035.level warning`)},
+			map[string]Value{"rule.chk-035.level": {"warning", "chat"}}},
+		"the last one holds": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 4")}, map[string]Value{"learn.retro_every": {4, "chat"}}},
+		"a pattern":  {[]string{blocked("UserPromptExpansion", "two settings", "/se:cfg set learn.retro_* 6 --batch")}, map[string]Value{"learn.retro_every": {6, "chat"}}},
+		"/se-config": {[]string{blocked("UserPromptSubmit", fits, "/se-config set learn.retro_every 9")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
+		"no change": {[]string{
+			blocked("UserPromptExpansion", "se: refused: set-012: no", "/se:cfg set learn.retro_every 9"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --project --why r"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --scope project --why r"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --scope=project --why r"),
+			blocked("UserPromptExpansion", "usage", "/se:cfg set learn.retro_every 9 -h"),
+			blocked("UserPromptExpansion", fits, "/se:cfg get learn.retro_every"),
+			blocked("PreToolUse", fits, "/se:cfg set learn.retro_every 9"),
+			`{"type":"user","message":{"role":"user","content":"/se:cfg set learn.retro_every 9"}}`, // no hook of SE ran
+			`{"type":"assistant","message":{"role":"assistant","content":"/se:cfg set learn.retro_every 9"}}`,
+			strings.Replace(blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"), `"type":"system"`, `"type":"assistant"`, 1),
+			`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"UserPromptExpansion operation blocked by hook:\nx\n\nOriginal prompt: /se:cfg set learn.retro_every 9"}]}}`,
+			blocked("UserPromptSubmit", "x", "look at this:\n\nOriginal prompt: /se:cfg set learn.retro_every 9"),
+		}, map[string]Value{"learn.retro_every": {20, "default"}}},
+	} {
+		x, _, _ := project(t, "work")
+		x.Harness.(*harness.Fake).Chats["c1"] = c.log
+		if a := Start(x, schema, startEvent("resume")); len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v", name, a)
+		}
+		in := Read(x, schema, "c1")
+		for k, want := range c.want {
+			if v, err := in.Get(k); err != nil || v != want {
+				t.Errorf("%s: %s is %+v %v; want %+v", name, k, v, err, want)
+			}
+		}
 	}
 }

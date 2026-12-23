@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -72,6 +73,14 @@ type Place struct {
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
+// file reads the file that a command names.
+func (p Place) file(name string) ([]byte, error) {
+	if p.Files == nil {
+		return nil, sio.ErrNotFound
+	}
+	return p.Files.Read(p.Path(name))
+}
+
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
 	e.place = place
@@ -91,6 +100,7 @@ const (
 	link     = "files.link-outside"
 	handover = "git.handover"
 	home     = "templates.home"
+	record   = "git.record"
 	replaced = "tools.replaced"
 )
 
@@ -167,6 +177,13 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	found := e.verdicts(a, runs, at)
+	if b := standsFor(a); b != nil { // a tool of GitHub meets the rules of the command that does the same
+		for _, v := range e.verdicts(b, simple(b, at.Env), at) {
+			if !slices.ContainsFunc(found, func(o *msg.Verdict) bool { return o.Guard == v.Guard }) {
+				found = append(found, v)
+			}
+		}
+	}
 	if act != nil {
 		found = append([]*msg.Verdict{e.refusal(*act, at)}, found...)
 	}
@@ -250,6 +267,18 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 		Remedy: remedy, Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
 
+// standsFor gives the action of the command that the tool of a GitHub server stands for, under any name of the server; nil for
+// any other action.
+func standsFor(a *msg.Action) *msg.Action {
+	words, _ := line.GitHub(a.Tool, a.Args)
+	if words == nil {
+		return nil
+	}
+	b := *a
+	b.Tool, b.Args = "bash", []string{cli.Join(words)}
+	return &b
+}
+
 // simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
@@ -295,6 +324,11 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, x := range e.read(a, at) {
 		add(x)
+	}
+	if shell.Shell(a.Tool) {
+		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.file); n != "" {
+			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
+		}
 	}
 	return out
 }
