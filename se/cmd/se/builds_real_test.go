@@ -199,7 +199,7 @@ func TestRealABuildThatDoesNotStart(t *testing.T) {
 		if i == 0 {
 			time.Sleep(3 * time.Second) // the try has begun
 			kill(t, real.ChildWith(r.pid(), "se", "sentinel"))
-			r.until("the guard of before stands again", 5*time.Second, func() bool { return r.hook() == "deny" })
+			r.until("the sentinel of before stands again", 5*time.Second, func() bool { return r.hook() == "deny" })
 		}
 		for range 8 {
 			r.guarded(what+" does not start", installed)
