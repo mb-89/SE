@@ -182,7 +182,7 @@ func TestOneProjectBelowIsNoQuestion(t *testing.T) {
 func TestTheChatBehindTheProjectIsKept(t *testing.T) {
 	said := func(options ...string) string {
 		x, _, _ := aboveWorld(t)
-		_, out, errs := run(x, "", append(options, "cfg", "set", "tests.quiet", "6")...)
+		_, out, errs := run(x, "", append(options, "fits", "--yes", "R1")...)
 		return out + errs
 	}
 	want := said("--chat", "c1", "--in", "bee")
