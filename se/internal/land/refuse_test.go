@@ -101,6 +101,7 @@ func pyWorld(t *testing.T, x sio.IO, commit func(p, s string), result *string) s
 }
 
 // A test that fails on the merged tree stops the push to dev and is named; once it passes, the same push goes through.
+// serves: C13
 func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	x, tree, g := world(t)
 	result := "STOPPED" // no test ran: nobody knows whether they pass

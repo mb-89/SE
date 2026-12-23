@@ -26,6 +26,7 @@ type Requirement struct {
 	On       []string // the IDs that it names as what it rests on: serves, traces, use case, story, from
 	Under    string   // the ID of the section that it stands in
 	Own      bool     // the item of the page itself, not a part of it
+	Later    bool     // its text begins with "Backlogged:": it is known, and out of the work
 }
 
 // The kinds of the chain, from what a person wants to what SE is built of. Any other kind of an item is one of design.
@@ -64,6 +65,10 @@ var (
 	asideLine = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(?:status|state|tests?|tested by|verified by|priority|prio|owner|source|traces?|serves)[*_]*\s*:`)
 	// reqColumn is the head of the IDs of a table of requirements; isIDColumn is the one of any table.
 	reqColumn = regexp.MustCompile(`(?i)^(?:req(?:uirement)?(?: ?id)?|nr|no\.?|#|key)$`)
+	// later begins the text of a requirement that is in the backlog, where it has no front matter for state: backlogged.
+	later = regexp.MustCompile(`(?i)^backlogged\s*:`)
+	// matrix is the fence of a decision matrix. Its page restates what its options are judged by, with IDs of its own.
+	matrix = regexp.MustCompile("(?m)^```pugh\\s*$")
 	// noID are the names of standards that look like an ID.
 	noID = regexp.MustCompile(`^(?:UTF|ISO|SHA|RFC|MD|IPv|IP|HTTP|AES|X|WCAG|IEEE|EN|DIN)[-_]?\d`)
 )
@@ -116,6 +121,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	if slices.ContainsFunc(needs, func(n string) bool { return p == n || strings.HasSuffix(n, "/") && strings.HasPrefix(p, n) }) {
 		page = KindRequirement
 	}
+	judges := matrix.Match(b)
 	id, kind, state, title, on := itemHead(b)
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {
@@ -139,6 +145,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	defines := false          // the head of the table says that its first column holds the IDs of its rows
 	var record [7]bool        // heading level -> its text is a record, of bugs or of what was removed
 	place := func() string {  // the kind of what stands here
+		if judges {
+			return ""
+		}
 		k, at := page, 0
 		for lv, a := range above {
 			if a != "" && lv > at {
@@ -201,7 +210,10 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 				record[n] = aRecord.MatchString(h[2])
 				clear(record[n+1:])
 			}
-			above[len(h[1])] = headKind(h[2])
+			above[len(h[1])] = ""
+			if !sectionID.MatchString(h[2]) { // a title with an ID is about that item, and names no list: "### DEC-1 Time in the requirements"
+				above[len(h[1])] = headKind(h[2])
+			}
 			if open >= 0 && (level == 0 || len(h[1]) <= level) {
 				open = -1
 			}
@@ -281,6 +293,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 		}
 		out[i].Text = plain(out[i].Text)
+		out[i].Later = later.MatchString(out[i].Text)
 	}
 	return out
 }

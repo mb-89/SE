@@ -121,6 +121,7 @@ func constraint(t *testing.T, tm *Template, field string) cue.SelectorType {
 }
 
 // T-1, the card: a child that changes one field resolves to the parent with that change.
+// serves: F44.a
 func TestChildChangesOneField(t *testing.T) {
 	set := mustLoad(t, map[string]string{"item.cue": base, "children.cue": children})
 	item, req := get(t, set, "Item"), get(t, set, "#Requirement")
@@ -153,6 +154,7 @@ func TestChildWidensAndReplaces(t *testing.T) {
 }
 
 // T-2: a SIPOC inside a step is in the step's value and schema.
+// serves: F44.a
 func TestNestedTemplateChecksAsPart(t *testing.T) {
 	set, fs := Load(Default())
 	if len(fs) > 0 {

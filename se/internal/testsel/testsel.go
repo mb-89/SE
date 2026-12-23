@@ -54,7 +54,7 @@ type selection struct {
 	base                         string
 	changed                      []string
 	open                         []string // the tests with an open finding, which run also when no change affects them
-	passed                       map[Result]bool
+	passed                       map[pass]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
 	kept                         *Kept     // the answers of go list to use again; nil: go is asked

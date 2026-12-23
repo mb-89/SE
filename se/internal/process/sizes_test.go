@@ -143,6 +143,7 @@ func TestEveryStepCanBeDone(t *testing.T) {
 
 // F61.a and F61.c: the checks at load refuse a step that its gate preparation does not reach, a gate with another
 // input, a gate that owns more than its report, and a step that reads the preparation.
+// serves: F61.a, F61.c
 func TestGateChecks(t *testing.T) {
 	const defs = `package model
 #Prep: #StepDef & {tags: {"gate-prep": true}}
@@ -168,6 +169,7 @@ uses: [string]: tags: "chapter-1": true
 }
 
 // F61.b: the reviewer's brief holds the chapter and the method, and nothing else.
+// serves: F61.b
 func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 	r, fs := InstalledGuidance(Full)
 	if len(fs) > 0 {

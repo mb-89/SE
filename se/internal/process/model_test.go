@@ -74,6 +74,7 @@ func loadOK(t *testing.T, fsys fstest.MapFS) map[string]Use {
 }
 
 // M-1: a step used twice with different parameters (the card).
+// serves: F43
 func TestStepUsedTwiceWithDifferentParameters(t *testing.T) {
 	u := loadOK(t, process(nil))
 	if len(u) != 4 {
@@ -107,6 +108,7 @@ func TestStepUsedTwiceWithDifferentParameters(t *testing.T) {
 }
 
 // M-2: an undeclared parameter is refused with the use's file and line (the card).
+// serves: F43
 func TestUndeclaredParameterRefused(t *testing.T) {
 	bad := "package model\n\nuses: \"ch7/gate\": #Gate & {with: {chapter: \"ch7\", reviewer: 2}}\n"
 	m, fs := Load(process(map[string]string{"ch7/uses.cue": bad}))
@@ -157,6 +159,7 @@ func TestTagsAddUp(t *testing.T) {
 
 // M-5: a changed default changes DefHash of every use of the step and of a derived step; ResHash changes only where
 // the value changed (F43).
+// serves: F43
 func TestDefinitionChangeTouchesEveryUse(t *testing.T) {
 	before := loadOK(t, process(nil))
 	changed := strings.Replace(steps, "reviewers: int & >=1 | *1", "reviewers: int & >=1 | *2", 1)

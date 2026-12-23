@@ -30,10 +30,13 @@ type Result struct {
 	// test needs a pass with the same rest.
 	Rest string `json:"rest,omitempty"`
 	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
-	Flaky bool    `json:"flaky,omitempty"`
-	line  int     // the line of the test in its file, for its finding
-	out   string  // what a failed test printed
-	took  float64 // the seconds that go gives for it
+	Flaky bool `json:"flaky,omitempty"`
+	// Cases are the results of the cases that the test ran, by the ID of the case: "pass", "fail" or "skip". Only a case that
+	// serves a requirement is kept (checks.CaseOf).
+	Cases map[string]string `json:"cases,omitempty"`
+	line  int               // the line of the test in its file, for its finding
+	out   string            // what a failed test printed
+	took  float64           // the seconds that go gives for it
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -137,30 +140,30 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
 // each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
 // do not decide it.
-func passed(f sio.Files) map[Result]bool { return passedIn(runs(f)) }
+func passed(f sio.Files) map[pass]bool { return passedIn(runs(f)) }
+
+// pass is the pass of a test for its inputs, and with rest for the rest of the tree too.
+type pass struct{ id, inputs, rest string }
 
 // passedIn is passed of the kept runs.
-func passedIn(kept []Results) map[Result]bool {
-	out := map[Result]bool{}
-	var failed []Result
+func passedIn(kept []Results) map[pass]bool {
+	out := map[pass]bool{}
+	var failed []pass
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			no := t.Result == "fail" || t.Flaky
-			t.Flaky = false
-			alone := t
-			alone.Rest = ""
+			p := pass{t.ID, t.Inputs, t.Rest}
+			alone := pass{id: t.ID, inputs: t.Inputs}
 			switch {
 			case t.Inputs == "":
-			case no:
-				failed = append(failed, t, alone)
+			case t.Result == "fail" || t.Flaky:
+				failed = append(failed, p, alone)
 			case t.Result == "pass":
-				out[t], out[alone] = true, true
+				out[p], out[alone] = true, true
 			}
 		}
 	}
-	for _, t := range failed {
-		t.Result = "pass"
-		delete(out, t)
+	for _, p := range failed {
+		delete(out, p)
 	}
 	return out
 }

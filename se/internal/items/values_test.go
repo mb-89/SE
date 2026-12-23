@@ -41,6 +41,7 @@ func uses(t *testing.T, it *msg.Item) map[string]map[string]any {
 }
 
 // V-1 (the card, F63.a, F63.b): a named value shows in two documents.
+// serves: F63.a, F63.b
 func TestValueShowsInTwoDocuments(t *testing.T) {
 	s := newServer(t, valueProject(), nil)
 	for _, p := range []string{"docs/A.md", "docs/B.md"} {
@@ -92,6 +93,7 @@ func findingsOf(t *testing.T, project map[string]string) map[string]msg.Finding 
 }
 
 // V-2 (the card, F63.e): a link to a name that does not exist is one error finding, with its line.
+// serves: F63.e
 func TestLinkToMissingNameIsAnError(t *testing.T) {
 	p := valueProject()
 	p["docs/C.md"] = "---\nid: C\n---\nline one\n\nC needs [[F12#min-pressure]] and [[F12#min-pressure]].\n"

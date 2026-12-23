@@ -41,6 +41,7 @@ func templateRig(t *testing.T, w *world) (*rig, *Reporter) {
 }
 
 // K-5 (the card, F44.d): a wrong type, an unknown and a missing field give three errors.
+// serves: F44.d
 func TestItemFindingsPerField(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/F1.md", "---\nid: F1\ntitle: 7\ncolor: red\ntemplate: requirement\n---\nBody.\n")

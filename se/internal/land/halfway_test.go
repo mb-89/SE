@@ -127,6 +127,7 @@ func far(t *testing.T, g *vcs.Fake) *vcs.Bare {
 	return b
 }
 
+// serves: Q19.a
 func TestPushEndedHalfWay(t *testing.T) {
 	for _, remote := range []bool{true, false} {
 		eachEnd(t, func() (sio.IO, *vcs.Fake) {
@@ -292,6 +293,7 @@ func machine(t *testing.T, g *vcs.Fake) func(p, text string) {
 }
 
 // Another person pushed to main: the push starts from the remote's main, with no step by hand.
+// serves: C1.b
 func TestPushAfterAnotherPersonPushed(t *testing.T) {
 	x, _, g := world(t)
 	b := far(t, g)
@@ -348,6 +350,7 @@ func (l late) Push(remote, ref string) error {
 	return err
 }
 
+// serves: C1.b
 func TestPushWhileTheRemoteMoves(t *testing.T) {
 	x, _, g := world(t)
 	far(t, g)
