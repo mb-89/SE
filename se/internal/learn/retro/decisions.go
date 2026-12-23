@@ -208,8 +208,8 @@ func Brief(retro int, d Decision) string {
 		s.WriteString("\nThe tool names this step under `replaces:` in its manifest.")
 	}
 	if d.Answer.By == BySession { // a project with no se-flow has no issues that SE knows of
-		fmt.Fprintf(&s, "\nDo it in this project. A change of what the project does starts with its requirement, and the later steps follow."+
-			"\nThe commit that builds it ends with the trailer %s: %s", Trailer, Name(retro, d.ID))
+		fmt.Fprintf(&s, "\nDo it in this project. A change of what the project does starts with its requirement in docs/need.md, and the later steps follow."+
+			"\nWrite (%s) into that requirement, so that the next retro knows it is taken up.", Name(retro, d.ID))
 		return s.String()
 	}
 	fmt.Fprintf(&s, "\nWrite one issue for all of it. It names %s. "+
@@ -235,7 +235,11 @@ func decide(retro int, ds []Decision) []note {
 		if d.ID != AnythingElse {
 			s.WriteString(bluf(d.Says))
 			for _, f := range d.Findings {
-				fmt.Fprintf(&s, "- %s: %s\n", f.What, f.Evidence)
+				way := ""
+				if len(d.Options) == 0 {
+					way = "; " + f.Action
+				}
+				fmt.Fprintf(&s, "- %s: %s%s\n", f.What, f.Evidence, way)
 			}
 			for _, o := range d.Options {
 				mark := ""

@@ -41,6 +41,7 @@ func shellSmoke() map[string][]string {
 		"next":                      {},
 		"note":                      {"the pump is loud"},
 		"note list":                 {},
+		"note done":                 {"n-000000000000", "--why", "it is worked in"},
 		"pre-push":                  {},
 		"push":                      {},
 		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
@@ -86,6 +87,7 @@ func toolSmoke() map[string]map[string]any {
 		"se_new":          {},
 		"se_next":         {},
 		"se_note":         {"text": "the pump is loud"},
+		"se_note_done":    {"ids": "n-000000000000", "why": "it is worked in"},
 		"se_push":         {},
 		"se_retro":        {},
 		"se_release":      {},
@@ -104,8 +106,9 @@ func refusals() map[string]string {
 		"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
 		"se_retro_answer": "this project has no se-flow",
-		"update":          "takes no arguments",
-		"fits":            "R1 has no open look", "step": "switch to a work branch"}
+		"note done":       "no open note has the number", "se_note_done": "no open note has the number",
+		"update": "takes no arguments",
+		"fits":   "R1 has no open look", "step": "switch to a work branch"}
 }
 
 // dead says that nobody answers.

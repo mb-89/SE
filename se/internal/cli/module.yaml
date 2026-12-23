@@ -182,6 +182,7 @@ ports:
   new: {port: call request answer, name: project/new}
   note: {port: call request answer, name: notes/add}
   notes-list: {port: call request note, name: notes/list}
+  notes-done: {port: call request answer, name: notes/done}
   release-start: {port: call request answer, name: release/start}
   confirm: {port: call request verdict, name: release/confirm}
   benchmark: {port: call request answer, name: benchmark/run}

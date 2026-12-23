@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -214,7 +215,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
-	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1}
+	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
 	r.NotChecked = append(r.NotChecked, retro.Missing{What: "the field reports", Why: "each one stands in the issue of its work, and SE does not read GitHub",
 		Remedy: "read the last chapter of each issue that is done"})
 	readNotes(x, &r, clean)
@@ -906,7 +907,11 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
-	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, append(Blessed(x), unfiled(x.Files, r.Number)...)...), "\n"))
+	next := Blessed(x)
+	if !r.NoIssues {
+		next = append(next, unfiled(x.Files, r.Number)...)
+	}
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, next...), "\n"))
 	return out, nil
 }
 
@@ -1077,7 +1082,8 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return Retro{}, err
 	}
-	files := retro.Renewed(string(manifest), last.Facts, n, cs, ds)
+	issues := sio.HasFlow(x.Files)
+	files := retro.Renewed(string(manifest), last.Facts, n, cs, ds, issues)
 	if len(last.Notes) > 0 {
 		maps.Copy(files, retro.Settled(last.Notes))
 	}
@@ -1085,7 +1091,7 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 		return Retro{}, err
 	}
 	page, how := buildPage(x, dir)
-	out := Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs), how)}
+	out := Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs, issues), how)}
 	if len(last.Notes) > 0 {
 		out.Text += "\n" + stay(last.Notes)
 	}
@@ -1153,10 +1159,11 @@ func Blessed(x sio.IO) []string {
 	if len(found) == 0 {
 		return nil
 	}
-	log, _ := x.VCS.LogSince("HEAD", from) // with no log, each one still stands
+	log, _ := x.VCS.LogSince("HEAD", from)  // with no log, each one still stands
+	need, _ := x.Files.Read("docs/need.md") // a requirement of a project without se-flow can take one up
 	var out []string
 	for _, o := range found {
-		if !slices.ContainsFunc(log, func(c sio.Commit) bool {
+		if !bytes.Contains(need, []byte("("+o.name+")")) && !slices.ContainsFunc(log, func(c sio.Commit) bool {
 			return slices.ContainsFunc(c.Trailers, func(t sio.Trailer) bool { return t.Key == retro.Trailer && t.Value == o.name })
 		}) {
 			out = append(out, o.brief)
@@ -1201,10 +1208,13 @@ const (
 func buildPage(x sio.IO, dir string) (page, how string) {
 	vault := dir + "/manifest.md"
 	steps := [][]string{{"obs-document", "--source", vault, "--document", dir + "/" + documentFile},
-		{"obs-html", dir + "/" + documentFile, dir + "/" + pageFile}}
+		{"obs-html", dir + "/" + documentFile, dir + "/" + pageFile, "--style", sio.ObsStyle(x.Env)}}
 	byHand := "report: " + vault + "\nTo build its page with obs: " + strings.Join(steps[0], " ") + " && " + strings.Join(steps[1], " ")
 	if x.Programs == nil {
 		return "", byHand
+	}
+	if !x.Files.Folder(sio.ObsStyle(x.Env)) {
+		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
 	}
 	for _, s := range steps { // unbatched: two look-ups on this machine
 		if !x.Programs.OnPath(s[0], x.Env) {

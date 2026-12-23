@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -114,8 +115,19 @@ const (
 const schemaFile = "model/step.cue"
 
 // Load loads the process model from the .cue files of fsys, with the embedded schema (#StepDef). It gives every
-// use that resolves, and one finding per fault. It keeps no state (DEC-U46); a Cache keeps loads for a caller.
+// use that resolves, and one finding per fault. It keeps no state (DEC-U46); a Cache keeps loads for a caller. The full process
+// built into SE never changes, so a program loads it once: every caller gets the same model, which nobody changes.
 func Load(fsys fs.FS) (*Model, []msg.Finding) {
+	if fsys == processfiles.Full {
+		m, fs := builtin()
+		return m, slices.Clone(fs)
+	}
+	return loadAll(fsys)
+}
+
+var builtin = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
+
+func loadAll(fsys fs.FS) (*Model, []msg.Finding) {
 	files, fs := read(fsys)
 	if fs != nil {
 		return &Model{}, fs
