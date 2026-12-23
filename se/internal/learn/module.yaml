@@ -5,6 +5,7 @@ short: lrn # the prefix of all that the module registers
 commands:
   - name: note
     purpose: record a note with its source, and go on
+    replaces: ["keep a note in a file of your own"]
     help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
     places:
       shell: records the note from the shell
@@ -19,6 +20,7 @@ commands:
         required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
+    replaces: ["read the logs and the chats of the sessions"]
     help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     places:
       shell: writes the report and prints its bottom line and its place
@@ -30,6 +32,18 @@ commands:
         type: bool
         help: run an overhaul now, due or not
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
+  - name: retro answer
+    purpose: write what the person said to the decisions of the retro
+    replaces: ["edit the report of the retro by hand"]
+    help: Writes the person's answers to the decisions of the newest retro into its report. The person says them in the chat, in their own words. An answer counts as the session's, never as an act of the person. Say each decision back with its title first. The answer holds what the issue of each blessed decision must say. Words for "Anything else?" become a private note.
+    places:
+      tool: writes the answers of the person into the report, and gives what each issue must say
+    request: retro/decide
+    inputs:
+      - name: answers
+        type: text
+        help: 'JSON text, a list with one entry for each decision, such as [{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "yes, with the short name"}]. decision is its number or anything-else; act is bless, decline, ask or pick; a pick names its option; text is what the person said. The last question takes the text alone.'
+        required: true
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
@@ -132,6 +146,24 @@ errors:
     remedy: do what the line says, then run se retro again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-017
+    name: learn.retro.none
+    description: There is no retro on this machine, so there is no decision to answer.
+    remedy: run se retro
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-018
+    name: learn.retro.decision
+    description: The newest retro has no decision of this number.
+    remedy: read the report of the newest retro again
+    level: error
+    fixed: what the command needs is not there
+  - id: lrn-019
+    name: learn.retro.answer
+    description: The answer does not fit the decision, so SE did not write it.
+    remedy: do what the line says, then give the answer again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term
@@ -139,8 +171,15 @@ help:
     see: [note, retro]
   - topic: retro
     kind: term
-    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
     see: [retro]
+
+# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
+sentinel:
+  - name: git.retro
+    help: A retro and its times are private, so no commit adds a retro report.
+    expectation: a commit adds no retro report (F57.h)
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -155,7 +194,7 @@ ports:
   list: {port: answer request note, name: notes/list}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
-  accept: {port: answer request answer, name: retro/accept}
+  decide: {port: answer request answer, name: retro/decide}
   store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
@@ -171,8 +210,8 @@ owns:
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
+  - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
-  - {path: "docs/retro/", items: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/learn]

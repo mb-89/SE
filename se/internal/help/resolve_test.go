@@ -204,7 +204,7 @@ func TestTemplateEntryIsFound(t *testing.T) {
 		}
 	}
 	a := Answer(es, "requirement template")
-	for _, w := range []string{"Parents: Item.", "title (from Item)", "verification", "states what SE must do"} {
+	for _, w := range []string{"Parents: Item.", "title (from Item)", "facets", "states what SE must do"} {
 		if !strings.Contains(a.Text, w) {
 			t.Errorf("se help requirement template: %q; want %q", a.Text, w)
 		}

@@ -287,6 +287,7 @@ func TestOfflineFindsEachLoad(t *testing.T) {
 }
 
 // T10: a page that loads from outside fails the build, which names the load and removes the page (F6).
+// serves: F59.a, IF4.c
 func TestBuildRefusesAPageThatLoads(t *testing.T) {
 	r := newRig(t)
 	r.html = `<html><body><img src="https://x.example/a.png"></body></html>`

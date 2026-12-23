@@ -217,6 +217,9 @@ func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
 		return nil, errNoServer
 	}
 	stop, err := c.services.answer(c.nc, e, fn)
+	if err == nil { // the server knows it now: an ask of another connection that comes next finds it
+		err = c.nc.Flush()
+	}
 	return stop, closed(err)
 }
 

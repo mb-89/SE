@@ -11,6 +11,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
 
@@ -87,7 +88,8 @@ func guarded() map[string][]string {
 		"git.no-verify":         {"git push --no-verify"},
 		"git.hooks-path":        {"git config core.hooksPath x"},
 		"git.push-release":      {"git push origin HEAD:release"},
-		"git.dev-branch":        {"git push origin HEAD:main"},
+		"git.push-dev":          {"git push origin HEAD:main"},
+		"git.dev-branch":        {"git branch -f main HEAD"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
@@ -104,7 +106,7 @@ func guarded() map[string][]string {
 	}
 }
 
-// Each guard finds its command in each form of the line, in a project that se-flow manages: each rule holds there. The log
+// Each guard finds its command in each form of the line, in a project that se-flow manages: each rule but one (git.push-dev) holds there. The log
 // tells it: another guard may refuse the line first.
 func TestEachGuardReadsEachForm(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
@@ -130,6 +132,10 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 	})
 	read := 0
 	for name, cmds := range guarded() {
+		kind := "finding"
+		if f := registered(t, name).Flow; f != nil && f.Level == resolve.LevelOff { // another rule decides there
+			kind = "override"
+		}
 		for i := range len(cmds) * len(forms()) {
 			cmd, f := cmds[i/len(forms())], forms()[i%len(forms())]
 			if strings.Contains(cmd, `"`) && !f.quoted {
@@ -140,7 +146,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 				t.Fatal(err)
 			}
 			log := logs(t, h)
-			if !slices.ContainsFunc(log[read:], func(l *msg.Log) bool { return l.Kind == "finding" && strings.HasPrefix(l.Text, name+" ") }) {
+			if !slices.ContainsFunc(log[read:], func(l *msg.Log) bool { return l.Kind == kind && strings.HasPrefix(l.Text, name+" ") }) {
 				t.Errorf("%s in %s: %q", name, f.name, line)
 			}
 			read = len(log)
@@ -152,7 +158,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 // the table above, but for those that judge no command of bash.
 func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
 	rules, _, _ := Join(manifests(t))
-	other := []string{"no-example", "git.handover", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
+	other := []string{"no-example", "git.handover", "git.retro", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
 	for name := range guarded() {
 		if _, ok := rules[name]; !ok {
 			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)

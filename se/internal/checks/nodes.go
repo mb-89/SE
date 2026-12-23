@@ -55,12 +55,7 @@ func facets(text, part string) string {
 	if part == "" {
 		return text
 	}
-	next, begin := byte('a'), []int{} // the facets follow each other: "e. g." is none
-	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
-		if text[m[4]] == next {
-			next, begin = next+1, append(begin, m[4])
-		}
-	}
+	begin := facetsAt(text)
 	if len(begin) == 0 {
 		return text
 	}
@@ -75,6 +70,20 @@ func facets(text, part string) string {
 	}
 	return out
 }
+
+// facetsAt gives where each facet of the text begins. They follow each other, so the "e. g." of a sentence is none.
+func facetsAt(text string) (begin []int) {
+	next := byte('a')
+	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
+		if text[m[4]] == next {
+			next, begin = next+1, append(begin, m[4])
+		}
+	}
+	return begin
+}
+
+// hasFacet says whether the text has the facet of the letter part.
+func hasFacet(text, part string) bool { return int(part[0]-'a') < len(facetsAt(text)) }
 
 // noWord are the marks around a word that say nothing of a value.
 const noWord = ".,;:!?()[]{}\"'`*_|–—-…"
@@ -134,6 +143,9 @@ func kindName(kind string) string {
 	return kind
 }
 
+// hasNodes says whether the file p can give nodes to the trace.
+func hasNodes(p string) bool { return path.Ext(p) == ".md" || isCode(p) || holdsCases(p) }
+
 // nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
 func nodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
@@ -142,6 +154,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b, needs...) {
+			if r.Later {
+				continue // in the backlog: no part of the trace, as an item with state: backlogged
+			}
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
 			for _, id := range r.On {
 				n.rests(id, "serves")
@@ -151,6 +166,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			out = append(out, n)
 		}
 		return out
+	}
+	if holdsCases(p) {
+		return casesIn(p, b)
 	}
 	if !isCode(p) {
 		return nil

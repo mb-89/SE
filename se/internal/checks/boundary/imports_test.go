@@ -1,7 +1,14 @@
 package boundary
 
 import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"io/fs"
 	"os"
+	"path"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -251,6 +258,71 @@ func TestTodaysTree(t *testing.T) {
 	}
 	for _, f := range append(fs, more...) {
 		t.Errorf("%s:%d %s; remedy: %s", f.Path, f.Line, f.Cause, f.Remedy)
+	}
+}
+
+// servers gives each place of the module at fsys, outside the door of the hooks, that opens a web server, and each text that
+// starts the one of obs-html.
+func servers(t *testing.T, fsys fs.FS) (out []string) {
+	t.Helper()
+	opens := map[string][]string{"net/http": {"Server", "Serve", "ServeTLS", "ListenAndServe", "ListenAndServeTLS"},
+		"net": {"Listen", "ListenTCP", "ListenUnix", "ListenConfig"}}
+	err := walkGo(fsys, "the test", func(fset *token.FileSet, p string, f *ast.File) {
+		if strings.HasPrefix(p, "internal/io/localdoor/") {
+			return
+		}
+		names := map[string]string{} // the name in the file -> the import
+		for _, im := range f.Imports {
+			of, _ := strconv.Unquote(im.Path.Value)
+			if name := path.Base(of); im.Name != nil {
+				names[im.Name.Name] = of
+			} else {
+				names[name] = of
+			}
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			said := ""
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				if x, ok := n.X.(*ast.Ident); ok && slices.Contains(opens[names[x.Name]], n.Sel.Name) {
+					said = names[x.Name] + "." + n.Sel.Name
+				}
+			case *ast.BasicLit:
+				if strings.Contains(n.Value, "obs-html serve") {
+					said = "obs-html serve"
+				}
+			}
+			if said != "" {
+				out = append(out, fmt.Sprintf("%s:%d %s", p, fset.Position(n.Pos()).Line, said))
+			}
+			return true
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// IF4.c, DEC-U90: SE serves no page. The local port for the hooks is the one web server of SE, and no door leads to a
+// browser. A program that only asks a server, as the door to GitHub does, is no server.
+func TestOnlyTheLocalDoorListens(t *testing.T) {
+	planted := servers(t, tree(map[string]string{
+		"internal/pages/p.go": "package pages\n\nimport (\n\t\"net\"\n\tweb \"net/http\"\n)\n\n" +
+			"var a, b = net.Listen, web.ListenAndServe\n\nconst c = \"obs-html serve --live\"\n",
+		"internal/io/localdoor/l.go": "package localdoor\n\nimport \"net/http\"\n\nvar s http.Server\n",
+		"internal/io/forge/f.go":     "package forge\n\nimport \"net/http\"\n\nvar c http.Client\n",
+	}))
+	want := []string{"internal/pages/p.go:8 net.Listen", "internal/pages/p.go:8 net/http.ListenAndServe", "internal/pages/p.go:10 obs-html serve"}
+	if !slices.Equal(planted, want) {
+		t.Errorf("planted: %v; want %v", planted, want)
+	}
+	today := os.DirFS(module(t))
+	for _, s := range servers(t, today) {
+		t.Errorf("%s; SE serves no page: give a link or a file", s)
+	}
+	if _, err := fs.Stat(today, "internal/io/browser"); err == nil {
+		t.Error("internal/io/browser is back; SE opens no browser")
 	}
 }
 

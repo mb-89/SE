@@ -64,6 +64,7 @@ func names(ms []retro.Missing, words ...string) bool {
 
 // F57.h, F22.e: a retro writes only its report in the local store: no tracked file changes, no commit is made and no
 // branch goes.
+// serves: F57.h
 func TestRetroChangesNothing(t *testing.T) {
 	x, tree, g, h, _ := retroWorld(t)
 	_ = g.CheckoutNew("done")
@@ -369,6 +370,7 @@ func TestRetroHidesTheHomeFolder(t *testing.T) {
 
 // Q8: no secret and no name of a person reaches the report from a shell line or from what a guard said, also where the
 // report cuts the text.
+// serves: Q8
 func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
 	x, tree, _, h, _ := retroWorld(t)
 	x.Home = "/root"
@@ -450,5 +452,81 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 	}
 	if want := map[string]int{"z1": 2, "a1": 1}; !maps.Equal(got, want) {
 		t.Errorf("calls %v; want %v", got, want)
+	}
+}
+
+// serves: F22.e
+// What the person said in the chat stands in the document of the newest retro and in its report, with their words, the time and
+// the session, never as the person. The next retro names what is blessed and
+// not built, until a commit names it in its trailer.
+func TestAnAnswerFromTheChat(t *testing.T) {
+	x, tree, g, h, c := retroWorld(t)
+	if _, _, err := Decisions(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
+		t.Errorf("no retro: %v", err)
+	}
+	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
+		`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}
+	r := mustRetro(t, x, Ask{})
+	n, ds, err := Decisions(x.Files)
+	if err != nil || n != 1 || len(ds) < 2 {
+		t.Fatalf("%d %+v %v", n, ds, err)
+	}
+	bless := Reply{ds[0].ID, retro.Answer{Act: retro.Bless, Version: ds[0].Version(1), Text: "Yes, in " + "/root/a"}}
+	x.Home = "/root"
+	before, _ := g.Changed("HEAD")
+	silent := bless
+	silent.Text = " "
+	if out, page, err := Decide(x, "s-41", []Reply{silent}); err != nil || page != "" || out[0].Refusal == nil || !strings.Contains(out[0].Refusal.Cause, "no words") {
+		t.Errorf("an answer without words: %+v %q %v", out, page, err)
+	}
+	out, page, err := Decide(x, "s-41", []Reply{bless, {"decision-77", retro.Answer{Act: retro.Bless}}})
+	if err != nil || len(out) != 2 || out[0].Text != "Blessed." || out[0].Refusal != nil || out[1].Refusal == nil || page == "" {
+		t.Fatalf("one good and one bad answer: %+v %v", out, err)
+	}
+	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.By != "session:s-41" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "Yes, in ~/a" {
+		t.Errorf("the document: %+v", ds[0].Answer)
+	}
+	if b, _ := tree.Read(r.Dir + "/" + ds[0].ID + ".md"); !strings.Contains(string(b), "**Blessed.** “Yes, in ~/a”") {
+		t.Errorf("the chapter:\n%s", b)
+	}
+	if after, _ := g.Changed("HEAD"); !slices.Equal(before, after) {
+		t.Errorf("Git sees changes: %v, before %v", after, before)
+	}
+	delete(h.Chats, "c1")
+	c.Advance(time.Hour)
+	want := "blessed: retro-1/" + ds[0].ID + ", " + ds[0].Title
+	if r := mustRetro(t, x, Ask{}); !strings.Contains(r.Text, want) {
+		t.Errorf("%q; want %q", r.Text, want)
+	}
+	if out, _, err := Decide(x, "s-41", []Reply{bless}); err != nil || out[0].Refusal == nil {
+		t.Errorf("an answer to the older retro: %+v %v", out, err)
+	}
+	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/" + ds[0].ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if bs := Blessed(x); len(bs) != 0 {
+		t.Errorf("it is built: %v", bs)
+	}
+}
+
+// serves: F22.b
+// The retro names what it could not read, and the rest still shows: a log that is gone, and the field reports, which stand in
+// the issues.
+func TestReportNamesItsGaps(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`}
+	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+		t.Fatal(err)
+	}
+	r := mustRetro(t, x, Ask{})
+	var all string
+	for p := range retro.Vault(r.Report) {
+		b, _ := tree.Read(r.Dir + "/" + p)
+		all += string(b)
+	}
+	for _, want := range []string{"the log of session gone", "the field reports", "stands in the issue of its work", "# Where the time went", "make all"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("the report lacks %q", want)
+		}
 	}
 }

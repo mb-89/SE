@@ -30,10 +30,13 @@ type Result struct {
 	// test needs a pass with the same rest.
 	Rest string `json:"rest,omitempty"`
 	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
-	Flaky bool    `json:"flaky,omitempty"`
-	line  int     // the line of the test in its file, for its finding
-	out   string  // what a failed test printed
-	took  float64 // the seconds that go gives for it
+	Flaky bool `json:"flaky,omitempty"`
+	// Cases are the results of the cases that the test ran, by the ID of the case: "pass", "fail" or "skip". Only a case that
+	// serves a requirement is kept (checks.CaseOf).
+	Cases map[string]string `json:"cases,omitempty"`
+	line  int               // the line of the test in its file, for its finding
+	out   string            // what a failed test printed
+	took  float64           // the seconds that go gives for it
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -45,7 +48,8 @@ type Results struct {
 	Selected          int      `json:"selected"`
 	SkippedUnaffected int      `json:"skipped_unaffected"`
 	Tests             []Result `json:"tests,omitempty"`
-	// Held are the tests that the run left out and whose last pass holds (pytest-testmon).
+	// Held are the tests that the run left out and whose last pass holds (pytest-testmon), and those that the test command of
+	// the project passed (AllPass).
 	Held []string `json:"held,omitempty"`
 	// What the run saw, for the verdict per requirement (traced.go): when it ran on this tree the first and the last time,
 	// the hash of the code, the text of each requirement that a test serves, and the hash of each of these tests.
@@ -80,7 +84,7 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 }
 
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
-// (C13). A pass or a fail kept before for the same tree stays when its test did not run now: the next result of the test
+// (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
 // is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
 func keepResults(x sio.IO, r Results) error {
 	if state.Mode(x) != "SE" {
@@ -95,6 +99,11 @@ func keepResults(x sio.IO, r Results) error {
 		for _, t := range last.Tests {
 			if (t.Result == "pass" || t.Result == "fail" && t.Inputs != "") && !now[t.ID] {
 				r.Tests = append(slices.Clip(r.Tests), t)
+			}
+		}
+		for _, id := range last.Held {
+			if !now[id] && !slices.Contains(r.Held, id) {
+				r.Held = append(slices.Clip(r.Held), id)
 			}
 		}
 	}
@@ -137,30 +146,30 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
 // each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
 // do not decide it.
-func passed(f sio.Files) map[Result]bool { return passedIn(runs(f)) }
+func passed(f sio.Files) map[pass]bool { return passedIn(runs(f)) }
+
+// pass is the pass of a test for its inputs, and with rest for the rest of the tree too.
+type pass struct{ id, inputs, rest string }
 
 // passedIn is passed of the kept runs.
-func passedIn(kept []Results) map[Result]bool {
-	out := map[Result]bool{}
-	var failed []Result
+func passedIn(kept []Results) map[pass]bool {
+	out := map[pass]bool{}
+	var failed []pass
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			no := t.Result == "fail" || t.Flaky
-			t.Flaky = false
-			alone := t
-			alone.Rest = ""
+			p := pass{t.ID, t.Inputs, t.Rest}
+			alone := pass{id: t.ID, inputs: t.Inputs}
 			switch {
 			case t.Inputs == "":
-			case no:
-				failed = append(failed, t, alone)
+			case t.Result == "fail" || t.Flaky:
+				failed = append(failed, p, alone)
 			case t.Result == "pass":
-				out[t], out[alone] = true, true
+				out[p], out[alone] = true, true
 			}
 		}
 	}
-	for _, t := range failed {
-		t.Result = "pass"
-		delete(out, t)
+	for _, p := range failed {
+		delete(out, p)
 	}
 	return out
 }

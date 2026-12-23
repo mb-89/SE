@@ -258,6 +258,7 @@ func TestBadArgs(t *testing.T) {
 // Y10: the side of each session command is declared: a direct one declares a request; help, next, retro and
 // release need the agent. status goes to the agent too: AB5.2's plugin skill runs se status, and status sends
 // no request. A manifest that breaks either rule is refused.
+// serves: IF4.b
 func TestSidesAreDeclared(t *testing.T) {
 	r := tools(t)
 	agent := map[string]bool{"help": true, "next": true, "retro": true, "release": true, "status": true}

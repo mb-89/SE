@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -227,45 +226,6 @@ func View(p frame.Page, view string) (frame.Page, error) {
 		return p, nil
 	}
 	return p, refuse("the view %q is not known; expected page or document; remedy: choose view=page or view=document", view)
-}
-
-// Served reads the comment files that obs-html serve writes beside a served page (R12, O8).
-type Served struct {
-	Dir   string
-	Files interface {
-		List(dir string) ([]string, error)
-		Read(path string) ([]byte, error)
-	}
-	Intake *Intake
-}
-
-// Poll passes each comments.<principal>.json of Dir to the intake. It keeps no state: an unchanged file changes
-// nothing in the intake (R7). A refused file does not stop the others; the errors come back together.
-func (s Served) Poll(p Page) (Result, error) {
-	names, err := s.Files.List(s.Dir)
-	if err != nil {
-		return Result{}, err
-	}
-	var sum Result
-	var errs []error
-	for _, name := range names {
-		if _, ok := principalOf(path.Base(name)); !ok {
-			continue
-		}
-		b, err := s.Files.Read(name)
-		if err == nil {
-			var r Result
-			r, err = s.Intake.Take(p, b)
-			sum.Added += r.Added
-			sum.Changed += r.Changed
-			sum.Deleted += r.Deleted
-			sum.Same += r.Same
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", name, err))
-		}
-	}
-	return sum, errors.Join(errs...)
 }
 
 // fileNameForm is an author's principal, as obs-html forms it: no accents, lower case, other characters runs of "-".

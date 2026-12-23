@@ -118,12 +118,18 @@ func TestReleaseTags(t *testing.T) {
 	}
 }
 
-// C32 error 1 (F16): an open warning gives no tag, with the finding.
-func TestReleaseOpenWarning(t *testing.T) {
-	x, _, g, _ := releaseWorld(t)
+// openWarning opens one warning, which no check closes.
+func openWarning(t *testing.T, x sio.IO) {
+	t.Helper()
 	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// C32 error 1 (F16): an open warning gives no tag, with the finding.
+func TestReleaseOpenWarning(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	openWarning(t, x)
 	a, out := release(x, "y\n")
 	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: chk-031 warning in se.yaml:1 (main point late)" ||
 		a.Note.Remedy != "put the main point first; then se release" {
@@ -131,6 +137,17 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
 		t.Fatalf("tags %v", tags)
+	}
+}
+
+// An open information stops no release.
+func TestReleaseWithAnInformation(t *testing.T) {
+	x, _, _, _ := releaseWorld(t)
+	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "info", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+		t.Fatal(err)
+	}
+	if a, out := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(out, "passes: all checks") {
+		t.Errorf("got %+v %q", a, out)
 	}
 }
 

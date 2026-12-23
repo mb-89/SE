@@ -82,6 +82,7 @@ func archived(t *testing.T, f *files.Fake) []string {
 }
 
 // PS2.3 (the card, F44.b): a changed template leaves a started document on its version until a person moves it.
+// serves: F44.b
 func TestFrozenUntilMoved(t *testing.T) {
 	s1, f := service(t)
 	create(t, s1, "pugh", matrix, transport(t))

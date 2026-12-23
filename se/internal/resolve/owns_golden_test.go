@@ -49,7 +49,10 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	got := resolve.BuiltinTable()
 	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
 		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
+		"review/":           "pages",   // the files of the pages (PG2.3)
 		"docs/manifest.md":  "work",    // the list of the documents (Story 8)
+		"docs/gates/":       "process", // the notes that the preparation of a gate settles (PS5.3)
+		".se/issues/":       "process", // the text of the issue of a gate (PS5.2)
 		".se/size.said.txt": "work",    // SE told the project's size
 		"skills/.gitkeep":   "process"} // the folder of a module's skills (PS6.1)
 	for p, l := range old.Owners {
@@ -59,7 +62,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}
-	old.Local = append(old.Local, ".se/ids.local", ".se/size.said.txt")
+	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/size.said.txt")
 	slices.Sort(old.Local)
 	if !slices.Equal(got.Local, old.Local) {
 		t.Errorf("local %v, want %v", got.Local, old.Local)

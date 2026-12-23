@@ -207,3 +207,35 @@ func TestEveryTestRunsTheTestCommand(t *testing.T) {
 		}
 	}
 }
+
+// The test command of the project passed: each test that serves a requirement counts as passed on this code. A test that se
+// test saw fail on the same code stays failed, also when a page changed since.
+// serves: F31.b
+func TestAKeptFailStays(t *testing.T) {
+	x, write, out := feeWorld(t)
+	*out = "PASSED tests/test_fee.py::test_free\nFAILED tests/test_fee.py::test_max - assert 20 == 15\n1 failed, 1 passed in 0.01s\n"
+	Test(x, []string{"--all"}, nil)
+	for _, page := range []string{"", "a page\n"} {
+		if page != "" {
+			write("README.md", page)
+		}
+		x.Clock.(*clock.Fake).Advance(time.Minute)
+		if err := AllPass(x); err != nil {
+			t.Fatal(err)
+		}
+		if got := reqStates(t, x); got != "R1 test failed, R2 fine" {
+			t.Errorf("with the page %q: %s", page, got)
+		}
+	}
+	write("fee.py", "def fee(h): return 15\n\n")
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("the code changed: %s", got)
+	}
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	if err := AllPass(x); err != nil {
+		t.Fatal(err)
+	}
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
+		t.Errorf("the command passed on the new code: %s", got)
+	}
+}

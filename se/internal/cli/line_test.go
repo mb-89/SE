@@ -734,3 +734,26 @@ func TestShowNamesTheSetterItKnows(t *testing.T) {
 		}
 	}
 }
+
+// Each command says what it is for and which steps by hand nobody has to do any more, and its help shows both, the same at
+// each call.
+// serves: C5
+func TestEachCommandSaysWhatItReplaces(t *testing.T) {
+	r := tools(t)
+	n := 0
+	for _, place := range []string{resolve.PlaceShell, resolve.PlaceSession, resolve.PlaceTool} {
+		for _, tl := range r.In(place) {
+			n++
+			if tl.Purpose == "" || len(tl.Replaces) == 0 {
+				t.Errorf("%s: the purpose %q, it replaces %q; write both in its manifest", tl.Name, tl.Purpose, tl.Replaces)
+				continue
+			}
+			if h := cli.Help(tl); !strings.Contains(h, "so nobody has to: "+tl.Replaces[0]) || !strings.Contains(h, tl.Purpose) || h != cli.Help(tl) {
+				t.Errorf("the help of %s:\n%s", tl.Name, h)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no command")
+	}
+}

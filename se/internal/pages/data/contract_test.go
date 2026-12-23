@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -17,10 +18,13 @@ func served(t *testing.T) (*hubkit.Hub, *world) {
 	h := hubkit.New(t, instance)
 	w := newWorld(t)
 	must(t, w.list.Register(Page{Name: "plan", Kind: Vault, Content: threeNotes}))
-	m := &Module{List: w.list, Workspace: "ws", Repo: "acme/app", Open: w.open(), Snap: w.doors()}
-	stop, err := m.Serve(h.Port())
-	must(t, err)
-	t.Cleanup(stop)
+	m := &Module{List: w.list, Workspace: "ws", Snap: w.doors()}
+	for name, answer := range map[string]func(msg.Message) ([]msg.Message, error){SnapshotName: m.Snapshot,
+		OpenName: func(ask msg.Message) ([]msg.Message, error) { return AnswerOpen("acme/app", ask) }} {
+		stop, err := h.Port().Answer(name, answer)
+		must(t, err)
+		t.Cleanup(stop)
+	}
 	return h, w
 }
 
@@ -38,10 +42,10 @@ func answer(t *testing.T, ms []msg.Message, err error) *msg.Answer {
 	return a
 }
 
-// pages/open: "se cockpit" and "/se:cockpit" are answered with se-flow's link; no server starts and the element
-// makes no call.
+// pages/open: "se cockpit" and "/se:cockpit" are answered with se-flow's link; the element makes
+// no call.
 func TestContractOpenAnswersTheExamples(t *testing.T) {
-	h, w := served(t)
+	h, _ := served(t)
 	for _, session := range []string{"", "s-41"} {
 		ask := &msg.Request{Kind: OpenName, Args: map[string]any{}, Actor: "person", Proof: "typed command", Session: session}
 		ms, err := h.Ask(OpenName, ask)
@@ -50,12 +54,30 @@ func TestContractOpenAnswersTheExamples(t *testing.T) {
 			t.Errorf("session %q: %+v; want se-flow's link %s", session, a, want)
 		}
 	}
-	if len(w.servers.starts) != 0 || len(*w.browser) != 0 {
-		t.Errorf("starts %v, browser %v; want none", w.servers.starts, *w.browser)
-	}
 	h.Done()
 	if len(h.Made()) != 0 {
 		t.Errorf("calls %v; want none", h.Made())
+	}
+}
+
+// IF4.c: SE serves no page. The cockpit, by its name or by none, is a link; each other page is refused, also one that has a
+// snapshot.
+func TestAnotherPageIsRefused(t *testing.T) {
+	h, _ := served(t)
+	ask := func(page any) ([]msg.Message, error) {
+		return h.Ask(OpenName, &msg.Request{Kind: OpenName, Args: map[string]any{"page": page}, Actor: "person", Proof: "typed command"})
+	}
+	ms, err := ask("cockpit")
+	if a := answer(t, ms, err); a.Link == "" {
+		t.Errorf("cockpit: %+v; want the link", a)
+	}
+	for _, page := range []string{"plan", "status"} {
+		_, err := ask(page)
+		refusal(t, err, page)
+		var r *msg.Refusal
+		if errorsAs(err, &r) && r.ID != errid.PagesUnknown {
+			t.Errorf("%s: refused with %s; want pages.unknown", page, r.ID)
+		}
 	}
 }
 

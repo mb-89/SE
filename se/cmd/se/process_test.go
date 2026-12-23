@@ -3,10 +3,13 @@ package main
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/testkit/hubkit"
@@ -76,6 +79,58 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 		}
 		if !has(c.step) || has(c.gone) {
 			t.Errorf("size %s: step %s is there: %t, step %s: %t; want the first only", c.size, c.step, has(c.step), c.gone, has(c.gone))
+		}
+		// the gates as they are defined, each with its preparation and the folder of its report (F61.a, F61.c)
+		gates := h.Read("steps/gates").Messages
+		if want := map[string]int{"full": 7}[c.size]; len(gates) != want {
+			t.Errorf("size %s: %d gates; want %d", c.size, len(gates), want)
+		}
+		for i, m := range gates {
+			g, prep := m.(*msg.Step), []string{"1.10", "2.4", "3.5", "4.5", "5.7", "6.9", "7.5"}[i]
+			if n := strconv.Itoa(i + 1); g.ID != "gate-"+n || g.State != "" || !slices.Equal(g.Inputs, []string{prep}) || !slices.Equal(g.Owns, []string{"ch" + n + "/gate/"}) {
+				t.Errorf("gate %d: %+v", i+1, g)
+			}
+		}
+	}
+}
+
+// A project whose commits hold steps of the full process goes on with it. When the person then sets the size small, which is the
+// default too, the running SE takes the small one, and the full one again when the line goes.
+func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	seed := func(p, text string) {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	const none, small = "project:\n  name: p\n", "project:\n  name: p\ncomponents: {se: {config: {process: {process.size: small}}}}\n"
+	seed("se.yaml", none)
+	seed("ch6/work-packages/a.md", "a\n")
+	if _, err := g.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: "6.4"}}, []string{"se.yaml", "ch6/work-packages/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	h := hubkit.New(t, process.ModuleName)
+	tell := func(source string) {
+		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
+			Value: "small", Source: source, By: "se", Why: "a test"})
+	}
+	tell("default")
+	defer startSteps(tree, g, h.Hub())()
+	has := func(id string) bool {
+		return slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == id })
+	}
+	if !has("6.4") {
+		t.Fatal("the project does not go on with the full process")
+	}
+	for _, c := range []struct{ yaml, source, step string }{{small, "project", "need"}, {none, "default", "6.4"}} {
+		seed("se.yaml", c.yaml)
+		tell(c.source)
+		for end := time.Now().Add(5 * time.Second); !has(c.step) && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		}
+		if !has(c.step) {
+			t.Errorf("the size from the %s: no step %s", c.source, c.step)
 		}
 	}
 }

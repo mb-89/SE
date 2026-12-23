@@ -104,7 +104,7 @@ func learning(id string) Entry {
 func TestOpenNoteCollectedByNextGate(t *testing.T) {
 	f := files{}
 	h, _ := collectorOn(t, f, &msg.Note{ID: "n-1", Session: "s-41"})
-	path := "docs/retro/notes-3.2.md"
+	path := ".se/retros/notes-3.2.md"
 	h.Script(putAt(t, path, "finding"))
 	text := collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	if !strings.Contains(text, path) || !strings.Contains(text, "1 entry to fill") {
@@ -126,8 +126,8 @@ func TestOpenNoteCollectedByNextGate(t *testing.T) {
 	h.Done()
 }
 
-// C-T2, the card: and by the next retro. A note added after the gate is collected by the retro; an open point is a
-// decision with state open: the note is deleted, the decision is in the report.
+// C-T2, the card: and by the next retro. A note added after the gate is collected by the retro; one that stays open is an
+// open point: the note is deleted, the point is in the report, and in its table (PS2.12).
 func TestNoteCollectedByNextRetro(t *testing.T) {
 	f := files{}
 	h, _ := collectorOn(t, f)
@@ -137,11 +137,10 @@ func TestNoteCollectedByNextRetro(t *testing.T) {
 		t.Fatalf("notes/add: %v", err)
 	}
 	id := ID("s-41", textOf(ask))
-	path := "docs/retro/notes-retro-3.md"
+	path := ".se/retros/notes-retro-3.md"
 	h.Script(putAt(t, path, "finding"))
 	collected(t, h, "work", collectAsk("retro-3", "", "s-41"))
-	f[path] = Report{At: "retro-3", Entries: []Entry{{Note: id, Disposition: "decision",
-		Fields: map[string]string{"question": "do the examples come before the requirement?", "state": "open"}}}}.Render()
+	f[path] = Report{At: "retro-3", Entries: []Entry{{Note: id, Disposition: OpenPoint, Fields: pointFields()}}}.Render()
 	h.Script(putAt(t, path, "finding"))
 	h.Script(deletesOf(t, id, "s-41")...)
 	collected(t, h, "work", collectAsk("retro-3", "", "s-41"))
@@ -152,8 +151,8 @@ func TestNoteCollectedByNextRetro(t *testing.T) {
 	for _, a := range sent(h, "items/put") {
 		body, _ = a.Args["body"].(string)
 	}
-	if !strings.Contains(body, "disposition: decision") || !strings.Contains(body, "state: open") {
-		t.Errorf("the filed report has no open decision: %q", body)
+	if !strings.Contains(body, "disposition: open point") || !strings.Contains(body, "| OP1 | Do the examples come first? | Criticality: medium. Two orders are in use. | decision |") {
+		t.Errorf("the filed report has no open point: %q", body)
 	}
 	h.Done()
 }
@@ -162,7 +161,7 @@ func TestNoteCollectedByNextRetro(t *testing.T) {
 func TestFailingCollectLeavesEveryNote(t *testing.T) {
 	f := files{}
 	h, _ := collectorOn(t, f, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-2", Session: "s-41"})
-	path := "docs/retro/notes-3.2.md"
+	path := ".se/retros/notes-3.2.md"
 	h.Script(putAt(t, path, "finding"))
 	collected(t, h, "process", collectAsk("3.2", "", "s-41"))
 	f[path] = Report{At: "3.2", Entries: []Entry{learning("n-1")}}.Render()
@@ -179,7 +178,7 @@ func TestFailingCollectLeavesEveryNote(t *testing.T) {
 // C-T3: a note in both stores counts once.
 func TestNoteInBothStoresCountsOnce(t *testing.T) {
 	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-1", Session: "s-41"})
-	h.Script(putAt(t, "docs/retro/notes-3.2.md", "finding"))
+	h.Script(putAt(t, ".se/retros/notes-3.2.md", "finding"))
 	if text := collected(t, h, "process", collectAsk("3.2", "", "s-41")); !strings.Contains(text,
 		"1 entry to fill") {
 		t.Errorf("the collect answered %q; want 1 entry to fill", text)
@@ -283,11 +282,6 @@ func TestDispositionsAreOneTable(t *testing.T) {
 	table := append(Dispositions(), Disposition{Name: "escalated", Says: "the person decides", Needs: []string{"to"}})
 	if fs := CheckWith(r, notes, table); len(fs) != 0 {
 		t.Errorf("with the row added: %v; want none", rules(fs))
-	}
-	for _, d := range Dispositions() {
-		if d.Name == "open point" {
-			t.Errorf("the table holds open point; an open point is a decision with state open")
-		}
 	}
 	back, err := Parse(r.Render())
 	if err != nil || back.Entries[0].Fields["to"] != "the person" {

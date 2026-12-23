@@ -558,6 +558,7 @@ func TestSaveFailureWarns(t *testing.T) {
 
 // T10 (the card): 2,000 items index within the Q2.next share of Items, and a restart reads nothing. The cost is
 // counted in instructions (internal/testkit/cost); the wall time is in overhaul_test.go.
+// serves: Q18
 func TestTwoThousandItems(t *testing.T) {
 	const n = 2000
 	// Budgets (ch5/i2/fit/budgets.md, Q2.next): Items has 13 s for a cold index of 2,000 items (Q18), and 0.2 s
@@ -594,6 +595,7 @@ func twoThousand(t *testing.T, n int) *world {
 
 // T11 (Q21.a, Q21.c): at 50,000 items a search, a link query and a hash query each cost at most 100 ms, counted
 // in instructions (internal/testkit/cost). The wall time is in overhaul_test.go.
+// serves: Q21.b, Q21.c
 func TestQueriesAtFiftyThousand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("50,000 items: not in -short")
