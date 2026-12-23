@@ -320,12 +320,12 @@
   "want": {
    "branch_log": {
     "work": [
-     "SE-Step: kickoff"
+     "SE-Step: need"
     ]
    }
   },
   "status": "ready",
-  "note": "Release suite. The next step of a new project is kickoff (C03.e1).",
+  "note": "Release suite. The next step of a new project is need (se/process/small/small.cue).",
   "wave": 2
  },
  {
