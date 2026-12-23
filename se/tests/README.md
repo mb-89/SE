@@ -73,6 +73,15 @@ with its file and line. First come those that tests reach and still pass, then t
 - A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
   not, leave it. There is no score to reach.
 
+## What an act costs on a slow disk
+
+A virus scanner can look at each start of a program and at each open of a file. `TestRealCostOfADay` in `cmd/se` counts both
+for each act of a normal day, and holds each number under its budget. `strace` counts them, so it runs on Linux.
+
+- `SE_REAL=1 se test se/cmd/se/costs_real_test.go::TestRealCostOfADay` counts.
+- `SE_COST_OUT=<folder>` writes what each act started and touched.
+- `SE_COST_PROJECT=<repository>` counts in a clone of that project too, with no budget.
+
 ## Runs
 
 | Command | Runs |
