@@ -24,6 +24,8 @@ var doors = map[string]string{
 		"its starts to PR1",
 	"internal/testkit/cost/cost.go": "the test kit counts instructions: it runs the test binary, or a program, " +
 		"under Valgrind (DEC-U38); only tests use it",
+	"internal/testkit/real/acts_linux.go": "the test kit counts the starts and the opens of a program that leaves others " +
+		"behind: it follows them with strace; only tests use it",
 }
 
 // starts gives why a Go file starts a process, or "": it imports os/exec, or it calls os.StartProcess,

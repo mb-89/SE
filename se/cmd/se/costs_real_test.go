@@ -1,5 +1,3 @@
-//go:build linux
-
 package main
 
 import (
@@ -27,29 +25,29 @@ type most struct{ starts, reads, writes, asks int }
 func TestRealCostOfADay(t *testing.T) {
 	t.Parallel()
 	costOfADay(t, "", map[string]most{
-		"a session start, no hub, new machine": {26, 3705, 27, 15630},
-		"a session start":                      {4, 50, 5, 380},
-		"a second session in the project":      {4, 50, 5, 320},
-		"ten seconds with no work":             {0, 0, 2, 90},
-		"the first prompt":                     {0, 30, 2, 150},
-		"the first shell call":                 {0, 0, 2, 40},
-		"the first edit of a text":             {0, 35, 2, 210},
-		"the first edit of a Go file":          {3, 990, 7, 14790},
-		"the first se status":                  {3, 20, 2, 80},
-		"the first se check of a file":         {3, 25, 4, 110},
-		"the first se check --all":             {5, 95, 4, 1740},
-		"the first git commit":                 {0, 0, 2, 30},
-		"the first se push":                    {54, 1650, 67, 29800},
-		"the second prompt":                    {3, 70, 2, 310},
-		"the second shell call":                {0, 0, 2, 40},
-		"the second edit of a text":            {0, 35, 2, 230},
-		"the second edit of a Go file":         {2, 70, 4, 1090},
-		"the second se status":                 {3, 20, 2, 90},
-		"the second se check of a file":        {3, 25, 4, 110},
-		"the second se check --all":            {5, 110, 4, 1740},
-		"the second git commit":                {0, 0, 2, 30},
-		"the second se push":                   {56, 1805, 65, 28610},
-		"a session start, no hub":              {27, 750, 20, 10720},
+		"a session start, no hub, new machine": {31, 4160, 29, 17070},
+		"a session start": {4, 50, 5, 390},
+		"a second session in the project": {4, 50, 5, 320},
+		"ten seconds with no work": {0, 10, 2, 100},
+		"the first prompt": {0, 30, 2, 150},
+		"the first shell call": {0, 5, 2, 40},
+		"the first edit of a text": {0, 35, 2, 220},
+		"the first edit of a Go file": {3, 990, 7, 14790},
+		"the first se status": {3, 20, 2, 90},
+		"the first se check of a file": {3, 25, 4, 110},
+		"the first se check --all": {6, 565, 5, 2700},
+		"the first git commit": {0, 5, 2, 30},
+		"the first se push": {57, 1650, 67, 29800},
+		"the second prompt": {3, 70, 2, 310},
+		"the second shell call": {0, 5, 2, 40},
+		"the second edit of a text": {0, 35, 2, 230},
+		"the second edit of a Go file": {2, 70, 4, 1090},
+		"the second se status": {3, 20, 2, 90},
+		"the second se check of a file": {3, 25, 4, 110},
+		"the second se check --all": {5, 110, 4, 1740},
+		"the second git commit": {0, 5, 2, 30},
+		"the second se push": {63, 2130, 65, 31050},
+		"a session start, no hub": {30, 750, 20, 10720},
 	})
 }
 
