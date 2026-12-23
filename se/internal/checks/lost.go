@@ -2,6 +2,7 @@ package checks
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"path"
 	"regexp"
@@ -28,29 +29,43 @@ func (t thing) String() string { return t.kind + " " + t.name }
 // LostInJoins looks at each join among the commits of to that from lacks. A join lost a thing that it does not have, and that
 // one parent added or that every parent had. A thing that one parent took away is no loss, nor one that is back at to. A
 // join says that it is on purpose when its message, or that of a later commit up to to, has the name of the thing.
-// A join whose parents have no common commit here, as in a shallow clone, is not compared.
-func LostInJoins(x sio.IO, from, to string) ([]Finding, error) {
+// In a shallow clone it brings the missing commits from the remote ("" for none), only back to where the sides of a join went
+// apart; left is the number of the joins for which it could not, and which are not compared.
+func LostInJoins(x sio.IO, remote, from, to string) (found []Finding, left int, err error) {
 	g := x.VCS
 	joins, err := g.Joins(from + ".." + to)
 	if err != nil || len(joins) == 0 {
-		return nil, err
+		return nil, 0, err
+	}
+	for _, by := range deeper() {
+		var cut []string
+		for _, j := range joins {
+			cut = append(cut, j.Cut...)
+		}
+		slices.Sort(cut)
+		if cut = slices.Compact(cut); len(cut) == 0 || remote == "" || g.Deepen(remote, by, cut) != nil {
+			break // with no way to the remote, the joins that are whole here are compared
+		}
+		if joins, err = g.Joins(from + ".." + to); err != nil {
+			return nil, 0, err
+		}
 	}
 	needs := newRun(x).needs()
-	var found []Finding
 	for _, j := range joins {
-		if len(j.Bases) == 0 {
+		if len(j.Cut) > 0 {
+			left++
 			continue
 		}
 		lost, err := lostIn(g, j, to, needs)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if len(lost) == 0 {
 			continue
 		}
 		cs, err := g.Log(j.ID + ".." + to) // not the commits before: the one that added the thing names it too
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		said := j.Message
 		for _, c := range cs {
@@ -66,7 +81,19 @@ func LostInJoins(x sio.IO, from, to string) ([]Finding, error) {
 				Remedy: fmt.Sprintf("bring it back from %.7s; or say why it goes, with its name, in the message of a commit", l.parent)})
 		}
 	}
-	return InForce(x, found), nil
+	return InForce(x, found), left, nil
+}
+
+// deeper are the commits that each try to deepen a shallow clone brings: few first, for a join is mostly of today.
+func deeper() []int { return []int{100, 400, 1600} }
+
+// NotCompared says how many joins a push did not compare, and what helps.
+func NotCompared(left int, remote string) (cause, remedy string) {
+	joins := "1 join"
+	if left > 1 {
+		joins = fmt.Sprintf("%d joins", left)
+	}
+	return joins + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
 }
 
 // loss is a thing that a join lost, with the file and the parent that have it.

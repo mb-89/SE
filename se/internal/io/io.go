@@ -121,10 +121,12 @@ type Commit struct {
 	Files    []string
 }
 
-// Join is a commit that joins its parents. Bases are the newest commits that its parents have in common.
+// Join is a commit that joins its parents. Bases are the newest commits that its parents have in common; none for histories that
+// never met. Cut are the commits at which this clone cuts the history between the parents and Bases (a shallow clone): with any,
+// Bases can be wrong.
 type Join struct {
-	ID, Message    string
-	Parents, Bases []string
+	ID, Message         string
+	Parents, Bases, Cut []string
 }
 
 // Sent is a commit of a push with the lines that it adds. Its Files are not read.
@@ -210,8 +212,10 @@ type VersionControl interface {
 	Unpushed(base, branch string) ([]string, error)
 
 	// Joins gives the commits of ref with more than one parent, newest first, each with its parents and the commits from which
-	// they went apart; none of these where this clone holds none. ref may be a range "a..b". No file is read.
+	// they went apart. ref may be a range "a..b". No file is read.
 	Joins(ref string) ([]Join, error)
+	// Deepen brings up to by more commits of the history before each of the commits cut, at which this clone cuts it (Join.Cut).
+	Deepen(remote string, by int, cut []string) error
 
 	// Outgoing gives what a push of ref to the remote sends (WQ4.4): the addresses that git pushes to, and each commit of ref
 	// that no branch of the remote has here, newest first, with the lines that it adds. Of a merge these are the lines that

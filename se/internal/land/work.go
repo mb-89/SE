@@ -103,8 +103,10 @@ func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
+	unseen := 0
 	if far.ID != "" {
-		lost, err := checks.LostInJoins(x, far.ID, head.ID)
+		var lost []checks.Finding
+		lost, unseen, err = checks.LostInJoins(x, remote, far.ID, head.ID)
 		if err != nil {
 			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+vcs.Line(err)+")", "se push again")
 		}
@@ -119,7 +121,11 @@ func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
-	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main, done)
+	a := cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))
+	if unseen > 0 {
+		a = a.Warn(checks.NotCompared(unseen, remote))
+	}
+	return left(x, r.Tell(a), remote, main, done)
 }
 
 // done says that a push is the whole push.
