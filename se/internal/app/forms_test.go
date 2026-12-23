@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/cli"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -70,8 +71,34 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 		}
 	}
 	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
+	if s.Chapter < 5 && !s.Gate { // no form there: the commit alone is enough, and quicker than the command
+		if a := state.CommitStep(x, s.ID, state.Ending{Own: true}); a.Kind != cli.Done {
+			t.Fatalf("the step %s: %+v", s.ID, a)
+		}
+		return
+	}
 	if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 		t.Fatalf("se %s: %d %q %q", s.ID, code, out, errs)
+	}
+}
+
+// before ends by hand the steps that the step to reads, directly or through other steps, but for those in not.
+func before(t *testing.T, x sio.IO, seed func(p, text string), to string, not ...string) {
+	t.Helper()
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	needs := map[string]bool{to: true}
+	for _, s := range slices.Backward(model) {
+		for _, in := range s.Inputs {
+			needs[in] = needs[in] || needs[s.ID] && !s.Gate
+		}
+	}
+	for _, s := range model {
+		if needs[s.ID] && s.ID != to && !s.Gate && !slices.Contains(not, s.ID) {
+			plain(t, x, seed, s)
+		}
 	}
 }
 
@@ -168,15 +195,7 @@ func stepOf(t *testing.T, x sio.IO, id string) state.Step {
 // with an old draft of a matrix beside the text too, and SE makes no second file and changes none.
 func TestAFileFromBeforeTheFormsStays(t *testing.T) {
 	x, seed, ask := formed(t)
-	model, _ := state.Model(x.Files, x.VCS)
-	for _, s := range model {
-		if s.Chapter < 5 || s.ID == "5.0" || s.ID == "5.1" {
-			plain(t, x, seed, s)
-		}
-		if s.Gate && s.Chapter < 5 {
-			blesses(t, x, s.ID)
-		}
-	}
+	before(t, x, seed, "5.1")
 	const draft = "ch5/pugh-matrix/old.md"
 	if err := ask(sedoc.CreateName, map[string]any{"template": "pugh", "path": draft, "instance": map[string]any{"title": "Old"}}); err != nil {
 		t.Fatal(err)
@@ -203,15 +222,7 @@ func TestAFileFromBeforeTheFormsStays(t *testing.T) {
 // stand for its own. With no documents' part the step asks for a file as before.
 func TestAFormMayBeLeftOut(t *testing.T) {
 	x, seed, ask := formed(t)
-	model, _ := state.Model(x.Files, x.VCS)
-	for _, s := range model {
-		if s.Chapter < 5 || s.ID == "5.0" || s.ID == "5.1" {
-			plain(t, x, seed, s)
-		}
-		if s.Gate && s.Chapter < 5 {
-			blesses(t, x, s.ID)
-		}
-	}
+	before(t, x, seed, "5.3", "5.2")
 	_, out, _ := run(x, "", "5.2")
 	for _, w := range []string{"made ch5/spikes/sp1.md ", "se doc create se-std/form/spike ch5/spikes/sp2.md", `write "Skipped: <why>" in ch5/spikes/skipped.md`} {
 		if !strings.Contains(out, w) {
