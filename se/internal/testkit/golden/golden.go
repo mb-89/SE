@@ -18,5 +18,9 @@ func Renew() bool { return flag.Lookup("update").Value.String() == "true" }
 func Remedy(t testing.TB) string {
 	_, file, _, _ := runtime.Caller(1)
 	name, _, _ := strings.Cut(t.Name(), "/")
-	return "se test --update " + file[strings.LastIndex("/"+file, "/se/internal/"):] + "::" + name
+	at := -1 // where the path from the top of the repository begins; the folder of the clone can be se too
+	for _, d := range []string{"/se/internal/", "/se/cmd/", "/se/tests/"} {
+		at = max(at, strings.LastIndex("/"+file, d))
+	}
+	return "se test --update " + file[max(at, 0):] + "::" + name
 }

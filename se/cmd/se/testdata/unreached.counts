@@ -1,5 +1,6 @@
 internal/agent 7
 internal/agent/notes 24
+internal/components 4
 internal/help 1
 internal/hub 12
 internal/io/forge 36
@@ -26,7 +27,6 @@ internal/process/vale 17
 internal/release 4
 internal/resolve 5
 internal/sedoc 4
-internal/settings 4
 internal/templates 8
 internal/testsel 4
 internal/vc 32

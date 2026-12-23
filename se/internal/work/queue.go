@@ -14,7 +14,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/issues"
 	"se/internal/msg"
 )
 
@@ -54,7 +53,7 @@ func waitingIn(data []byte) Waiting {
 func originOf(mem *files.Memory, top string) (string, error) {
 	g := &vcs.Real{Dir: top, Memory: mem}
 	defer func() { _ = g.Close() }()
-	return issues.Origin(g)
+	return vcs.Origin(g)
 }
 
 // gitSettings gives a mark of the repository's own Git settings at top, which hold its remotes: each change of them
