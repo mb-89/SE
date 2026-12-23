@@ -122,7 +122,7 @@
  {
   "id": "S11.u4.e1",
   "source": "stories/story-11-build-your-product-on-two-fronts.md",
-  "text": "page: cockpit: open the progress map # expect: SE starts workers when 5 or fewer items wait for you, and lets them stop above 10 (F57.c); there is no fixed cap",
+  "text": "page: cockpit: open the progress map # expect: no new design starts while more than 10 issues wait for you; builds go on (F57.c)",
   "serves": [
    "S11.r4"
   ],

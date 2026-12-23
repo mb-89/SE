@@ -30,11 +30,11 @@ facets:
       pass: 'Test per facet against the harness fake; one demonstration in a real session. Definitions: chapter 6.1'
   - letter: d
     name: Child sessions
-    text: SE starts delegated work as child sessions with a brief, and takes back their DONE and field report.
+    text: 'delegated work runs as sessions of the harness, each with a brief: the issue, its phase and the integrator to report to. The integrator of se-flow starts them. A worker reports when it has claimed and when it ends, and its hand-in stands on the issue.'
     traces: [UC4, Efficiency]
     verification:
-      methods: [test, demonstration]
-      pass: 'Test per facet against the harness fake; one demonstration in a real session. Definitions: chapter 6.1'
+      methods: [test]
+      pass: 'Test: a round names for each worker its title, model, repository and brief; a worker with no report after start_check_min is looked at'
   - letter: e
     name: Transcript
     text: SE reads the harness's transcript for times, commands and tokens (F22.a).

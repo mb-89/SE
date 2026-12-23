@@ -15,11 +15,11 @@ facets:
       pass: 'Test per facet against the Git and GitHub fakes. Test once against GitHub. Test: the dispatcher''s repeated reads are conditional (ETag). Inspection: the repository''s documentation reads without the issues. Test: an issue closes only after its package''s pull request is merged'
   - letter: b
     name: Plan and progress
-    text: GitHub issues hold the plan and its progress. There is one issue per work package, blocked-by links for the order, the assignee for whose turn it is. Each package's design input and output, with their blesses, are written into its issue body. Their shape there is one that agents read and the cockpit renders as HTML. The dispatcher reads its queue with conditional requests. Only SE closes an issue, after its package's pull request is merged; agents cannot close issues. A pull request names its issue without a closing keyword.
+    text: GitHub issues hold the plan and its progress. There is one issue per work package, with links to what it waits for and a label for its state. Its design, its output and each yes stand on the issue, in a form that agents read and the cockpit shows. Agents change an issue only through se-flow, which checks each write. se-flow reads GitHub with conditional requests into a saved copy that all sessions of a machine share. An answer that the person gives without a connection waits in the cockpit and goes out later. Only se-flow closes an issue, once the dev branch has its work; a pull request names its issue without a closing keyword.
     traces: [UC15]
     verification:
       methods: [test, inspection]
-      pass: 'Test per facet against the Git and GitHub fakes. Test once against GitHub. Test: the dispatcher''s repeated reads are conditional (ETag). Inspection: the repository''s documentation reads without the issues. Test: an issue closes only after its package''s pull request is merged'
+      pass: 'Test: a write that the template does not allow is refused and names each gap. Test: a second read of an unchanged list costs no request of GitHub''s limit. Test: an answer given offline is sent once. Test: an issue closes only after its work is in the dev branch'
   - letter: c
     name: Repository
     text: results and permanent documentation go into the repository, which stands on its own without the issues. Issues may refer to the repository; the repository refers to an issue only with good reason. A decision taken in an issue is written down as a decision in the repository.

@@ -21,12 +21,10 @@ facets:
       pass: Demonstration with a browser only, offline
   - letter: c
     name: Take
-    text: |-
-      a taken package comes back as a branch of the project's repository (F57.d).
-      As defined in chapter 6.1.
+    text: a colleague's work comes back as a branch of the project's repository. The person or an agent claims its issue, joins the branch and hands it in (F57.d). As defined in chapter 6.1.
     verification:
       methods: [test]
-      pass: 'Test: a package branch from a colleague enters the queue'
+      pass: 'Test: an output with the commits of a colleague waits in the queue like any other'
 why: A team works with SE even where only one person runs it
 traces: [UC17, UC15]
 adds: The files and branches exchanged with colleagues

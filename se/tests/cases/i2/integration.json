@@ -302,7 +302,7 @@
  {
   "id": "IT13",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT13 (F57.c): given the flow on with the shipped marks 5 and 10, and a fake queue whose count the test sets; then the low mark set to 3; when the count is 7, then 5, then 11, with more design inputs than outputs waiting; then, with the low mark 3, the count is 5; then the marks read 5 and 10 from the settings; at 7 the number of workers stays; at 5 SE starts one, and it goes to the build front; at 11 one worker finishes its current package and stops; with the low mark 3, at 5 no worker starts",
+  "text": "IT13 (F57.c): given se-flow with review_floor 3 and review_ceiling 10, and a fake GitHub whose count of waiting issues the test sets; designs and builds are ready, and one design is a step further out than depth; when a round runs with 7 issues waiting, then with 11, then with 2; then the marks come from the settings; at 7 designs and builds start; at 11 builds start and no new design does; at 2 the design one step further out starts too",
   "serves": [
    "IT13",
    "F57.c"
@@ -352,7 +352,7 @@
  {
   "id": "IT15",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT15 (F57.b): given a plan and acceptance tests that are not blessed; when the dispatcher is asked to start a build; then the person presses \"Bless\" on the plan (plan/bless); then the dispatcher is asked again; then the first start is refused with Q5; after the bless the build starts, and before any package is built every acceptance test and integration test is red",
+  "text": "IT15 (F57.b): given an issue with a design that waits for its yes; when a round runs; then the person blesses the design; then a round runs again; then the first round starts no build of it; after the yes the build starts, and the output says why its tests were red first",
   "serves": [
    "IT15",
    "F57.b"
@@ -377,7 +377,7 @@
  {
   "id": "IT16",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT16 (F57.d): given one ready package; when a cloud worker, a local session, a colleague's agent and a person with the HTML form each take it in turn after a reset; once a second taker tries after a take; and once two takers try at the same time; then each take gives one owner, work/packages names the taker, and its output waits in the queue; the take after a take is refused with Q5; of the two at once, one take is refused with Q5",
+  "text": "IT16 (F57.d): given one ready issue; when a session, a run on GitHub and a person each claim it in turn after a reset; once a second taker tries after a claim; and once two takers try at the same time; then each claim gives one owner, the issue names the taker, and its output waits in the queue; the claim after a claim is refused with Q5; of the two at once, one is refused with Q5",
   "serves": [
    "IT16",
    "F57.d"
@@ -427,7 +427,7 @@
  {
   "id": "IT18",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT18 (F57.i): given packages A, then B built on A, both blessed; and a frozen design C whose input changes twice; when the person sends A's output back; C's input changes a word that changes no decision, goal or test; then a decision C rests on changes; then B is sent back with A; after the first change C is aligned with no note, its bless stands and its version history shows the change; the second change puts an align note on C for the person",
+  "text": "IT18 (F57.i): given issue A; issue B, which waits for A; and a blessed design C that uses a requirement; when the person sends A's output back; the wording of the requirement changes; then what the requirement asks for changes; then the comment on A names B, and B stays where it is; after the first change C has a line in its history and no open point, and its yes stands; the second change puts one open point on C, and C waits for the person",
   "serves": [
    "IT18",
    "F57.i"
@@ -452,7 +452,7 @@
  {
   "id": "IT19",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT19 (F58.a): given a 6.7 plan with two streams in chapter 7 and their sync points; when a stream is extended past gate 7, another into iteration 3, and a third is put in chapter 8; then the plan holds both streams with their sync points; the three changes are refused with Q5; the streams inside chapter 7 are kept",
+  "text": "IT19 (F58.a): given two chains of issues that do not wait for each other, and an issue that waits for a gate; when a round runs before the gate is met and after it; then the first issues of both chains start in one round; the issue behind the gate starts only after the gate is met",
   "serves": [
    "IT19",
    "F58.a"
