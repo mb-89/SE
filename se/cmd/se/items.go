@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -19,7 +20,6 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/resolve"
 	"se/internal/state"
 )
 
@@ -41,43 +41,92 @@ func indexFolder(env map[string]string, top string) (string, error) {
 // memoryFile is the name of the kept memory of the files in that folder (files.Keep).
 const memoryFile = "files.gob"
 
+// keptPlaces are the projects whose memory of the files a process keeps, by the top folder.
+type keptPlaces struct {
+	mu sync.Mutex // held for a moment only: nothing reads a disk under it
+	of map[string]*keptPlace
+}
+
+// keptPlace is one of them. Its lock is its own: a folder that does not answer holds no other project.
+type keptPlace struct {
+	mu   sync.Mutex
+	stop func() // nil: it is not kept
+}
+
+// look runs keep for the project at top, which gives its stop, unless the project is kept.
+func (k *keptPlaces) look(top string, keep func() (stop func())) {
+	k.mu.Lock()
+	p := k.of[top]
+	if p == nil {
+		p = &keptPlace{}
+		if k.of == nil {
+			k.of = map[string]*keptPlace{}
+		}
+		k.of[top] = p
+	}
+	k.mu.Unlock()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stop == nil {
+		p.stop = keep()
+	}
+}
+
+// end stops every keeping. One whose folder does not answer is left: the process ends.
+func (k *keptPlaces) end() {
+	k.mu.Lock()
+	places := slices.Collect(maps.Values(k.of))
+	k.of = nil
+	k.mu.Unlock()
+	for _, p := range places {
+		if p.mu.TryLock() {
+			if p.stop != nil {
+				p.stop()
+			}
+			p.mu.Unlock()
+		}
+	}
+}
+
 // remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
 // only when the file changed (files.Keep). name is the file.
 func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
-	var mu sync.Mutex
-	stops := map[string]func(){} // by the top folder
+	places := &keptPlaces{}
 	return func(p module.Part) module.Part {
 		return func(h module.Host) (func(), error) {
 			h.Memory = mem
 			h.Each(func(top string, _ sio.Hub) func() {
-				mu.Lock()
-				defer mu.Unlock()
-				if stops[top] != nil || programs.StampOf(filepath.Join(top, sio.ProjectFile)) == "" {
-					return nil // SE keeps nothing of a folder that is no SE project
-				}
-				if folder, err := indexFolder(h.Env, top); err == nil {
-					if _, err := statedir.Open(folder, top); err == nil {
-						stops[top] = mem.Keep(folder, name, top, resolve.BuiltinTable().Local, clock.Real{})
-					}
-				}
-				if stop := stops[top]; stop != nil && !sio.IsProject(disk(mem, h.Env, top)) { // the se.yaml of another tool
-					stop()
-					delete(stops, top)
-				}
+				places.look(top, func() func() { return keepMemory(mem, name, h.Env, top) })
 				return nil
 			})
 			end, err := p(h)
 			return func() {
-				mu.Lock()
-				for top, stop := range stops { // first: then no part waits for the kept memory any more
-					stop()
-					delete(stops, top)
-				}
-				mu.Unlock()
+				places.end() // first: then no part waits for the kept memory any more
 				end()
 			}, err
 		}
 	}
+}
+
+// keepMemory keeps mem for the project at top in the file name, and gives the stop; nil: SE keeps nothing of a folder that is no
+// SE project.
+func keepMemory(mem *files.Memory, name string, env map[string]string, top string) func() {
+	if programs.StampOf(filepath.Join(top, sio.ProjectFile)) == "" {
+		return nil
+	}
+	folder, err := indexFolder(env, top)
+	if err != nil {
+		return nil
+	}
+	if _, err := statedir.Open(folder, top); err != nil {
+		return nil
+	}
+	stop := mem.Keep(folder, name, top, world.Table(mem).Local, clock.Real{})
+	if !sio.IsProject(disk(mem, env, top)) { // the se.yaml of another tool
+		stop()
+		return nil
+	}
+	return stop
 }
 
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. With watches the index
@@ -92,7 +141,8 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	if err != nil {
 		return func() {}
 	}
-	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
+	table, tree := world.Table(mem), world.Disk(mem, env, top)
+	tree.Rules.Owners = maps.Clone(tree.Rules.Owners)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := files.Patient(tree), table.Local
 	owned, stopSteps := followSteps(p)

@@ -32,7 +32,7 @@ func (m *Local) forwarded(top string, h sio.Hub, through func(Conn) Conn, module
 	}
 	f, err := newForward(ends[0], Host{Workspace: func(t string) (sio.Hub, bool) { return h, t == top },
 		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {},
-		Each: func(func(string, sio.Hub) func()) {}}, modules)
+		Each: func(func(string, sio.Hub) func()) {}}, modules, "")
 	if err != nil {
 		return nil, nil, err
 	}

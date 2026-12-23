@@ -3,9 +3,11 @@ package module
 import (
 	"encoding/json"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -151,7 +153,7 @@ func TestAHungProjectHoldsNoOtherInTheModuleHost(t *testing.T) {
 // A part that breaks in one project ends neither the process nor the parts after it, there and in every other project: the
 // guard of all of them may run beside it. The hub gets a finding that names the project.
 func TestAPartThatBreaksInOneProjectEndsNoOther(t *testing.T) {
-	l := &telling{link: link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/bad", Workspace: "bad", Run: 1}, {Top: "/w/b", Workspace: "b", Run: 1}}}}
+	l := &telling{lists: lists{link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/bad", Workspace: "bad", Run: 1}, {Top: "/w/b", Workspace: "b", Run: 1}}}}}
 	h := Remote(l, nil)
 	h.Each(func(top string, _ sio.Hub) func() {
 		if top == "/w/bad" {
@@ -159,14 +161,26 @@ func TestAPartThatBreaksInOneProjectEndsNoOther(t *testing.T) {
 		}
 		return func() { panic("a fault of its stop") }
 	})
+	var mu sync.Mutex
 	var guarded []string
-	h.Each(func(top string, _ sio.Hub) func() { guarded = append(guarded, top); return nil })
+	h.Each(func(top string, _ sio.Hub) func() {
+		mu.Lock()
+		defer mu.Unlock()
+		guarded = append(guarded, top)
+		return nil
+	})
+	h.Workspace("/w/bad") // each waits for the parts of its project
+	h.Workspace("/w/b")
+	mu.Lock()
+	defer mu.Unlock()
 	slices.Sort(guarded)
 	if !slices.Equal(guarded, []string{"/w/b", "/w/bad"}) {
 		t.Errorf("the next part started in %v; want both projects", guarded)
 	}
 	again, _ := json.Marshal(Opened{Top: "/w/b", Workspace: "b", Run: 2}) // the parts stop, and start again
+	mu.Unlock()
 	l.served[WorkspacesSubject](again)
+	mu.Lock()
 	if len(guarded) != 3 {
 		t.Errorf("after a stop that broke the next part started %d times; want 3", len(guarded))
 	}
@@ -177,15 +191,61 @@ func TestAPartThatBreaksInOneProjectEndsNoOther(t *testing.T) {
 
 // telling is a link that keeps the findings which the process tells.
 type telling struct {
-	link
+	lists
+	mu   sync.Mutex
 	told []string
 }
 
 func (l *telling) Publish(subject string, b []byte) error {
 	if subject == FindingSubject {
+		l.mu.Lock()
+		defer l.mu.Unlock()
 		l.told = append(l.told, string(b))
 	}
 	return nil
+}
+
+// The projects start side by side, and Each waits for none: the door opens at once, however many there are. Who asks for a
+// workspace waits for the parts of that one alone, and for a project that hangs not for long.
+func TestTheDoorWaitsForItsOwnProjectAlone(t *testing.T) {
+	never, slow := make(chan struct{}), make(chan struct{})
+	defer close(never)
+	l := &lists{link: link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/hung", Workspace: "hung", Run: 1}, {Top: "/w/slow", Workspace: "slow", Run: 1}}}}
+	h := Remote(l, nil)
+	from := time.Now()
+	var ran atomic.Bool
+	h.Each(func(top string, _ sio.Hub) func() {
+		if top == "/w/hung" {
+			<-never
+		}
+		<-slow
+		ran.Store(true)
+		return nil
+	})
+	if d := time.Since(from); d > time.Second {
+		t.Errorf("the door waits %s for the projects", d)
+	}
+	go func() { time.Sleep(50 * time.Millisecond); close(slow) }()
+	if _, ok := h.Workspace("/w/slow"); !ok || !ran.Load() {
+		t.Errorf("the workspace is given out: %v, and its parts started: %v; want both", ok, ran.Load())
+	}
+	from = time.Now()
+	if _, ok := h.Workspace("/w/hung"); !ok || time.Since(from) > HostWait {
+		t.Errorf("a project that hangs: %v after %s; a hook waits 2 s in all", ok, time.Since(from))
+	}
+}
+
+// lists is a link whose hub opens a workspace under the name of its folder.
+type lists struct{ link }
+
+func (l *lists) Request(subject string, b []byte, d time.Duration) ([]byte, error) {
+	if subject != OpenSubject {
+		return l.link.Request(subject, b, d)
+	}
+	var o Opened
+	_ = json.Unmarshal(b, &o)
+	o.Workspace = path.Base(o.Top)
+	return json.Marshal(o)
 }
 
 // A program that a module starts gets neither the module's name nor its token.

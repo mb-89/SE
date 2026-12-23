@@ -282,7 +282,8 @@ type remote struct {
 // newID gives a new id for a watch or a responder.
 func (r *remote) newID() string { return r.prefix + "-" + strconv.FormatInt(r.ids.Add(1), 10) }
 
-// workspace asks the hub to open the workspace of top.
+// workspace asks the hub to open the workspace of top, and waits for the parts of this process there: a hook that comes first
+// meets the guard.
 func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
@@ -292,10 +293,20 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
+	r.mu.Lock()
+	w := r.opens[o.Workspace]
+	r.mu.Unlock()
+	if w != nil {
+		AtMost(partsWait, func() { r.start(w) }) // it ends once each part has started there
+	}
 	return remoteHub{r: r, ws: o}, true
 }
 
-// each adds start and runs it for each workspace open now and later. The first call listens for the
+// partsWait is how long who asks for a workspace waits for the parts that start in it: a hook waits 2 s in all.
+const partsWait = 1500 * time.Millisecond
+
+// each adds start and runs it for each workspace open now and later. It waits for none of those open now, which start side by
+// side: with many projects the door would open late (workspace). The first call listens for the
 // workspaces, then asks for those open already.
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
@@ -303,7 +314,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
 	for _, w := range opens {
-		r.start(w)
+		go r.start(w)
 	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
@@ -317,7 +328,9 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 		var os []Opened
 		if err == nil && json.Unmarshal(b, &os) == nil {
 			for _, o := range os {
-				r.opened(o)
+				if w := r.place(o); w != nil {
+					go r.start(w)
+				}
 			}
 		}
 	})
@@ -334,19 +347,25 @@ type openPlace struct {
 
 // opened runs every starter for the workspace o, once for each run of it.
 func (r *remote) opened(o Opened) {
+	if w := r.place(o); w != nil {
+		r.start(w)
+	}
+}
+
+// place takes the word o of the hub and gives its workspace; nil: it says nothing new.
+func (r *remote) place(o Opened) *openPlace {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	w := r.opens[o.Workspace]
 	if o.Workspace == "" || w != nil && o.Run <= w.now.Run {
-		r.mu.Unlock()
-		return
+		return nil
 	}
 	if w == nil {
 		w = &openPlace{}
 		r.opens[o.Workspace] = w
 	}
 	w.now = o
-	r.mu.Unlock()
-	r.start(w)
+	return w
 }
 
 // start runs the starters that did not run in the last run of the workspace w; those of an older run stop first. It
@@ -381,12 +400,17 @@ func (r *remote) guarded(top, does string, fn func()) {
 	if err == nil {
 		return
 	}
+	b, _ := json.Marshal(Broke(does, top, err))
+	_ = r.l.Publish(FindingSubject, b)
+}
+
+// Broke gives the finding of a part that broke with err at what it does in the project at top.
+func Broke(does, top string, err error) msg.Finding {
 	rule := string(errid.HubPartPanic)
-	b, _ := json.Marshal(msg.Finding{ID: rule + "@" + does + "@" + top, Rule: rule, Severity: "critical",
+	return msg.Finding{ID: rule + "@" + does + "@" + top, Rule: rule, Severity: "critical",
 		Cause:       "a part of SE broke as it " + does + " in " + top + ": " + err.Error(),
 		Expectation: "each part of SE serves each project while SE runs", Remedy: "report this text as a fault of SE; if it stays, run RUNME setup repair",
-		Link: "se help " + rule})
-	_ = r.l.Publish(FindingSubject, b)
+		Link: "se help " + rule}
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.
@@ -485,7 +509,7 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
-				fn(v)
+				p.r.guarded(p.ws.Top, "reads "+name, func() { fn(v) })
 			}
 		}
 		return nil

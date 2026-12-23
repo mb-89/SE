@@ -90,6 +90,7 @@ func unfit(r *msg.Refusal) msg.Finding {
 type forward struct {
 	conn    Conn
 	host    Host
+	foreign bool                  // the program is of an installed module: it reaches no record of SE
 	modules []string              // the modules that the module host runs: an operation acts as one of them
 	wants   func(top string) bool // says whether the parts start in the workspace of top; nil: in each
 	mu      sync.Mutex
@@ -104,8 +105,11 @@ type forward struct {
 
 // newForward serves the subjects of the module host, which runs modules, on conn, for the daemon's host h; the starter of each
 // workspace comes from f.starter, which the caller gives h.Each.
-func newForward(conn Conn, h Host, modules []string) (*forward, error) {
-	f := &forward{conn: conn, host: h, modules: modules, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
+func newForward(conn Conn, h Host, modules []string, installed string) (*forward, error) {
+	if installed != "" {
+		h = hostOf(h, installed)
+	}
+	f := &forward{conn: conn, host: h, foreign: installed != "", modules: modules, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
 		subs: map[string][]func(){}, names: map[string]string{}, gone: make(chan struct{})}
 	serve := map[string]func([]byte) []byte{
 		module.ListSubject: func([]byte) []byte { return mustJSON(f.list()) },
@@ -136,6 +140,16 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 		}
 	}
 	return f, conn.Flush()
+}
+
+// hostOf gives h to the program of the installed module name. Whatever that says of itself, its findings are its own, and it
+// neither opens nor ends a session: those keep the hub alive.
+func hostOf(h Host, name string) Host {
+	kept, clear := h.Finding, h.Clear
+	h.Finding = func(x msg.Finding) { x.ID = name + "/" + x.ID; kept(x) }
+	h.Clear = func(id string) { clear(name + "/" + id) }
+	h.Session = func(string, bool) {}
+	return h
 }
 
 // stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
@@ -274,6 +288,10 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
 	}
 	if op == module.OpRecord {
+		if f.foreign {
+			return module.OpReply{}, refused(errid.HubModuleOther, "an installed module asked for the records of SE", "the notes and the log on the disk are SE's own",
+				"send the request of the module that owns them, such as log/append")
+		}
 		return f.record(ws, o, h)
 	}
 	p, err := h.Port(o.Instance)

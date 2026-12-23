@@ -20,15 +20,27 @@ import (
 	"se/internal/testsel"
 )
 
-// Run is the part of the Process module: it writes steps/resolved (PS1.5) and then starts the sentinel (PS3.7).
+// Run is the part of the Process module: it starts the sentinel (PS3.7), and then beside that
+// writes steps/resolved (PS1.5): to work out the steps takes longer, and no call waits for them.
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
-		steps := Steps(world.Disk(h.Memory, h.Env, top), g, hb)
 		project, _ := world.Disk(h.Memory, h.Env, top).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
 		sentinel := Guard(h.Memory, h.Env, top, hb, ms)
-		return func() { sentinel(); steps(); _ = g.Close() }
+		started := make(chan func(), 1)
+		go func() {
+			stop := func() {}
+			if err := module.Caught(func() { stop = Steps(world.Disk(h.Memory, h.Env, top), g, hb) }); err != nil {
+				h.Finding(module.Broke("resolves the steps", top, err))
+			}
+			started <- stop
+		}()
+		return func() {
+			sentinel()
+			(<-started)()
+			_ = g.Close()
+		}
 	})
 	return func() {}, nil
 }

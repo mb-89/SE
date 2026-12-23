@@ -55,7 +55,7 @@ func newHostRig(t *testing.T) *hostRig {
 		t.Fatal(err)
 	}
 	f, err := newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { return keptBus{h.bus}, true },
-		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "checks", "vc", "agent"})
+		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "checks", "vc", "agent"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

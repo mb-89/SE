@@ -251,7 +251,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(hc, parted, x.parts)
+		installed := "" // the module of a program that is not SE's own
+		if x.Name != module.GuardName && x.Name != module.HostName {
+			installed = x.Name
+		}
+		f, err := newForward(hc, parted, x.parts, installed)
 		if err != nil {
 			return err
 		}
