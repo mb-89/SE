@@ -98,14 +98,36 @@ func TestAJoinThatLosesWork(t *testing.T) {
 			c.message = "Join side"
 		}
 		x, base := joined(t, c.ours, c.theirs, c.result, c.message, c.later)
-		fs, err := LostInJoins(x, base, "HEAD")
-		if err != nil {
-			t.Fatal(err)
+		fs, left, err := LostInJoins(x, "", base, "HEAD")
+		if err != nil || left != 0 {
+			t.Fatal(left, err)
 		}
 		switch {
 		case c.want == "" && len(fs) == 0:
 		case len(fs) != 1 || c.want == "" || !strings.Contains(fs[0].Cause, "lost the "+c.want+",") || fs[0].Severity != "error" || fs[0].Remedy == "":
 			t.Errorf("%s: %+v; want %q", name, fs, c.want)
+		}
+	}
+}
+
+// In a shallow clone, as each cloud session has, the push brings the commits that are missing and compares the join. With no way to
+// them it says how many joins it did not compare.
+func TestAJoinInAShallowClone(t *testing.T) {
+	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
+	for remote, want := range map[string]int{"origin": 0, "": 1, "gone": 1} {
+		x, base := joined(t, nil, map[string]string{"a_test.go": added}, map[string]string{"a_test.go": "package a\n\nfunc TestOld(t *testing.T) {}\n"}, "Join side", "")
+		g := x.VCS.(solved)
+		side, err := g.Head("side")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := g.AddRemote("origin", "/far.git"); err != nil {
+			t.Fatal(err)
+		}
+		g.SetCut(side.ID)
+		fs, left, err := LostInJoins(x, remote, base, "HEAD")
+		if err != nil || left != want || len(fs) != 1-want {
+			t.Errorf("remote %q: %+v, %d not compared, %v; want %d", remote, fs, left, err, want)
 		}
 	}
 }

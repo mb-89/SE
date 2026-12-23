@@ -649,7 +649,7 @@
   v: 1
   value: warning
 - by: se
-  key: rule.chk-112.level
+  key: rule.chk-113.level
   source: default
   type: settings
   v: 1

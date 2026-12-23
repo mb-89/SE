@@ -348,7 +348,7 @@ const (
 	// ItemsUnreadable: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it.
 	ItemsUnreadable known = "itm-003"
 	// JoinLost: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
-	JoinLost known = "chk-112"
+	JoinLost known = "chk-113"
 	// LandApart: Your branch and the one on the remote both have commits that the other lacks.
 	LandApart known = "chk-050"
 	// LandBranchCard: This project works with cards, and the work of a card is pushed from its own branch.

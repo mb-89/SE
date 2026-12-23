@@ -189,6 +189,13 @@ func (g git) Joins(ref string) (r0 []sio.Join, err error) {
 	return g.VersionControl.Joins(ref)
 }
 
+func (g git) Deepen(remote string, by int, cut []string) (err error) {
+	if err = g.d.fails("Deepen"); err != nil {
+		return
+	}
+	return g.VersionControl.Deepen(remote, by, cut)
+}
+
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) (r0 []string, r1 []sio.Sent, err error) {
 	if err = g.d.fails("Outgoing"); err != nil {
 		return
