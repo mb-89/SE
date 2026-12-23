@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -18,8 +19,8 @@ type solved struct {
 	as string
 }
 
-func (s solved) Joins(ref string) ([]sio.Join, error) {
-	js, err := s.Fake.Joins(ref)
+func (s solved) Joins(ref, remote string) ([]sio.Join, error) {
+	js, err := s.Fake.Joins(ref, remote)
 	for i := range js {
 		js[i].ID = s.as
 	}
@@ -98,7 +99,7 @@ func TestAJoinThatLosesWork(t *testing.T) {
 			c.message = "Join side"
 		}
 		x, base := joined(t, c.ours, c.theirs, c.result, c.message, c.later)
-		fs, left, err := LostInJoins(x, "", base, "HEAD")
+		fs, left, err := LostInJoins(x, Span{From: base, To: "HEAD"})
 		if err != nil || left != 0 {
 			t.Fatal(left, err)
 		}
@@ -125,9 +126,131 @@ func TestAJoinInAShallowClone(t *testing.T) {
 			t.Fatal(err)
 		}
 		g.SetCut(side.ID)
-		fs, left, err := LostInJoins(x, remote, base, "HEAD")
+		fs, left, err := LostInJoins(x, Span{Remote: remote, From: base, To: "HEAD"})
 		if err != nil || left != want || len(fs) != 1-want {
 			t.Errorf("remote %q: %+v, %d not compared, %v; want %d", remote, fs, left, err, want)
 		}
 	}
 }
+
+// counted is Git that counts the files read of commits.
+type counted struct {
+	solved
+	shows *int
+}
+
+func (c counted) Show(ref, p string) ([]byte, error) {
+	*c.shows++
+	return c.solved.Show(ref, p)
+}
+
+// A join that a push of this machine found whole is not read again by the next one; one that lost something is, until it is whole.
+func TestAJoinIsComparedOnce(t *testing.T) {
+	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
+	for name, c := range map[string]struct {
+		result map[string]string
+		lost   int
+	}{"whole": {map[string]string{"a_test.go": added}, 0}, "with a loss": {map[string]string{"a_test.go": "package a\n\nfunc TestOld(t *testing.T) {}\n"}, 1}} {
+		x, base := joined(t, nil, map[string]string{"a_test.go": added, "b_test.go": "package a\n"}, map[string]string{"c.txt": "c"}, "Join side", "")
+		if c.lost > 0 {
+			x, base = joined(t, nil, map[string]string{"a_test.go": added}, c.result, "Join side", "")
+		}
+		shows := 0
+		x.VCS, x.Hub = counted{x.VCS.(solved), &shows}, kvHub(t)
+		var reads []int
+		for range 2 {
+			shows = 0
+			fs, _, err := LostInJoins(x, Span{From: base, To: "HEAD"})
+			if err != nil || len(fs) != c.lost {
+				t.Fatalf("%s: %+v %v", name, fs, err)
+			}
+			reads = append(reads, shows)
+		}
+		if reads[0] == 0 || (reads[1] == 0) != (c.lost == 0) {
+			t.Errorf("%s: %d files read, then %d", name, reads[0], reads[1])
+		}
+		if ids := wholeJoins(x); len(ids) != 1-c.lost {
+			t.Errorf("%s: the hub has %v", name, ids)
+		}
+	}
+}
+
+// Two branches take the same next number, and Git joins both entries: the finding names both places and a number that is free here and
+// on the branches of the remote. A number that one side gave, or that has another one later, is none.
+func TestANumberThatEachSideTook(t *testing.T) {
+	manifest := func(errs ...string) string {
+		s := "template: manifest/1\nelement: a\nerrors:\n"
+		for _, e := range errs {
+			id, name, _ := strings.Cut(e, " ")
+			s += "  - id: " + id + "\n    name: " + name + "\n"
+		}
+		return s
+	}
+	const p = "se/a/module.yaml"
+	for name, c := range map[string]struct {
+		theirs, result, later string
+		want                  string
+	}{
+		"each side":      {manifest("a-001 x.one", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.ours", "a-002 x.theirs"), "", "a-002 twice: at " + p + ":6 (x.ours) and at " + p + ":8 (x.theirs)"},
+		"one side":       {manifest("a-001 x.one", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.theirs", "a-003 x.ours"), "", ""},
+		"repaired later": {manifest("a-001 x.one", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.ours", "a-002 x.theirs"), manifest("a-001 x.one", "a-002 x.ours", "a-003 x.theirs"), ""},
+	} {
+		x, tree, base := numbered(t, p, manifest("a-001 x.one"), manifest("a-001 x.one", "a-002 x.ours"), c.theirs, c.result)
+		g := x.VCS.(told)
+		if c.later != "" {
+			_ = tree.Seed(p, []byte(c.later))
+			if _, err := g.Commit("another number", nil, []string{p}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fs, _, err := LostInJoins(x, Span{Remote: "origin", From: base, To: "HEAD"})
+		if err != nil || len(fs) != min(1, len(c.want)) || c.want != "" && (!strings.Contains(fs[0].Cause, c.want) || fs[0].Rule != NumberRule) {
+			t.Fatalf("%s: %+v %v; want %q", name, fs, err, c.want)
+		}
+		if c.want != "" && !strings.Contains(fs[0].Remedy, "give x.theirs the number a-005") { // the branch far of origin has a-004
+			t.Errorf("%s: %q", name, fs[0].Remedy)
+		}
+	}
+}
+
+// numbered is a project in which the file p has the text base, then each side has its own, and the join has result. A branch of origin
+// that is not in the join has a-004.
+func numbered(t *testing.T, p, base, ours, theirs, result string) (sio.IO, *files.Fake, string) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: ModuleName}})
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	put := func(text string) string {
+		t.Helper()
+		_ = tree.Seed(p, []byte(text))
+		id, err := g.Commit("x", nil, []string{p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	from := put(base)
+	g.InitBare("/far.git")
+	if err := errors.Join(g.AddRemote("origin", "/far.git"), g.CheckoutNew("far")); err != nil {
+		t.Fatal(err)
+	}
+	put(strings.Replace(base, "a-001", "a-004", 1))
+	if err := errors.Join(g.Push("origin", "far"), g.Checkout("main"), g.CheckoutNew("side")); err != nil {
+		t.Fatal(err)
+	}
+	right := put(theirs)
+	if err := g.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	left := put(ours)
+	j := sio.Join{ID: put(result), Message: "Join side", Parents: []string{left, right}, Bases: []string{from}}
+	return sio.IO{Files: tree, VCS: told{g, j}, Harness: harness.NewFake(nil)}, tree, from
+}
+
+// told is Git that tells of one join, which the fake cannot make: both sides changed the same lines.
+type told struct {
+	*vcs.Fake
+	join sio.Join
+}
+
+func (g told) Joins(string, string) ([]sio.Join, error) { return []sio.Join{g.join}, nil }

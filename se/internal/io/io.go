@@ -209,8 +209,8 @@ type VersionControl interface {
 	Unpushed(base, branch string) ([]string, error)
 
 	// Joins gives the commits of ref with more than one parent, newest first, each with its parents and the commits from which
-	// they went apart. ref may be a range "a..b". No file is read.
-	Joins(ref string) ([]Join, error)
+	// they went apart. ref may be a range "a..b". With a remote, those that one of its branches has here are left out. No file is read.
+	Joins(ref, remote string) ([]Join, error)
 	// Deepen brings up to by more commits of the history before each of the commits cut, at which this clone cuts it (Join.Cut).
 	Deepen(remote string, by int, cut []string) error
 
@@ -228,6 +228,9 @@ type VersionControl interface {
 	Branches() ([]string, error)
 	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
 	Tips() (map[string]string, error)
+	// RemoteTips gives the branches of the remote as this clone knows them, each with the id of its newest commit; none for a
+	// remote that it never read.
+	RemoteTips(remote string) (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".

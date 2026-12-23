@@ -15,8 +15,8 @@ type handSolved struct {
 	as string
 }
 
-func (s handSolved) Joins(ref string) ([]sio.Join, error) {
-	js, err := s.Fake.Joins(ref)
+func (s handSolved) Joins(ref, remote string) ([]sio.Join, error) {
+	js, err := s.Fake.Joins(ref, remote)
 	for i := range js {
 		if strings.HasPrefix(js[i].Message, "join") {
 			js[i].ID = s.as

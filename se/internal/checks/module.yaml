@@ -799,6 +799,12 @@ errors:
     remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
     level: error
     expects: "a join has what each parent added, or a message of the push names what goes"
+  - id: chk-114
+    name: join.number
+    description: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
+    remedy: give one of the two things the free number that the finding names
+    level: error
+    expects: "each registered number stands for one thing"
 help:
   - topic: finding
     kind: term
@@ -833,6 +839,8 @@ ports:
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
   phase: {port: in state, name: release/status}
+  compared: {port: out state, name: joins/compared}
+  whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}

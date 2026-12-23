@@ -3,6 +3,7 @@ package checks
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -13,6 +14,8 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/releases"
+	"se/internal/msg"
 )
 
 // A join can lose work without a word: both sides build, the conflict is solved by hand, and an item, a test or a rule of one
@@ -31,11 +34,25 @@ func (t thing) String() string { return t.kind + " " + t.name }
 // join says that it is on purpose when its message, or that of a later commit up to to, has the name of the thing.
 // In a shallow clone it brings the missing commits from the remote ("" for none), only back to where the sides of a join went
 // apart; left is the number of the joins for which it could not, and which are not compared.
-func LostInJoins(x sio.IO, remote, from, to string) (found []Finding, left int, err error) {
+// A join that an earlier push of this machine found whole is not compared again: the hub has the list (WholeName).
+func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
 	g := x.VCS
-	joins, err := g.Joins(from + ".." + to)
+	read := func() ([]sio.Join, error) {
+		if s.New {
+			return g.Joins(s.From+".."+s.To, s.Remote)
+		}
+		return g.Joins(s.From+".."+s.To, "")
+	}
+	joins, err := read()
 	if err != nil || len(joins) == 0 {
 		return nil, 0, err
+	}
+	whole := wholeJoins(x)
+	fresh := func() {
+		joins = slices.DeleteFunc(joins, func(j sio.Join) bool { return slices.Contains(whole, j.ID) })
+	}
+	if fresh(); len(joins) == 0 {
+		return nil, 0, nil
 	}
 	for _, by := range deeper() {
 		var cut []string
@@ -43,27 +60,35 @@ func LostInJoins(x sio.IO, remote, from, to string) (found []Finding, left int, 
 			cut = append(cut, j.Cut...)
 		}
 		slices.Sort(cut)
-		if cut = slices.Compact(cut); len(cut) == 0 || remote == "" || g.Deepen(remote, by, cut) != nil {
+		if cut = slices.Compact(cut); len(cut) == 0 || s.Remote == "" || g.Deepen(s.Remote, by, cut) != nil {
 			break // with no way to the remote, the joins that are whole here are compared
 		}
-		if joins, err = g.Joins(from + ".." + to); err != nil {
+		if joins, err = read(); err != nil {
 			return nil, 0, err
 		}
+		fresh()
 	}
-	needs := newRun(x).needs()
+	had := len(whole)
+	r := reader{g, newRun(x).needs(), map[string]held{}, map[string]held{}}
 	for _, j := range joins {
 		if len(j.Cut) > 0 {
 			left++
 			continue
 		}
-		lost, err := lostIn(g, j, to, needs)
+		lost, two, err := r.lostIn(j, s.To)
 		if err != nil {
 			return nil, 0, err
 		}
+		for _, ps := range two {
+			found = append(found, r.numberFinding(j, s, ps))
+		}
 		if len(lost) == 0 {
+			if len(two) == 0 {
+				whole = append(whole, j.ID)
+			}
 			continue
 		}
-		cs, err := g.Log(j.ID + ".." + to) // not the commits before: the one that added the thing names it too
+		cs, err := g.Log(j.ID + ".." + s.To) // not the commits before: the one that added the thing names it too
 		if err != nil {
 			return nil, 0, err
 		}
@@ -81,7 +106,60 @@ func LostInJoins(x sio.IO, remote, from, to string) (found []Finding, left int, 
 				Remedy: fmt.Sprintf("bring it back from %.7s; or say why it goes, with its name, in the message of a commit", l.parent)})
 		}
 	}
+	if len(whole) > had {
+		keepWhole(x, whole)
+	}
 	return InForce(x, found), left, nil
+}
+
+// Span are the commits of a push: those of To that From lacks. New leaves out what a branch of the remote has already: the push
+// that brought it there compared it.
+type Span struct {
+	Remote, From, To string
+	New              bool
+}
+
+// WholeName is the value with the joins that a push of this machine compared and found whole.
+const WholeName = "joins/compared"
+
+// mostWhole is the number of joins that the value holds, the newest ones.
+const mostWhole = 2000
+
+// wholeJoins gives the joins that the hub has as whole; none without a hub, or when another SE compared them: it can look at more.
+func wholeJoins(x sio.IO) []string {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return nil
+	}
+	v, err := p.Read(WholeName)
+	if err != nil || len(v.Messages) != 1 {
+		return nil
+	}
+	st, ok := v.Messages[0].(*msg.State)
+	if !ok || st.Values["by"] != releases.This() {
+		return nil
+	}
+	ids, _ := st.Values["whole"].([]any)
+	var out []string
+	for _, id := range ids {
+		if s, ok := id.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// keepWhole gives the hub the joins. Where it cannot, the next push compares them again.
+func keepWhole(x sio.IO, ids []string) {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return
+	}
+	var all []any
+	for _, id := range ids[max(0, len(ids)-mostWhole):] {
+		all = append(all, id)
+	}
+	_ = p.Write(WholeName, &msg.State{Type: "state", V: msg.Version("state"), Kind: "joins", Values: map[string]any{"by": releases.This(), "whole": all}})
 }
 
 // deeper are the commits that each try to deepen a shallow clone brings: few first, for a join is mostly of today.
@@ -102,88 +180,149 @@ type loss struct {
 	path, parent string
 }
 
-// lostIn gives what the join lost and to does not have, in the order of the files.
-func lostIn(g sio.VersionControl, j sio.Join, to string, needs []string) ([]loss, error) {
-	things := func(ref string, paths []string) (map[thing]string, error) {
-		out := map[thing]string{}
-		for _, p := range paths {
-			b, err := g.Show(ref, p)
-			if err == sio.ErrNotFound {
-				continue
-			}
-			if err != nil {
-				return nil, err
-			}
-			for _, t := range thingsOf(p, b, needs) {
-				if _, ok := out[t]; !ok {
-					out[t] = p
-				}
-			}
+// registered is a registered number, such as chk-112 or F12, with what has it, and the line.
+type registered struct {
+	id, what string
+	line     int
+}
+
+// held is what a file holds.
+type held struct {
+	things  []thing
+	numbers []registered
+}
+
+// reader reads the things of commits. The same content stands in many commits, so each is parsed once.
+type reader struct {
+	g     sio.VersionControl
+	needs []string        // the places of the requirements (checkRun.needs)
+	known map[string]held // by the path and the content
+	at    map[string]held // by the commit and the path: a join is the parent of the next one
+}
+
+// file gives what the file p holds at ref, nothing when it is not there.
+func (r reader) file(ref, p string) (held, error) {
+	h, ok := r.at[ref+"\x00"+p]
+	if ok {
+		return h, nil
+	}
+	b, err := r.g.Show(ref, p)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return h, err
+	}
+	if err == nil {
+		key := p + "\x00" + hashOf(string(b)) // the path too: it says what kind of file it is
+		if h, ok = r.known[key]; !ok {
+			h = heldBy(p, b, r.needs)
+			r.known[key] = h
 		}
-		return out, nil
 	}
-	differs := func(a, b string) ([]string, error) {
-		ps, err := g.Changed(a + ".." + b)
-		return slices.DeleteFunc(ps, func(p string) bool { return !hasNodes(p) && path.Base(p) != manifestName }), err
-	}
-	// A thing of a parent that the join lacks stands in a file that differs between the two.
-	var files []string
-	for _, p := range j.Parents {
-		ps, err := differs(p, j.ID)
+	r.at[ref+"\x00"+p] = h
+	return h, nil
+}
+
+// things gives the things that the files paths hold at ref, each with its file.
+func (r reader) things(ref string, paths []string) (map[thing]string, error) {
+	out := map[thing]string{}
+	for _, p := range paths {
+		h, err := r.file(ref, p)
 		if err != nil {
 			return nil, err
 		}
+		for _, t := range h.things {
+			if _, ok := out[t]; !ok {
+				out[t] = p
+			}
+		}
+	}
+	return out, nil
+}
+
+// differs gives the files with things in which the commits a and b differ.
+func (r reader) differs(a, b string) ([]string, error) {
+	ps, err := r.g.Changed(a + ".." + b)
+	return slices.DeleteFunc(ps, func(p string) bool { return !hasNodes(p) && path.Base(p) != manifestName }), err
+}
+
+// lostIn gives what the join lost and to does not have, in the order of the files, and the numbers that it has twice.
+func (r reader) lostIn(j sio.Join, to string) ([]loss, [][2]standing, error) {
+	// A thing of a parent that the join lacks stands in a file that differs between the two.
+	var out []loss
+	var files []string
+	for _, p := range j.Parents {
+		ps, err := r.differs(p, j.ID)
+		if err != nil {
+			return nil, nil, err
+		}
 		files = append(files, ps...)
+		had, err := r.things(p, ps)
+		if err != nil {
+			return nil, nil, err
+		}
+		has, err := r.things(j.ID, ps)
+		if err != nil {
+			return nil, nil, err
+		}
+		for t, at := range had {
+			if _, ok := has[t]; !ok && !slices.ContainsFunc(out, func(l loss) bool { return l.thing == t }) {
+				out = append(out, loss{t, at, p})
+			}
+		}
 	}
 	slices.Sort(files)
 	files = slices.Compact(files)
-	here, err := things(j.ID, files)
+	two, err := r.twice(j, to, files)
+	if err != nil || len(out) == 0 {
+		return nil, two, err
+	}
+	in := func(refs ...string) (ms []map[thing]string, err error) {
+		for _, ref := range refs {
+			m, err := r.things(ref, files)
+			if err != nil {
+				return nil, err
+			}
+			ms = append(ms, m)
+		}
+		return ms, nil
+	}
+	here, err := in(j.ID) // it can have moved to another file
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	parents, bases := make([]map[thing]string, len(j.Parents)), make([]map[thing]string, len(j.Bases))
-	for i, p := range j.Parents {
-		if parents[i], err = things(p, files); err != nil {
-			return nil, err
-		}
+	parents, err := in(j.Parents...)
+	if err != nil {
+		return nil, nil, err
 	}
-	for i, b := range j.Bases {
-		if bases[i], err = things(b, files); err != nil {
-			return nil, err
-		}
+	bases, err := in(j.Bases...)
+	if err != nil {
+		return nil, nil, err
 	}
 	has := func(t thing) func(map[thing]string) bool {
 		return func(m map[thing]string) bool { _, ok := m[t]; return ok }
 	}
-	var out []loss
-	for i, m := range parents {
-		for t, p := range m {
-			all := !slices.ContainsFunc(parents, func(m map[thing]string) bool { return !has(t)(m) })
-			if has(t)(here) || slices.ContainsFunc(parents[:i], has(t)) || !all && slices.ContainsFunc(bases, has(t)) {
-				continue
-			}
-			out = append(out, loss{t, p, j.Parents[i]})
-		}
-	}
+	out = slices.DeleteFunc(out, func(l loss) bool {
+		all := !slices.ContainsFunc(parents, func(m map[thing]string) bool { return !has(l.thing)(m) })
+		return has(l.thing)(here[0]) || !all && slices.ContainsFunc(bases, has(l.thing)) // a parent took it away
+	})
 	if len(out) == 0 {
-		return nil, nil
+		return nil, two, nil
 	}
-	later, err := differs(j.ID, to)
+	later, err := r.differs(j.ID, to)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	now, err := things(to, later)
+	now, err := r.things(to, later)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out = slices.DeleteFunc(out, func(l loss) bool { return has(l.thing)(now) })
 	// an item that went took its facets with it
-	out = slices.DeleteFunc(out, func(l loss) bool {
+	out = slices.DeleteFunc(slices.Clone(out), func(l loss) bool {
 		whole, _, ok := strings.Cut(l.name, ".")
 		return ok && l.kind == "facet" && slices.ContainsFunc(out, func(o loss) bool { return o.name == whole })
 	})
 	slices.SortFunc(out, func(a, b loss) int { return strings.Compare(a.path+"\n"+a.name, b.path+"\n"+b.name) })
-	return out, nil
+	return out, two, nil
 }
 
 // names says whether the text names the thing as a word of its own.
@@ -198,67 +337,82 @@ func names(text, name string) bool {
 	return false
 }
 
-// thingsOf gives the things that the file p holds.
-func thingsOf(p string, b []byte, needs []string) (out []thing) {
+// heldBy gives what the file p with the bytes b holds.
+func heldBy(p string, b []byte, needs []string) (h held) {
 	if path.Base(p) == manifestName {
 		return entriesOf(b)
 	}
 	if IsTest(p) { // each test, also one that names no requirement
 		for _, s := range testsIn(p, b) {
-			out = append(out, thing{kindTest, s.Name})
+			if s.Name != "" { // else the file as a whole
+				h.things = append(h.things, thing{kindTest, s.Name})
+			}
 		}
-		return out
+		return h
 	}
 	for _, n := range nodesOf(p, b, needs) {
 		switch {
 		case n.Kind == kindCode:
 		case n.Kind == kindTest:
-			out = append(out, thing{"case", n.Name})
+			h.things = append(h.things, thing{"case", n.Name})
 		default:
-			out = append(out, thing{kindName(n.Kind), n.ID})
+			h.things = append(h.things, thing{kindName(n.Kind), n.ID})
 			letters, _ := facetsAt(n.Text)
 			for _, l := range letters {
-				out = append(out, thing{"facet", n.ID + "." + string(l)})
+				h.things = append(h.things, thing{"facet", n.ID + "." + string(l)})
+			}
+			if n.List {
+				h.numbers = append(h.numbers, registered{n.ID, cmp.Or(n.Title, firstWords(n.Text)), n.Line})
 			}
 		}
 	}
-	return out
+	return h
+}
+
+// firstWords gives the start of a text, for a line that names it.
+func firstWords(text string) string {
+	ws := strings.Fields(text)
+	return strings.Join(ws[:min(8, len(ws))], " ")
 }
 
 // entriesOf gives the entries of a module manifest: its commands, settings, rules, errors, help topics and requests. An error
 // counts by its name, for a join gives numbers anew.
-func entriesOf(b []byte) (out []thing) {
+func entriesOf(b []byte) (h held) {
 	var m struct {
-		Template string
 		Commands []struct{ Name string }
 		Settings []struct{ Key string } `yaml:"parameters"`
 		Sentinel []struct{ Name string }
-		Errors   []struct{ Name string }
+		Errors   []yaml.Node
 		Help     []struct{ Topic string }
 		Ports    map[string]struct{ Name any }
 	}
 	if !bytes.Contains(b, []byte("manifest/")) || yaml.Unmarshal(b, &m) != nil {
-		return nil
+		return h
 	}
+	add := func(kind, name string) { h.things = append(h.things, thing{kind, name}) }
 	for _, e := range m.Commands {
-		out = append(out, thing{"command", e.Name})
+		add("command", e.Name)
 	}
 	for _, e := range m.Settings {
-		out = append(out, thing{"setting", e.Key})
+		add("setting", e.Key)
 	}
 	for _, e := range m.Sentinel {
-		out = append(out, thing{"guard rule", e.Name})
+		add("guard rule", e.Name)
 	}
-	for _, e := range m.Errors {
-		out = append(out, thing{"error", e.Name})
+	for _, n := range m.Errors {
+		var e struct{ ID, Name string }
+		if n.Decode(&e) == nil && e.ID != "" {
+			add("error", e.Name)
+			h.numbers = append(h.numbers, registered{e.ID, e.Name, n.Line})
+		}
 	}
 	for _, e := range m.Help {
-		out = append(out, thing{"help entry", e.Topic})
+		add("help entry", e.Topic)
 	}
 	for _, e := range m.Ports {
 		if n, ok := e.Name.(string); ok {
-			out = append(out, thing{"request or value", n})
+			add("request or value", n)
 		}
 	}
-	return out
+	return h
 }

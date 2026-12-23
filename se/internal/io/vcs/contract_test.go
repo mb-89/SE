@@ -1474,15 +1474,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatal(err)
 		}
 		last := commit("last.md")
-		js, err := r.g.Joins(base + ".." + last)
+		js, err := r.g.Joins(base+".."+last, "")
 		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." ||
 			!slices.Equal(js[0].Parents, []string{ours, side}) || !slices.Equal(js[0].Bases, []string{base}) {
 			t.Errorf("%+v %v; want one join of %s and %s, from %s", js, err, ours, side, base)
 		}
-		if js, err := r.g.Joins(id + ".." + last); err != nil || len(js) != 0 {
+		if js, err := r.g.Joins(id+".."+last, ""); err != nil || len(js) != 0 {
 			t.Errorf("a range with no join: %+v %v", js, err)
 		}
-		if _, err := r.g.Joins("nosuch"); err == nil {
+		if _, err := r.g.Joins("nosuch", ""); err == nil {
 			t.Error("a commit that is not there: no error")
 		}
 	})

@@ -149,6 +149,17 @@
     "Type": "request",
     "Answers": "item"
   },
+  "joins/compared": {
+    "Kind": "value",
+    "Type": "state",
+    "Answers": "",
+    "Default": {
+      "type": "state",
+      "kind": "joins",
+      "v": 1,
+      "values": {}
+    }
+  },
   "log/append": {
     "Kind": "request",
     "Type": "log",
