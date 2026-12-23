@@ -349,6 +349,10 @@ const (
 	LandHalfWay known = "chk-054"
 	// LandNothing: Your branch has nothing new to push.
 	LandNothing known = "chk-049"
+	// LandPublishBuild: The build of the release failed, or it did not make what the project declares. Nothing was released.
+	LandPublishBuild known = "chk-102"
+	// LandPublishPlace: A place in the setting release.places cannot take the release. Nothing was released.
+	LandPublishPlace known = "chk-101"
 	// LandPushBlocked: More than one error stops the push. Nothing was pushed.
 	LandPushBlocked known = "chk-048"
 	// LandPutBack: SE could not give you back the files as they were before the push. They are safe in Git.
@@ -369,6 +373,12 @@ const (
 	LandRemoteSilent known = "chk-059"
 	// LandUncommitted: You changed files and did not commit them. A release takes only what is committed and pushed.
 	LandUncommitted known = "chk-052"
+	// LandVersionNone: You asked for a new version, and the project does not say which file holds its version.
+	LandVersionNone known = "chk-103"
+	// LandVersionTagged: The version of the project has a tag already, so it was released before.
+	LandVersionTagged known = "chk-105"
+	// LandVersionUnreadable: The file that holds the version of the project is missing, or holds no number such as 0.1.0.
+	LandVersionUnreadable known = "chk-104"
 	// LearnBenchFailed: The benchmark could not time its task with the agent.
 	LearnBenchFailed known = "lrn-012"
 	// LearnRaidClosed: This entry of the list of risks is closed already.
@@ -387,6 +397,8 @@ const (
 	LearnRetroFailed known = "lrn-016"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
 	// LinksMissing: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
@@ -507,6 +519,10 @@ const (
 	PrivateList known = "vc-032"
 	// PrivateNote: A note of yours was about to leave this machine as you wrote it. SE stopped it.
 	PrivateNote known = "vc-034"
+	// PrivateSend: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
+	PrivateSend known = "vc-035"
+	// PrivateUnread: SE cannot read what goes to a host that everybody can read, so it stops it.
+	PrivateUnread known = "vc-036"
 	// ProcessAct: A part of SE asked for the yes of a person for something that needs none.
 	ProcessAct known = "prc-011"
 	// ProcessGate: The process has no gate of this name.
@@ -861,6 +877,8 @@ const (
 	VcRefUnknown known = "vc-016"
 	// WorkAsk: A part of SE asked for the next step in a form that does not work.
 	WorkAsk known = "wrk-001"
+	// WorkIssue: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+	WorkIssue known = "wrk-002"
 )
 
 // Rules gives each entry of the register whose level the person sets, by ID.
@@ -1086,6 +1104,11 @@ func Errors() []Entry {
 		{ID: TestkitRefused, Name: "testkit.refused", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestsSandboxUrl, Name: "tests.sandbox.url", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: TestsSandboxClone, Name: "tests.sandbox.clone", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: LandPublishPlace, Name: "land.publish.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LandPublishBuild, Name: "land.publish.build", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LandVersionNone, Name: "land.version.none", Level: "error", Fixed: "nothing says where the new number goes"},
+		{ID: LandVersionUnreadable, Name: "land.version.unreadable", Level: "error", Fixed: "there is no number to count from"},
+		{ID: LandVersionTagged, Name: "land.version.tagged", Level: "error", Fixed: "one version names one release"},
 		{ID: SeUnexpected, Name: "se.unexpected", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolsNotBuilt, Name: "tools.not-built", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ToolsNoGo, Name: "tools.no-go", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1248,6 +1271,7 @@ func Errors() []Entry {
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1300,6 +1324,9 @@ func Errors() []Entry {
 		{ID: PrivateList, Name: "private.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateKind, Name: "private.kind", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateNote, Name: "private.note", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: WorkAsk, Name: "work.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: WorkIssue, Name: "work.issue", Level: "error", Fixed: "what the command needs is not there"},
 	}
 }

@@ -10,7 +10,7 @@
     look:
       - ran: 1
   want:
-    stdout_contains: [SE 7.4.0 installed for claude]
+    stdout_contains: ['SE {version} installed for claude']
   status: ready
   note: The machine has Git and Go; that RUNME installs them is the case of the operating system's fake (C21).
 - id: S1.u2.e2
@@ -54,7 +54,7 @@
     look:
       - ran: 2
   want:
-    stdout_contains: [SE 7.4.0 installed for claude]
+    stdout_contains: ['SE {version} installed for claude']
     stdout_not_contains: [progress, replaced, installed git]
   status: ready
   note: One line says what is there; there is no progress line, as nothing is missing.
@@ -70,7 +70,7 @@
     look:
       - ran: 5
   want:
-    stdout_contains: ['1 upgrade: se 7.1.0 -> 7.4.0. Go on?', '[y/N]']
+    stdout_contains: ['1 upgrade: se 7.1.0 -> {version}. Go on?', '[y/N]']
   status: ready
   note: The question is "Go on?"; with no answer, SE stays as it is.
 - id: S1.u3.e3
@@ -85,7 +85,7 @@
     look:
       - ran: 3
   want:
-    stdout_contains: [SE 7.4.0 installed]
+    stdout_contains: ['SE {version} installed']
   status: ready
   note: The version is the one release that this copy offers.
 - id: S1.u3.e4

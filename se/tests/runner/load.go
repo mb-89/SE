@@ -8,12 +8,19 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/io/releases"
 )
 
 // Reader reads the case tables; files.Real fits it (AT1.1 A6).
 type Reader interface {
 	List(dir string) ([]string, error)
 	Read(path string) ([]byte, error)
+}
+
+// Filled gives the text of a table with the number of this SE for each {version}: no table repeats the number.
+func Filled(table []byte) []byte {
+	return bytes.ReplaceAll(table, []byte("{version}"), []byte(releases.This()))
 }
 
 // Decode reads a YAML file of the tests into v by v's JSON names: a run and its event stay JSON for the program under
@@ -51,7 +58,7 @@ func Load(r Reader, dir string, m Mode) ([]Case, []error) {
 			continue
 		}
 		var cs []Case
-		if err := Decode(b, &cs); err != nil {
+		if err := Decode(Filled(b), &cs); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", n, err))
 			continue
 		}

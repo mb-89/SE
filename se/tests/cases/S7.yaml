@@ -125,7 +125,7 @@
   wave: 2
 - id: S7.r3
   source: S7.r3
-  text: 'you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on'
+  text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
   serves: [S7.r3, UC9.main, C31.u2, F24.v]
   claims:
     - 'S7.r3: an accepted proposal is recorded in the retro file, to be built through the normal steps'
@@ -171,11 +171,11 @@
     files:
       .se/retros/retro-1/manifest.md: accepted
   status: ready
-  todo: 'LN2: the retro writes its report and asks nothing. The answers come from the chat (se_retro_answer, PG12); a run with a real agent ports this case.'
+  todo: 'LN2: the retro writes its report and asks nothing. The answers come from the issue (se_retro_answer, PG12); a run with a real agent ports this case.'
   wave: 2
 - id: S7.r3b
   source: S7.r3
-  text: 'you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on'
+  text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
   serves: [S7.r3, UC9.main, C28.u6, F8.v, F24.v, F28.v, UC2.main]
   claims:
     - 'S7.r3: once built, the step runs through the tool from then on: the hand command gets a warning that names the tool'
@@ -219,7 +219,7 @@
   wave: 2
 - id: S7.r3c
   source: S7.r3
-  text: 'you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on'
+  text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
   serves: [S7.r3, C28.u6, F28.v]
   claims:
     - 'S7.r3: with guard.tools.replaced = block, the hand command is refused, naming the tool (C28.u6)'

@@ -72,7 +72,7 @@ type Files interface {
 // Render gives the feed of the values work/state and install/record. A work/state of a newer major version is
 // refused (Q5); the feed then says so and shows no count.
 func Render(state, record sio.Value) (Feed, error) {
-	f := Feed{V: 1, Version: releases.This, Counts: map[string]int{}}
+	f := Feed{V: 1, Version: releases.This(), Counts: map[string]int{}}
 	if record.Provided {
 		for _, m := range record.Messages {
 			if it, ok := m.(*msg.Item); ok {

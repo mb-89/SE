@@ -42,7 +42,7 @@
           git: "2.43"
     - fake: claude
     - releases:
-        se: [7.4.0]
+        se: ['{version}']
         git: ["2.43", "2.50"]
   run:
     steps:
@@ -55,7 +55,7 @@
     stdout_contains: [git 2.43]
     stdout_not_contains: [git 2.50]
   status: ready
-  note: 'The OS door''s fake names the packages already on the machine; the release source offers Git 2.50, which SE 7.4.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.'
+  note: 'The OS door''s fake names the packages already on the machine; the release source offers Git 2.50, which SE {version} requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.'
   wave: 3
 - id: F3.vd
   source: F3.v
@@ -74,7 +74,7 @@
           git: "2.43"
     - fake: claude
     - releases:
-        se: [7.4.0]
+        se: ['{version}']
         git: ["2.43", "2.50"]
   run:
     steps:
@@ -237,7 +237,7 @@
         step a
 
         SE-Step: a
-        SE-Version: 7.4.0
+        SE-Version: {version}
     - file:
         path: notes/plan.md
         text: |
@@ -297,7 +297,7 @@
         step a
 
         SE-Step: a
-        SE-Version: 7.4.0
+        SE-Version: {version}
     - file:
         path: notes/plan.md
         text: |
@@ -1451,10 +1451,11 @@
         allow: [Agent, 'Bash(se:*)', 'Bash(sleep:*)']
   want:
     within: 60
-    stdout_contains: [kickoff]
+    stdout_says:
+      - need step | step need | step is need | step is the need | **need** | `need` | need and checks | docs/need.md
     transcript_contains: ['"name":"Agent"']
   status: ready
-  note: 'The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE''s own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).'
+  note: 'The real harness, headless (release suite). The answer names the next step (need) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE''s own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).'
   wave: 1
 - id: F22.vb
   source: F22.v

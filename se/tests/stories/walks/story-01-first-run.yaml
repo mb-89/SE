@@ -3,7 +3,7 @@
 - person: the line again
   run: RUNME setup install
 - person: a named version
-  run: RUNME setup install --version 7.4.0
+  run: RUNME setup install --version {version}
 - person: the help
   run: RUNME setup -h
 - person: the line again, on a machine set up with an older release

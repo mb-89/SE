@@ -243,7 +243,7 @@
         kickoff
 
         SE-Step: kickoff
-        SE-Version: 7.4.0
+        SE-Version: {version}
   run:
     hook: SessionStart
     event:
@@ -278,7 +278,7 @@
         kickoff
 
         SE-Step: kickoff
-        SE-Version: 7.4.0
+        SE-Version: {version}
   run:
     hook: PreToolUse
     event:

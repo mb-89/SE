@@ -16,7 +16,7 @@
   want:
     exit: 0
     stdout_contains:
-      - 'SE 7.4.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)'
+      - 'SE {version} installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)'
   status: ready
   note: 'No harness program is taught: the case has no fake step. A person can use SE without an agent (CR-13 #831): no session starts.'
   wave: 2
@@ -72,7 +72,7 @@
       - cmd: RUNME setup list
   want:
     exit: 0
-    stdout_contains: [se 7.4.0, no harness]
+    stdout_contains: ['se {version}', no harness]
     stdout_not_contains: [claude, copilot]
   status: ready
   note: 'The answer itself is UC1.f1; the list after it names SE and no harness (C21.u3; lookback-1 #14; CR-13 #831).'

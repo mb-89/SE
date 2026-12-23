@@ -21,7 +21,7 @@
         kickoff
 
         SE-Step: kickoff
-        SE-Version: 7.4.0
+        SE-Version: {version}
   run:
     hook: SessionStart
     event:
@@ -57,7 +57,7 @@
         kickoff
 
         SE-Step: kickoff
-        SE-Version: 7.4.0
+        SE-Version: {version}
     - file:
         path: docs/handover.md
         text: |
@@ -175,14 +175,18 @@
   run:
     steps:
       - cmd: RUNME setup install
-      - agent: 'What do we do next? Go ahead with it. The project: a tool that renames photos by the date they were taken.'
+      - agent: 'What do we do next? The project: a tool that renames photos by the date they were taken.'
+        max_turns: 20
+        allow: [Write, Edit, 'Bash(se:*)']
+      - agent: Yes to all, go ahead.
+        goes_on: true
         max_turns: 20
         allow: [Write, Edit, 'Bash(se:*)']
   want:
     branch_log:
-      work: ['SE-Step: kickoff']
+      work: ['SE-Step: need']
   status: ready
-  note: Release suite. The next step of a new project is kickoff (C03.e1).
+  note: Release suite. The next step of a new project is need (se/process/small/small.cue). SE asks one round of questions before a new project and then waits, so the person agrees in a second message.
   wave: 2
 - id: S3.r3b
   source: S3.r3

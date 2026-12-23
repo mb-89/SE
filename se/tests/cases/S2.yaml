@@ -335,7 +335,7 @@
         kickoff
 
         SE-Step: kickoff
-        SE-Version: 7.4.0
+        SE-Version: {version}
     - file:
         path: ch6/contracts.json
         text: |

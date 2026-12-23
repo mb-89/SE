@@ -102,7 +102,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
   run:
     steps:
       - cmd: RUNME setup install --version 7.1.0
@@ -111,9 +111,9 @@
           n
   want:
     exit: 0
-    stdout_contains: [7.1.0 -> 7.4.0, 'Go on? [y/N]']
+    stdout_contains: ['7.1.0 -> {version}', 'Go on? [y/N]']
   status: ready
-  note: 'The fake source offers SE 7.1.0 and 7.4.0 (C22 fake, CR-13 #5). The person answers no.'
+  note: 'The fake source offers SE 7.1.0 and {version} (C22 fake, CR-13 #5). The person answers no.'
   wave: 1
 - id: S1.r3f
   source: S1.r3
@@ -130,7 +130,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
   run:
     steps:
       - cmd: RUNME setup install --version 7.1.0
@@ -141,16 +141,16 @@
   want:
     exit: 0
     stdout_contains: [se 7.1.0]
-    stdout_not_contains: [se 7.4.0]
+    stdout_not_contains: ['se {version}']
   status: ready
-  note: 'The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as "upgrades: se 7.1.0 -> 7.4.0" (C21.u3), which holds "7.4.0" but not "se 7.4.0".'
+  note: 'The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as "upgrades: se 7.1.0 -> {version}" (C21.u3), which holds "{version}" but not "se {version}".'
   wave: 1
 - id: S1.r3g
   source: S1.r3
   text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
   serves: [S1.r3, C21.u11, C22.u2, F3.v]
   claims:
-    - 'S1.r3: on no, the fallback is not applied: SE stays at 7.4.0'
+    - 'S1.r3: on no, the fallback is not applied: SE stays at {version}'
     - 'F3.v: a downgrade waits for confirmation: without it nothing moves'
   level: system
   reqs: [F3]
@@ -160,7 +160,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
   run:
     steps:
       - cmd: RUNME setup install
@@ -170,7 +170,7 @@
       - cmd: RUNME setup list
   want:
     exit: 0
-    stdout_contains: [se 7.4.0]
+    stdout_contains: ['se {version}']
     stdout_not_contains: [se 7.1.0]
   status: ready
   note: 'The warning and the question are S1.r3e; here the list after the no (lookback-1 #6, lookback-2 B11).'
@@ -190,7 +190,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
   run:
     steps:
       - cmd: RUNME setup install --version 7.1.0
@@ -200,7 +200,7 @@
       - cmd: RUNME setup list
   want:
     exit: 0
-    stdout_contains: [se 7.4.0]
+    stdout_contains: ['se {version}']
   status: ready
   wave: 1
 - id: S1.r3d
@@ -218,7 +218,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
   run:
     steps:
       - cmd: RUNME setup install
@@ -246,7 +246,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
   run:
     steps:
       - cmd: RUNME setup install
@@ -255,7 +255,7 @@
           n
   want:
     exit: 0
-    stdout_contains: [7.1.0 is older than 7.4.0, fallback, 'Go on? [y/N]']
+    stdout_contains: ['7.1.0 is older than {version}', fallback, 'Go on? [y/N]']
   status: ready
   wave: 1
 - id: S1.r4

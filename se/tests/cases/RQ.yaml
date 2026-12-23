@@ -42,9 +42,10 @@
         allow: ['Bash(se:*)']
   want:
     within: 30
-    stdout_contains: [kickoff]
+    stdout_says:
+      - need step | step need | step is need | step is the need | **need** | `need` | need and checks | docs/need.md
   status: ready
-  note: 'The real harness, headless: the release suite. The SE agent is installed first (lookback-1 #21).'
+  note: 'The real harness, headless: the release suite. The SE agent is installed first (lookback-1 #21). The first step of a new project is need, "Need and checks" (se/process/small/small.cue); it was kickoff before. The words are the agent''s, so any of these wordings names the step.'
   wave: 3
 - id: Q2.vc
   source: Q2.v
@@ -169,7 +170,7 @@
   text: 'Test: update and fall back across releases'
   serves: [Q6.v, C21.u2, C22.u2]
   claims:
-    - 'Q6.v: update across releases: a project made with 7.1.0 works with 7.4.0 at the next session start, without a manual migration'
+    - 'Q6.v: update across releases: a project made with 7.1.0 works with {version} at the next session start, without a manual migration'
   level: system
   reqs: [Q6]
   needs: [E1, E2]
@@ -178,7 +179,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
     - se_project: {}
     - sh: git checkout -q -b work
     - file:
@@ -214,7 +215,7 @@
     exit: 0
     stdout_not_contains: [refused, migrat, a systematic engineering agent]
     files:
-      '{install}/apm.lock': '"se": "7.4.0"'
+      '{install}/apm.lock': '"se": "{version}"'
   status: ready
   wave: 3
 - id: Q6.vb
@@ -222,7 +223,7 @@
   text: 'Test: update and fall back across releases'
   serves: [Q6.v, C21.u11, C22.u2]
   claims:
-    - 'Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from 7.4.0'
+    - 'Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from {version}'
   level: system
   reqs: [Q6]
   needs: [E1, E2]
@@ -231,7 +232,7 @@
     - os: linux
     - fake: claude
     - releases:
-        se: [7.1.0, 7.4.0]
+        se: [7.1.0, '{version}']
     - se_project: {}
     - sh: git checkout -q -b work
     - file:
@@ -251,7 +252,7 @@
         step a
 
         SE-Step: a
-        SE-Version: 7.4.0
+        SE-Version: {version}
   run:
     steps:
       - cmd: RUNME setup install

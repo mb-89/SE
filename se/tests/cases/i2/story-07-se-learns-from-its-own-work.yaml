@@ -80,7 +80,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S7.u5.e1
   source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'session: bless decision 2 of the retro, with the short name # expect: the report shows "Blessed." with your words; one issue of it waits for your bless, and once it is built the step runs through the tool'
+  text: 'session: I answered the retro on its issue # expect: the report shows "Blessed." with your words from the issue; one issue of it waits for your bless, and once it is built the step runs through the tool'
   serves: [S7.r5]
   level: system
   kind: api

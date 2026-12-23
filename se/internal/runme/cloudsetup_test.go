@@ -150,6 +150,30 @@ func TestCloudSetupInstallsFromBranch(t *testing.T) {
 	}
 }
 
+// The cloud setup fetches the Go modules that the tests with no network read, so a full test run of a fresh session has
+// them. A fetch that fails is one line more, and SE stays installed.
+func TestCloudSetupFetchesTheModules(t *testing.T) {
+	for exit, says := range map[string]string{"0": "", "1": "the Go modules for the tests are not fetched"} {
+		c := newCloud(t, noted)
+		origin := filepath.Join(filepath.Dir(c.dir), "src")
+		c.write(filepath.Join(origin, "se", "go.mod"), "module se\n")
+		c.git(origin, "add", ".")
+		c.git(origin, "commit", "-q", "-m", "a module")
+		c.git(origin, "push", "-q", filepath.Join(filepath.Dir(c.dir), "origin.git"), "main")
+		bin := filepath.Join(c.home, "bin")
+		c.write(filepath.Join(bin, "go"), "#!/bin/sh\necho \"$*\" >\"$HOME/went\"\npwd >>\"$HOME/went\"\nexit "+exit+"\n")
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out := c.setup("sh", script(t), "SE")
+		went, _ := os.ReadFile(filepath.Join(c.home, "went"))
+		if want := "mod tidy -diff\n" + filepath.Join(c.home, ".se", "src", "se") + "\n"; string(went) != want {
+			t.Errorf("go got %q; want %q", went, want)
+		}
+		if !strings.Contains(out, "is installed") || !strings.Contains(out, says) || strings.Count(out, "se cloud setup: ") != 1+min(1, len(says)) {
+			t.Errorf("go ends with %s: %q; want SE installed and %q", exit, out, says)
+		}
+	}
+}
+
 // main is the newest commit of main in the repository that the clone comes from.
 func (c *cloud) main() string {
 	return c.git(filepath.Join(filepath.Dir(c.dir), "origin.git"), "rev-parse", "main")
