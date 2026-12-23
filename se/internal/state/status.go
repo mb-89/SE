@@ -127,13 +127,19 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
 func unpushed(g sio.VersionControl) string {
 	branch, err := g.Branch()
-	_, remote, _ := g.DefaultBranch()
+	main, remote, _ := g.DefaultBranch()
 	near, nerr := g.Head("HEAD")
 	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
 	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
 		return ""
+	}
+	to := "refs/remotes/" + remote + "/" + main
+	if _, err := g.Head(to); err == nil { // se push brings the commits of a work branch into the default branch
+		if more, err := g.Log(to + "..HEAD"); err == nil && len(more) == 0 {
+			return ""
+		}
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
 }

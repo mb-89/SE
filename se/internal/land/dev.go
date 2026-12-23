@@ -273,7 +273,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
-	lost, unseen, err := checks.LostInJoins(x, to.remote, base, id)
+	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+vcs.Line(err)+")", "se push again"), ""
 	}

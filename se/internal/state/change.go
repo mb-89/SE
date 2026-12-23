@@ -219,7 +219,7 @@ func enter(x sio.IO, model []Step, id, word string) cli.Answer {
 	}
 	if word == wstate.Now {
 		c.When = wstate.Now
-		if a, ok := writeChange(x, c, old, withKeys(old, "when: "+c.When), "enter"); !ok {
+		if a, ok := setKeys(x, c, old, "enter", [2]string{"when", c.When}); !ok {
 			return a
 		}
 		return cli.Result(fmt.Sprintf("write %s into %s now, in %s; what rests on it follows\nwhen that is done: se change drop %s --reason \"it is in\"",
@@ -234,7 +234,7 @@ func enter(x sio.IO, model []Step, id, word string) cli.Answer {
 		return cli.Refuse(errid.StateStepUnknown, "no gate comes any more", "ask the person whether it goes in now: se change enter "+c.ID+" now")
 	}
 	c.When = gate
-	if a, ok := writeChange(x, c, old, withKeys(old, "when: "+c.When), "enter"); !ok {
+	if a, ok := setKeys(x, c, old, "enter", [2]string{"when", c.When}); !ok {
 		return a
 	}
 	return cli.Result(c.ID + " waits for " + gate + "; the work goes on")
@@ -249,7 +249,7 @@ func drop(x sio.IO, id, reason string) cli.Answer {
 	if c.State == "closed" {
 		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed already", "nothing to do")
 	}
-	if a, ok := writeChange(x, c, old, withKeys(old, "state: closed", "reason: "+strings.Join(strings.Fields(reason), " ")), "drop"); !ok {
+	if a, ok := setKeys(x, c, old, "drop", [2]string{"state", "closed"}, [2]string{"reason", strings.Join(strings.Fields(reason), " ")}); !ok {
 		return a
 	}
 	return cli.Result("closed " + c.ID)
@@ -435,26 +435,22 @@ func gateLines(later []Step, c wstate.Request, rework, check map[string]bool, al
 	return strings.Join(lines, "\n")
 }
 
-// withKeys gives the Markdown file b with the front matter lines "key: value" in the place of those with the same key, or
-// behind the line before it. The front matter is read by its lines (FrontMatter), so it is written by its lines too.
-func withKeys(b []byte, keys ...string) []byte {
-	f, _ := keep.Cut(b)
-	lines, eol := strings.SplitAfter(f.Head, "\n"), keep.EOL(f.Open)
-	at := len(lines) - 1 // the last is the empty text behind the last line end
-	for _, kv := range keys {
-		key, _, _ := strings.Cut(kv, ":")
-		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := wstate.KeyOf(l); return ok && k == key }); i >= 0 {
-			_, why, noted := strings.Cut(strings.TrimRight(lines[i], "\r\n"), " #")
-			if lines[i], at = kv+eol, i+1; noted {
-				lines[i] = kv + " #" + why + eol
-			}
-			continue
+// setKeys writes the values of the keys into the front matter of the request, whose file was old. Every other line stays.
+func setKeys(x sio.IO, c wstate.Request, old []byte, word string, kvs ...[2]string) (cli.Answer, bool) {
+	f, _ := keep.Cut(old) // readChange read it
+	h, err := keep.Set([]byte(f.Head), kvs...)
+	if err != nil {
+		if l := (keep.Lost{}); errors.As(err, &l) {
+			err = l.Below(1)
 		}
-		lines = slices.Insert(lines, at, kv+eol)
-		at++
+		var by []string
+		for _, kv := range kvs {
+			by = append(by, kv[0]+": "+kv[1])
+		}
+		return cli.Refuse(errid.StateWrite, "cannot change "+c.Path()+" ("+err.Error()+")", "write there by hand: "+strings.Join(by, "; ")), false
 	}
-	f.Head = strings.Join(lines, "")
-	return f.Bytes()
+	f.Head = string(h)
+	return writeChange(x, c, old, f.Bytes(), word)
 }
 
 // ids gives the ids of the steps.

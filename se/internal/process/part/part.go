@@ -3,6 +3,8 @@
 package part
 
 import (
+	"slices"
+
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -11,6 +13,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/testsel"
@@ -54,7 +57,9 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
 	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
-		Unless(func(rule, match string) string { return byHand(tests, rule, match) }).
+		Unless(func(s guard.Step, at guard.Place) string {
+			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })
+		}).
 		Instead(func(rule string, words []string, at guard.Place) string { return instead(tests, rule, words, at) }).Serve()
 	if err != nil {
 		return func() {}
@@ -74,11 +79,13 @@ func instead(x sio.IO, rule string, words []string, at guard.Place) string {
 	return testsel.Instead(x, dir, words)
 }
 
-// byHand gives why a test command by hand passes in the workspace of x now, for the rule tests.direct; "" for any other
-// rule, and where se test can run the language.
-func byHand(x sio.IO, rule, match string) string {
-	if rule != "tests.direct" {
-		return ""
+// answered says whether a part of SE answers the request in this workspace now. true where the hub does not say it: a rule
+// holds unless SE knows that its command does not work.
+func answered(p sio.HubPort, request string) bool {
+	ms, err := p.Call("hub/services", &msg.Request{Kind: "hub/services", Args: map[string]any{}, Actor: "agent"})
+	if err != nil || len(ms) != 1 {
+		return true
 	}
-	return testsel.ByHand(x, match)
+	a, ok := ms[0].(*msg.Answer)
+	return !ok || len(a.Lines) == 0 || slices.Contains(a.Lines, request)
 }

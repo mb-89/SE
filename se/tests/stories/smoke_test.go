@@ -40,6 +40,7 @@ func shellSmoke() map[string][]string {
 		"new":        {}, // in a repository with no name: the files that an SE project lacks
 		"next":       {},
 		"note":       {"the pump is loud"},
+		"note list":  {},
 		"pre-push":   {},
 		"push":       {},
 		"raid":       {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
@@ -92,7 +93,7 @@ func toolSmoke() map[string]map[string]any {
 func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
-		"se_retro_answer": "no copy of the issues",
+		"se_retro_answer": "this project has no se-flow",
 		"update":          "takes no arguments",
 		"fits":            "R1 has no open look", "step": "switch to a work branch"}
 }

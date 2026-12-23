@@ -230,8 +230,8 @@ func TestAPatternThatDoesNotHold(t *testing.T) {
 		line  string
 		allow bool
 	}{{"pytest -q", true}, {"go test ./...", false}, {"pytest -q && git push -f origin main", false}, {"pytest -q; go test ./...", false}} {
-		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(rule, match string) string {
-			if rule == "tests.direct" && match == "pytest" {
+		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(s Step, _ Place) string {
+			if s.Rule == "tests.direct" && s.Match == "pytest" {
 				return "se test cannot run the python tests here"
 			}
 			return ""
@@ -246,8 +246,8 @@ func TestAPatternThatDoesNotHold(t *testing.T) {
 	}
 }
 
-// C28 use 6: a hand step that a command of a manifest replaces passes with a warning that names the tool; at block it
-// is refused.
+// C28 use 6: a hand step that a command of a manifest replaces is refused, and the refusal names the tool; at warn it
+// passes with a warning. It is free while nobody answers the command.
 func TestReplacedStepNamesTheTool(t *testing.T) {
 	m, err := resolve.Parse("mod/sample.yaml", []byte(`template: manifest/1
 element: sample
@@ -269,15 +269,25 @@ commands:
 		t.Fatalf("Serve: %v", err)
 	}
 	t.Cleanup(stop)
-	for line, warns := range map[string]bool{"go vet ./...": true, "cd se && go vet ./... -v": true, "go vet": false, "go build ./...": false} {
+	for line, refused := range map[string]bool{"go vet ./...": true, "cd se && go vet ./... -v": true, "go vet": false, "go build ./...": false} {
 		v := verdict(t, h, action("agent", "hook", "bash", line))
-		if told := v.Guard == "tools.replaced" && v.Remedy == "se vet-build"; !v.Allow || told != warns {
-			t.Errorf("%s: %+v; want a warning: %t", line, v, warns)
+		if told := v.Guard == "tools.replaced" && v.Remedy == "se vet-build"; v.Allow == refused || told != refused {
+			t.Errorf("%s: %+v; want refused: %t", line, v, refused)
 		}
 	}
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.tools.replaced", Value: "block", Source: "project", By: "person"})
-	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); v.Allow || v.Remedy != "se vet-build" {
-		t.Errorf("at block: %+v; want refused with the tool as its remedy", v)
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.tools.replaced", Value: "warn", Source: "project", By: "person"})
+	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); !v.Allow || v.Remedy != "se vet-build" {
+		t.Errorf("at warn: %+v; want a warning with the tool as its remedy", v)
+	}
+	h.GivenMessages(SettingsName)
+	e.Unless(func(s Step, _ Place) string {
+		if len(s.Does) == 1 && s.Does[0].Name == "vet-build" {
+			return "nobody answers it"
+		}
+		return ""
+	})
+	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); !v.Allow || v.Remedy != "" {
+		t.Errorf("nobody answers the command: %+v; want the step free", v)
 	}
 }
 

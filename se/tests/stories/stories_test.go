@@ -154,7 +154,7 @@ func TestStory3ContinueAProject(t *testing.T) {
 	if err := errors.Join(os.Mkdir(filepath.Join(first, "docs"), 0o755), os.WriteFile(filepath.Join(first, "docs", "need.md"), need, 0o644)); err != nil {
 		t.Fatal(err)
 	}
-	run(first, "se", "need")
+	run(first, "se", "need", "--decided", "what it does", "--yes", "yes")
 	run(first, "git", "init", "-q", "-b", "main", "--bare", remote)
 	run(first, "git", "remote", "add", "origin", remote)
 	run(first, "se", "push")
@@ -309,8 +309,8 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 	}
 	run("git", "add", "docs/glossary.md")
 	run("git", "commit", "-q", "-m", "our words")
-	run("se", "need")
-	run("se", "shape")
+	run("se", "need", "--decided", "what it does", "--yes", "yes")
+	run("se", "shape", "--decided", "how it works", "--yes", "yes")
 	Walk(t, m, dir, "story-08-read-the-work-without-se")
 	docs, _ := filepath.Glob(filepath.Join(dir, "docs", "*.md"))
 	links := 0

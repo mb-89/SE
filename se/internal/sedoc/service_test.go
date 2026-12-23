@@ -281,3 +281,29 @@ func TestAFieldHoldsABlockOfCode(t *testing.T) {
 		t.Errorf("the home reads as another document: %v\n%s", err, home)
 	}
 }
+
+// The first block of a document is its data, as it always was. A document with a second one, an example or an older version, is read, and a
+// patch of it is refused with the lines of both.
+func TestASecondBlockIsNoGuess(t *testing.T) {
+	const p = "docs/transport.md"
+	for name, add := range map[string]string{
+		"an older version below": "\n## Before\n\n```se:pugh\ntitle: old\n```\n",
+		"an example below":       "\n````md\n```se:pugh\ntitle: an example\n```\n````\n",
+	} {
+		s, fs := service(t)
+		if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := fs.Read(p)
+		home := strings.Replace(string(b), "```se:pugh\n", "- ```sh\n  run\n  ```\n\n```se:pugh\n", 1) + add
+		_ = fs.Seed(p, []byte(home))
+		if d, err := ReadHome([]byte(home)); err != nil || Hash(d.Instance) != Hash(transport(t)) {
+			t.Errorf("%s: read as other data: %v", name, err)
+		}
+		_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+		r, ok := err.(*msg.Refusal)
+		if now, _ := fs.Read(p); !ok || strings.Count(r.Cause, "```se:pugh") != 2 || !strings.Contains(r.Cause, "more than one block") || string(now) != home {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

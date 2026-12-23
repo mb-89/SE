@@ -379,6 +379,23 @@ func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	}
 }
 
+// A record that does not say who gave the word is no word of the person: an agent could leave the line out.
+func TestAWordOfNobodyIsNoPerson(t *testing.T) {
+	x, write, _ := chain(t)
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	ls, err := Looks(x)
+	if err != nil || len(ls) == 0 {
+		t.Fatal(ls, err)
+	}
+	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: FitsTrailer, Value: fitsValue("R1", ls[0].On)}}); err != nil {
+		t.Fatal(err)
+	}
+	now, err := Looks(x)
+	if i := slices.IndexFunc(now, func(l Look) bool { return l.At.ID == "R1" }); err != nil || i < 0 || now[i].Prepared == "" {
+		t.Errorf("%+v %v; want it to wait for the person", now, err)
+	}
+}
+
 // The word of an agent is kept as its own, with the reason, and the person reads it as a group.
 func TestWhoSaidThatItFits(t *testing.T) {
 	x, write, _ := chain(t)
@@ -1025,4 +1042,49 @@ func TestAnOldWordAboutTheTextPreparesEachPlace(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "after the yes", "")
+}
+
+// Each test of a changed requirement is a look of its own: the word about one says nothing of the others, be it the word of a
+// person or of an agent, which waits for the yes of the person.
+// serves: F37.c
+func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
+	const max, night = "tests/test_fee.py::test_max", "tests/test_fee.py::test_night"
+	for by, want := range map[string][2]string{"person": {night, ""}, "agent": {max + " waits, " + night, max + " waits, " + night + " waits"}} {
+		x, write, commit := chain(t)
+		write("tests/test_fee.py", chainTst+"\n\n# serves: R1\ndef test_night():\n    assert fee(30) == 15\n")
+		commit("a second test of R1")
+		pushed(t, x)
+		write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
+		if by == "agent" {
+			x.Env = map[string]string{"SE_CHAT": "c1"}
+		}
+		tests := func() string {
+			ls, err := Looks(x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var open []string
+			for _, l := range ls {
+				if id := l.At.ID; l.At.Kind == kindTest || l.At.Kind == kindCode {
+					if l.Prepared != "" {
+						id += " waits"
+					}
+					open = append(open, id)
+				}
+			}
+			slices.Sort(open)
+			return strings.Join(open, ", ")
+		}
+		if got := tests(); got != max+", "+night {
+			t.Fatalf("after the change: open %q", got)
+		}
+		for i, id := range []string{max, night} {
+			if a := Fits(x, []string{id, "--why", "it asks for no price"}); a.Kind != cli.Done {
+				t.Errorf("%s: %+v", by, a)
+			}
+			if got := tests(); got != want[i] {
+				t.Errorf("%s, after the word about %s: open %q; want %q", by, id, got, want[i])
+			}
+		}
+	}
 }
