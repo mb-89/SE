@@ -43,7 +43,7 @@ func Run(h module.Host) (func(), error) {
 		fs := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 			Temp: sio.Temp(h.Env), Install: sio.InstallDir(h.Env), Home: home}}
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Dir: top, Env: append(environ(h.Env), env...)} },
-			Files: fs, Clock: clock.Real{}, Style: styleOf(h.Env), Temp: sio.Temp(h.Env)},
+			Files: fs, Clock: clock.Real{}, Style: sio.ObsStyle(h.Env), Temp: sio.Temp(h.Env)},
 			func(program string) bool { return programs.Real{}.OnPath(program, h.Env) })
 		stop, err := (&Workspace{Port: p, Files: fs, Clock: clock.Real{}, Build: build}).Serve()
 		if err != nil {

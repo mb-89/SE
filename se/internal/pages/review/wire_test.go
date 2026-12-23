@@ -13,7 +13,7 @@ func TestNotesGoThroughNotesAdd(t *testing.T) {
 	text := notePrefix + "Ana Lima on queue: The Bless button does nothing."
 	ask, _ := json.Marshal(map[string]any{"kind": "notes/add", "args": map[string]any{"text": text}, "actor": "agent"})
 	h.Script(hubkit.Call{Name: "notes/add", Ask: ask, Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
-	if err := (HubNotes{Port: h.Port()}).Add(text); err != nil {
+	if _, err := (HubNotes{Port: h.Port()}).Add(text); err != nil {
 		t.Fatal(err)
 	}
 	h.Done()

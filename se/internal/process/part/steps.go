@@ -35,7 +35,7 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		return docs.MadeFrom(b, want)
 	}
 	var mu sync.Mutex
-	last, size := "", ""           // of the last write: the digest of the model, and what the settings said of the size
+	last, size := "", ""           // of the last write: the digest of the model, and the size that se.yaml set
 	var uses []process.Use         // of the model that the last write read
 	var states map[string]string   // each step's state (work/state); nil before the first
 	var faults, outs []msg.Finding // of the model, and of the outputs of the finished steps
@@ -60,8 +60,7 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		if !force && sum == last {
 			return
 		}
-		v, _ := p.Read(settings.Name) // before the files: an edit after it comes as one more change
-		size = sizeOf(v)
+		size, _ = process.SizeSet(f)                     // before the steps: an edit after it comes as one more change of the settings
 		steps, used, found := process.ProjectSteps(f, g) // a model that does not load has no steps: readers show it unknown
 		ms, gates := make([]msg.Message, len(steps)), []msg.Message{}
 		for i := range steps {
@@ -102,9 +101,11 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	quiet, err := p.Watch(settings.Name, func(v sio.Value) { // the person sets the size or a level: the steps and the findings follow
+	// The person sets the size or a level: the steps and the findings follow. The settings that come at the start bring no new size.
+	quiet, err := p.Watch(settings.Name, func(sio.Value) {
 		mu.Lock()
-		same := sizeOf(v) == size
+		now, _ := process.SizeSet(f)
+		same := now == size
 		if same {
 			tell()
 		}
@@ -130,19 +131,6 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		return func() { quiet(); stop() }
 	}
 	return func() { still(); quiet(); stop() }
-}
-
-// sizeOf gives what a value of the settings says of process.size: the size and who set it, "" for none. A project that goes on
-// with the full process while it sets no size takes the small one when a person sets that, though small is the default too. The
-// size is the project's: a value that only a session has does not count.
-func sizeOf(v sio.Value) string {
-	for _, m := range v.Messages {
-		if s, ok := m.(*msg.Settings); ok && s.Key == process.SizeKey && s.Source != "session" {
-			size, _ := s.Value.(string)
-			return s.Source + " " + size
-		}
-	}
-	return ""
 }
 
 // modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read

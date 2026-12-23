@@ -231,7 +231,7 @@ func (st Status) Lines() []string {
 	for _, p := range []struct {
 		name string
 		ids  []string
-	}{{"green", st.Green}, {"out of date", st.OutOfDate}, {"unknown", st.Unknown}} {
+	}{{"green", st.Green}, {map[bool]string{true: "to do", false: "out of date"}[len(st.Done) == 0], st.OutOfDate}, {"unknown", st.Unknown}} {
 		if len(p.ids) > 0 {
 			parts = append(parts, p.name+": "+st.ranges(p.ids))
 		}

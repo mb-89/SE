@@ -515,6 +515,8 @@ const (
 	NotesReportUnreadable known = "lrn-008"
 	// NotesTaken: Another note has the same number already. SE keeps the first one.
 	NotesTaken known = "log-003"
+	// NotesUnknown: No open note has the number that you gave, or nothing says what became of it.
+	NotesUnknown known = "lrn-023"
 	// NotesWrite: SE cannot store or read the notes on this machine.
 	NotesWrite known = "log-006"
 	// PagesChoice: The page does not have the choice that you made.
@@ -1360,6 +1362,7 @@ func Errors() []Entry {
 		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroFinding, Name: "learn.retro.finding", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRaidTemplate, Name: "learn.raid.template", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: NotesUnknown, Name: "notes.unknown", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

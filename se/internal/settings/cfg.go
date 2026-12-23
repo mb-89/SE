@@ -233,7 +233,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		if verb == "reset" {
 			continue
 		}
-		v, refused := p.take(typed(p, r.Args["value"]), why, "se cfg set")
+		v, refused := p.take(typed(p, r.Args["value"]), why, setCommand)
 		if refused != nil {
 			return nil, refused
 		}
@@ -281,6 +281,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	for _, m := range matched {
 		s := set[m.Key]
 		s.Was = was[m.Key].Value
+		if verb == "reset" && len(matched) > 1 && s.Source == was[m.Key].Source {
+			continue // it had no value in this layer: nothing was taken back
+		}
 		out = append(out, s)
 		if c := inChat[m.Key]; project && c.Source == FromSession {
 			hides = append(hides, c) // the value of the chat, which hides the one of the project there

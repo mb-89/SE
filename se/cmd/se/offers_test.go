@@ -125,7 +125,7 @@ func TestOffersAnswer(t *testing.T) {
 		app.Run(words, strings.NewReader(stdin), &out, &errs, x)
 		return out.String() + errs.String()
 	}
-	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render", "notes/add", "notes/list", "pages/form", "pages/snapshot"} // the module host and the store on disk
+	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render", "notes/add", "notes/list", "notes/done", "pages/form", "pages/snapshot"} // the module host and the store on disk
 	check := func(o offer, got string) {
 		t.Helper()
 		if m := deadEnd().FindString(got); got == "" || m != "" && !(strings.HasPrefix(m, "no ") && slices.Contains(hosted, o.tool.Request)) {
@@ -233,8 +233,9 @@ func TestRealOffersAnswer(t *testing.T) {
 		}
 		check(o, d.run(string(ev), hook, "--harness", "claude"))
 	}
-	// The retro took the note of the shell; the note that the person typed after it is open.
-	if got := d.run("", d.se, "status"); !strings.Contains(got, " N 1 ") {
+	// The note of the shell and the one that the person typed are open: the retro only shows a note, and closes none. The one of the
+	// agent's tool is a third where a session started this test; else it is that of the shell again.
+	if got := d.run("", d.se, "status"); !strings.Contains(got, " N 2 ") && !strings.Contains(got, " N 3 ") {
 		t.Errorf("se note answers and se status does not count it: %q", got)
 	}
 	d.proj = t.TempDir() // se new makes a project of an empty folder, and refuses a project

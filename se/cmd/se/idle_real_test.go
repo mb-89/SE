@@ -48,11 +48,11 @@ func TestRealTheIdleHubIsQuiet(t *testing.T) {
 			if x.other {
 				otherBuild(t, m, hub.Workspace(d.proj))
 			}
-			var took time.Duration
+			var took time.Duration // of the hub and of the program that runs the parts: the checks of a project can take far more than the hub
 			for range idleSoon {
-				before := real.CPU(t, st.Pid)
+				before := real.CPUWithStarted(t, st.Pid)
 				clock.Real{}.Sleep(idleFor)
-				if took = real.CPU(t, st.Pid) - before; took <= idleMost {
+				if took = real.CPUWithStarted(t, st.Pid) - before; took <= idleMost {
 					return
 				}
 			}
