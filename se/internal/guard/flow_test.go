@@ -56,7 +56,8 @@ func TestGuardFlow(t *testing.T) {
 	}
 	for _, c := range []struct{ line, want string }{
 		{"git push origin HEAD:work/12", "allow"},
-		{"git pull && git push origin HEAD:main", "refuse"}, // the refusal wins over the warning
+		{"git pull origin work && git push origin HEAD:main", "refuse"}, // the refusal wins over the warning
+		{"git pull", "allow"},
 		{"gh pr merge 12 --squash", "refuse"},
 		{"gh pr view 12", "allow"},
 		{"gh api -X PUT repos/o/r/pulls/12/merge", "refuse"},

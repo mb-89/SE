@@ -100,6 +100,7 @@ const (
 	link     = "files.link-outside"
 	handover = "git.handover"
 	home     = "templates.home"
+	flowActs = "acts.flow"
 	record   = "git.record"
 	replaced = "tools.replaced"
 )
@@ -301,6 +302,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, e.refusal(x, at))
 		}
 	}
+	if x := personAct(runs); x != nil { // first: the agent hears why, and no other rule sends it to another way
+		add(*x)
+	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
@@ -331,6 +335,16 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		}
 	}
 	return out
+}
+
+// personAct gives the entry for an act that only the person does with the flow tool; nil: none of runs does one.
+func personAct(runs []shell.Run) *line.Entry {
+	for _, r := range runs {
+		if act := line.PersonAct(r.Words); act != "" {
+			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
+		}
+	}
+	return nil
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
