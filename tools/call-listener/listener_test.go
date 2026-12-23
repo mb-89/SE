@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -189,8 +190,8 @@ func TestErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{&fake{}, nil, "call-listener.unknown-word: no word is given. Remedy: use start, stop, status or check;"},
-		{&fake{}, []string{"chekc"}, `call-listener.unknown-word: "chekc" is no word of the call listener. Remedy: use start, stop, status or check;`},
+		{&fake{}, nil, "call-listener.unknown-word: no word is given. Remedy: use start, stop, status, check, map or tasks;"},
+		{&fake{}, []string{"chekc"}, `call-listener.unknown-word: "chekc" is no word of the call listener. Remedy: use start, stop, status, check, map or tasks;`},
 		{&fake{}, []string{"check", "now"}, `call-listener.unknown-word: check does not take "now"`},
 		{&fake{}, []string{"start", "--mic"}, `call-listener.unknown-word: start does not take "--mic"`},
 		{&fake{}, []string{"start", "--mic=a", "--loud=b"}, `call-listener.unknown-word: start does not take "--loud=b"`},
@@ -291,6 +292,52 @@ func code(t *testing.T) map[string]string {
 		t.Fatalf("the source: %v", err)
 	}
 	return out
+}
+
+// T9 (F60.e): each task of the editor runs a word that the tool knows, with no shell between them; the one that runs through
+// the call is a background task, so it does not hold the editor.
+func TestEditorTasksRunToolWords(t *testing.T) {
+	var out, errs strings.Builder
+	if code := run(machine{goos: "linux"}, []string{"tasks"}, &out, &errs); code != 0 || errs.String() != "" {
+		t.Fatalf("tasks: %d %q", code, errs.String())
+	}
+	var f struct {
+		Version string
+		Tasks   []struct {
+			Label, Type, Command string
+			Args                 []string
+			IsBackground         bool
+		}
+	}
+	if err := json.Unmarshal([]byte(out.String()), &f); err != nil || f.Version != "2.0.0" {
+		t.Fatalf("the tasks: %v, version %q", err, f.Version)
+	}
+	var got []string
+	for _, k := range f.Tasks {
+		if k.Type != "process" || k.Command != "se" || len(k.Args) != 3 || k.Args[0] != "tool" || k.Args[1] != "call-listener" || !slices.Contains(words(), k.Args[2]) {
+			t.Errorf("the task %+v runs no word of the tool", k)
+			continue
+		}
+		if got = append(got, k.Args[2]); k.IsBackground != (k.Args[2] == wordStart) || k.Label != "Call listener: "+k.Args[2] {
+			t.Errorf("the task %+v", k)
+		}
+	}
+	if !slices.Equal(got, []string{wordStart, wordStop, wordCheck}) {
+		t.Errorf("the tasks run %q", got)
+	}
+}
+
+// F60.f: map works on every system, for it reads text alone; an error of it has the form of the others.
+func TestMapOnEverySystem(t *testing.T) {
+	var out, errs strings.Builder
+	m := machine{goos: "linux", stdin: strings.NewReader("RC1 stays.")}
+	if code := run(m, []string{"map", "control/testdata/items.json", "-"}, &out, &errs); code != exitSilent || !strings.Contains(out.String(), `"draft": "RC1 stays."`) || errs.String() != "" {
+		t.Errorf("%d %q %q", code, out.String(), errs.String())
+	}
+	out.Reset()
+	if code := run(m, []string{"map", "nowhere", "-"}, &out, &errs); code != 2 || out.String() != "" || !strings.HasPrefix(errs.String(), "call-listener: error call-listener.input-unreadable: nowhere cannot be read") {
+		t.Errorf("%d %q %q", code, out.String(), errs.String())
+	}
 }
 
 // T4 (F60.d): the tool writes no file and opens no connection: no file of it imports a package of the network or starts a
