@@ -226,6 +226,7 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 	split := false // a variable gave more than one word
 	for _, w := range words {
 		v, _ := expand(w, lookup)
+		v = temporary(v, k, vars)
 		if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
 			args, split = append(args, fs...), true
 			continue
@@ -235,7 +236,7 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 	var targets []string
 	for _, t := range c.Redirects {
 		if v, ok := expand(t, lookup); ok && !quiet(v) {
-			targets = append(targets, v)
+			targets = append(targets, temporary(v, k, vars))
 		}
 	}
 	args = args[shell.Opening(args):]
@@ -569,6 +570,20 @@ func enter(dir string, left, args []string, home string) (string, []string) {
 		}
 	}
 	return unknownDir, left
+}
+
+// temporary gives the word w of Git Bash on Windows with the folder that it has as /tmp: the one of the person for temporary
+// files, as Windows finds it.
+func temporary(w string, k shell.Kind, vars map[string]string) string {
+	if k != shell.Bash || w != "/tmp" && !strings.HasPrefix(w, "/tmp/") {
+		return w
+	}
+	for _, n := range []string{"TMP", "TEMP"} {
+		if dir, ok := looks(vars, shell.Pwsh)(n); ok && sio.Drive(dir) { // Windows ignores the case of a name
+			return clean(dir) + w[len("/tmp"):]
+		}
+	}
+	return w
 }
 
 // isAbs says whether the path p of a command is absolute, on any system.

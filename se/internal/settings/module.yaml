@@ -285,7 +285,7 @@ errors:
   - id: cfg-034
     name: state.newer
     description: A file of the project was written by a newer SE than yours.
-    remedy: update SE with RUNME --upgrade
+    remedy: update SE with RUNME update
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-035
