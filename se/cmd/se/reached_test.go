@@ -555,11 +555,12 @@ func checkCounts(t *testing.T, waiting map[string]int) {
 }
 
 // asksGitHub gives the functions of the forge door that a program in cmd/ reaches. GitHub counts the calls of one account
-// together, so a call that SE makes by itself can stop the tools of the person: se-flow alone asks GitHub.
+// together, so a call that SE makes by itself can stop the tools of the person: se-flow alone asks GitHub. One reader is free: Ask
+// (Open, Issue), for the yes of the person to a release. It sends no sign-in, so it takes nothing from the account.
 func (c *code) asksGitHub() (faults []string) {
 	_, live := c.reach(c.programs())
 	for o := range live {
-		if f, ok := o.(*types.Func); ok && c.decls[o] != nil && c.decls[o].pkg == "internal/io/forge" && f.Name() != "Error" {
+		if f, ok := o.(*types.Func); ok && c.decls[o] != nil && c.decls[o].pkg == "internal/io/forge" && f.Exported() && !slices.Contains([]string{"Error", "Ask", "Open", "Issue"}, f.Name()) {
 			faults = append(faults, "internal/io/forge."+c.decls[o].name+" is reached by a program: SE asks GitHub nothing")
 		}
 	}

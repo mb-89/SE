@@ -41,7 +41,7 @@ func newHub(t *testing.T, f *issues.Fake) *hub {
 // door gives the real door on this hub, with the token t0ken.
 func (h *hub) door(t *testing.T) *forge.Real {
 	now := time.Unix(1_700_000_000, 0)
-	return &forge.Real{Base: h.srv.URL, Token: "t0ken", Client: h.srv.Client(), Now: func() time.Time { return now }}
+	return &forge.Real{Web: forge.Web{Base: h.srv.URL, Token: "t0ken", Client: h.srv.Client(), Now: func() time.Time { return now }}}
 }
 
 func (h *hub) Rate() int {
