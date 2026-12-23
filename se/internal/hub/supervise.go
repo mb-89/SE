@@ -207,6 +207,10 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 		conn.Close()
 		return nil, err
 	}
+	if err := conn.Flush(); err != nil { // the server knows the subscription before the module says hello, else the hello is lost
+		conn.Close()
+		return nil, err
+	}
 	m.conn = conn
 	s.mods[key] = m
 	s.start(m)

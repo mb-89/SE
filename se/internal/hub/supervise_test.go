@@ -412,6 +412,39 @@ func TestTheServicesHoldAModuleProgram(t *testing.T) {
 	}
 }
 
+// unheardConn is a connection whose server knows a subscription only at the next Flush.
+type unheardConn struct {
+	Conn
+	late *[]func()
+}
+
+func (c unheardConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	*c.late = append(*c.late, func() { _, _ = c.Conn.Subscribe(subject, fn) })
+	return func() {}, nil
+}
+
+func (c unheardConn) Flush() error {
+	for _, f := range *c.late {
+		f()
+	}
+	*c.late = nil
+	return c.Conn.Flush()
+}
+
+// The hub hears the hello of a module that starts at once: the server knows the subscription before the module starts.
+func TestNoHelloIsLost(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.tune = func(c *SuperviseConfig) {
+		dial := c.Dial
+		c.Dial = func(account string) (Conn, error) {
+			c, err := dial(account)
+			return unheardConn{c, new([]func())}, err
+		}
+	}
+	r.start()
+	answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`)
+}
+
 // T7: the module dies during an ask; that ask gets "stopped while it answered" at once; the hub starts it again.
 func TestCrashAnswersInFlight(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
