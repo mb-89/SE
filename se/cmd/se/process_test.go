@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/testkit/fakehub"
+	wstate "se/internal/work/state"
 )
 
 // T5 (PS1.5): the steps part writes the steps of a project's model at open, and again after items/changed names a
@@ -46,6 +47,26 @@ func TestProcessPartWritesSteps(t *testing.T) {
 		}
 	}
 	t.Errorf("steps after the change %v; want the step b", ids())
+}
+
+// F37.b: a new change request stands at its step as soon as its file is there.
+func TestTheStepsNameANewChangeRequest(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	_ = tree.Seed("process/model.cue", []byte(sampleModel("a")))
+	h := fakehub.New(t, process.ModuleName)
+	defer startSteps(tree, nil, h.Hub())()
+	at := func() []string { return h.Read("steps/resolved").Messages[0].(*msg.Step).Changes }
+	if got := at(); got != nil {
+		t.Fatalf("at open: %v", got)
+	}
+	r := wstate.Request{ID: "CR-4", Enters: "a", State: "open", Idea: "an idea"}
+	_ = tree.Seed(r.Path(), r.Text())
+	h.GivenMessages("items/changed", &msg.Item{Type: "item", V: msg.Version("item"), Path: r.Path(), Hash: "h", Fields: map[string]any{}})
+	for end := time.Now().Add(3 * time.Second); len(at()) == 0 && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	if got := at(); !slices.Equal(got, []string{"CR-4"}) {
+		t.Errorf("the step has %v", got)
+	}
 }
 
 // PS1.4, C42: the size of the process changes while the daemon runs, and the steps are then those of the new size: the

@@ -362,7 +362,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
-		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
+		!strings.HasPrefix(p, wstate.ChangesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
