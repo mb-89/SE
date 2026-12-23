@@ -1,5 +1,7 @@
 //go:build windows && (amd64 || arm64)
 
+// serves: F60
+
 package main
 
 import (
