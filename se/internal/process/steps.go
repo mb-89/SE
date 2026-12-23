@@ -56,7 +56,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 		return false
 	}
 	full, _ := Load(processfiles.Full) // no id of it is one of the small process
-	return slices.ContainsFunc(marks, func(c sio.Commit) bool {
+	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -116,14 +116,14 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 		if hasError(fs) {
 			return nil, fs
 		}
-		return r.Steps(nil), nil
+		return r.Steps(), nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
 		return nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(nil), nil
+	return r.Steps(), nil
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

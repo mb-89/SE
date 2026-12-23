@@ -96,7 +96,6 @@ ports:
   backlog: {port: call request verdict, name: work/backlog}
   unbacklog: {port: call request answer, name: work/unbacklog}
   plan-bless: {port: call request verdict, name: plan/bless}
-  verdict: {port: call request verdict, name: gate/verdict}
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

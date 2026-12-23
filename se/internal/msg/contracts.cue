@@ -127,9 +127,9 @@ package msg
 	type: "step"
 	id:   #Text @go(ID,type=string)
 	kind: "step" | "gate"
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
-	state?:       "not ready" | "open" | "passed" | "failed"
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
+	state?:       "not ready" | "open" | "passed"
 	inputs?:      [...#Text]        @go(,type=[]string)      // the ids of the steps it reads from
 	owns?:        [...#Text]        @go(,type=[]string)      // its owned paths: files, or folders that end in /
 	def_hash?:    #Text             @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
@@ -142,10 +142,24 @@ package msg
 	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
-	open_points?: int & >=0         @go(OpenPoints,type=*int)
+	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+}
+
+// What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
+// openpoint.go.
+#OpenPoint: {
+	id:          =~"^OP[0-9]+$" @go(ID,type=string)
+	point:       #Text          @go(,type=string) // what it is
+	problem:     #Text          @go(,type=string) // why it is a problem, for one who does not know the work
+	needs:       "decision" | "mechanism" | "access" | "design" // a choice, a part that is not there, a right, or a right design
+	why_not:     #Text                     @go(WhyNot,type=string) // who else must act
+	proposal:    #Text                     @go(,type=string)       // what is done on a yes
+	criticality: "high" | "medium" | "low"
+	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
+	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$" @go(,type=string)
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -156,7 +170,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -260,11 +274,14 @@ package msg
 	item:     #Item
 	state:    #State
 	settings: #Settings
-	// A step carries no state; a gate carries its state (WQ1.1).
+	// A step carries no state; a gate may carry its state (WQ1.1).
 	step: #Step & {
 		kind: _
 		if kind == "step" {state?: _|_}
-		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+		if kind == "gate" {state?: "not ready" | "open" | "passed"}
+		// A gate that passed has no point without a place to go (PS2.12).
+		state?: _
+		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
 	}
 	trace:   #Trace
 	result:  #Result
@@ -419,9 +436,9 @@ package msg
 	type:      "step"
 	many:      "set"
 	key:       "id"
-	holds:     "each gate with its state (not ready, open, passed, failed) and its open points"
-	invariant: #Steps & {[string]: {kind: "gate", state: "not ready" | "open" | "passed" | "failed"}}
-	default:   #Fixture & {fixture: "step/every-gate-not-ready.yaml"}
+	holds:     "each gate of steps/resolved as it is defined: what it reads, the folder of its report, and its rounds; its state stands in work/state (PS5.1)"
+	invariant: #Steps & {[string]: {kind: "gate"}}
+	default:   #Empty // no process in work
 }
 
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}
@@ -504,7 +521,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
-		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
@@ -832,21 +849,6 @@ package msg
 	guarantee: #Verdict
 }
 
-#requests: "gate/verdict": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)"
-	reserved: true
-	act:      {}
-	assume: args: close({
-		gate:    #Text
-		verdict: "passed" | "passed with fixes" | "failed"
-		fixes?:  [...#Text]
-		if verdict == "passed with fixes" {fixes!: [#Text, ...#Text]}
-	})
-	guarantee: #Verdict
-}
-
 #requests: "session/start": {
 	asks:    "request"
 	answers: "session"
@@ -906,9 +908,9 @@ package msg
 #requests: "items/ids": {
 	asks:    "request"
 	answers: "item"
-	does:    "says which of the IDs asked for the project holds, which of them two items name, and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
+	does:    "says which of the IDs asked for the project holds, which of them two items name, of which of their letters the project holds an ID (F of F31, DEC of DEC-U81), and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
 	assume: args: close({ids?: [...string], prefix?: #Text})
-	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], all?: int, used?: [...string], count?: int}}
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], kinds?: [...string], all?: int, used?: [...string], count?: int}}
 }
 
 #requests: "files/since": {
