@@ -17,19 +17,29 @@ import (
 // Decision is one thing in a retro that is the person's to decide: what is proposed, why, and the options where there are
 // any (LN2.4, F22.e). The document of the retro holds it with its answer, so the answered document is the record.
 type Decision struct {
-	ID       string    `yaml:"id"` // "decision-01"; the last one is AnythingElse
-	Title    string    `yaml:"title"`
-	Says     string    `yaml:"says"` // what a yes does
-	Findings []Finding `yaml:"findings,omitempty"`
-	Options  []Option  `yaml:"options,omitempty"`
-	Suggest  string    `yaml:"suggest,omitempty"` // the id of the recommended option
-	Answer   *Answer   `yaml:"answer,omitempty"`
+	ID       string      `yaml:"id"` // "decision-01"; the last one is AnythingElse
+	Title    string      `yaml:"title"`
+	Says     string      `yaml:"says"` // what a yes does
+	Findings []Finding   `yaml:"findings,omitempty"`
+	Today    string      `yaml:"today,omitempty"` // what exists today: the options are compared with it
+	Criteria []Criterion `yaml:"criteria,omitempty"`
+	Options  []Option    `yaml:"options,omitempty"`
+	Suggest  string      `yaml:"suggest,omitempty"` // the id of the recommended option
+	Answer   *Answer     `yaml:"answer,omitempty"`
 }
 
 // Option is one way of a decision that a person can pick.
 type Option struct {
-	ID   string `yaml:"id"`
-	Text string `yaml:"text"`
+	ID    string         `yaml:"id"`
+	Text  string         `yaml:"text"`
+	Marks map[string]int `yaml:"marks,omitempty"` // by the key of the criterion, -2 to 2: how much better than today
+}
+
+// Criterion is what the options are compared by; its weight is 1 to 5.
+type Criterion struct {
+	Key    string `yaml:"key"`
+	Label  string `yaml:"label"`
+	Weight int    `yaml:"weight"`
 }
 
 // Answer is what the person said to one version of a decision. With no act it is a comment alone.
@@ -53,32 +63,22 @@ const (
 // AnythingElse is the last decision of every retro.
 const AnythingElse = "anything-else"
 
-// Decisions gives what the person decides in a retro: each class whose fix is a change of the project or of SE, and the
-// last question. A class that only names what to do on this machine is no decision.
+// Decisions gives what the person decides in a retro that no agent has judged yet: the last question. SE itself finds one good
+// way for each finding, and that is a plan and no question (LN2.11).
 func Decisions(r Report) []Decision {
-	var out []Decision
-	for _, c := range Classes(r) {
-		if c.Name == missingLogs || c.Name == leftBranches {
-			continue
-		}
-		var acts []string
-		for _, f := range c.Findings {
-			if !slices.Contains(acts, f.Action) {
-				acts = append(acts, f.Action)
-			}
-		}
-		out = append(out, Decision{ID: fmt.Sprintf("decision-%02d", len(out)+1), Title: c.Name,
-			Says: "Fix every instance of it: " + strings.Join(acts, "; ") + ".", Findings: c.Findings})
-	}
-	return append(out, Decision{ID: AnythingElse, Title: "Anything else?", Says: anything(r)})
+	return []Decision{{ID: AnythingElse, Title: "Anything else?", Says: anything(r)}}
 }
 
 // Each gives the decision with f done to each of its texts.
 func (d Decision) Each(f func(string) string) Decision {
-	d.Title, d.Says = f(d.Title), f(d.Says)
-	d.Findings, d.Options = slices.Clone(d.Findings), slices.Clone(d.Options)
+	d.Title, d.Says, d.Today = f(d.Title), f(d.Says), f(d.Today)
+	d.Findings, d.Options, d.Criteria = slices.Clone(d.Findings), slices.Clone(d.Options), slices.Clone(d.Criteria)
+	for i := range d.Criteria {
+		d.Criteria[i].Label = f(d.Criteria[i].Label)
+	}
 	for i, x := range d.Findings {
-		d.Findings[i] = Finding{f(x.What), f(x.Evidence), f(x.Action)}
+		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
+		d.Findings[i] = x
 	}
 	for i := range d.Options {
 		d.Options[i].Text = f(d.Options[i].Text)
@@ -207,6 +207,9 @@ func decide(retro int, ds []Decision) []note {
 					mark = " (recommended)"
 				}
 				fmt.Fprintf(&s, "- **%s**%s: %s\n", o.ID, mark, o.Text)
+			}
+			if len(d.Criteria) > 0 {
+				s.WriteString("\n" + pugh(d))
 			}
 		} else {
 			s.WriteString(d.Says + "\n")

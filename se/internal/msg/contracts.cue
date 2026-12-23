@@ -714,7 +714,7 @@ package msg
 	answers:  "answer"
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
-	assume: args: close({overhaul?: bool})
+	assume: args: close({overhaul?: bool, findings?: #Text})
 	guarantee: #Answer
 }
 

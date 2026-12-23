@@ -38,13 +38,10 @@ type Report struct {
 	CameTrue    []string
 	MissedTests []string
 	SwitchedOff []string
+	Corrections []string  // the person's corrections that no check holds
 	Leftover    []string  // the branches whose every commit the default branch holds
 	Squashed    []string  // the branches whose content it holds without their commits, as after a merge by squash
 	Overhaul    *Overhaul // nil: this retro is no overhaul
-
-	// Answerable says that the person can answer in the report: it then has the chapter "The person decides". No program
-	// sets it until the page takes answers (#2572); until then the last chapter is the question "Anything else?".
-	Answerable bool
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
@@ -79,6 +76,15 @@ type note struct {
 	under             bool // a part of the chapter before it
 }
 
+// line is the line of the chapter in the manifest, and file its text.
+func (n note) line() string {
+	indent := ""
+	if n.under {
+		indent = "  "
+	}
+	return fmt.Sprintf("%s- [[%s|%s]]\n", indent, n.slug, n.title)
+}
+
 func (n note) file() string {
 	return "---\ntitle: " + n.title + "\n---\n# " + n.title + "\n\n" + strings.TrimSpace(n.body) + "\n"
 }
@@ -88,8 +94,7 @@ func (n note) file() string {
 func Vault(r Report) map[string]string {
 	files := map[string]string{}
 	b := &book{files: files}
-	classes := Classes(r)
-	notes := []note{b.actions(r, classes)}
+	notes := []note{b.actions(Facts(r), Classes(r))}
 	if r.Overhaul != nil {
 		notes = append(notes, b.overhaul(*r.Overhaul)...)
 	}
@@ -97,21 +102,26 @@ func Vault(r Report) map[string]string {
 		notes = append(notes, b.noted(r))
 	}
 	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
-	if r.Answerable {
-		notes = append(notes, decide(r.Number, Decisions(r))...)
-	} else {
-		notes = append(notes, note{slug: AnythingElse, title: "Anything else?", body: anything(r) + "\n"})
-	}
+	notes = append(notes, decide(r.Number, Decisions(r))...)
 	var list strings.Builder
 	for _, n := range notes {
-		indent := ""
-		if n.under {
-			indent = "  "
-		}
-		fmt.Fprintf(&list, "%s- [[%s|%s]]\n", indent, n.slug, n.title)
+		list.WriteString(n.line())
 		files[n.slug+".md"] = n.file()
 	}
 	files["manifest.md"] = fmt.Sprintf("---\ntitle: \"SE: %s #%d\"\ndocument type: %s report\n---\n\n%s", r.Kind(), r.Number, r.Kind(), list.String())
+	return files
+}
+
+// Renewed gives the files of a vault that change with judged findings: the first chapter, the last ones, and the manifest.
+func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision) map[string]string {
+	files := Answered(retro, ds)
+	first := (&book{files: files}).actions(facts, cs)
+	files[first.slug+".md"] = first.file()
+	head, _, _ := strings.Cut(manifest, "- [["+decideSlug+"|")
+	for _, n := range decide(retro, ds) {
+		head += n.line()
+	}
+	files["manifest.md"] = head
 	return files
 }
 
@@ -127,8 +137,39 @@ func bluf(first string, more ...string) string {
 }
 
 // BottomLine gives the sentences that open the report: what went badly, and what changes.
-func BottomLine(r Report) string {
-	classes := Classes(r)
+func BottomLine(r Report) string { return withCount(Facts(r), Classes(r)) }
+
+// withCount gives the facts and how many findings the classes hold.
+func withCount(facts string, cs []Class) string { return strings.TrimSpace(facts + " " + Count(cs)) }
+
+// Count says how many findings the classes hold; "" for none.
+func Count(cs []Class) string {
+	n, open := 0, 0
+	for _, c := range cs {
+		n += len(c.Findings)
+		for _, f := range c.Findings {
+			if f.decision() {
+				open++
+			}
+		}
+	}
+	of := count(n, "finding", "findings") + " in " + count(len(cs), "class", "classes")
+	switch {
+	case n == 0:
+		return ""
+	case open == 0:
+		of += ", each with one action."
+	default:
+		of += ". " + sentenceStart(count(open, "is a decision", "are decisions")) + " of yours."
+	}
+	if left := Unfiled(cs); left > 0 {
+		of += " " + count(left, "has", "have") + " no issue yet."
+	}
+	return of
+}
+
+// Facts gives the sentences of the bottom line that the findings do not change.
+func Facts(r Report) string {
 	var out []string
 	if o := r.Overhaul; o != nil {
 		var central []string
@@ -178,13 +219,6 @@ func BottomLine(r Report) string {
 	if len(out) == 0 {
 		out = append(out, "Nothing went badly in what this report read.")
 	}
-	n := 0
-	for _, c := range classes {
-		n += len(c.Findings)
-	}
-	if n > 0 {
-		out = append(out, fmt.Sprintf("%s in %s, each with one action.", count(n, "finding", "findings"), count(len(classes), "class", "classes")))
-	}
 	if len(r.NotChecked) > 0 {
 		out = append(out, count(len(r.NotChecked), "part was", "parts were")+" not checked.")
 	}
@@ -202,26 +236,36 @@ func (b *book) noted(r Report) note {
 		" here. This report takes them: they are not open any more.") + b.table("", []string{"Note", "Session", "ID"}, rows)}
 }
 
-func (b *book) actions(r Report, cs []Class) note {
+func (b *book) actions(facts string, cs []Class) note {
 	var s strings.Builder
-	s.WriteString(bluf(BottomLine(r)))
+	s.WriteString(bluf(withCount(facts, cs)))
 	if len(cs) == 0 {
 		s.WriteString("There is nothing to change.\n")
 		return note{slug: "what-we-change", title: "What we change", body: s.String()}
 	}
-	next := "No finding has two good options, so there is nothing to decide here. This report changed nothing."
-	if r.Answerable {
-		next = "This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]]."
-	}
-	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " + next + "\n")
+	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
+		"This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]].\n")
 	for _, c := range cs {
 		var rows [][]string
 		for _, f := range c.Findings {
-			rows = append(rows, []string{f.What, f.Evidence, f.Action})
+			rows = append(rows, []string{cell(f.What), cell(f.Evidence), cell(f.Action) + where(f.Issue)})
 		}
 		s.WriteString("\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
 	}
 	return note{slug: "what-we-change", title: "What we change", body: s.String()}
+}
+
+// where names the issue that a finding went to.
+func where(issue int) string {
+	if issue == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (#%d)", issue)
+}
+
+// cell keeps a bar in s from ending its table cell.
+func cell(s string) string {
+	return strings.NewReplacer("\\|", "\\|", "|", "\\|", "\n", " ").Replace(s)
 }
 
 func (b *book) overhaul(o Overhaul) []note {

@@ -142,6 +142,13 @@ How you work in an SE project:
   A word they want is a correction too, such as "a test rig, not a test bench".
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
+- A retro is the work of the agent `se-retro`. When the person asks for one, start it with the Agent tool (that agent
+  type), and do no work of the retro yourself. Pass on the link, the bottom line and each decision that waits.
+- After it, file each finding of the report that has one action and no issue. Look at the open issues first: a finding
+  that one of them covers goes there as a point, never into a second issue. Write the rest of a class into one issue, with
+  `node .flow/flow.html new work-item <file>`. It says: find and fix all of them, and any further one. No measured time
+  goes into it. The flow tool says whether it is trivial and where it goes. Then tell the report the numbers:
+  `se retro --findings "- {class: <class>, issue: <number>}"`. Add `what: <finding>` for one finding alone.
 
 What you own, in every project:
 - When the person asks a question, the first sentence of your answer answers it. What you did comes after it, also when
