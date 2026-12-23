@@ -112,6 +112,9 @@ of skip by name (todo, real-mode only, memory only, release tier, overhaul tier)
 
 ### Units (`serves`)
 
+`se check --trace` reads these cases: a ready case is a test of each requirement that it names, with the result that its last
+run gave it. A case whose run still calls `pending` is no test yet.
+
 | Unit | Is |
 |---|---|
 | `S<story>.r<n>` | A story row, numbered as `ch7/board-export.json` lists the rows of each story, from 1 (`S3.1.r2`) |
