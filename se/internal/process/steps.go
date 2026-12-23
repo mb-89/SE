@@ -109,8 +109,13 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	full, _ := Load(processfiles.Full) // no id of it is one of the small process
-	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
+	steps := ids(processfiles.Full) // no id of it is one of the small process
+	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
+	if len(named) == 0 {
+		return false
+	}
+	full, _ := Load(processfiles.Full)
+	return slices.ContainsFunc(named, func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -127,16 +132,16 @@ func Installed(size string) (*Model, []msg.Finding) {
 		files, other = other, files
 	}
 	m, fs := Load(files)
-	if o, ofs := Load(other); !hasError(fs) && !hasError(ofs) {
-		knowsStepsOf(m, o)
+	if !hasError(fs) {
+		knowsSteps(m, ids(other))
 	}
 	return m, fs
 }
 
-// knowsStepsOf lets the first step of m take the checkpoints of the steps of the other size: a project that grew keeps
+// knowsSteps lets the first step of m take the checkpoints of the steps others of the other size: a project that grew keeps
 // its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
 // is not in it.
-func knowsStepsOf(m, other *Model) {
+func knowsSteps(m *Model, others []string) {
 	known := map[string]bool{}
 	for _, u := range m.uses {
 		known[u.ID] = true
@@ -145,10 +150,7 @@ func knowsStepsOf(m, other *Model) {
 		}
 	}
 	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes"} // the process before the sizes
-	for _, u := range other.uses {
-		add = append(add, u.ID)
-	}
-	for _, id := range add {
+	for _, id := range append(add, others...) {
 		if !known[id] {
 			known[id] = true
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)
