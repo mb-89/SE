@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // LN1.6: refresh queues a query in the agent's next hint, and each change of the mirror is written to the value
 // notes/mirror (ids and sessions, never the text).
 
 // mirrorOf gives notes/mirror as Learn reads it: ids and sessions, sorted by the writer.
-func mirrorOf(t *testing.T, h *fakehub.Hub) map[string]*msg.Note {
+func mirrorOf(t *testing.T, h *hubkit.Hub) map[string]*msg.Note {
 	t.Helper()
 	out := map[string]*msg.Note{}
 	for _, m := range h.Read("notes/mirror").Messages {
@@ -26,7 +26,7 @@ func mirrorOf(t *testing.T, h *fakehub.Hub) map[string]*msg.Note {
 }
 
 // refresh asks the binding to refresh its mirror, as Learn does, and gives the answer.
-func refresh(t *testing.T, h *fakehub.Hub) []msg.Message {
+func refresh(t *testing.T, h *hubkit.Hub) []msg.Message {
 	t.Helper()
 	a, err := h.AskAs("learn", ArtifactName, &msg.Note{Op: "refresh"})
 	if err != nil {

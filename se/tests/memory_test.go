@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
@@ -50,7 +50,7 @@ type memory struct {
 	os *osdoor.Fake
 	// releases is the fake release source (C22): what the case names, else its defaults
 	releases *releases.Fake
-	// hub is the hub on a fake machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
+	// hub is the hub on a local machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
 	hub *hub.Lazy
 	// settings is the owner of settings/effective, on a bus that stays open as the daemon's does
 	settings *settings.Service
@@ -71,12 +71,12 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
-	machine := hub.NewFake(m.clock)
+	machine := hubkit.Machine(t, m.clock)
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+		return hubkit.Open(t, machine, m.clock)
 	})
 	t.Cleanup(m.hub.Close)
-	daemon, err := hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+	daemon, err := machine.Own(m.clock, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

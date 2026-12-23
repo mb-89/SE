@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // kinds holds one question for each kind of question F8.g names, asked as the shell asks: a name, not a sentence.
@@ -21,10 +21,10 @@ var kinds = []struct{ kind, question, holds string }{
 	{"a template", "item template", "Fields:"},
 }
 
-// servedWithSettings gives help on a fake hub with the manifests of the examples and two effective settings.
-func servedWithSettings(t *testing.T) *fakehub.Hub {
+// servedWithSettings gives help on a test hub with the manifests of the examples and two effective settings.
+func servedWithSettings(t *testing.T) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given(ManifestsName, given)
 	h.GivenMessages(SettingsName, toMessages([]*msg.Settings{
 		setting("guard.git.force-push", "off", "session", "agent", "the rebase of WP-12"),
@@ -39,7 +39,7 @@ func servedWithSettings(t *testing.T) *fakehub.Hub {
 }
 
 // asked asks help one question through the hub, as the shell does.
-func asked(t *testing.T, h *fakehub.Hub, q string) *msg.Answer {
+func asked(t *testing.T, h *hubkit.Hub, q string) *msg.Answer {
 	t.Helper()
 	ms, err := h.Ask(Name, &msg.Request{Kind: Name, Args: map[string]any{"question": q}, Actor: "person",
 		Proof: "typed command"})

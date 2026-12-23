@@ -6,16 +6,16 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // instance is the module of the wiring that this package is.
 const instance = "pages"
 
-// served gives the module on a fake hub, in the workspace ws, with the page plan registered without a rule.
-func served(t *testing.T) (*fakehub.Hub, *world) {
+// served gives the module on a test hub, in the workspace ws, with the page plan registered without a rule.
+func served(t *testing.T) (*hubkit.Hub, *world) {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	w := newWorld(t)
 	must(t, w.list.Register(Page{Name: "plan", Kind: Vault, Content: threeNotes}))
 	m := &Module{List: w.list, Workspace: "ws", Snap: w.doors()}

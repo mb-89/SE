@@ -21,7 +21,7 @@ import (
 	"se/internal/pages/forms/widgets"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"se/std"
 )
@@ -56,7 +56,7 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		}
 	}
 	now := clock.NewFake(time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC))
-	bus, err := hub.Open(hub.NewFake(now), now, "test", fakehub.Contracts(t), hub.Options{})
+	bus, err := hubkit.Machine(t, now).Own(now, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
