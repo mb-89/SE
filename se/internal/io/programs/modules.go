@@ -19,6 +19,9 @@ type Modules struct {
 	Door *os.File // the program gets a handle on it (Process.Door); nil: none
 }
 
+// WithDoor gives the starter whose programs get a handle on door; nil: none.
+func WithDoor(door *os.File) sio.Procs { return Modules{Door: door} }
+
 // doorEnv gives a module program the number of its handle on Modules.Door.
 const doorEnv = "SE_MODULE_DOOR"
 

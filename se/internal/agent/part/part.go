@@ -3,8 +3,6 @@
 package part
 
 import (
-	"os"
-
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -34,17 +32,17 @@ type Desk interface {
 	Answer(x sio.IO, ev sio.Event) sio.Answer
 }
 
-// Run gives the part. socket is the one that the hub holds for the door; nil: none. The door opens last, for its first
+// Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first
 // hook asks the sentinel, and closes first.
-func Run(c Commands, socket *os.File) module.Part {
+func Run(c Commands, socket *localdoor.Socket) module.Part {
 	return func(h module.Host) (func(), error) {
-		s, x := &localdoor.Socket{File: socket}, world.Installation(h.Env)
-		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: s.Port, Same: files.Same,
+		x := world.Installation(h.Env)
+		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
-		band(h, s.Port, above)
+		band(h, socket.Port, above)
 		h.Last(func() (func(), error) {
-			stop, err := c.openDoor(h, s, above)
-			return func() { stop(); s.Free() }, err // the hub holds the socket; one that this part opened itself is free then
+			stop, err := c.openDoor(h, socket, above)
+			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
 		})
 		return func() {}, nil
 	}
