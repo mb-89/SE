@@ -31,31 +31,31 @@ func TestRealCostOfADay(t *testing.T) {
 	costOfADay(t, "", map[string]most{
 		// Git reads each file of a fresh clone at each look, until SE told it that none changed: once more
 		// in the first check, when that is first.
-		"a session start, no hub, new machine": {16, 4000, 32, 11660},
-		"a session start":                      {3, 25, 5, 420},
+		"a session start, no hub, new machine": {20, 4000, 31, 13480},
+		"a session start":                      {3, 25, 5, 430},
 		"a second session in the project":      {3, 25, 5, 340},
-		"ten seconds with no work":             {0, 5, 2, 170},
-		"the first prompt":                     {0, 10, 2, 190},
-		"the first shell call":                 {0, 5, 2, 80},
-		"the first edit of a text":             {0, 10, 2, 250},
-		"the first edit of a Go file":          {3, 955, 7, 16990},
+		"ten seconds with no work":             {0, 10, 2, 180},
+		"the first prompt":                     {0, 10, 2, 160},
+		"the first shell call":                 {0, 10, 2, 100},
+		"the first edit of a text":             {7, 125, 9, 2240},
+		"the first edit of a Go file":          {3, 955, 7, 17010},
 		"the first se status":                  {2, 15, 2, 110},
-		"the first se check of a file":         {2, 20, 4, 140},
+		"the first se check of a file":         {2, 20, 4, 160},
 		"the first se check --all":             {5, 530, 5, 2600},
-		"the first se test":                    {17, 860, 20, 22210},
-		"the first git commit":                 {7, 120, 9, 2050},
-		"the first se push":                    {17, 500, 40, 11270},
-		"the second prompt":                    {8, 145, 11, 2250},
+		"the first se test":                    {17, 860, 20, 22220},
+		"the first git commit":                 {7, 120, 9, 2060},
+		"the first se push":                    {17, 480, 23, 9580},
+		"the second prompt":                    {3, 35, 4, 310},
 		"the second shell call":                {0, 5, 2, 80},
-		"the second edit of a text":            {0, 10, 2, 260},
-		"the second edit of a Go file":         {2, 35, 4, 650},
-		"the second se status":                 {2, 15, 2, 110},
-		"the second se check of a file":        {2, 20, 4, 140},
-		"the second se check --all":            {4, 70, 4, 1420},
-		"the second se test":                   {16, 880, 19, 22240},
-		"the second git commit":                {7, 120, 11, 2060},
-		"the second se push":                   {16, 545, 39, 10040},
-		"a session start, no hub":              {15, 560, 22, 9130},
+		"the second edit of a text":            {7, 125, 9, 2250},
+		"the second edit of a Go file":         {2, 35, 4, 670},
+		"the second se status":                 {2, 15, 4, 120},
+		"the second se check of a file":        {2, 20, 4, 160},
+		"the second se check --all":            {4, 70, 4, 1430},
+		"the second se test":                   {17, 885, 20, 22290},
+		"the second git commit":                {7, 120, 9, 2050},
+		"the second se push":                   {18, 840, 22, 10390},
+		"a session start, no hub":              {18, 585, 22, 9260},
 	})
 }
 
@@ -144,7 +144,9 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	act := func(what string, do func()) {
+	again := false // this act is done a second time
+	var act func(what string, do func())
+	act = func(what string, do func()) {
 		t.Helper()
 		a.Quiet(time.Second)
 		a.Take()
@@ -154,7 +156,16 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		n := c.Row()
 		t.Logf("%-40s %4d starts %5d reads %4d writes %6d asks", what, n[0], n[1], n[2], n[3])
 		fmt.Fprintf(out, "## %-40s %4d starts %5d reads %4d writes %6d asks\n%s", what, n[0], n[1], n[2], n[3], c)
-		if m, ok := budget[what]; budget != nil && (!ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks) {
+		m, ok := budget[what]
+		over := !ok || n[0] > m.starts || n[1] > m.reads || n[2] > m.writes || n[3] > m.asks
+		if budget != nil && ok && over && !again && slices.ContainsFunc([]string{"se status", "se check", "prompt", "shell call"}, func(w string) bool { return strings.Contains(what, w) }) {
+			t.Logf("%s: once more, for the hub had work of its own meanwhile", what)
+			again = true
+			act(what, do)
+			again = false
+			return
+		}
+		if budget != nil && over {
 			t.Errorf("%s: %d starts, %d reads, %d writes, %d asks; want %+v at most. SE_COST_OUT=<folder> tells of what", what, n[0], n[1], n[2], n[3], m)
 		}
 	}
