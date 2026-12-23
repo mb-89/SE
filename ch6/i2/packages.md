@@ -678,7 +678,7 @@ Pages; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| PG12 | Retro report page | page | Design and build the retro report page with Accept per proposal. | retro report page | PG1.5, LN2.4 | F22.b, F22.e | 64 |
+| PG12 | Retro report page | page | Design and build the retro report page. The person answers its proposals on the issue of the retro. | retro report page | PG1.5, LN2.4 | F22.b, F22.e | 64 |
 
 ### PG13 Benchmark ask page
 
@@ -786,7 +786,7 @@ Learn; review: person
 | LN1.1 | Capture a note | feature | Record a note with its source and return to the work. | note capture | LOG1.3, MSG1.2 | F54.a, F8.e | 22 |
 | LN1.2 | Notes artifact or local files | feature | Keep notes in the notes artifact, else in local files. | note store choice | LN1.1, AB7, MSG1.2 | F54.b, DEC20 | 25 |
 | LN1.3 | Field report | feature | Map each note of a done worker to a finding or close it. | field report | LN1.2, PC1 | F54.c, DEC-10b | 35 |
-| LN1.4 | Collectors | feature | Collect open notes at a gate and a retro; delete what was collected. | note collectors | LN1.2, MSG1.2 | F54.c, IF1.f | 27 |
+| LN1.4 | Collectors | feature | Collect open notes at a gate and a retro; delete each note once it has its disposition. | note collectors | LN1.2, MSG1.2 | F54.c, IF1.f | 27 |
 | LN1.5 | Scripts committed | feature | Commit each ad hoc script with its output and name it. | script record | LN1.3 | F54.e | 45 |
 
 ### LN2 The retro

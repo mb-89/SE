@@ -666,7 +666,7 @@ groups:
     element: Pages
     review: person
     packages:
-      PG12: {title: Retro report page, kind: page, serves: [F22.b, F22.e], in: [PG1.5, LN2.4], estimate_min: 120, do: "Design and build the retro report page with Accept per proposal.", out: retro report page, where: [se/process/pages/retro/], test: "page test kit passes; Accept on a proposal starts its tool"}
+      PG12: {title: Retro report page, kind: page, serves: [F22.b, F22.e], in: [PG1.5, LN2.4], estimate_min: 120, do: "Design and build the retro report page. The person answers its proposals on the issue of the retro.", out: retro report page, where: [se/process/pages/retro/], test: "page test kit passes"}
 
   PG13:
     title: Benchmark ask page
@@ -766,7 +766,7 @@ groups:
       LN1.1: {title: Capture a note, kind: feature, serves: [F54.a, F8.e], in: [LOG1.3, MSG1.2], estimate_min: 45, do: "Record a note with its source and return to the work.", out: note capture, where: [se/internal/learn/notes/add.go], test: "a note mid-step is recorded with its source", names: [notes/add]}
       LN1.2: {title: Notes artifact or local files, kind: feature, serves: [F54.b, DEC20], in: [LN1.1, AB7, MSG1.2], estimate_min: 45, do: "Keep notes in the notes artifact, else in local files.", out: note store choice, where: [se/internal/learn/notes/store.go], test: "per harness: artifact where offered, else local"}
       LN1.3: {title: Field report, kind: feature, serves: [F54.c, DEC-10b], in: [LN1.2, PC1], estimate_min: 60, do: "Map each note of a done worker to a finding or close it.", out: field report, where: [se/internal/learn/notes/report.go], test: "every note accounted for; learnings in the DEC-U29 format; no report for an empty session"}
-      LN1.4: {title: Collectors, kind: feature, serves: [F54.c, IF1.f], in: [LN1.2, MSG1.2], estimate_min: 60, do: "Collect open notes at a gate and a retro; delete what was collected.", out: note collectors, where: [se/internal/learn/notes/collect.go], test: "an open main-session note is collected by the next gate and the next retro", names: [notes/collect, notes/open, notes/list]}
+      LN1.4: {title: Collectors, kind: feature, serves: [F54.c, IF1.f], in: [LN1.2, MSG1.2], estimate_min: 60, do: "Collect open notes at a gate and a retro; delete each note once it has its disposition.", out: note collectors, where: [se/internal/learn/notes/collect.go], test: "an open main-session note is collected by the next gate and the next retro", names: [notes/collect, notes/open, notes/list]}
       LN1.6: {title: Open notes after an idle stop, kind: feature, serves: [F54.c, DEC-U73], in: [LN1.2, HUB1.4], estimate_min: 45, do: "At Learn's start, rebuild notes/open from the local store and the artifact's mirror; the hub keeps no value over an idle stop (DEC-U73).", out: open notes at start, where: [se/internal/learn/notes/], test: "after an idle stop the open count equals the notes kept", names: [notes/mirror]}
       LN1.5: {title: Scripts committed, kind: feature, serves: [F54.e], in: [LN1.3], estimate_min: 40, do: "Commit each ad hoc script with its output and name it.", out: script record, where: [se/internal/learn/scripts.go], test: "a session that ran a script leaves it committed and named"}
 
