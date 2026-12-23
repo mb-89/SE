@@ -267,6 +267,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	if hosted != nil { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
 		ph.starts.each(hosted)
+		defer func() { fwd.Load().stopParts(partStopWait) }() // first of all: the door takes no more hooks, and the rest still answers the last ones
 	}
 	// Only now does a client find the hub: its first ask finds every part.
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {

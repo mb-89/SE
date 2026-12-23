@@ -18,9 +18,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -70,8 +72,10 @@ func run(env map[string]string) int {
 	}
 	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
+		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, nil)
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
+		Lock: osdoor.Real{}.TryLock, Procs: door,
 		Runs: runs, Program: func() string { return programs.StampOf(start) },
 		Gone: func() bool { return files.Gone(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}

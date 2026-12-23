@@ -157,6 +157,7 @@ process:
     query: call request item
     put: call request item
     vc-write: call request answer
+    cfg-get: call request settings # MOD1.12: the sentinel asks the owner of the settings for a look
     log: call log answer
 
 checks:

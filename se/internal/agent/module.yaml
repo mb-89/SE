@@ -144,6 +144,7 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/agent, internal/mcp, cmd/se-hook]
+part: true
 
 # The agent binding's hook duties (MOD1.7): rows of the hook table H. {install} is the installation folder; door:
 # true posts the event to the local door (AB1.5).

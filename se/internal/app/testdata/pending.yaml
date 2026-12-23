@@ -8,10 +8,10 @@ most: 26
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
-    packages: [checks, guard, learn, process/guards/line, release, state, testsel]
+    packages: [checks, learn, state, testsel]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
-    packages: [checks, land, learn, learn/notes, learn/retro, private, process, state, work, work/state]
+    packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
   - card: "MOD2 #2863" # the server of the agent's tools, and the merge that se release starts
     commands: [mcp, release-run]
     packages: [mcp, release, state]

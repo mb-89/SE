@@ -1,4 +1,4 @@
-package app
+package part
 
 import (
 	"path"
@@ -10,6 +10,7 @@ import (
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/private"
@@ -26,7 +27,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	if err != nil {
 		return nil, err
 	}
-	keys := schema()
+	keys := state.NewSchema(land.Settings())
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }

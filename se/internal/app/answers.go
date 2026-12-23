@@ -8,15 +8,15 @@ import (
 	"se/internal/process"
 )
 
-// Answerer is one element's answers that the daemon gives, once per workspace: the module that must be installed, and
+// Answerer is one element's answers, given once per workspace: the module that must be installed, and
 // Serve, which answers on the hub of x until its stop. With the hub off the process of the call runs them.
 type Answerer struct {
 	Module string
 	Serve  func(x sio.IO) (stop func(), err error)
 }
 
-// Answerers gives the answers of the daemon that need the commands of this package. What needs the folder, the chat or
-// the terminal of the caller, the caller's own process answers (here). The program that runs the daemon adds the answers
+// Answerers gives the answers that need the commands of this package: the part of the command line. What needs the folder, the chat or
+// the terminal of the caller, the caller's own process answers (here). The program that runs the parts adds the answers
 // of the other modules: the command line names no module that only answers requests (MOD1.9.3).
 func Answerers() []Answerer {
 	return []Answerer{On(process.ModuleName, serveNew), {checks.ModuleName, serveFirst}}

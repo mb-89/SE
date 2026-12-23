@@ -16,6 +16,7 @@ import (
 	"se/internal/io/watch"
 	"se/internal/items"
 	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -23,7 +24,7 @@ import (
 )
 
 // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
-// the requests of items and follows the changes of the files. MOD1.12 moves it into the items module program.
+// the requests of items and follows the changes of the files. MOD2 moves it into the items module program.
 func itemsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, env, top, hb, true) })
@@ -93,7 +94,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	if err != nil {
 		return func() {}
 	}
-	table, tree := resolve.BuiltinTable(), onDisk(mem, env, top)
+	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := files.Patient(tree), table.Local
 	owned, stopSteps := followSteps(p)
