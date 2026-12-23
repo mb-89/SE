@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 328
+most: 323
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -48,11 +48,6 @@ waiting:
     parts:
       - internal/log.Log.AppendRaw
       - internal/sedoc.Template.Render
-  - card: "SET1.6 #2769"
-    parts:
-      - internal/templates.NewProcessReporter
-      - internal/templates.Outputs
-      - internal/templates.Union.Writes
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"

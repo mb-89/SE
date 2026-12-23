@@ -1,4 +1,4 @@
-package templates
+package derived
 
 import (
 	"strings"
@@ -34,11 +34,11 @@ func TestStampRoundTrip(t *testing.T) {
 		"b.json":        "{}",
 		"in a dir/x.md": "",
 	} {
-		if s, ok := Derived(p, []byte(plain)); ok {
+		if s, ok := From(p, []byte(plain)); ok {
 			t.Errorf("%s: derived from %q with no mark", p, s)
 		}
 		marked := Stamp(p, from, "se-std/pugh@1.0.0", []byte(plain))
-		if s, ok := Derived(p, marked); !ok || s != from {
+		if s, ok := From(p, marked); !ok || s != from {
 			t.Errorf("%s: %q %v; want %q\n%s", p, s, ok, from, marked)
 		}
 	}
@@ -62,11 +62,11 @@ func TestDerivedOnlyByItsMark(t *testing.T) {
 		"mark.txt":     "se-derived: a@b\n",
 		"template.cue": "se-derived: a@b\n",
 	} {
-		if from, ok := Derived(p, []byte(s)); ok {
+		if from, ok := From(p, []byte(s)); ok {
 			t.Errorf("%s: derived from %q", p, from)
 		}
 	}
-	if s, ok := Derived("review/x.html", []byte(`<html><head><meta name="se-snapshot" content="page=status; rule=all; id=1; made=x">`)); !ok || s != "status" {
+	if s, ok := From("review/x.html", []byte(`<html><head><meta name="se-snapshot" content="page=status; rule=all; id=1; made=x">`)); !ok || s != "status" {
 		t.Errorf("a snapshot: %q %v", s, ok)
 	}
 }

@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/process"
-	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -48,7 +48,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		}
 	}
 	changed = mine
-	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
+	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
 	if !slices.ContainsFunc(changed, step.owned) {

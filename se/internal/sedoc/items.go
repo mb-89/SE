@@ -229,3 +229,25 @@ func (s *Service) CheckItem(t *Template, fields map[string]any, body string) []E
 	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
 	return t.Check(inst, Complete)
 }
+
+// MadeFrom gives the template that the file b names, "" for none, and says whether it is the template want or one that
+// starts from it. ok is true too when there is no template want: then this says nothing.
+func (s *Service) MadeFrom(b []byte, want string) (got string, ok bool) {
+	t, err := s.ItemTemplate(want)
+	if err != nil {
+		return "", true
+	}
+	d, err := ReadHome(b)
+	if err != nil {
+		return "", false
+	}
+	is, err := s.ItemTemplate(d.Template)
+	if err != nil {
+		return d.Template, false
+	}
+	full := func(t *Template) string { return ref0(t.module(), t.Name) }
+	return d.Template, full(is) == full(t) || slices.ContainsFunc(is.Ancestry, func(a string) bool {
+		name, _, _ := strings.Cut(a, "@")
+		return name == full(t)
+	})
+}

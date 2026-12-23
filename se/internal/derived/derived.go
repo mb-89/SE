@@ -1,4 +1,6 @@
-package templates
+// Package derived keeps each item at one home (PS2.4, F44.c): the mark in a view that SE derives from an item, and the commit that
+// takes no file with it.
+package derived
 
 // This file keeps each item at one home (PS2.4, F44.c). SE writes a mark into each view that it derives from an item,
 // and a commit takes no file with that mark. Only the mark counts, never the name of the file.
@@ -78,8 +80,8 @@ func Stamp(p, source, version string, content []byte) []byte {
 	return content
 }
 
-// Derived says whether the content of the file p has the mark, and from what SE derived it.
-func Derived(p string, content []byte) (from string, ok bool) {
+// From says whether the content of the file p has the mark, and from what SE derived it.
+func From(p string, content []byte) (from string, ok bool) {
 	content = content[:min(len(content), markIn)]
 	switch ext := strings.ToLower(path.Ext(p)); ext {
 	case ".html", ".htm":
@@ -157,7 +159,7 @@ func Home(files sio.Files, paths []string) (cause, remedy string) {
 		if err != nil {
 			continue
 		}
-		if from, ok := Derived(p, b); ok {
+		if from, ok := From(p, b); ok {
 			shown := p
 			if strings.Contains(p, " ") {
 				shown = `"` + p + `"` // the remedy is a command

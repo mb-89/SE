@@ -241,7 +241,7 @@ errors:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
-code: [internal/sedoc, internal/templates, std]
+code: [internal/sedoc, std]
 part: true
 note: "the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)"
 io: ["se-documents"]

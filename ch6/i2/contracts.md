@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 11 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 117 examples, 25 error cases, 727 generated tests (177 responder, 276 caller, 54 writer, 220 reader), and 136 checks that are always on.
+Counts: 117 examples, 25 error cases, 730 generated tests (177 responder, 276 caller, 54 writer, 223 reader), and 136 checks that are always on.
 
 ## Check
 
@@ -149,7 +149,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `work/bless` | request (act) | request → verdict | work | pages | 6 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
 | `work/send-back` | request | request → answer | work | pages | 1 | 0 |
-| `work/state` | value | state | work | agent, pages, shell | 1 | 0 |
+| `work/state` | value | state | work | agent, pages, process, shell | 1 | 0 |
 
 ## Contract tests per instance
 
@@ -927,7 +927,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 46 tests
+### process (Process steps): 49 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -1001,6 +1001,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "no GitHub token": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
+- `work/state`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "se status" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
 ### sedoc (Documents): 19 tests
 
@@ -1501,7 +1505,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Learn | notes/collect |
 | Work queue | Log | log/append |
 | Work queue | Pages | plan/bless (answer), plan/schedule, work/bless (answer), work/packages, work/send-back (answer), work/state |
-| Work queue | Process steps | guard/check |
+| Work queue | Process steps | guard/check, work/state |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
 New against 5.5 (67), from each element to the elements listed:

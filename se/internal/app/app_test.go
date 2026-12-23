@@ -145,7 +145,7 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
 	b := busOf(t, x)
-	steps, fs := process.ProjectSteps(x.Files, x.VCS)
+	steps, _, fs := process.ProjectSteps(x.Files, x.VCS)
 	if steps == nil {
 		t.Fatalf("no steps: %v", fs)
 	}

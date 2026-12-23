@@ -260,3 +260,48 @@ func TestWrongProjectSet(t *testing.T) {
 		}
 	}
 }
+
+// SET1.6: the gate says whether a file is made from a template: by its bare name, its full name or with the old version
+// mark; a template that there is not says nothing.
+func TestMadeFrom(t *testing.T) {
+	s := &Service{Std: std.FS}
+	for _, c := range []struct {
+		name, text, want, got string
+		ok                    bool
+	}{
+		{"the bare name", "---\ntemplate: requirement\n---\n", "requirement", "requirement", true},
+		{"the old mark", "---\ntemplate: Requirement@708ee71f\n---\n", "Requirement", "Requirement@708ee71f", true},
+		{"the full name", "---\ntemplate: se-std/item/requirement\n---\n", "requirement", "se-std/item/requirement", true},
+		{"one that starts from it", "---\ntemplate: requirement\n---\n", "item", "requirement", true},
+		{"another template", "---\ntemplate: raid\n---\n", "requirement", "raid", false},
+		{"a template that there is not", "---\ntemplate: nothing\n---\n", "requirement", "nothing", false},
+		{"no front matter", "# A\n", "requirement", "", false},
+		{"the step's template is not here", "# A\n", "note", "", true},
+	} {
+		if got, ok := s.MadeFrom([]byte(c.text), c.want); got != c.got || ok != c.ok {
+			t.Errorf("%s: %q, %v; want %q, %v", c.name, got, ok, c.got, c.ok)
+		}
+	}
+}
+
+// SET1.6: SE has one template system: the loader with its own way to derive a template does not come back.
+func TestNoSecondTemplateSystem(t *testing.T) {
+	if _, err := os.Stat("../templates"); err == nil {
+		t.Error("se/internal/templates is back; the templates are in se/std, and sedoc reads them")
+	}
+	for _, root := range []string{"../../std", "../../internal", "../../process"} {
+		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || filepath.Ext(p) != ".cue" {
+				return err
+			}
+			b, err := os.ReadFile(p)
+			if strings.Contains(string(b), "@extends(") {
+				t.Errorf("%s has @extends(...); a template starts from another one with extends: in its header", filepath.ToSlash(p))
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -15,12 +15,12 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
 	"se/internal/msg"
-	"se/internal/templates"
 )
 
 // The names of the requests.
@@ -444,7 +444,7 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	page = templates.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
+	page = derived.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
 	if err := s.Files.Write(out, page, Owner); err != nil {
 		return nil, refuse(errid.DocWrite, "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
 			"give another path with out")

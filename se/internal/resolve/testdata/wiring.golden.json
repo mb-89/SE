@@ -159,6 +159,7 @@
   "port process.put call request item relies [] names [items/put]",
   "port process.query call request item relies [] names [items/query]",
   "port process.settings in settings  relies [] names [settings/effective]",
+  "port process.states in state  relies [] names [work/state]",
   "port process.steps out step  relies [] names [steps/resolved]",
   "port process.vc-write call request answer relies [] names [vc/write]",
   "port programs.log call log answer relies [] names [log/append]",
@@ -318,5 +319,5 @@
   "name work/bless lead work.bless followers [pages.bless]",
   "name work/packages lead work.packages followers [pages.packages work.queue]",
   "name work/send-back lead work.send-back followers [pages.send-back]",
-  "name work/state lead work.status followers [agent.status shell.status pages.status]"
+  "name work/state lead work.status followers [agent.status shell.status pages.status process.states]"
 ]

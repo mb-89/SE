@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/derived"
 	"se/internal/msg"
-	"se/internal/templates"
 	"se/internal/testkit/hubkit"
 )
 
@@ -64,7 +64,7 @@ func requestsOnTheHub(t *testing.T, forwarded bool) {
 	if err != nil || !strings.Contains(string(page), `id="se-instance"`) {
 		t.Fatalf("the page: %v", err)
 	}
-	if from, ok := templates.Derived("docs/transport.html", page); !ok || from != "docs/transport.md" { // PS2.4
+	if from, ok := derived.From("docs/transport.html", page); !ok || from != "docs/transport.md" { // PS2.4
 		t.Errorf("the page says that it comes from %q", from)
 	}
 	back, err := ask(GetName, map[string]any{"from": "docs/transport.html"})

@@ -126,6 +126,29 @@ func Critical(p sio.HubPort, s *msg.State) error {
 	return nil
 }
 
+// StepsOf gives the state of each step and of each gate that the value v of work/state holds; none when it has none.
+func StepsOf(v sio.Value) (steps, gates map[string]string) {
+	steps, gates = map[string]string{}, map[string]string{}
+	if !v.Provided || len(v.Messages) != 1 {
+		return steps, gates
+	}
+	s, _ := v.Messages[0].(*msg.State)
+	if s == nil {
+		return steps, gates
+	}
+	for key, to := range map[string]map[string]string{"steps": steps, "gates": gates} {
+		switch m := s.Values[key].(type) {
+		case map[string]any:
+			for k, x := range m {
+				to[k], _ = x.(string)
+			}
+		case map[string]string:
+			maps.Copy(to, m)
+		}
+	}
+	return steps, gates
+}
+
 // ReadCounts gives the counts of every value of Counted on the port.
 func ReadCounts(p sio.HubPort) (map[string]any, error) {
 	out := map[string]any{}

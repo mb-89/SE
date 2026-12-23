@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -18,7 +19,6 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/state"
-	"se/internal/templates"
 	"se/internal/testkit/toolcall"
 )
 
@@ -943,7 +943,7 @@ func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 			t.Errorf("%s: %+v; want refused %v", line, a, want)
 		}
 	}
-	page := templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
+	page := derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
 	_ = tree.Seed("docs/a.md", []byte("---\nid: A1\n---\n"))
 	refused("git add -A && git commit -m wip", false)
 	_ = tree.Seed("docs/a page.html", page)
