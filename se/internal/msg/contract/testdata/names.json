@@ -195,11 +195,6 @@
     "Type": "note",
     "Answers": "note"
   },
-  "notes/collect": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "notes/list": {
     "Kind": "request",
     "Type": "request",

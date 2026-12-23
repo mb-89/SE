@@ -311,7 +311,6 @@ ports:
   states: {port: in state, name: work/state}
   guard: {port: answer action verdict, name: guard/check}
   new: {port: answer request answer, name: project/new}
-  collect: {port: call request answer, name: notes/collect}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
   vc-write: {port: call request answer, name: vc/write}

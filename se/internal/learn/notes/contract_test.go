@@ -169,3 +169,24 @@ func logLine(t *testing.T, h *hubkit.Hub) *msg.Log {
 	}
 	return out[0]
 }
+
+// The example "two open notes" of notes/open and its default. An open note carries no text and no disposition.
+//
+// Contract: CT.learn.notes/open.1 CT.learn.notes/open.2
+func TestContractOpenTwoNotes(t *testing.T) {
+	saved := kit.Load(t, "note/two-open-notes.yaml")
+	h := learnOn(t, saved...)
+	o := open(t, h)
+	if len(o) != 2 || o["n-1"] == nil || o["n-2"] == nil {
+		t.Errorf("notes/open: %v; want n-1 and n-2", o)
+	}
+	for id, n := range o {
+		if n.Text != "" || n.Disposition != "" || n.Op != "" {
+			t.Errorf("notes/open %s carries text, disposition or op: %+v", id, n)
+		}
+	}
+	h2 := learnOn(t)
+	if o := open(t, h2); len(o) != 0 {
+		t.Errorf("the default notes/open: %v; want empty", o)
+	}
+}

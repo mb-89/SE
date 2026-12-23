@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 14 warnings. 27 values, 51 requests, 15 types, 19 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 14 warnings. 27 values, 50 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 123 examples, 25 error cases, 772 generated tests (185 responder, 291 caller, 58 writer, 238 reader), and 147 checks that are always on.
+Counts: 122 examples, 25 error cases, 768 generated tests (183 responder, 289 caller, 58 writer, 238 reader), and 145 checks that are always on.
 
 ## Check
 
@@ -123,7 +123,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
 | `notes/artifact` | request | note → note | agent | learn | 2 | 1 |
-| `notes/collect` | request | request → answer | learn | process, work | 1 | 0 |
 | `notes/list` | request | request → note | learn | pages, shell | 1 | 0 |
 | `notes/local` | request | note → note | log | learn | 2 | 0 |
 | `notes/mirror` | value | note | agent | learn | 1 | 0 |
@@ -732,7 +731,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 38 tests
+### learn (Learn): 36 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -760,9 +759,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "Learn asks for a refresh of the mirror": the fake responder gives it; the caller does not fail
   - Takes the answer of example "Learn stores a note": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the harness has no artifact tools": its cause, expectation and remedy reach the output unchanged (Q5)
-- `notes/collect`
-  - Answers example "a worker finishes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/list`
   - Answers example "a click on N": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -968,7 +964,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 48 tests
+### process (Process steps): 47 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -1006,9 +1002,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `notes/collect`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -1207,7 +1200,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 98 tests
+### work (Work queue): 97 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1249,9 +1242,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "se next": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "/se:next with CR-4": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/collect`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -1524,10 +1514,10 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |
 | Learn | Pages | notes/add (answer), notes/list (answer), notes/open |
-| Learn | Process steps | notes/collect (answer), notes/open |
+| Learn | Process steps | notes/open |
 | Learn | Programs | programs/run |
 | Learn | Version control | host/issues |
-| Learn | Work queue | notes/collect (answer), notes/open |
+| Learn | Work queue | notes/open |
 | Log | Agent binding | log/append (answer) |
 | Log | Benchmark | log/append (answer), log/read (answer) |
 | Log | Checks | log/append (answer) |
@@ -1553,7 +1543,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer) |
 | Process steps | Hub | hub/services |
 | Process steps | Items | items/put, items/query, steps/resolved |
-| Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
 | Process steps | Pages | findings/process, steps/gates, steps/resolved |
 | Process steps | Settings | cfg/get, guard/check (answer) |
@@ -1595,7 +1584,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Agent binding | next/get (answer), push/package (answer), session/start, work/state |
 | Work queue | Command line | next/get (answer), push/package (answer), work/state |
 | Work queue | Items | items/query |
-| Work queue | Learn | notes/collect |
 | Work queue | Log | log/append |
 | Work queue | Pages | plan/bless (answer), plan/schedule, work/bless (answer), work/packages, work/send-back (answer), work/state |
 | Work queue | Process steps | guard/check, work/state |
@@ -1623,7 +1611,7 @@ New against 5.5 (80), from each element to the elements listed:
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 
-Dropped against 5.5 (40), from each element to the elements listed:
+Dropped against 5.5 (42), from each element to the elements listed:
 
 - Agent binding to Installation, Items, Undo
 - Benchmark to Learn, Work queue
@@ -1633,8 +1621,8 @@ Dropped against 5.5 (40), from each element to the elements listed:
 - Learn to Checks, Help, Undo
 - Log to Help, Undo
 - Pages to Benchmark, Help, Installation, Process steps, Undo, Version control
-- Process steps to Benchmark
+- Process steps to Benchmark, Learn
 - Settings to Undo, Version control
 - Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue
 - Version control to Help, Pages, Undo
-- Work queue to Benchmark, Checks, Help, Installation, Settings, Undo
+- Work queue to Benchmark, Checks, Help, Installation, Learn, Settings, Undo

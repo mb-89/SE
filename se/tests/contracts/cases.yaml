@@ -5806,38 +5806,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.learn.notes/collect.1
-  source: se/internal/msg/contracts.cue
-  text: 'learn notes/collect: Answers example "a worker finishes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.learn.notes/collect.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.learn.notes/collect.2
-  source: se/internal/msg/contracts.cue
-  text: 'learn notes/collect: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.learn.notes/collect.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.learn.notes/list.1
   source: se/internal/msg/contracts.cue
   text: 'learn notes/list: Answers example "a click on N": the answer meets guarantee and the example; the calls are the scripted ones, in order'
@@ -8312,22 +8280,6 @@
   run:
     args:
       case: CT.process.log/append.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.process.notes/collect.1
-  source: se/internal/msg/contracts.cue
-  text: 'process notes/collect: Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.process.notes/collect.1
     call: pending
   want:
     result:
@@ -10840,22 +10792,6 @@
   run:
     args:
       case: CT.work.next/get.4
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.notes/collect.1
-  source: se/internal/msg/contracts.cue
-  text: 'work notes/collect: Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.notes/collect.1
     call: pending
   want:
     result:

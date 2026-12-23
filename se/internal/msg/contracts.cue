@@ -759,14 +759,6 @@ package msg
 	guarantee: #Note
 }
 
-#requests: "notes/collect": {
-	asks:    "request"
-	answers: "answer"
-	does:    "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
-	assume: args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
-	guarantee: #Answer
-}
-
 #requests: "retro/run": {
 	asks:     "request"
 	answers:  "answer"
