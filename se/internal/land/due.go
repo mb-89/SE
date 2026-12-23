@@ -36,6 +36,9 @@ func (w *Waiting) ReleaseDue(x sio.IO) (bool, error) {
 	return !w.since.IsZero() && x.Clock.Now().Sub(w.since) >= dueAfter, nil
 }
 
+// breaking is the line of a message that makes the next version a major one, as nextVersion reads it.
+const breaking = `^([[:alnum:]_]+(\([^)]*\))?!: |BREAKING[- ]CHANGE: )`
+
 // majorSince gives the time of the last release when a major change came after it, else zero.
 func majorSince(x sio.IO) (time.Time, error) {
 	tags, err := x.VCS.Tags()
@@ -55,7 +58,7 @@ func majorSince(x sio.IO) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	log, err := x.VCS.Log(last + "..HEAD")
+	log, err := x.VCS.Search(last+"..HEAD", breaking, 0) // Git reads the messages, and gives only those
 	if err != nil {
 		return time.Time{}, err
 	}

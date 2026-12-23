@@ -167,14 +167,13 @@ func TestABenchmarkAlone(t *testing.T) {
 	}
 }
 
-// A run of named tests tells of the requirements that these tests serve, and asks nothing of the others: it does not look for the texts
-// that changed in the project (E7.seen), nor for the results of the tests that did not run (E7.holds).
+// A run of named tests tells of the requirements that these tests serve, and asks nothing of the others: it does not look for
+// the results of the tests that did not run (E7.holds).
 // serves: F29.a
 func TestANamedRunTellsOfItsRequirements(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	asked := 0
-	x.Calls = sio.Calls{"E7.seen": func(x sio.IO, a json.RawMessage) (any, error) { asked++; return SeenCall(x, a) },
-		"E7.holds": func(x sio.IO, a json.RawMessage) (any, error) { asked++; return HoldsCall(x, a) }}
+	x.Calls = sio.Calls{"E7.holds": func(x sio.IO, a json.RawMessage) (any, error) { asked++; return HoldsCall(x, a) }}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n- R3: c\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1, R2\nfunc TestA(t *testing.T) {}\n\n// serves: R3\nfunc TestA2(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))

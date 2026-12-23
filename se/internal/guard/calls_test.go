@@ -1101,3 +1101,28 @@ func TestNestedShellIsRefusedFirst(t *testing.T) {
 		}
 	}
 }
+
+// A commit that adds a compiled program passes with a warning that names it, and is refused where the project sets the rule to
+// block. The size from which a file is large is a setting.
+func TestACommitWithABigFile(t *testing.T) {
+	for _, c := range []struct {
+		settings, file string
+		kind           cli.Kind
+		warns          bool
+	}{
+		{"", "\x7fELF\x02", cli.Done, true},
+		{level("git.big-files", "block"), "\x7fELF\x02", cli.Refusal, false},
+		{"", strings.Repeat("a", 5000), cli.Done, false},
+		{"components:\n  se:\n    config:\n      process:\n        process.file-limit-kb: {value: 4, why: a test}\n", strings.Repeat("a", 5000), cli.Done, true},
+	} {
+		x := flowProject(t, "work", c.settings, true)
+		_ = x.Files.(*files.Fake).Seed("bin/se", []byte(c.file))
+		a := call(t, x, "git add -A && git commit -m x")
+		warns := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+			return strings.Contains(n.Cause, "git.big-files") && strings.Contains(n.Cause, "bin/se") && strings.Contains(n.Remedy, ".gitignore")
+		})
+		if a.Kind != c.kind || warns != c.warns || c.kind == cli.Refusal && !strings.Contains(a.Note.Cause, "git.big-files") {
+			t.Errorf("%.8q with %q: %+v", c.file, c.settings, a)
+		}
+	}
+}

@@ -28,20 +28,25 @@ type Report struct {
 // last fetch brought, with no network. It changes no branch and no file. A branch with no checkpoint is no error (R5).
 func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 	var r Report
-	log, err := g.Log("HEAD")
-	if err != nil {
-		log = nil // no commit yet: every file is new
+	tip, err := g.Tip("HEAD")
+	var cs, after []sio.Commit
+	if err == nil {
+		cs, err = sio.WithTrailer(g, "HEAD", TrailerVersion, 0)
 	}
-	for i, c := range log {
+	for _, c := range cs {
 		if cp, ok := Read(c); ok {
 			r.Found, r.Last, r.ID = true, cp, c.ID
-			for _, a := range log[:i] {
-				r.After = append(r.After, title(a.Message))
-			}
+			after, err = g.Log(c.ID + "..HEAD")
 			break
 		}
 	}
-	if log == nil {
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return Report{}, fmt.Errorf("resume: the last checkpoint cannot be read: %w", err)
+	}
+	for _, c := range after {
+		r.After = append(r.After, title(c.Message))
+	}
+	if tip == "" { // no commit yet: every file is new
 		r.Changed, err = g.Untracked()
 	} else {
 		r.Changed, err = g.Changed("HEAD")
@@ -49,13 +54,13 @@ func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("resume: the changed files cannot be read: %w", err)
 	}
-	r.remote(g, log, fetch)
+	r.remote(g, fetch)
 	return r, nil
 }
 
 // remote fetches the branch checked out from the project's remote, when fetch is set, and looks for a checkpoint
 // on the remote's branch that HEAD lacks (R4).
-func (r *Report) remote(g sio.VersionControl, log []sio.Commit, fetch bool) {
+func (r *Report) remote(g sio.VersionControl, fetch bool) {
 	_, remote, err := g.DefaultBranch()
 	if err != nil || remote == "" {
 		return
@@ -75,18 +80,11 @@ func (r *Report) remote(g sio.VersionControl, log []sio.Commit, fetch bool) {
 			return
 		}
 	}
-	far, err := g.Log(remote + "/" + branch)
+	far, err := sio.WithTrailer(g, "HEAD.."+remote+"/"+branch, TrailerVersion, 0)
 	if err != nil {
 		return // the branch is not on the remote yet
 	}
-	here := map[string]bool{}
-	for _, c := range log {
-		here[c.ID] = true
-	}
 	for _, c := range far {
-		if here[c.ID] {
-			continue
-		}
 		if cp, ok := Read(c); ok {
 			r.Newer, r.NewerID = &cp, c.ID
 			return

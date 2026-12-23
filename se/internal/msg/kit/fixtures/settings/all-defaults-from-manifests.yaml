@@ -55,6 +55,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.big-files
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
   key: guard.git.dev-branch
   source: default
   type: settings
@@ -282,6 +288,12 @@
   type: settings
   v: 1
   value: ~/.se/private.local
+- by: se
+  key: process.file-limit-kb
+  source: default
+  type: settings
+  v: 1
+  value: 1024
 - by: se
   key: process.size
   source: default

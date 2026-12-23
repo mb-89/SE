@@ -52,7 +52,7 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
-		Calls: sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}}, write, &out
+		Calls: sio.Calls{"E7.holds": HoldsCall}}, write, &out
 }
 
 func reqStates(t *testing.T, x sio.IO) string {
@@ -145,7 +145,7 @@ func TestResultsHoldForTheCode(t *testing.T) {
 // Go: a pass for the inputs of the test holds, whatever else changed.
 func TestGoResultsHoldForTheInputs(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
+	x.Calls = sio.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
@@ -252,7 +252,7 @@ func commandPasses(t *testing.T, x sio.IO) {
 // serves: F31.b
 func TestASkippedTestIsNotPassedByTheCommand(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
+	x.Calls = sio.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
@@ -375,7 +375,7 @@ func TestAPassReadsTheCodeOnce(t *testing.T) {
 // serves: F31.b
 func TestAnEditDuringAGoRunKeepsNoPass(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
+	x.Calls = sio.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))

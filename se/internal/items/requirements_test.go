@@ -142,6 +142,18 @@ func TestEveryPageReadsTheSameOnWindows(t *testing.T) {
 	}
 }
 
+// The title of a page that has the ID of the page is no second item, which would take the text from the first.
+func TestATitleWithTheIDOfItsPageIsThePage(t *testing.T) {
+	b := []byte("---\nkind: use-case\nid: UC1\ntraces: [Story 1]\n---\n\n# UC1 Start\n\nMain path: it starts.\n\n## R7 A part\n\nIt is a part.\n")
+	ds := Definitions("use-cases/UC01.md", b)
+	if len(ds) != 2 || ds[0].ID != "UC1" || !ds[0].Own || ds[0].Title != "Start" || !strings.Contains(ds[0].Text, "it starts") || strings.Contains(ds[0].Text, "a part") {
+		t.Fatalf("%+v; want the use case with its text, and its part", ds)
+	}
+	if ds[1].ID != "R7" || ds[1].Under != "UC1" {
+		t.Errorf("%+v; want R7 under UC1", ds[1])
+	}
+}
+
 // An item can end with its front matter: it has no text below, and nothing breaks.
 func TestAnItemWithNoTextBelow(t *testing.T) {
 	for _, end := range []string{"---", "---\n", "---\n\n"} {

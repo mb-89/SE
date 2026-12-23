@@ -25,16 +25,18 @@ import (
 // they name, and the findings it keeps. It lives for one run only, so no run sees another's tree. It reads the files
 // of the run; what a rule needs of the rest of the project, it asks the item index (items/ids).
 type checkRun struct {
-	x     sio.IO
-	texts map[string][]byte   // the files that the run holds, read once
-	asked map[string]bool     // the IDs that the index was asked for
-	known map[string]bool     // those that the project holds
-	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
-	kinds map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
-	index error               // why the index did not answer; nil: it did
-	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
-	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
-	stale map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
+	differs map[string][]string // the files that differ now from a commit (since)
+	doubt   error               // why nobody knows the last push (past)
+	x       sio.IO
+	texts   map[string][]byte   // the files that the run holds, read once
+	asked   map[string]bool     // the IDs that the index was asked for
+	known   map[string]bool     // those that the project holds
+	twice   map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
+	kinds   map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
+	index   error               // why the index did not answer; nil: it did
+	ages    map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
+	kept    []keptFile          // the findings the run keeps, written once at its end (flush)
+	stale   map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
 	*project
 	rests rests // what the findings of the file in work rest on
 	// ledger and changed are the taken IDs and the changed files for chk-026, read once per run
@@ -283,7 +285,8 @@ func (t *checkRun) anItem() bool {
 	return *t.some
 }
 
-// same gives the items that name id, the oldest first by their first commit, when they are two or more; for rule.
+// same gives the items that name id, when they are two or more, for rule. The one that
+// had it at the last push comes first: it keeps the ID.
 func (t *checkRun) same(rule, id string) []string {
 	t.rests.twice = vc.NormalID(id)
 	t.look([]string{id})
@@ -295,15 +298,36 @@ func (t *checkRun) same(rule, id string) []string {
 			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
 		})
 	}
-	if len(ps) > 1 {
-		t.rests.git = true
-		if t.ages == nil {
-			var err error
-			t.ages, err = vc.FirstCommits(t.x.VCS)
+	if len(ps) < 2 || t.before != nil {
+		return ps
+	}
+	t.rests.git = true
+	was, err := t.past()
+	if err == nil && was == nil {
+		err = t.doubt
+	}
+	t.miss(rule, err)
+	if was == nil {
+		return ps
+	}
+	ps = slices.Clone(ps)
+	old := func(p string) bool {
+		b, err := was.x.Files.Read(p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.miss(rule, err)
 		}
+		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
 	}
-	return vc.Oldest(t.ages, ps)
+	slices.SortStableFunc(ps, func(a, b string) int {
+		switch x, y := old(a), old(b); {
+		case x && !y:
+			return -1
+		case y && !x:
+			return 1
+		}
+		return 0
+	})
+	return ps
 }
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
@@ -437,4 +461,16 @@ func (t *checkRun) flush(whole bool) error {
 	ks := t.kept
 	t.kept = nil
 	return keepAll(t.x, ks, whole)
+}
+
+// since gives the files that differ now from the commit base: one question to Git in a run.
+func (t *checkRun) since(base string) ([]string, error) {
+	if ps, ok := t.differs[base]; ok {
+		return ps, nil
+	}
+	ps, err := t.x.VCS.Changed(base)
+	if err == nil {
+		t.differs = map[string][]string{base: ps}
+	}
+	return ps, err
 }

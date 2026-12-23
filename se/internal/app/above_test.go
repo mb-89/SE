@@ -55,7 +55,7 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 // An act that names no project, in a folder above several, names the choices in one line and opens none of them. With the
 // project that the hook wrote into the call it is for that one, and says so.
 func TestAnActAboveProjects(t *testing.T) {
-	for _, args := range [][]string{{"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"cfg", "set", "guard.x", "off", "--project", "--why", "bee"}} {
+	for _, args := range [][]string{{"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"config", "set", "guard.x", "off", "--project", "--reason", "bee"}} {
 		x, _, opened := aboveWorld(t)
 		code, out, errs := run(x, "", args...)
 		if code == 0 || out != "" || strings.Count(errs, "\n") != 1 || !strings.Contains(errs, "ant, bee, cat") || !strings.Contains(errs, "cd ant && se "+args[0]) {
@@ -182,7 +182,7 @@ func TestOneProjectBelowIsNoQuestion(t *testing.T) {
 func TestTheChatBehindTheProjectIsKept(t *testing.T) {
 	said := func(options ...string) string {
 		x, _, _ := aboveWorld(t)
-		_, out, errs := run(x, "", append(options, "cfg", "set", "guard.git.force-push", "off", "--project", "--why", "x")...)
+		_, out, errs := run(x, "", append(options, "fits", "--yes", "R1")...)
 		return out + errs
 	}
 	want := said("--chat", "c1", "--in", "bee")
