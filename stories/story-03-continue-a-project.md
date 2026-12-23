@@ -46,8 +46,6 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
 
 A session with several repositories starts in the folder above them. There the counts are the sum over the projects one
 folder down. The state names its project, and goes to the next one every 10 seconds.
-The rules and the checks of a project hold for each command and each edit in its folder. `se status`, `se check` and
-`se findings` answer for each project, with its name on each line.
 
 The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 
