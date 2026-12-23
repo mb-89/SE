@@ -75,8 +75,8 @@ commands:
     purpose: keep an idea for an earlier step as a change request
     by-hand: {free: "only an edit writes the rest of a change request"}
     places:
-      shell: writes the change request, or lists what it makes suspect
-    words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
+      shell: writes the change request
+    words: 'add "<idea>" --enters <step> | enter <CR> now|gate | drop <CR> --reason "<why>"'
     replaces: ["edit a requirement and keep in mind what rests on it"]
   - name: config
     purpose: show or set settings of se.yaml

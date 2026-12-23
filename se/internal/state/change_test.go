@@ -22,19 +22,9 @@ uses: {
 }
 `
 
-// items stands in for E6's trace reader (C30).
-func items(sio.IO) ([]Item, error) {
-	return []Item{
-		{ID: "S3.1", Kind: "story", Path: "ch2/S31.md"},
-		{ID: "F11", Kind: "requirement", Path: "ch3/F11.md", Traces: []string{"S3.1"}},
-		{ID: "DEC3", Kind: "decision", Gate: "G3", Path: "g/DEC3.md", Traces: []string{"F11"}},
-		{ID: "C04", Kind: "interface", Path: "ch6/C04.md", Traces: []string{"DEC3"}},
-	}, nil
-}
-
 func change(t *testing.T, x sio.IO, args ...string) cli.Answer {
 	t.Helper()
-	return Change(x, args, items)
+	return Change(x, args)
 }
 
 // askWhen is what the agent does with a new change request: the person says when it goes in.
@@ -42,52 +32,17 @@ func askWhen(id string) string {
 	return "ask the person: now, or at the next gate? then se change enter " + id + " now, or se change enter " + id + " gate"
 }
 
-// The change enters at the first step, in the order of the process, that holds an item which the idea changes. The numbers
-// of the steps say nothing, and a gate is no chapter.
-// serves: F37.b
-func TestTheEarliestChapterOfAChange(t *testing.T) {
-	x, tree, _ := project(t, "work")
-	_ = tree.Seed(stepsFile, []byte(changeModel))
-	for _, c := range []struct{ changes, enters, says string }{
-		{"C04,F11,S3.1", "s2", "step s2 is the earliest one it touches; "},
-		{"C04,F11", "s3", "step s3 is the earliest one it touches; "},
-		{"F11.b, C04", "s3", "step s3 is the earliest one it touches; "},
-		{"C04", "s6", "step s6 is the earliest one it touches; "},
-	} {
-		a := change(t, x, "add", "an idea", "--changes", c.changes)
-		id := "CR-" + strings.TrimSuffix(strings.TrimPrefix(strings.Fields(a.Result)[4], "CR-"), "\n")
-		if want := "kept as change request " + id + " (enters at " + c.enters + ")\n" + c.says + askWhen(id); a.Result != want {
-			t.Errorf("%s: %+v; want %s", c.changes, a, want)
-		}
-	}
-	if b, _ := tree.Read("docs/changes/CR-2.md"); string(b) != "---\nformat: change/1\nid: CR-2\nenters: s3\nchanges: [C04, F11]\nstate: open\n---\n\nan idea\n" {
-		t.Errorf("%q", b)
-	}
-	if a := change(t, x, "add", "earlier", "--enters", "s2", "--changes", "F11"); !strings.Contains(a.Result, "(enters at s2)") {
-		t.Errorf("an earlier step holds: %+v", a)
-	}
-	_ = tree.Seed(stepsFile, []byte(strings.NewReplacer("s2: #Step & {", `s2: #Step & {tags: "chapter-3": true, `).Replace(changeModel)))
-	if a := change(t, x, "add", "of a chapter", "--changes", "S3.1"); !strings.Contains(a.Result, "chapter 3 is the earliest one it touches") {
-		t.Errorf("%+v", a)
-	}
-}
-
 // Each idea with no place is refused with the way out, and no file is written.
 func TestAChangeWithNoPlace(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(stepsFile, []byte(changeModel))
 	_ = tree.Seed("docs/changes/CR-7.md", []byte("---\nformat: change/1\nid: CR-7\nenters: s2\nchanges: []\nstate: closed\n---\n\nold\n"))
-	const step = `se change add "x" --enters <step>`
 	for _, c := range []struct {
 		args          []string
 		cause, remedy string
 	}{
-		{[]string{"add", "x"}, "the idea has no place", "--changes <id>"},
-		{[]string{"add", "x", "--changes", ""}, "--changes names no item", step},
-		{[]string{"add", "x", "--changes"}, "se change add takes --changes and --enters, not --changes", "--changes <id>"},
-		{[]string{"add", "x", "--changes", "F12"}, "nothing has the ID F12", "use F11"},
-		{[]string{"add", "x", "--changes", "DEC3"}, "no step owns g/DEC3.md, the file of DEC3", step},
-		{[]string{"add", "x", "--changes", "F11", "--enters", "s6"}, "s6 is too late: F11 is changed at s3 already", `se change add "x" --changes F11`},
+		{[]string{"add", "x"}, "the idea has no place", "--enters <step>"},
+		{[]string{"add", "x", "--changes", "F11"}, "the idea has no place", "--enters <step>"},
 		{[]string{"enter", "CR-7", "now"}, "CR-7 is closed", "se change add"},
 		{[]string{"enter", "CR-9", "now"}, "no change request CR-9", "CR-7"},
 		{[]string{"enter", "CR-7", "later"}, "later is no time to enter", "se change enter CR-7 gate"},
@@ -107,8 +62,8 @@ func TestAChangeWithNoPlace(t *testing.T) {
 func TestThePersonSaysWhen(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed(stepsFile, []byte(changeModel))
-	change(t, x, "add", "an idea", "--changes", "F11")
-	change(t, x, "add", "another", "--changes", "S3.1")
+	change(t, x, "add", "an idea", "--enters", "s3")
+	change(t, x, "add", "another", "--enters", "s2")
 	when := func(id string) string {
 		b, _ := tree.Read("docs/changes/" + id + ".md")
 		c, _ := wstate.ParseRequest(id, b)
@@ -140,7 +95,7 @@ func TestThePersonSaysWhen(t *testing.T) {
 			t.Fatalf("%s: %+v", s, a)
 		}
 	}
-	change(t, x, "add", "late", "--changes", "C04")
+	change(t, x, "add", "late", "--enters", "s6")
 	if a := change(t, x, "enter", "CR-3", "gate"); a.Kind != cli.Refusal || a.Note.Cause != "no gate comes any more" || !strings.Contains(a.Note.Remedy, "se change enter CR-3 now") {
 		t.Errorf("%+v", a)
 	}
@@ -199,25 +154,7 @@ func TestChangeNewerFormat(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(stepsFile, []byte(changeModel))
 	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/2\nid: CR-1\n---\n"))
-	if a := change(t, x, "suspects", "CR-1"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "change/2 is newer") {
-		t.Fatalf("%+v", a)
-	}
-}
-
-// C34 uses 2 and 3, error 1: an item that rests on a changed item is reworked, and all that rests on it is checked, to the
-// end of the trace; a gate is no chapter.
-func TestChangeSuspects(t *testing.T) {
-	x, tree, _ := project(t, "work")
-	_ = tree.Seed(stepsFile, []byte(changeModel))
-	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n"))
-	if a := change(t, x, "suspects", "CR-1"); a.Result != "s3: F11 (rework); G3: DEC3 (check); s6: C04 (check)" {
-		t.Fatalf("%+v", a)
-	}
-	if a := change(t, x, "gates", "CR-1"); a.Result != "delta review: G3 (requirement, interface, decision touched)" {
-		t.Fatalf("%+v", a)
-	}
-	_ = tree.Seed("docs/changes/CR-2.md", []byte("---\nformat: change/1\nid: CR-2\nenters: s6\nchanges: [C04]\nstate: open\n---\n"))
-	if a := change(t, x, "gates", "CR-2"); a.Result != "no gate after s6: no review" {
+	if a := change(t, x, "enter", "CR-1", "now"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "change/2 is newer") {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -243,31 +180,6 @@ func TestSuspectsAreExactlyTheItemsThatTraceToTheChange(t *testing.T) {
 	} {
 		if r, k := suspects(strings.Fields(c.changed), all); keys(r) != c.rework || keys(k) != c.check {
 			t.Errorf("%s: rework %q, check %q; want %q, %q", c.changed, keys(r), keys(k), c.rework, c.check)
-		}
-	}
-}
-
-// F37.f: each later chapter with no suspect is named once, in the order of the process.
-func TestUnreachedChapters(t *testing.T) {
-	step := func(id string, chapter int) Step { return Step{ID: id, Chapter: chapter, Owns: []string{id + "/"}} }
-	gate := func(id string, chapter int) Step { s := step(id, chapter); s.Gate = true; return s }
-	for _, c := range []struct {
-		name  string
-		later []Step
-		hit   string // the step with a suspect
-		want  string
-	}{
-		{"two steps of one chapter", []Step{step("7.1", 7), step("8.1", 8), step("8.2", 8)}, "7.1", "7.1: X (rework); not reached: chapter 8"},
-		{"one suspect in the chapter", []Step{step("8.1", 8), step("8.2", 8), step("8.3", 8)}, "8.2", "8.2: X (rework)"},
-		{"a step of no chapter", []Step{step("7.1", 7), step("s9", 0), step("s10", 0)}, "s10", "s10: X (rework); not reached: chapter 7, s9"},
-		{"the order of the process", []Step{step("9.1", 9), step("10.1", 10), step("8.1", 8)}, "8.1", "8.1: X (rework); not reached: chapter 9, chapter 10"},
-		{"no later chapter", nil, "", "no suspects"},
-		{"no changed item", []Step{step("7.1", 7), step("8.1", 8)}, "", "no suspects; not reached: chapter 7, chapter 8"},
-		{"a gate alone", []Step{gate("G7", 7), gate("G8", 8), step("8.1", 8)}, "", "no suspects; not reached: chapter 8"},
-	} {
-		all, rework := []Item{{ID: "X", Path: c.hit + "/x.md"}}, map[string]bool{"X": true}
-		if got := suspectLines(c.later, rework, nil, all); got != c.want {
-			t.Errorf("%s: %q; want %q", c.name, got, c.want)
 		}
 	}
 }

@@ -91,7 +91,7 @@ func TestCommandsWithAFault(t *testing.T) {
 		"a change request": {
 			given: func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed("docs/changes/CR-4.md", []byte("theirs\n")) },
 			command: func(x sio.IO) cli.Answer {
-				return Change(x, []string{"add", "an idea", "--enters", "kickoff"}, items)
+				return Change(x, []string{"add", "an idea", "--enters", "kickoff"})
 			},
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, "docs/changes/CR-4.md", "theirs"), holds(x, "docs/changes/CR-5.md", "an idea"))
@@ -101,7 +101,7 @@ func TestCommandsWithAFault(t *testing.T) {
 				_ = tree.Seed("docs/changes/CR-4.md", wstate.Request{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.Text())
 			},
 			command: func(x sio.IO) cli.Answer {
-				return Change(x, []string{"drop", "CR-4", "--reason", "too late"}, items)
+				return Change(x, []string{"drop", "CR-4", "--reason", "too late"})
 			},
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, "docs/changes/CR-4.md", "too late"), holds(x, "docs/changes/CR-4.md", "an idea"))

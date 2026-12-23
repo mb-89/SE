@@ -137,7 +137,7 @@ func writers(t *testing.T) []writer {
 		}
 	}
 	add("se change drop", "docs/changes/CR-1.md", change, "state: open\n", "state: closed\nreason: not needed\n", func(x sio.IO) error {
-		return said(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
+		return said(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}))
 	})
 	add("a change request closed", "docs/changes/CR-00001.md", record, "state: open\n", "state: closed\nclosed: not needed\n", func(x sio.IO) error {
 		_, err := vc.Close(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work"}, "CR-00001", "not needed")
@@ -173,7 +173,7 @@ func writers(t *testing.T) []writer {
 		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, "", checks.RaidGate))
 	})
 	add("se change enter", "docs/changes/CR-1.md", strings.Replace(change, "enters: s2", "enters: 6.1", 1), "mine: 'x'\n", "mine: 'x'\nwhen: now\n", func(x sio.IO) error {
-		return said(state.Change(x, []string{"enter", "CR-1", "now"}, nil))
+		return said(state.Change(x, []string{"enter", "CR-1", "now"}))
 	})
 	moved := ws[0]
 	old := pugh.Name + "@0.9.0"

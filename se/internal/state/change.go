@@ -27,12 +27,11 @@ type Item struct {
 type Items func(x sio.IO) ([]Item, error)
 
 // changeUse is how se change is typed.
-const changeUse = `se change add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`
+const changeUse = `se change add "<idea>" --enters <step> | enter <CR> now|gate | drop <CR> --reason "<why>"`
 
-// Change is `se change add|enter|suspects|gates|drop` (C34): it keeps an idea for an earlier step as a change request with
-// the earliest step it touches, and with the person's word on when it goes in (F37.b). It names what the change makes suspect
-// and the review each gate it crosses needs, from the traces (C30).
-func Change(x sio.IO, args []string, items Items) cli.Answer {
+// Change is `se change add|enter|drop` (C34): it keeps an idea for an earlier step as a change request with the step it
+// enters, and with the person's word on when it goes in (F37.b).
+func Change(x sio.IO, args []string) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE keeps no change requests here", "")
 	}
@@ -42,32 +41,13 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 	}
 	switch {
 	case len(args) >= 2 && args[0] == "add" && strings.TrimSpace(args[1]) != "" && !strings.HasPrefix(args[1], "-"):
-		return add(x, model, args[1], args[2:], items)
+		return add(x, model, args[1], args[2:])
 	case len(args) == 3 && args[0] == "enter":
 		return enter(x, model, args[1], args[2])
 	case len(args) == 4 && args[0] == "drop" && args[2] == "--reason" && strings.TrimSpace(args[3]) != "":
 		return drop(x, args[1], args[3])
-	case len(args) == 2 && (args[0] == "suspects" || args[0] == "gates"):
-		c, _, a, ok := readChange(x.Files, args[1])
-		if !ok {
-			return a
-		}
-		i, no := stepOf(model, c)
-		if no != nil {
-			return *no
-		}
-		all, err := items(x)
-		if err != nil {
-			return cli.Fail(errid.StateRead, "cannot read the trace data ("+err.Error()+")", "run se change "+args[0]+" "+c.ID+" again")
-		}
-		later := model[i+1:]
-		rework, check := suspects(c.Changes, all)
-		if args[0] == "suspects" {
-			return cli.Result(suspectLines(later, rework, check, all))
-		}
-		return cli.Result(gateLines(later, c, rework, check, all))
 	}
-	const words = "se change takes add, enter, suspects, gates or drop"
+	const words = "se change takes add, enter or drop"
 	if len(args) == 1 && !strings.HasPrefix(args[0], "-") { // a plain idea: the add command with it, at the next step
 		enters := "<step>"
 		if st, err := ReadStatus(x); err == nil && st.Next != nil {
@@ -88,93 +68,15 @@ func stepOf(model []Step, c wstate.Request) (int, *cli.Answer) {
 	return i, nil
 }
 
-// earliest gives the first step, in the order of the model, that owns the file of one of the items ids. A gate is no
-// place for a change: it owns only its report.
-func earliest(model []Step, ids []string, items Items, x sio.IO, idea string) (Step, *cli.Answer) {
-	no := func(a cli.Answer) (Step, *cli.Answer) { return Step{}, &a }
-	again := "se change add " + strconv.Quote(idea) + " --enters <step>"
-	if len(ids) == 0 {
-		return no(cli.Refuse(errid.CliUsage, "--changes names no item", "name the items that the idea changes, or give the step: "+again))
+// add writes a new change request, state open, with the next free number (C34 use 4). opts are --enters and the step. It
+// commits nothing: the open step stays open.
+func add(x sio.IO, model []Step, idea string, opts []string) cli.Answer {
+	if len(opts) != 2 || opts[0] != "--enters" {
+		return cli.Refuse(errid.CliUsage, "the idea has no place", "name the first step that it changes: "+changeUse)
 	}
-	all, err := items(x)
-	if err != nil {
-		return no(cli.Fail(errid.StateRead, "cannot read the trace data ("+err.Error()+")", "run se change add again"))
-	}
-	first := len(model)
-	for _, id := range ids {
-		i := slices.IndexFunc(all, func(it Item) bool { return it.ID == id })
-		if whole, part, ok := strings.Cut(id, "."); i < 0 && ok && len(part) == 1 { // F37.b is a part of F37
-			i = slices.IndexFunc(all, func(it Item) bool { return it.ID == whole })
-		}
-		if i < 0 {
-			var known []string
-			for _, it := range all {
-				known = append(known, it.ID)
-			}
-			fix := again
-			if near := cli.Closest(id, known); len(near) > 0 {
-				fix = "use " + strings.Join(near, " or ") + ", or give the step: " + again
-			}
-			return no(cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+id, fix))
-		}
-		at := slices.IndexFunc(model, func(s Step) bool { return !s.Gate && s.owned(all[i].Path) })
-		if at < 0 {
-			return no(cli.Refuse(errid.StateStepUnknown, "no step owns "+all[i].Path+", the file of "+id, "give the step: "+again))
-		}
-		first = min(first, at)
-	}
-	return model[first], nil
-}
-
-// add writes a new change request, state open, with the next free number (C34 use 4). opts are --changes, the items that
-// the idea changes, and --enters, the step for an idea that touches no item yet. It commits nothing: the open step stays
-// open.
-func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.Answer {
-	var enters string
-	var changes []string
-	named := false
-	for ; len(opts) > 0; opts = opts[2:] {
-		if len(opts) == 1 || opts[0] != "--enters" && opts[0] != "--changes" {
-			return cli.Refuse(errid.CliUsage, "se change add takes --changes and --enters, not "+opts[0], changeUse)
-		}
-		if opts[0] == "--enters" {
-			enters = opts[1]
-			continue
-		}
-		named = true
-		for _, id := range wstate.List(opts[1]) {
-			if !slices.Contains(changes, id) {
-				changes = append(changes, id)
-			}
-		}
-	}
-	if !named && enters == "" {
-		return cli.Refuse(errid.CliUsage, "the idea has no place", "name the items that it changes, or the step: "+changeUse)
-	}
-	if enters != "" {
-		if _, ok := findStep(model, enters); !ok {
-			return noStep(model, enters)
-		}
-	}
-	says := ""
-	if named {
-		s, no := earliest(model, changes, items, x, idea)
-		if no != nil {
-			return *no
-		}
-		at := func(id string) int { return slices.IndexFunc(model, func(s Step) bool { return s.ID == id }) }
-		if enters != "" && at(enters) > at(s.ID) {
-			return cli.Refuse(errid.StateStepUnknown, enters+" is too late: "+strings.Join(changes, ", ")+" is changed at "+s.ID+" already",
-				"se change add "+strconv.Quote(idea)+" --changes "+strings.Join(changes, ","))
-		}
-		if enters == "" {
-			enters = s.ID
-			place := "step " + s.ID
-			if s.Chapter > 0 {
-				place = "chapter " + strconv.Itoa(s.Chapter)
-			}
-			says = place + " is the earliest one it touches; "
-		}
+	enters := opts[1]
+	if _, ok := findStep(model, enters); !ok {
+		return noStep(model, enters)
 	}
 	names, err := x.Files.List(wstate.ChangesDir)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -184,11 +86,11 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 	for _, name := range names {
 		n = max(n, wstate.RequestNumber(name))
 	}
-	c := wstate.Request{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: changes, Idea: idea}
+	c := wstate.Request{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Idea: idea}
 	if a, ok := writeChange(x, c, nil, c.Text(), "add"); !ok {
 		return a
 	}
-	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")\n" + says +
+	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")\n" +
 		"ask the person: now, or at the next gate? then se change enter " + c.ID + " now, or se change enter " + c.ID + " gate")
 }
 
@@ -211,7 +113,7 @@ func enter(x sio.IO, model []Step, id, word string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, word+" is no time to enter", "ask the person, then se change enter "+id+" now, or se change enter "+id+" gate")
 	}
 	if c.State != "open" {
-		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed", "keep the idea anew: se change add \"<idea>\" --changes <id>,<id>")
+		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed", "keep the idea anew: se change add \"<idea>\" --enters <step>")
 	}
 	i, no := stepOf(model, c)
 	if no != nil {
@@ -336,103 +238,6 @@ func suspects(changed []string, all []Item) (rework, check map[string]bool) {
 		}
 	}
 	return rework, check
-}
-
-// suspectLines names the suspects of each later step, and then each later chapter without one (C34 use 2, error 1; F37.f):
-// "s3: F11 (rework); s6: C04 (check); not reached: chapter 8". A step of no chapter stands for itself, and a gate is no
-// chapter.
-func suspectLines(later []Step, rework, check map[string]bool, all []Item) string {
-	var parts, unreached []string
-	reached := map[int]bool{}
-	var free []Step // the steps with no suspect, without the gates
-	for _, s := range later {
-		var r, c []string
-		for _, it := range all {
-			if s.owned(it.Path) && rework[it.ID] {
-				r = append(r, it.ID)
-			}
-			if s.owned(it.Path) && check[it.ID] {
-				c = append(c, it.ID)
-			}
-		}
-		var ps []string
-		if len(r) > 0 {
-			ps = append(ps, strings.Join(r, ", ")+" (rework)")
-		}
-		if len(c) > 0 {
-			ps = append(ps, strings.Join(c, ", ")+" (check)")
-		}
-		switch {
-		case len(ps) > 0:
-			parts = append(parts, s.ID+": "+strings.Join(ps, ", "))
-			reached[s.Chapter] = true
-		case !s.Gate:
-			free = append(free, s)
-		}
-	}
-	for _, s := range free {
-		name := s.ID
-		if s.Chapter > 0 {
-			name = "chapter " + strconv.Itoa(s.Chapter)
-		}
-		if (s.Chapter == 0 || !reached[s.Chapter]) && !slices.Contains(unreached, name) {
-			unreached = append(unreached, name)
-		}
-	}
-	if len(parts) == 0 {
-		parts = []string{"no suspects"}
-	}
-	if len(unreached) > 0 {
-		parts = append(parts, "not reached: "+strings.Join(unreached, ", "))
-	}
-	return strings.Join(parts, "; ")
-}
-
-// gateLines names the review of each later gate (C34 use 3, error 2): a full review where the change overturns a
-// decision of the gate; a delta review where the change or its suspects touch a requirement, interface, budget or
-// decision; else the tools only.
-func gateLines(later []Step, c wstate.Request, rework, check map[string]bool, all []Item) string {
-	var lines, delta, tools []string
-	var changed, reached []Item
-	for _, it := range all {
-		if it.Kind == "" {
-			continue // a row of a table that says nothing of its kind: the forecast leaves it to the review
-		}
-		if slices.Contains(c.Changes, it.ID) {
-			changed = append(changed, it)
-		} else if rework[it.ID] || check[it.ID] {
-			reached = append(reached, it)
-		}
-	}
-	var touched []string
-	for _, kind := range []string{"requirement", "interface", "budget", kindDecision} {
-		if slices.ContainsFunc(slices.Concat(changed, reached), func(it Item) bool { return it.Kind == kind }) {
-			touched = append(touched, kind)
-		}
-	}
-	for _, s := range later {
-		if !s.Gate {
-			continue
-		}
-		switch size, why := sizeOf(s, changed, reached); size {
-		case SizeFull:
-			lines = append(lines, "gate "+s.ID+" "+strings.TrimSuffix(strings.TrimPrefix(why, "the "), "changed")+"changes: full review of gate "+s.ID)
-		case SizeDelta:
-			delta = append(delta, s.ID)
-		default:
-			tools = append(tools, s.ID)
-		}
-	}
-	if len(delta) > 0 {
-		lines = append(lines, "delta review: "+strings.Join(delta, ", ")+" ("+strings.Join(touched, ", ")+" touched)")
-	}
-	if len(tools) > 0 {
-		lines = append(lines, "tools only: "+strings.Join(tools, ", "))
-	}
-	if len(lines) == 0 {
-		return "no gate after " + c.Enters + ": no review"
-	}
-	return strings.Join(lines, "\n")
 }
 
 // setKeys writes the values of the keys into the front matter of the request, whose file was old. Every other line stays.
