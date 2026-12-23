@@ -380,7 +380,7 @@ const (
 	// LandReleaseNothing: Nothing changed since the last release.
 	LandReleaseNothing known = "chk-062"
 	// LandReleaseUnpushed: The release would not hold your newest work. A release takes what is on the default branch, and this work is not there yet.
-	LandReleaseUnpushed known = "chk-107"
+	LandReleaseUnpushed known = "chk-110"
 	// LandRemoteMoved: Somebody else pushed in the meantime, so the release was not pushed.
 	LandRemoteMoved known = "chk-061"
 	// LandRemoteNone: The project has no remote, so your work is on this machine only.
