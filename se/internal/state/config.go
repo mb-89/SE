@@ -338,8 +338,12 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
 				"next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)")
 		} else {
-			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here",
-				"next: se new (makes it an SE project)")
+			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here")
+			if empty(x.Files) {
+				lines = append(lines, "next: se new (makes it an SE project)")
+			} else {
+				lines = append(lines, mayJoin) // a next step would lead away from the project's rules
+			}
 			if Source(ev) != "resume" && !empty(x.Files) { // a chat that goes on has them; an empty folder has none
 				rules, err := foreign.Read(x.Files, x.VCS)
 				a := cli.Result(strings.Join(append(lines, rules.Text()), "\n"))
