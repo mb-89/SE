@@ -367,13 +367,13 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
-		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
+	if rows, _, err := loadRaid(x.Files); err == nil && rows == nil {
+		not("the risks that came true", "there is no entry in "+raidPath+" or "+raidFolder+"/", "se raid add makes one")
 	} else {
 		came, err := cameTrue(x)
 		r.CameTrue = came
 		if err != nil {
-			not("some risks of "+raidPath, err.Error(), "fix the check of the entry")
+			not("some risks of the RAID register", err.Error(), "fix the check of the entry")
 		}
 	}
 	r.MissedTests = missed(x)
@@ -609,6 +609,9 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	o.Hotspots = retro.Hotspots(t, o.Limits)
 	src := principleSource(t.Files)
+	if len(principles.Names(src.Principles)) == 0 {
+		src.Principles = principles.Own
+	}
 	for _, h := range o.Hotspots {
 		if h.Kind != retro.Old {
 			f := h.Finding
@@ -620,9 +623,6 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	tables, broken := principles.Check(src)
 	o.Principles = tables
-	if tables == nil {
-		not("the design principles", "there is no PRINCIPLES.md with principles", "write one: - **<Name>.** <what holds>")
-	}
 	for _, p := range broken {
 		not("the principles in "+p, "the file does not parse", "fix the file")
 	}

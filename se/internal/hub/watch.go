@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 
 	"github.com/nats-io/nats.go/jetstream"
+
+	sio "se/internal/io"
 )
 
 // watches are the watches of a bucket on one connection, by the pattern of their consumer.
@@ -181,7 +183,7 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 		return nil, closed(err)
 	}
 	_, start, err := b.Get(key)
-	if err != nil && !errors.Is(err, ErrNoKey) {
+	if err != nil && !errors.Is(err, sio.ErrNoKey) {
 		b.watches.drop(key, w)
 		return nil, err
 	}

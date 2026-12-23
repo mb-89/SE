@@ -1,13 +1,12 @@
-package main
+package part
 
 import (
 	"crypto/sha256"
 	"maps"
-	"se/internal/api"
 	"slices"
 	"sync"
 
-	"se/internal/hub"
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -15,24 +14,10 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// stepsPart is the part of the daemon that writes steps/resolved, and its gates as steps/gates, in each workspace it opens (PS1.5): the process
-// model of the project, resolved by the process module, at once and again when a file of the model changes. The
-// program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
-func stepsPart(env map[string]string) hub.Part {
-	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() {
-			g := gitOf(h.Memory, top)
-			stop := startSteps(disk(h.Memory, env, top), g, hb)
-			return func() { stop(); _ = g.Close() }
-		})
-		return func() {}, nil
-	}
-}
-
-// startSteps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
+// Steps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
 // names a file of the model or a change request, when the item index starts, and when the project sets another process.size.
 // findings/process says why a model gives no steps. It gives the stop.
-func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
+func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	p, err := h.Port(process.ModuleName)
 	if err != nil {
 		return func() {}

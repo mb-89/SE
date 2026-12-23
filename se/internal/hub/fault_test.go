@@ -308,12 +308,13 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	}
 	m := newMachineRig(t)
 	m.ph.again = make(chan stuck, 1)
-	m.ph.hosted = func(_, name string) bool { return name == "doc/get" }
-	m.ph.endHost = func() {}
+	m.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
+	m.ph.endHost = func(string) {}
 	m.ph.down("modules", "panic: planted", true)
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
-	m.ph.up()
+	m.ph.up("echo") // another program
+	m.ph.up("modules")
 	for id, want := range map[string]string{"hub-003@modules": "warning", "hub-002@doc/get@a": "warning",
 		"hub-002@guard/check@a": "critical"} {
 		if got := m.ph.machine.list[id].Severity; got != want {

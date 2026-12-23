@@ -492,13 +492,25 @@ errors:
     remedy: answer the request in a part of the module, which the hub runs
     level: error
     fixed: the part that answers cannot go on
+  - id: hub-081
+    name: hub.module.unfit
+    description: An installed module does not fit SE or another module, so SE runs without it.
+    remedy: correct the module, or remove its folder
+    level: warning
+    expects: each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has
+  - id: hub-082
+    name: hub.module.other
+    description: A part of SE acted as a module that its program does not run.
+    remedy: open the port of a module that the module host runs, or give the module a part of its own
+    level: error
+    fixed: the part that answers cannot go on
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"
 note: "the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)"
 io: ["local-door"]
 outside:
-  local-door: {what: "the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)"}
+  local-door: {what: "the loopback port of SE's local door, from hook.json: the hub holds its socket, and the module host answers on it (AB1.5)"}
 ports:
   findings: {port: out finding, name: findings/hub}
   settings: {port: in settings, name: settings/effective}
