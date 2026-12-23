@@ -70,8 +70,11 @@ func Split(s string, k Kind) ([]Simple, error) {
 		case c.Sub == Block || c.Sub == -Block:
 			out = append(out, c)
 		case c.Sub == 0: // the parentheses of PowerShell start no shell of their own
-			if c.Op == "(" && len(c.Words) > 0 && pwshNames()[strings.ToLower(c.Words[0])] != "" {
-				c.Words, c.Ends = append(slices.Clone(c.Words), "$("), append(slices.Clone(c.Ends), c.Ends[len(c.Ends)-1]) // what they give is an argument
+			if len(c.Words) > 0 {
+				as := pwshNames()[strings.ToLower(c.Words[0])]
+				if c.Op == "(" && as != "" || i > 0 && l.simple[i-1].Op == "|" && (as == "cd" || as == "pushd") { // what ( ) and | give is an argument
+					c.Words, c.Ends = append(slices.Clone(c.Words), "$("), append(slices.Clone(c.Ends), c.Ends[len(c.Ends)-1])
+				}
 			}
 			out = append(out, fromPwsh(c, named)...)
 		}

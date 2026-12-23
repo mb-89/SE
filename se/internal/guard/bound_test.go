@@ -49,6 +49,8 @@ func heavy() map[string]string {
 		"a variable that grows":            "A=xxxxxxxxxx\n" + many(12, "A=$A$A$A$A$A$A$A$A$A$A\n") + "echo $A",
 		"words":                            "echo " + many(50000, "x "),
 		"a test":                           "[[ " + many(20000, "a | "),
+		"process substitutions":            many(2000, "cat <(") + "ls" + many(2000, ")"),
+		"redirects":                        "ls " + many(20000, "<<<<") + " a",
 		"commands of find":                 "find . " + many(3000, `-exec ls {} \; `),
 		"folders that the line makes":      many(300, "mkdir a#; cd a#; "),
 		"shells in shells":                 strings.Repeat("eval ", 40) + "ls",
@@ -77,6 +79,23 @@ func TestEachLineHasAnAnswerInBoundedWork(t *testing.T) {
 				t.Errorf("%s: %s: no rule refuses the push in the line", tool, name)
 			}
 		}
+	}
+}
+
+// What the split of a line reads again and again is bounded too, and the refusal says so.
+func TestADeepLineIsRefused(t *testing.T) {
+	x := newTable(t, "work")
+	for name, line := range map[string]string{
+		"process substitutions": strings.Repeat("cat <(", 2500) + "ls" + strings.Repeat(")", 2500),
+		"a text of megabytes":   "echo " + strings.Repeat("x", 5<<20),
+		"a long variable":       "A=" + strings.Repeat("x", 250000) + "; " + strings.Repeat("ls $A; ", 400),
+	} {
+		if got := x.rules("bash", line); got != "shell.unparsed" {
+			t.Errorf("%s: %q; want shell.unparsed", name, got)
+		}
+	}
+	if got := x.rules("bash", strings.Repeat("cat <(", 5)+"git push origin main"+strings.Repeat(")", 5)); got != "git.dev-branch git.flow-merge" {
+		t.Errorf("a push in some process substitutions: %q", got)
 	}
 }
 
@@ -127,9 +146,10 @@ func TestTheHintOfARefusalHolds(t *testing.T) {
 		{"cd /tmp/se/missing; git commit -m x", "git.dev-branch", "cd FOLDER && COMMAND", "cd /tmp/se/missing && git commit -m x"},
 		{"cd /tmp/se/missing; git commit -m x", "git.dev-branch", "git -C FOLDER", "git -C /tmp/se/missing commit -m x"},
 		{"cd /tmp/se/missing; echo x > se.yaml", "settings.files", "cd FOLDER || exit 1", "cd /tmp/se/missing || exit 1; echo x > se.yaml"},
-		{"cd /tmp/se/missing; cp a.txt ../a.md", "files.outside", "cd FOLDER || exit 1", "cd /tmp/se/missing || exit 1; cp a.txt ../a.md"},
-		{"cd $X; git commit -m x; echo x > se.yaml", "git.dev-branch", "cd /tmp/NAME || exit 1", "cd /tmp/se || exit 1; git commit -m x; echo x > se.yaml"},
-		{"cd $X; rm -rf .se", "settings.files", "cd /tmp/NAME && COMMAND", "cd /tmp/se && rm -rf .se"},
+		{"cd $X; git commit -m x; echo x > se.yaml", "git.dev-branch", "full path as FOLDER write cd FOLDER || exit 1", "cd /tmp/se || exit 1; git commit -m x; echo x > se.yaml"},
+		{"cd $X; rm -rf .se", "settings.files", "cd FOLDER && COMMAND", "cd /tmp/se && rm -rf .se"},
+		{"cd /tmp/se; cd \"$X\"; git push origin main", "git.dev-branch", "cd FOLDER && COMMAND", "cd /tmp/se; cd /tmp/se/missing && git push origin main"},
+		{"git -C $X push origin main", "git.dev-branch", "git -C: write its full path", "git -C /tmp/se push origin main"},
 	} {
 		a := action("agent", "hook", "bash", c.line)
 		var hint string
@@ -145,10 +165,10 @@ func TestTheHintOfARefusalHolds(t *testing.T) {
 			t.Errorf("%s: %q; want none, for the hint asks for it", c.followed, got)
 		}
 	}
-	for _, line := range []string{"git push origin main", "echo x > se.yaml", "cd sub && cd .. && echo x > /etc/a", "cd /tmp/se/missing; echo x > /etc/a"} {
+	for _, line := range []string{"git push origin main", "echo x > se.yaml", "cd sub && cd .. && echo x > /etc/a", "cd /tmp/se/missing; echo x > /etc/a", "cd /other; cp a b"} {
 		a := action("agent", "hook", "bash", line)
 		for _, v := range x.e.verdicts(a, simple(a, x.place.Env), x.place) {
-			if strings.Contains(v.Remedy, "FOLDER") || strings.Contains(v.Remedy, "/tmp/NAME") {
+			if strings.Contains(v.Remedy, "FOLDER") {
 				t.Errorf("%s: the remedy speaks of a folder that changes nothing: %q", line, v.Remedy)
 			}
 		}

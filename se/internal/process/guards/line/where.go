@@ -9,9 +9,11 @@ import (
 	"se/internal/process/guards/shell"
 )
 
-// The guard does not know which command of a line works. So it reads the line as the shell does and keeps every folder in which the
-// shell may stand: a cd that surely works takes their place, any other cd adds to them, and an act is judged in each one. Each part of
-// the line has a call of its own here, so what a ( ), a pipe or a & moves ends with it.
+// The guard does not know which command of a line works, so it reads a line twice (Read). walk.straight takes the commands in their order
+// and follows each cd as if it worked: every rule is asked there. walk.list reads the line as the shell does and keeps every folder in which
+// the shell may stand: a cd that surely works takes their place, any other cd adds to them. What the project guards (a push, a commit, a
+// settings file) is judged in each one; the other rules only where that is one folder, for a doubt about a folder is no write outside.
+// Each part of the line has a call of its own there, so what a ( ), a pipe or a & moves ends with it.
 
 // place is a folder in which the shell may stand, relative to the call's folder: "" for that folder, unknownDir after a cd that the guard
 // cannot follow. old is the known folder before it, for cd -, and the best guess for an unknown one (unknownDir: there is none). left are
@@ -27,6 +29,18 @@ func (p place) near() string {
 		return p.old
 	}
 	return p.dir
+}
+
+// path gives the path t of a command that runs in the place p. sure is false when the guard does not know the folder: the path then hangs
+// on the last one known.
+func (p place) path(t string) (at string, sure bool) {
+	switch {
+	case isAbs(t):
+		return clean(t), true
+	case p.dir == unknownDir || leaves(p.dir, t):
+		return join(p.old, t), false
+	}
+	return join(p.dir, t), true
 }
 
 // to is the place after a move to the folder dir.
@@ -72,8 +86,14 @@ const (
 	bytesOfWork = 2000
 )
 
-// errWork ends the reading of a line that has more work than that.
-var errWork = errors.New("the line has too much to read")
+// errWork ends the reading of a line that has more work than that, and errGrammar that of one that the guard reads otherwise than the shell.
+var (
+	errWork    = errors.New("the line has too much to read")
+	errGrammar = errors.New("the line has a word of the grammar that the guard does not expect")
+)
+
+// closers are the words of bash that start no command: they go on with a compound command, or end it.
+const closers = "then do elif else fi done esac }"
 
 // with adds the places of t.
 func (s spots) with(t spots) spots {
@@ -94,14 +114,16 @@ func (s spots) lost() bool {
 	return slices.ContainsFunc(s, func(p place) bool { return p.dir == unknownDir })
 }
 
-// folders gives a place for each folder.
+// folders gives a place for each folder. One that nobody knows may be the last one known, and the folder of the call.
 func (s spots) folders() spots {
 	var out spots
 	for _, p := range s {
-		if p.dir != unknownDir {
+		if p.left = nil; p.dir == unknownDir {
+			out = out.with(spots{p, {dir: unknownDir}})
+		} else {
 			p.old = unknownDir
+			out = out.with(spots{p})
 		}
-		out = out.with(spots{{p.dir, p.old, nil}})
 	}
 	return out
 }
@@ -135,13 +157,14 @@ type walk struct {
 	i     int
 	c     shell.Simple // the command at i, without the words of the grammar that are read
 
-	known  spots // the last places that are not empty: a command that nothing seems to reach is judged there
 	open   int   // the parentheses around the command
-	single bool  // the list of && and || that ended has one command only
+	single bool  // the list of && and || that ended has one command only, and so has the group that ended it
 	strict bool  // set -e: nothing runs after a command that fails
 	inside bool  // the body of a function
+	round  bool  // the body of a loop
 	quits  state // where return leaves the function
 	leaves spots // where break and continue leave the loop
+	far    spots // where break 2 does: it may be any loop around
 }
 
 func (w *walk) more() bool { return w.i < len(w.cmds) }
@@ -185,10 +208,13 @@ func (w *walk) at(until string) bool {
 
 // end reads the word that ends a compound command, whose redirects open in the places at, and gives the operator after it.
 func (w *walk) end(word string, at spots) string {
-	if w.word() != word { // the line stops before it
-		return ""
+	if w.word() != word {
+		panic(errGrammar)
 	}
 	w.c.Words, w.c.Ends = w.c.Words[1:], w.c.Ends[1:]
+	if w.word() != "" && oneOf(closers, w.word()) { // fi done
+		return ";"
+	}
 	op := w.c.Op
 	w.judge(at)
 	w.to(w.i + 1)
@@ -199,10 +225,10 @@ func (w *walk) end(word string, at spots) string {
 func (w *walk) list(at spots, until string) state {
 	st := same(at)
 	for w.more() && !w.at(until) {
-		from := st.all()
+		from, vars := st.all(), w.vars
 		var op string
 		if st, op = w.chain(from); op == "&" { // the whole of it is a shell of its own
-			st = same(from)
+			st, w.vars = same(from), vars
 		}
 		if op == ";;" {
 			break
@@ -245,23 +271,28 @@ func (w *walk) chain(at spots) (state, string) {
 // pipe reads the commands that | joins: in bash each one is a shell of its own.
 func (w *walk) pipe(at spots) (state, string) {
 	not := false
-	for w.word() == "!" {
-		not = !not
+	for w.word() == "!" || w.word() == "time" && len(w.c.Words) > 1 && oneOf("{ if case while until for select", w.c.Words[1]) {
+		not = not != (w.word() == "!")
 		w.skip(1)
 	}
+	w.single = true
+	vars := w.vars
+	w.vars = maps.Clone(vars)
 	st, op := w.command(at)
 	for w.more() && (op == "|" || op == "|&") {
 		if w.kind == shell.Pwsh {
 			at = st.all()
+		} else {
+			w.vars = maps.Clone(vars)
 		}
+		w.single = true
 		if st, op = w.command(at); w.kind != shell.Pwsh {
-			st = same(at)
+			st, w.vars = same(at), vars
 		}
 	}
 	if not {
-		st.ok, st.no = st.no, st.ok
+		st.ok, st.no, w.single = st.no, st.ok, false
 	}
-	w.single = !not
 	return st, op
 }
 
@@ -277,8 +308,6 @@ func (w *walk) command(at spots) (st state, op string) {
 		op = w.c.Op
 		w.to(w.i + 1)
 		return same(at), op
-	case w.defines():
-		return w.define(at)
 	case word == "{":
 		w.skip(1)
 		st = w.list(at, "}")
@@ -308,6 +337,8 @@ func (w *walk) command(at spots) (st state, op string) {
 			out = out.with(at)
 		}
 		st, op = same(out), w.end("done", at)
+	case w.defines(): // after the words of the grammar: { f() { ls; }; }
+		return w.define(at)
 	default:
 		return w.simple(at)
 	}
@@ -321,7 +352,11 @@ func (w *walk) loop() (sure bool) {
 	if len(c) < 4 || c[2] != "in" {
 		return false
 	}
-	w.loops = append(slices.DeleteFunc(slices.Clone(w.loops), func(l loop) bool { return l.name == c[1] }), loop{c[1], c[3:min(len(c), 3+maxTurns)]})
+	values := c[3:]
+	if len(values) > maxTurns {
+		values = append(slices.Clone(values[:maxTurns]), "$(") // nobody knows the rest
+	}
+	w.loops = append(slices.DeleteFunc(slices.Clone(w.loops), func(l loop) bool { return l.name == c[1] }), loop{c[1], values})
 	return !strings.ContainsAny(strings.Join(c[3:], ""), "$`*?[")
 }
 
@@ -335,14 +370,14 @@ func (w *walk) doDone(at spots) spots {
 
 // again reads with read what may run more than once: the second turn starts also where the first one ends.
 func (w *walk) again(at spots, read func(at spots) spots) spots {
-	i, c, leaves := w.i, w.c, w.leaves
-	w.leaves = nil
+	i, c, leaves, round := w.i, w.c, w.leaves, w.round
+	w.leaves, w.round = nil, true
 	out := read(at)
 	if all := at.with(out).with(w.leaves); len(all) > len(at) {
 		w.i, w.c = i, c
 		out = read(all)
 	}
-	out, w.leaves = out.with(w.leaves), leaves
+	out, w.leaves, w.round = out.with(w.leaves), leaves.with(w.far), round
 	return out
 }
 
@@ -458,6 +493,9 @@ func (w *walk) define(at spots) (state, string) {
 
 // simple reads a simple command.
 func (w *walk) simple(at spots) (st state, op string) {
+	if w.word() != "" && oneOf(closers, w.word()) {
+		panic(errGrammar)
+	}
 	c := w.c
 	turns, ends := w.judge(at)
 	w.to(w.i + 1)
@@ -470,9 +508,6 @@ func (w *walk) simple(at spots) (st state, op string) {
 // judge judges the command in each of the places at, and gives its words as the program gets them and the state after a line that it
 // runs. A command that uses the variables of for loops is read once per turn, and has its words of each turn; after it, they are unknown.
 func (w *walk) judge(at spots) (turns [][]string, ends []*state) {
-	if len(at) > 0 {
-		w.known = at
-	}
 	var used []loop
 	text := strings.Join(slices.Concat(w.c.Words, w.c.Redirects), " ")
 	for _, l := range w.loops {
@@ -486,16 +521,12 @@ func (w *walk) judge(at spots) (turns [][]string, ends []*state) {
 	var each func(used []loop)
 	each = func(used []loop) {
 		if len(used) == 0 {
-			args, end := w.rd.one(w.c, w.kind, w.vars, w.known, w.depth)
+			args, end := w.rd.one(w.c, w.kind, w.vars, at, w.depth)
 			turns, ends = append(turns, args), append(ends, end)
 			return
 		}
 		for _, v := range used[0].values {
-			if v, ok := expand(v, looks(w.vars, w.kind)); ok {
-				w.vars[used[0].name] = v
-			} else {
-				delete(w.vars, used[0].name)
-			}
+			w.vars[used[0].name], _ = expand(v, looks(w.vars, w.kind))
 			each(used[1:])
 		}
 		delete(w.vars, used[0].name)
@@ -504,30 +535,61 @@ func (w *walk) judge(at spots) (turns [][]string, ends []*state) {
 	return turns, ends
 }
 
-// straight reads the commands in their order and follows each cd as if all of them worked. It judges each one there, and in the other
-// places of at: the folder of the call, and one that nobody knows.
+// straight reads the commands in their order and follows each cd as if all of them worked. It judges each one there, and in the places of at
+// behind the first one.
 func (w *walk) straight(at spots) state {
-	here := at[0]
-	var open spots
+	here, rest := at[0], at[1:]
+	type outer struct { // what stands around a ( ) or a block of PowerShell
+		place
+		vars map[string]string
+		own  bool // what the block changes of the place ends with it: a function, a job, or a block that ends the line
+	}
+	var open []outer
 	for ; w.more(); w.to(w.i + 1) {
 		switch n := len(open); {
 		case w.c.Sub == 1:
-			open = append(open, here)
+			open = append(open, outer{here, w.vars, false})
+			w.vars = maps.Clone(w.vars)
+		case w.c.Sub == shell.Block:
+			var before string
+			if w.i > 0 && len(w.cmds[w.i-1].Words) > 0 {
+				before = strings.ToLower(w.cmds[w.i-1].Words[0])
+			}
+			open = append(open, outer{here, w.vars, oneOf("function filter start-job start-threadjob", before)})
+		case w.c.Sub == -shell.Block && n > 0:
+			if open[n-1].own {
+				here = open[n-1].place
+			}
+			open = open[:n-1]
 		case w.c.Sub == -1 && n > 0:
-			here, open = open[n-1], open[:n-1]
+			here, w.vars, open = open[n-1].place, open[n-1].vars, open[:n-1]
 		case w.c.Sub == 0:
-			n = shell.Opening(w.c.Words)
-			w.c.Words, w.c.Ends = w.c.Words[n:], w.c.Ends[n:]
+			words := shell.Opening(w.c.Words)
+			w.c.Words, w.c.Ends = w.c.Words[words:], w.c.Ends[words:]
 			if w.word() == "for" {
 				w.loop()
 			}
-			turns, _ := w.judge(spots{here}.with(at[1:]))
-			if args := turns[len(turns)-1]; len(args) > 0 && moves(args[0]) {
-				here = here.enter(args, w.vars["HOME"])
+			fails := w.i > 0 && w.cmds[w.i-1].Op == "||"
+			turns, ends := w.judge(spots{here}.with(rest))
+			if last := len(turns) - 1; ends[last] != nil {
+				here = ends[last].ok[0]
+			} else if args := turns[last]; len(args) > 0 && moves(args[0]) {
+				here = w.move(here, args, w.c.Words)
+			} else if len(args) > 0 && n > 0 && !fails && oneOf("exit throw", args[0]) {
+				open[n-1].own = true
 			}
 		}
 	}
-	return same(spots{here}.with(at[1:]))
+	return same(spots{here}.with(rest))
+}
+
+// move gives the place after a command that moves the shell from p: args are its words as the shell gets them, words as the line has them.
+func (w *walk) move(p place, args, words []string) place {
+	q := p.enter(args, w.vars["HOME"])
+	if to := raw(words[len(words)-1]); q.dir == unknownDir && strings.Contains(to, "$") && slices.ContainsFunc(w.rd.unread, func(n string) bool { return near(n, to) }) {
+		return p.to(tempRoot) // the line makes it: where it lies, nobody knows
+	}
+	return q
 }
 
 // errexit reads set: whether it turns the end of a line at a failed command on or off.
@@ -563,12 +625,11 @@ func (w *walk) after(args []string, c shell.Simple, h spots, end *state) state {
 		var st state
 		var gone spots // a folder that is not there: the shell gets into it only if the guard is wrong
 		for _, p := range h {
-			q := p.enter(args, w.vars["HOME"])
-			if to := raw(c.Words[len(c.Words)-1]); q.dir == unknownDir && strings.Contains(to, "$") && w.rd.makesIt(to) {
-				q = p.to(tempDir) // where it lies, nobody knows
-			}
-			if w.rd.stands(q.dir) {
+			if q := w.move(p, args, c.Words); w.rd.stands(q.dir) {
 				st.ok = st.ok.with(spots{q})
+				if q.dir == unknownDir && oneOf("popd -", args[len(args)-1]) { // there may be no folder to go back to
+					st.no = st.no.with(spots{p})
+				}
 			} else {
 				gone, st.no = append(gone, q), st.no.with(spots{p})
 			}
@@ -588,8 +649,10 @@ func (w *walk) after(args []string, c shell.Simple, h spots, end *state) state {
 		}
 		w.quits = w.quits.with(q)
 		return state{}
-	case name == "break" || name == "continue":
-		w.leaves = w.leaves.with(h)
+	case (name == "break" || name == "continue") && w.round: // outside a loop it only prints an error
+		if w.leaves = w.leaves.with(h); len(args) > 1 {
+			w.far = w.far.with(h)
+		}
 		return state{}
 	case oneOf("true : echo printf export pwd set", name):
 		return state{ok: h}
@@ -609,17 +672,17 @@ func (w *walk) after(args []string, c shell.Simple, h spots, end *state) state {
 		in.to(0)
 		st := in.list(h, "").with(in.quits)
 		delete(w.rd.calls, name)
-		w.strict = in.strict
+		w.strict, w.vars = in.strict, in.vars
 		return st
 	}
 	made := false
 	for _, p := range h {
 		if at, _ := gitFolder(p.dir, args); at != unknownDir {
 			news := w.rd.makes(at, args)
-			w.rd.news, made = append(w.rd.news, news...), made || len(news) > 0
+			w.rd.news, made = append(w.rd.news, news...), made || len(news) > 0 && !runs(args)
 			for _, r := range c.Words {
 				if len(news) > 0 && strings.Contains(r, "$") {
-					w.rd.news = append(w.rd.news, raw(r))
+					w.rd.unread = append(w.rd.unread, raw(r))
 				}
 			}
 		}
@@ -653,8 +716,11 @@ func (rd *Reading) stands(dir string) bool {
 
 // makesIt says whether the line makes the folder at, a folder in it or one above it.
 func (rd *Reading) makesIt(at string) bool {
-	return slices.ContainsFunc(rd.news, func(n string) bool { return under(n, at) || under(at, n) })
+	return slices.ContainsFunc(rd.news, func(n string) bool { return near(n, at) })
 }
+
+// near says whether one of the paths a and b lies in the other.
+func near(a, b string) bool { return under(a, b) || under(b, a) }
 
 // raw is a word as the line writes it, without its quotes. It stands for a folder that the guard cannot read: mkdir "$D"; cd $D.
 func raw(w string) string { return strings.NewReplacer(`"`, "", "{", "", "}", "").Replace(w) }
@@ -675,6 +741,12 @@ func drive(p string) string {
 	return p
 }
 
+// runs says whether the command args runs a script, of which the guard knows nothing.
+func runs(args []string) bool {
+	prog := shell.Program(args[0])
+	return strings.HasPrefix(prog, "python") || oneOf("sh bash zsh node npx", prog)
+}
+
 // makes gives the folders that the command args makes, which works in the folder at.
 func (rd *Reading) makes(at string, args []string) []string {
 	var dirs []string
@@ -683,8 +755,8 @@ func (rd *Reading) makes(at string, args []string) []string {
 		dirs = gitMakes(args[1:])
 	case prog == "gh" && len(args) > 3 && args[1] == "repo" && args[2] == "clone":
 		dirs = gitMakes(args[2:])
-	case strings.HasPrefix(prog, "python") && len(args) > 3 && args[1] == "-m" && args[2] == "venv":
-		dirs = args[3:]
+	case runs(args) && len(args) > 2: // it may make the folders that it gets
+		dirs = slices.DeleteFunc(slices.Clone(args[2:]), func(a string) bool { return strings.HasPrefix(a, "-") })
 	case oneOf("mkdir tar unzip", prog) || prog == "install" && slices.Contains(args, "-d"):
 		dirs = effects(args).writes
 	case oneOf("cp mv ln rsync", prog) && len(args) > 2: // a copy of a folder is one
@@ -694,6 +766,9 @@ func (rd *Reading) makes(at string, args []string) []string {
 	}
 	var out []string
 	for _, d := range dirs {
+		if !isAbs(d) && !rd.stands(at) { // the shell is not there
+			continue
+		}
 		if i := strings.Index(d, "{"); i >= 0 { // a/{b,c}: a stands for all of them
 			d = d[:strings.LastIndex(d[:i], "/")+1] + "."
 		}

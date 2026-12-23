@@ -15,6 +15,7 @@ type word struct {
 	newline  bool     // a quoted part holds a line break
 	hereExp  bool     // an expanding here-string of PowerShell (`@"`)
 	subs     []string // the lines of the substitutions in the word, which the shell runs
+	redirect bool     // the target of a redirect
 	slashDQ  bool     // a `\"` inside double quotes in PowerShell: a bash habit, the quote ends the string
 }
 
@@ -47,9 +48,10 @@ var errUnparsed = errors.New("the command line cannot be parsed")
 // errLong is the error of a line with more work than the guard does in the time that a call waits for it.
 var errLong = errors.New("the command line has too much to read")
 
-// The reader gives up at a line that nests deeper than maxNested, that has more than maxCommands, a command of more than maxWords, or that
-// makes it read more than maxAgain runes again.
+// The reader gives up at a line of more than maxText bytes, that nests deeper than maxNested, that has more than maxCommands, a command of
+// more than maxWords, or that makes it read more than maxAgain runes again.
 const (
+	maxText     = 1 << 18 // seven times the longest of 23,000 lines of agents
 	maxNested   = 100
 	maxCommands = 1000
 	maxWords    = 2000
@@ -62,6 +64,15 @@ const (
 // It is ported from split of se/internal/checks/shell.go, with a PowerShell mode: the backtick escapes, `”` is a
 // quote inside single quotes, `""` one inside double quotes, and `@"`/`@'` start a here-string.
 func lex(s string, ps bool) (line, error) {
+	if len(s) > maxText {
+		return line{}, errLong
+	}
+	again := 0
+	return split(s, ps, &again)
+}
+
+// split is lex; again counts the runes that were read more than once.
+func split(s string, ps bool, again *int) (line, error) {
 	var (
 		out     line
 		cur     command
@@ -73,7 +84,6 @@ func lex(s string, ps bool) (line, error) {
 		i       int
 		inWord  bool
 		pending []delimiter
-		again   int // the runes that were read more than once
 	)
 	rs := []rune(s)
 	end := func() {
@@ -92,6 +102,7 @@ func lex(s string, ps bool) (line, error) {
 			raw.Words, raw.Ends = append(raw.Words, text), append(raw.Ends, i)
 			cur = append(cur, w)
 		default:
+			w.redirect = true
 			if op[0] != '<' || op == "<>" {
 				raw.Redirects = append(raw.Redirects, text)
 			}
@@ -111,7 +122,7 @@ func lex(s string, ps bool) (line, error) {
 		cur, raw, op = nil, Simple{}, ""
 	}
 	for ; i < len(rs); i++ {
-		if again > maxAgain || len(out.simple) > maxCommands || len(cur) > maxWords {
+		if *again > maxAgain || len(out.simple) > maxCommands || len(cur) > maxWords {
 			return out, errLong
 		}
 		if !inWord {
@@ -170,7 +181,11 @@ func lex(s string, ps bool) (line, error) {
 				return out, errUnparsed
 			}
 			if r != '$' && r != '`' {
-				in, _ := lex(string(rs[i+2:j]), ps)
+				*again += 4 * (j - i) // its end is looked for, and it is read here
+				in, err := split(string(rs[i+2:j]), ps, again)
+				if err == errLong {
+					return out, err
+				}
 				out.commands = append(out.commands, in.commands...)
 			}
 			if _, in, ok := substitution(rs, i, ps); ok && (r == '$' || r == '`') && in != "" {
@@ -186,9 +201,9 @@ func lex(s string, ps bool) (line, error) {
 			w.subs = append(w.subs, Substitutions(string(rs[i:j+1]))...)
 			b.WriteString(string(rs[i : j+1]))
 			i = j
-		case !ps && r == '(' && !inWord && arithmetic(rs, i, &again):
+		case !ps && r == '(' && !inWord && arithmetic(rs, i, again):
 			i, _ = closing(rs, i, ps)
-		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur, &again): // [[ a < b && (c || d) ]]
+		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur, again): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
 		case r == '#' && !inWord:
@@ -209,11 +224,11 @@ func lex(s string, ps bool) (line, error) {
 				inWord = false
 			}
 			end()
-			op = string(r)
+			from := i
 			for i+1 < len(rs) && strings.ContainsRune("<>&|", rs[i+1]) { // `>>`, `>|`, `&>`, `>&`, `<<<`, `<>`
 				i++
-				op += string(rs[i])
 			}
+			op = string(rs[from : i+1])
 		case ps && r == '&' && !(i+1 < len(rs) && rs[i+1] == '&'):
 			flush()                            // after a command: it runs in the background
 			cur = append(cur, word{text: "&"}) // before one: the call operator
@@ -519,7 +534,7 @@ func inTest(c command, again *int) bool {
 // substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: "" for an
 // arithmetic one.
 func substitution(rs []rune, i int, ps bool) (end int, line string, ok bool) {
-	if !Substituted(rs, i, true) {
+	if !Substituted(rs, i, false) {
 		return 0, "", false
 	}
 	end, ok = End(rs, i, ps)

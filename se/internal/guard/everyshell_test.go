@@ -356,6 +356,10 @@ func TestTheSameVerdictForAWriteInEveryShell(t *testing.T) {
 		`git push origin (git branch --show-current)`:                           "",
 		`Push-Location $env:TEMP; Set-Content se.yaml x; Pop-Location`:          "",
 		`$d = Join-Path $env:TEMP 'x'; mkdir $d; cd $d; git init; sc se.yaml x`: "",
+		`git rev-parse --show-toplevel | Set-Location; Set-Content a.txt x`:     "",
+		`Resolve-Path web | Set-Location; git push origin main`:                 "git.dev-branch git.flow-merge",
+		`'web' | cd; Set-Content a.txt x`:                                       "",
+		`Get-Item web | Push-Location; Set-Content se.yaml x`:                   "settings.files",
 		`(cd /other); git push origin main`:                                     "", // the parentheses of PowerShell are no shell of their own
 		`Get-ChildItem | ForEach-Object { cd /other }; git push origin main`:    "git.dev-branch git.flow-merge",
 	} {
@@ -426,6 +430,23 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			// a function that calls itself, or does nothing
 			"f() { ls; f; }; f; %s", "f() { }; f; %s", "f() { }\n%s", "f() { :; }; f; %s", "a() { b; }; b() { a; }; a; %s", "function f { }; %s",
 			"for a in /tmp/se/missing /other; do for b in x y; do cd $a/$b; done; done; %s",
+			// nobody knows where it goes, and the last folder that the guard knows is another one
+			"cd /other && ls; cd \"$(git rev-parse --show-toplevel)\" && %s", "D=$PWD; cd /other; make; cd \"$D\"; %s", "D=$(pwd); cd /other; make; cd \"$D\"; %s",
+			"cd /other; make; cd \"$OLDPWD\"; %s", "cd \"$(mktemp -d)\"; ls; cd \"$OLDPWD\"; %s", "cd /other; cd \"$X\"; %s", "cd /other; pushd -; %s",
+			"cd /other; for d in /w/*; do cd $d; %s; done", "cd /other; f() { cd $1; %s; }; f /w/proj", "for d in 1 2 3 4 5 6 7 8 9 a b c d e f g /w/proj; do cd /other/$d; %s; done",
+			// it goes back when a program fails that makes a folder
+			"cd /tmp/se; mkdir new/x || { cd /w/proj; %s; }", "cd /tmp/se && mkdir new/x && cd new/x || cd /w/proj; %s", "cd /tmp/se; tar xf a.tgz || { cd /w/proj; %s; }",
+			"cd /other; if ! git clone https://e.com/x /tmp/se/new; then cd /w/proj; %s; fi", "cd /other; git worktree add /tmp/se/new HEAD || cd /w/proj; %s",
+			// it goes out of a folder that the line makes, wherever that lies
+			"mkdir -p $X; cd $X; cd ..; %s", "tar xf a.tgz; cd sub; cd \"$PWD/..\"; %s", "mkdir -p $X; cd $X; make; cd ../sub; %s", "export TMPDIR=$PWD; cd \"$(mktemp -d)\"; cd ..; %s",
+			"cd /tmp/se/missing; mkdir -p out; cd /tmp/se/missing; %s",
+			// what stands around it: a function in a group, time, break, a group that set -e does not end
+			"main() { log() { echo $1; }; cd /other; log x; }; %s", "{ log() { ls; }; cd /other; log; } | cat; %s", "{ log() { ls; }; cd /other; log; } & %s",
+			"time if ls; then cd /other; fi | cat; %s", "time for d in a b; do cd /other; done | cat; %s", "time while false; do cd /other; done; %s", "time case x in y) cd /other;; esac; %s",
+			"cd /other; break; cd /w/proj; %s", "popd && cd /other; %s", "cd - && cd /other; %s",
+			"for i in a; do continue; if ls; then ls; fi done || cd /other; %s", "for i in a; do { cd /other; exit; } done | cat; %s", "cd /other & break; %s", "{ T=/other; ls; } | cat; cd \"$T\"; %s", "X=/other & cd $X; %s", "cd /other; while true; do cd /w/proj; eval break; done; %s",
+			"cd /other; for a in x; do for b in y; do cd /w/proj; break 2; done; cd /other; done; %s", "set -e; { [ -f x ] && cd /other; }; %s",
+			"cat <(%s)", "diff <(ls) <(cd sub/..; %s)", "cd /other | tee >(cat); %s",
 		},
 		false: {
 			// the act runs only where the cd leads, or not at all
@@ -450,6 +471,8 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			"cd \"$(mktemp -d)\"; %s", "T=$(mktemp -d); cd $T; %s", "T=$(mktemp -d) && cd \"$T\" && git init -q && %s", "T=$(mktemp -d -p /tmp/se); cd $T/a; %s",
 			"T=$(mktemp -d /tmp/se/x.XXXX); cd $T; %s", "T=`mktemp -d`; mkdir -p $T/a; cd $T/a; %s", "cd $TMPDIR; %s", "cd ${TMPDIR}/a && %s",
 			"mkdir -p $X; cd $X; %s", "mkdir -p \"${X}/a\" && cd \"$X\"; %s", "mk() { mkdir -p \"$1\"; cd \"$1\"; }; mk /tmp/se/missing; %s", "git clone https://example.com/x.git \"$X\"; cd \"$X\"; %s",
+			"cd $TMPDIR/x-$$ && %s", "cd /other; D=$PWD/a; cd $D; %s", "for f in a b; do if ls; then { ls; } fi done; cd /other; %s", "case $X in a) ls;; b) (ls) esac; cd /other; %s", "cd /other; D=$(pwd); cd /tmp/se; cd \"$D/a\"; %s", "cd \"${TMPDIR:-/tmp}/x\"; %s", "sh mk.sh /tmp/se/missing; cd /tmp/se/missing; %s", "D=/tmp/x-$$; mkdir $D; cd $D; %s", "time (cd /other; %s)",
+			"set -e; f() { cd /tmp/se/missing; }; f; %s",
 			"git init /tmp/se/missing; cd /tmp/se/missing; %s", "tar -xf a.tgz -C /tmp/se; cd /tmp/se/missing; %s", "cp -r /other /tmp/se/missing; cd /tmp/se/missing; %s",
 		},
 	} {
@@ -470,17 +493,34 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 		"cd /tmp/se/missing; rm se.yaml":                "settings.files",
 		"cd /tmp/se/missing && echo x > /other/se.yaml": "files.outside",
 		"cd /other; git push --no-verify":               "git.no-verify",
-		"cd /other; cd $X; git push origin main":        "",
 		// an unknown folder is no known one: only what may be the project's own counts there
-		"cd $X; cp a.txt ../b.txt":              "",
-		"cd $X/a && echo x > ../b.txt":          "",
-		"cd /tmp/se; cd $X; cp a.txt ../../b":   "",
-		"cd $X; rm -rf .se":                     "settings.files",
-		"T=$(mktemp -d); git -C $T push":        "",
-		"T=$(mktemp -d); echo x > $T/se.yaml":   "",
-		"cd $(mktemp -d); echo x > ../a.md":     "",
-		"cd $(mktemp -d); echo x > /other/a.md": "files.outside",
-		"cd $(mktemp -d -p sub); git push -f":   "git.dev-branch git.flow-merge git.force-push",
+		"cd $X; cp a.txt ../b.txt":                                 "",
+		"cd $X/a && echo x > ../b.txt":                             "",
+		"cd /tmp/se; cd $X; cp a.txt ../../b":                      "",
+		"cd $X; rm -rf .se":                                        "settings.files",
+		"mkdir $X; cd $X; echo x > ../se.yaml":                     "settings.files",
+		"mkdir $X; cd $X; rm -rf ../.se":                           "settings.files",
+		"mkdir $X; cd $X; rm -rf .se ../a":                         "",
+		"export TMPDIR=$PWD; cd $(mktemp -d); echo x > ../se.yaml": "settings.files",
+		"T=$(mktemp -d); git -C $T push":                           "",
+		// git -C with a folder that the guard reads in part
+		"D=/tmp/x-$(date +%s); git clone -q . $D; git -C $D commit --allow-empty -m x; git -C $D push origin HEAD:main": "",
+		"D=/tmp/x-$$; git init -q --bare $D.git; git clone -q $D.git $D; git -C $D push -q origin main":                 "",
+		"for r in /tmp/repos/*; do git -C $r push -q origin main; done":                                                 "",
+		`T="${TMPDIR:-/tmp}/x-$$"; git clone . "$T"; git -C "$T" push origin main`:                                      "",
+		"git -C $X/sub push origin main": "git.dev-branch git.flow-merge",
+		// the target of a redirect is no program
+		"{ echo a; echo b; } \\\n > \"/tmp/se/o-$X.txt\"":      "",
+		"{ echo a; } >> \"$GITHUB_OUTPUT\"":                    "",
+		"while read -r l; do echo $l; done \\\n < \"$F\"":      "",
+		"while read -r l; do echo $l; done < \"$F\"":           "",
+		"for i in 1 2; do (ls) \\\n > \"/tmp/se/$i-$X\"; done": "",
+		"> /tmp/se/l git push --no-verify":                     "git.dev-branch git.flow-merge git.no-verify",
+		"{ $F; } > /tmp/se/l":                                  "shell.unparsed",
+		"T=$(mktemp -d); echo x > $T/se.yaml":                  "",
+		"cd $(mktemp -d); echo x > ../a.md":                    "",
+		"cd $(mktemp -d); echo x > /other/a.md":                "files.outside",
+		"cd $(mktemp -d -p sub); git push -f":                  "git.dev-branch git.flow-merge git.force-push",
 		// what stands in ( ) and beside | is judged too, where it runs
 		"(cd /other; git push origin main) & ls":                                       "",
 		"cat a.txt | (cd /other; tee a.md)":                                            "files.outside",
@@ -501,6 +541,27 @@ func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
 			t.Errorf("%s: %q; want %q", line, got, want)
 		}
 	}
+	x = newTable(t, "work")
+	for _, l := range []struct{ tool, line, want string }{
+		// a doubt about a folder is no write outside: these write in the project
+		{"bash", "cmake -B out; cd out; make; cd ..; cp a.txt b.txt", ""}, {"bash", "npm run build; cd dist; tar czf ../x.tgz .; cd ..", ""},
+		{"bash", "cargo new foo; cd foo; cargo build; cd ..; echo ok > ok.txt", ""}, {"bash", "cmake -B out; if [ -d out ]; then cd out; make > ../x.log; fi", ""},
+		{"bash", "git switch w2; cd newpkg; go vet .; cd ..; echo x > b.txt", ""}, {"bash", "bash mk.sh /tmp/se/missing; cd /tmp/se/missing; git add -A; git commit -qm x; echo ok > ../log", ""},
+		{"bash", "mkdir -p \"$PWD/newx\"; cd newx; echo x > ../c.txt", ""}, {"bash", "git mv web w9; cd w9; echo x > ../c.txt", ""},
+		{"pwsh", "try { cd web; npm ci } finally { cd .. }; Set-Content b.txt x", ""}, {"pwsh", "& { cd web; npm ci }; cd ..; Set-Content b.txt x", ""},
+		{"pwsh", "try { cd web || exit 1; npm ci } finally { cd .. }; Set-Content b.txt x", ""}, {"pwsh", "function Go { cd /other }; Set-Content b.txt x", ""},
+		{"pwsh", "Start-Job { cd ..; npm start }; Set-Content b.txt x", ""},
+		{"pwsh", "cd web; npm ci; if (-not $?) { cd ..; throw 'x' }; cd ..; Set-Content b.txt x", ""}, {"pwsh", "dotnet publish -o out; cd out; .\\app.exe; cd ..; Set-Content b.txt x", ""},
+		{"pwsh", "cd out -ErrorAction Stop; Set-Content ..\\x.log a", ""}, {"pwsh", "New-Item -ItemType Directory -Path src\\n1,src\\n2; cd src\\n2; Set-Content ..\\..\\b.txt x", ""},
+		// one that is sure is one, and so is one where the cds lead
+		{"bash", "{ cd /tmp/se; ls; } | cat; echo x > ../a.md", "files.outside"}, {"bash", "[ -d x ] && cd /other; echo x > a.md", "files.outside"},
+		{"bash", "cd gone; echo x > /etc/a", "files.outside"}, {"bash", "cd ..; echo x > a.md", "files.outside"},
+	} {
+		if got := x.rules(l.tool, l.line); got != l.want {
+			t.Errorf("%s: %s: %q; want %q", l.tool, l.line, got, l.want)
+		}
+	}
+	x = newTable(t, "main")
 	a := action("agent", "hook", "bash", "cd /tmp/se/missing; git push origin main")
 	if vs := x.e.verdicts(a, simple(a, nil), x.place); len(vs) == 0 || !strings.Contains(vs[0].Remedy, "cd FOLDER && COMMAND") || !strings.Contains(vs[0].Remedy, "git -C FOLDER") {
 		t.Errorf("the remedy: %+v", vs)

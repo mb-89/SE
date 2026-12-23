@@ -16,12 +16,17 @@ const unknown = "\x00"
 const (
 	newDir   = "$(mktemp)" // no space: a word with one falls apart
 	tempRoot = "/" + newDir
-	tempDir  = tempRoot + "/1/2/3" // so that ../.. does not leave it
+	tempDir  = tempRoot + "/1/2/3" // so that ../.. does not leave it: nobody knows what lies around the root
 )
 
-// made gives the folder that the substitution s makes with mktemp -d, unknown for any other one.
+// made gives the folder that the substitution s makes with mktemp -d, or names with pwd; unknown for any other one.
 func made(s string, vars func(string) (string, bool)) string {
 	in := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(s, "$("), ")"))
+	if len(in) == 1 && strings.Trim(in[0], "`") == "pwd" {
+		if dir, ok := vars("PWD"); ok {
+			return dir
+		}
+	}
 	if len(in) == 0 || in[0] != "mktemp" || strings.ContainsAny(s, "|;&\n") {
 		return unknown
 	}
@@ -40,8 +45,12 @@ func made(s string, vars func(string) (string, bool)) string {
 	if at == "" && !temp && len(c.plain) > 0 && !strings.Contains(c.plain[0], ">") { // the template is a path
 		at = path.Dir(strings.Trim(c.plain[0], `"'`))
 	}
-	switch dir, ok := expand(at, vars); {
-	case !folder || !ok:
+	dir, ok := expand(at, vars)
+	if at == "" {
+		dir, _ = vars("TMPDIR")
+	}
+	switch {
+	case !folder || !ok || !isKnown(dir):
 		return unknown
 	case dir == "":
 		return tempDir
@@ -53,11 +62,14 @@ func made(s string, vars func(string) (string, bool)) string {
 // inTemp says whether the path p is in such a folder.
 func inTemp(p string) bool { return under(p, tempRoot) }
 
+// leaves says whether the path t, taken from the folder dir, goes out of such a folder.
+func leaves(dir, t string) bool { return inTemp(dir) && !isAbs(t) && !inTemp(join(dir, t)) }
+
 // isKnown says whether the guard read each part of the value v.
 func isKnown(v string) bool { return !strings.Contains(v, unknown) }
 
 // maxWord bounds the value of a word: no path is so long.
-const maxWord = 1 << 20
+const maxWord = 1 << 16
 
 // expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars, and
 // a `~` or `~<user>` (the user USER or LOGNAME names) resolved to HOME where the shell expands it: at the start of
@@ -122,6 +134,9 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			continue
 		case r == '$' && i+1 < len(rs):
 			name, n := varName(rs[i+1:])
+			if t, _, ok := strings.Cut(string(rs[i+1:i+1+n]), ":-"); ok && oneOf("{TMPDIR {TEMP {TMP", t) { // ${TMPDIR:-/tmp}
+				name = t[1:]
+			}
 			if name == "" && n == 0 {
 				break // a dollar sign
 			}

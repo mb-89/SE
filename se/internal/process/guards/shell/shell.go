@@ -183,6 +183,10 @@ func stripVars(c command) (command, map[string]string) {
 			continue
 		}
 		t := c[0].text
+		if c[0].redirect { // > f git push, and the > f behind a group
+			c = c[1:]
+			continue
+		}
 		if t == "&" || t == "." && len(c) > 1 {
 			c = c[1:]
 			continue

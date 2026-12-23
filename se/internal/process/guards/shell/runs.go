@@ -195,6 +195,7 @@ func (rd *reader) valued(c command, vars map[string]string) command {
 	var out command
 	for _, w := range c {
 		v, ok := rd.lookup(varName(w.text), vars)
+		rd.left -= len(v) / 1000
 		switch {
 		case !ok:
 			out = append(out, w)
