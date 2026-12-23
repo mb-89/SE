@@ -5,10 +5,12 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/pages"
+	"se/internal/resolve"
 	"se/internal/templates"
 	"se/std"
 )
@@ -19,12 +21,16 @@ const Name = "pages/form"
 // Run is the part of the module pages (PG2.2): in each workspace that the hub opens, it answers pages/form.
 func Run(h module.Host) (func(), error) {
 	set, _ := templates.Load(templates.Default()) // its own test reports a finding; what loads is there
+	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
 		if err != nil {
 			return func() {}
 		}
-		stop, err := Serve(p, files.Real{Root: top, Memory: h.Memory}.Read, set)
+		// a form comes back into the folder of downloads or of uploads: in the home folder, or in the temp folder
+		fs := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
+			Temp: sio.Temp(h.Env), Install: home + "/.se", Home: home}}
+		stop, err := Serve(p, fs.Read, set)
 		if err != nil {
 			return func() {}
 		}
@@ -44,7 +50,7 @@ func Serve(p sio.HubPort, read func(path string) ([]byte, error), set *templates
 		to, _ := r.Args["to"].(string)
 		b, err := read(file)
 		if err != nil {
-			return nil, msg.Refuse(errid.PagesFormNone, "no file "+file+": "+err.Error(), "the file that came back", "check the path of the file")
+			return nil, msg.Refuse(errid.PagesFormNone, "the form cannot be read: "+err.Error(), "the file that came back", "check the path; it lies in the project, or in a folder of the person")
 		}
 		m := For(p, r, set)
 		res, err := m.Read(b, to)
