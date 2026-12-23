@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/learn/live"
 	"se/internal/learn/principles"
 )
 
@@ -39,8 +40,9 @@ type Report struct {
 	MissedTests []string
 	SwitchedOff []string
 	Leftover    []string
-	Scripts     []Script  // the ad hoc scripts that came since the last retro
-	Overhaul    *Overhaul // nil: this retro is no overhaul
+	Scripts     []Script    // the ad hoc scripts that came since the last retro
+	Overhaul    *Overhaul   // nil: this retro is no overhaul
+	Live        []live.Test // the live tests of an overhaul
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
@@ -89,6 +91,9 @@ func Vault(r Report) map[string]string {
 	if r.Overhaul != nil {
 		notes = append(notes, b.overhaul(*r.Overhaul)...)
 	}
+	if len(r.Live) > 0 {
+		notes = append(notes, b.live(r.Live))
+	}
 	if len(r.Noted) > 0 {
 		notes = append(notes, b.noted(r))
 	}
@@ -122,6 +127,11 @@ func bluf(first string, more ...string) string {
 func BottomLine(r Report) string {
 	classes := Classes(r)
 	var out []string
+	for _, t := range r.Live {
+		if t.Result == live.Fail {
+			out = append(out, "The live test "+t.Name+" failed.")
+		}
+	}
 	if o := r.Overhaul; o != nil {
 		var central []string
 		for _, h := range o.Hotspots {
@@ -181,6 +191,37 @@ func BottomLine(r Report) string {
 		out = append(out, count(len(r.NotChecked), "part was", "parts were")+" not checked.")
 	}
 	return strings.Join(out, " ")
+}
+
+// live is the chapter of the live tests: each with its result, what it measured and its limit.
+func (b *book) live(ts []live.Test) note {
+	n := map[string]int{}
+	var rows [][]string
+	for _, t := range ts {
+		n[t.Result]++
+		record := "-" // a test that did not start has none
+		if t.Record != "" {
+			record = code(t.Record)
+		}
+		rows = append(rows, []string{t.Name, t.Result, cell(t.Measured), t.Limit, cell(t.Cause), record})
+	}
+	var says []string
+	for _, k := range []string{live.Pass, live.Fail, live.NotRun} {
+		if n[k] > 0 {
+			says = append(says, fmt.Sprintf("%d %s", n[k], map[string]string{live.Pass: "passed", live.Fail: "failed", live.NotRun: "did not run"}[k]))
+		}
+	}
+	return note{slug: "live-tests", title: "Live tests", body: bluf(fmt.Sprintf("Of %d live tests %s.", len(ts), strings.Join(says, " and "))) +
+		"Each one starts your own agent in a new scratch project. `se bench --live` runs them again.\n\n" +
+		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
+}
+
+// cell is a text in a cell of a table, "-" for none.
+func cell(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ")
 }
 
 // noted is the chapter of the open notes. They are closed once the report is stored, so it holds each one whole.

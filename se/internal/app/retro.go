@@ -28,7 +28,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 		return state.Foreign(x, "SE keeps no retro here", "")
 	}
 	asked, _ := args["overhaul"].(bool)
-	r, err := learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable()})
+	r, err := learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Live: liveAsk(x)})
 	var refused *msg.Refusal
 	switch {
 	case errors.As(err, &refused):

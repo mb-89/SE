@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"se/internal/learn/live"
 )
 
 // Finding is one thing the retro found, with its evidence and the one planned action (F22.d, LN2.11).
@@ -49,10 +51,17 @@ func Classes(r Report) []Class {
 			out = append(out, Class{name, fs})
 		}
 	}
+	var fs []Finding
+	for _, t := range r.Live {
+		if t.Result == live.Fail {
+			fs = append(fs, Finding{t.Name + ": " + cell(t.Cause), "limit: " + t.Limit + "; the event stream is " + code(t.Record), "repair what the cause names, then run " + code("se bench --live")})
+		}
+	}
+	add("Live tests that failed", fs)
 	if r.Overhaul != nil { // the overhaul comes first (LN2.6)
 		out = append(out, overhaulClasses(*r.Overhaul)...)
 	}
-	var fs []Finding
+	fs = nil
 	for _, t := range r.CameTrue {
 		fs = append(fs, Finding{t, "its check says so", "do its fallback"})
 	}
