@@ -693,6 +693,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-106.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -715,6 +722,13 @@
  },
  {
   "Key": "rule.doc-104.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-120.level",
   "Value": "error",
   "Source": "default",
   "By": "se",

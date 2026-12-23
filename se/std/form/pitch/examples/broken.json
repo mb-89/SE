@@ -1,0 +1,8 @@
+[
+  {"fault": "no pitch",
+   "patch": [{"op": "remove", "path": "/pitch"}],
+   "errors": [{"path": "/pitch", "rule": "doc-103", "says": ""}]},
+  {"fault": "a question with no answer",
+   "patch": [{"op": "remove", "path": "/hard_questions/1/answer"}],
+   "errors": [{"path": "/hard_questions/1/answer", "rule": "doc-103", "says": ""}]}
+]
