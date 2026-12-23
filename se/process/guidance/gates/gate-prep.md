@@ -5,7 +5,7 @@ kind: rule
 tags: [gate-prep]
 ---
 
-The template `se-std/step/gate-preparation` has the form of the output: `se doc create` makes the file and checks each field.
+The template `se-std/form/gate-preparation` has the form of the output: `se doc create` makes the file and checks each field.
 
 1. Check each item of the Passes-when list against the outputs, and fill the gaps.
 2. Run the review rounds on your own work, and repair each finding.

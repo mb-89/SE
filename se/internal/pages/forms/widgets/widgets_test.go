@@ -292,6 +292,11 @@ func TestShapeFollowsInstance(t *testing.T) {
 	if len(empty.ReadOnly) > 0 {
 		t.Errorf("read-only in an empty form: %v", empty.ReadOnly)
 	}
+	draft := form(t, shipped(t)["se-std/form/function-structure"].schema, map[string]any{"title": "T", "stores": []any{map[string]any{"name": "Power"}}})
+	_, reads, _ := strings.Cut(draft.HTML, `data-n="read_by"`)
+	if holds(t, "a list of picks from an empty list", reads, "No options yet"); len(draft.ReadOnly) > 0 {
+		t.Errorf("read-only in a draft: %v", draft.ReadOnly)
+	}
 	// One criterion without its key, as a person who starts a new one leaves it: the marks of the others stay.
 	doc := copied(t, pugh.docs["transport.json"])
 	doc["criteria"] = append(doc["criteria"].([]any), map[string]any{"label": "New"})

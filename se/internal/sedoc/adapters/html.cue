@@ -7,6 +7,9 @@ adapter: #Adapter & {
 	tokens: ["color", "fontFamily", "dimension"]
 	coverage: [
 		{match: "se-std/structure/*", level: "native"},
-		{match: "se-std/step", level: "native"},
+		{match: "se-std/form", level: "native"},
+		{match: "se-std/form/context", level: "native"},
+		{match: "se-std/form/applicability-matrix", level: "native"},
+		{match: "se-std/form/options", level: "native"},
 	]
 }

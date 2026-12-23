@@ -1,0 +1,11 @@
+[
+  {"fault": "nothing changes",
+   "patch": [{"op": "replace", "path": "/changes", "value": []}],
+   "errors": [{"path": "/changes", "rule": "doc-101", "says": "at least one entry"}]},
+  {"fault": "a decision of its own",
+   "patch": [{"op": "replace", "path": "/decision", "value": "later"}],
+   "errors": [{"path": "/decision", "rule": "doc-101", "says": "rejected"}]},
+  {"fault": "nobody says why",
+   "patch": [{"op": "remove", "path": "/because"}],
+   "errors": [{"path": "/because", "rule": "doc-103", "says": ""}]}
+]

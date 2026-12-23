@@ -88,9 +88,10 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 		Name     *string   `json:"name"`
 		Version  *string   `json:"version"`
 		Ancestry *[]string `json:"ancestry"`
+		Steps    *[]string `json:"steps"`
 		Home     string    `json:"home"`
 	}
-	head.Name, head.Version, head.Ancestry = &t.Name, &t.Version, &t.Ancestry
+	head.Name, head.Version, head.Ancestry, head.Steps = &t.Name, &t.Version, &t.Ancestry, &t.Steps
 	if err := hdr.Decode(&head); err != nil || t.Version == "" {
 		return cue.Value{}, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
 	}

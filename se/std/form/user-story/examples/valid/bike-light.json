@@ -1,0 +1,42 @@
+{
+  "title": "Ride home in the dark",
+  "id": "S1",
+  "as_a": "commuter",
+  "i_want": "a light that needs no hand",
+  "so_that": "I never ride in the dark without one",
+  "from": [
+    "V1",
+    "V2"
+  ],
+  "story": [
+    {
+      "you_do": "Ride off at dusk",
+      "it_does": "Stays off while it is still bright"
+    },
+    {
+      "you_do": "Ride into the dark",
+      "it_does": "Comes on"
+    },
+    {
+      "you_do": "Wait at a red light",
+      "it_does": "Stays on"
+    },
+    {
+      "you_do": "Park the bike and leave",
+      "it_does": "Goes off after four minutes"
+    }
+  ],
+  "relies_on": [
+    "A1"
+  ],
+  "usage": [
+    {
+      "try_this": "Cover the sensor and roll the bike",
+      "see_this": "light within 2 seconds"
+    },
+    {
+      "try_this": "Let the bike stand for four minutes",
+      "see_this": "no light"
+    }
+  ]
+}

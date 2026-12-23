@@ -10,8 +10,6 @@ import (
 	"strings"
 	"unicode"
 
-	"go.yaml.in/yaml/v3"
-
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -249,7 +247,11 @@ func textOf(f sio.Files, p string) (string, error) {
 		if slices.Contains(b, 0) {
 			return "", nil // no text
 		}
-		return withFields(strings.ReplaceAll(string(b), "\r\n", "\n")), nil
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		if form, ok := formText(text); ok {
+			return form, nil
+		}
+		return text, nil
 	}
 	names, lerr := f.List(strings.TrimSuffix(p, "/"))
 	if lerr != nil {
@@ -270,55 +272,6 @@ func textOf(f sio.Files, p string) (string, error) {
 		out = append(out, t)
 	}
 	return strings.Join(out, "\n"), nil
-}
-
-// stepTemplates is where the templates of the outputs of the steps are (TPL1).
-const stepTemplates = "se-std/step/"
-
-// withFields gives the text of a document with a section for each list and each object of its front matter, when it is made from
-// a template of a step: its fields are the sections that the step asks for. Any other text stays as it is.
-func withFields(text string) string {
-	head, _, ok := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
-	if !ok || !strings.HasPrefix(text, "---\n") || !strings.Contains(head, stepTemplates) {
-		return text
-	}
-	var doc yaml.Node
-	if yaml.Unmarshal([]byte(head), &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return text
-	}
-	var out strings.Builder
-	made := false
-	for kv := doc.Content[0].Content; len(kv) >= 2; kv = kv[2:] {
-		name, v := kv[0].Value, kv[1]
-		if made = made || name == "template" && strings.HasPrefix(v.Value, stepTemplates); v.Kind == yaml.ScalarNode {
-			continue
-		}
-		out.WriteString("\n## " + strings.ToUpper(name[:1]) + strings.ReplaceAll(name[1:], "_", " ") + "\n\n")
-		rows := v.Content
-		if v.Kind != yaml.SequenceNode {
-			rows = []*yaml.Node{v}
-		}
-		for _, r := range rows {
-			out.WriteString("- " + oneLine(r) + "\n")
-		}
-	}
-	if !made {
-		return text
-	}
-	return text + out.String()
-}
-
-// oneLine gives a value of a document on one line: "name: value; name: value".
-func oneLine(n *yaml.Node) string {
-	var parts []string
-	for i := 0; i < len(n.Content); i++ {
-		if n.Kind == yaml.MappingNode {
-			parts, i = append(parts, n.Content[i].Value+": "+oneLine(n.Content[i+1])), i+1
-		} else {
-			parts = append(parts, oneLine(n.Content[i]))
-		}
-	}
-	return strings.Join(append(parts, strings.Fields(n.Value)...), map[bool]string{true: " ", false: "; "}[n.Kind == yaml.ScalarNode])
 }
 
 // fillers gives the words that stand where a text is still to come.

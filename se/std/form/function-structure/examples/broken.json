@@ -1,0 +1,11 @@
+[
+  {"fault": "a function that serves nothing",
+   "patch": [{"op": "remove", "path": "/functions/0/serves"}],
+   "errors": [{"path": "/functions/0/serves", "rule": "doc-103", "says": ""}]},
+  {"fault": "a store that a stranger reads",
+   "patch": [{"op": "replace", "path": "/stores/1/read_by/0", "value": "Think"}],
+   "errors": [{"path": "/stores/1/read_by/0", "rule": "doc-101", "says": "Decide"}]},
+  {"fault": "one function twice",
+   "patch": [{"op": "replace", "path": "/functions/1/name", "value": "Sense darkness"}],
+   "errors": [{"path": "/functions", "rule": "doc-120", "says": "once"}]}
+]
