@@ -169,8 +169,8 @@ How you work in an SE project:
   - Without the flow tool, show the list and ask the person first. Remove only what they agree to. A "no" changes nothing,
     and the list stays until the link is corrected.
 - Put an item into the backlog, or take it out, only when the person says so. In a project with the flow tool it is an issue of
-  its own: on its branch, write `state: backlogged` and `reason: <the person's words>` into the front matter of the item, or
-  take both lines out. `se trace <id>` names what leaves with it. Hand in the item, the reason and that list, with one open
+  its own. On its branch, write `state: backlogged` and `reason: <the person's words>` into the front matter of the item.
+  To take it out, remove both lines. `se trace <id>` names what leaves with it. Hand in the item, the reason and that list, with one open
   point: does it go? The person's bless of the issue is the yes. Without the flow tool, the person writes the two lines.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
