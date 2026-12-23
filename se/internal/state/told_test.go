@@ -50,8 +50,8 @@ func TestChatSettingsInForce(t *testing.T) {
 	}
 }
 
-// se state and the note after a clear name each open step with its files, what is done, and what is next.
-func TestStateAndHandoverNameWhatIsOpen(t *testing.T) {
+// se state names each open step with its files, what is done, and what is next.
+func TestStateNamesWhatIsOpen(t *testing.T) {
 	model := []Step{{ID: "1.1", Name: "Goals"}, {ID: "1.2", Name: "Stories"}, {ID: "2.1", Name: "Context"}}
 	s := Status{Model: model, Done: []string{"1.1", "1.2"}, Green: []string{"1.1"}, OutOfDate: []string{"1.2"}, Open: []string{"1.2"},
 		Changed: map[string][]string{"1.2": {"ch1/a.md", "ch1/b.md"}}, Next: &model[2], Local: "not pushed: 2 commits"}
@@ -59,13 +59,6 @@ func TestStateAndHandoverNameWhatIsOpen(t *testing.T) {
 		"1.2 changed after its last checkpoint: ch1/a.md, ch1/b.md"}
 	if got := s.Lines(); !slices.Equal(got, want) {
 		t.Errorf("se state:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	if got, want := handoverBody(s), "Open step: 1.2 (changed: ch1/a.md, ch1/b.md).\nDone: 1.1-1.2.\nNext: 2.1 Context."; got != want {
-		t.Errorf("the note:\n%s\nwant\n%s", got, want)
-	}
-	s.Open, s.Next = nil, nil
-	if got, want := handoverBody(s), "Open step: none.\nDone: 1.1-1.2.\nNext: none, the work is done."; got != want {
-		t.Errorf("with nothing open:\n%s\nwant\n%s", got, want)
 	}
 }
 

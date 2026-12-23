@@ -328,33 +328,3 @@
       work: [a.md]
   status: ready
   wave: 1
-- id: S2.r5b
-  source: S2.r5
-  text: 'you: Stop whenever you like | SE: Has everything that must persist in the project''s repository'
-  serves: [S2.r5, UC2.main, E2.b13, F5.v]
-  claims:
-    - 'S2.r5: before a clear, a handover is written to the local note .se/handover.md and never committed (Person''s decision, 20 Dec, HND1)'
-    - 'F5.v: a handover is written before a clear, on this machine only'
-  level: system
-  reqs: [F5]
-  needs: [E2]
-  kind: hook
-  setup:
-    - se_project: {}
-    - sh: git checkout -q -b work
-    - chat: c1
-  run:
-    hook: SessionEnd
-    event:
-      session_id: c1
-      hook_event_name: SessionEnd
-      reason: clear
-  want:
-    exit: 0
-    files:
-      .se/handover.md: 'format: handover/1'
-      docs/handover.md: null
-    unchanged: [.se]
-  status: ready
-  wave: 1
-  note: 'HND1: the handover is a local note in .se/ and never committed; on a clone there is none (Person''s decision, 20 Dec, HND1).'

@@ -335,9 +335,9 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
 // new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
-// SE cannot run, with its remedy; and the state, the next step and the last handover after a compaction or a clear,
+// SE cannot run, with its remedy; and the state and the next step after a compaction or a clear,
 // when the agent lost them (F6). Where no commit may stand, as on the default branch, it says so. The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
-// the handover is in se next, and se cfg lists the changed settings (C33).
+// the note that somebody left is in se next, and se cfg lists the changed settings (C33).
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
@@ -376,23 +376,16 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status
-	var err, herr, serr error
-	var handover string
+	var err, serr error
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files, x.VCS)
 		if Source(ev) == "resume" { // the machine may have started again since the chat's last turn
 			serr = restore(x, schema, ev.Chat)
 		}
-	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
+	case "compact", "clear": // the agent lost its context (F6): the state; se next names a note that somebody left
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
-		}
-		var note []byte
-		handover, note, herr = LastHandover(x.Files)
-		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
-			lines = append(lines, "last handover ("+handoverPath+"):", handover)
-			tellShown(x.Files, note)
 		}
 	}
 	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
@@ -412,13 +405,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	if serr != nil {
 		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")
-	}
-	if herr != nil {
-		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
-	}
-	if no := handoverLacks(handover); handover != "" && len(no) > 0 {
-		a = a.Warn("the last handover does not say all that the next session needs: no "+strings.Join(no, ", no "),
-			"write a line for each into "+handoverPath+", such as \""+no[0]+": <what is so now>\"; a handover has the lines "+strings.Join(handoverParts(), ", "))
 	}
 	return a
 }

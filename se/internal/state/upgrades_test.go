@@ -18,7 +18,7 @@ func TestStartGivesNoNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.Releases = releases.NewFake([]string{releases.This(), "99.0.0"}, nil)
-	_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 6.1.\n"))
+	_ = tree.Seed(".se/handover.md", []byte("---\nformat: handover/1\n---\n\nNext: 6.1.\n"))
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 1\nrule.chk-031.on: false\n"))
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
 	for _, w := range []string{"upgrades", "retro due", "project settings changed", "handover"} {

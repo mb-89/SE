@@ -12,7 +12,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"se/internal/api"
@@ -26,7 +25,6 @@ import (
 	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
-	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -461,10 +459,6 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 		return state.Typed(x, schema(), ev)
 	case "session-start":
 		return state.Start(x, schema(), ev)
-	case "session-end":
-		return state.End(x, ev)
-	case "pre-compact":
-		return state.Handover(x) // before a compaction (F5, C39)
 	case "post-tool":
 		return checks.After(x, ev, kept.AfterChange)
 	}
@@ -480,45 +474,23 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 }
 
 // Desk answers the hook events of one project in the daemon, as `se hook` does in a process of its own: a session that
-// started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
-// end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
-type Desk struct {
-	turn  module.Turn
-	noted atomic.Bool // this daemon wrote the handover for the next start
-	kept  testsel.Kept
-}
-
-// deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
-// never ends costs one hook.
-const deskTurn = 12 * time.Second
+// started before the project's plugin was renewed still calls that.
+type Desk struct{ kept testsel.Kept }
 
 // Answer answers ev on the modules x of its project. The harness takes a text for the agent only at the start of a
 // session and after a tool call; at the other events the warnings go to the person.
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
-	if ev.Kind == "post-tool" {
-		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
-	}
-	defer d.turn.Take(x.Clock, deskTurn)()
-	if ev.Kind == "session-start" {
-		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
-			// No daemon ran when the context went: the project is as it was then, so the handover is too.
-			hooked(x, state.Handover(x), "hook pre-compact")
-		}
-		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+	out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+	switch ev.Kind {
+	case "post-tool":
+	case "session-start":
 		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
 		}
-		return out
+	default:
+		out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
 	}
-	if ev.Kind == "session-end" && ev.Args != "clear" {
-		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
-	}
-	a := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind)
-	d.noted.Store(a.Kind == cli.Done)
-	a.Result = ""
-	out := a.Event(ev.Kind)
-	out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
 	return out
 }
 

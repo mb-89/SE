@@ -87,9 +87,6 @@ func TestCommandsWithAFault(t *testing.T) {
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.chk-031.on: false"))
 			}},
-		"the handover": {
-			command: func(x sio.IO) cli.Answer { return Handover(x) },
-			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			faults.Command(t, func() (sio.IO, func(cli.Answer) error) {

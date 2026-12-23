@@ -105,7 +105,7 @@ func TestDoneNeedsTheOutputInTheCommit(t *testing.T) {
 }
 
 // In a project that se-flow manages the flow has the next step. The state says it first and proposes no step of SE; what it
-// knows of the steps stays. The answer of a checkpoint, the state after a compaction and the handover say the same.
+// knows of the steps stays. The answer of a checkpoint and the state after a compaction say the same.
 func TestTheFlowHasTheNextStep(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed(FlowTool, []byte("the tool"))
@@ -123,14 +123,12 @@ func TestTheFlowHasTheNextStep(t *testing.T) {
 	start := Start(x, Schema{}, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"compact"}`)})
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	step := CommitStep(x, "kickoff")
-	Handover(x)
-	note, _ := tree.Read(handoverPath)
 	for what, text := range map[string]string{"the state": strings.Join(lines, "\n"), "the start after a compaction": start.Result,
-		"the checkpoint": step.Result, "the handover": string(note)} {
+		"the checkpoint": step.Result} {
 		if strings.Contains(text, "next: ") || strings.Contains(text, "then se ") {
 			t.Errorf("%s proposes a step of SE in a project of the flow: %q", what, text)
 		}
-		if what != "the handover" && strings.Count(text, wstate.FlowNext) != 1 {
+		if strings.Count(text, wstate.FlowNext) != 1 {
 			t.Errorf("%s does not say once that the flow has the next step: %q", what, text)
 		}
 	}

@@ -85,7 +85,7 @@ help:
     see: [status]
   - topic: handover
     kind: term
-    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it at a clear and at a compaction, and then gives it to the agent. A note of your own is kept under it, once. When a line is missing, SE says which one.
+    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. You or the agent write it when something is left that no commit and no issue says. Good lines are Open step, Done and Next, each with a colon and its text. SE says at each next step where it is, until the next checkpoint.
     see: [next]
   - topic: foreign project
     kind: term
