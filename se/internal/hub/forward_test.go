@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
@@ -28,6 +29,7 @@ type hostRig struct {
 	orphan chan []byte // the last stand, when the hub ended and left the module host
 	// stopped gets a value at each stop of the part in a workspace.
 	stopped chan struct{}
+	order   chan string // the starts and stops of the part and its door
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
@@ -35,10 +37,12 @@ func newHostRig(t *testing.T) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
 		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
-		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4)}
+		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4), order: make(chan string, 8)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
 		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() { h.stopped <- struct{}{} } })
-		return func() {}, nil
+		host.Last(func() (func(), error) { h.order <- "door opens"; return func() { h.order <- "door closes" }, nil })
+		h.order <- "part starts"
+		return func() { h.order <- "part stops" }, nil
 	}}
 	h.procs.Program(hostBin, func(p *FakeProc) int {
 		return module.RunHost(p.Sys(), parts, p.Args[1:],
@@ -51,7 +55,7 @@ func newHostRig(t *testing.T) *hostRig {
 		t.Fatal(err)
 	}
 	f, err := newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { return keptBus{h.bus}, true },
-		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}})
+		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}}, []string{"probe", "clock", "checks", "vc", "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +85,33 @@ func (h *hostRig) port(instance string) sio.HubPort {
 		h.t.Fatal(err)
 	}
 	return p
+}
+
+// MOD1.12: a door of a part opens when every part has started, and closes before any part stops. The hub that ends waits for
+// both, once.
+func TestTheDoorOfThePartsOpensLastAndClosesFirst(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	for i, want := range []string{"part starts", "door opens", "door closes", "part stops"} {
+		if i == 2 {
+			h.fwd.stopParts(5 * time.Second)
+			if len(h.order) != 2 {
+				t.Error("the hub did not wait for the parts to stop")
+			}
+		}
+		select {
+		case got := <-h.order:
+			if got != want {
+				t.Errorf("%s; want %s", got, want)
+			}
+		case <-time.After(5 * time.Second): // a hang guard only
+			t.Fatalf("not: %s", want)
+		}
+	}
+	h.fwd.stopParts(5 * time.Second)
+	if len(h.order) > 0 {
+		t.Errorf("the parts stopped twice: %s", <-h.order)
+	}
 }
 
 // The daemon starts the parts of a workspace again when its values or its folder are new: those of the module host too.
@@ -174,7 +205,7 @@ func TestForwardedPortActsAsTheInstance(t *testing.T) {
 // no responder at once. Else it would wait for a module that is gone.
 func TestForwardedStopLeavesNoResponder(t *testing.T) {
 	h := newHostRig(t)
-	hb, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus})
+	hb, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus}, "vc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,5 +286,53 @@ func TestHostReachesNoWorkspace(t *testing.T) {
 func TestHostVersionIsSemantic(t *testing.T) {
 	if !regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`).MatchString(hostVersion) {
 		t.Errorf("the module host's version %q is no semantic version", hostVersion)
+	}
+}
+
+// T1 (MOD1.9.3): a forwarded operation acts only as a module that the module host runs. Else a part, or what runs in
+// its process, could write and answer as any module of SE.
+func TestForwardRefusesAnotherInstance(t *testing.T) {
+	h := newHostRig(t)
+	hb, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus}, "clock", "vc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer end()
+	other, _ := hb.Port("checks") // a right instance of the wiring, and none of the module host
+	watch := func(p sio.HubPort) error { _, err := p.Watch(clock.Name, func(sio.Value) {}); return err }
+	answer := func(p sio.HubPort, name string) error {
+		_, err := p.Answer(name, func(msg.Message) ([]msg.Message, error) {
+			return []msg.Message{&msg.Answer{Lines: []string{"REQ-1"}}}, nil
+		})
+		return err
+	}
+	at := clock.Message(time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC))
+	read := func(p sio.HubPort, name string) error { _, err := p.Read(name); return err }
+	count := func(p sio.HubPort, name string) error { _, err := p.Count(name); return err }
+	agent, _ := hb.Port("agent")
+	for op, err := range map[string]error{
+		"read":   read(other, clock.Name),
+		"count":  count(other, findingsSet),
+		"write":  other.Write(findingsSet, found("a.md", 1, "error")),
+		"change": other.Change(findingsSet, []string{"a.md"}, func(now []msg.Message) ([]msg.Message, error) { return now, nil }),
+		"watch":  watch(other),
+		"answer": answer(other, "checks/run"),
+		"call":   func() error { _, err := agent.Call("ids/take", takeID()); return err }(),
+	} {
+		var r *msg.Refusal
+		if !errors.As(err, &r) || r.ID != errid.HubModuleOther || !strings.Contains(r.Cause, "the module host runs no module") || !strings.Contains(r.Expectation, "clock, vc") || r.Remedy == "" {
+			t.Errorf("%s as another module: %v; want the refusal that names the modules of the module host", op, err)
+		}
+	}
+	own, _ := hb.Port("clock")
+	if err := own.Write(clock.Name, at); err != nil {
+		t.Errorf("write as clock, which the module host runs: %v", err)
+	}
+	vc, _ := hb.Port("vc")
+	if err := answer(vc, "ids/take"); err != nil {
+		t.Errorf("answer as vc, which the module host runs: %v", err)
+	}
+	if v, err := h.port("checks").Count(findingsSet); err != nil || v.Counts["error"] != 0 {
+		t.Errorf("the refused write came through: %+v %v", v.Counts, err)
 	}
 }

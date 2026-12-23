@@ -185,7 +185,7 @@ func (p *port) closeCounted(name string, n msg.Name, whole bool) error {
 // head gives the head of the set name and its revision; one with no counts for a seed entry.
 func (p *port) head(name string) (head, uint64, error) {
 	data, rev, err := p.b.values.Get(name)
-	if err != nil && !errors.Is(err, ErrNoKey) {
+	if err != nil && !errors.Is(err, sio.ErrNoKey) {
 		return head{}, 0, p.lost(err)
 	}
 	return headIn(data), rev, nil
@@ -284,7 +284,7 @@ func (p *port) members(name string, n msg.Name, groups []string) (map[string][]m
 	}
 	for _, g := range groups {
 		data, _, err := p.b.values.Get(groupKey(name, g))
-		if errors.Is(err, ErrNoKey) {
+		if errors.Is(err, sio.ErrNoKey) {
 			continue
 		}
 		if err != nil {

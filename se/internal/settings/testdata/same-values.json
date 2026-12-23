@@ -777,6 +777,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.hub-081.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.itm-001.level",
   "Value": "error",
   "Source": "default",

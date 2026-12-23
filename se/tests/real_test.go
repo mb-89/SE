@@ -67,7 +67,7 @@ func realMain(m *testing.M) int {
 		return 2
 	}
 	source = strings.TrimSpace(string(top))
-	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"se-hook" + exe, "./cmd/se-hook"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
+	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"se-hub" + exe, "./cmd/se-hub"}, {"se-hook" + exe, "./cmd/se-hook"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
 		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
 		c.Dir = ".."
 		if out, err := c.CombinedOutput(); err != nil {
