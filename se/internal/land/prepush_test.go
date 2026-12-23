@@ -45,6 +45,9 @@ func TestOpenErrorRefusedWithCounts(t *testing.T) {
 	if a := asked(x, lineTo(t, x, "main", none)); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Errorf("nothing open: %+v", a)
 	}
+	if b := PrePush(x, Settings(), nil, nil); b.Kind != cli.Done || b.Result != "a push of this commit to main may go" {
+		t.Errorf("by hand, nothing open: %+v", b)
+	}
 }
 
 // F26.a: a warning stops no push to the default branch. It stops one to the release branch.

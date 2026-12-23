@@ -19,44 +19,50 @@ const pugh = `{"title":"Which pump?"}`
 // fails the test: whoever adds a command says how it answers.
 func shellSmoke() map[string][]string {
 	return map[string][]string{
-		"bench":      {},
-		"cfg get":    {"process.size"},
-		"cfg renew":  {},
-		"cfg set":    {"tests.quiet", "6", "--project"},
-		"change":     {"add", "a quieter pump", "--enters", "need"},
-		"check":      {"--all"},
-		"cockpit":    {},
-		"config":     {"show", "process.size"},
-		"doc create": {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
-		"doc get":    {"docs/pump.md"},
-		"doc patch":  {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
-		"doc render": {"docs/pump.md"},
-		"findings":   {"--open"},
-		"fits":       {"R1", "--why", "the pump is the same"},
-		"form":       {"docs/pump.md"},
-		"help":       {"step"},
-		"id":         {"REQ"},
-		"mode":       {},
-		"new":        {}, // in a repository with no name: the files that an SE project lacks
-		"next":       {},
-		"note":       {"the pump is loud"},
-		"note list":  {},
-		"pre-push":   {},
-		"push":       {},
-		"raid":       {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
-		"retro":      {},
-		"release":    {},
-		"showcase":   {},
-		"state":      {},
-		"services":   {},
-		"snapshot":   {"form-requirement"},
-		"status":     {},
-		"step":       {"done", "need", "--reason", "it is written elsewhere"},
-		"test":       {},
-		"trace":      {"R1"},
-		"trust":      {"acme@v1.0.0"},
-		"update":     {"now"}, // refused: a real one takes the new version in the clone that this test runs from
-		"version":    {},
+		"bench":                     {},
+		"cfg get":                   {"process.size"},
+		"cfg renew":                 {},
+		"cfg set":                   {"tests.quiet", "6", "--project"},
+		"change":                    {"add", "a quieter pump", "--enters", "need"},
+		"check":                     {"--all"},
+		"cockpit":                   {},
+		"config":                    {"show", "process.size"},
+		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
+		"doc get":                   {"docs/pump.md"},
+		"doc patch":                 {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
+		"doc render":                {"docs/pump.md"},
+		"findings":                  {"--open"},
+		"fits":                      {"R1", "--why", "the pump is the same"},
+		"form":                      {"docs/pump.md"},
+		"help":                      {"step"},
+		"id":                        {"REQ"},
+		"mode":                      {},
+		"new":                       {}, // in a repository with no name: the files that an SE project lacks
+		"next":                      {},
+		"note":                      {"the pump is loud"},
+		"note list":                 {},
+		"pre-push":                  {},
+		"push":                      {},
+		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
+		"retro":                     {},
+		"release":                   {},
+		"showcase":                  {},
+		"state":                     {},
+		"services":                  {},
+		"snapshot":                  {"form-requirement"},
+		"status":                    {},
+		"step":                      {"done", "need", "--reason", "it is written elsewhere"},
+		"test":                      {},
+		"tool call-listener check":  {},
+		"tool call-listener map":    {"items.json", "call.txt"},
+		"tool call-listener start":  {},
+		"tool call-listener status": {},
+		"tool call-listener stop":   {},
+		"tool call-listener tasks":  {},
+		"trace":                     {"R1"},
+		"trust":                     {"acme@v1.0.0"},
+		"update":                    {"now"}, // refused: a real one takes the new version in the clone that this test runs from
+		"version":                   {},
 	}
 }
 
@@ -91,7 +97,10 @@ func toolSmoke() map[string]map[string]any {
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
 // documents of this test trace to nothing; and they are no forms. Nothing changed that rests on something, and the test works on main.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
+	const windows = "call-listener.unsupported-system" // these walks run on Linux alone
+	return map[string]string{"tool call-listener check": windows, "tool call-listener start": windows,
+		"tool call-listener status": windows, "tool call-listener stop": windows,
+		"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
 		"se_retro_answer": "this project has no se-flow",
 		"update":          "takes no arguments",
@@ -114,6 +123,12 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	for _, c := range [][]string{{"git", "init", "-q", "--bare", remote}, {"git", "remote", "add", "origin", remote}} {
 		if out, code := run(c...); code != 0 {
 			t.Fatalf("%v: %s", c, out)
+		}
+	}
+
+	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 

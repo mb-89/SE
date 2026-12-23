@@ -171,3 +171,26 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 		t.Errorf("the brief of the whole chapter:\n%s", out)
 	}
 }
+
+// se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and a decision that changed since
+// the last review is reviewed.
+// serves: F61.d, F37.e, F64.c
+func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
+	x, write := threePassed(t)
+	x.Env["SE_CHAT"] = "c1"
+	write("ch5/dec/d.md", "- D1: One hub for each project.\n- D2: Files stay local (serves F1).\n")
+	ends(t, x, "", "5.4", "committed")
+	for _, id := range []string{"5.6", "5.7"} {
+		if code, _, errs := run(x, "", "step", "done", id, "--reason", "it holds"); code != 0 {
+			t.Fatalf("%s: %d %q", id, code, errs)
+		}
+	}
+	if code, _, errs := run(x, "", "step", "done", "gate-5", "--reason", "it holds"); code != 2 || !strings.Contains(errs, "only the person passes gate-5") {
+		t.Errorf("step done of a gate: %d %q", code, errs)
+	}
+	code, out, errs := run(x, "", "gate-5")
+	st, err := state.ReadStatus(x)
+	if err != nil || st.Gate["gate-5"] == "passed" || strings.Contains(out, "no new review") {
+		t.Errorf("the gate is %q after se gate-5: %d %q %q %v", st.Gate["gate-5"], code, out, errs, err)
+	}
+}

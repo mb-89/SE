@@ -178,65 +178,16 @@
   text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
   serves: [S7.r3, UC9.main, C28.u6, F8.v, F24.v, F28.v, UC2.main]
   claims:
-    - 'S7.r3: once built, the step runs through the tool from then on: the hand command gets a warning that names the tool'
-    - 'F8.v: item 2: the tool runs a part of a step that a tool exists for: the hand command is warned, naming the tool'
+    - 'S7.r3: once built, the step runs through the tool from then on: the hand command is refused, naming the tool'
+    - 'F8.v: item 2: the tool runs a part of a step that a tool exists for: the hand command is refused, naming the tool'
     - 'F24.v: the step runs through the tool'
-    - 'F28.v: the warn setting (default) with a recorded manual step'
+    - 'F28.v: the block setting (default) with a recorded manual step'
   level: system
   reqs: [F24, F28]
   needs: [E4, E6]
   kind: hook
   setup:
     - se_project: {}
-    - file:
-        path: registry/vet-build.toml
-        text: |
-          format = "component/1"
-          name = "vet-build"
-          kind = "tool"
-          group = "project"
-          help = "vet and build the code"
-          inputs = []
-          outputs = []
-          needs = ["go"]
-          replaces = ["go vet ./..."]
-    - commit: 'tool: vet-build'
-  run:
-    hook: PreToolUse
-    event:
-      session_id: c1
-      hook_event_name: PreToolUse
-      tool_name: Bash
-      tool_input:
-        command: go vet ./...
-      tool_use_id: toolu_test
-  want:
-    exit: 0
-    stdout_contains: [se vet-build]
-  status: ready
-  todo: 'RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project''s own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.'
-  note: 'The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); guard.tools.replaced is at its default, warn.'
-  wave: 2
-- id: S7.r3c
-  source: S7.r3
-  text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
-  serves: [S7.r3, C28.u6, F28.v]
-  claims:
-    - 'S7.r3: with guard.tools.replaced = block, the hand command is refused, naming the tool (C28.u6)'
-  level: system
-  reqs: [F24, F28]
-  needs: [E4, E6]
-  kind: hook
-  setup:
-    - se_project: {}
-    - file:
-        path: se.yaml
-        text: |
-          components:
-            se:
-              config:
-                process:
-                  guard.tools.replaced: {value: block, why: a test}
     - file:
         path: registry/vet-build.toml
         text: |
@@ -266,7 +217,56 @@
     unchanged: [.se]
   status: ready
   todo: 'RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project''s own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.'
-  note: 'The rule at block (C28.u6; lookback-3 #10).'
+  note: 'The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); guard.tools.replaced is at its default, block.'
+  wave: 2
+- id: S7.r3c
+  source: S7.r3
+  text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
+  serves: [S7.r3, C28.u6, F28.v]
+  claims:
+    - 'S7.r3: with guard.tools.replaced = warn, the hand command passes with a warning that names the tool (C28.u6)'
+  level: system
+  reqs: [F24, F28]
+  needs: [E4, E6]
+  kind: hook
+  setup:
+    - se_project: {}
+    - file:
+        path: se.yaml
+        text: |
+          components:
+            se:
+              config:
+                process:
+                  guard.tools.replaced: {value: warn, why: a test}
+    - file:
+        path: registry/vet-build.toml
+        text: |
+          format = "component/1"
+          name = "vet-build"
+          kind = "tool"
+          group = "project"
+          help = "vet and build the code"
+          inputs = []
+          outputs = []
+          needs = ["go"]
+          replaces = ["go vet ./..."]
+    - commit: 'tool: vet-build'
+  run:
+    hook: PreToolUse
+    event:
+      session_id: c1
+      hook_event_name: PreToolUse
+      tool_name: Bash
+      tool_input:
+        command: go vet ./...
+      tool_use_id: toolu_test
+  want:
+    exit: 0
+    stdout_contains: [se vet-build]
+  status: ready
+  todo: 'RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project''s own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.'
+  note: 'The rule at warn (C28.u6; lookback-3 #10).'
   wave: 2
 - id: S7.r4
   source: S7.r4

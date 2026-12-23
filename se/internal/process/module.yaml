@@ -7,6 +7,7 @@ commands:
     purpose: make a new SE project
     replaces: ["run git init, and write se.yaml by hand"]
     help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. In a project of another SE it brings the documents and the settings to the SE that is here, after one yes, and writes the version into se.yaml. It needs no server; its answer says how to add one.
+    by-hand: {free: "the folder is no project of SE before, so no module is live there"}
     places:
       shell: makes the project here, or in a new folder
       session: makes the project here, or in a new folder
@@ -64,25 +65,6 @@ sentinel:
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
-  - name: git.push-release
-    help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
-    match:
-      - {pattern: "git push {release}", cause: push to release by hand}
-      - {pattern: "git push {tag}", cause: push of a tag by hand}
-    expectation: the release branch and the tags move only through se release
-    remedy: se release
-  - name: git.push-dev
-    part-of: git.dev-branch
-    help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
-    level: block
-    match:
-      - {pattern: "git push {dev}", cause: push to the default branch by hand}
-    expectation: the default branch moves only through se push
-    remedy: se push
-    flow: # there git.flow-merge refuses the same push, so one rule decides
-      level: off
-      expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
-      remedy: *flow
   - name: git.dev-branch
     help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
     level: warn
@@ -111,7 +93,6 @@ sentinel:
       - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
       - {pattern: "gh api */merge", cause: the API merges past the flow}
       - {pattern: "gh api */merges", cause: the API merges past the flow}
-      - {pattern: mcp__github__merge_pull_request, cause: the tool merges past the flow}
     expectation: a project without se-flow merges as it wants
     remedy: se push
     flow:
@@ -121,11 +102,6 @@ sentinel:
   - name: git.flow-new
     help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
     level: off
-    match:
-      - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
-      - {pattern: mcp__github__create_issue, cause: the tool files an issue past the checks of the flow}
-      - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
-      - {pattern: mcp__github__create_pull_request, cause: "the tool opens a pull request past the flow, so no issue has it"}
     expectation: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
     flow:
@@ -136,9 +112,13 @@ sentinel:
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+  - name: git.record
+    help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
+    expectation: only SE writes its records into a commit
+    remedy: "leave the line out, and call the command of SE that does the act, such as se fits"
   - name: tools.replaced
-    help: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
-    level: warn
+    help: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
+    level: block
     expectation: a step that a tool replaces runs through the tool
     remedy: use the tool that the cause names
   - name: shell.nested
@@ -267,11 +247,11 @@ errors:
 help:
   - topic: SE works
     kind: topic
-    text: "SE leads you from the need to the accepted result, one step after the other: need, shape, red, build, acceptance. In a session you say what you want, and the agent does the steps. The need and the shape end with your yes. In a shell, se next names the step to do, and se <step> says what it must hold and ends it."
+    text: "SE leads you from the need to the accepted result, one step after the other: need, shape, red, build, acceptance. In a session you say what you want, and the agent does the steps. The need and the shape end with your yes. In a shell, se next proposes the step to do. Its own command, such as se need, says what it must hold and ends it."
     see: [next]
   - topic: add requirement
     kind: topic
-    text: "Write it as the next R number in docs/need.md, with its check: what you do and what you must then see. Then end the step need again with se need. The later steps are out of date then, and se next names the first one. In a session, say it to the agent in your words."
+    text: "Write it as the next R number in docs/need.md, with its check: what you do and what you must then see. Then end the step need again with se need. The later steps are out of date then, and se next proposes the first one. In a session, say it to the agent in your words."
     see: [next]
   - topic: drop requirement
     kind: topic
@@ -287,7 +267,7 @@ help:
     see: [next]
   - topic: continue work
     kind: topic
-    text: "In a session, say that you go on. In a shell, se next names the next step, and se state shows each step with what changed. When a colleague pushed newer work, git fetch and git merge bring it in first."
+    text: "In a session, say that you go on. In a shell, se next proposes the next step, and se state shows each step with what changed. When a colleague pushed newer work, git fetch and git merge bring it in first."
     see: [next]
   - topic: undo
     kind: topic
@@ -302,7 +282,7 @@ help:
     text: "A worker is an agent session that does one issue. The flow tool, se-flow, starts workers in a project that it manages. SE alone starts none."
   - topic: call listener
     kind: term
-    text: "SE has no tool that listens to a call, and none that takes dictation. The call is outside SE: write the answers down, or say them to the agent afterwards."
+    text: "It plays your microphone and the sound of the call into one recording device, on Windows only. Start it with se tool call-listener start. Your dictation app listens there, and the agent reads its text. On any other system, write the answers down, or say them to the agent afterwards."
     see: [form]
   - topic: house rules
     kind: term
@@ -347,6 +327,10 @@ help:
     kind: term
     text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
     see: [cockpit]
+  - topic: delta review
+    kind: term
+    text: A delta review is a second look at a gate that you passed before, when a late change crosses it. You see what changed, and not the whole chapter again. A change that touches no requirement, interface, budget or decision gets only the checks of the tools.
+    see: [change]
   - topic: reserved act
     kind: term
     text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
@@ -363,7 +347,6 @@ ports:
   steps: {port: out step, name: steps/resolved}
   gates: {port: out step, name: steps/gates}
   findings: {port: out finding, name: findings/process}
-  manifests: {port: out item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
   install: {port: in item, name: install/record}
@@ -376,6 +359,7 @@ ports:
   vc-write: {port: call request answer, name: vc/write}
   cfg-get: {port: call request settings, name: cfg/get}
   log: {port: call log answer, name: log/append}
+  services: {port: call request answer, name: hub/services}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
@@ -388,6 +372,7 @@ owns:
   - {path: "docs/decisions/", format: madr/4}
   - {path: "docs/gates/"}
   - {path: ".se/issues/", local: true}
+  - {path: ".se/settled/", local: true}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

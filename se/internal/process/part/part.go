@@ -3,7 +3,7 @@
 package part
 
 import (
-	"io/fs"
+	"slices"
 
 	"se/internal/guard"
 	sio "se/internal/io"
@@ -14,10 +14,8 @@ import (
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
-	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
-	"se/internal/testsel"
 )
 
 // Run is the part of the Process module: it writes steps/resolved (PS1.5) and then starts the sentinel (PS3.7).
@@ -25,41 +23,13 @@ func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
 		steps := Steps(world.Disk(h.Memory, h.Env, top), g, hb)
-		ms := manifests(world.Disk(h.Memory, h.Env, top), world.Modules(h.Env), hb)
+		project, _ := world.Disk(h.Memory, h.Env, top).Read(sio.ProjectFile) // none: SE's own
+		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
 		sentinel := Guard(h.Memory, h.Env, top, hb, ms)
 		return func() { sentinel(); steps(); _ = g.Close() }
 	})
 	return func() {}, nil
 }
-
-// manifests gives the manifests of the project whose files f reaches: SE's own, and those of the installed modules that it
-// names. With one of these it writes registry/manifests, so the settings and the help know the module too; without a
-// writer they take SE's own.
-func manifests(f sio.Files, modules fs.FS, h sio.Hub) []*resolve.Manifest {
-	project, _ := f.Read(sio.ProjectFile) // none: SE's own
-	ms, more, err := resolve.OfProject(modules, project)
-	if err != nil {
-		return nil
-	}
-	p, err := h.Port(process.ModuleName)
-	if err != nil {
-		return ms
-	}
-	if !more {
-		if v, err := p.Read(manifestsName); err != nil || !v.Provided { // else the project named one before
-			return ms
-		}
-	}
-	var out []msg.Message
-	for _, it := range resolve.Items(ms) {
-		out = append(out, it)
-	}
-	_ = p.Write(manifestsName, out...)
-	return ms
-}
-
-// manifestsName is the value with the manifests of a project.
-const manifestsName = "registry/manifests"
 
 // Guard starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and gives its stop. A
 // sentinel that cannot start leaves guard/check with no responder: each call passes, its answer says that it was not
@@ -86,18 +56,22 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
 	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
-		Unless(func(rule, match string) string { return byHand(tests, rule, match) }).Serve()
+		Unless(func(s guard.Step, at guard.Place) string {
+			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })
+		}).Serve()
 	if err != nil {
 		return func() {}
 	}
 	return func() { stop(); _ = g.Close() }
 }
 
-// byHand gives why a test command by hand passes in the workspace of x now, for the rule tests.direct; "" for any other
-// rule, and where se test can run the language.
-func byHand(x sio.IO, rule, match string) string {
-	if rule != "tests.direct" {
-		return ""
+// answered says whether a part of SE answers the request in this workspace now. true where the hub does not say it: a rule
+// holds unless SE knows that its command does not work.
+func answered(p sio.HubPort, request string) bool {
+	ms, err := p.Call("hub/services", &msg.Request{Kind: "hub/services", Args: map[string]any{}, Actor: "agent"})
+	if err != nil || len(ms) != 1 {
+		return true
 	}
-	return testsel.ByHand(x, match)
+	a, ok := ms[0].(*msg.Answer)
+	return !ok || len(a.Lines) == 0 || slices.Contains(a.Lines, request)
 }

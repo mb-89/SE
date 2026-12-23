@@ -185,7 +185,6 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	return 0, true
 }
 
-
 // Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):
 // warning: <guard>: <reason>, without the guard where it has none. It gives "" for any other verdict. Every door
 // that shows a warning uses it (PS3.6 V1).

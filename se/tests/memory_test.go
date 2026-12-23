@@ -181,9 +181,10 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		return m.files.Seed(fmt.Sprint(f["path"]), []byte(fmt.Sprint(f["text"])))
 	case "commit":
 		// git add -A but the local paths of C41, as the .gitignore of se new leaves them out
-		_, err := m.git.Commit(fmt.Sprint(v), nil, []string{"."})
+		text, records := recordsOf(fmt.Sprint(v))
+		_, err := m.git.Commit(text, records, []string{"."})
 		if err != nil && strings.Contains(err.Error(), "nothing to commit") {
-			_, err = m.git.CommitEmpty(fmt.Sprint(v), nil)
+			_, err = m.git.CommitEmpty(text, records)
 		}
 		return err
 	case "sandbox":
@@ -662,4 +663,17 @@ func checkSandbox(t *testing.T, st *state) {
 	if r, ok := st.Remote["origin/main"]; !ok || !strings.Contains(r.Log, sandbox.Message) {
 		t.Errorf("the sandbox's main: %+v, %v; want the reset commit", r, ok)
 	}
+}
+
+// recordsOf cuts the records of SE off the message of a commit that a case makes: a text alone writes none.
+func recordsOf(message string) (text string, records sio.Trailers) {
+	text, last, ok := strings.Cut(message, "\n\nSE-")
+	if !ok {
+		return message, nil
+	}
+	for _, l := range strings.Split(strings.TrimSpace("SE-"+last), "\n") {
+		k, v, _ := strings.Cut(l, ": ")
+		records = append(records, sio.Trailer{Key: k, Value: v})
+	}
+	return text, records
 }

@@ -1,6 +1,5 @@
 ---
 title: "5.1 Pugh matrix: SE architecture, iteration 2"
-obs: {bless: pending}
 ---
 
 # Which architecture SE is built on

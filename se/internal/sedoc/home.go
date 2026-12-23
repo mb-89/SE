@@ -134,7 +134,8 @@ func below(err error, before string) error {
 	return err
 }
 
-// retitle puts the new heading in the place of the one SE wrote. A heading that a person wrote stays as it is.
+// retitle puts the new heading in the place of the one SE wrote: the first with those words, outside a block of code. A heading that a
+// person wrote stays as it is.
 func retitle(text, was, now, eol string) string {
 	if was == now {
 		return text
@@ -142,13 +143,16 @@ func retitle(text, was, now, eol string) string {
 	if was == "" {
 		return text + now + eol + eol
 	}
-	lines := strings.SplitAfter(text, "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		l := strings.TrimRight(lines[i], "\r\n")
-		if strings.Join(strings.Fields(l), " ") != was {
+	lines, fence := strings.SplitAfter(text, "\n"), false
+	for i, line := range lines {
+		l := strings.TrimRight(line, "\r\n")
+		if strings.HasPrefix(strings.TrimSpace(l), "```") || strings.HasPrefix(strings.TrimSpace(l), "~~~") {
+			fence = !fence
+		}
+		if fence || !strings.HasPrefix(l, "#") || strings.Join(strings.Fields(l), " ") != was {
 			continue
 		}
-		lines[i] = now + lines[i][len(l):]
+		lines[i] = now + line[len(l):]
 		if now == "" {
 			lines[i] = ""
 			if i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == "" {

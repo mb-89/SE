@@ -35,7 +35,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	env := h.Env
 	var mu sync.Mutex
 	// the band's notes, also when a hook writes the feed (AB5.7)
-	notes := bandNotes(h.Memory, env, clock.Real{}, socket.Port)
+	notes := c.bandNotes(h.Memory, env, clock.Real{}, socket.Port)
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 	tops := map[string]string{}             // by cwd, also for a folder of no workspace
 	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
@@ -87,7 +87,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			return x
 		})
 		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
-			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
+			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
 				y.Env, y.Dir = env, ev.Cwd

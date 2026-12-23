@@ -16,6 +16,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
 	processpart "se/internal/process/part"
@@ -82,6 +83,12 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.Unless(func(s guard.Step, at guard.Place) string { // as the daemon does, but every language of tests runs
+		if s.Rule == "tests.direct" {
+			return ""
+		}
+		return processpart.HandWay(x, s, at, func(string) bool { return true })
+	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +96,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: processpart.Foreign(x), Missed: missed})
+		Foreign: processpart.Foreign(x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

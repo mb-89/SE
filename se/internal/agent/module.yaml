@@ -128,6 +128,7 @@ ports:
   push: {port: call request verdict, name: push/package}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}
+  tool-run: {port: call request answer, name: tool/run}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}

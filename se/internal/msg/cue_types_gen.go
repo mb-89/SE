@@ -62,6 +62,8 @@ type Action struct {
 	Proof string `json:"proof,omitzero"`
 
 	Session string `json:"session,omitzero"`
+
+	Words bool `json:"words,omitzero"`
 }
 
 type Verdict struct {

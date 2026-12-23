@@ -1,0 +1,40 @@
+<!--
+/*-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sample</title>
+<script type="application/json" id="flow-manifest">
+{"name": "se-sample", "version": "1.2.0", "loader": 1, "commands": [
+  {"name": "greet", "usage": "greet <name>", "who": "everyone", "says": "Greets the name."},
+  {"name": "sign", "usage": "sign", "who": "person", "says": "Signs as the person."},
+  {"name": "fail", "usage": "fail", "who": "person, agent", "says": "Refuses each call."},
+  {"name": "serve", "usage": "serve", "who": "tool", "says": "Answers another program, one line for each line."}
+]}
+</script>
+</head>
+<body><p>A sample of a tool file.</p></body>
+</html>
+<!--*/
+'use strict';
+const run = (cmd, args, stdin) => {
+  if (cmd === 'greet') return { ok: true, answer: { hello: args[0], session: process.env.CLAUDE_CODE_SESSION_ID || '', said: stdin || '' }, text: 'hello ' + args[0] };
+  if (cmd === 'sign') return process.env.CLAUDECODE ? { ok: false, error: 'sample: an agent does not sign; expected a person; remedy: ask the person' } : { ok: true, text: 'signed' };
+  if (cmd === 'end') process.exit(3);
+  return { ok: false, error: 'sample: ' + cmd + ' refuses; expected another command; remedy: greet' };
+};
+if (typeof require === 'function') {
+  const [cmd, ...args] = process.argv.slice(2);
+  if (cmd === 'serve') {
+    process.stderr.write('sample serves\n');
+    require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
+      const r = JSON.parse(l);
+      console.log(JSON.stringify({ id: r.id, ...run(r.cmd, r.args, r.stdin) }));
+    });
+  } else {
+    const r = run(cmd, args);
+    if (r.ok) console.log(r.text); else { console.error(r.error); process.exitCode = 1; }
+  }
+}
+//-->

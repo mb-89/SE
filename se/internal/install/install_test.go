@@ -16,7 +16,9 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.
@@ -34,9 +36,21 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 		Home: "/h", Install: "/h/.se"}, o
 }
 
+// ownTags are the tags of the settings themselves, as app.Editable gives them to the program.
+func ownTags() Tags {
+	return Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
+		Folders: func(x sio.IO, root string) (out []Folder, _ []*msg.Refusal) {
+			plan := settings.Editable(x, root)
+			for _, it := range plan.Items {
+				out = append(out, Folder{it.Name, it.Path})
+			}
+			return out, plan.Refused
+		}}
+}
+
 func run(x sio.IO, stdin string, args ...string) (cli.Answer, string) {
 	var out, progress bytes.Buffer
-	a := Setup(x, args, cli.Term{In: strings.NewReader(stdin), Out: &out}, &progress)
+	a := Setup(x, args, cli.Term{In: strings.NewReader(stdin), Out: &out}, &progress, ownTags())
 	return a, out.String() + progress.String()
 }
 
@@ -385,7 +399,7 @@ func TestSessionGetsTheTerminal(t *testing.T) {
 		return sio.Result{Exit: 4, Stdout: "session: " + stdin + "\n"}
 	})
 	var out, progress strings.Builder
-	a := Setup(x, []string{"install"}, cli.Term{In: strings.NewReader(""), Out: &out}, &progress)
+	a := Setup(x, []string{"install"}, cli.Term{In: strings.NewReader(""), Out: &out}, &progress, ownTags())
 	var stdout, stderr strings.Builder
 	code := a.Write("RUNME setup install", &stdout, &stderr)
 	all := out.String() + stdout.String()
