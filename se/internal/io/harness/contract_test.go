@@ -242,16 +242,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%q %v", got, err)
 		}
 	})
-	t.Run("transcript", func(t *testing.T) {
-		r := make(t)
-		r.transcript("c1", []string{`{"type":"user"}`, `{"type":"assistant"}`})
-		if l, err := r.h.Transcript("c1"); err != nil || len(l) != 2 {
-			t.Fatalf("%v %v", l, err)
-		}
-		if _, err := r.h.Transcript("c2"); err == nil || err.Error() != "no session log; check the harness log setting" {
-			t.Fatalf("got %v", err)
-		}
-	})
 	t.Run("transcripts: every chat of the project since a time", func(t *testing.T) {
 		r := make(t)
 		if _, err := r.h.Transcripts(time.Time{}, ""); !errors.Is(err, ErrNoTranscript) {
@@ -367,9 +357,6 @@ func TestRealFolders(t *testing.T) {
 	}
 	if got, err := h.Transcripts(time.Time{}, filepath.Join(other, "c2.jsonl")); err != nil || len(got) != 2 {
 		t.Fatalf("event folder: %v %v", got, err)
-	}
-	if l, err := h.Transcript("c1"); err != nil || len(l) != 1 {
-		t.Fatalf("one chat: %v %v", l, err)
 	}
 }
 

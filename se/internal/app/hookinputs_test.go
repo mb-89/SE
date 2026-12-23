@@ -24,9 +24,8 @@ import (
 // The parts of a project that grow with its age. A hook runs on the agent's time, so what it reads must not grow
 // with them.
 const (
-	history    = "commits of the history"
-	transcript = "entries of the transcript"
-	fileBytes  = "bytes of files" // the op log is a file that grows
+	history   = "commits of the history"
+	fileBytes = "bytes of files" // the op log is a file that grows
 )
 
 // value names the messages of a value of the hub.
@@ -218,7 +217,7 @@ func (m *reads) write() {
 
 // over gives x with the meter around its files, history, harness and hub.
 func (m *reads) over(x sio.IO) sio.IO {
-	x.Files, x.VCS, x.Harness, x.Hub = meterFiles{x.Files, m}, meterVCS{x.VCS, m}, meterHarness{x.Harness, m}, meterHub{x.Hub, m}
+	x.Files, x.VCS, x.Hub = meterFiles{x.Files, m}, meterVCS{x.VCS, m}, meterHub{x.Hub, m}
 	return x
 }
 
@@ -269,17 +268,6 @@ func (g meterVCS) Trailed(ref, key string) ([]sio.Commit, []string, error) {
 	cs, from, err := g.VersionControl.Trailed(ref, key)
 	g.m.add(history, len(cs))
 	return cs, from, err
-}
-
-type meterHarness struct {
-	sio.Harness
-	m *reads
-}
-
-func (h meterHarness) Transcript(chat string) ([]string, error) {
-	l, err := h.Harness.Transcript(chat)
-	h.m.add(transcript, len(l))
-	return l, err
 }
 
 type meterHub struct {

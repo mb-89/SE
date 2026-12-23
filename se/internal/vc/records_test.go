@@ -89,8 +89,8 @@ func TestDecisionKeepsOptionsAndReason(t *testing.T) {
 	}
 }
 
-// V-2 (card): a dropped idea's change request is closed with its reason, not deleted.
-func TestDroppedRequestClosedNotDeleted(t *testing.T) {
+// V-2 (card): a late idea is kept in a file and a commit of its own.
+func TestARequestIsKept(t *testing.T) {
 	w, f, tree := workspace(t)
 	r, err := Request(w, ChangeRequest{Title: "count lines too", Chapter: "3"})
 	if err != nil || r.ID != "CR-00001" || r.Path != "docs/changes/CR-00001.md" {
@@ -100,21 +100,9 @@ func TestDroppedRequestClosedNotDeleted(t *testing.T) {
 		!strings.Contains(got, "chapter: 3") || !strings.Contains(got, "template: change-request") {
 		t.Errorf("the open request reads:\n%s", got)
 	}
-	c, err := Close(w, "CR-00001", "the person dropped it")
-	if err != nil || c.Commit == "" {
-		t.Fatalf("Close: %+v, %v", c, err)
-	}
-	got := readFile(t, tree, r.Path)
-	if !strings.Contains(got, "state: closed") || !strings.Contains(got, "closed: the person dropped it") ||
-		!strings.Contains(got, "title: count lines too") {
-		t.Errorf("the closed request reads:\n%s", got)
-	}
 	l, _ := f.Log("HEAD")
-	if !strings.HasPrefix(l[0].Message, "close CR-00001: count lines too") || l[0].Trailers.Get(TrailerRecord) != "CR-00001" {
-		t.Errorf("the close commit reads %q", l[0].Message)
-	}
-	if _, err := Close(w, "CR-00001", "again"); err == nil {
-		t.Error("a closed request closed again; want a refusal")
+	if !strings.HasPrefix(l[0].Message, "change request CR-00001: count lines too") || l[0].Trailers.Get(TrailerRecord) != "CR-00001" {
+		t.Errorf("the commit reads %q", l[0].Message)
 	}
 }
 
@@ -181,35 +169,11 @@ func TestBadRecordsRefused(t *testing.T) {
 	if _, err := Request(w, ChangeRequest{Title: "x"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Close(w, "CR-00001", ""); err == nil {
-		t.Error("a close with no reason: done; want a refusal")
-	} else {
-		isRefusal(t, err)
-	}
-	if _, err := Close(w, "CR-00009", "gone"); err == nil {
-		t.Error("a close of a request that does not exist: done; want a refusal")
-	}
 	if ls, _ := tree.List("docs/decisions"); len(ls) != 0 {
 		t.Errorf("refused decisions wrote %v", ls)
 	}
 	if got := changed(t, f); len(got) != 0 {
 		t.Errorf("refusals left changes %v", got)
-	}
-}
-
-// V-6 (R4): a decision is never closed; a new one replaces it.
-func TestDecisionCannotBeClosed(t *testing.T) {
-	w, _, tree := workspace(t)
-	if _, err := Decide(w, photos()); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Close(w, "D-00001", "wrong")
-	isRefusal(t, err)
-	if !strings.Contains(err.Error(), "replaces") {
-		t.Errorf("the refusal %q does not name replaces", err)
-	}
-	if got := readFile(t, tree, "docs/decisions/D-00001.md"); strings.Contains(got, "closed") {
-		t.Errorf("the decision changed:\n%s", got)
 	}
 }
 

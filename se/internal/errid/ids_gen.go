@@ -725,10 +725,6 @@ const (
 	SettingsValue known = "cfg-014"
 	// SetupBroken: SE's hooks and installed files must be in force, or its checks do not run.
 	SetupBroken known = "chk-043"
-	// StateChangeClosed: The request for a change is closed already.
-	StateChangeClosed known = "cfg-046"
-	// StateChangeUnknown: The project has no request for a change with this number.
-	StateChangeUnknown known = "cfg-045"
 	// StateForeign: This folder is no SE project, so SE writes nothing here.
 	StateForeign known = "cfg-033"
 	// StateFormat: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
@@ -889,8 +885,6 @@ const (
 	VcBranchNone known = "vc-010"
 	// VcChangeIncomplete: A request for a change needs a title, and a reason when you close it.
 	VcChangeIncomplete known = "vc-026"
-	// VcChangeOther: The ID belongs to something else than a request for a change.
-	VcChangeOther known = "vc-027"
 	// VcConflict: Two branches changed the same lines, so Git cannot join them.
 	VcConflict known = "vc-014"
 	// VcCreateExists: This folder is a Git repository already, and SE does not make a second one.
@@ -1126,8 +1120,6 @@ func Errors() []Entry {
 		{ID: StateStepIncomplete, Name: "state.step.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: StateStepTests, Name: "state.step.tests", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateStepDocuments, Name: "state.step.documents", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateChangeUnknown, Name: "state.change.unknown", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: StateChangeClosed, Name: "state.change.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewAlready, Name: "state.new.already", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: StateNewName, Name: "state.new.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1416,7 +1408,6 @@ func Errors() []Entry {
 		{ID: VcDecisionIncomplete, Name: "vc.decision.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: VcDecisionUnknown, Name: "vc.decision.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: VcChangeIncomplete, Name: "vc.change.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: VcChangeOther, Name: "vc.change.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcCreateExists, Name: "vc.create.exists", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
 		{ID: VcCreateNoToken, Name: "vc.create.no-token", Level: "error", Fixed: "only the person decides this"},
 		{ID: VcCreateNameTaken, Name: "vc.create.name-taken", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},

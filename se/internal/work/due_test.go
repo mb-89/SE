@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/testkit/request"
 	"se/internal/work/state"
 )
 
@@ -17,7 +18,7 @@ func TestAWaitingChangeIsNamedAtItsGate(t *testing.T) {
 	x := newBus(t, r)
 	request := func(id, enters, when string) {
 		c := state.Request{ID: id, Enters: enters, When: when, State: "open", Idea: "an idea"}
-		if err := r.tree.Seed(c.Path(), c.Text()); err != nil {
+		if err := r.tree.Seed(c.Path(), request.Text(c)); err != nil {
 			t.Fatal(err)
 		}
 	}

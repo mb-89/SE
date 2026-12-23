@@ -14,6 +14,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/testkit/hubkit"
+	"se/internal/testkit/request"
 	wstate "se/internal/work/state"
 )
 
@@ -62,7 +63,7 @@ func TestTheStepsNameANewChangeRequest(t *testing.T) {
 		t.Fatalf("at open: %v", got)
 	}
 	r := wstate.Request{ID: "CR-4", Enters: "a", State: "open", Idea: "an idea"}
-	_ = tree.Seed(r.Path(), r.Text())
+	_ = tree.Seed(r.Path(), request.Text(r))
 	h.GivenMessages("items/changed", &msg.Item{Type: "item", V: msg.Version("item"), Path: r.Path(), Hash: "h", Fields: map[string]any{}})
 	for end := time.Now().Add(3 * time.Second); len(at()) == 0 && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 	}

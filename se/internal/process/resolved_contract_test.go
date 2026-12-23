@@ -8,6 +8,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/request"
 	wstate "se/internal/work/state"
 )
 
@@ -72,7 +73,7 @@ func TestWritesExampleCR4AtChapter3(t *testing.T) {
 	}
 	seed("process/steps.cue", "package model\n\nuses: {\n\t\"3.1\": #Step & {name: \"Needs\", owns: [\"docs/requirements/\"], renamed_from: [\"3.0\"]}\n\t\"3.2\": #Step & {name: \"Design\", inputs: [\"3.1\"], owns: [\"docs/design/\"]}\n}\n")
 	request := func(id, enters, state string) {
-		seed(wstate.RequestPath(id), string(wstate.Request{ID: id, Enters: enters, State: state, Idea: "an idea"}.Text()))
+		seed(wstate.RequestPath(id), string(request.Text(wstate.Request{ID: id, Enters: enters, State: state, Idea: "an idea"})))
 	}
 	request("CR-11", "3.1", "open")
 	request("CR-4", "3.0", "open")

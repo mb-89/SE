@@ -2,8 +2,6 @@
 package learn
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -189,9 +187,6 @@ func Settings() map[string]any {
 	}
 }
 
-// Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".
-func Hash(p string, data []byte) string { return p + " sha256=" + SHA256(data) }
-
 // Logged gives the sha256 (hex) of the last write of the file p that the log names, or "" (C06 logged).
 func Logged(x sio.IO, p string) (string, error) {
 	h, _, err := last(x, p)
@@ -216,12 +211,6 @@ func Transcript(x sio.IO) string {
 		}
 	}
 	return ""
-}
-
-// SHA256 is the hex sha256 of data, as Hash and Logged name it.
-func SHA256(data []byte) string {
-	h := sha256.Sum256(data)
-	return hex.EncodeToString(h[:])
 }
 
 // LoggedCall is the call E9.logged: {"path"} -> {"sha256": hex}, or {"sha256": null} when the log names none.

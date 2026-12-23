@@ -127,6 +127,7 @@ sentinel:
     remedy: tell the person to type /se:cfg set <key> <value>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [45, 46]
 errors:
   - id: cfg-001
     name: settings.not-in-force
@@ -379,18 +380,6 @@ errors:
     name: state.step.documents
     description: The step is not done, because the README does not lead to the list of the documents.
     remedy: add the line that the message gives to the README, then run the command again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: cfg-045
-    name: state.change.unknown
-    description: The project has no request for a change with this number.
-    remedy: use the number that the line proposes, or write a new file into docs/changes/
-    level: error
-    fixed: what the command needs is not there
-  - id: cfg-046
-    name: state.change.closed
-    description: The request for a change is closed already.
-    remedy: nothing to do; for a new idea write a new file into docs/changes/
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-047

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -329,4 +330,32 @@ func TestFence(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Set gives the YAML map old with the texts set, each a key and its value. A key that is new comes behind the one set before it, the
+// first at the end.
+func Set(old []byte, texts ...[2]string) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(old, &doc); err != nil {
+		return nil, err
+	}
+	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil, Lost{Cause: "the text is no YAML map"}
+	}
+	m := doc.Content[0]
+	at := len(m.Content)
+	for _, kv := range texts {
+		v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[1]}
+		i := 0
+		for i < len(m.Content) && m.Content[i].Value != kv[0] {
+			i += 2
+		}
+		if i < len(m.Content) {
+			m.Content[i+1], at = v, i+2
+			continue
+		}
+		m.Content = slices.Insert(m.Content, at, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[0]}, v)
+		at += 2
+	}
+	return YAML(old, &doc)
 }

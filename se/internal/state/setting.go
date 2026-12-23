@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -103,6 +104,9 @@ func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
 func (s Schema) value(key string, e settings.Entry) (any, error) {
 	def, ok := s[key]
 	if !ok {
+		if r := settings.NoLevel(errid.Entries(), key, projectFile); r != nil { // an old name of a key
+			return nil, errors.New(r.Cause + "; " + r.Remedy)
+		}
 		return nil, fmt.Errorf("no setting %s", key)
 	}
 	written := text(e.Value)

@@ -25,7 +25,6 @@ import (
 	"se/internal/settings"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
-	"se/internal/vc"
 	"se/std"
 )
 
@@ -117,8 +116,6 @@ func writers(t *testing.T) []writer {
 		old: [2]string{fmt.Sprintf("estimate_min: %v\n", c.(map[string]any)["estimate_min"])}, now: [2]string{"estimate_min: 77\n"},
 		run: patch("cards/"+id+".md", "/estimate_min", 77)})
 
-	const change = "---\n# from the talk\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [ F1, F2 ]\nstate: open\nmine: 'x'\n---\n\n\n  An idea.\n\nMore.\n\n\n"
-	const record = "---\nid: CR-00001\ntemplate: change-request\ntitle: \"An idea\"   # said twice\n\nmine: [a,b]\nstate: open\n---\n\n\nText.\n\n\n"
 	const item = "---\nid: F1\n\n# asked for\ntemplate: finding   # its form\nlist: [a,b]\nstate:   'open'\n---\nBody.  \n\n\n\ttabs\n"
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
 	const raid = "---\nformat: raid/1\nmine: x\n---\n\nWords.\n\n" + "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n" +
@@ -130,10 +127,6 @@ func writers(t *testing.T) []writer {
 		w.old, w.now = one(old, now)
 		ws = append(ws, w)
 	}
-	add("a change request closed", "docs/changes/CR-00001.md", record, "state: open\n", "state: closed\nclosed: not needed\n", func(x sio.IO) error {
-		_, err := vc.Close(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work"}, "CR-00001", "not needed")
-		return err
-	})
 	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x sio.IO) error {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))
 		h := busOf(t, x)

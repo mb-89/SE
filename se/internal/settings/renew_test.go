@@ -1,9 +1,11 @@
 package settings
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -113,3 +115,25 @@ func TestRenewTakesTheCommentIntoAMapThatIsThere(t *testing.T) {
 		}
 	}
 }
+
+// Renewed gives the settings file b with each old key as SE names it now: what se cfg renew writes. done says each key that moved with its value, and left each one that a person has to decide. A key that SE does not
+// know is not named: it can be one of a component.
+func Renewed(b []byte) (out []byte, done, left []string, err error) {
+	if _, probs := parse(ProjectFile, b); len(probs) > 0 {
+		return b, nil, nil, nil // what does not read is a finding, and nothing moves in it
+	}
+	o := &Service{Port: noHub{}}
+	l, err := o.layers([]file{{path: ProjectFile, data: b}})
+	if err != nil {
+		return b, nil, nil, err
+	}
+	if out, done, left, err = l.renewed(b); err != nil {
+		return b, nil, nil, err
+	}
+	return out, done, slices.DeleteFunc(left, func(s string) bool { return strings.HasSuffix(s, noKey) }), nil
+}
+
+// noHub is a port on which nobody writes: every value is its default.
+type noHub struct{ sio.HubPort }
+
+func (noHub) Read(name string, _ ...string) (sio.Value, error) { return sio.Value{Name: name}, nil }

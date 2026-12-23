@@ -141,58 +141,6 @@ func Request(w Workspace, cr ChangeRequest) (Recorded, error) {
 	})
 }
 
-// Close closes the change request id with the reason: state closed, the reason in closed. The file stays; SE never
-// deletes a record (R4). A decision is never closed: a new decision replaces it.
-func Close(w Workspace, id, reason string) (Recorded, error) {
-	reason = strings.TrimSpace(reason)
-	switch {
-	case strings.HasPrefix(id, decisionPfx):
-		return Recorded{}, refuse(errid.VcChangeOther, id+" is a decision; a decision is not closed",
-			"a decision stays as it was decided, so its reason stays readable",
-			"record a new decision whose replaces names "+id)
-	case !strings.HasPrefix(id, changePfx):
-		return Recorded{}, refuse(errid.VcChangeOther, id+" is no change request", "Close takes a CR-<id>", "name a change request")
-	case reason == "":
-		return Recorded{}, refuse(errid.VcChangeIncomplete, "closing "+id+" gives no reason", "a closed change request keeps why it was dropped",
-			"say why the idea is dropped")
-	}
-	p := recordPath(id)
-	b, err := w.Files.Read(p)
-	if err != nil {
-		return Recorded{}, refuse(errid.StateChangeUnknown, "no change request "+id+" ("+firstLine(err)+")", "Close takes an existing CR-<id>",
-			"name a change request of "+changesDir)
-	}
-	var f changeFile
-	if _, err := front(b, &f); err != nil {
-		return Recorded{}, refuse(errid.StateFormat, p+" cannot be read: "+firstLine(err), "a change request is front matter, then text",
-			"fix the front matter of "+p)
-	}
-	if f.State == "closed" {
-		return Recorded{}, refuse(errid.StateChangeClosed, id+" is closed already", "Close takes an open change request", "nothing to do")
-	}
-	now, err := closed(b, reason)
-	if err == nil {
-		err = keep.Replace(w.Files, p, w.By, b, now)
-	}
-	if err != nil {
-		return Recorded{}, refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "a close changes the state and the reason alone",
-			"repair "+p+" as the cause says, or close "+id+" again")
-	}
-	return commitRecord(w, id, "close "+id+": "+f.Title)
-}
-
-// closed gives the change request b with the state closed and the reason; all else in it stays.
-func closed(b []byte, reason string) ([]byte, error) {
-	f, _ := keep.Cut(b) // front has read it
-	h, err := keep.Set([]byte(f.Head), [2]string{"state", "closed"}, [2]string{"closed", reason})
-	var lost keep.Lost
-	if errors.As(err, &lost) {
-		return nil, lost.Below(1)
-	}
-	f.Head = string(h)
-	return f.Bytes(), err
-}
-
 // ReadDecision gives the decision id back from its file.
 func ReadDecision(w Workspace, id string) (Decision, error) {
 	b, err := w.Files.Read(recordPath(id))

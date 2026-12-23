@@ -39,15 +39,6 @@ func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 	return keep.YAML(b, doc)
 }
 
-// Unset gives the settings file b without key; the rest of the file stays as it is.
-func Unset(b []byte, key string) ([]byte, error) {
-	doc, top := tree(b)
-	if m, _, i := lookup(top, key); i >= 0 {
-		m.Content = slices.Delete(m.Content, i, i+2)
-	}
-	return keep.YAML(b, doc)
-}
-
 // index gives the index of the key k in the map m, or -1.
 func index(m *yaml.Node, k string) int {
 	if m.Kind != yaml.MappingNode {

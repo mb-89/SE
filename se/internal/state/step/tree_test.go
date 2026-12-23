@@ -32,7 +32,7 @@ func TestEveryPageOutlivesAStep(t *testing.T) {
 		if d.IsDir() || !strings.HasSuffix(p, ".md") {
 			return nil
 		}
-		b, err := os.ReadFile("../../../" + p)
+		b, err := os.ReadFile("../../../../" + p)
 		if err != nil {
 			return err
 		}

@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/keep"
 	"se/internal/state"
 	"se/internal/testkit/wild"
 	wstate "se/internal/work/state"
@@ -44,7 +43,7 @@ func TestAnyListKeepsItsText(t *testing.T) {
 	}
 }
 
-// Any front matter is read to its end, and a change request that is closed keeps the rest of it.
+// Any front matter is read to its end.
 func TestAnyFrontMatterIsRead(t *testing.T) {
 	m := wild.New(5)
 	for i := range 2500 {
@@ -53,21 +52,9 @@ func TestAnyFrontMatterIsRead(t *testing.T) {
 		if broken {
 			head += m.Broken()
 		}
-		said := m.Said
 		k, _ := wstate.FrontMatter([]byte(m.Form("---\n" + head + "---\n" + m.Markdown())))
 		if !broken && k["state"] != "open" {
 			t.Fatalf("text %d: the state is %q\n%s", i, k["state"], head)
-		}
-		now, err := keep.Set([]byte(head), [2]string{"state", "closed"}, [2]string{"reason", "a: # b"})
-		if err != nil {
-			if !broken {
-				t.Fatalf("text %d: %v\n%s", i, err, head)
-			}
-			continue
-		}
-		k, _ = wstate.FrontMatter([]byte("---\n" + string(now) + "---\n"))
-		if l, lost := wild.Lost(said, string(now)); lost || k["state"] != "closed" || k["reason"] != "a: # b" {
-			t.Fatalf("text %d\n%s\nbecomes\n%s\nwithout %q", i, head, now, l)
 		}
 	}
 }

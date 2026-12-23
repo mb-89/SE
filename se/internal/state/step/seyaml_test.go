@@ -31,6 +31,7 @@ func TestSeYamlMarksTheProject(t *testing.T) {
 }
 
 // T3 (ST1.5): the layers read se.yaml, nested and dotted keys; the chat file .se/sessions/<chat>.yaml beats it.
+// serves: F11.e, F35
 func TestLayersReadSeYaml(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("rule:\n  chk-035:\n    level: warning\nlearn.retro_every: 10\n"))

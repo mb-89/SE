@@ -1,7 +1,6 @@
 package state
 
 import (
-	"fmt"
 	"path"
 	"slices"
 	"strconv"
@@ -35,19 +34,6 @@ func (c Request) Path() string { return RequestPath(c.ID) }
 
 // RequestPath is the file of the change request id.
 func RequestPath(id string) string { return ChangesDir + "/" + id + ".md" }
-
-// Text is the file of the request.
-func (c Request) Text() []byte {
-	when, reason := "", ""
-	if c.When != "" {
-		when = "when: " + c.When + "\n"
-	}
-	if c.Reason != "" {
-		reason = "reason: " + c.Reason + "\n"
-	}
-	return fmt.Appendf(nil, "---\nformat: %s\nid: %s\nenters: %s\n%schanges: [%s]\nstate: %s\n%s---\n\n%s\n",
-		ChangeFormat, c.ID, c.Enters, when, strings.Join(c.Changes, ", "), c.State, reason, c.Idea)
-}
 
 // ParseRequest reads the text of the change request id. format is what its file says of its format.
 func ParseRequest(id string, b []byte) (c Request, format string) {
