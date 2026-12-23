@@ -132,11 +132,17 @@ func FrontMatter(b []byte) (map[string]string, string) {
 		return keys, string(b)
 	}
 	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok {
-			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		if k, v, ok := KeyOf(l); ok {
+			keys[k] = v
 		}
 	}
 	return keys, keep.LF(f.Body)
+}
+
+// KeyOf gives the key and the value of a line of a front matter. An indented line belongs to the key above it: it is none.
+func KeyOf(l string) (key, value string, ok bool) {
+	key, value, ok = strings.Cut(l, ":")
+	return strings.TrimSpace(key), strings.TrimSpace(value), ok && l[0] != ' ' && l[0] != '\t'
 }
 
 // List reads a front matter list, "[a, b]", as its items.

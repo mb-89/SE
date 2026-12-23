@@ -344,17 +344,16 @@ func filedRaid(f sio.Files) ([]entry, map[string]bool, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		front, ok := strings.CutPrefix(string(b), "---\n")
-		front, body, end := strings.Cut(front, "\n---\n")
-		if !ok || !end {
+		c, ok := keep.Cut(b)
+		if !ok {
 			continue
 		}
 		var v struct{ ID, Type, Probability, Impact, Tripwire, Fallback, From, Check, State string }
-		if err := yaml.Unmarshal([]byte(front), &v); err != nil {
+		if err := yaml.Unmarshal([]byte(c.Head), &v); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", p, err)
 		}
 		v.ID = cmp.Or(v.ID, id)
-		text, _, _ := strings.Cut(strings.TrimSpace(body), "\n\n")
+		text, _, _ := strings.Cut(strings.TrimSpace(keep.LF(c.Body)), "\n\n")
 		rows = append(rows, entry{v.ID, v.Type, strings.Join(strings.Fields(text), " "), v.Probability, v.Impact, v.Tripwire,
 			v.Fallback, v.From, v.Check})
 		closed[v.ID] = v.State != "" && v.State != "open" && v.State != "accepted"

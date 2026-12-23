@@ -192,8 +192,8 @@ func TestTheTextOfAPersonStays(t *testing.T) {
 		edit func(string) string
 		want string
 	}{
-		"a key of their own":    {line("---\nse:\n", "---\nowner: Kim # asks first\nse:\n"), " whole"},
-		"a comment on top":      {line("---\nse:\n", "---\n# ask Kim first\nse:\n"), " whole"},
+		"a key of their own":    {line("---\nse:\n", "---\nowner: us # asks first\nse:\n"), " whole"},
+		"a comment on top":      {line("---\nse:\n", "---\n# ask us first\nse:\n"), " whole"},
 		"a text above":          {line("```se:pugh\n", "Read this first.\n\n```se:pugh\n"), " whole"},
 		"a text below":          {func(b string) string { return b + "\nWe asked the drivers too.\n\n## More\n\n- one\n" }, " whole"},
 		"a comment in the data": {line("criteria:\n", "# from the workshop\ncriteria:\n\n"), " whole"},

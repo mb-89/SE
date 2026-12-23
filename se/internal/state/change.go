@@ -443,7 +443,7 @@ func withKeys(b []byte, keys ...string) []byte {
 	at := len(lines) - 1 // the last is the empty text behind the last line end
 	for _, kv := range keys {
 		key, _, _ := strings.Cut(kv, ":")
-		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := strings.Cut(l, ":"); return ok && strings.TrimSpace(k) == key }); i >= 0 {
+		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := wstate.KeyOf(l); return ok && k == key }); i >= 0 {
 			_, why, noted := strings.Cut(strings.TrimRight(lines[i], "\r\n"), " #")
 			if lines[i], at = kv+eol, i+1; noted {
 				lines[i] = kv + " #" + why + eol

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn/retro"
 	"se/internal/process/guards/shell"
 )
@@ -136,8 +137,11 @@ func RecordScripts(x sio.IO) (Record, error) {
 	first := "---\nformat: " + scriptsFormat + "\n---\n\n# Scripts\n\nEach one ran once in a session, and its output is beside it.\n\n"
 	list := cmp.Or(string(old), first)
 	add := func(line string) {
-		if !strings.Contains(list, line+"\n") {
-			list += line + "\n"
+		if eol := keep.EOL(list); !slices.Contains(strings.Split(keep.LF(list), "\n"), line) {
+			if !strings.HasSuffix(list, "\n") {
+				list += eol
+			}
+			list += line + eol
 		}
 	}
 	for _, g := range groups {
@@ -172,7 +176,7 @@ func RecordScripts(x sio.IO) (Record, error) {
 	if list == first {
 		return Record{Held: r.Held}, nil // nothing to keep
 	}
-	if err := x.Files.Write(r.Index, []byte(list), owner); err != nil {
+	if err := keep.Replace(x.Files, r.Index, owner, old, []byte(list)); err != nil {
 		return Record{}, err
 	}
 	untracked, changed, err := x.VCS.Uncommitted()
