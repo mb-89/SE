@@ -132,6 +132,7 @@ type Outcome struct {
 	Skips string
 	// Printed is all that the runners printed, for a run whose caller wants it.
 	Printed string
+	serves  map[string][]string // the requirements of each test that serves one (sight)
 	failed  []skip    // the languages whose tool did not run
 	none    []string  // the languages that SE has no runner for
 	built   []string  // the folders of the packages that were only compiled, and build
@@ -326,7 +327,15 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	for _, cause := range o.OverTime {
 		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(OverTimeRemedy)})
 	}
-	return o, keepResults(x, o.Results)
+	if state.Mode(x) != "SE" {
+		return o, nil
+	}
+	seen, err := sees(x, "")
+	if err != nil {
+		return o, err
+	}
+	o.serves = seen.serves
+	return o, keepSeen(x, o.Results, &seen)
 }
 
 // OverTimeRemedy is what helps after a package reached its time limit.
@@ -479,7 +488,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		}
 	}
 	var traced []string // last: the test command of the project gives results too
-	if more.proves() {
+	switch {
+	case !more.proves():
+	case len(ask.Names) > 0 && !ask.Every:
+		traced = o.servedLines()
+	default:
 		if traced, err = traceLines(x); err != nil {
 			return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 		}

@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -163,5 +164,36 @@ func TestABenchmarkAlone(t *testing.T) {
 	a := Test(x, []string{"a", "--", "-bench", "."}, nil)
 	if len(ran) != 1 || !strings.HasSuffix(ran[0], "m/a -bench .") || a.Note.Cause != "" || !strings.Contains(a.Result, "12 ns/op") {
 		t.Errorf("%q\n%+v", ran, a)
+	}
+}
+
+// A run of named tests tells of the requirements that these tests serve, and asks nothing of the others: it does not look for the texts
+// that changed in the project (E7.seen), nor for the results of the tests that did not run (E7.holds).
+// serves: F29.a
+func TestANamedRunTellsOfItsRequirements(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	asked := 0
+	x.Calls = sio.Calls{"E7.seen": func(x sio.IO, a json.RawMessage) (any, error) { asked++; return SeenCall(x, a) },
+		"E7.holds": func(x sio.IO, a json.RawMessage) (any, error) { asked++; return HoldsCall(x, a) }}
+	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n- R3: c\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1, R2\nfunc TestA(t *testing.T) {}\n\n// serves: R3\nfunc TestA2(t *testing.T) {}\n"))
+	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
+	var ran []string
+	flaggedGo(p, &ran, sio.Result{Stdout: aPasses})
+	a := Test(x, []string{"a", "TestA"}, nil)
+	for _, want := range []string{"requirements with every test passed: R1", "requirements with more tests: R2 (1 of 2 passed here); se check --trace"} {
+		if !strings.Contains(a.Result, want) {
+			t.Errorf("no %q in\n%s", want, a.Result)
+		}
+	}
+	if asked > 0 || strings.Contains(a.Result, "R3") {
+		t.Errorf("asked %d times for the whole project\n%s", asked, a.Result)
+	}
+	flaggedGo(p, &ran, sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"fail","Package":"m/a"}` + "\n"})
+	if a := Test(x, []string{"a", "TestA"}, nil); !strings.Contains(a.Result, "requirements that failed: R1, R2") {
+		t.Errorf("a failed test: %s", a.Result)
+	}
+	if Test(x, []string{"--all"}, nil); asked == 0 {
+		t.Error("a run of every test does not check every requirement")
 	}
 }

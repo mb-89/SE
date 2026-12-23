@@ -78,10 +78,16 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 // Served gives what a run of the tests sees, for its kept results: the text of each requirement that a test serves,
 // and the hash of each of these tests. Nil maps: no test names a requirement.
 func Served(x sio.IO) (texts, tests map[string]string, err error) {
+	texts, tests, _, err = Serving(x)
+	return texts, tests, err
+}
+
+// Serving is Served with the ids of the requirements that each test serves.
+func Serving(x sio.IO) (texts, tests map[string]string, serves map[string][]string, err error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
-		return nil, nil, t.broken
+		return nil, nil, nil, t.broken
 	}
 	for i, n := range g.nodes {
 		if n.Kind != kindTest {
@@ -89,12 +95,13 @@ func Served(x sio.IO) (texts, tests map[string]string, err error) {
 		}
 		for _, e := range g.above[i] {
 			if texts == nil {
-				texts, tests = map[string]string{}, map[string]string{}
+				texts, tests, serves = map[string]string{}, map[string]string{}, map[string][]string{}
 			}
 			texts[g.nodes[e.to].ID], tests[n.ID] = g.nodes[e.to].Text, n.Hash
+			serves[n.ID] = append(serves[n.ID], g.nodes[e.to].ID)
 		}
 	}
-	return texts, tests, nil
+	return texts, tests, serves, nil
 }
 
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
