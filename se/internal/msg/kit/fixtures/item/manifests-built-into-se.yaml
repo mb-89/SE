@@ -4769,6 +4769,9 @@
         text: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         topic: guard.card.direct-write
       - kind: guard
+        text: 'Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.'
+        topic: guard.private.send
+      - kind: guard
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
       - kind: rule
@@ -5182,6 +5185,12 @@
         match: []
         name: card.direct-write
         remedy: 'write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from https://mb-89.github.io/se-flow/dev/'
+      - expectation: nothing private leaves this computer for a host that everybody can read (F54.d)
+        help: 'Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.'
+        level: block
+        match: []
+        name: private.send
+        remedy: take it out, or write a neutral example such as user or example.org, then send it again
       - expectation: a command line the guard can read (DEC-U28 rule 5)
         help: The guard cannot see what the line runs.
         level: block
@@ -5190,7 +5199,7 @@
         remedy: write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: 00d8a6a5a188
+  hash: 7bf1c5b68353
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -6578,6 +6587,12 @@
         level: error
         name: private.note
         remedy: write what matters in the report of the session, and send that
+      - description: What was about to go to a host that everybody can read holds something private. SE stopped it.
+        fixed: the command stopped here, and nothing after it ran
+        id: vc-035
+        level: error
+        name: private.public
+        remedy: take out what the line names, then send again
     help:
       - kind: command
         text: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
@@ -6758,6 +6773,11 @@
         topic: vc-034
         was:
           - private.note
+      - kind: error
+        text: 'What was about to go to a host that everybody can read holds something private. SE stopped it. Remedy: take out what the line names, then send again.'
+        topic: vc-035
+        was:
+          - private.public
     io:
       - vcs
       - forge
@@ -6798,7 +6818,7 @@
     sentinel: []
     short: vc
     title: Version control
-  hash: bab1220d3080
+  hash: 67a8120266f3
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

@@ -99,6 +99,9 @@ func pushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if len(r.Blocking) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
 	}
+	if no := kept(x, remote, main, "se push"); no != nil {
+		return *no
+	}
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}

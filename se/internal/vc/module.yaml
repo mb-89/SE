@@ -210,6 +210,12 @@ errors:
     remedy: write what matters in the report of the session, and send that
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: vc-035
+    name: private.public
+    description: What was about to go to a host that everybody can read holds something private. SE stopped it.
+    remedy: take out what the line names, then send again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"

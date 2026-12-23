@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"path"
 	"regexp"
@@ -760,10 +759,17 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	return out, nil
 }
 
+// PrivateList gives the list of the private check: the public list, with the person's own at the path of the setting.
+func PrivateList(x sio.IO) (*private.List, error) {
+	at, _ := setting(x, private.KeyList)
+	where, _ := at.(string)
+	return private.LoadFrom(x, private.Config{List: where})
+}
+
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private
 // check finds. A text that is cut later goes through it before the cut, as no list knows half a token.
 func cleaner(x sio.IO) (func(string) string, error) {
-	list, err := privateList(x)
+	list, err := PrivateList(x)
 	if err != nil {
 		return nil, err
 	}
@@ -776,19 +782,6 @@ func cleaner(x sio.IO) (func(string) string, error) {
 		out, _ := list.Scrub(home(text))
 		return out
 	}, nil
-}
-
-// privateList gives the list of the private check, with the terms of the person.
-func privateList(x sio.IO) (*private.List, error) {
-	at, _ := setting(x, private.KeyList)
-	where, _ := at.(string)
-	return private.Load(private.Config{List: where}, x.Home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil, fs.ErrNotExist
-		}
-		return b, err
-	})
 }
 
 // The files that obs makes of the vault.

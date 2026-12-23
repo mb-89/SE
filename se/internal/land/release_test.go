@@ -347,3 +347,31 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// F54.d (WQ4.4): se release refuses a private term in a commit, and pushes no branch and no tag then.
+func TestSeededWorkRefusedByRelease(t *testing.T) {
+	for _, message := range []string{"feat: a", "feat: as Jane Roe said"} {
+		x, tree, g, _ := releaseWorld(t)
+		_ = tree.Seed(".se/private.local", []byte("Jane Roe\n"))
+		const far = "git@github.com:o/r.git"
+		bare := g.InitBare(far)
+		if err := g.AddRemote("origin", far); err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range []string{"main", "release"} {
+			if err := g.Push("origin", b); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := bare.Refs["release"]
+		commit(t, tree, g, "notes/a.txt", message)
+		a, _ := release(x, "y\n")
+		clean := message == "feat: a"
+		if (a.Kind == cli.Done) != clean || (bare.Refs["release"] != before) != clean || (len(bare.Tags) > 0) != clean {
+			t.Errorf("%q: %+v, the remote at %s with the tags %v", message, a, bare.Refs["release"], bare.Tags)
+		}
+		if tags, _ := g.Tags(); !clean && (len(tags) > 0 || strings.Contains(a.Note.Cause, "Roe") || !strings.HasSuffix(a.Note.Remedy, "then se release")) {
+			t.Errorf("%q: tags %v, %+v", message, tags, a.Note)
+		}
+	}
+}

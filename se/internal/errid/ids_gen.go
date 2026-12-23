@@ -483,6 +483,8 @@ const (
 	PrivateList known = "vc-032"
 	// PrivateNote: A note of yours was about to leave this machine as you wrote it. SE stopped it.
 	PrivateNote known = "vc-034"
+	// PrivatePublic: What was about to go to a host that everybody can read holds something private. SE stopped it.
+	PrivatePublic known = "vc-035"
 	// ProcessAct: A part of SE asked for the yes of a person for something that needs none.
 	ProcessAct known = "prc-011"
 	// ProcessGate: The process has no gate of this name.
@@ -1261,6 +1263,7 @@ func Errors() []Entry {
 		{ID: PrivateList, Name: "private.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateKind, Name: "private.kind", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateNote, Name: "private.note", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivatePublic, Name: "private.public", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: WorkAsk, Name: "work.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 	}
 }

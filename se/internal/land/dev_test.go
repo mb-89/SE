@@ -477,3 +477,36 @@ func TestPushComparesTheMergeOnce(t *testing.T) {
 		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
 	}
 }
+
+// F54.d (WQ4.4): se push refuses work with a private term when the remote is at a public host, and the remote is
+// unchanged. A host that the person's list calls not public takes it.
+func TestSeededWorkRefusedByPush(t *testing.T) {
+	for _, c := range []struct {
+		list string
+		want cli.Kind
+	}{{"Jane Roe\n", cli.Refusal}, {"Jane Roe\nhost:github\\.com\n", cli.Done}, {"Jane (Roe\n", cli.Refusal}} {
+		x, tree, g := world(t)
+		x.Home = "" // the list is then beside the settings of the project
+		_ = tree.Seed(".se/private.local", []byte(c.list))
+		const far = "https://github.com/o/r.git"
+		bare := g.InitBare(far)
+		if err := g.AddRemote("origin", far); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		before := bare.Refs["main"]
+		_ = tree.Seed("notes/b.md", []byte("Ask Jane Roe.\n"))
+		if _, err := g.Commit("work: ask", nil, []string{"notes/b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		a := Push(x, schema())
+		if a.Kind != c.want || (bare.Refs["main"] == before) != (c.want == cli.Refusal) {
+			t.Errorf("list %q: %+v, moved %v", c.list, a, bare.Refs["main"] != before)
+		}
+		if strings.Contains(a.Note.Cause, "Roe") || c.want == cli.Refusal && !strings.Contains(a.Note.Remedy, "se push") {
+			t.Errorf("the refusal: %+v", a.Note)
+		}
+	}
+}
