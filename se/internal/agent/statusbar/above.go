@@ -28,6 +28,7 @@ type Above struct {
 	Path  string        // of FoldersFile
 	Date  func() string // Feed.Date
 	Door  func() int    // Feed.Door
+	On    func() bool   // SE is installed: else no bar reads the file, and it is written for a folder above projects only
 
 	mu      sync.Mutex
 	feeds   map[string]Feed // by the top folder of a project
@@ -92,6 +93,9 @@ func (a *Above) read() map[string]Feed {
 
 // write writes the feeds of the folders when one of them changed. The caller holds the lock.
 func (a *Above) write() error {
+	if len(a.folders) == 0 && !a.On() {
+		return nil
+	}
 	old := a.read()
 	all := maps.Clone(old)
 	all[""] = a.sum(nil)

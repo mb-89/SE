@@ -30,3 +30,4 @@ rows:
   - {path: se/internal/testkit/cost/factor.json, kind: generated, reason: the overhaul test of the package writes it}
   - {path: se/tests/contracts/cases.json, kind: generated, reason: se/tests/contracts/write writes it}
   - {path: se/tests/judged/last.json, kind: generated, reason: the judged test writes it}
+  - {path: se/tests/stories/testdata/flow/state.json, kind: protocol, reason: the answers of GitHub as the stand-in for it gives them}
