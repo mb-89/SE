@@ -116,7 +116,7 @@ the body and the data, so there is one page shell. `sedoc.Template` gives its CU
 that, else as a download with the same name. The answers are in the page already (#2558). The parts
 that the microphone script drew are taken out first. The scripts draw them again when the
 file opens. The package `se/internal/pages/save`
-is made for pages that obs draws, and nothing calls it. It goes, with its entry in `se/cmd/se/testdata/unreached.yaml`.
+is made for pages that obs draws, and nothing calls it. It goes with #2988, or here if this issue is built first.
 
 **5. The snapshot.** Its rule asks one question, `item`: "the ID of the item to fill, or new". With `new` the form is
 empty and shows the defaults. With an ID it holds the item's values.
@@ -143,7 +143,7 @@ Save, the pages' start and the dictation of all pages.
 **8. What goes on the branch.** The branch `work/PG2.3` holds more than this. These parts go: `Server` in
 `se/internal/io/browser/serve.go`, the opening of a browser in `open.go`, `se/internal/pages/forms/serve.go`, the request
 `pages/show` with the command `se open`, `send` in `se/process/pages/form/page.js`, and the field "File in the project".
-From `main` goes `data.Open` with its doors in `se/internal/pages/data/open.go`: it is the older server and nothing calls it. `se cockpit` keeps its link.
+The older server in `main`, `se/internal/pages/data/open.go`, goes with #2988. What of it is still there goes here. `se cockpit` keeps its link.
 `find` in `part.go` asks as a page of the person today; it asks for whoever sent the request.
 
 **Tests**, in memory, red first, in `se/process/pages/form/form_test.go`:

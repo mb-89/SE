@@ -1,0 +1,133 @@
+---
+template: work-item
+template_version: 2
+kind: feature
+element: Pages
+serves: ["IF4.c", "IF5.a"]
+blocked_by: []
+where: ["se/internal/pages/data/", "se/internal/pages/save/", "se/internal/pages/review/review.go", "se/internal/pages/review/review_test.go", "se/internal/pages/module.yaml", "se/internal/io/browser/", "se/internal/app/cockpit.go", "se/internal/msg/contracts.cue", "se/internal/checks/boundary/imports_test.go", "se/internal/resolve/modules_test.go", "se/internal/msg/kit/fixtures/item/", "se/cmd/se/testdata/unreached.yaml", "ch5/i2/records.md"]
+refs: ["#2661, #2563 and #2570: closed, the pages that SE would have served", "#2560: the pages as files, and the start of se snapshot", "#2662: the open notes after a stop", "#2863: the counter of users in the hub", "#2986, OP5: the private page for notes"]
+inherited: ["#2661: the comments of a returned copy become notes"]
+guidance: [work agent, Go code, interfaces]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 60
+---
+# SE has no web server
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | From the owner's word: "You can remove the web server." |
+
+## Overview
+
+Goal: one thing less. SE serves no page of its own and opens no browser.
+
+Your questions, your decisions and your bless are issues, and you see them in the cockpit. The cockpit is the page of se-flow, not a
+page of SE. So nothing is left that a web server in SE would show.
+
+SE holds code for such a server today: it starts one for each page, opens the browser and takes answers from the page. No command
+reaches this code. This issue deletes it.
+
+**What you will notice:** nothing. `se cockpit` and `/se:cockpit` give the same link as before.
+
+**What stays:**
+
+- A page as a file. `se snapshot` makes it (#2560), and the agent shows it in the session.
+- The local socket for the hooks of Claude Code, and the hub that SE's own parts talk through. Neither shows a page.
+
+Outcome: SE's code holds no server for a page, and a test keeps it so.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Delete the server for pages." |
+| O2 | Which checks show it is done? | yes | | `TestOnlyTheLocalDoorListens`: no file of SE opens a web server but the one for the hooks (IF4.c). `TestAnotherPageIsRefused`: `pages/open` gives the cockpit's link, and refuses each other page (IF4.c). `TestSnapshotNeverGoesLive`: a page as a file holds no address of a server (IF5.a). |
+| O3 | Do the run flags follow the criteria? | yes | | Both in an API session: nothing needs you. Not trivial: it touches a contract text and the map of the doors. |
+
+Bottom line: the unused server for pages goes, and `se cockpit` stays as it is.
+
+## Design
+
+**1. What goes.** No program calls any of it.
+
+- `se/internal/pages/data/open.go` with `open_test.go`: `Open`, `OpenDoors`, `Server`, `Servers`, `Sidecar`, `Claims`, `Browser`,
+  `Opened` and `CloudLine`. It starts one `obs-html serve --live` for each page and opens the browser.
+- In `fakes_test.go` beside it: the fakes of these doors. In `snapshot_test.go`: `TestServedPageHasNoMarker`.
+- `se/internal/pages/save/`, the whole folder. It decides whether a page sends its answers to a server or saves them. A page
+  saves, always. The new Save is a script in the page itself (#2560).
+- `se/internal/io/browser/`, the whole folder. Its three functions build and read addresses for the two parts above.
+- In `se/internal/pages/review/review.go`: `Served` with `Poll`, and its test. It reads comments that a server wrote. `Intake` and
+  `Importer` stay: they read returned files.
+
+**2. What changes.**
+
+- `Module` in `se/internal/pages/data/serve.go` loses the field `Open`. The refusal of an unknown page moves there from
+  `se/internal/app/cockpit.go`, as `data.AnswerOpen(repo, ask)`. `Module` and `ServeCockpit` both call it, so there is one answer.
+- `pages/open` in `se/internal/msg/contracts.cue` says "gives the link of the cockpit". Its ask and its answer stay.
+- `se/internal/pages/module.yaml`: "and the obs process that serves the pages" goes. The outside thing `browser` gets a reason in
+  place of a door, `nodoor`: "SE starts no browser; a page saves itself". `browser/module.yaml` leaves the list in `modules_test.go`.
+- The head of `page.go` says today that each page is served first. It says from then on: a page is a file, made by `pages/snapshot`.
+- A new record in `ch5/i2/records.md`, with the next free number: "SE serves no page". It replaces "served first" in DEC-U54, and it
+  has the owner's words. One snapshot mechanism for all pages stays.
+
+**3. The list of unreached parts,** `se/cmd/se/testdata/unreached.yaml`:
+
+- The entry of `internal/pages/save` goes.
+- The entries that name #2661 name #2560: it starts the snapshots. Only `ReadBack` names the issue of OP1.
+- `most` gets the new, smaller number.
+
+**4. What stays, and why.**
+
+- `se/internal/io/localdoor/`: the socket for the hooks. It answers no page.
+- The hub, for SE's own parts.
+- `se cockpit`, `pages/snapshot`, `pages/import`, and the packages `frame`, `view` and `review`.
+- The counter of users in `se/internal/hub/claims.go`. Its last asker goes here, so its entry keeps naming #2863. That issue decides
+  whether the counter goes too.
+- The proof "page button" in the contracts. The designs of the gates, the release and the backlog change it, each for its own act.
+
+**5. The result of #2662.** Its half that is in `main` stays: the open notes are there again after SE was stopped. It is no code
+for a page. #2661 only waited for it. Its other half, `se/internal/agent/notes`, keeps notes on a private page of claude.ai.
+That needs no server of SE, so it is not removed here. OP5 of #2986 asks you about it.
+
+**6. The branches.** `work/PG4` and the server in `work/PG2.3` do not come into `main`. #2560 takes them out of its own branch. If #2560
+is built first, `open.go` and `save/` are gone already, and this issue deletes the rest.
+
+**Tests**, red first:
+
+- `TestOnlyTheLocalDoorListens` in `se/internal/checks/boundary/imports_test.go`: it reads each Go file that is no test. Only
+  `se/internal/io/localdoor` may name `http.Server`, `http.Serve`, `ListenAndServe` or `net.Listen`. It is red first with a planted
+  file. A second case: no folder `se/internal/io/browser`, and no text `obs-html serve` in the code.
+- `TestAnotherPageIsRefused` in `se/internal/pages/data/contract_test.go`: `cockpit` and no name give the link; `plan` is refused
+  with `pages.unknown`.
+- `TestSnapshotNeverGoesLive` stays, without its call of `Open`.
+- `TestEveryPartIsReached` passes with the shorter list.
+- `se test --update se/internal/resolve` writes the list of the manifests again.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | Gone: `data.Open` with its doors, `save.Open`, `save.Decide`, `browser.LiveLink`, `browser.Sends`, `browser.FileURL`, `review.Served`. New: `data.AnswerOpen`. Kept: `pages/open`, `pages/snapshot`, `pages/import`. |
+| D2 | Does it change a contract? | yes | | Only the sentence of `pages/open` that says what it does. Ask and answer stay the same. |
+| D3 | Which traps could sink the implementation? | yes | | (1) The socket for the hooks looks like a web server: it stays, and the test names it as the only one. (2) The check of the doors refuses an outside thing with no door and no reason: `browser` gets its reason in the same commit. (3) `http` is used for GitHub too: the test looks for servers, not for the import. (4) #2560 changes the same folder: whoever comes second joins first and deletes only what is left. |
+| D4 | Will the implementation be trivial? | no | | It deletes two packages and parts of two more, with their lists. |
+| D5 | Can the implementation run in an API session? | yes | | It needs no browser and nothing from you. |
+| D7 | Does the module state only things about itself? | yes | | Pages says of its own outside thing why it has no door. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | Delete the code now. | Leave it until #2560 is built. | Nothing calls it, and #2560 still waits for you. |
+| CH2 | Keep the request `pages/open`. | A new name for the cockpit's link. | `se cockpit`, the chat and the agent use it today. |
+| CH3 | A test forbids a second web server. | Only delete the code. | Nobody brings it back without seeing your decision. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | The comments of a returned copy become notes. | It is the one part of #2661 that needs no server, and no open issue holds it. | mechanism | `se/internal/pages/forms/part.go` must start it: it is outside `where`, and it comes with #2560. | An issue of its own, written when this one is built: connect `review.Importer` to the part `pages`, so that `se review import <file>` makes a note of each comment, marked "From outside, unverified". Tests: `TestReturnedCommentsBecomeNotes` and `TestSnapshotCanBeChanged` (IF5.a). | |
+
+Bottom line: `data.Open`, `save`, the browser door and `review.Served` go; the hooks' socket is the only one that a test allows.
