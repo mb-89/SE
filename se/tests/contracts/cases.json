@@ -12528,6 +12528,78 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.sedoc.vc/read.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc vc/read: Takes the answer of example \"the remotes\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.vc/read.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.sedoc.vc/read.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc vc/read: Takes the answer of example \"the newest commit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.vc/read.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.sedoc.vc/read.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc vc/read: Passes on the refusal of error case \"a ref with no commit\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.vc/read.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.settings.cfg/get.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "settings cfg/get: Answers example \"one key\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
@@ -12972,6 +13044,78 @@
   "run": {
    "args": {
     "case": "CT.settings.cfg/set.16"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.files/changed.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings files/changed: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.files/changed.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.files/changed.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings files/changed: Reads example \"an edit of a.go\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.files/changed.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.files/changed.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings files/changed: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.files/changed.3"
    },
    "call": "pending"
   },

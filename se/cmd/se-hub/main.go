@@ -69,7 +69,7 @@ func run(env map[string]string) int {
 	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Runs: runs, Program: func() string { return programs.StampOf(start) },
 		Gone: func() bool { return files.Gone(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}

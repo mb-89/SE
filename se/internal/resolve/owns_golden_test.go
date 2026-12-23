@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/resolve"
 )
 
@@ -47,9 +48,10 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := oldTables(t)
 	got := resolve.BuiltinTable()
 	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
-		".se/frozen/":      "sedoc",   // the kept versions of the templates (PS2.3)
-		"docs/manifest.md": "work",    // the list of the documents (Story 8)
-		"skills/.gitkeep":  "process"} // the folder of a module's skills (PS6.1)
+		".se/frozen/":       "sedoc",   // the kept versions of the templates (PS2.3)
+		"docs/manifest.md":  "work",    // the list of the documents (Story 8)
+		".se/size.said.txt": "work",    // SE told the project's size
+		"skills/.gitkeep":   "process"} // the folder of a module's skills (PS6.1)
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}
@@ -57,7 +59,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}
-	old.Local = append(old.Local, ".se/ids.local") // VC2.6
+	old.Local = append(old.Local, ".se/ids.local", ".se/size.said.txt")
 	slices.Sort(old.Local)
 	if !slices.Equal(got.Local, old.Local) {
 		t.Errorf("local %v, want %v", got.Local, old.Local)
@@ -85,7 +87,7 @@ func TestPathOwnedTwice(t *testing.T) {
 	a, _ := resolve.Parse("a/module.yaml", []byte("template: manifest/1\nelement: a\nowns:\n  - {path: docs/x.md}\n"))
 	b, _ := resolve.Parse("b/module.yaml", []byte("template: manifest/1\nelement: b\nowns:\n  - {path: docs/x.md}\n"))
 	_, errs := resolve.Owns([]*resolve.Manifest{a, b})
-	if len(errs) != 1 || errs[0].ID != resolve.IDOwnedTwice || !strings.Contains(errs[0].Cause, "a and by b") {
-		t.Errorf("errors %v; want one %s that names a and b", errs, resolve.IDOwnedTwice)
+	if len(errs) != 1 || errs[0].ID != errid.ResolveOwnsTwo || !strings.Contains(errs[0].Cause, "a and by b") {
+		t.Errorf("errors %v; want one %s that names a and b", errs, errid.ResolveOwnsTwo)
 	}
 }

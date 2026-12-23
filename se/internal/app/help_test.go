@@ -41,7 +41,7 @@ func TestHelp(t *testing.T) {
 	if code, out, errs := run(x, "", "help", "-h"); code != 0 || !strings.HasPrefix(out, "usage: se help [<question>]\n") || errs != "" {
 		t.Errorf("se help -h: %d %q %q", code, out, errs)
 	}
-	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
+	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: cli.command.unknown: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
 	x.Hub = nil // help and status read the hub; this world has none

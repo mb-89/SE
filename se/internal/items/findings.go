@@ -106,6 +106,12 @@ func (r *Reporter) Index(x *Index) error {
 	return r.Set(partTemplate, r.templateFindings(x))
 }
 
+// versionsRestOn says whether the version findings rest on the file p: it holds the versions of the project's modules, or
+// it is a kept version of a template.
+func versionsRestOn(p string) bool {
+	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/")
+}
+
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
 // (PS2.3).
 func (r *Reporter) versionFindings(x *Index) []msg.Finding {
@@ -230,6 +236,10 @@ func finding(rule, id, p, cause, expectation, remedy string) msg.Finding {
 		Remedy: remedy, Link: "se help " + rule}
 }
 
+// ofATool says whether p is in a folder that a tool keeps for itself, such as .claude or .github. The tool reads the front
+// matter there by its own rule.
+func ofATool(p string) bool { return strings.HasPrefix(p, ".") && strings.Contains(p, "/") }
+
 // IndexFindings gives the findings of the index, sorted by id: an unreadable front matter, and each link target
 // of an item that reaches no item (missing or ambiguous). Two links to one target in one item give one finding.
 func IndexFindings(x *Index) []msg.Finding {
@@ -237,7 +247,7 @@ func IndexFindings(x *Index) []msg.Finding {
 	defer x.mu.RUnlock()
 	byID := map[string]msg.Finding{}
 	for p, e := range x.entries {
-		if e.Problem != "" {
+		if e.Problem != "" && !ofATool(p) {
 			id := RuleUnreadable + "@" + p
 			byID[id] = finding(RuleUnreadable, id, p, "the front matter of "+p+" is not YAML: "+e.Problem,
 				"the front matter of every item is YAML", "fix the front matter of "+p)

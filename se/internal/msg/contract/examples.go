@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -32,8 +33,8 @@ func Full(root fs.FS) (*Checker, error) {
 	for _, f := range ExampleFiles(root) {
 		b, err := fs.ReadFile(root, f)
 		if err != nil {
-			return nil, &msg.Refusal{ID: IDCompile, Cause: f + ": " + err.Error(),
-				Expectation: "each examples.cue is readable", Remedy: "check the file", Link: msg.Contracts}
+			return nil, msg.Refuse(errid.MsgContractCompile, f+": "+err.Error(),
+				"each examples.cue is readable", "check the file").See(msg.Contracts)
 		}
 		files = append(files, File{Name: f, Src: string(b)})
 	}

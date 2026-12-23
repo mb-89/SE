@@ -273,7 +273,7 @@
    "C22.u2"
   ],
   "claims": [
-   "Q6.v: update across releases: a project made with 7.1.0 works with 7.2.0 at the next session start, without a manual migration"
+   "Q6.v: update across releases: a project made with 7.1.0 works with 7.3.0 at the next session start, without a manual migration"
   ],
   "level": "system",
   "reqs": [
@@ -295,7 +295,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    },
@@ -348,7 +348,7 @@
     "a systematic engineering agent"
    ],
    "files": {
-    "{install}/apm.lock": "\"se\": \"7.2.0\""
+    "{install}/apm.lock": "\"se\": \"7.3.0\""
    }
   },
   "status": "ready",
@@ -364,7 +364,7 @@
    "C22.u2"
   ],
   "claims": [
-   "Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from 7.2.0"
+   "Q6.v: fall back across releases: the same project works with 7.1.0 after a fallback from 7.3.0"
   ],
   "level": "system",
   "reqs": [
@@ -386,7 +386,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    },
@@ -409,7 +409,7 @@
     }
    },
    {
-    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.2.0"
+    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.3.0"
    }
   ],
   "run": {

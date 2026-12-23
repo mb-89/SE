@@ -221,6 +221,59 @@ func TestKeepAnswers(t *testing.T) {
 	}
 }
 
+// findingIDs gives the IDs of the findings in v, sorted.
+func findingIDs(v sio.Value) []string {
+	var out []string
+	for _, m := range v.Messages {
+		if f, ok := m.(*msg.Finding); ok {
+			out = append(out, f.ID)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// The daemon's index tells its findings by itself: those of the files at its start, those of an edit, and those that come
+// with another version of a module of the project.
+func TestKeepTellsItsFindings(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", "---\nid: A\n---\n[[gone]]\n")
+	w.seed("docs/r.md", "---\nse:\n  template: acme/risk@1.0.0\n  id: r\n---\n")
+	w.seed("se.yaml", "components: {acme: {version: v1.0.0}}\n")
+	w.commit()
+	src := watch.NewFake()
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return src, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	reader, err := w.bus.Port("pages") // a reader of findings/items in the wiring
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait := func(what string, want ...string) {
+		t.Helper()
+		var v sio.Value
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if v, err = reader.Read(FindingsName); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Equal(findingIDs(v), want) {
+				return
+			}
+		}
+		t.Fatalf("%s: the findings are %v (unknown: %v); want %v", what, findingIDs(v), v.Unknown, want)
+	}
+	gone := "items.link-missing@docs/a.md#gone"
+	wait("the start", gone)
+	w.seed("se.yaml", "components: {acme: {version: v2.0.0}}\n")
+	src.Write("se.yaml")
+	wait("another version of acme", gone, "items.template-version-missing@docs/r.md")
+	w.seed("docs/a.md", named("A", ""))
+	src.Write("docs/a.md")
+	wait("an edit", "items.template-version-missing@docs/r.md")
+}
+
 // The folder of the project went and another one came at its path, as after a new clone. The index is of the old one: it
 // starts anew, and tells each reader that nothing it knew holds. No ask is needed when the watcher heard of it.
 func TestKeepFollowsAnotherFolder(t *testing.T) {

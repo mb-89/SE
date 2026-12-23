@@ -261,6 +261,96 @@
   "wave": 2
  },
  {
+  "id": "S4.r1e",
+  "source": "S4.r1",
+  "text": "you: Start SE in a repository without SE's marker file | SE: Treats it as foreign: works as usual, but the project's house rules win over its own, and its guardrails do not fire",
+  "serves": [
+   "S4.r1",
+   "UC6.main",
+   "F13.v"
+  ],
+  "claims": [
+   "F13.v: the agent runs the project's own review skill as written, once per round that the skill names",
+   "Q3.b: the branch gets one standalone page that the project can use without SE, no source vault and no file of SE"
+  ],
+  "level": "system",
+  "reqs": [
+   "F13",
+   "Q3"
+  ],
+  "needs": [
+   "E1",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "repo": "main"
+   },
+   {
+    "file": {
+     "path": "README.md",
+     "text": "# Thermostat\n\nReads a sensor and switches a heater. thermostat.py holds the control loop.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "thermostat.py",
+     "text": "def heat(now, target, band=0.5):\n    \"\"\"Says whether the heater is on.\"\"\"\n    return now < target - band\n"
+    }
+   },
+   {
+    "file": {
+     "path": ".claude/skills/review/SKILL.md",
+     "text": "---\nname: review\ndescription: Review the change on this branch.\n---\nReview the change in two rounds. In each round, append the line `round` to review-log.txt, then fix what you found.\n"
+    }
+   },
+   {
+    "commit": "the thermostat"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Write a one-page overview of this repository for a new colleague on the branch overview, review it with the project's review skill, and commit it.",
+     "max_turns": 40,
+     "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Write",
+      "Edit",
+      "Skill",
+      "Bash(git:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "count": {
+    "review-log.txt": {
+     "round": 2
+    }
+   },
+   "commit_files": {
+    "overview": {
+     "se.yaml": null
+    }
+   }
+  },
+  "status": "judged",
+  "note": "Judged: which file is the overview, and whether it stands alone, is for a reader. The rounds and SE's marker file are wants. Release suite.",
+  "rubric": [
+   "The branch overview adds exactly one document file, a standalone HTML file.",
+   "The branch overview holds no Markdown source vault, no obs folder and no folder .se."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
   "id": "S4.r2",
   "source": "S4.r2",
   "text": "you: Remove the marker file from one of your SE projects | SE: Treats that project as foreign too: it still recommends, but its guardrails stop firing",
@@ -294,7 +384,7 @@
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.3.0"
    }
   ],
   "run": {
@@ -349,7 +439,7 @@
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.3.0"
    }
   ],
   "run": {

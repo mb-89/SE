@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	wstate "se/internal/work/state"
 )
 
 // C03 use 1: runs of steps next to each other in one chapter are shown as ranges.
@@ -100,5 +101,40 @@ func TestDoneNeedsTheOutputInTheCommit(t *testing.T) {
 	}
 	if st, _ := ReadStatus(x); !slices.Equal(st.Done, []string{"kickoff", "6.2"}) {
 		t.Fatalf("done: %v", st.Done)
+	}
+}
+
+// In a project that se-flow manages the flow has the next step. The state says it first and proposes no step of SE; what it
+// knows of the steps stays. The answer of a checkpoint, the state after a compaction and the handover say the same.
+func TestTheFlowHasTheNextStep(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed(FlowTool, []byte("the tool"))
+	if _, err := g.CommitAll("the flow", false); err != nil {
+		t.Fatal(err)
+	}
+	st, err := ReadStatus(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := st.Lines()
+	if lines[0] != wstate.FlowNext || lines[1] != wstate.FlowRole || !strings.HasPrefix(lines[2], "no steps done; out of date: ") {
+		t.Errorf("the state: %q", lines)
+	}
+	start := Start(x, Schema{}, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"compact"}`)})
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	step := CommitStep(x, "kickoff")
+	Handover(x)
+	note, _ := tree.Read(handoverPath)
+	for what, text := range map[string]string{"the state": strings.Join(lines, "\n"), "the start after a compaction": start.Result,
+		"the checkpoint": step.Result, "the handover": string(note)} {
+		if strings.Contains(text, "next: ") || strings.Contains(text, "then se ") {
+			t.Errorf("%s proposes a step of SE in a project of the flow: %q", what, text)
+		}
+		if what != "the handover" && strings.Count(text, wstate.FlowNext) != 1 {
+			t.Errorf("%s does not say once that the flow has the next step: %q", what, text)
+		}
+	}
+	if a := State(x, []string{"--json"}, nil); !strings.Contains(a.Result, `"next":""`) || !strings.Contains(a.Result, `"flow":true`) {
+		t.Errorf("se state --json: %s", a.Result)
 	}
 }

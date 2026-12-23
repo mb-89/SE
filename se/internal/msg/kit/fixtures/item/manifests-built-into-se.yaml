@@ -10,7 +10,92 @@
       - cmd/se-hook
     commands: []
     element: agent
-    help: []
+    errors:
+      - description: The command cannot be typed in a session.
+        id: agent.command.place
+        remedy: run it in the shell with se, or ask the agent
+      - description: The word names a group of commands, not one command.
+        id: agent.command.group
+        remedy: type one of the commands that the line names; add -h for its usage
+      - description: The hub does not open the project of the session, so SE checks no call of the agent there.
+        id: agent.workspace.closed
+        remedy: run se status in the project; it starts or joins the hub
+      - description: The check of a tool call gave no verdict, so the call passed unchecked.
+        id: agent.verdict.none
+        remedy: run RUNME setup install, which starts a new hub
+      - description: An entry of SE's hook table is none that the harness takes, so SE writes no hooks.
+        id: agent.hook.invalid
+        remedy: fix the hook table of the plugin, or run RUNME setup install --new-port
+      - description: The status is of a newer SE than the one that reads it.
+        id: agent.status.newer
+        remedy: update se
+      - description: SE reads the transcripts of Claude Code only.
+        id: agent.transcript.harness
+        remedy: read the tokens of another harness from its usage stream
+      - description: The session has no artifact tools, so it cannot keep notes in an artifact.
+        id: agent.artifact.none
+        remedy: keep the note on this machine
+      - description: The request for the notes artifact lacks a part, or asks for something that is not there.
+        id: agent.artifact.ask
+        remedy: send what the line names
+      - description: The session did not yet write or read the note in the notes artifact.
+        id: agent.artifact.unseen
+        remedy: keep the local copy; the note is written or read on a later step
+      - description: SE deletes a note only after it read it in the notes artifact.
+        id: agent.artifact.unread
+        remedy: ask for a fresh read of the notes artifact, then delete
+      - description: The note changed in the notes artifact since SE read it.
+        id: agent.artifact.changed
+        remedy: read the notes artifact again, check the note, then delete it
+      - description: The arguments of the tool do not fit its schema.
+        id: mcp.args.invalid
+        remedy: call the tool with the arguments that its schema lists
+      - description: The connection between your agent and SE stopped with an error.
+        id: mcp.failed
+        remedy: restart the agent; it starts the connection again
+    help:
+      - kind: error
+        text: 'The command cannot be typed in a session. Remedy: run it in the shell with se, or ask the agent.'
+        topic: agent.command.place
+      - kind: error
+        text: 'The word names a group of commands, not one command. Remedy: type one of the commands that the line names; add -h for its usage.'
+        topic: agent.command.group
+      - kind: error
+        text: 'The hub does not open the project of the session, so SE checks no call of the agent there. Remedy: run se status in the project; it starts or joins the hub.'
+        topic: agent.workspace.closed
+      - kind: error
+        text: 'The check of a tool call gave no verdict, so the call passed unchecked. Remedy: run RUNME setup install, which starts a new hub.'
+        topic: agent.verdict.none
+      - kind: error
+        text: 'An entry of SE''s hook table is none that the harness takes, so SE writes no hooks. Remedy: fix the hook table of the plugin, or run RUNME setup install --new-port.'
+        topic: agent.hook.invalid
+      - kind: error
+        text: 'The status is of a newer SE than the one that reads it. Remedy: update se.'
+        topic: agent.status.newer
+      - kind: error
+        text: 'SE reads the transcripts of Claude Code only. Remedy: read the tokens of another harness from its usage stream.'
+        topic: agent.transcript.harness
+      - kind: error
+        text: 'The session has no artifact tools, so it cannot keep notes in an artifact. Remedy: keep the note on this machine.'
+        topic: agent.artifact.none
+      - kind: error
+        text: 'The request for the notes artifact lacks a part, or asks for something that is not there. Remedy: send what the line names.'
+        topic: agent.artifact.ask
+      - kind: error
+        text: 'The session did not yet write or read the note in the notes artifact. Remedy: keep the local copy; the note is written or read on a later step.'
+        topic: agent.artifact.unseen
+      - kind: error
+        text: 'SE deletes a note only after it read it in the notes artifact. Remedy: ask for a fresh read of the notes artifact, then delete.'
+        topic: agent.artifact.unread
+      - kind: error
+        text: 'The note changed in the notes artifact since SE read it. Remedy: read the notes artifact again, check the note, then delete it.'
+        topic: agent.artifact.changed
+      - kind: error
+        text: 'The arguments of the tool do not fit its schema. Remedy: call the tool with the arguments that its schema lists.'
+        topic: mcp.args.invalid
+      - kind: error
+        text: 'The connection between your agent and SE stopped with an error. Remedy: restart the agent; it starts the connection again.'
+        topic: mcp.failed
     hooks:
       - command: '{install}/bin/se-hook --harness claude'
         event: SessionStart
@@ -188,7 +273,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ad724b65f8aa
+  hash: 7be39747aa03
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -213,6 +298,157 @@
         purpose: start a release - run every check at full strictness, then ask to release
         request: release/start
     element: checks
+    errors:
+      - description: More than one error stops the push. Nothing was pushed.
+        id: land.push.blocked
+        remedy: repair each error that stands below the line, commit, then run se push again
+      - description: Your branch has nothing new to push.
+        id: land.nothing
+        remedy: commit your work first; se <step> commits the output of a step
+      - description: Your branch and the one on the remote both have commits that the other lacks.
+        id: land.apart
+        remedy: join them with the git merge that the line gives, then run the command again
+      - description: A file that Git does not know stands where the other branch has a file of the same name.
+        id: land.checkout
+        remedy: move your file out of the way, then run the command again
+      - description: You changed files and did not commit them. A release takes only what is committed and pushed.
+        id: land.uncommitted
+        remedy: commit and push them, or put them aside with git stash; then run se release again
+      - description: Another se push or se release works in this folder.
+        id: land.busy
+        remedy: wait until it ends, then run the command again
+      - description: An earlier se push or se release stopped half way. Your changes are safe.
+        id: land.half-way
+        remedy: do what the line says; to put everything back, run se push
+      - description: SE could not give you back the files as they were before the push. They are safe in Git.
+        id: land.put-back
+        remedy: follow the commands in the line one by one
+      - description: This project works with cards, and the work of a card is pushed from its own branch.
+        id: land.branch.card
+        remedy: change to the branch of your card, as the line says
+      - description: The branch cannot move, because another folder of yours has it open with changes.
+        id: land.branch.held
+        remedy: commit or stash the changes in that folder, then run the command again
+      - description: The project has no remote, so your work is on this machine only.
+        id: land.remote.none
+        remedy: add a remote as the line shows, if you want a copy elsewhere
+      - description: SE cannot read the project on its remote.
+        id: land.remote.silent
+        remedy: check your network and your login, then run the command again
+      - description: The remote did not take the push. Nothing changed there.
+        id: land.remote.refused
+        remedy: do what the remote says in the line, then run the command again
+      - description: Somebody else pushed in the meantime, so the release was not pushed.
+        id: land.remote.moved
+        remedy: run se release again
+      - description: Nothing changed since the last release.
+        id: land.release.nothing
+        remedy: push new work first
+      - description: A step of the release failed, so nothing was released.
+        id: land.release.failed
+        remedy: do what the line says, then run se release again
+      - description: A release needs a clean project, and some findings are still open. Warnings count too.
+        id: land.release.findings
+        remedy: repair the findings that the line names, then run se release again
+      - description: A check lacks something that it needs, so it could not check.
+        id: checks.input
+        remedy: do what the line says, then run the command again
+      - description: The checks could not run to their end.
+        id: checks.failed
+        remedy: do what the line says, then run the command again
+      - description: SE cannot read or keep the list of its findings.
+        id: checks.findings
+        remedy: run the command again; SE then starts its background program
+      - description: The file is not in this project, so SE does not check it.
+        id: checks.outside
+        remedy: name a file of the project
+      - description: The project has no file of this name.
+        id: checks.file.unknown
+        remedy: check the name; the line shows one that is close
+      - description: A part of SE asked for a check in a form that does not work.
+        id: checks.ask
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: SE cannot read which work rests on which requirement.
+        id: checks.trace.unread
+        remedy: do what the line says, then run the command again
+      - description: Nothing in the project has this ID.
+        id: checks.trace.unknown
+        remedy: check the ID; the line shows one that is close, or how to give an item its ID
+      - description: You say that something still fits, and others need to know why.
+        id: checks.fits.no-reason
+        remedy: add --why and the reason
+      - description: Nobody asked for a look at this item, so there is nothing to close.
+        id: checks.fits.nothing-open
+        remedy: se check --trace lists the items that wait for a look
+      - description: A check of SE made a finding without saying what it expects. This is a fault of SE.
+        id: checks.finding.rule
+        remedy: report the line; if you build SE yourself, add the expectation of the rule
+      - description: A check of SE made a finding without a cause. This is a fault of SE.
+        id: checks.finding.closed
+        remedy: report the line
+      - description: A check of SE made two findings with one name. This is a fault of SE.
+        id: checks.finding.twice
+        remedy: report the line
+      - description: Tests fail, so SE does not go on.
+        id: testsel.red
+        remedy: make the tests that the line names pass, then run the command again
+      - description: The tests could not run, so nobody knows whether they pass.
+        id: testsel.stopped
+        remedy: make them run as the line says, or name your own test command with se config set tests.command
+      - description: SE could not run the tests to their end.
+        id: testsel.failed
+        remedy: do what the line says, then run se test again
+      - description: No test or function fits this name.
+        id: testsel.unknown
+        remedy: give the path of a test, a file or a folder from the top of the project
+      - description: The project has no commit yet, and SE tests what changed since the last one.
+        id: testsel.no-commit
+        remedy: make the first commit, then run se test again
+      - description: No stored result changed. The test stores none, or it is the same as before.
+        id: testsel.golden.none
+        remedy: name a test that stores its result; when such a test fails, it names the command
+      - description: SE has no result of the tests for this state of the project.
+        id: testsel.results.none
+        remedy: run se test, then run the command again
+      - description: SE could not store the results of the tests.
+        id: testsel.results.unkept
+        remedy: check that the disk has room and that you may write in the folder .se, then run the command again
+      - description: A part of SE asked for a release in a form that does not work.
+        id: release.bad-ask
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: A release runs already.
+        id: release.running
+        remedy: wait until it ends; se status shows it
+      - description: The release could not start.
+        id: release.no-start
+        remedy: do what the line says, then run se release again
+      - description: SE cannot tell how far the release is.
+        id: release.bad-status
+        remedy: run se release again
+      - description: A newer SE than yours started the release.
+        id: release.newer-status
+        remedy: update SE, then run se release again
+      - description: Git could not join the main branch and the release branch.
+        id: release.merge-failed
+        remedy: do what the line says, then run se release again
+      - description: An element made a call that its test does not expect. Only the tests of SE show this.
+        id: testkit.script
+        remedy: add the call to the test, or correct the element
+      - description: A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this.
+        id: testkit.hub
+        remedy: correct the test
+      - description: An element used the connection of another element. Only the tests of SE show this.
+        id: testkit.port
+        remedy: let the element open its own port
+      - description: SE refused the call that a test made. Only the tests of SE show this.
+        id: testkit.refused
+        remedy: read the cause in the line; it is the one that a person would get
+      - description: The tests of SE that change a repository run only in the one that is made for them.
+        id: tests.sandbox.url
+        remedy: give the address of the sandbox repository
+      - description: The copy of the sandbox repository cannot be put back to its start.
+        id: tests.sandbox.clone
+        remedy: delete the copy and clone the sandbox again
     help:
       - kind: command
         text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
@@ -289,6 +525,156 @@
       - kind: guard
         text: A link in the repository to a file outside it lets a later write leave the repository.
         topic: guard.files.link-outside
+      - kind: error
+        text: 'More than one error stops the push. Nothing was pushed. Remedy: repair each error that stands below the line, commit, then run se push again.'
+        topic: land.push.blocked
+      - kind: error
+        text: 'Your branch has nothing new to push. Remedy: commit your work first; se <step> commits the output of a step.'
+        topic: land.nothing
+      - kind: error
+        text: 'Your branch and the one on the remote both have commits that the other lacks. Remedy: join them with the git merge that the line gives, then run the command again.'
+        topic: land.apart
+      - kind: error
+        text: 'A file that Git does not know stands where the other branch has a file of the same name. Remedy: move your file out of the way, then run the command again.'
+        topic: land.checkout
+      - kind: error
+        text: 'You changed files and did not commit them. A release takes only what is committed and pushed. Remedy: commit and push them, or put them aside with git stash; then run se release again.'
+        topic: land.uncommitted
+      - kind: error
+        text: 'Another se push or se release works in this folder. Remedy: wait until it ends, then run the command again.'
+        topic: land.busy
+      - kind: error
+        text: 'An earlier se push or se release stopped half way. Your changes are safe. Remedy: do what the line says; to put everything back, run se push.'
+        topic: land.half-way
+      - kind: error
+        text: 'SE could not give you back the files as they were before the push. They are safe in Git. Remedy: follow the commands in the line one by one.'
+        topic: land.put-back
+      - kind: error
+        text: 'This project works with cards, and the work of a card is pushed from its own branch. Remedy: change to the branch of your card, as the line says.'
+        topic: land.branch.card
+      - kind: error
+        text: 'The branch cannot move, because another folder of yours has it open with changes. Remedy: commit or stash the changes in that folder, then run the command again.'
+        topic: land.branch.held
+      - kind: error
+        text: 'The project has no remote, so your work is on this machine only. Remedy: add a remote as the line shows, if you want a copy elsewhere.'
+        topic: land.remote.none
+      - kind: error
+        text: 'SE cannot read the project on its remote. Remedy: check your network and your login, then run the command again.'
+        topic: land.remote.silent
+      - kind: error
+        text: 'The remote did not take the push. Nothing changed there. Remedy: do what the remote says in the line, then run the command again.'
+        topic: land.remote.refused
+      - kind: error
+        text: 'Somebody else pushed in the meantime, so the release was not pushed. Remedy: run se release again.'
+        topic: land.remote.moved
+      - kind: error
+        text: 'Nothing changed since the last release. Remedy: push new work first.'
+        topic: land.release.nothing
+      - kind: error
+        text: 'A step of the release failed, so nothing was released. Remedy: do what the line says, then run se release again.'
+        topic: land.release.failed
+      - kind: error
+        text: 'A release needs a clean project, and some findings are still open. Warnings count too. Remedy: repair the findings that the line names, then run se release again.'
+        topic: land.release.findings
+      - kind: error
+        text: 'A check lacks something that it needs, so it could not check. Remedy: do what the line says, then run the command again.'
+        topic: checks.input
+      - kind: error
+        text: 'The checks could not run to their end. Remedy: do what the line says, then run the command again.'
+        topic: checks.failed
+      - kind: error
+        text: 'SE cannot read or keep the list of its findings. Remedy: run the command again; SE then starts its background program.'
+        topic: checks.findings
+      - kind: error
+        text: 'The file is not in this project, so SE does not check it. Remedy: name a file of the project.'
+        topic: checks.outside
+      - kind: error
+        text: 'The project has no file of this name. Remedy: check the name; the line shows one that is close.'
+        topic: checks.file.unknown
+      - kind: error
+        text: 'A part of SE asked for a check in a form that does not work. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: checks.ask
+      - kind: error
+        text: 'SE cannot read which work rests on which requirement. Remedy: do what the line says, then run the command again.'
+        topic: checks.trace.unread
+      - kind: error
+        text: 'Nothing in the project has this ID. Remedy: check the ID; the line shows one that is close, or how to give an item its ID.'
+        topic: checks.trace.unknown
+      - kind: error
+        text: 'You say that something still fits, and others need to know why. Remedy: add --why and the reason.'
+        topic: checks.fits.no-reason
+      - kind: error
+        text: 'Nobody asked for a look at this item, so there is nothing to close. Remedy: se check --trace lists the items that wait for a look.'
+        topic: checks.fits.nothing-open
+      - kind: error
+        text: 'A check of SE made a finding without saying what it expects. This is a fault of SE. Remedy: report the line; if you build SE yourself, add the expectation of the rule.'
+        topic: checks.finding.rule
+      - kind: error
+        text: 'A check of SE made a finding without a cause. This is a fault of SE. Remedy: report the line.'
+        topic: checks.finding.closed
+      - kind: error
+        text: 'A check of SE made two findings with one name. This is a fault of SE. Remedy: report the line.'
+        topic: checks.finding.twice
+      - kind: error
+        text: 'Tests fail, so SE does not go on. Remedy: make the tests that the line names pass, then run the command again.'
+        topic: testsel.red
+      - kind: error
+        text: 'The tests could not run, so nobody knows whether they pass. Remedy: make them run as the line says, or name your own test command with se config set tests.command.'
+        topic: testsel.stopped
+      - kind: error
+        text: 'SE could not run the tests to their end. Remedy: do what the line says, then run se test again.'
+        topic: testsel.failed
+      - kind: error
+        text: 'No test or function fits this name. Remedy: give the path of a test, a file or a folder from the top of the project.'
+        topic: testsel.unknown
+      - kind: error
+        text: 'The project has no commit yet, and SE tests what changed since the last one. Remedy: make the first commit, then run se test again.'
+        topic: testsel.no-commit
+      - kind: error
+        text: 'No stored result changed. The test stores none, or it is the same as before. Remedy: name a test that stores its result; when such a test fails, it names the command.'
+        topic: testsel.golden.none
+      - kind: error
+        text: 'SE has no result of the tests for this state of the project. Remedy: run se test, then run the command again.'
+        topic: testsel.results.none
+      - kind: error
+        text: 'SE could not store the results of the tests. Remedy: check that the disk has room and that you may write in the folder .se, then run the command again.'
+        topic: testsel.results.unkept
+      - kind: error
+        text: 'A part of SE asked for a release in a form that does not work. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: release.bad-ask
+      - kind: error
+        text: 'A release runs already. Remedy: wait until it ends; se status shows it.'
+        topic: release.running
+      - kind: error
+        text: 'The release could not start. Remedy: do what the line says, then run se release again.'
+        topic: release.no-start
+      - kind: error
+        text: 'SE cannot tell how far the release is. Remedy: run se release again.'
+        topic: release.bad-status
+      - kind: error
+        text: 'A newer SE than yours started the release. Remedy: update SE, then run se release again.'
+        topic: release.newer-status
+      - kind: error
+        text: 'Git could not join the main branch and the release branch. Remedy: do what the line says, then run se release again.'
+        topic: release.merge-failed
+      - kind: error
+        text: 'An element made a call that its test does not expect. Only the tests of SE show this. Remedy: add the call to the test, or correct the element.'
+        topic: testkit.script
+      - kind: error
+        text: 'A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this. Remedy: correct the test.'
+        topic: testkit.hub
+      - kind: error
+        text: 'An element used the connection of another element. Only the tests of SE show this. Remedy: let the element open its own port.'
+        topic: testkit.port
+      - kind: error
+        text: 'SE refused the call that a test made. Only the tests of SE show this. Remedy: read the cause in the line; it is the one that a person would get.'
+        topic: testkit.refused
+      - kind: error
+        text: 'The tests of SE that change a repository run only in the one that is made for them. Remedy: give the address of the sandbox repository.'
+        topic: tests.sandbox.url
+      - kind: error
+        text: 'The copy of the sandbox repository cannot be put back to its start. Remedy: delete the copy and clone the sandbox again.'
+        topic: tests.sandbox.clone
       - kind: rule
         text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
         topic: no-example
@@ -327,6 +713,16 @@
           - release
         text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
+      - kind: rule
+        see:
+          - release
+        text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
+        topic: datalang.other
+      - kind: rule
+        see:
+          - release
+        text: Each row of the list of files in another data language covers a file, so that the list only shrinks. Take the row off.
+        topic: datalang.stale
       - kind: rule
         see:
           - release
@@ -412,6 +808,11 @@
           - release
         text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
         topic: issuerefs.bare
+      - kind: rule
+        see:
+          - release
+        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
+        topic: err.shape
       - kind: rule
         see:
           - release
@@ -696,7 +1097,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 484fcb05daeb
+  hash: 8cde0be259ab
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -710,7 +1111,104 @@
       - internal/tools
     commands: []
     element: shell
-    help: []
+    errors:
+      - description: SE met an error that no part of it names.
+        id: se.unexpected
+        remedy: report it with the line of the error
+      - description: This copy of SE does not hold the side tool.
+        id: tools.not-built
+        remedy: update SE; se -h lists the commands
+      - description: SE builds a side tool with Go on its first call, and Go cannot run.
+        id: tools.no-go
+        remedy: run RUNME setup install, then call the tool again
+      - description: Go could not build the source of the side tool.
+        id: tools.build-failed
+        remedy: repair the source of the tool; the next call builds it again
+      - description: SE does not understand the words after the command.
+        id: cli.usage
+        remedy: type the command as the line shows it; with -h it lists what it takes
+      - description: SE has no command of this name.
+        id: cli.command.unknown
+        remedy: use the command that the line proposes; se -h lists them all
+      - description: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
+        id: cli.place
+        remedy: type it where the line says
+      - description: The command is known, but this copy of SE does not have the part that does it.
+        id: cli.not-built
+        remedy: update SE; se -h lists what works
+      - description: Only a person may do this, and SE can ask you for your yes only in a terminal.
+        id: cli.terminal
+        remedy: run the command yourself in a terminal and answer y
+      - description: SE asked for a yes and did not get one, so nothing changed.
+        id: cli.declined
+        remedy: run the command again and answer y, if you want it
+      - description: Two parts of the command want to read the same input, and it can be read only once.
+        id: cli.input.twice
+        remedy: give one of them as a text or as a file
+      - description: SE cannot read the text that you gave as a file or from another program.
+        id: cli.input.unreadable
+        remedy: check the path of the file, or write the text into the command
+      - description: The agent called SE, and SE could not read what the agent sent.
+        id: app.hook
+        remedy: nothing to do once; if the line comes again and again, run RUNME setup repair
+      - description: The background part of a release was started in a place where it cannot work.
+        id: app.release.place
+        remedy: run se release in the folder of your project
+      - description: The showcase runs with an AI agent, and SE finds none on this machine.
+        id: app.showcase.agent
+        remedy: install Claude Code or Copilot, then run RUNME setup install
+      - description: SE cannot make the folder for the showcase.
+        id: app.showcase.folder
+        remedy: check that the temp folder of your machine has room, then run se showcase again
+    help:
+      - kind: error
+        text: 'SE met an error that no part of it names. Remedy: report it with the line of the error.'
+        topic: se.unexpected
+      - kind: error
+        text: 'This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands.'
+        topic: tools.not-built
+      - kind: error
+        text: 'SE builds a side tool with Go on its first call, and Go cannot run. Remedy: run RUNME setup install, then call the tool again.'
+        topic: tools.no-go
+      - kind: error
+        text: 'Go could not build the source of the side tool. Remedy: repair the source of the tool; the next call builds it again.'
+        topic: tools.build-failed
+      - kind: error
+        text: 'SE does not understand the words after the command. Remedy: type the command as the line shows it; with -h it lists what it takes.'
+        topic: cli.usage
+      - kind: error
+        text: 'SE has no command of this name. Remedy: use the command that the line proposes; se -h lists them all.'
+        topic: cli.command.unknown
+      - kind: error
+        text: 'The command exists, but not in this place. Some commands work only in the shell, some only in the chat. Remedy: type it where the line says.'
+        topic: cli.place
+      - kind: error
+        text: 'The command is known, but this copy of SE does not have the part that does it. Remedy: update SE; se -h lists what works.'
+        topic: cli.not-built
+      - kind: error
+        text: 'Only a person may do this, and SE can ask you for your yes only in a terminal. Remedy: run the command yourself in a terminal and answer y.'
+        topic: cli.terminal
+      - kind: error
+        text: 'SE asked for a yes and did not get one, so nothing changed. Remedy: run the command again and answer y, if you want it.'
+        topic: cli.declined
+      - kind: error
+        text: 'Two parts of the command want to read the same input, and it can be read only once. Remedy: give one of them as a text or as a file.'
+        topic: cli.input.twice
+      - kind: error
+        text: 'SE cannot read the text that you gave as a file or from another program. Remedy: check the path of the file, or write the text into the command.'
+        topic: cli.input.unreadable
+      - kind: error
+        text: 'The agent called SE, and SE could not read what the agent sent. Remedy: nothing to do once; if the line comes again and again, run RUNME setup repair.'
+        topic: app.hook
+      - kind: error
+        text: 'The background part of a release was started in a place where it cannot work. Remedy: run se release in the folder of your project.'
+        topic: app.release.place
+      - kind: error
+        text: 'The showcase runs with an AI agent, and SE finds none on this machine. Remedy: install Claude Code or Copilot, then run RUNME setup install.'
+        topic: app.showcase.agent
+      - kind: error
+        text: 'SE cannot make the folder for the showcase. Remedy: check that the temp folder of your machine has room, then run se showcase again.'
+        topic: app.showcase.folder
     io:
       - terminal
     note: the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)
@@ -841,7 +1339,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: ba73d16bdb44
+  hash: bcad59602bdd
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -866,10 +1364,23 @@
         purpose: answer a question about SE from the help entries
         request: help/ask
     element: help
+    errors:
+      - description: SE takes one question at a time.
+        id: help.question
+        remedy: write it after the command, like se help <word>
+      - description: SE cannot read the forms of its documents, so it cannot explain their fields.
+        id: help.templates
+        remedy: correct the form that the line names; if you did not change one, run RUNME setup repair
     help:
       - kind: command
         text: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
         topic: help
+      - kind: error
+        text: 'SE takes one question at a time. Remedy: write it after the command, like se help <word>.'
+        topic: help.question
+      - kind: error
+        text: 'SE cannot read the forms of its documents, so it cannot explain their fields. Remedy: correct the form that the line names; if you did not change one, run RUNME setup repair.'
+        topic: help.templates
     parameters: []
     ports:
       ask:
@@ -890,7 +1401,7 @@
         port: in settings
     sentinel: []
     title: Help
-  hash: bb9e76c9bcff
+  hash: 9a6e2aebe5c3
   path: se/internal/help/module.yaml
   template: manifest/1
   type: item
@@ -901,22 +1412,465 @@
       - internal/hub
       - cmd/se-hub
       - internal/api
+      - internal/errid
       - internal/io
       - internal/module
       - internal/msg
       - internal/resolve
     commands: []
     element: hub
+    errors:
+      - description: The hub of this machine does not answer.
+        id: hub.none
+        remedy: run the command again; se starts a new hub
+      - description: No part of SE answered the request, or not in time. The part may still do the request.
+        id: hub.unanswered
+        remedy: look whether the change is there. If it is not, run the command again; if it fails again, run RUNME setup install
+      - description: A hub runs on this machine already, and one is enough.
+        id: hub.runs
+        remedy: use the hub that runs; stop its process first to start a new one
+      - description: The hub makes place for a new one.
+        id: hub.leaves
+        remedy: run the command again
+      - description: The hub cannot take its lock in the runtime folder of SE.
+        id: hub.lock
+        remedy: check that the runtime folder of SE belongs to you and has room
+      - description: The connection to the hub failed.
+        id: hub.connection
+        remedy: run the command again; se starts or joins the hub
+      - description: The hub gave no token for this workspace.
+        id: hub.register
+        remedy: run the command again; if it fails again, stop the hub process that the line names and run it once more
+      - description: The hub started and did not answer in time.
+        id: hub.start.late
+        remedy: run the command again; if it fails again, remove the runtime folder of SE and run it once more
+      - description: SE cannot write in its runtime folder, so it starts no hub.
+        id: hub.start.claim
+        remedy: check that the runtime folder of SE belongs to you and has room
+      - description: The program of the hub did not start.
+        id: hub.start.failed
+        remedy: check that the se program can run, then run the command again
+      - description: The program was started without the token of its workspace.
+        id: hub.token.none
+        remedy: start the program from se, or from a shell of the workspace
+      - description: The hub does not know the token that the program has. The token is an old one.
+        id: hub.token.unknown
+        remedy: start the program again from se in its workspace
+      - description: The variable SE_WORKSPACE holds a name that is no workspace.
+        id: hub.workspace.invalid
+        remedy: start the program from se
+      - description: A request to the hub lacks a field that it needs.
+        id: hub.ask.invalid
+        remedy: send the field that the line names
+      - description: The hub cannot tell which workspace uses the resource.
+        id: hub.claim.unknown
+        remedy: claim it from a workspace connection
+      - description: The hub did not count the users of a resource.
+        id: hub.claim.unanswered
+        remedy: run the command again; se starts a new hub
+      - description: The programs of SE on the two sides of the hub do not read each other.
+        id: hub.reply.broken
+        remedy: update se on both sides
+      - description: The hub was opened without the contracts of SE.
+        id: hub.contracts.none
+        remedy: open it with hub.Embedded()
+      - description: The start value of a name in the contracts of SE does not read.
+        id: hub.default.broken
+        remedy: update se
+      - description: The hub cannot open the values of the workspace.
+        id: hub.values.closed
+        remedy: run the command again; se starts or joins the hub
+      - description: The hub holds no entry of the value. A newer se may have reset the values.
+        id: hub.values.none
+        remedy: run the command again
+      - description: The entry of the value does not read. Two versions of se may write it.
+        id: hub.values.broken
+        remedy: run the command again with the same se on both sides
+      - description: The hub refuses to take a value again and again, though nobody else writes it.
+        id: hub.values.write
+        remedy: run the command again; if it fails again, it is a fault of SE, so report the line
+      - description: The contracts of SE define no value or request of this name.
+        id: hub.name.unknown
+        remedy: use a name that contracts.cue defines
+      - description: The name is of another kind than the operation, such as a value that is called like a request.
+        id: hub.name.kind
+        remedy: use the operation of its kind
+      - description: A module wrote a whole family of values. It writes one member.
+        id: hub.name.family
+        remedy: write the member that its module.yaml binds
+      - description: A module used a name that no port of its module.yaml is bound to.
+        id: hub.name.unbound
+        remedy: bind a port of the module to the name in its module.yaml
+      - description: A module used a name that another module leads. Each name has one lead.
+        id: hub.name.lead
+        remedy: bind a port of the module to the name in place of the other one
+      - description: The project has no module of this name.
+        id: hub.module.unknown
+        remedy: use the name of a module, or add the module to the project
+      - description: A module sent a message of another type than the name carries.
+        id: hub.message.type
+        remedy: send a message of the type that the line names
+      - description: The message is larger than the hub takes.
+        id: hub.message.size
+        remedy: send less, or split the value
+      - description: The value has no groups, so it is read and written as a whole.
+        id: hub.set.whole
+        remedy: read or write the whole value
+      - description: A change gave a member of a group that it did not name.
+        id: hub.set.group
+        remedy: name the group in the change
+      - description: Two responders answer one request.
+        id: hub.responder.twice
+        remedy: stop the first responder before a second one answers
+      - description: The module that answers the request failed.
+        id: hub.responder.failed
+        remedy: fix the fault that the line names, then ask again
+      - description: The program of a module does not start.
+        id: hub.module.start
+        remedy: run the installer again
+      - description: The program of a module is of another version than the hub and the install record.
+        id: hub.module.hello
+        remedy: run the installer again
+      - description: The module is switched off.
+        id: hub.module.disabled
+        remedy: enable the module, or install it
+      - description: The module stopped while it answered.
+        id: hub.module.stopped
+        remedy: ask again; the hub starts the module again
+      - description: The module starts and cannot answer yet.
+        id: hub.module.starting
+        remedy: ask again after the seconds that the line names
+      - description: The module failed three times within a minute, so the hub waits a minute.
+        id: hub.module.broken
+        remedy: ask again in a minute; if it fails again, run the installer again
+      - description: The folder with the workspace's own modules has no install record.
+        id: hub.modules.none
+        remedy: build the workspace's modules into the folder, or register without a module folder
+      - description: The install record of the workspace's own modules does not read.
+        id: hub.modules.broken
+        remedy: build the workspace's modules again
+      - description: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
+        id: hub.port.taken
+        remedy: stop that program, or run RUNME setup install --new-port
+      - description: The hooks of SE reach it on one port of this machine. Every port of its range is in use.
+        id: hub.port.none
+        remedy: stop a program that holds one, then run RUNME setup install --new-port
+      - description: The hooks of SE read their port from the file hook.json, which cannot be read.
+        id: hub.port.config
+        remedy: run RUNME setup install --new-port; it writes the file
+      - description: A module.yaml breaks a rule of its form, so SE does not use the module.
+        id: resolve.manifest
+        remedy: correct the fields that the line names; se/internal/resolve/testdata/example.yaml shows a right one
+      - description: SE cannot open a module.yaml.
+        id: resolve.manifest.unreadable
+        remedy: check that the file is there and that you may read it
+      - description: Two modules declare the same command, setting, guard, error or name.
+        id: resolve.declared-twice
+        remedy: keep it in one of the two files that the line names
+      - description: A help text points to a command that no module has.
+        id: resolve.help.see
+        remedy: correct the name of the command in the module.yaml that the line names
+      - description: A module declares a command and does not say what the command is for.
+        id: resolve.command.purpose
+        remedy: write its purpose in the module.yaml
+      - description: A module declares a command and does not say where it can be typed.
+        id: resolve.command.place
+        remedy: give it at least one of the places shell, session and tool in the module.yaml
+      - description: SE cannot read se.yaml, so it does not know how the modules of the project connect.
+        id: resolve.project
+        remedy: correct the line of se.yaml that the message names
+      - description: Two modules say that the same file or folder is theirs.
+        id: resolve.owns.two
+        remedy: 'remove the path from owns: in one of the two modules'
+      - description: Two modules give the same value, or answer the same request. Only one may.
+        id: resolve.writer.two
+        remedy: remove one of the two modules, or give its port another name in se.yaml under components.se.connect
+      - description: The file se.yaml connects a module or a port that the project does not have.
+        id: resolve.link.unknown
+        remedy: correct the name in se.yaml, or add the module to components
+      - description: The file se.yaml connects two modules directly. It works, but a third module cannot join.
+        id: resolve.link.direct
+        remedy: use a standard name in se.yaml in place of the port, if you can
+      - description: A module needs something that no module of the project gives.
+        id: resolve.name.missing
+        remedy: add a module that gives it, or connect the port in se.yaml to one that does
+      - description: A port of a module names something that SE's list of standard names does not have.
+        id: resolve.name.unknown
+        remedy: correct the name in the module.yaml or in se.yaml
+      - description: A port of a module has another type than the name that it is connected to.
+        id: resolve.type.mismatch
+        remedy: connect the port to a name of its type, or correct its type in the module.yaml
+      - description: SE cannot connect the port of a module, because its declaration is wrong.
+        id: resolve.port.bad
+        remedy: correct the port in the module.yaml that the line names
+      - description: A part of SE got a message of a kind that it does not take.
+        id: msg.type
+        remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
+      - description: Two parts of SE of different versions talk to each other, and one does not read the messages of the other.
+        id: msg.version
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: The descriptions of SE's messages, which are built into SE, do not load. This copy of SE is broken.
+        id: msg.contract.compile
+        remedy: update SE; if you build SE yourself, correct the file that the line names
+      - description: The list of the names that SE's parts use to talk to each other does not load. This copy of SE is broken.
+        id: msg.contract.names
+        remedy: update SE; if you build SE yourself, correct contracts.cue
+      - description: A part of SE got something that is no message of SE.
+        id: msg.contract.frame
+        remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
+      - description: A message between two parts of SE lacks a text that it must have.
+        id: msg.rule.text
+        remedy: report the line as a fault of SE; if you sent the message yourself, give the text that the line names
+      - description: A message between two parts of SE has a value that is not allowed there.
+        id: msg.rule.enum
+        remedy: report the line as a fault of SE; if you sent the message yourself, use one of the values that the line names
+      - description: A message between two parts of SE has a list with a wrong entry.
+        id: msg.rule.entry
+        remedy: report the line as a fault of SE; if you sent the message yourself, correct the entry that the line names
+      - description: A message between two parts of SE lacks a list that it must have.
+        id: msg.rule.given
+        remedy: report the line as a fault of SE; if you sent the message yourself, give the list, even an empty one
+      - description: A message between two parts of SE has a number that is too small or too large.
+        id: msg.rule.bound
+        remedy: report the line as a fault of SE; if you sent the message yourself, use a number that the line allows
+      - description: A message between two parts of SE lacks a field that it must have.
+        id: msg.rule.missing
+        remedy: report the line as a fault of SE; if you sent the message yourself, give the field that the line names
+      - description: A message between two parts of SE has a value of the wrong kind, such as a text in place of a number.
+        id: msg.rule.kind
+        remedy: report the line as a fault of SE; if you sent the message yourself, correct the value that the line names
+      - description: A message between two parts of SE has a field that does not belong to it.
+        id: msg.rule.absent
+        remedy: report the line as a fault of SE; if you sent the message yourself, leave out the field that the line names
+      - description: A message between two parts of SE has a field that nobody knows.
+        id: msg.rule.field
+        remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
     help:
-      - kind: rule
-        text: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Stop that program, or run the setup of SE again to get another port.
+      - kind: error
+        text: 'The hub of this machine does not answer. Remedy: run the command again; se starts a new hub.'
+        topic: hub.none
+      - kind: error
+        text: 'No part of SE answered the request, or not in time. The part may still do the request. Remedy: look whether the change is there. If it is not, run the command again; if it fails again, run RUNME setup install.'
+        topic: hub.unanswered
+      - kind: error
+        text: 'A hub runs on this machine already, and one is enough. Remedy: use the hub that runs; stop its process first to start a new one.'
+        topic: hub.runs
+      - kind: error
+        text: 'The hub makes place for a new one. Remedy: run the command again.'
+        topic: hub.leaves
+      - kind: error
+        text: 'The hub cannot take its lock in the runtime folder of SE. Remedy: check that the runtime folder of SE belongs to you and has room.'
+        topic: hub.lock
+      - kind: error
+        text: 'The connection to the hub failed. Remedy: run the command again; se starts or joins the hub.'
+        topic: hub.connection
+      - kind: error
+        text: 'The hub gave no token for this workspace. Remedy: run the command again; if it fails again, stop the hub process that the line names and run it once more.'
+        topic: hub.register
+      - kind: error
+        text: 'The hub started and did not answer in time. Remedy: run the command again; if it fails again, remove the runtime folder of SE and run it once more.'
+        topic: hub.start.late
+      - kind: error
+        text: 'SE cannot write in its runtime folder, so it starts no hub. Remedy: check that the runtime folder of SE belongs to you and has room.'
+        topic: hub.start.claim
+      - kind: error
+        text: 'The program of the hub did not start. Remedy: check that the se program can run, then run the command again.'
+        topic: hub.start.failed
+      - kind: error
+        text: 'The program was started without the token of its workspace. Remedy: start the program from se, or from a shell of the workspace.'
+        topic: hub.token.none
+      - kind: error
+        text: 'The hub does not know the token that the program has. The token is an old one. Remedy: start the program again from se in its workspace.'
+        topic: hub.token.unknown
+      - kind: error
+        text: 'The variable SE_WORKSPACE holds a name that is no workspace. Remedy: start the program from se.'
+        topic: hub.workspace.invalid
+      - kind: error
+        text: 'A request to the hub lacks a field that it needs. Remedy: send the field that the line names.'
+        topic: hub.ask.invalid
+      - kind: error
+        text: 'The hub cannot tell which workspace uses the resource. Remedy: claim it from a workspace connection.'
+        topic: hub.claim.unknown
+      - kind: error
+        text: 'The hub did not count the users of a resource. Remedy: run the command again; se starts a new hub.'
+        topic: hub.claim.unanswered
+      - kind: error
+        text: 'The programs of SE on the two sides of the hub do not read each other. Remedy: update se on both sides.'
+        topic: hub.reply.broken
+      - kind: error
+        text: 'The hub was opened without the contracts of SE. Remedy: open it with hub.Embedded().'
+        topic: hub.contracts.none
+      - kind: error
+        text: 'The start value of a name in the contracts of SE does not read. Remedy: update se.'
+        topic: hub.default.broken
+      - kind: error
+        text: 'The hub cannot open the values of the workspace. Remedy: run the command again; se starts or joins the hub.'
+        topic: hub.values.closed
+      - kind: error
+        text: 'The hub holds no entry of the value. A newer se may have reset the values. Remedy: run the command again.'
+        topic: hub.values.none
+      - kind: error
+        text: 'The entry of the value does not read. Two versions of se may write it. Remedy: run the command again with the same se on both sides.'
+        topic: hub.values.broken
+      - kind: error
+        text: 'The hub refuses to take a value again and again, though nobody else writes it. Remedy: run the command again; if it fails again, it is a fault of SE, so report the line.'
+        topic: hub.values.write
+      - kind: error
+        text: 'The contracts of SE define no value or request of this name. Remedy: use a name that contracts.cue defines.'
+        topic: hub.name.unknown
+      - kind: error
+        text: 'The name is of another kind than the operation, such as a value that is called like a request. Remedy: use the operation of its kind.'
+        topic: hub.name.kind
+      - kind: error
+        text: 'A module wrote a whole family of values. It writes one member. Remedy: write the member that its module.yaml binds.'
+        topic: hub.name.family
+      - kind: error
+        text: 'A module used a name that no port of its module.yaml is bound to. Remedy: bind a port of the module to the name in its module.yaml.'
+        topic: hub.name.unbound
+      - kind: error
+        text: 'A module used a name that another module leads. Each name has one lead. Remedy: bind a port of the module to the name in place of the other one.'
+        topic: hub.name.lead
+      - kind: error
+        text: 'The project has no module of this name. Remedy: use the name of a module, or add the module to the project.'
+        topic: hub.module.unknown
+      - kind: error
+        text: 'A module sent a message of another type than the name carries. Remedy: send a message of the type that the line names.'
+        topic: hub.message.type
+      - kind: error
+        text: 'The message is larger than the hub takes. Remedy: send less, or split the value.'
+        topic: hub.message.size
+      - kind: error
+        text: 'The value has no groups, so it is read and written as a whole. Remedy: read or write the whole value.'
+        topic: hub.set.whole
+      - kind: error
+        text: 'A change gave a member of a group that it did not name. Remedy: name the group in the change.'
+        topic: hub.set.group
+      - kind: error
+        text: 'Two responders answer one request. Remedy: stop the first responder before a second one answers.'
+        topic: hub.responder.twice
+      - kind: error
+        text: 'The module that answers the request failed. Remedy: fix the fault that the line names, then ask again.'
+        topic: hub.responder.failed
+      - kind: error
+        text: 'The program of a module does not start. Remedy: run the installer again.'
+        topic: hub.module.start
+      - kind: error
+        text: 'The program of a module is of another version than the hub and the install record. Remedy: run the installer again.'
+        topic: hub.module.hello
+      - kind: error
+        text: 'The module is switched off. Remedy: enable the module, or install it.'
+        topic: hub.module.disabled
+      - kind: error
+        text: 'The module stopped while it answered. Remedy: ask again; the hub starts the module again.'
+        topic: hub.module.stopped
+      - kind: error
+        text: 'The module starts and cannot answer yet. Remedy: ask again after the seconds that the line names.'
+        topic: hub.module.starting
+      - kind: error
+        text: 'The module failed three times within a minute, so the hub waits a minute. Remedy: ask again in a minute; if it fails again, run the installer again.'
+        topic: hub.module.broken
+      - kind: error
+        text: 'The folder with the workspace''s own modules has no install record. Remedy: build the workspace''s modules into the folder, or register without a module folder.'
+        topic: hub.modules.none
+      - kind: error
+        text: 'The install record of the workspace''s own modules does not read. Remedy: build the workspace''s modules again.'
+        topic: hub.modules.broken
+      - kind: error
+        text: 'The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Remedy: stop that program, or run RUNME setup install --new-port.'
         topic: hub.port.taken
-      - kind: rule
-        text: The hooks of SE reach it on one port of this machine. Every port of its range is in use. Stop a program that holds one, then run the setup of SE again.
+      - kind: error
+        text: 'The hooks of SE reach it on one port of this machine. Every port of its range is in use. Remedy: stop a program that holds one, then run RUNME setup install --new-port.'
         topic: hub.port.none
-      - kind: rule
-        text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
+      - kind: error
+        text: 'The hooks of SE read their port from the file hook.json, which cannot be read. Remedy: run RUNME setup install --new-port; it writes the file.'
         topic: hub.port.config
+      - kind: error
+        text: 'A module.yaml breaks a rule of its form, so SE does not use the module. Remedy: correct the fields that the line names; se/internal/resolve/testdata/example.yaml shows a right one.'
+        topic: resolve.manifest
+      - kind: error
+        text: 'SE cannot open a module.yaml. Remedy: check that the file is there and that you may read it.'
+        topic: resolve.manifest.unreadable
+      - kind: error
+        text: 'Two modules declare the same command, setting, guard, error or name. Remedy: keep it in one of the two files that the line names.'
+        topic: resolve.declared-twice
+      - kind: error
+        text: 'A help text points to a command that no module has. Remedy: correct the name of the command in the module.yaml that the line names.'
+        topic: resolve.help.see
+      - kind: error
+        text: 'A module declares a command and does not say what the command is for. Remedy: write its purpose in the module.yaml.'
+        topic: resolve.command.purpose
+      - kind: error
+        text: 'A module declares a command and does not say where it can be typed. Remedy: give it at least one of the places shell, session and tool in the module.yaml.'
+        topic: resolve.command.place
+      - kind: error
+        text: 'SE cannot read se.yaml, so it does not know how the modules of the project connect. Remedy: correct the line of se.yaml that the message names.'
+        topic: resolve.project
+      - kind: error
+        text: 'Two modules say that the same file or folder is theirs. Remedy: remove the path from owns: in one of the two modules.'
+        topic: resolve.owns.two
+      - kind: error
+        text: 'Two modules give the same value, or answer the same request. Only one may. Remedy: remove one of the two modules, or give its port another name in se.yaml under components.se.connect.'
+        topic: resolve.writer.two
+      - kind: error
+        text: 'The file se.yaml connects a module or a port that the project does not have. Remedy: correct the name in se.yaml, or add the module to components.'
+        topic: resolve.link.unknown
+      - kind: error
+        text: 'The file se.yaml connects two modules directly. It works, but a third module cannot join. Remedy: use a standard name in se.yaml in place of the port, if you can.'
+        topic: resolve.link.direct
+      - kind: error
+        text: 'A module needs something that no module of the project gives. Remedy: add a module that gives it, or connect the port in se.yaml to one that does.'
+        topic: resolve.name.missing
+      - kind: error
+        text: 'A port of a module names something that SE''s list of standard names does not have. Remedy: correct the name in the module.yaml or in se.yaml.'
+        topic: resolve.name.unknown
+      - kind: error
+        text: 'A port of a module has another type than the name that it is connected to. Remedy: connect the port to a name of its type, or correct its type in the module.yaml.'
+        topic: resolve.type.mismatch
+      - kind: error
+        text: 'SE cannot connect the port of a module, because its declaration is wrong. Remedy: correct the port in the module.yaml that the line names.'
+        topic: resolve.port.bad
+      - kind: error
+        text: 'A part of SE got a message of a kind that it does not take. Remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE.'
+        topic: msg.type
+      - kind: error
+        text: 'Two parts of SE of different versions talk to each other, and one does not read the messages of the other. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: msg.version
+      - kind: error
+        text: 'The descriptions of SE''s messages, which are built into SE, do not load. This copy of SE is broken. Remedy: update SE; if you build SE yourself, correct the file that the line names.'
+        topic: msg.contract.compile
+      - kind: error
+        text: 'The list of the names that SE''s parts use to talk to each other does not load. This copy of SE is broken. Remedy: update SE; if you build SE yourself, correct contracts.cue.'
+        topic: msg.contract.names
+      - kind: error
+        text: 'A part of SE got something that is no message of SE. Remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE.'
+        topic: msg.contract.frame
+      - kind: error
+        text: 'A message between two parts of SE lacks a text that it must have. Remedy: report the line as a fault of SE; if you sent the message yourself, give the text that the line names.'
+        topic: msg.rule.text
+      - kind: error
+        text: 'A message between two parts of SE has a value that is not allowed there. Remedy: report the line as a fault of SE; if you sent the message yourself, use one of the values that the line names.'
+        topic: msg.rule.enum
+      - kind: error
+        text: 'A message between two parts of SE has a list with a wrong entry. Remedy: report the line as a fault of SE; if you sent the message yourself, correct the entry that the line names.'
+        topic: msg.rule.entry
+      - kind: error
+        text: 'A message between two parts of SE lacks a list that it must have. Remedy: report the line as a fault of SE; if you sent the message yourself, give the list, even an empty one.'
+        topic: msg.rule.given
+      - kind: error
+        text: 'A message between two parts of SE has a number that is too small or too large. Remedy: report the line as a fault of SE; if you sent the message yourself, use a number that the line allows.'
+        topic: msg.rule.bound
+      - kind: error
+        text: 'A message between two parts of SE lacks a field that it must have. Remedy: report the line as a fault of SE; if you sent the message yourself, give the field that the line names.'
+        topic: msg.rule.missing
+      - kind: error
+        text: 'A message between two parts of SE has a value of the wrong kind, such as a text in place of a number. Remedy: report the line as a fault of SE; if you sent the message yourself, correct the value that the line names.'
+        topic: msg.rule.kind
+      - kind: error
+        text: 'A message between two parts of SE has a field that does not belong to it. Remedy: report the line as a fault of SE; if you sent the message yourself, leave out the field that the line names.'
+        topic: msg.rule.absent
+      - kind: error
+        text: 'A message between two parts of SE has a field that nobody knows. Remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field.'
+        topic: msg.rule.field
       - kind: rule
         text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
         topic: hub.part.panic
@@ -943,7 +1897,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 77e4750bc7a7
+  hash: 02f77be4687b
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -956,7 +1910,98 @@
       - internal/runme
     commands: []
     element: install
-    help: []
+    errors:
+      - description: SE is not installed on this machine.
+        id: install.none
+        remedy: run RUNME setup install
+      - description: SE cannot read its record of what is installed.
+        id: install.record
+        remedy: run RUNME setup repair
+      - description: SE cannot get its releases or its programs.
+        id: install.source
+        remedy: check your network, then run the command again
+      - description: SE has no release of this number.
+        id: install.release.unknown
+        remedy: choose one of the releases that the line names
+      - description: SE cannot see which programs are installed on this machine.
+        id: install.packages
+        remedy: do what the line says, then run the command again
+      - description: SE may not install this program for you.
+        id: install.package.refused
+        remedy: install it yourself as the line says, then run the command again
+      - description: A program that SE needs did not install.
+        id: install.package.failed
+        remedy: do what the line says, then run the command again
+      - description: SE has no part of this name.
+        id: install.component.unknown
+        remedy: choose one of the names that the line gives
+      - description: This part of SE is not installed.
+        id: install.component.none
+        remedy: nothing to remove; RUNME setup list shows what is installed
+      - description: SE cannot write its files on this machine.
+        id: install.write
+        remedy: check that the disk has room and that you may write in your home folder, then run the command again
+      - description: SE cannot write the file that tells the agent how to reach it.
+        id: install.door
+        remedy: run RUNME setup install --new-port
+      - description: SE cannot add itself to the settings of your AI agent.
+        id: install.register
+        remedy: close the agent, then run RUNME setup repair
+      - description: SE does not know the RUNME.cmd that installed it, and only that one can update it.
+        id: install.update.folder
+        remedy: run RUNME.cmd install in a clone of SE
+      - description: SE did not take its new version. The installed one stays.
+        id: install.update.failed
+        remedy: do what the line says, then update SE again
+      - description: SE could not remove everything.
+        id: install.remove
+        remedy: do what the line says, then run RUNME setup remove again
+    help:
+      - kind: error
+        text: 'SE is not installed on this machine. Remedy: run RUNME setup install.'
+        topic: install.none
+      - kind: error
+        text: 'SE cannot read its record of what is installed. Remedy: run RUNME setup repair.'
+        topic: install.record
+      - kind: error
+        text: 'SE cannot get its releases or its programs. Remedy: check your network, then run the command again.'
+        topic: install.source
+      - kind: error
+        text: 'SE has no release of this number. Remedy: choose one of the releases that the line names.'
+        topic: install.release.unknown
+      - kind: error
+        text: 'SE cannot see which programs are installed on this machine. Remedy: do what the line says, then run the command again.'
+        topic: install.packages
+      - kind: error
+        text: 'SE may not install this program for you. Remedy: install it yourself as the line says, then run the command again.'
+        topic: install.package.refused
+      - kind: error
+        text: 'A program that SE needs did not install. Remedy: do what the line says, then run the command again.'
+        topic: install.package.failed
+      - kind: error
+        text: 'SE has no part of this name. Remedy: choose one of the names that the line gives.'
+        topic: install.component.unknown
+      - kind: error
+        text: 'This part of SE is not installed. Remedy: nothing to remove; RUNME setup list shows what is installed.'
+        topic: install.component.none
+      - kind: error
+        text: 'SE cannot write its files on this machine. Remedy: check that the disk has room and that you may write in your home folder, then run the command again.'
+        topic: install.write
+      - kind: error
+        text: 'SE cannot write the file that tells the agent how to reach it. Remedy: run RUNME setup install --new-port.'
+        topic: install.door
+      - kind: error
+        text: 'SE cannot add itself to the settings of your AI agent. Remedy: close the agent, then run RUNME setup repair.'
+        topic: install.register
+      - kind: error
+        text: 'SE does not know the RUNME.cmd that installed it, and only that one can update it. Remedy: run RUNME.cmd install in a clone of SE.'
+        topic: install.update.folder
+      - kind: error
+        text: 'SE did not take its new version. The installed one stays. Remedy: do what the line says, then update SE again.'
+        topic: install.update.failed
+      - kind: error
+        text: 'SE could not remove everything. Remedy: do what the line says, then run RUNME setup remove again.'
+        topic: install.remove
     io:
       - installation
     note: RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start
@@ -981,7 +2026,7 @@
         port: call request item
     sentinel: []
     title: Installation
-  hash: 07899e76340a
+  hash: 90c1b485929a
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item
@@ -1122,7 +2167,26 @@
         - terminal
         - installation
     element: programs
-    help: []
+    errors:
+      - description: The request names a program that SE does not run, or gives its arguments in a wrong form.
+        id: programs.ask.invalid
+        remedy: send the program and its arguments as the line says
+      - description: The request is of another version than this se reads.
+        id: programs.ask.newer
+        remedy: update se on this machine
+      - description: The program did not start.
+        id: programs.run.failed
+        remedy: do what the line says, or run the program by hand to see why
+    help:
+      - kind: error
+        text: 'The request names a program that SE does not run, or gives its arguments in a wrong form. Remedy: send the program and its arguments as the line says.'
+        topic: programs.ask.invalid
+      - kind: error
+        text: 'The request is of another version than this se reads. Remedy: update se on this machine.'
+        topic: programs.ask.newer
+      - kind: error
+        text: 'The program did not start. Remedy: do what the line says, or run the program by hand to see why.'
+        topic: programs.run.failed
     io:
       - go
       - vale
@@ -1148,7 +2212,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: d925da2808ee
+  hash: cb957a787772
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -1219,7 +2283,62 @@
       - internal/items
     commands: []
     element: items
+    errors:
+      - description: A part of SE asked for documents of the project in a form that does not work.
+        id: items.ask
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: SE does not know a document at this path.
+        id: items.unknown
+        remedy: check the path; a document has a head between two lines ---
+      - description: A document of the project is a .md file inside the project.
+        id: items.path
+        remedy: give the path from the top of the project, ending in .md
+      - description: This document belongs to another part of SE, so it was not changed.
+        id: items.owner
+        remedy: change it with the command that the line names
+      - description: You can answer on a page only in a form that SE made for it.
+        id: items.form
+        remedy: open the page again, and answer there
+      - description: The head of the document, between the two lines ---, is damaged.
+        id: items.front-matter
+        remedy: 'correct it as the line says; each line is name: value'
+      - description: SE cannot read what you search for.
+        id: items.filter
+        remedy: close every quote and every bracket; the line shows the place
+      - description: SE reads the documents of the project for the first time. In a large project this takes a while.
+        id: items.starting
+        remedy: wait a moment, then run the command again
+      - description: SE could not read the documents of the project.
+        id: items.index
+        remedy: do what the line says, then run the command again
     help:
+      - kind: error
+        text: 'A part of SE asked for documents of the project in a form that does not work. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: items.ask
+      - kind: error
+        text: 'SE does not know a document at this path. Remedy: check the path; a document has a head between two lines ---.'
+        topic: items.unknown
+      - kind: error
+        text: 'A document of the project is a .md file inside the project. Remedy: give the path from the top of the project, ending in .md.'
+        topic: items.path
+      - kind: error
+        text: 'This document belongs to another part of SE, so it was not changed. Remedy: change it with the command that the line names.'
+        topic: items.owner
+      - kind: error
+        text: 'You can answer on a page only in a form that SE made for it. Remedy: open the page again, and answer there.'
+        topic: items.form
+      - kind: error
+        text: 'The head of the document, between the two lines ---, is damaged. Remedy: correct it as the line says; each line is name: value.'
+        topic: items.front-matter
+      - kind: error
+        text: 'SE cannot read what you search for. Remedy: close every quote and every bracket; the line shows the place.'
+        topic: items.filter
+      - kind: error
+        text: 'SE reads the documents of the project for the first time. In a large project this takes a while. Remedy: wait a moment, then run the command again.'
+        topic: items.starting
+      - kind: error
+        text: 'SE could not read the documents of the project. Remedy: do what the line says, then run the command again.'
+        topic: items.index
       - kind: rule
         text: Every link names an item that exists, so that a reader and the trace reach what the link promises. Correct the link, or add the item.
         topic: items.link-missing
@@ -1321,7 +2440,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: c9e36ba26a90
+  hash: 3bcf3f5d6106
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -1359,6 +2478,52 @@
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
     element: learn
+    errors:
+      - description: The note is empty.
+        id: notes.no-text
+        remedy: write the note after the command, like /se:note <text>
+      - description: A note belongs to the session in which you write it, and this one comes from no session.
+        id: notes.no-session
+        remedy: type /se:note in the chat, or se note in a shell of the session
+      - description: This folder is no SE project, so SE keeps no note here.
+        id: notes.no-project
+        remedy: run se new to make it one, or go to the folder of your project
+      - description: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
+        id: notes.no-id
+        remedy: write the note again; if the line comes again, run RUNME setup install
+      - description: SE collects notes for a gate or for a retro, and the request names neither.
+        id: notes.no-target
+        remedy: name the gate or the retro, or collect from within the session
+      - description: The list of your open notes is for you alone. An agent does not read it.
+        id: notes.person-only
+        remedy: look at the notes in the cockpit; se status N gives their number
+      - description: SE cannot open the report that it drafted from the notes.
+        id: notes.report.unreadable
+        remedy: check that the file is there and that you may read it, then collect again
+      - description: SE cannot read the report on the notes, because its form was changed.
+        id: notes.report.form
+        remedy: 'keep the headings of the draft, and write one line key: value for each field'
+      - description: The report on the notes still has empty fields.
+        id: notes.report.incomplete
+        remedy: fill the fields that the line names, then collect again
+      - description: The report names an issue that SE could not read.
+        id: notes.report.issue
+        remedy: check the number of the issue in the report
+      - description: The benchmark could not time its task with the agent.
+        id: learn.bench.failed
+        remedy: check that the agent runs by itself, then run se bench --agent again
+      - description: The entry for the list of risks lacks something, or has a wrong value.
+        id: learn.raid.entry
+        remedy: add what the line names; the line shows the form
+      - description: The list of risks has no entry of this number.
+        id: learn.raid.unknown
+        remedy: use the number that the line proposes; docs/raid.md has the list
+      - description: This entry of the list of risks is closed already.
+        id: learn.raid.closed
+        remedy: nothing to do
+      - description: The retro could not finish.
+        id: learn.retro.failed
+        remedy: do what the line says, then run se retro again
     help:
       - kind: command
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
@@ -1369,6 +2534,51 @@
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
+      - kind: error
+        text: 'The note is empty. Remedy: write the note after the command, like /se:note <text>.'
+        topic: notes.no-text
+      - kind: error
+        text: 'A note belongs to the session in which you write it, and this one comes from no session. Remedy: type /se:note in the chat, or se note in a shell of the session.'
+        topic: notes.no-session
+      - kind: error
+        text: 'This folder is no SE project, so SE keeps no note here. Remedy: run se new to make it one, or go to the folder of your project.'
+        topic: notes.no-project
+      - kind: error
+        text: 'The part of SE that keeps the notes gave no answer that names the note. The note may be lost. Remedy: write the note again; if the line comes again, run RUNME setup install.'
+        topic: notes.no-id
+      - kind: error
+        text: 'SE collects notes for a gate or for a retro, and the request names neither. Remedy: name the gate or the retro, or collect from within the session.'
+        topic: notes.no-target
+      - kind: error
+        text: 'The list of your open notes is for you alone. An agent does not read it. Remedy: look at the notes in the cockpit; se status N gives their number.'
+        topic: notes.person-only
+      - kind: error
+        text: 'SE cannot open the report that it drafted from the notes. Remedy: check that the file is there and that you may read it, then collect again.'
+        topic: notes.report.unreadable
+      - kind: error
+        text: 'SE cannot read the report on the notes, because its form was changed. Remedy: keep the headings of the draft, and write one line key: value for each field.'
+        topic: notes.report.form
+      - kind: error
+        text: 'The report on the notes still has empty fields. Remedy: fill the fields that the line names, then collect again.'
+        topic: notes.report.incomplete
+      - kind: error
+        text: 'The report names an issue that SE could not read. Remedy: check the number of the issue in the report.'
+        topic: notes.report.issue
+      - kind: error
+        text: 'The benchmark could not time its task with the agent. Remedy: check that the agent runs by itself, then run se bench --agent again.'
+        topic: learn.bench.failed
+      - kind: error
+        text: 'The entry for the list of risks lacks something, or has a wrong value. Remedy: add what the line names; the line shows the form.'
+        topic: learn.raid.entry
+      - kind: error
+        text: 'The list of risks has no entry of this number. Remedy: use the number that the line proposes; docs/raid.md has the list.'
+        topic: learn.raid.unknown
+      - kind: error
+        text: 'This entry of the list of risks is closed already. Remedy: nothing to do.'
+        topic: learn.raid.closed
+      - kind: error
+        text: 'The retro could not finish. Remedy: do what the line says, then run se retro again.'
+        topic: learn.retro.failed
       - kind: term
         see:
           - note
@@ -1473,7 +2683,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 53f439992ef5
+  hash: 6776e75bc8b0
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1484,7 +2694,86 @@
       - internal/log
     commands: []
     element: log
-    help: []
+    errors:
+      - description: A part of SE asked for something that nobody can do with a note.
+        id: notes.op
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: A note came without its text or without its session, so SE does not keep it.
+        id: notes.no-content
+        remedy: write the note again
+      - description: Another note has the same number already. SE keeps the first one.
+        id: notes.taken
+        remedy: write the note again; it gets a new number
+      - description: SE keeps no note with this number on this machine. It may be deleted.
+        id: notes.not-found
+        remedy: check the number; the retro may have taken the note already
+      - description: A kept note is damaged, and SE cannot read it.
+        id: notes.parse
+        remedy: write the note again; the damaged one is of no use
+      - description: SE cannot store or read the notes on this machine.
+        id: notes.write
+        remedy: check that the disk has room, then run the command again; SE starts its background program anew
+      - description: The number of the note holds a character that no number of a note has.
+        id: notes.bad-id
+        remedy: copy the number as SE showed it
+      - description: SE could not write a line of its log. The work goes on, and the log has a gap.
+        id: log.write
+        remedy: check that the disk has room; the next line that SE writes names the gap
+      - description: SE cannot read its log.
+        id: log.read
+        remedy: run the command again; SE starts its background program anew
+      - description: The request names no session, and SE keeps one log for each.
+        id: log.no-session
+        remedy: name the session whose log you want
+      - description: SE has no log of this session in this project. Old lines go when the log is full.
+        id: log.not-found
+        remedy: check the name of the session, and that you are in its project
+      - description: The name of the session holds a character that no session has.
+        id: log.bad-session
+        remedy: copy the name of the session as the harness gives it
+      - description: SE cannot read what you search for in the log.
+        id: log.filter
+        remedy: 'write words, or name: value, and join them with and; the line names what you can search for'
+    help:
+      - kind: error
+        text: 'A part of SE asked for something that nobody can do with a note. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: notes.op
+      - kind: error
+        text: 'A note came without its text or without its session, so SE does not keep it. Remedy: write the note again.'
+        topic: notes.no-content
+      - kind: error
+        text: 'Another note has the same number already. SE keeps the first one. Remedy: write the note again; it gets a new number.'
+        topic: notes.taken
+      - kind: error
+        text: 'SE keeps no note with this number on this machine. It may be deleted. Remedy: check the number; the retro may have taken the note already.'
+        topic: notes.not-found
+      - kind: error
+        text: 'A kept note is damaged, and SE cannot read it. Remedy: write the note again; the damaged one is of no use.'
+        topic: notes.parse
+      - kind: error
+        text: 'SE cannot store or read the notes on this machine. Remedy: check that the disk has room, then run the command again; SE starts its background program anew.'
+        topic: notes.write
+      - kind: error
+        text: 'The number of the note holds a character that no number of a note has. Remedy: copy the number as SE showed it.'
+        topic: notes.bad-id
+      - kind: error
+        text: 'SE could not write a line of its log. The work goes on, and the log has a gap. Remedy: check that the disk has room; the next line that SE writes names the gap.'
+        topic: log.write
+      - kind: error
+        text: 'SE cannot read its log. Remedy: run the command again; SE starts its background program anew.'
+        topic: log.read
+      - kind: error
+        text: 'The request names no session, and SE keeps one log for each. Remedy: name the session whose log you want.'
+        topic: log.no-session
+      - kind: error
+        text: 'SE has no log of this session in this project. Old lines go when the log is full. Remedy: check the name of the session, and that you are in its project.'
+        topic: log.not-found
+      - kind: error
+        text: 'The name of the session holds a character that no session has. Remedy: copy the name of the session as the harness gives it.'
+        topic: log.bad-session
+      - kind: error
+        text: 'SE cannot read what you search for in the log. Remedy: write words, or name: value, and join them with and; the line names what you can search for.'
+        topic: log.filter
     parameters: []
     ports:
       append:
@@ -1501,7 +2790,7 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: 2b81510718f2
+  hash: c61c8b65fd70
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
@@ -1520,10 +2809,47 @@
         purpose: open the cockpit
         request: pages/open
     element: pages
+    errors:
+      - description: SE has no page of this name.
+        id: pages.unknown
+        remedy: choose one of the pages that the line names; for the main one run se cockpit
+      - description: The page does not have the choice that you made.
+        id: pages.choice
+        remedy: write it as name=value, with a value that the line gives
+      - description: SE cannot take the copy of a page that you gave back.
+        id: pages.copies
+        remedy: give the copies of one page, as the browser saved them; the line says which copy is wrong
+      - description: Nobody said what a copy of this page holds, so SE makes none.
+        id: pages.snapshot.none
+        remedy: make a copy of another page
+      - description: The file is not the copy of the page that SE made.
+        id: pages.snapshot.broken
+        remedy: give the file as you got it back, not a copy that the browser saved
+      - description: The copy of the page would load something from the network, and a copy must work without it.
+        id: pages.snapshot.loads
+        remedy: report the line as a fault of SE
     help:
       - kind: command
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
+      - kind: error
+        text: 'SE has no page of this name. Remedy: choose one of the pages that the line names; for the main one run se cockpit.'
+        topic: pages.unknown
+      - kind: error
+        text: 'The page does not have the choice that you made. Remedy: write it as name=value, with a value that the line gives.'
+        topic: pages.choice
+      - kind: error
+        text: 'SE cannot take the copy of a page that you gave back. Remedy: give the copies of one page, as the browser saved them; the line says which copy is wrong.'
+        topic: pages.copies
+      - kind: error
+        text: 'Nobody said what a copy of this page holds, so SE makes none. Remedy: make a copy of another page.'
+        topic: pages.snapshot.none
+      - kind: error
+        text: 'The file is not the copy of the page that SE made. Remedy: give the file as you got it back, not a copy that the browser saved.'
+        topic: pages.snapshot.broken
+      - kind: error
+        text: 'The copy of the page would load something from the network, and a copy must work without it. Remedy: report the line as a fault of SE.'
+        topic: pages.snapshot.loads
       - kind: term
         see:
           - cockpit
@@ -1678,7 +3004,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 5e79e0144303
+  hash: 3b3620e13c4e
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1714,6 +3040,28 @@
         purpose: make a new SE project
         request: project/new
     element: process
+    errors:
+      - description: SE does not let this through. The line says why.
+        id: process.refused
+        remedy: do what the line says, then try again
+      - description: Only a person may do this, never an agent.
+        id: process.person-only
+        remedy: press the button on the page, or run the command yourself in a terminal
+      - description: A part of SE asked for the yes of a person for something that needs none.
+        id: process.act
+        remedy: report the line as a fault of SE
+      - description: The process has no gate of this name.
+        id: process.gate
+        remedy: se state lists the steps and the gates
+      - description: The name does not work for a module.
+        id: process.module.name
+        remedy: use small letters, digits and -, and start with a letter, such as my-module
+      - description: SE cannot read the guidance that came with it.
+        id: guidance.broken
+        remedy: run RUNME setup repair
+      - description: No step is open, so there is no guidance to explain.
+        id: guidance.no-step
+        remedy: start the next step with se next, then run se explain
     help:
       - kind: command
         text: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
@@ -1775,6 +3123,27 @@
       - kind: guard
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
+      - kind: error
+        text: 'SE does not let this through. The line says why. Remedy: do what the line says, then try again.'
+        topic: process.refused
+      - kind: error
+        text: 'Only a person may do this, never an agent. Remedy: press the button on the page, or run the command yourself in a terminal.'
+        topic: process.person-only
+      - kind: error
+        text: 'A part of SE asked for the yes of a person for something that needs none. Remedy: report the line as a fault of SE.'
+        topic: process.act
+      - kind: error
+        text: 'The process has no gate of this name. Remedy: se state lists the steps and the gates.'
+        topic: process.gate
+      - kind: error
+        text: 'The name does not work for a module. Remedy: use small letters, digits and -, and start with a letter, such as my-module.'
+        topic: process.module.name
+      - kind: error
+        text: 'SE cannot read the guidance that came with it. Remedy: run RUNME setup repair.'
+        topic: guidance.broken
+      - kind: error
+        text: 'No step is open, so there is no guidance to explain. Remedy: start the next step with se next, then run se explain.'
+        topic: guidance.no-step
       - kind: term
         see:
           - next
@@ -2135,7 +3504,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9bbb80ca1f9e
+  hash: 2ae21dae5f01
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2252,6 +3621,52 @@
         reserved:
           - module: '*'
     element: sedoc
+    errors:
+      - description: The document does not say everything that its form asks for, or says it in a wrong way.
+        id: doc.refused
+        remedy: correct each field that the line names
+      - description: SE cannot use the form that the document names.
+        id: doc.template
+        remedy: check the name and the version of the form as the line says
+      - description: A form of your own contradicts the form that it builds on. It may only ask for more.
+        id: doc.template.conflict
+        remedy: correct the rule that the line names, or give your form its own name
+      - description: A module of the project brings code of its own, and nobody said yet that you trust it.
+        id: doc.code.untrusted
+        remedy: read the code; if you trust it, run the command that the line gives
+      - description: You trust a version of a module that the project does not use.
+        id: doc.trust
+        remedy: trust the version that the line names
+      - description: A part of the request for the document is missing or cannot be read.
+        id: doc.args
+        remedy: correct what the line names
+      - description: A document has to be a .md file inside the project, and a page made from it another file beside it.
+        id: doc.path
+        remedy: give a path that fits
+      - description: There is a document at this path already, and SE does not write over it.
+        id: doc.exists
+        remedy: choose another path, or change the document that is there
+      - description: The project has no document at this path.
+        id: doc.missing-home
+        remedy: check the path, or make the document first
+      - description: The change does not fit the document, so nothing changed.
+        id: doc.patch
+        remedy: read the document again and make the change to the text that is there now
+      - description: The file is not a page that SE made from a document.
+        id: doc.page
+        remedy: make the page again from its document
+      - description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
+        id: doc.derived
+        remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
+      - description: Changes on this kind of page cannot come back into the document.
+        id: doc.pull.pushonly
+        remedy: change the document itself, then make the page again
+      - description: SE makes pages as html or as markdown, and you asked for something else.
+        id: doc.adapter
+        remedy: choose html or markdown
+      - description: SE cannot write the document or its history.
+        id: doc.write
+        remedy: check that the disk has room and that you may write in the folder
     help:
       - kind: command
         text: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
@@ -2268,6 +3683,57 @@
       - kind: command
         text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         topic: trust
+      - kind: guard
+        text: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        topic: guard.templates.home
+      - kind: error
+        text: 'The document does not say everything that its form asks for, or says it in a wrong way. Remedy: correct each field that the line names.'
+        topic: doc.refused
+      - kind: error
+        text: 'SE cannot use the form that the document names. Remedy: check the name and the version of the form as the line says.'
+        topic: doc.template
+      - kind: error
+        text: 'A form of your own contradicts the form that it builds on. It may only ask for more. Remedy: correct the rule that the line names, or give your form its own name.'
+        topic: doc.template.conflict
+      - kind: error
+        text: 'A module of the project brings code of its own, and nobody said yet that you trust it. Remedy: read the code; if you trust it, run the command that the line gives.'
+        topic: doc.code.untrusted
+      - kind: error
+        text: 'You trust a version of a module that the project does not use. Remedy: trust the version that the line names.'
+        topic: doc.trust
+      - kind: error
+        text: 'A part of the request for the document is missing or cannot be read. Remedy: correct what the line names.'
+        topic: doc.args
+      - kind: error
+        text: 'A document has to be a .md file inside the project, and a page made from it another file beside it. Remedy: give a path that fits.'
+        topic: doc.path
+      - kind: error
+        text: 'There is a document at this path already, and SE does not write over it. Remedy: choose another path, or change the document that is there.'
+        topic: doc.exists
+      - kind: error
+        text: 'The project has no document at this path. Remedy: check the path, or make the document first.'
+        topic: doc.missing-home
+      - kind: error
+        text: 'The change does not fit the document, so nothing changed. Remedy: read the document again and make the change to the text that is there now.'
+        topic: doc.patch
+      - kind: error
+        text: 'The file is not a page that SE made from a document. Remedy: make the page again from its document.'
+        topic: doc.page
+      - kind: error
+        text: 'The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes. Remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed.'
+        topic: doc.derived
+      - kind: error
+        text: 'Changes on this kind of page cannot come back into the document. Remedy: change the document itself, then make the page again.'
+        topic: doc.pull.pushonly
+      - kind: error
+        text: 'SE makes pages as html or as markdown, and you asked for something else. Remedy: choose html or markdown.'
+        topic: doc.adapter
+      - kind: error
+        text: 'SE cannot write the document or its history. Remedy: check that the disk has room and that you may write in the folder.'
+        topic: doc.write
+      - kind: rule
+        text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item, so no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
+        topic: templates.home
     io:
       - se-documents
     note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
@@ -2299,9 +3765,19 @@
         name:
           - doc/trust
         port: answer request answer
-    sentinel: []
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+    sentinel:
+      - expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+        help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        level: block
+        match: []
+        name: templates.home
+        remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     title: Documents
-  hash: 43235ec092fb
+  hash: 493a86d3ebe1
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -2364,6 +3840,157 @@
           - scope: project
           - key: guard.*
     element: settings
+    errors:
+      - description: The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool.
+        id: settings.no-mark
+        remedy: run se new at the top of the repository; it adds the key and keeps the rest
+      - description: This folder is no SE project, so SE keeps no settings here.
+        id: settings.no-project
+        remedy: run se new to make it one, or go to the folder of your project
+      - description: The command would change the setting for one chat, and a shell has no chat.
+        id: settings.no-chat
+        remedy: add --project to change it for the project, or type the command in the chat
+      - description: A change of a guard or of the project's settings needs a reason, so that others can follow it.
+        id: settings.no-reason
+        remedy: 'give it with --why "<why>", or as why: beside the value in se.yaml'
+      - description: Only the person changes settings, never the agent.
+        id: settings.person-only
+        remedy: type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat
+      - description: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
+        id: settings.query
+        remedy: give the name of a setting; se cfg get '*' lists them all
+      - description: No setting has this name.
+        id: settings.key.unknown
+        remedy: look the name up with se cfg get '*', then correct it
+      - description: An older part of SE keeps this setting, and se cfg does not reach it.
+        id: settings.key.old
+        remedy: use se config show and se config set for it, as the line says
+      - description: The name fits more than one setting. SE changes many at once only when you say so.
+        id: settings.key.many
+        remedy: give the full name of one setting, or add --batch to change them all
+      - description: A settings file sets the same key two times, so nobody can tell which value counts.
+        id: settings.key.twice
+        remedy: delete one of the two lines
+      - description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
+        id: settings.key.moved
+        remedy: move it to the place that the line names
+      - description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
+        id: settings.module.unknown
+        remedy: move it to the place that the line names
+      - description: The setting does not take this value, so it has no effect.
+        id: settings.value
+        remedy: use one of the values that the line names
+      - description: A module declares a setting whose rule for its values SE cannot read.
+        id: settings.param.schema
+        remedy: correct the schema of the setting in the module.yaml that the line names
+      - description: A module declares a setting that has no default value.
+        id: settings.param.no-default
+        remedy: mark the default with * in the schema of the setting, like *"warn" or *5
+      - description: SE cannot open a settings file. Until it can, the values of that file do not count.
+        id: settings.file.unreadable
+        remedy: check that the file is there and that you may read it
+      - description: 'A settings file is not written as key: value lines, so SE does not use it.'
+        id: settings.file.form
+        remedy: correct the line that the message names; se status shows it again
+      - description: A setting that is written over several lines has a part that SE does not know.
+        id: settings.file.field
+        remedy: keep only value, why and by under the key
+      - description: Git keeps the file with your local paths. These paths are right on your machine only.
+        id: settings.local.tracked
+        remedy: take the file out of Git and add it to .gitignore; the line gives the commands
+      - description: The file for your local paths holds a setting that belongs to the whole project.
+        id: settings.local.key
+        remedy: move it to se.yaml
+      - description: An entry in the file for your local paths names a component and no folder.
+        id: settings.local.path
+        remedy: write the folder of your copy after editable:, or remove the entry
+      - description: The file se.yaml says where your own copy of a component is. That is true on your machine only.
+        id: settings.local.editable
+        remedy: move editable from se.yaml to the file for local paths that the line names
+      - description: The list components in se.yaml is not written in the form that SE reads.
+        id: settings.component.list
+        remedy: 'write each entry as <name>: {version: <version>}'
+      - description: SE cannot read the version that is asked for a component.
+        id: settings.component.pin
+        remedy: write it like 1.4.2, ^1.4 or >=1.2,<2
+      - description: Two parts of the project ask for versions of one component that do not fit together.
+        id: settings.component.conflict
+        remedy: change one of the two versions that the line names, so that one release fits both
+      - description: SE cannot read the chosen release of a component from its remote.
+        id: settings.component.release
+        remedy: check that you reach the remote; else remove the component from se.lock, and SE chooses a release again
+      - description: The folder that you named as your copy of a component is not a copy that SE can use.
+        id: settings.component.copy
+        remedy: correct the folder in the file for local paths, or remove the entry to use the release
+      - description: You named a folder for a component that the project does not use.
+        id: settings.component.unused
+        remedy: add the component to components in se.yaml, or remove the entry
+      - description: None of the remotes of this clone leads to a release of the component that fits.
+        id: settings.component.not-found
+        remedy: add a remote of an owner who has the component, with git remote add
+      - description: Git does not say which remotes this clone has, and SE looks for components there.
+        id: settings.component.remotes
+        remedy: run the setup in a clone of the repository
+      - description: SE cannot read se.lock, the list of the releases that it chose.
+        id: settings.component.lock
+        remedy: delete se.lock and run the setup again; SE then chooses each release again
+      - description: This folder is no SE project, so SE writes nothing here.
+        id: state.foreign
+        remedy: go to the folder of your project, or run se new to make this one a project
+      - description: A file of the project was written by a newer SE than yours.
+        id: state.newer
+        remedy: update SE with RUNME --upgrade
+      - description: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
+        id: state.format
+        remedy: correct the file as the line says, or move it away; then run the command again
+      - description: SE cannot read the file that holds the steps of your process.
+        id: state.process
+        remedy: correct the file as the line says, then run the command again
+      - description: SE cannot read a file of the project.
+        id: state.read
+        remedy: check that the file is there and that you may read it, then run the command again
+      - description: SE cannot write a file of the project.
+        id: state.write
+        remedy: check that the disk has room and that you may write in the folder, then run the command again
+      - description: The process of this project has no step of this name.
+        id: state.step.unknown
+        remedy: use the step that the line proposes; se state lists the steps
+      - description: The step has written nothing yet, so there is nothing to keep.
+        id: state.step.empty
+        remedy: write the output of the step where the line says, then run the command again
+      - description: The output of the step is kept already, and nothing changed since then.
+        id: state.step.held
+        remedy: go on with se next; if you want to record that it still holds, use the command that the line names
+      - description: The step is not done. Its output does not say everything that the step asks for.
+        id: state.step.incomplete
+        remedy: write what the line names, then run the command again
+      - description: The step is not done, because its tests do not do what the step needs. Before the build they must fail, and after it they must pass.
+        id: state.step.tests
+        remedy: do what the line says, then run the command again
+      - description: The step is not done, because the README does not lead to the list of the documents.
+        id: state.step.documents
+        remedy: add the line that the message gives to the README, then run the command again
+      - description: The project has no request for a change with this number.
+        id: state.change.unknown
+        remedy: use the number that the line proposes, or make a new one with se change add
+      - description: The request for a change is closed already.
+        id: state.change.closed
+        remedy: nothing to do; for a new idea use se change add
+      - description: This folder is an SE project already.
+        id: state.new.already
+        remedy: go on with se next; for another project, go to another folder
+      - description: A new project gets a folder of its name, and this name does not work for a folder.
+        id: state.new.name
+        remedy: give a plain name with no / or \
+      - description: A file or a folder with this name is here already, and SE does not touch it.
+        id: state.new.taken
+        remedy: choose another name
+      - description: Git does not know your name and your email, and it needs them to keep your work.
+        id: state.new.who
+        remedy: set them with the two commands that the line gives, then run se new again
+      - description: SE cannot add its mark to the se.yaml that is here.
+        id: state.new.mark
+        remedy: 'add the line project: to se.yaml by hand, and below it name: and the name of the project'
     help:
       - kind: command
         text: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
@@ -2383,6 +4010,156 @@
       - kind: guard
         text: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
         topic: guard.settings.agent-change
+      - kind: error
+        text: 'The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool. Remedy: run se new at the top of the repository; it adds the key and keeps the rest.'
+        topic: settings.no-mark
+      - kind: error
+        text: 'This folder is no SE project, so SE keeps no settings here. Remedy: run se new to make it one, or go to the folder of your project.'
+        topic: settings.no-project
+      - kind: error
+        text: 'The command would change the setting for one chat, and a shell has no chat. Remedy: add --project to change it for the project, or type the command in the chat.'
+        topic: settings.no-chat
+      - kind: error
+        text: 'A change of a guard or of the project''s settings needs a reason, so that others can follow it. Remedy: give it with --why "<why>", or as why: beside the value in se.yaml.'
+        topic: settings.no-reason
+      - kind: error
+        text: 'Only the person changes settings, never the agent. Remedy: type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat.'
+        topic: settings.person-only
+      - kind: error
+        text: 'SE cannot read what you asked for. It takes a key, a key with *, or a filter. Remedy: give the name of a setting; se cfg get ''*'' lists them all.'
+        topic: settings.query
+      - kind: error
+        text: 'No setting has this name. Remedy: look the name up with se cfg get ''*'', then correct it.'
+        topic: settings.key.unknown
+      - kind: error
+        text: 'An older part of SE keeps this setting, and se cfg does not reach it. Remedy: use se config show and se config set for it, as the line says.'
+        topic: settings.key.old
+      - kind: error
+        text: 'The name fits more than one setting. SE changes many at once only when you say so. Remedy: give the full name of one setting, or add --batch to change them all.'
+        topic: settings.key.many
+      - kind: error
+        text: 'A settings file sets the same key two times, so nobody can tell which value counts. Remedy: delete one of the two lines.'
+        topic: settings.key.twice
+      - kind: error
+        text: 'The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect. Remedy: move it to the place that the line names.'
+        topic: settings.key.moved
+      - kind: error
+        text: 'The key stands in se.yaml under a module that it does not belong to, so it has no effect. Remedy: move it to the place that the line names.'
+        topic: settings.module.unknown
+      - kind: error
+        text: 'The setting does not take this value, so it has no effect. Remedy: use one of the values that the line names.'
+        topic: settings.value
+      - kind: error
+        text: 'A module declares a setting whose rule for its values SE cannot read. Remedy: correct the schema of the setting in the module.yaml that the line names.'
+        topic: settings.param.schema
+      - kind: error
+        text: 'A module declares a setting that has no default value. Remedy: mark the default with * in the schema of the setting, like *"warn" or *5.'
+        topic: settings.param.no-default
+      - kind: error
+        text: 'SE cannot open a settings file. Until it can, the values of that file do not count. Remedy: check that the file is there and that you may read it.'
+        topic: settings.file.unreadable
+      - kind: error
+        text: 'A settings file is not written as key: value lines, so SE does not use it. Remedy: correct the line that the message names; se status shows it again.'
+        topic: settings.file.form
+      - kind: error
+        text: 'A setting that is written over several lines has a part that SE does not know. Remedy: keep only value, why and by under the key.'
+        topic: settings.file.field
+      - kind: error
+        text: 'Git keeps the file with your local paths. These paths are right on your machine only. Remedy: take the file out of Git and add it to .gitignore; the line gives the commands.'
+        topic: settings.local.tracked
+      - kind: error
+        text: 'The file for your local paths holds a setting that belongs to the whole project. Remedy: move it to se.yaml.'
+        topic: settings.local.key
+      - kind: error
+        text: 'An entry in the file for your local paths names a component and no folder. Remedy: write the folder of your copy after editable:, or remove the entry.'
+        topic: settings.local.path
+      - kind: error
+        text: 'The file se.yaml says where your own copy of a component is. That is true on your machine only. Remedy: move editable from se.yaml to the file for local paths that the line names.'
+        topic: settings.local.editable
+      - kind: error
+        text: 'The list components in se.yaml is not written in the form that SE reads. Remedy: write each entry as <name>: {version: <version>}.'
+        topic: settings.component.list
+      - kind: error
+        text: 'SE cannot read the version that is asked for a component. Remedy: write it like 1.4.2, ^1.4 or >=1.2,<2.'
+        topic: settings.component.pin
+      - kind: error
+        text: 'Two parts of the project ask for versions of one component that do not fit together. Remedy: change one of the two versions that the line names, so that one release fits both.'
+        topic: settings.component.conflict
+      - kind: error
+        text: 'SE cannot read the chosen release of a component from its remote. Remedy: check that you reach the remote; else remove the component from se.lock, and SE chooses a release again.'
+        topic: settings.component.release
+      - kind: error
+        text: 'The folder that you named as your copy of a component is not a copy that SE can use. Remedy: correct the folder in the file for local paths, or remove the entry to use the release.'
+        topic: settings.component.copy
+      - kind: error
+        text: 'You named a folder for a component that the project does not use. Remedy: add the component to components in se.yaml, or remove the entry.'
+        topic: settings.component.unused
+      - kind: error
+        text: 'None of the remotes of this clone leads to a release of the component that fits. Remedy: add a remote of an owner who has the component, with git remote add.'
+        topic: settings.component.not-found
+      - kind: error
+        text: 'Git does not say which remotes this clone has, and SE looks for components there. Remedy: run the setup in a clone of the repository.'
+        topic: settings.component.remotes
+      - kind: error
+        text: 'SE cannot read se.lock, the list of the releases that it chose. Remedy: delete se.lock and run the setup again; SE then chooses each release again.'
+        topic: settings.component.lock
+      - kind: error
+        text: 'This folder is no SE project, so SE writes nothing here. Remedy: go to the folder of your project, or run se new to make this one a project.'
+        topic: state.foreign
+      - kind: error
+        text: 'A file of the project was written by a newer SE than yours. Remedy: update SE with RUNME --upgrade.'
+        topic: state.newer
+      - kind: error
+        text: 'SE cannot read one of its own files in the project. Somebody may have changed it by hand. Remedy: correct the file as the line says, or move it away; then run the command again.'
+        topic: state.format
+      - kind: error
+        text: 'SE cannot read the file that holds the steps of your process. Remedy: correct the file as the line says, then run the command again.'
+        topic: state.process
+      - kind: error
+        text: 'SE cannot read a file of the project. Remedy: check that the file is there and that you may read it, then run the command again.'
+        topic: state.read
+      - kind: error
+        text: 'SE cannot write a file of the project. Remedy: check that the disk has room and that you may write in the folder, then run the command again.'
+        topic: state.write
+      - kind: error
+        text: 'The process of this project has no step of this name. Remedy: use the step that the line proposes; se state lists the steps.'
+        topic: state.step.unknown
+      - kind: error
+        text: 'The step has written nothing yet, so there is nothing to keep. Remedy: write the output of the step where the line says, then run the command again.'
+        topic: state.step.empty
+      - kind: error
+        text: 'The output of the step is kept already, and nothing changed since then. Remedy: go on with se next; if you want to record that it still holds, use the command that the line names.'
+        topic: state.step.held
+      - kind: error
+        text: 'The step is not done. Its output does not say everything that the step asks for. Remedy: write what the line names, then run the command again.'
+        topic: state.step.incomplete
+      - kind: error
+        text: 'The step is not done, because its tests do not do what the step needs. Before the build they must fail, and after it they must pass. Remedy: do what the line says, then run the command again.'
+        topic: state.step.tests
+      - kind: error
+        text: 'The step is not done, because the README does not lead to the list of the documents. Remedy: add the line that the message gives to the README, then run the command again.'
+        topic: state.step.documents
+      - kind: error
+        text: 'The project has no request for a change with this number. Remedy: use the number that the line proposes, or make a new one with se change add.'
+        topic: state.change.unknown
+      - kind: error
+        text: 'The request for a change is closed already. Remedy: nothing to do; for a new idea use se change add.'
+        topic: state.change.closed
+      - kind: error
+        text: 'This folder is an SE project already. Remedy: go on with se next; for another project, go to another folder.'
+        topic: state.new.already
+      - kind: error
+        text: 'A new project gets a folder of its name, and this name does not work for a folder. Remedy: give a plain name with no / or \.'
+        topic: state.new.name
+      - kind: error
+        text: 'A file or a folder with this name is here already, and SE does not touch it. Remedy: choose another name.'
+        topic: state.new.taken
+      - kind: error
+        text: 'Git does not know your name and your email, and it needs them to keep your work. Remedy: set them with the two commands that the line gives, then run se new again.'
+        topic: state.new.who
+      - kind: error
+        text: 'SE cannot add its mark to the se.yaml that is here. Remedy: add the line project: to se.yaml by hand, and below it name: and the name of the project.'
+        topic: state.new.mark
       - kind: term
         see:
           - cfg get
@@ -2398,11 +4175,6 @@
           - cfg get
         text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
         topic: settings.not-in-force
-      - kind: rule
-        see:
-          - new
-        text: 'The key project: in se.yaml marks an SE project. Without it, a se.yaml can belong to another tool. Run se new at the top of the repository: it adds the key and keeps the rest.'
-        topic: settings.no-mark
     io:
       - se-yaml
     outside:
@@ -2428,6 +4200,10 @@
         name:
           - settings/effective
         port: out settings
+      files:
+        name:
+          - files/changed
+        port: in state
       findings:
         name:
           - findings/settings
@@ -2487,7 +4263,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: ee53c042a447
+  hash: 2d35b120e3a0
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2519,10 +4295,179 @@
         purpose: take new unique IDs of a prefix, such as REQ or RSK
         request: ids/take
     element: vc
+    errors:
+      - description: Git could not do a step that SE needs. The line gives the words of Git.
+        id: vc.git
+        remedy: do what the words of Git say, then run the command again
+      - description: Git does not work in this folder, because it belongs to another user of the machine.
+        id: vc.owner
+        remedy: if you trust that user, allow the folder with the command that the line gives
+      - description: This folder is in no Git repository, and SE keeps its work in Git.
+        id: vc.no-repository
+        remedy: go to the folder of your project, or run se new <name> to make one
+      - description: No branch is checked out, so SE does not know where your work belongs.
+        id: vc.branch.none
+        remedy: change to your work branch with git switch <branch>, then run the command again
+      - description: You are on the main branch, and work never goes there directly.
+        id: vc.branch.default
+        remedy: change to a work branch with git switch <branch>, then run the command again
+      - description: Git does not say which branch is the main branch of the project.
+        id: vc.default.none
+        remedy: name it with git config init.defaultBranch <branch>, then run the command again
+      - description: A part of SE asked for a Git operation in a form that does not work.
+        id: vc.ask
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: Two branches changed the same lines, so Git cannot join them.
+        id: vc.conflict
+        remedy: merge the target into your branch, solve the conflicts, then try again
+      - description: Somebody else pushed to this branch in the meantime.
+        id: vc.moved
+        remedy: fetch and merge the branch, test it again, then push
+      - description: The project has no branch, tag or commit of this name.
+        id: vc.ref.unknown
+        remedy: check the name; git log lists the commits
+      - description: The commit does not hold this file.
+        id: vc.path.unknown
+        remedy: check the path of the file and the commit
+      - description: The first part of an ID is 1 to 4 letters, such as REQ or D.
+        id: vc.id.prefix
+        remedy: write the prefix in that form
+      - description: SE gives a limited number of new IDs at once.
+        id: vc.id.count
+        remedy: ask for a number that the line allows
+      - description: The project does not use IDs with this first part yet.
+        id: vc.id.new
+        remedy: check the spelling; for a new one, say what it is for, as the line shows
+      - description: SE cannot see which IDs the project uses already, so it gives no new one.
+        id: vc.id.index
+        remedy: run the command again; SE then starts its background program
+      - description: The machine gave no random number, and SE needs one for a new ID.
+        id: vc.id.random
+        remedy: restart the machine; if the line comes again, report it
+      - description: SE cannot read or write its list of the IDs that it gave on this machine.
+        id: vc.id.ledger
+        remedy: check that the disk has room and that you may write in the folder .se
+      - description: A decision needs a title, two or more options, the choice and its reason.
+        id: vc.decision.incomplete
+        remedy: add what the line names
+      - description: The project has no decision with this ID.
+        id: vc.decision.unknown
+        remedy: check the ID in docs/decisions
+      - description: A request for a change needs a title, and a reason when you close it.
+        id: vc.change.incomplete
+        remedy: add what the line names
+      - description: The ID belongs to something else than a request for a change.
+        id: vc.change.other
+        remedy: give an ID that starts with CR-
+      - description: This folder is a Git repository already, and SE does not make a second one.
+        id: vc.create.exists
+        remedy: start in an empty folder
+      - description: SE may not make a repository on GitHub for you, because it has no right to.
+        id: vc.create.no-token
+        remedy: give SE a token that may make repositories, as the line says
+      - description: GitHub does not take the name of the repository. You may have one with this name.
+        id: vc.create.name-taken
+        remedy: choose another name
+      - description: The repository on GitHub is there, but the one on this machine failed.
+        id: vc.create.local-failed
+        remedy: delete the repository on GitHub, or run se new again in an empty folder with another name
+      - description: A line of your list of private words is no pattern that SE can read.
+        id: private.list
+        remedy: correct the line that the message names
+      - description: SE does not know what kind of text is about to leave the machine, so it does not check it.
+        id: private.kind
+        remedy: name one of the kinds that the line gives
+      - description: A note of yours was about to leave this machine as you wrote it. SE stopped it.
+        id: private.note
+        remedy: write what matters in the report of the session, and send that
     help:
       - kind: command
         text: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
         topic: id
+      - kind: error
+        text: 'Git could not do a step that SE needs. The line gives the words of Git. Remedy: do what the words of Git say, then run the command again.'
+        topic: vc.git
+      - kind: error
+        text: 'Git does not work in this folder, because it belongs to another user of the machine. Remedy: if you trust that user, allow the folder with the command that the line gives.'
+        topic: vc.owner
+      - kind: error
+        text: 'This folder is in no Git repository, and SE keeps its work in Git. Remedy: go to the folder of your project, or run se new <name> to make one.'
+        topic: vc.no-repository
+      - kind: error
+        text: 'No branch is checked out, so SE does not know where your work belongs. Remedy: change to your work branch with git switch <branch>, then run the command again.'
+        topic: vc.branch.none
+      - kind: error
+        text: 'You are on the main branch, and work never goes there directly. Remedy: change to a work branch with git switch <branch>, then run the command again.'
+        topic: vc.branch.default
+      - kind: error
+        text: 'Git does not say which branch is the main branch of the project. Remedy: name it with git config init.defaultBranch <branch>, then run the command again.'
+        topic: vc.default.none
+      - kind: error
+        text: 'A part of SE asked for a Git operation in a form that does not work. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: vc.ask
+      - kind: error
+        text: 'Two branches changed the same lines, so Git cannot join them. Remedy: merge the target into your branch, solve the conflicts, then try again.'
+        topic: vc.conflict
+      - kind: error
+        text: 'Somebody else pushed to this branch in the meantime. Remedy: fetch and merge the branch, test it again, then push.'
+        topic: vc.moved
+      - kind: error
+        text: 'The project has no branch, tag or commit of this name. Remedy: check the name; git log lists the commits.'
+        topic: vc.ref.unknown
+      - kind: error
+        text: 'The commit does not hold this file. Remedy: check the path of the file and the commit.'
+        topic: vc.path.unknown
+      - kind: error
+        text: 'The first part of an ID is 1 to 4 letters, such as REQ or D. Remedy: write the prefix in that form.'
+        topic: vc.id.prefix
+      - kind: error
+        text: 'SE gives a limited number of new IDs at once. Remedy: ask for a number that the line allows.'
+        topic: vc.id.count
+      - kind: error
+        text: 'The project does not use IDs with this first part yet. Remedy: check the spelling; for a new one, say what it is for, as the line shows.'
+        topic: vc.id.new
+      - kind: error
+        text: 'SE cannot see which IDs the project uses already, so it gives no new one. Remedy: run the command again; SE then starts its background program.'
+        topic: vc.id.index
+      - kind: error
+        text: 'The machine gave no random number, and SE needs one for a new ID. Remedy: restart the machine; if the line comes again, report it.'
+        topic: vc.id.random
+      - kind: error
+        text: 'SE cannot read or write its list of the IDs that it gave on this machine. Remedy: check that the disk has room and that you may write in the folder .se.'
+        topic: vc.id.ledger
+      - kind: error
+        text: 'A decision needs a title, two or more options, the choice and its reason. Remedy: add what the line names.'
+        topic: vc.decision.incomplete
+      - kind: error
+        text: 'The project has no decision with this ID. Remedy: check the ID in docs/decisions.'
+        topic: vc.decision.unknown
+      - kind: error
+        text: 'A request for a change needs a title, and a reason when you close it. Remedy: add what the line names.'
+        topic: vc.change.incomplete
+      - kind: error
+        text: 'The ID belongs to something else than a request for a change. Remedy: give an ID that starts with CR-.'
+        topic: vc.change.other
+      - kind: error
+        text: 'This folder is a Git repository already, and SE does not make a second one. Remedy: start in an empty folder.'
+        topic: vc.create.exists
+      - kind: error
+        text: 'SE may not make a repository on GitHub for you, because it has no right to. Remedy: give SE a token that may make repositories, as the line says.'
+        topic: vc.create.no-token
+      - kind: error
+        text: 'GitHub does not take the name of the repository. You may have one with this name. Remedy: choose another name.'
+        topic: vc.create.name-taken
+      - kind: error
+        text: 'The repository on GitHub is there, but the one on this machine failed. Remedy: delete the repository on GitHub, or run se new again in an empty folder with another name.'
+        topic: vc.create.local-failed
+      - kind: error
+        text: 'A line of your list of private words is no pattern that SE can read. Remedy: correct the line that the message names.'
+        topic: private.list
+      - kind: error
+        text: 'SE does not know what kind of text is about to leave the machine, so it does not check it. Remedy: name one of the kinds that the line gives.'
+        topic: private.kind
+      - kind: error
+        text: 'A note of yours was about to leave this machine as you wrote it. SE stopped it. Remedy: write what matters in the report of the session, and send that.'
+        topic: private.note
       - kind: rule
         text: A passed gate is kept on the remote, so that another machine has it. This repository has no remote. Add one with git remote add, then push.
         topic: vc/gate-not-pushed/no-remote
@@ -2580,7 +4525,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: 5aa13dadbb13
+  hash: eaffa58b3380
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
@@ -2592,13 +4537,13 @@
       - internal/delegate
       - internal/issues
     commands:
-      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         name: next
         needs_agent: true
         places:
-          session: proposes the step; a yes starts it
+          session: gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names
           shell: prints the proposed step and its reason
-          tool: gives the agent the next step for its role
+          tool: gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
         purpose: propose the next step toward the goal, with its reason
         request: next/get
       - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
@@ -2623,9 +4568,13 @@
           shell: prints the status summary as one line; with a filter, one line per count and item
         purpose: print the status summary, or the counts and items a filter selects
     element: work
+    errors:
+      - description: A part of SE asked for the next step in a form that does not work.
+        id: work.ask
+        remedy: run RUNME setup install, so that all parts of SE have one version
     help:
       - kind: command
-        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         topic: next
       - kind: command
         text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
@@ -2636,6 +4585,9 @@
       - kind: parameter
         text: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         topic: plan.deadline
+      - kind: error
+        text: 'A part of SE asked for the next step in a form that does not work. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: work.ask
       - kind: term
         see:
           - status
@@ -2654,6 +4606,8 @@
       - format: handover/1
         local: true
         path: .se/handover.md
+      - local: true
+        path: .se/size.said.txt
       - path: process/
     parameters:
       - help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
@@ -2783,7 +4737,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: fc8b168e4f30
+  hash: b1d326fdb96a
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
@@ -2794,7 +4748,56 @@
       - tools/benchmark
     commands: []
     element: benchmark
+    errors:
+      - description: A part of SE asked for a benchmark in a form that does not work.
+        id: benchmark.bad-ask
+        remedy: correct what the line names, then ask again
+      - description: SE cannot read the tasks of the benchmark.
+        id: benchmark.suite-unreadable
+        remedy: correct the file that the line names
+      - description: The benchmark has no tasks.
+        id: benchmark.empty-suite
+        remedy: add a task to the suite
+      - description: A task changed while the benchmark ran, so its numbers mean nothing.
+        id: benchmark.task-changed
+        remedy: run the benchmark again, and leave the tasks alone while it runs
+      - description: This copy of SE cannot tell whether a task was solved.
+        id: benchmark.no-outcomes
+        remedy: update SE
+      - description: The benchmark could not start a session of the agent.
+        id: benchmark.no-session
+        remedy: check that the agent runs by itself, then run the benchmark again
+      - description: The recording of a session is not complete, so SE cannot play it again.
+        id: benchmark.recording
+        remedy: record the session again, or copy its log into the folder of the recording
+      - description: SE could not play the recording of a session.
+        id: benchmark.replay
+        remedy: do what the line says; the replay needs no network
     help:
+      - kind: error
+        text: 'A part of SE asked for a benchmark in a form that does not work. Remedy: correct what the line names, then ask again.'
+        topic: benchmark.bad-ask
+      - kind: error
+        text: 'SE cannot read the tasks of the benchmark. Remedy: correct the file that the line names.'
+        topic: benchmark.suite-unreadable
+      - kind: error
+        text: 'The benchmark has no tasks. Remedy: add a task to the suite.'
+        topic: benchmark.empty-suite
+      - kind: error
+        text: 'A task changed while the benchmark ran, so its numbers mean nothing. Remedy: run the benchmark again, and leave the tasks alone while it runs.'
+        topic: benchmark.task-changed
+      - kind: error
+        text: 'This copy of SE cannot tell whether a task was solved. Remedy: update SE.'
+        topic: benchmark.no-outcomes
+      - kind: error
+        text: 'The benchmark could not start a session of the agent. Remedy: check that the agent runs by itself, then run the benchmark again.'
+        topic: benchmark.no-session
+      - kind: error
+        text: 'The recording of a session is not complete, so SE cannot play it again. Remedy: record the session again, or copy its log into the folder of the recording.'
+        topic: benchmark.recording
+      - kind: error
+        text: 'SE could not play the recording of a session. Remedy: do what the line says; the replay needs no network.'
+        topic: benchmark.replay
       - kind: term
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
@@ -2843,7 +4846,7 @@
         port: call request session
     sentinel: []
     title: Benchmark
-  hash: 8cd1f86d45b4
+  hash: 5a7f135bbe28
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item

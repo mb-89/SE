@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -16,8 +17,11 @@ import (
 	"syscall"
 	"time"
 
+	"se/internal/agent/statusbar"
 	"se/internal/app"
+	"se/internal/cli"
 	"se/internal/hub"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -29,6 +33,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/log"
+	"se/internal/mcp"
 	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -54,12 +59,36 @@ func main() {
 	}
 	mem := files.NewMemory()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now())))
+	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
+	code := 0
+	run := func(in io.Reader, out io.Writer) error {
+		code = app.Run(os.Args[1:], in, out, os.Stderr, x)
+		return nil
+	}
+	if len(os.Args) == 2 && os.Args[1] == "mcp" {
+		if err := follow().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
+			fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
+			code = 1
+		}
+	} else {
+		_ = run(os.Stdin, os.Stdout)
+	}
 	mem.End()
 	for _, g := range opened {
 		_ = g.Close()
 	}
 	os.Exit(code)
+}
+
+// follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
+func follow() mcp.Follow {
+	start := self()
+	door := programs.Real{Tools: filepath.Dir(start)}
+	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
+		Start: func(in io.Reader, out io.Writer) error {
+			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
+			return err
+		}}
 }
 
 // environ gives the environment of this process.
@@ -120,7 +149,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub:     h,
+		Hub:     &fresh{Hub: h, clock: clock.Real{}},
 		Answers: localdoor.Answers,
 	}
 }
@@ -155,7 +184,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
-				startSteps(disk(mem, env, top), b)
+				startSteps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(mem, env, top, b, a)
@@ -179,11 +208,14 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), band(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
+	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	parts = append(parts, localDoor(env, socket))
+	x := installed(env)
+	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port,
+		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
+	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}
@@ -223,6 +255,7 @@ func serveHub(env map[string]string) int {
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
+	go lookForUpdates(env, done)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, remembers(mem))...)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
@@ -262,13 +295,41 @@ func serveHub(env map[string]string) int {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "se hub:", err)
+		fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
 		}
 		return 1
 	}
 	return 0
+}
+
+// updatesEvery is how often the hub asks RUNME for a new version of SE, after the one time at its start.
+const updatesEvery = time.Hour
+
+// installed is the I/O of the installation.
+func installed(env map[string]string) sio.IO {
+	home := sio.Home(env)
+	return sio.IO{Install: home + "/.se", Programs: programs.Real{},
+		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
+}
+
+// lookForUpdates asks RUNME for a new version of SE until done, for the star on the band. A test or development hub
+// (SE_HUB_DIR) has no installation.
+func lookForUpdates(env map[string]string, done <-chan struct{}) {
+	if env[hub.DirEnv] != "" {
+		return
+	}
+	x := installed(env)
+	<-clock.Real{}.After(5 * time.Second) // the install that started this hub writes its record last
+	for {
+		_ = install.Look(x)
+		select {
+		case <-done:
+			return
+		case <-clock.Real{}.After(updatesEvery):
+		}
+	}
 }
 
 // nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.
@@ -354,7 +415,7 @@ func hubStore(env map[string]string) string {
 func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Program: func() string { return programs.StampOf(start) }, Gone: func() bool { return files.Gone(start) }}
 }
 

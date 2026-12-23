@@ -139,7 +139,7 @@ func TestPromptAppliesATypedSetting(t *testing.T) {
 		{"/se-config set learn.retro_every 7", "set for this chat; logged"},
 		{"/se-config show learn.retro_every", "learn.retro_every = 7 (chat)"},
 		{"/se-config set learn.retro_every often", "se: refused: "},
-		{"/se-config", "se: refused: no verb"},
+		{"/se-config", "se: refused: cli.usage: no verb"},
 	} {
 		if got, ok := Prompt(open, "s", c.prompt); !ok || !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: %q %v; want %q", c.prompt, got, ok, c.want)

@@ -19,7 +19,9 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/delegate"
+	"se/internal/errid"
 	"se/internal/guidance"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/land"
@@ -47,20 +49,20 @@ func commands() map[string]command {
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
-		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
-		"fits":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
-		"version":     func(sio.IO, []string, cli.Term) cli.Answer { return cli.Result(state.Version) },
-		"showcase":    showcase,
-		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
-		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
-		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
-		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
-		"house-rules": func(x sio.IO, _ []string, t cli.Term) cli.Answer { return guidance.HouseRules(x, t) },
-		"mode":        func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":        func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
+		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
+		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
+		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
+		"showcase": showcase,
+		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
+		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
+		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
+		"correct":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
+		"explain":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
+		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
 
@@ -198,10 +200,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	cmd := strings.Join(args, " ")
 	if i := slices.Index(args, "--chat"); i > 0 && i+1 < len(args) {
 		rest := slices.Delete(slices.Clone(args), i, i+2)
-		return cli.Refuse("--chat after the command", "se --chat "+args[i+1]+" "+strings.Join(rest, " ")).Write(cmd, stdout, stderr)
+		return cli.Refuse(errid.CliUsage, "--chat after the command", "se --chat "+args[i+1]+" "+strings.Join(rest, " ")).Write(cmd, stdout, stderr)
 	}
 	if len(args) == 0 {
-		return cli.Refuse("no command", "se -h lists the commands").Write(cmd, stdout, stderr)
+		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -209,7 +211,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	line, err := commandLine(x)
 	if err != nil {
-		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
+		return cli.Fail(errid.ResolveManifest, err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {
@@ -250,7 +252,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 	all, corrected := tools(), ""
 	run := commands()[args[0]]
 	if !slices.Contains(all, args[0]) {
-		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
+		model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 		names := slices.Clone(all)
 		for _, s := range model {
 			names = append(names, s.ID)
@@ -268,7 +270,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 			fixed, ok := caseFix(args[0], names)
 			if !ok {
 				near := cli.Closest(args[0], append(shell, names...))
-				return cli.Refuse("unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)
+				return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)
 			}
 			corrected = "se: corrected: " + args[0] + " -> " + fixed // C43, F33: letter case is a certain reading
 			args = append([]string{fixed}, args[1:]...)
@@ -359,7 +361,7 @@ func usage(x sio.IO, name string) cli.Answer {
 		}
 		return cli.Result("usage: " + use + "\n" + c.purpose())
 	}
-	model, _ := state.Model(x.Files) // old found name in the model
+	model, _ := state.Model(x.Files, x.VCS) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
 	s := model[i]
 	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
@@ -375,7 +377,7 @@ func results() map[cli.Kind]string {
 func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	b, err := io.ReadAll(stdin)
 	if err != nil {
-		return cli.Fail("cannot read the hook event ("+err.Error()+")", "run the hook again"), "", x
+		return cli.Fail(errid.AppHook, "cannot read the hook event ("+err.Error()+")", "run the hook again"), "", x
 	}
 	ev, err := x.Harness.Event(b)
 	if err != nil {
@@ -449,7 +451,11 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
+			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
+		}
+		return out
 	}
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
@@ -500,3 +506,11 @@ func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
 // PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
 // the harness shows nothing.
 const PromptWait = 1500 * time.Millisecond
+
+// version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
+func version(x sio.IO) cli.Answer {
+	if d := install.Date(x); d != "" {
+		return cli.Result(state.Version + ", " + d)
+	}
+	return cli.Result(state.Version)
+}

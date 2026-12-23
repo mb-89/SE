@@ -87,7 +87,7 @@ Measured on this branch: `go build ./cmd/se` gives 26.4 MB, 18.3 MB stripped. Co
 | Vale | program | separate install | `io/programs/run.go` run list | prose checks (DEC-8c) |
 | git-cliff | program | separate install | `io/programs/run.go` run list | release notes (DEC-9f) |
 | jj | program, planned | separate install | `io/programs/run.go` run list only | undo (DEC-4d) |
-| valgrind (Cachegrind) | dev tool | Linux only | `testkit/cost/cost.go` | instruction counts (DEC-U38) |
+| valgrind (Callgrind) | dev tool | Linux only | `testkit/cost/cost.go` | instruction counts (DEC-U38) |
 | Claude Code plugin and hooks | harness | none | `cmd/se-hook`, `io/harness`, `mcp/server.go` (own JSON-RPC, no SDK) | hooks, typed commands, MCP tools |
 | wazero | Go, spikes only | none in `se` | `ch5/i2/spikes/wasm*`, `nonblock`, `index-proc` | replaced by DEC-U46; nothing to drop |
 

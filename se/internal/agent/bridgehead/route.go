@@ -71,6 +71,8 @@ type Bridge struct {
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
+	// Seen gets each event that the filters catch, with the folder of its session; nil: nobody listens.
+	Seen func(event, cwd string)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
@@ -186,6 +188,9 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	}
 	if !Caught(m.Hook) {
 		return pass()
+	}
+	if b.Seen != nil && m.Cwd != "" {
+		go b.Seen(m.Hook, m.Cwd)
 	}
 	p, ok := b.At(m.Cwd)
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {

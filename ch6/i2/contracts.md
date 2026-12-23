@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 6 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 117 examples, 26 error cases, 704 generated tests (180 responder, 269 caller, 54 writer, 201 reader), and 132 checks that are always on.
+Counts: 117 examples, 26 error cases, 710 generated tests (180 responder, 272 caller, 54 writer, 204 reader), and 133 checks that are always on.
 
 ## Check
 
@@ -85,7 +85,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `doc/patch` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/render` | request | request → answer | sedoc | agent, shell | 1 | 0 |
 | `doc/trust` | request (act) | request → answer | sedoc | shell | 1 | 0 |
-| `files/changed` | value | state | items | checks | 1 | 0 |
+| `files/changed` | value | state | items | checks, settings | 1 | 0 |
 | `files/since` | request | request → item | items | checks | 1 | 0 |
 | `findings/checks` | value | finding | checks | agent, pages, shell, work | 1 | 0 |
 | `findings/hub` | value | finding | hub | agent, pages, shell, work | 1 | 0 |
@@ -137,7 +137,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
-| `vc/read` | request | request → item | vc | checks, install, items, work | 2 | 1 |
+| `vc/read` | request | request → item | vc | checks, install, items, sedoc, work | 2 | 1 |
 | `vc/write` | request | request → answer | vc | checks, process, work | 2 | 4 |
 | `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
 | `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
@@ -969,7 +969,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### sedoc (Documents): 14 tests
+### sedoc (Documents): 17 tests
 
 - `doc/create`
   - Answers example "an agent creates the transport matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -990,8 +990,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the person asks for the hash of a company module": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "the person asks for the hash of a company module" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se trust`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `vc/read`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 33 tests
+### settings (Settings): 36 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1014,6 +1019,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "the deadline" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `files/changed`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "an edit of a.go" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/settings`
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
@@ -1360,6 +1369,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Work queue | next/get, push/package |
 | Documents | Agent binding | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer) |
 | Documents | Command line | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer), doc/trust (answer) |
+| Documents | Version control | vc/read |
 | Help | Agent binding | help/ask (answer) |
 | Help | Command line | help/ask (answer) |
 | Help | Items | items/query |
@@ -1383,6 +1393,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Log | log/append |
 | Items | Pages | findings/items, items/changed, items/get (answer), items/put (answer), items/query (answer) |
 | Items | Process steps | items/changed, items/put (answer), items/query (answer) |
+| Items | Settings | files/changed |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
 | Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/accept (answer), retro/run (answer) |
@@ -1440,6 +1451,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Version control | Agent binding | ids/take (answer) |
 | Version control | Checks | vc/read (answer), vc/write (answer) |
 | Version control | Command line | ids/take (answer) |
+| Version control | Documents | vc/read (answer) |
 | Version control | Installation | vc/read (answer) |
 | Version control | Items | items/ids, vc/read (answer) |
 | Version control | Learn | host/issues (answer) |
@@ -1456,6 +1468,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (56): Agent binding to Documents; Benchmark to Command line; Benchmark to Items; Checks to Benchmark; Checks to Command line; Checks to Log; Checks to Programs; Clock to Checks; Clock to Work queue; Command line to Benchmark; Command line to Checks; Command line to Documents; Command line to Help; Command line to Learn; Command line to Pages; Command line to Process steps; Command line to Settings; Command line to Version control; Command line to Work queue; Documents to Agent binding; Documents to Command line; Help to Command line; Help to Items; Hub to Agent binding; Hub to Command line; Hub to Pages; Hub to Work queue; Installation to Command line; Installation to Settings; Installation to Version control; Items to Benchmark; Items to Command line; Items to Learn; Items to Log; Learn to Command line; Learn to Log; Learn to Programs; Log to Programs; Log to Settings; Pages to Command line; Process steps to Command line; Process steps to Help; Process steps to Items; Process steps to Version control; Programs to Checks; Programs to Learn; Programs to Log; Settings to Command line; Settings to Learn; Settings to Log; Version control to Agent binding; Version control to Command line; Version control to Installation; Version control to Learn; Version control to Log; Work queue to Command line.
+New against 5.5 (59): Agent binding to Documents; Benchmark to Command line; Benchmark to Items; Checks to Benchmark; Checks to Command line; Checks to Log; Checks to Programs; Clock to Checks; Clock to Work queue; Command line to Benchmark; Command line to Checks; Command line to Documents; Command line to Help; Command line to Learn; Command line to Pages; Command line to Process steps; Command line to Settings; Command line to Version control; Command line to Work queue; Documents to Agent binding; Documents to Command line; Documents to Version control; Help to Command line; Help to Items; Hub to Agent binding; Hub to Command line; Hub to Pages; Hub to Work queue; Installation to Command line; Installation to Settings; Installation to Version control; Items to Benchmark; Items to Command line; Items to Learn; Items to Log; Items to Settings; Learn to Command line; Learn to Log; Learn to Programs; Log to Programs; Log to Settings; Pages to Command line; Process steps to Command line; Process steps to Help; Process steps to Items; Process steps to Version control; Programs to Checks; Programs to Learn; Programs to Log; Settings to Command line; Settings to Learn; Settings to Log; Version control to Agent binding; Version control to Command line; Version control to Documents; Version control to Installation; Version control to Learn; Version control to Log; Work queue to Command line.
 
 Dropped against 5.5 (40): Agent binding to Installation; Agent binding to Items; Agent binding to Undo; Benchmark to Learn; Benchmark to Work queue; Checks to Help; Checks to Undo; Help to Pages; Help to Work queue; Installation to Checks; Items to Undo; Learn to Checks; Learn to Help; Learn to Undo; Log to Help; Log to Undo; Pages to Benchmark; Pages to Help; Pages to Installation; Pages to Undo; Pages to Version control; Process steps to Benchmark; Settings to Items; Settings to Undo; Settings to Version control; Undo to Checks; Undo to Help; Undo to Items; Undo to Pages; Undo to Process steps; Undo to Version control; Undo to Work queue; Version control to Help; Version control to Pages; Version control to Undo; Work queue to Benchmark; Work queue to Help; Work queue to Installation; Work queue to Settings; Work queue to Undo.

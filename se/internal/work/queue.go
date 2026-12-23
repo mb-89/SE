@@ -64,6 +64,11 @@ func gitSettings(top string) string {
 	return programs.StampOf(filepath.Join(dir, "config"))
 }
 
+// SavedQueue gives the reader of the queue of the repository at top. Keep it: it asks git only when an origin can be new.
+func SavedQueue(mem *files.Memory, env map[string]string, top string) func() Waiting {
+	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) { return originOf(mem, top) })
+}
+
 // savedQueue gives the reader of the queue of the repository that origin names. A repository with no GitHub origin, and
 // a machine where se-flow keeps no copy, have no queue. It calls origin again only when settings, the mark of what origin
 // reads, changed or origin failed: so another read is one small file and two looks at the disk.

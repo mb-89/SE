@@ -37,7 +37,7 @@ func registry(dir string, tr *Trust) *Registry {
 func refusal(t *testing.T, err error, id string) *msg.Refusal {
 	t.Helper()
 	r, ok := err.(*msg.Refusal)
-	if !ok || r.ID != id {
+	if !ok || r.ID.String() != id {
 		t.Fatalf("got %v; want a refusal %s", err, id)
 	}
 	if r.Cause == "" || r.Remedy == "" {

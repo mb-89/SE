@@ -181,7 +181,12 @@ func about(local []string, below string) []string {
 // and another one after it, a submodule, a file that waits for a merge.
 type tree struct {
 	changed, untracked []string
+	staged             []string // those of changed that are otherwise in the index than in HEAD
 	sure               bool
+}
+
+func (t tree) clone() tree {
+	return tree{slices.Clone(t.changed), slices.Clone(t.untracked), slices.Clone(t.staged), t.sure}
 }
 
 // looking are the looks of the parts of a process at one working tree: the one that runs, and the one after it.
@@ -217,7 +222,7 @@ func (r *Real) look(index string) (tree, error) {
 		select {
 		case <-mine.done:
 			if t, ok := mine.said.(tree); ok && mine.err == nil {
-				return tree{slices.Clone(t.changed), slices.Clone(t.untracked), t.sure}, nil
+				return t.clone(), nil
 			}
 		case <-late.C:
 		}
@@ -249,7 +254,7 @@ func (r *Real) look(index string) (tree, error) {
 	f.mu.Unlock()
 	close(runs)
 	if mine != nil {
-		mine.said, mine.err = tree{slices.Clone(t.changed), slices.Clone(t.untracked), t.sure}, err
+		mine.said, mine.err = t.clone(), err
 		close(mine.done)
 	}
 	return t, err
@@ -257,7 +262,7 @@ func (r *Real) look(index string) (tree, error) {
 
 // now looks at the working tree with one start of git.
 func (r *Real) now(git gitFunc) (t tree, err error) {
-	var changed, untracked []string
+	var changed, untracked, staged []string
 	out, err := git("", append([]string{"status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames"}, r.all()...)...)
 	if err != nil {
 		return tree{}, err
@@ -279,15 +284,19 @@ func (r *Real) now(git gitFunc) (t tree, err error) {
 			sure = false
 		}
 		changed = append(changed, f[8])
+		if in != '.' {
+			staged = append(staged, f[8])
+		}
 	}
 	slices.Sort(changed)
 	slices.Sort(untracked)
+	slices.Sort(staged)
 	for _, p := range untracked { // Git tracks it no more, and it is there: it can be as in HEAD
 		if _, both := slices.BinarySearch(changed, p); both {
 			sure = false
 		}
 	}
-	return tree{changed, untracked, sure}, nil
+	return tree{changed, untracked, staged, sure}, nil
 }
 
 // isHead says whether base names the commit HEAD, as Git's files tell it.

@@ -39,7 +39,7 @@ func newTape() *tape {
 func feed(t *testing.T, h *fakehub.Hub) (Feed, error) {
 	t.Helper()
 	fs := newTape()
-	err := Refresh(h.Hub(), fs, beatAt, Notes{})
+	_, err := Refresh(h.Hub(), fs, refreshAt, Notes{})
 	b, rerr := fs.Read(File)
 	if rerr != nil {
 		t.Fatalf("%s is not written (refresh: %v): %v", File, err, rerr)
@@ -65,7 +65,7 @@ func TestFeedFromExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]int{"Q": 0, "N": 2, "S": 0, "I": 1, "W": 1, "E": 0, "C": 0}
-	if f.V != 1 || f.Version != releases.This || f.Update || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
+	if f.V != 1 || f.Version != releases.This || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
 		t.Errorf("feed %+v; want v 1, version %s, counts %v, step 6.3", f, releases.This, want)
 	}
 }
@@ -148,14 +148,14 @@ func TestEveryStepGreen(t *testing.T) {
 	}
 }
 
-// T7: the version and whether a newer SE is out come from install/record; "?" counts stay out of the feed.
+// T7: the version comes from install/record; "?" counts stay out of the feed.
 func TestInstallRecord(t *testing.T) {
 	rec := &msg.Item{Type: "item", V: 1, Path: "install/record", Template: "install-record/1",
-		Fields: map[string]any{"version": "7.3.1", "update": true, "components": map[string]any{}}}
+		Fields: map[string]any{"version": "7.3.1", "components": map[string]any{}}}
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": 2, "N": "?"})}, Provided: true},
 		sio.Value{Name: "install/record", Messages: []msg.Message{rec}, Provided: true})
-	if err != nil || f.Version != "7.3.1" || !f.Update || !maps.Equal(f.Counts, map[string]int{"Q": 2}) {
-		t.Errorf("feed %+v, %v; want version 7.3.1, update, Q 2 only", f, err)
+	if err != nil || f.Version != "7.3.1" || !maps.Equal(f.Counts, map[string]int{"Q": 2}) {
+		t.Errorf("feed %+v, %v; want version 7.3.1, Q 2 only", f, err)
 	}
 }
 
@@ -166,7 +166,7 @@ func TestWriterFollowsState(t *testing.T) {
 	fs := newTape()
 	for _, q := range []int{1, 2} {
 		h.GivenMessages("work/state", state(map[string]any{"Q": q}))
-		if err := Refresh(h.Hub(), fs, beatAt, Notes{}); err != nil {
+		if _, err := Refresh(h.Hub(), fs, refreshAt, Notes{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -179,7 +179,7 @@ func TestWriterFollowsState(t *testing.T) {
 // T9: with no hub, the feed still names SE's version, so the band shows from the session start.
 func TestNoHub(t *testing.T) {
 	fs := newTape()
-	err := Refresh(nil, fs, beatAt, Notes{})
+	_, err := Refresh(nil, fs, refreshAt, Notes{})
 	b, rerr := fs.Read(File)
 	if err == nil || rerr != nil || !strings.Contains(string(b), `"version":"`+releases.This+`"`) || !strings.Contains(string(b), `"counts":{}`) {
 		t.Errorf("no hub: %v; feed %s (%v)", err, b, rerr)
@@ -213,21 +213,42 @@ func TestModEmbedded(t *testing.T) {
 		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
 	}
 	b, _ := fs.ReadFile(m, "hooks/register.tsx")
-	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "const UPDATES = ''", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("register.tsx has no %q", want)
 		}
 	}
 }
 
-// beatAt is the time of the tests' feed writes.
-var beatAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+// refreshAt is the time of the tests' refreshes.
+var refreshAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 
-// T1 (AB5.4): the feed carries the time of its write as beat, in Unix milliseconds: the daemon runs.
-func TestRefreshWritesTheBeat(t *testing.T) {
-	f, _ := feed(t, fakehub.New(t, Instance))
-	if f.Beat != beatAt.UnixMilli() {
-		t.Errorf("beat %d; want %d", f.Beat, beatAt.UnixMilli())
+// AB5.4: the feed names the local door, and it is written when it is another one than the file holds: not while time
+// goes by, and again when somebody took it away.
+func TestRefreshWritesOnlyAChange(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.GivenMessages("work/state", state(map[string]any{"Q": 1}))
+	fs, at, n := newTape(), refreshAt, Notes{Door: 27190}
+	for _, c := range []struct {
+		what   string
+		do     func()
+		writes int
+	}{
+		{"the first", func() {}, 1},
+		{"an hour later", func() { at = at.Add(time.Hour) }, 1},
+		{"another door", func() { n.Door = 27191 }, 2},
+		{"a feed that went", func() { fs.Delete(File) }, 3},
+	} {
+		c.do()
+		if _, err := Refresh(h.Hub(), fs, at, n); err != nil {
+			t.Fatal(err)
+		}
+		if len(fs.writes) != c.writes {
+			t.Errorf("%s: %d writes; want %d", c.what, len(fs.writes), c.writes)
+		}
+	}
+	if len(fs.writes) == 0 || !strings.Contains(fs.writes[0], `"door":27190`) {
+		t.Errorf("the feed %q names no door", fs.writes)
 	}
 }
 
@@ -241,17 +262,17 @@ func TestNoIteration(t *testing.T) {
 	}
 }
 
-// AB5.7 T1 and T2: the band's notes. An upgrade on offer sets update (the band shows *); a due retro adds
+// AB5.7 T2: the band's notes. A due retro adds
 // "; retro due" to the state text, and nothing in a foreign project.
 func TestRetroDueOnTheBand(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	fs := newTape()
 	h.GivenMessages("work/state", state(map[string]any{"Q": 1, "step": "3.2"}))
-	if err := (&Writer{Files: fs, Clock: fixed{beatAt}, Notes: func() Notes { return Notes{Update: true, RetroDue: true} }}).Refresh(h.Hub()); err != nil {
+	if err := (&Writer{Files: fs, Clock: fixed{refreshAt}, Notes: func() Notes { return Notes{RetroDue: true} }}).Refresh(h.Hub()); err != nil {
 		t.Fatal(err)
 	}
-	if len(fs.writes) != 1 || !strings.Contains(fs.writes[0], `"update":true`) || !strings.Contains(fs.writes[0], `"step":"3.2; retro due"`) {
-		t.Errorf("feed %q; want update and \"3.2; retro due\"", fs.writes)
+	if len(fs.writes) != 1 || !strings.Contains(fs.writes[0], `"step":"3.2; retro due"`) {
+		t.Errorf("feed %q; want \"3.2; retro due\"", fs.writes)
 	}
 	f, _ := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"foreign": "their-app"})}, Provided: true}, sio.Value{})
 	Notes{RetroDue: true}.apply(&f)
@@ -284,9 +305,18 @@ func TestPartOnTheBand(t *testing.T) {
 func TestAnOldQueueOnTheBand(t *testing.T) {
 	for age, want := range map[time.Duration]string{50 * time.Minute: "3.2", 3 * time.Hour: "3.2; Q is 3 h old"} {
 		h := fakehub.New(t, Instance)
-		h.GivenMessages("work/state", state(map[string]any{"Q": 2, "step": "3.2", "queued": beatAt.Add(-age).UTC().Format(time.RFC3339)}))
+		h.GivenMessages("work/state", state(map[string]any{"Q": 2, "step": "3.2", "queued": refreshAt.Add(-age).UTC().Format(time.RFC3339)}))
 		if f, err := feed(t, h); err != nil || f.Step != want {
 			t.Errorf("%s old: %q, %v; want %q", age, f.Step, err, want)
 		}
+	}
+}
+
+// In a project that se-flow manages the band names no step of SE: the flow has the next one.
+func TestTheFlowOnTheBand(t *testing.T) {
+	f, err := Render(sio.Value{Provided: true, Messages: []msg.Message{&msg.State{Type: "state", V: 1, Kind: "status",
+		Values: map[string]any{"flow": true, "steps": map[string]string{"6.1": "green"}}}}}, sio.Value{})
+	if err != nil || f.Step != "the flow has the next step" {
+		t.Errorf("the band says %q, %v; want that the flow has the next step", f.Step, err)
 	}
 }

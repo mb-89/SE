@@ -26,7 +26,7 @@ func importer(files map[string][]byte) (*Importer, *memStore, *notes) {
 		Intake: in,
 		Today: func(name string) (Page, error) {
 			if name != "queue" {
-				return Page{}, &msg.Refusal{Cause: "no page " + name, Expectation: "a page of SE's page list", Remedy: "ask for queue"}
+				return Page{}, msg.Refuse(nil, "no page "+name, "a page of SE's page list", "ask for queue")
 			}
 			return today, nil
 		},

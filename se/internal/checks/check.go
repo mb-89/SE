@@ -14,6 +14,7 @@ import (
 
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -44,7 +45,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			release = true
 		default:
 			if strings.HasPrefix(a, "-") {
-				return cli.Refuse("unknown option "+a, usage)
+				return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 			}
 			if levels()[a] != "" { // the ID of a rule: only its findings
 				rules = append(rules, a)
@@ -52,14 +53,14 @@ func Check(x sio.IO, args []string) cli.Answer {
 			}
 			p, err := x.Files.Rel(x.Path(a))
 			if err != nil {
-				return cli.Refuse(err.Error(), "check a file of the repository: "+usage)
+				return cli.Refuse(errid.ChecksOutside, err.Error(), "check a file of the repository: "+usage)
 			}
 			paths = append(paths, p)
 		}
 	}
 	all = all || len(rules) > 0 && !changed && len(paths) == 0
 	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
-		return cli.Refuse("name the files to check once", usage)
+		return cli.Refuse(errid.CliUsage, "name the files to check once", usage)
 	}
 	for _, p := range slices.Clone(paths) {
 		_, unread := x.Files.Read(p)
@@ -69,7 +70,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -85,10 +86,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 		o, err := openAt(x, "", p)
 		if err != nil {
-			return cli.Fail("cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
+			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
 		}
 		if len(o.Findings) == 0 {
-			return cli.Refuse("no file "+p, nearest(x, p, usage))
+			return cli.Refuse(errid.ChecksFileUnknown, "no file "+p, nearest(x, p, usage))
 		}
 	}
 	var err error
@@ -99,7 +100,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -118,9 +119,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
+		id, cause, remedy := nw.Refusal()
+		return cli.Refuse(id, cause, remedy)
 	case err != nil:
-		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
+		return cli.Fail(errid.ChecksFailed, "cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
 	if len(rules) > 0 {
 		res = res.of(rules)
@@ -314,9 +316,14 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 }
 
 // paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
-// call, Q1). whole says that ps is the whole tree.
+// call, Q1). whole says that ps is the whole tree. An owner can check the same files beside this run, as at the start of
+// the hub, and the texts that this run read can be the older ones: so the owner checks after it what it kept.
 func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	res, err := unfolded(x, chat, ps, tree, whole)
+	if x.Hub != nil && len(ps) > 0 {
+		// Without an answer there is no owner, and one that comes later reads each file after this run.
+		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+	}
 	res.fold()
 	return res, err
 }
@@ -349,7 +356,7 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	var open []Look
 	if on {
 		var err error
-		if open, _, err = looks(t.x, t.graph()); err != nil {
+		if open, _, err = looks(t, t.graph()); err != nil {
 			return nil, err
 		}
 	}
@@ -496,13 +503,19 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
-// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
+// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s). checkFile sets the rule, the path and the severity
+// of what find gives.
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool                                                      // it asks the item index, or reads the tree
-	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding
+	tree  bool // it asks the item index, or reads the tree
+	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	// places says what each finding of find is about, in the same order: the place without its line. What stood in the project
+	// at the last push is a warning then, and what is new or changed has the level of the rule (olds.go). A rule that comes
+	// into a project with work in it has it: else its first push stops for what nobody touched. nil: each finding has the
+	// level of the rule.
+	places func(t *checkRun, p string, b []byte, found []Finding) []string
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -510,20 +523,21 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers},
+		{id: "des-004", reads: contracts, find: noUsers, places: byCause},
 		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
-		{id: "mod-001", reads: isCode, find: blockUse},
-		{id: "tst-003", reads: isCode, find: staleSuite},
+		{id: "mod-001", reads: isCode, find: blockUse, places: byText},
+		{id: "tst-003", reads: isCode, find: staleSuite, places: byFile},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
-		{id: "ids-001", reads: md, find: duplicateID, tree: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true, places: byCause},
+		{id: "ids-001", reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
+		{id: ErrRule, reads: isGo, find: errShape, tree: true},
 	}
 }
 
@@ -547,7 +561,7 @@ func levels() map[string]string {
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
 		"tst-004": "error", "tst-005": "info",
-		"step.output-says": "error", ExampleRule: "warning"}
+		"step.output-says": "error", ErrRule: "error", ExampleRule: "warning"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
@@ -604,8 +618,13 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		for _, f := range r.find(t.x, t, p, b) {
+		fs := r.find(t.x, t, p, b)
+		old := t.old(r, severity, p, b, fs)
+		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
+			if old != nil && old[i] {
+				f.Severity, _ = level(in, r.id, "warning") // a level that the person set stands
+			}
 			found = append(found, f)
 		}
 	}

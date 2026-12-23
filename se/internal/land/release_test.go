@@ -130,7 +130,7 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "des-004 error in ch6/contracts.json:1 (C1 has no users)") {
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "des-004 warning in ch6/contracts.json:1 (C1 has no users)") {
 		t.Fatalf("got %+v", a)
 	}
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {}}`+"\n"))
@@ -301,6 +301,14 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	}
 	o.SuiteOnly = nil
 	if a := refuseRelease(nil, o); len(a.Details) != 0 {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// A suite that go stopped at its time limit has no failed test, and no release goes on with it.
+func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
+	o := testsel.Outcome{OverTime: []string{"the package a was stopped after 10m"}}
+	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
 		t.Fatalf("%+v", a)
 	}
 }

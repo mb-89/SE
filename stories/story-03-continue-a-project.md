@@ -31,9 +31,10 @@ git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 # expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · iteration 2 · step 3.2" and "?"
 ```
 The status bar under the prompt shows that SE runs; there is no start report. From left to right:
-- `SE 0`: SE and its major version, as one link: a click prints the versions of SE and of each installed component,
-  as `se/RUNME setup list` does. A `*` behind it marks an update, and the list then shows what is out of date. The
-  upgrade itself runs from outside, with `se/RUNME setup upgrade`.
+- `SE 0`: SE and its major version, in every folder, as one link: a click prints the versions of SE and of each installed
+  component, as `se/RUNME setup list` does. Behind the version of SE stands the day of the installed code. A `*` behind it
+  marks an update, and the list then shows what is new. Ask for it in your words: the agent runs `se update`, and the
+  session goes on with the new version.
 - `Q3`: the items that wait for you, only while the work has a queue for you.
 - `N2`: the open notes, as a link that opens them.
 - `S4`: the specification issues up to the step in work: trace errors, suspects and what no requirement needs; a link
@@ -42,6 +43,9 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
   does not run properly is a critical.
 - What is in work: the project, the iteration and the step, or a short text the agent sets when it starts other work.
 - `[?]` at the right border of the second line, under `[+]`: a link that shows `/se:help <question>` and the link to the documentation.
+
+A session with several repositories starts in the folder above them. There the counts are the sum over the projects one
+folder down. The state names its project, and goes to the next one every 10 seconds.
 
 The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 

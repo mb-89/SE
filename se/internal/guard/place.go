@@ -45,6 +45,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 			out = append(out, line.Entry{Rule: handover, Cause: cause})
 		}
 	}
+	if rd.Commits && at.Home != nil {
+		if cause, remedy := at.Home(rd); cause != "" {
+			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
+		}
+	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t)); x != nil {
 			out = append(out, *x)

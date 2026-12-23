@@ -22,23 +22,8 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 
+	"se/internal/errid"
 	"se/internal/msg"
-)
-
-// The IDs of the refusals of a check (DEC-U81). A search of the code for one finds the rule that gives it.
-const (
-	IDCompile = "msg.contract.compile" // the embedded contracts.cue does not compile: a broken build
-	IDNames   = "msg.contract.names"   // the names of the contracts are not of the expected shape
-	IDFrame   = "msg.contract.frame"   // the message is no JSON object of a known type
-	IDText    = "msg.rule.text"        // a #Text is empty or missing
-	IDEnum    = "msg.rule.enum"        // a value is not one of the values of its field
-	IDEntry   = "msg.rule.entry"       // an entry of a list or a map breaks its rule
-	IDGiven   = "msg.rule.given"       // a required list or map is null or missing
-	IDBound   = "msg.rule.bound"       // a number is out of its bound
-	IDMissing = "msg.rule.missing"     // a required field of another kind is missing
-	IDKind    = "msg.rule.kind"        // a value has the wrong kind
-	IDField   = "msg.rule.field"       // a field the type lacks
-	IDAbsent  = "msg.rule.absent"      // a field that a rule of #types forbids here (a step's state)
 )
 
 // renewAfter is how many checks one CUE context serves, and renewBytes how many bytes of messages. A context keeps every
@@ -82,11 +67,10 @@ func Compile(src string) (*Checker, error) {
 	ctx := cuecontext.New()
 	root := ctx.CompileString(src, cue.Filename("contracts.cue"))
 	if err := root.Err(); err != nil {
-		return nil, &msg.Refusal{ID: IDCompile,
-			Cause:       "the contracts SE is built with do not compile: " + err.Error(),
-			Expectation: "contracts.cue compiles with the CUE of this se",
-			Remedy:      "fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg",
-			Link:        msg.Contracts}
+		return nil, msg.Refuse(errid.MsgContractCompile,
+			"the contracts SE is built with do not compile: "+err.Error(),
+			"contracts.cue compiles with the CUE of this se",
+			"fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg").See(msg.Contracts)
 	}
 	sum := sha256.Sum256([]byte(src))
 	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
@@ -194,11 +178,10 @@ func (c *Checker) explain(typ string, def, plain cue.Value, fields []string, opt
 			return c.describe(typ, f, eff, json.RawMessage("null"), false)
 		}
 		if forbidden {
-			return &msg.Refusal{ID: IDAbsent,
-				Cause:       fmt.Sprintf("the %s message breaks its type: field %q is %s, but a %s carries no %s", typ, f, val, typ, f),
-				Expectation: fmt.Sprintf("%s: absent, as %s defines it", f, msg.Contracts),
-				Remedy:      fmt.Sprintf("fix the sender of %s so that %s is absent", typ, f),
-				Link:        msg.Contracts}
+			return msg.Refuse(errid.MsgRuleAbsent,
+				fmt.Sprintf("the %s message breaks its type: field %q is %s, but a %s carries no %s", typ, f, val, typ, f),
+				fmt.Sprintf("%s: absent, as %s defines it", f, msg.Contracts),
+				fmt.Sprintf("fix the sender of %s so that %s is absent", typ, f)).See(msg.Contracts)
 		}
 		if eff.Unify(c.ctx.CompileBytes(val)).Validate(cue.Concrete(true)) != nil {
 			return c.describe(typ, f, eff, val, true)
@@ -213,12 +196,11 @@ func (c *Checker) explain(typ string, def, plain cue.Value, fields []string, opt
 	}
 	sort.Strings(extra)
 	if len(extra) > 0 {
-		return &msg.Refusal{ID: IDField,
-			Cause:       fmt.Sprintf("the %s message has the field %q, which %s v%d lacks", typ, extra[0], typ, msg.Version(typ)),
-			Expectation: fmt.Sprintf("the fields of %s v%d, as %s defines them", typ, msg.Version(typ), msg.Contracts),
-			Remedy: fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
-				typ, typ, msg.Contracts),
-			Link: msg.Contracts}
+		return msg.Refuse(errid.MsgRuleField,
+			fmt.Sprintf("the %s message has the field %q, which %s v%d lacks", typ, extra[0], typ, msg.Version(typ)),
+			fmt.Sprintf("the fields of %s v%d, as %s defines them", typ, msg.Version(typ), msg.Contracts),
+			fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
+				typ, typ, msg.Contracts)).See(msg.Contracts)
 	}
 	return frame(fmt.Sprintf("the %s message breaks a rule of its type that no field shows", typ))
 }
@@ -226,54 +208,53 @@ func (c *Checker) explain(typ string, def, plain cue.Value, fields []string, opt
 // describe words the break of field f, whose schema is eff and whose value is val.
 func (c *Checker) describe(typ, f string, eff cue.Value, val json.RawMessage, present bool) error {
 	isNull := !present || bytes.Equal(bytes.TrimSpace(val), []byte("null"))
-	fail := func(id, cause, want string) error {
-		return &msg.Refusal{ID: id,
-			Cause:       fmt.Sprintf("the %s message breaks its type: field %q %s", typ, f, cause),
-			Expectation: fmt.Sprintf("%s: %s, as %s defines it", f, want, msg.Contracts),
-			Remedy:      fmt.Sprintf("fix the sender of %s so that %s is %s", typ, f, want),
-			Link:        msg.Contracts}
+	fail := func(id errid.ID, cause, want string) error {
+		return msg.Refuse(id,
+			fmt.Sprintf("the %s message breaks its type: field %q %s", typ, f, cause),
+			fmt.Sprintf("%s: %s, as %s defines it", f, want, msg.Contracts),
+			fmt.Sprintf("fix the sender of %s so that %s is %s", typ, f, want)).See(msg.Contracts)
 	}
 	switch k := eff.IncompleteKind(); {
 	case k == cue.StringKind:
 		if vs := c.enum(eff); vs != nil {
 			var s string
 			_ = json.Unmarshal(val, &s)
-			return fail(IDEnum, fmt.Sprintf("is %q", s), fmt.Sprintf("one of %q", vs))
+			return fail(errid.MsgRuleEnum, fmt.Sprintf("is %q", s), fmt.Sprintf("one of %q", vs))
 		}
 		if c.refuses(eff, `""`) {
-			return fail(IDText, "is empty or missing", "text that is not empty")
+			return fail(errid.MsgRuleText, "is empty or missing", "text that is not empty")
 		}
 	case k == cue.ListKind:
 		if isNull {
-			return fail(IDGiven, "is null or missing", "a list or a map, which may be empty")
+			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
 		}
 		if c.refuses(eff.LookupPath(cue.MakePath(cue.AnyIndex)), `""`) {
-			return fail(IDEntry, "has an empty entry", "a list of texts that are not empty")
+			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
 	case k == cue.StructKind:
 		if isNull {
-			return fail(IDGiven, "is null or missing", "a list or a map, which may be empty")
+			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
 		}
 		elem := eff.LookupPath(cue.MakePath(cue.AnyString))
 		switch elem.IncompleteKind() {
 		case cue.StringKind:
-			return fail(IDEntry, "has an empty entry", "a map of texts that are not empty")
+			return fail(errid.MsgRuleEntry, "has an empty entry", "a map of texts that are not empty")
 		case cue.ListKind:
-			return fail(IDEntry, "has an empty entry", "a list of texts that are not empty")
+			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
 	case k&cue.NumberKind != 0 && k&^cue.NumberKind == 0:
 		if !isNull {
 			if op, bound := lowerBound(eff); op != "" {
 				var n float64
 				_ = json.Unmarshal(val, &n)
-				return fail(IDBound, fmt.Sprintf("is %v", n), "a number "+op+" "+bound)
+				return fail(errid.MsgRuleBound, fmt.Sprintf("is %v", n), "a number "+op+" "+bound)
 			}
 		}
 	}
 	if !present {
-		return fail(IDMissing, "is missing", "a value of kind "+eff.IncompleteKind().String())
+		return fail(errid.MsgRuleMissing, "is missing", "a value of kind "+eff.IncompleteKind().String())
 	}
-	return fail(IDKind, "is "+string(val), "a value of kind "+eff.IncompleteKind().String())
+	return fail(errid.MsgRuleKind, "is "+string(val), "a value of kind "+eff.IncompleteKind().String())
 }
 
 // title gives the definition name of a type: "finding" -> "#Finding".
@@ -361,10 +342,9 @@ func lowerBound(v cue.Value) (string, string) {
 
 // frame is the refusal of a message that cannot be checked at all.
 func frame(cause string) error {
-	return &msg.Refusal{ID: IDFrame, Cause: cause,
-		Expectation: `a JSON object with "type", "v" and the fields of a type of ` + msg.Contracts,
-		Remedy:      "send a message that msg.Encode wrote",
-		Link:        msg.Contracts}
+	return msg.Refuse(errid.MsgContractFrame, cause,
+		`a JSON object with "type", "v" and the fields of a type of `+msg.Contracts,
+		"send a message that msg.Encode wrote").See(msg.Contracts)
 }
 
 // Names gives the standard names of the contracts: each value with its type, each request with the types it asks
@@ -386,9 +366,9 @@ func (c *Checker) Names() (msg.Names, error) {
 			err = json.Unmarshal(b, map[string]any{"values": &doc.Values, "requests": &doc.Requests}[part])
 		}
 		if err != nil {
-			return nil, &msg.Refusal{ID: IDNames, Cause: "the " + part + " of the contracts do not read: " + err.Error(),
-				Expectation: "every " + part + " entry of contracts.cue is concrete",
-				Remedy:      "fix it in se/internal/msg/contracts.cue, or in the examples.cue the cause names", Link: msg.Contracts}
+			return nil, msg.Refuse(errid.MsgContractNames, "the "+part+" of the contracts do not read: "+err.Error(),
+				"every "+part+" entry of contracts.cue is concrete",
+				"fix it in se/internal/msg/contracts.cue, or in the examples.cue the cause names").See(msg.Contracts)
 		}
 	}
 	out := msg.Names{}
@@ -397,9 +377,8 @@ func (c *Checker) Names() (msg.Names, error) {
 	}
 	for n, r := range doc.Requests {
 		if _, twice := out[n]; twice {
-			return nil, &msg.Refusal{ID: IDNames, Cause: n + " is a value and a request",
-				Expectation: "a name is either a value or a request", Remedy: "rename one of the two in contracts.cue",
-				Link: msg.Contracts}
+			return nil, msg.Refuse(errid.MsgContractNames, n+" is a value and a request",
+				"a name is either a value or a request", "rename one of the two in contracts.cue").See(msg.Contracts)
 		}
 		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers,
 			Wait: time.Duration(r.Wait) * time.Second, Stuck: time.Duration(r.Stuck) * time.Second}

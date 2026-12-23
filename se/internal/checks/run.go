@@ -8,12 +8,17 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
+	"se/internal/checks/errshape"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
 
 // checkRun is what the rules of one check run share: the files it read, what the item index said of the IDs that
@@ -35,20 +40,27 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed // the rules that could not do their work on the file in work
-	broken  error    // an input that is there and cannot be read: the run gives no answer
+	missed  []Missed             // the rules that could not do their work on the file in work
+	broken  error                // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
+	headID  string               // the head commit, once past asked for it
+	listed  []string             // the files of the project (tree)
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode      string // state.Mode; "" while nobody asked
-	chat      string // the chat of in
-	in        *state.Layers
-	formats   map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	manifests *resolve.Checker  // checks the module.yaml files that the project brings
-	mods      []Module          // the elements with a manifest: a module for each folder of their code
-	built     bool              // mods is read
+	mode    string // state.Mode; "" while nobody asked
+	chat    string // the chat of in
+	in      *state.Layers
+	formats map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	mods    []Module                                       // the elements with a manifest: a module for each folder of their code
+	errs    map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
+	built   bool                                           // mods and errs are read
+	doors   map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
+	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt; "" where nobody knows it
+	pushed   string
+	pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -67,6 +79,8 @@ type rests struct {
 	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves
 	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+	// doors is the folder of the package whose doors its errors use; "" for none
+	doors string
 }
 
 // Missed is an input that is missing, and the rules that did not check because of it.
@@ -78,11 +92,12 @@ type Missed struct {
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
-		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
+		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
 
 func newProject() *project {
-	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker()}
+	return &project{formats: resolve.BuiltinTable().Formats,
+		errs: map[string]bool{}, doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
@@ -106,9 +121,27 @@ func (t *checkRun) layers(chat string) state.Layers {
 func (t *checkRun) steps() []state.Step {
 	if !t.project.read {
 		t.project.read = true
-		t.model, _ = state.Model(t.x.Files)
+		t.model, _ = state.Model(t.x.Files, t.x.VCS)
 	}
 	return t.model
+}
+
+// needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
+// process.
+func (t *checkRun) needs() []string {
+	if !t.se() {
+		return nil
+	}
+	return wstate.Needs(t.outputs())
+}
+
+// outputs gives what the outputs of the steps must hold.
+func (t *checkRun) outputs() []msg.Hold {
+	var holds []msg.Hold
+	for _, s := range t.steps() {
+		holds = append(holds, s.Holds...)
+	}
+	return holds
 }
 
 // miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
@@ -238,6 +271,12 @@ func (t *checkRun) same(rule, id string) []string {
 	t.look([]string{id})
 	t.miss(rule, t.index)
 	ps := t.twice[vc.NormalID(id)]
+	if f, ok := t.x.Files.(before); ok { // the index is that of today
+		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
+			b, err := f.Read(p)
+			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
+		})
+	}
 	if len(ps) > 1 {
 		t.rests.git = true
 		if t.ages == nil {
@@ -264,9 +303,12 @@ func (t *checkRun) modules(rule string) []Module {
 
 // tree gives the paths of the project's files, read once per run.
 func (t *checkRun) tree() []string {
-	ps, err := Tree(t.x.VCS)
-	t.miss("", err)
-	return slices.DeleteFunc(ps, items.Planted)
+	if t.listed == nil {
+		ps, err := Tree(t.x.VCS)
+		t.miss("", err)
+		t.listed = ps
+	}
+	return slices.DeleteFunc(slices.Clone(t.listed), items.Planted)
 }
 
 // serves gives the contract uses that the tree's code names in `serves:` lines. It reads every code file: only a
@@ -305,15 +347,24 @@ func servedBy(b []byte) []string {
 const manifestName = "module.yaml"
 
 // element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
-// counts from the folder that holds the module's own code folder. A file that is no manifest gives none.
+// counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
+// manifest gives none. It reads these fields only: a manifest of a newer SE, with a key that this SE does not know, still
+// owns its code, or each file of the module would be a finding that is not true.
 func (t *checkRun) element(p string) []Module {
 	b, err := t.x.Files.Read(p)
 	if err != nil {
 		return nil
 	}
-	m, err := t.manifests.Parse(p, b)
-	if err != nil {
+	var m struct {
+		Template, Element string
+		Code              []string
+		Errors            []struct{ ID string }
+	}
+	if yaml.Unmarshal(b, &m) != nil || m.Element == "" || !strings.HasPrefix(m.Template, "manifest/") {
 		return nil
+	}
+	for _, e := range m.Errors {
+		t.errs[errid.Name(e.ID)] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

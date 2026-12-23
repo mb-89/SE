@@ -38,11 +38,11 @@ jobs:
         env:
           SE_REAL: "1"
         run: go test -count=1 -v -run TestRealInstallOverRunningHub ./cmd/runme/
-      - name: The shell guard's hook (CI1.3, PS3.7)
+      - name: The guard's verdict on a tool call, and the hook forwarder (PS3.7)
         if: ${{ !cancelled() }}
         env:
           SE_REAL: "1"
-        run: go test -count=1 -v -run TestRealShellGuardHook ./cmd/se-hook/
+        run: go test -count=1 -v -run TestRealCallCost ./cmd/se-hook/
       - name: Short 8.3 paths and access lists in the files door (CI1.5, behind the OS door)
         if: ${{ !cancelled() }}
         run: go test -count=1 -v -run TestFilesDoor ./internal/io/osdoor/
