@@ -91,7 +91,8 @@ func htmlTable(b *bytes.Buffer, label string, rows []Row) {
 	b.WriteString("</tbody>\n</table>\n")
 }
 
-const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: break-word; }
+table { display: block; max-width: 100%; overflow-x: auto; }
 table.pugh-matrix { border-collapse: collapse; }
 table.pugh-matrix th, table.pugh-matrix td { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: center; }
 table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align: left; }
