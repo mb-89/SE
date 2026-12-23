@@ -89,6 +89,7 @@ func TestShellRulesFirst(t *testing.T) {
 
 // V4: a rule switched off in the session lets its actions through with one override line in the log; the other
 // rules still refuse.
+// serves: F51.c, F51.d, Q10
 func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session",
@@ -160,6 +161,7 @@ sentinel:
 
 // V9: a rule at warn lets the action through and tells the agent why, with one finding line in the log.
 // git.no-verify ships at block (PS3.7, the person); a project lowers it to warn, so that a push stays possible.
+// serves: F51.b
 func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
@@ -177,6 +179,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 }
 
 // V10: the setting guard.<name> overrides the level of the manifest both ways; a value that is no level blocks.
+// serves: F51.b
 func TestLevelSettingOverrides(t *testing.T) {
 	for _, c := range []struct {
 		key, value string

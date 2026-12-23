@@ -321,7 +321,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
-		c := Choose(s.ask, ids, func(string) bool { return touched }, func(id string) string {
+		c := Choose(s.ask, ids, func(id string) bool { return touched || s.walk[byID[id].file] }, func(id string) string {
 			if s.work && byID[id].suiteOnly {
 				return ReasonSuiteOnly
 			}
@@ -339,12 +339,12 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			build = append(build, ip)
 		}
 	}
-	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
-		r := Result{ID: id, Result: "pass", Inputs: inputs}
-		if s.all {
-			r.Rest = rest[ip]
+	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, and for one that walks the tree, it holds for the rest of the tree too
+		p := pass{id: id, inputs: inputs}
+		if file, _, _ := strings.Cut(id, "::"); s.all || s.walk[file] {
+			p.rest = rest[ip]
 		}
-		return s.passed[r]
+		return s.passed[p]
 	}
 	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
 	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
@@ -413,6 +413,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
 			r := Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]}
+			if r.Inputs != "" { // else nobody knows which files a case read
+				r.Cases = report.cases[t.key()]
+			}
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
 					out.skipped[t.id()+rest] = why
@@ -783,14 +786,15 @@ type goReport struct {
 	output          map[string][]string
 	failed          map[string]bool // the packages with a failed test that the answer names (explain)
 	stderr          string
-	took            map[string]float64 // the seconds of each test
-	stopped         map[string]string  // each package that go stopped at its time limit -> the limit
-	running         map[string]string  // each test that ran then, by its key -> how long
+	took            map[string]float64           // the seconds of each test
+	stopped         map[string]string            // each package that go stopped at its time limit -> the limit
+	running         map[string]string            // each test that ran then, by its key -> how long
+	cases           map[string]map[string]string // the key of a test -> the name of each case of it that ended -> its result
 }
 
 func newGoReport() goReport {
 	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{},
-		map[string]string{}, map[string]string{}}
+		map[string]string{}, map[string]string{}, map[string]map[string]string{}}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -825,6 +829,11 @@ func (g *goReport) read(r sio.Result) {
 				g.skipped[id] = skipReason(g.output[id])
 			}
 			if top != e.Test {
+				if g.cases[key] == nil {
+					g.cases[key] = map[string]string{}
+				}
+				name := e.Test[len(top)+1:]
+				g.cases[key][name] = worse(g.cases[key][name], e.Action)
 				continue
 			}
 			g.took[key] = e.Elapsed

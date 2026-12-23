@@ -3,6 +3,7 @@ package testsel
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"strings"
@@ -181,8 +182,8 @@ FAILED tests/test_z.py::test_z - assert 0
 SKIPPED [1] tests/test_s.py:3: no db
 1 failed, 1 passed, 1 skipped, 2 deselected in 0.03s
 `)
-	if r.total != 5 || len(r.tests) != 2 || r.tests[0] != (Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
-		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
+	if r.total != 5 || len(r.tests) != 2 || !reflect.DeepEqual(r.tests[0], Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
+		!reflect.DeepEqual(r.tests[1], Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
 		r.skipped["tests/test_s.py:3"] != "no db" {
 		t.Fatalf("%+v", r)
 	}
@@ -196,7 +197,7 @@ func TestJest(t *testing.T) {
   {"fullName": "a adds", "status": "passed"}, {"fullName": "a subtracts", "status": "failed"},
   {"fullName": "a later", "status": "todo"}]}]}`})
 	r, err := jestTests(x, selection{base: "HEAD"})
-	if err != nil || r.total != 3 || len(r.tests) != 3 || r.tests[1] != (Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
+	if err != nil || r.total != 3 || len(r.tests) != 3 || !reflect.DeepEqual(r.tests[1], Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
 		r.tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
 		t.Fatalf("%+v %v", r, err)
 	}

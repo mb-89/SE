@@ -41,6 +41,7 @@ func valid(t *testing.T, f msg.Finding) {
 }
 
 // PS2.5 (C10): a planted TOML file is one error finding.
+// serves: C10
 func TestPlantedTOMLIsAFinding(t *testing.T) {
 	fs := check(t, map[string]string{"a/b.toml": "x = 1\n", "a/b.yaml": "x: 1\n"})
 	if len(fs) != 1 || fs[0].ID != "chk-098@a/b.toml" || fs[0].Path != "a/b.toml" || !strings.Contains(fs[0].Cause, "TOML") {
@@ -67,6 +68,7 @@ func TestProtocolFilePasses(t *testing.T) {
 }
 
 // PS2.5 (C10): each other language is found by its extension, in any letter case.
+// serves: C10
 func TestEachLanguage(t *testing.T) {
 	for ext := range languages() {
 		if fs := check(t, map[string]string{"a b/x." + strings.ToUpper(ext): ""}); len(fs) != 1 {
@@ -138,6 +140,7 @@ func open() []string {
 }
 
 // PS2.5 (C10): SE's own tree has no other finding than the files of open, and no stale row.
+// serves: C10
 func TestTodaysTree(t *testing.T) {
 	const top = "../../../.."
 	paths := tracked(t, top)
