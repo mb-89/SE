@@ -59,7 +59,7 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 		list := files.Real{Root: folder, Memory: h.Memory}
 		var ps []statusbar.Below
 		var se []string
-		for _, n := range wstate.Below(list, func(string) bool { return true }) {
+		for _, n := range sio.Below(list, func(string) bool { return true }) {
 			top := path.Join(filepath.ToSlash(folder), n)
 			x, ok := fs.Holder(top)
 			switch {
