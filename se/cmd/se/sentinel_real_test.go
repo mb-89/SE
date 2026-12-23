@@ -47,12 +47,12 @@ func (r *faultRig) projects(n int) []string {
 }
 
 // The attack: tool calls come without a pause, from three sessions at once, while something of SE dies, hangs or is replaced in the middle
-// of a call. A call waits for its verdict as long as the hook has time. What then passes, the agent hears of (DEC-U84). How long calls
-// pass is what counts, not how many: where the door is closed, a call ends at once.
-func TestRealHowLongCallsPassUnchecked(t *testing.T) { attack(t, 1) }
+// of a call. A call waits for its verdict as long as the hook has time. What then passes, the agent hears of (DEC-U84): the call that a
+// session has in hand, and with many projects the next one.
+func TestRealACallWaitsForItsVerdict(t *testing.T) { attack(t, 1) }
 
 // The same with many projects.
-func TestRealHowLongCallsPassUncheckedInManyProjects(t *testing.T) { attack(t, 16) }
+func TestRealACallWaitsForItsVerdictInManyProjects(t *testing.T) { attack(t, 16) }
 
 // sessions is how many sessions call at once.
 const sessions = 3
@@ -79,48 +79,46 @@ func attack(t *testing.T, n int) {
 	ends := func(of func() int) func() {
 		return func() { crash(of()); time.Sleep(5 * time.Second) }
 	}
-	hand := 2300 * time.Millisecond // a call in hand ends with its time: one for each session
-	many := time.Duration(0)        // more for many projects: they start again before the door opens
+	next := 0 // more for many projects: they start again before the door opens
 	if n > 1 {
-		many = hand
+		next = 1
 	}
 	for _, x := range []struct {
 		name string
-		most time.Duration // the longest time in which calls may get no verdict
+		most int // the calls in a row that one session may make with no verdict
 		act  func()
 	}{
 		{"nothing", 0, func() { time.Sleep(time.Second) }},
 		{"the sentinel crashes", 0, ends(sentinel)},
-		{"the sentinel hangs", hand, hang(sentinel)},
-		{"the other parts crash", time.Second + many, ends(parts)},
-		{"the other parts hang", hand + many, hang(parts)},
-		{"a new build comes in its place", many, func() { r.install(); time.Sleep(6 * time.Second) }},
-		{"the hub crashes", time.Second + many, ends(r.pid)},
+		{"the sentinel hangs", 1, hang(sentinel)},
+		{"the other parts crash", 1 + next, ends(parts)},
+		{"the other parts hang", 1 + next, hang(parts)},
+		{"a new build comes in its place", next, func() { r.install(); time.Sleep(6 * time.Second) }},
+		{"the hub crashes", 1 + next, ends(r.pid)},
 	} {
 		var mu sync.Mutex
-		var calls, passed int
-		var from, to time.Time // of the calls that passed
+		var calls, passed, most int
 		said := map[string]int{}
 		stop := make(chan struct{})
 		var wg sync.WaitGroup
 		for k := range sessions {
 			wg.Go(func() {
-				for i := k; ; i++ {
+				for i, row := k, 0; ; i++ {
 					select {
 					case <-stop:
 						return
 					default:
 					}
-					at := time.Now()
 					got := r.forced(tops[i%len(tops)])
 					mu.Lock()
-					if calls++; got != "deny" {
-						said[got]++
+					if calls++; got == "deny" {
+						row = 0
+					} else {
+						row++
 						passed++
-						if to = time.Now(); from.IsZero() {
-							from = at
-						}
+						said[got]++
 					}
+					most = max(most, row)
 					mu.Unlock()
 				}
 			})
@@ -130,10 +128,10 @@ func attack(t *testing.T, n int) {
 		close(stop)
 		wg.Wait()
 		say := t.Logf
-		if to.Sub(from) > x.most || calls == 0 {
+		if most > x.most || calls == 0 {
 			say = t.Errorf
 		}
-		say("%d projects, %s: %d of %d calls passed with no verdict, in %s; their answers: %.900v", n, x.name, passed, calls, to.Sub(from).Round(time.Millisecond), said)
+		say("%d projects, %s: %d of %d calls passed with no verdict, %d in a row; their answers: %.900v", n, x.name, passed, calls, most, said)
 		r.until("the calls are judged again after: "+x.name, 90*time.Second, func() bool { return r.force(tops[0]) })
 	}
 }

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/msg"
 )
 
@@ -53,11 +53,12 @@ func TestAPartThatHangsHoldsNoVerdict(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &away{hung: make(chan struct{}), from: 1}
 		o, stop := besideOthers(a)
-		from := time.Now()
+		c := clock.Real{}
+		from := c.Now()
 		for range logRoom + 10 {
 			_, _ = o.Call(guard.LogName, &msg.Log{})
 		}
-		if took := time.Since(from); took != 0 {
+		if took := c.Now().Sub(from); took != 0 {
 			t.Errorf("the log held the verdict for %s", took)
 		}
 		synctest.Wait()
@@ -65,7 +66,7 @@ func TestAPartThatHangsHoldsNoVerdict(t *testing.T) {
 		for range 3 {
 			_ = o.look()
 		}
-		if took := time.Since(from); took != lookWait || a.asks != before+1 {
+		if took := c.Now().Sub(from); took != lookWait || a.asks != before+1 {
 			t.Errorf("three verdicts waited %s with %d asks; want %s and one", took, a.asks-before, lookWait)
 		}
 		stop()
