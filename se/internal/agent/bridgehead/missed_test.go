@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/localdoor"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -91,6 +90,9 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	}}
 	var worked []string
 	work := func(ev sio.Event, _ map[string]string) sio.Answer {
+		if ev.Kind == "prompt" { // it brings back the settings of the chat
+			return sio.Answer{Event: ev.Kind}
+		}
 		if ev.Kind != "post-tool" || ev.Name != "Edit" || ev.Chat != "s-1" || ev.Cwd != "/work/proj" {
 			t.Errorf("work on %+v; want that of an edit in the session", ev)
 		}
@@ -98,7 +100,7 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 		return sio.Answer{Event: ev.Kind}
 	}
 	var logged []string // each time has its line in the log of the project
-	b := Bridge{Env: idEnv(""), Missed: m, Passed: func(body []byte) { logged = append(logged, localdoor.Event(body)) },
+	b := Bridge{Env: idEnv(""), Missed: m,
 		At: func(string) (Place, bool) {
 			return Place{Hub: failing{}, Files: barWorld(), Work: work, Passed: func(n int, _ string) { logged = append(logged, fmt.Sprint(n)) }}, true
 		}}
@@ -127,11 +129,8 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	if want := []int{1, 4, 5, 7}; !slices.Equal(told, want) {
 		t.Errorf("told %v; want %v", told, want)
 	}
-	if want := []string{"PreToolUse", "3", "PreToolUse", "2"}; !slices.Equal(logged, want) {
+	if want := []string{"1", "3", "1", "2"}; !slices.Equal(logged, want) {
 		t.Errorf("in the log: %q; want %q", logged, want)
-	}
-	if b.Late([]byte(`{"cwd":"/work/proj"}`)); logged[len(logged)-1] != "1" {
-		t.Errorf("a call that the program of the guard let pass is not in the log: %q", logged)
 	}
 	if want := []int64{0, 100, 180}; !slices.Equal(reads, want) {
 		t.Errorf("read from %v; want %v", reads, want)

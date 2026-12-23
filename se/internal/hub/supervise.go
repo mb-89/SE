@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"se/internal/errid"
-	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
@@ -46,7 +45,6 @@ type Component struct {
 	Dependencies []string `json:"dependencies"`
 	Enabled      bool     `json:"enabled"`
 
-	vital bool     // it is started again at once, however often it ends: the guard
 	parts []string // the modules whose parts the program runs: the hub forwards their operations (forward)
 }
 
@@ -120,13 +118,10 @@ type SuperviseConfig struct {
 // The supervisor's times (S11, S13).
 const (
 	startingWait = 200 * time.Millisecond // a request waits this long for a module that starts
-	faultWindow  = again.Window           // three faults within it make a module broken
+	faultWindow  = time.Minute            // three faults within it make a module broken
 	brokenFor    = time.Minute            // a broken module waits this long before the next start
-	maxFaults    = again.Most
-	vitalWait    = 50 * time.Millisecond // the wait before the next start of a vital program that keeps ending
-	vitalTries   = 20                    // the starts of a vital program that another copy holds out, before it waits a second
-	deafWait     = 2 * time.Second       // the wait before the next start of a vital program that ends before its hello
-	heldMost     = 10 * time.Second      // the longest wait before the next start of a copy that another one holds out
+	maxFaults    = 3
+	heldMost     = 10 * time.Second // the longest wait before the next start of a copy that another one holds out
 )
 
 // heldWait gives the wait after held starts in a row that found another copy: each try starts a process, which costs a
@@ -159,7 +154,6 @@ type mod struct {
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
 	retry     bool         // a held copy: start again at the first Tick from next on
-	deaf      int          // the ends in a row before the hello
 	held      int          // how many starts in a row found another copy
 	next      time.Time
 	lastStart time.Duration
@@ -242,12 +236,6 @@ func (s *Supervisor) start(m *mod) {
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil
-		m.held++ // the file may be away for a moment, as while an install writes it: it is tried again
-		wait := heldWait(m.held)
-		if m.comp.vital { // it costs no process: the file is not there
-			wait = 0
-		}
-		m.retry, m.next = true, s.c.Clock.Now().Add(wait) // at the next Tick, or later
 		m.refusal = refused(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.close()
@@ -255,7 +243,7 @@ func (s *Supervisor) start(m *mod) {
 		s.tellRefused(m)
 		return
 	}
-	r.proc, m.refusal = p, nil
+	r.proc = p
 }
 
 // tellRefused tells that m stays down until the installer repairs it (s.mu held, so the word goes by itself).
@@ -327,7 +315,7 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 func (m *mod) isBroken(s *Supervisor) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return m.retry && m.held == 0 && m.run == nil || s.c.Clock.Now().Before(m.broken)
+	return s.c.Clock.Now().Before(m.broken)
 }
 
 // ended does the work of exited and gives the exit text of a fault, or nil. The next process starts here, so the
@@ -346,10 +334,6 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	}
 	if code == module.ExitHeld {
 		m.held++
-		if m.comp.vital && m.held <= vitalTries { // the last one ends in a moment, and until then nobody checks a call
-			s.later(m, vitalWait)
-			return nil
-		}
 		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
 		return nil
 	}
@@ -359,17 +343,6 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	}
 	m.lastExit = text
 	m.faults = append(recent(m.faults, now), now)
-	if m.deaf++; r.hello {
-		m.deaf = 0
-	}
-	switch {
-	case m.comp.vital && m.deaf >= maxFaults: // it does not start: a caller hears so at once, in place of a wait for it (localdoor.Held)
-		s.later(m, deafWait)
-		return &text
-	case m.comp.vital && len(m.faults) >= maxFaults: // no pause, and no loop that takes the whole machine
-		s.later(m, vitalWait)
-		return &text
-	}
 	if len(m.faults) >= maxFaults {
 		m.broken = now.Add(brokenFor)
 		return &text
@@ -378,30 +351,20 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	return &text
 }
 
-// later starts m again after d, also between two Ticks (s.mu held).
-func (s *Supervisor) later(m *mod, d time.Duration) {
-	m.retry, m.next = true, s.c.Clock.Now().Add(d)
-	wait := s.c.Clock.After(d)
-	go func() {
-		<-wait
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if !s.stopped && m.run == nil && m.retry {
-			s.start(m)
-		}
-	}()
-}
-
-// End ends the process of the module name, which is stuck: its exit is a fault, so the hub starts it again.
-func (s *Supervisor) End(name string) {
+// End ends the process of the module name, which is stuck with what it got at held: its exit is a fault, so the hub starts it again. first
+// runs before that. A process that started after held is another one: it stays, and first does not run.
+func (s *Supervisor) End(name string, held time.Time, first func()) {
 	s.mu.Lock()
 	var procs []Proc
 	for _, m := range s.mods {
-		if m.comp.Name == name && m.run != nil && m.run.proc != nil {
+		if m.comp.Name == name && m.run != nil && m.run.proc != nil && !m.run.started.After(held) {
 			procs = append(procs, m.run.proc)
 		}
 	}
 	s.mu.Unlock()
+	if len(procs) > 0 {
+		first()
+	}
 	for _, p := range procs {
 		p.Kill()
 	}
@@ -665,7 +628,7 @@ func (s *Supervisor) Tick() {
 	}
 	now := s.c.Clock.Now()
 	for _, m := range s.mods {
-		if m.run != nil || m.refusal != nil && !m.retry {
+		if m.run != nil || m.refusal != nil {
 			continue
 		}
 		if m.retry {

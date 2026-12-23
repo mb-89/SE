@@ -15,7 +15,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -272,7 +272,7 @@ func TestTheHubListsItsServices(t *testing.T) {
 		return func() {}, nil
 	}}
 	top := "/w/a"
-	b, err := open(f, c, statedir.Workspace(top), top, embedded(t), Options{Wait: 5 * time.Second})
+	b, err := open(f, c, Workspace(top), top, embedded(t), Options{Wait: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,5 +306,15 @@ work
   next/get           40 asks, 1.3s on average, 2 refused; nobody answers it now`
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// HUB1.6: the hub ends while a module joins it: the join fails with an error, and no process ends by a panic.
+func TestAModuleThatJoinsAHubAsItEndsGetsAnError(t *testing.T) {
+	f, c := localMachine(t)
+	nc := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{}).conn.(natsConn).nc
+	nc.Close()
+	if srv, err := module.AddService(nc, micro.Config{Name: "vc", Version: "7.3.0"}); srv != nil || !errors.Is(err, nats.ErrConnectionClosed) {
+		t.Errorf("%v %v; want the end of the connection", srv, err)
 	}
 }

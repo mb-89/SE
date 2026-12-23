@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	sio "se/internal/io"
@@ -39,6 +41,36 @@ type Left struct {
 	Open []string `json:"open"`
 	// Build is the build of the daemon that left this. Its values are of its rules: another build makes its own.
 	Build Build `json:"build"`
+}
+
+// The variables of a hub that starts again by itself.
+const (
+	// WhyEnv says why; the hub tells it as a finding.
+	WhyEnv = "SE_HUB_WHY"
+	// againEnv holds the times of the last starts of this kind, as Unix seconds.
+	againEnv = "SE_HUB_AGAIN"
+)
+
+// AgainEnv gives the environment of a hub that starts again by itself at now because of why. false: it did so three
+// times within a minute, so another start would not help.
+func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
+	var past []string
+	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		if v, ok := strings.CutPrefix(kv, againEnv+"="); ok {
+			for _, at := range strings.Split(v, ",") {
+				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)) < faultWindow {
+					past = append(past, at)
+				}
+			}
+			return true
+		}
+		return strings.HasPrefix(kv, WhyEnv+"=")
+	})
+	if len(past) >= maxFaults {
+		return env, false
+	}
+	past = append(past, strconv.FormatInt(now.Unix(), 10))
+	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
 }
 
 // LeftEnv gives a hub what the last one had open when it gets no input: when it was so slow to start that it was started

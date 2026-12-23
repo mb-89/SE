@@ -61,25 +61,9 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 			stopOwner = nil
 		}
 	}
-	stopCall := Answer(x, p)
 	stop, err := b.Start(p, func(fs []checks.Finding) { _ = checks.Apply(x, fs) })
-	if err != nil {
-		return stopCall
-	}
-	return func() { stopCall(); stop() }
-}
-
-// Answer answers what the guard asks of a tool call (checks.CallName) in the project of x, and gives the stop.
-func Answer(x sio.IO, p sio.HubPort) func() {
-	stop, err := p.Answer(checks.CallName, checks.Call(x, byHand{x}))
 	if err != nil {
 		return func() {}
 	}
 	return stop
 }
-
-// byHand is what se test knows of a run by hand in the project of x.
-type byHand struct{ x sio.IO }
-
-func (b byHand) Why(match string) string                { return testsel.ByHand(b.x, match) }
-func (b byHand) Line(dir string, words []string) string { return testsel.Instead(b.x, dir, words) }

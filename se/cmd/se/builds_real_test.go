@@ -17,7 +17,7 @@ import (
 	"se/internal/testkit/real"
 )
 
-// anotherBuild builds se, se-hub and se-guard from changed sources in a folder of their own, and gives its path. Its help,
+// anotherBuild builds se and se-hub from changed sources in a folder of their own, and gives its path. Its help,
 // which the hub answers, begins with (B).
 func (r *faultRig) anotherBuild() string {
 	r.t.Helper()
@@ -41,7 +41,7 @@ func (r *faultRig) anotherBuild() string {
 	}
 	se := filepath.Join(dir, filepath.Base(r.se))
 	for i, p := range beside(se) {
-		if out, err := exec.Command("go", "build", "-overlay", overlay, "-o", p, "se/cmd/"+[]string{"se-guard", "se-hub", "se"}[i]).CombinedOutput(); err != nil {
+		if out, err := exec.Command("go", "build", "-overlay", overlay, "-o", p, "se/cmd/"+[]string{"se-hub", "se"}[i]).CombinedOutput(); err != nil {
 			r.t.Fatalf("go build: %v\n%s", err, out)
 		}
 	}
@@ -189,12 +189,16 @@ func TestRealABuildThatDoesNotStart(t *testing.T) {
 			t.Skip("the build of this test is a shell script")
 		}
 		installed, tries := r.pid(), filepath.Join(t.TempDir(), "tries")
-		b := r.built(r.anotherBuild())
-		b[i] = []byte("#!/bin/sh\necho a start >> '" + tries + "'\nexit 1\n")
+		other := r.anotherBuild()
+		b := r.built(other)
+		b[1-i] = []byte("#!/bin/sh\necho a start >> '" + tries + "'\nexit 1\n")
+		if i == 0 { // the rest of the build works
+			b[1] = []byte("#!/bin/sh\n[ \"$2\" != sentinel ] && exec '" + other + "' \"$@\"\necho a start >> '" + tries + "'\nexit 1\n")
+		}
 		r.take(b)
 		if i == 0 {
 			time.Sleep(3 * time.Second) // the try has begun
-			kill(t, real.Child(r.pid(), "se-guard"))
+			kill(t, real.ChildWith(r.pid(), "se", "sentinel"))
 			r.until("the guard of before stands again", 5*time.Second, func() bool { return r.hook() == "deny" })
 		}
 		for range 8 {
@@ -270,7 +274,7 @@ func TestRealTheGuardOutlastsEachTurn(t *testing.T) {
 				_ = os.Remove(r.se)
 			}
 		}},
-		{"a file that is no program is installed", func() { n := []byte("no program"); r.take(build{n, n, n}) }},
+		{"a file that is no program is installed", func() { n := []byte("no program"); r.take(build{n, n}) }},
 	}
 	for i := range 25 {
 		x := turns[dice.IntN(len(turns))]

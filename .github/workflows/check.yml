@@ -38,7 +38,7 @@ jobs:
       - name: The checks of .github/checks.yaml
         run: |
           pip install -q pyyaml
-          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub ./cmd/se-guard)
+          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub)
           "$RUNNER_TEMP/se" test --checks || { tail -n +1 .se/results/check.*.output.txt; exit 1; }
       # The checkout does not say which branch is the default one, and se then takes an older state for the last push.
       - name: Main is the state of the last push
@@ -51,7 +51,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: se
         run: |
-          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub ./cmd/se-guard
+          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub
           cd ..
           "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
           "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"
@@ -150,14 +150,14 @@ jobs:
         env:
           MAIN: ${{ github.event.repository.default_branch }}
         run: git remote set-head origin "$MAIN"
-      - name: The browser and Vale of an earlier run
+      - name: The browser of an earlier run
         id: tools
         if: ${{ matrix.part.kind != 'plain' }}
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/tools
-          key: tools-${{ runner.os }}-${{ env.PLAYWRIGHT }}-${{ hashFiles('se/internal/process/vale/vale.go') }}
-      - name: A browser and Vale
+          key: tools-${{ runner.os }}-${{ env.PLAYWRIGHT }}
+      - name: A browser
         if: ${{ matrix.part.kind != 'plain' }}
         env:
           FOUND: ${{ steps.tools.outputs.cache-hit }}
@@ -167,14 +167,19 @@ jobs:
           if [ "$FOUND" != true ]; then
             npm install --no-save --prefix "$tools" "playwright@$PLAYWRIGHT"
             node "$tools/node_modules/playwright/cli.js" install chromium
-            pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
-            GOBIN="$tools/bin" go install "$(pin Module)@$(pin Version)"
           fi
           start="require('playwright').chromium.launch().then(b => b.close())"
           node -e "$start" 2> /dev/null || { node "$tools/node_modules/playwright/cli.js" install-deps chromium; node -e "$start"; }
           echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
           echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+      # Kept at once, and not at the end as actions/cache does, which keeps nothing of a red part. The parts of a run save the same: one is enough.
+      - name: Keep the browser for the next run
+        if: ${{ matrix.part.kind != 'plain' && steps.tools.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/tools
+          key: ${{ steps.tools.outputs.cache-primary-key }}
       - uses: actions/download-artifact@v4
         with:
           name: plan
@@ -184,8 +189,11 @@ jobs:
           PART: ${{ matrix.part.name }}
           KIND: ${{ matrix.part.kind }}
         run: |
-          if [ "$KIND" != plain ]; then export SE_REAL=1; fi
-          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          limit=10m # as go has it: a test that hangs ends then, and go says where it hangs
+          if [ "$KIND" != plain ]; then
+            export SE_REAL=1
+            limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          fi
           go build -o "$RUNNER_TEMP/parts.exe" ./internal/testkit/parts/cmd
           "$RUNNER_TEMP/parts.exe" run "$RUNNER_TEMP/plan.json" "$PART" "$RUNNER_TEMP/results.json" "$limit"
       - uses: actions/upload-artifact@v4
@@ -204,7 +212,7 @@ jobs:
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
         if: ${{ !cancelled() && matrix.part.kind != 'plain' }}
-        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub|-guard)?\.exe'; else ! pgrep -af '( hub|/se-hub)$|/se-guard '; fi
+        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub)?\.exe'; else ! pgrep -af '( hub|/se-hub)$'; fi
       # The result of the whole job "tests" is red for a Windows part too, so each Linux part says for itself that it passed.
       - name: Linux passed
         if: ${{ success() && runner.os == 'Linux' }}

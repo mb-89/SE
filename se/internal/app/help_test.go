@@ -53,7 +53,7 @@ func TestHelp(t *testing.T) {
 			t.Errorf("se %s: %d %q %q", w, code, out, errs)
 		}
 	}
-	for _, name := range strings.Fields("bench change check config findings fits mode raid showcase state step test trace version") {
+	for _, name := range strings.Fields("bench change check findings fits mode raid showcase state step test trace version") {
 		if !regexp.MustCompile(`(?m)^  ` + name + `  +\w`).MatchString(line.Usage()) {
 			t.Errorf("se -h does not list %s", name)
 		}
@@ -63,7 +63,6 @@ func TestHelp(t *testing.T) {
 		want string
 	}{
 		{[]string{"check", "-h"}, "usage: se check <file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] | --cost\ncheck files\n"},
-		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ntell what an item, a code file or a test rests on, and what a change of it touches\n"},
 		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE\n"},
 		{[]string{"mcp", "--help"}, "usage: se mcp\nserve the agent tools"},
@@ -84,8 +83,8 @@ func TestHelp(t *testing.T) {
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: cli-006: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
-	for _, name := range []string{"remove", "uninstall", "setup"} { // Story 6: the start file does that, and there is no se uninstall
-		if code, _, errs := run(x, "", name); code != 2 || !strings.Contains(errs, "what installed SE removes it") || !strings.Contains(errs, "RUNME.cmd setup remove") {
+	for name, says := range map[string]string{"remove": "what installed SE removes it", "uninstall": "what installed SE removes it", "setup": "RUNME.cmd setup -h"} { // Story 6: the start file does that
+		if code, _, errs := run(x, "", name); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("se %s: %d %q", name, code, errs)
 		}
 	}

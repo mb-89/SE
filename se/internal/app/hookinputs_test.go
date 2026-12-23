@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -8,19 +9,16 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"se/internal/agent/bridgehead"
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
-	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	"se/internal/process/sentinel"
+	processpart "se/internal/process/part"
 	"se/internal/resolve"
-	"se/internal/state"
 	"se/internal/testkit/itemindex"
 )
 
@@ -67,8 +65,8 @@ func samples() []sample {
 			transcript: gone}),
 		start("compact", map[string]string{value(checks.FindingsName): restate}),
 		start("clear", nil),
-		{"UserPromptExpansion", "se:cfg", map[string]any{"command_name": "se:cfg", "command_args": "get"}, nil},
-		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, nil},
+		{"UserPromptExpansion", "se:cfg", map[string]any{"command_name": "se:cfg", "command_args": "get"}, map[string]string{transcript: gone}},
+		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, map[string]string{transcript: gone}},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
 		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, nil},
 		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, nil},
@@ -131,78 +129,6 @@ func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
 	}
 }
 
-// A typed /se-config changes the setting of its chat when the prompt arrives, and each form of the command gets its
-// answer (C33); any other prompt opens no module.
-func TestPromptAppliesATypedSetting(t *testing.T) {
-	x, _ := world(t, true)
-	open := func() sio.IO { return x }
-	for _, c := range []struct{ prompt, want string }{
-		{"/se-config set learn.retro_every 7", "set for this chat; logged"},
-		{"/se-config show learn.retro_every", "learn.retro_every = 7 (chat)"},
-		{"/se-config set learn.retro_every often", "se: refused: "},
-		{"/se-config", "se: refused: cli-005: no verb"},
-	} {
-		if got, ok := Prompt(open, "s", c.prompt); !ok || !strings.HasPrefix(got, c.want) {
-			t.Errorf("%s: %q %v; want %q", c.prompt, got, ok, c.want)
-		}
-	}
-	if v, err := state.Read(x, schema(), "other").Get("learn.retro_every"); err != nil || v.Scope != "default" {
-		t.Errorf("another chat: %+v %v; want the default", v, err)
-	}
-	for _, p := range []string{"go on", "what does /se-config do?", "/se-configure x"} {
-		if got, ok := Prompt(nil, "s", p); ok {
-			t.Errorf("%s: %q; want no answer", p, got)
-		}
-	}
-}
-
-// slowCommit is a repository whose commit waits for hooks of the project.
-type slowCommit struct {
-	sio.VersionControl
-	starts, goes, ends chan bool
-}
-
-func (g slowCommit) Commit(m string, ts sio.Trailers, ps []string) (string, error) {
-	g.starts <- true
-	<-g.goes
-	defer func() { g.ends <- true }()
-	return g.VersionControl.Commit(m, ts, ps)
-}
-
-// A commit of a project setting that takes longer than the hook waits is told as running, and it ends its work
-// after the answer.
-func TestPromptTellsOfASlowCommit(t *testing.T) {
-	x, _ := world(t, true)
-	if err := x.VCS.CheckoutNew("work"); err != nil {
-		t.Fatal(err)
-	}
-	g := slowCommit{x.VCS, make(chan bool), make(chan bool), make(chan bool)}
-	x.VCS = g
-	told := make(chan string)
-	go func() {
-		text, _ := Prompt(func() sio.IO { return x }, "s",
-			"/se-config set learn.retro_every 7 --project --reason r")
-		told <- text
-	}()
-	<-g.starts
-	var text string
-	for text == "" {
-		x.Clock.(*clock.Fake).Advance(PromptWait)
-		select {
-		case text = <-told:
-		case <-time.After(time.Millisecond):
-		}
-	}
-	if !strings.Contains(text, "still runs") {
-		t.Errorf("the prompt says %q; want that the command still runs", text)
-	}
-	g.goes <- true
-	<-g.ends
-	if v, err := state.Read(x, schema(), "").Get("learn.retro_every"); err != nil || v.Value != 7 {
-		t.Errorf("after the commit: %+v %v", v, err)
-	}
-}
-
 // runRow runs one hook row on the event s in the project x, as the harness does. It gives what the row read, and
 // whether it did work: an answer or a write.
 func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int, bool) {
@@ -222,7 +148,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinel.Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := processpart.Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +159,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	defer stop()
 	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
-			return Prompt(func() sio.IO { return x }, chat, prompt)
+			return PromptText(func() sio.IO { return x }, chat, prompt)
 		}, Work: func(ev sio.Event, env map[string]string) sio.Answer {
 			y := x
 			y.Env = env
@@ -252,7 +178,7 @@ func project(t *testing.T, size int) sio.IO {
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nThis sentence has too many words, for it goes on and on and says the same thing again and again, "+
 		"so that the check of the sentences has a reason to give a finding for this file at each write of the agent.\n"))
 	var found []checks.Finding
-	entries := []string{`{"type":"user","version":"2.1.3","message":{"content":"/se-config set learn.retro_every 9"}}`}
+	entries := []string{`{"type":"user","version":"2.1.3","message":{"content":"/se:cfg set learn.retro_every 9"}}`}
 	for i := range size {
 		found = append(found, checks.Finding{Rule: "chk-031", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
 		entries = append(entries, `{"type":"assistant","version":"2.1.3"}`)
@@ -473,5 +399,26 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	}
 	if got := ask(); got != "" {
 		t.Errorf("a foreign project: %q", got)
+	}
+}
+
+// The settings command of before is no command: the shell and the chat name the one of now, and nothing changes.
+func TestTheOldSettingsCommandNamesTheNew(t *testing.T) {
+	x, tree := world(t, true)
+	before := tree.Snapshot()
+	for _, args := range [][]string{{"config"}, {"config", "set", "rule.chk-035.level", "off", "--project", "--reason", "r"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "remedy: it is se cfg now: se cfg get '*'") {
+			t.Errorf("se %v: %d %q", args, code, errs)
+		}
+	}
+	open := func() sio.IO { return x }
+	if got, ok := PromptText(open, "s", "/se-config set learn.retro_every 7"); !ok || !strings.HasPrefix(got, "/se-config is se cfg now") || !strings.Contains(got, "/se:cfg") {
+		t.Errorf("in a chat: %q %v", got, ok)
+	}
+	if got, ok := PromptText(open, "s", "what does /se-config do?"); ok {
+		t.Errorf("a question: %q; want no answer", got)
+	}
+	if after := tree.Snapshot(); !maps.EqualFunc(before, after, bytes.Equal) {
+		t.Errorf("SE wrote files: %v", slices.Sorted(maps.Keys(after)))
 	}
 }

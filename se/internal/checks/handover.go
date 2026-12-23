@@ -11,11 +11,10 @@ import (
 	"se/internal/state"
 )
 
-// The rules of the guard for the files that no commit adds: the private ones, and those that SE derives.
+// The rules of the guard for the private files that no commit adds.
 const (
 	GuardHandover = "git.handover"
 	GuardRetro    = "git.retro"
-	guardHome     = "templates.home"
 )
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is

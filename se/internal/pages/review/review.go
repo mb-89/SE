@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -255,6 +256,15 @@ func noteText(p Page, e entry, changed bool, comments map[string]entry) string {
 	where := p.Name
 	if item := itemOf(p, e, comments); item != "" {
 		where += ", item " + item
+	}
+	if e.target != nil && e.kind == "comments" {
+		quote := e.target.Quote
+		if i := slices.IndexFunc(p.Nodes, func(n Node) bool { return n.ID == e.target.Node }); quote == "" && i >= 0 {
+			quote = p.Nodes[i].Text
+		}
+		if quote != "" {
+			where += `, at "` + shorten(quote) + `"`
+		}
 	}
 	switch e.kind {
 	case "decisions":

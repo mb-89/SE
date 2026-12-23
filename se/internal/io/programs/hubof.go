@@ -2,8 +2,7 @@ package programs
 
 import "path/filepath"
 
-// The program of the hub is se-hub, and that of the guard is se-guard, beside the program se (MOD2). A copy of SE that has none
-// runs them in se.
+// The program of the hub is se-hub, beside the program se (MOD2). A copy of SE that has none runs the hub in se.
 
 // HubBeside gives the path of se-hub beside the program se.
 func HubBeside(se string) string { return filepath.Join(filepath.Dir(se), Real{}.File("se-hub")) }
@@ -17,15 +16,4 @@ func HubOf(se string) (exe string, args []string) {
 		return core, nil
 	}
 	return se, []string{"hub"}
-}
-
-// GuardBeside gives the path of se-guard beside the program se.
-func GuardBeside(se string) string { return filepath.Join(filepath.Dir(se), Real{}.File("se-guard")) }
-
-// GuardOf gives the command that starts the guard of the program se; host is the command of se that runs parts.
-func GuardOf(se, host string) (exe string, args []string) {
-	if g := GuardBeside(se); StampOf(g) != "" {
-		return g, nil
-	}
-	return se, []string{host}
 }

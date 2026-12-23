@@ -14,10 +14,10 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"se/internal/errid"
-	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // hostVersion is the version of the module host in the install record: one module host per hub.
@@ -59,7 +59,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err == nil
 	})
 	if err != nil {
-		if why := d.Env[again.WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
+		if why := d.Env[WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
 			m.tell(crash{Why: why, Left: *d.Left})
 		}
 		return err
@@ -143,20 +143,20 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		*d.Left = Left{}
 	}
 	rec := readRecordFile(d, record)
-	// The programs that run the parts of SE's own modules (MOD1.9.2 H3), the guard first. What runs in one of them may ask as
-	// any of these modules: a hook runs commands.
-	var own []string
-	for _, x := range [][]string{d.Guard, d.ModuleHost} {
-		own = append(own, x[min(1, len(x)):]...)
-	}
-	host := func(name string, command []string, vital bool) {
-		if len(command) > 0 {
-			rec.Components = append(rec.Components, Component{Name: name, Version: hostVersion, Program: command[0], Args: command[1:],
-				Hub: true, Enabled: true, parts: own, vital: vital})
+	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
+		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
+		for _, x := range d.Apart {
+			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
+				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, parts: []string{x.Module}})
 		}
 	}
-	host(module.GuardName, d.Guard, true)
-	host(module.HostName, d.ModuleHost, false)
+	serves := serving{left: map[string]bool{}, done: func() { _ = files.Write(servesFile, []byte("{}\n"), owner) }}
+	for _, x := range rec.Components {
+		if len(x.parts) > 0 {
+			serves.left[x.Name] = true
+		}
+	}
 	rec.Components = append(rec.Components, installed...)
 	var fwd forwards // the programs that run parts
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
@@ -170,7 +170,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
-			if name == module.HostName || name == module.GuardName {
+			serves.up(name)
+			if name == module.HostName {
 				ph.stands() // a new process knows nothing yet
 			}
 		}})
@@ -193,14 +194,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
-	startsAgain := func(why string, known bool) {
+	again := func(why string, known bool) {
 		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
 			ph.sessions.seen("open before the crash", true, c.Now())
 		}
 		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
-	if why := d.Env[again.WhyEnv]; why != "" {
-		startsAgain(why, known)
+	if why := d.Env[WhyEnv]; why != "" {
+		again(why, known)
 	}
 	ph.starts.each(servicesPart(d.Version, sup))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
@@ -225,7 +226,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		k.take(mine, values)
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
-			startsAgain(k.Why, k.Sessions != nil)
+			again(k.Why, k.Sessions != nil)
 		}
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
@@ -254,10 +255,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
-	parted := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
+	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
-	var tells []func(l Left)
 	for _, x := range rec.Components {
 		if len(x.parts) == 0 {
 			continue
@@ -267,33 +267,19 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		installed := "" // the module of a program that is not SE's own
-		if x.Name != module.GuardName && x.Name != module.HostName {
-			installed = x.Name
-		}
-		f, err := newForward(hc, parted, x.parts, installed)
+		f, err := newForward(hc, host, x.parts)
 		if err != nil {
 			return err
 		}
-		switch x.Name {
-		default: // the workspaces whose project names the module
+		switch {
+		case x.Name == module.HostName:
+			ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		case !slices.ContainsFunc(d.Apart, func(a resolve.Apart) bool { return a.Name == x.Name }): // the workspaces whose project names the module
 			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
-		case module.GuardName, module.HostName: // each of them starts a hub again after a crash, and one of the hubs stays
-			tells = append(tells, func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		}
 		defer f.close()
 		fwd.add(x.Name, f)
-		if installed == "" {
-			if err := fwd.hands(f, c); err != nil {
-				return err
-			}
-		}
 	}
-	ph.setTell(func(l Left) {
-		for _, tell := range tells {
-			tell(l)
-		}
-	})
 	for _, r := range contracts.Installed.Broken {
 		ph.finding(unfit(r))
 	}
@@ -313,7 +299,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}()
 	for _, p := range parts {
-		stop, err := p(parted)
+		stop, err := p(host)
 		if err != nil {
 			return err
 		}
@@ -363,7 +349,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
 		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
-			if _, ok := again.Env([]string{again.TimesEnv + "=" + d.Env[again.TimesEnv]}, broken[0].why, c.Now()); ok {
+			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
 				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
 					<-c.After(dropAfter)
 					ph.drop(broken)

@@ -8,10 +8,13 @@ package hub
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,7 +24,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/resolve"
@@ -150,6 +152,17 @@ func Subject(workspace, name string) (string, error) {
 		return "", fmt.Errorf("the name %q is not a standard name of two parts", name)
 	}
 	return "se." + workspace + "." + strings.Replace(name, "/", ".", 1), nil
+}
+
+// Workspace gives the workspace of the project whose top folder is top: its base name, as letters, digits, - and
+// _, and 8 hex digits of the SHA-256 of the full path, so that two projects of one folder name stay apart.
+func Workspace(top string) string {
+	base := strings.Trim(notInName.ReplaceAllString(filepath.Base(top), "-"), "-")
+	if base == "" {
+		base = "project"
+	}
+	sum := sha256.Sum256([]byte(top))
+	return base + "-" + hex.EncodeToString(sum[:4])
 }
 
 // Options are the choices of a bus that a test may change.
@@ -976,11 +989,11 @@ const WorkspaceEnv = sio.HubWorkspaceEnv
 // loads the wiring first and refuses to start on a fault.
 func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
 	if !Off(env) && env[TokenEnv] == "" {
-		return open(m, clock, statedir.Workspace(top), top, c, o)
+		return open(m, clock, Workspace(top), top, c, o)
 	}
 	ws := env[WorkspaceEnv]
 	if ws == "" {
-		ws = statedir.Workspace(top)
+		ws = Workspace(top)
 	}
 	b, err := prepare(clock, ws, c, o)
 	if bad := (badWorkspace{}); errors.As(err, &bad) {

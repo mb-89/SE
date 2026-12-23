@@ -156,12 +156,12 @@ func (r *faultRig) put(p string, b []byte) {
 	}
 }
 
-// build is the bytes of the three programs of a build: se-guard, se-hub and se.
-type build [3][]byte
+// build is the bytes of the two programs of a build: se-hub and se.
+type build [2][]byte
 
-// beside gives the paths of the three programs whose se is at se.
-func beside(se string) [3]string {
-	return [3]string{programs.GuardBeside(se), programs.HubBeside(se), se}
+// beside gives the paths of the two programs whose se is at se.
+func beside(se string) [2]string {
+	return [2]string{programs.HubBeside(se), se}
 }
 
 // built reads the build whose se is at se.
@@ -385,10 +385,9 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
-	// The guard and its door run in a program of their own: they check each call all the same.
-	if got := r.hook(); got != "deny" {
-		t.Errorf("a call while the other parts are down got %q; want the guard's answer", got)
-	}
+	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
+	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
+	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
 }
 
 // The parts of the module host answer again after its process ended.

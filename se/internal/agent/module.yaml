@@ -117,6 +117,7 @@ ports:
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
+  cfg-reset: {port: call request settings, name: cfg/reset}
   help: {port: call request answer, name: help/ask}
   new: {port: call request answer, name: project/new}
   note: {port: call request answer, name: notes/add}
@@ -146,7 +147,6 @@ owns:
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/agent, internal/mcp, cmd/se-hook]
 part: true
-guard: true # what checks a tool call; a fault of another part must never leave one unchecked
 shows: [session, tool] # it asks the requests of their commands, whatever module brings them
 
 # The agent binding's hook duties (MOD1.7): rows of the hook table H. {install} is the installation folder; door:

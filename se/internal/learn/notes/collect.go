@@ -207,11 +207,19 @@ func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
 func personOnly(ask msg.Message) error {
 	r, err := request(ListName, ask)
 	if err == nil && (r.Actor != "person" || r.Proof == "") {
-		return msg.Refuse(errid.NotesPersonOnly, "notes/list is asked by "+r.Actor+", not by the person",
+		return msg.Refuse(errid.NotesPersonOnly, "nothing proves that the person asks: "+asker(r),
 			"only the person reads the text of the open notes, with a proof (a page button or a typed command)",
 			"the person types se note list in a terminal of their own; an agent collects the notes with se retro")
 	}
 	return err
+}
+
+// asker says where an ask came from that is not the person's.
+func asker(r *msg.Request) string {
+	if r.Actor == "person" {
+		return "a session started this shell"
+	}
+	return "it comes from the " + r.Actor
 }
 
 // ListLocal answers notes/list from the store of this machine: each open note with its text, and one that does not read without.

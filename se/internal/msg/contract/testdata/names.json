@@ -25,15 +25,15 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "cfg/set": {
+  "cfg/reset": {
     "Kind": "request",
     "Type": "request",
     "Answers": "settings"
   },
-  "checks/call": {
+  "cfg/set": {
     "Kind": "request",
     "Type": "request",
-    "Answers": "item"
+    "Answers": "settings"
   },
   "checks/run": {
     "Kind": "request",
@@ -261,11 +261,6 @@
     "Type": "package",
     "Answers": "",
     "Default": {}
-  },
-  "programs/run": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "project/new": {
     "Kind": "request",

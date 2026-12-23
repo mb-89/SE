@@ -2,9 +2,14 @@
 package state
 
 import (
+	"errors"
+	"slices"
+	"strings"
+
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 	wstate "se/internal/work/state"
 )
 
@@ -17,8 +22,11 @@ func Mode(x sio.IO) string {
 	return "SE"
 }
 
-// InRepo is that of the Work module (wstate.InRepo).
-func InRepo(g sio.VersionControl) bool { return wstate.InRepo(g) }
+// InRepo says whether the call is in a Git repository.
+func InRepo(g sio.VersionControl) bool {
+	_, err := g.Branch()
+	return !errors.Is(err, vcs.ErrNoRepo)
+}
 
 // Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
 // empty folder is a place for a new project.
@@ -27,11 +35,22 @@ func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
 const FlowTool = wstate.FlowTool
 
-// Flow is that of the Work module (wstate.Flow).
-func Flow(g sio.VersionControl) bool { return wstate.Flow(g) }
+// Flow says whether se-flow manages the project. Then the work of a card is on the branch work/<id>, and it goes into the
+// default branch only by the merge of the flow, after the person's yes. The commit that is checked out has the tool, or the
+// default branch has it, here or on the remote: a branch from before the flow lacks it.
+func Flow(g sio.VersionControl) bool {
+	var refs []string
+	if main, remote, err := g.DefaultBranch(); err == nil {
+		refs = append(refs, "refs/heads/"+main, "refs/remotes/"+remote+"/"+main)
+	}
+	return slices.ContainsFunc(append(refs, "HEAD"), func(ref string) bool {
+		ps, err := g.Files(ref + ":" + FlowTool)
+		return err == nil && len(ps) > 0
+	})
+}
 
-// CardBranch is that of the Work module (wstate.CardBranch).
-func CardBranch(branch string) bool { return wstate.CardBranch(branch) }
+// CardBranch says whether the branch is one that the flow takes a card's work from: work/<id>.
+func CardBranch(branch string) bool { return strings.HasPrefix(branch, "work/") }
 
 // The next steps in a project that se-flow manages.
 const (

@@ -53,8 +53,13 @@ type Report struct {
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
 type Missing struct{ What, Why, Remedy string }
 
-// Noted is an open note: where it came from and its words, without private data.
-type Noted struct{ ID, Session, Text string }
+// Noted is an open note: where it came from and its words, without private data. It is open until Became says what became of it.
+type Noted struct {
+	ID      string `yaml:"id"`
+	Session string `yaml:"session"`
+	Text    string `yaml:"text"`
+	Became  string `yaml:"became,omitempty"`
+}
 
 // Overhaul is what the overhaul adds.
 type Overhaul struct {
@@ -109,7 +114,7 @@ func Vault(r Report) map[string]string {
 		notes = append(notes, b.live(r.Live))
 	}
 	if len(r.Noted) > 0 {
-		notes = append(notes, b.noted(r))
+		notes = append(notes, b.noted(r.Noted))
 	}
 	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
 	notes = append(notes, decide(r.Number, Decisions(r))...)
@@ -120,6 +125,14 @@ func Vault(r Report) map[string]string {
 	}
 	files["manifest.md"] = fmt.Sprintf("---\ntitle: \"SE: %s #%d\"\ndocument type: %s report\n---\n\n%s", r.Kind(), r.Number, r.Kind(), list.String())
 	return files
+}
+
+// Settled gives the file of the chapter of the notes, with what became of each.
+func Settled(ns []Noted) map[string]string {
+	b := &book{files: map[string]string{}}
+	n := b.noted(ns)
+	b.files[n.slug+".md"] = n.file()
+	return b.files
 }
 
 // Renewed gives the files of a vault that change with judged findings: the first chapter, the last ones, and the manifest.
@@ -269,15 +282,24 @@ func (b *book) live(ts []live.Test) note {
 		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
 }
 
-// noted is the chapter of the open notes. They are closed once the report is stored, so it holds each one whole.
-func (b *book) noted(r Report) note {
+// noted is the chapter of the notes. A note closes when a finding or a line says what became of it (F54.c), so the chapter holds
+// each one whole.
+func (b *book) noted(ns []Noted) note {
 	var rows [][]string
-	for _, n := range r.Noted {
-		text := strings.NewReplacer("|", "\\|", "\n", "<br>").Replace(strings.TrimSpace(n.Text))
-		rows = append(rows, []string{text, code(n.Session), n.ID})
+	open := 0
+	for _, n := range ns {
+		if n.Became == "" {
+			open++
+		}
+		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
+		rows = append(rows, []string{flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
 	}
-	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "open note is", "open notes are"))+
-		" here. This report takes them: they are not open any more.") + b.table("", []string{"Note", "Session", "ID"}, rows)}
+	says := " here, and each has its answer."
+	if open > 0 {
+		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
+	}
+	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
+		b.table("", []string{"Note", "What became of it", "Session", "ID"}, rows)}
 }
 
 func (b *book) actions(facts string, cs []Class) note {
@@ -355,6 +377,15 @@ func (b *book) overhaul(o Overhaul) []note {
 		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}
 	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
+	if len(o.NeverFired) > 0 {
+		var rows [][]string
+		for _, id := range o.NeverFired {
+			rows = append(rows, []string{cell(ruleWords(id)), code(id)})
+		}
+		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
+			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
+			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
+	}
 	if len(o.Principles) == 0 {
 		return out
 	}

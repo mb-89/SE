@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -15,7 +14,7 @@ import (
 
 // versioned is schema with the setting that names VERSION as the file with the project's version.
 func versioned() state.Schema {
-	return state.NewSchema(checks.Settings(), Settings(), state.Schema{VersionKey: "VERSION"})
+	return state.NewSchema(schema(), state.Schema{VersionKey: "VERSION"})
 }
 
 // versionWorld is world with a remote, and the version 1.3.0 on main. The branch work is checked out, with one commit.

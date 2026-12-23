@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
@@ -9,8 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
-	"se/internal/process/sentinel"
-	"se/internal/testkit/hubkit"
+	processpart "se/internal/process/part"
 )
 
 // hubWorld gives an SE project with the remote origin on GitHub and a hub in this process.
@@ -61,7 +61,7 @@ func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
 func TestTheCallerAnswersWhatTheBlockListsSay(t *testing.T) {
 	x, _ := world(t, true)
 	own := here(x, "cli")
-	for _, r := range sentinel.Callers() {
+	for _, r := range processpart.Callers() {
 		if own[r] == nil {
 			t.Errorf("no caller answers %s", r)
 		}

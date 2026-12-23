@@ -15,7 +15,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -470,20 +469,20 @@ func TestSubject(t *testing.T) {
 }
 
 func TestWorkspace(t *testing.T) {
-	a, b := statedir.Workspace("/home/p/brake rig.v2"), statedir.Workspace("/srv/brake rig.v2")
+	a, b := Workspace("/home/p/brake rig.v2"), Workspace("/srv/brake rig.v2")
 	if a == b {
 		t.Errorf("two projects of one folder name share the workspace %q", a)
 	}
 	if !strings.HasPrefix(a, "brake-rig-v2-") || len(a) != len("brake-rig-v2-")+8 {
 		t.Errorf("Workspace = %q; want the folder name and 8 hex digits", a)
 	}
-	if a != statedir.Workspace("/home/p/brake rig.v2") {
+	if a != Workspace("/home/p/brake rig.v2") {
 		t.Error("the workspace of one folder changes")
 	}
 	if _, err := Subject(a, "cfg/set"); err != nil {
 		t.Errorf("the workspace %q makes no subject: %v", a, err)
 	}
-	if w := statedir.Workspace("/"); w == "" || strings.ContainsAny(w, ". */>") {
+	if w := Workspace("/"); w == "" || strings.ContainsAny(w, ". */>") {
 		t.Errorf("the workspace of the root: %q", w)
 	}
 }
@@ -563,20 +562,20 @@ func TestOpenSE(t *testing.T) {
 		t.Fatalf("OpenSE of se: %v", err)
 	}
 	defer starter.Close()
-	if starter.Workspace() != statedir.Workspace(top) {
+	if starter.Workspace() != Workspace(top) {
 		t.Errorf("the workspace of se in %s: %q", top, starter.Workspace())
 	}
-	_, token, err := Start(f, f.Clock, statedir.Workspace(top))
+	_, token, err := Start(f, f.Clock, Workspace(top))
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{TokenEnv: token, WorkspaceEnv: statedir.Workspace(top)}
+	env := map[string]string{TokenEnv: token, WorkspaceEnv: Workspace(top)}
 	child, err := OpenSE(f, f.Clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
 	if err != nil {
 		t.Fatalf("OpenSE of a child: %v", err)
 	}
 	defer child.Close()
-	if child.Workspace() != statedir.Workspace(top) || f.Spawns() != 1 {
+	if child.Workspace() != Workspace(top) || f.Spawns() != 1 {
 		t.Errorf("the child: workspace %q, %d spawns", child.Workspace(), f.Spawns())
 	}
 	if err := portOf(t, starter, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
@@ -595,13 +594,13 @@ func TestOpenSE(t *testing.T) {
 func TestBusChildEnv(t *testing.T) {
 	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
-	b, err := Open(f, f.Clock, statedir.Workspace(top), embedded(t), Options{})
+	b, err := Open(f, f.Clock, Workspace(top), embedded(t), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer b.Close()
 	env := b.ChildEnv()
-	if env[TokenEnv] == "" || env[WorkspaceEnv] != statedir.Workspace(top) || len(env) != 2 {
+	if env[TokenEnv] == "" || env[WorkspaceEnv] != Workspace(top) || len(env) != 2 {
 		t.Fatalf("the starter's child env: %v", env)
 	}
 	child, err := OpenSE(f, f.Clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
@@ -612,7 +611,7 @@ func TestBusChildEnv(t *testing.T) {
 	if got := child.ChildEnv(); got[TokenEnv] != env[TokenEnv] || got[WorkspaceEnv] != env[WorkspaceEnv] {
 		t.Errorf("a child passes on %v; want %v", got, env)
 	}
-	l := NewLazy(func() (*Bus, error) { return Open(f, f.Clock, statedir.Workspace(top), embedded(t), Options{}) })
+	l := NewLazy(func() (*Bus, error) { return Open(f, f.Clock, Workspace(top), embedded(t), Options{}) })
 	defer l.Close()
 	if got := l.ChildEnv(); got != nil {
 		t.Errorf("a lazy hub before its first port: %v", got)
@@ -775,7 +774,7 @@ func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
 	}
 	asked := 0
 	for subject, got := range waits {
-		call, ask := subject == module.OpSubject(module.OpCall, statedir.Workspace("/work/test")), strings.HasPrefix(subject, module.AskSubject(""))
+		call, ask := subject == module.OpSubject(module.OpCall, Workspace("/work/test")), strings.HasPrefix(subject, module.AskSubject(""))
 		if call || ask {
 			asked++
 			if got < 10*time.Minute {

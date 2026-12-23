@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	sio "se/internal/io"
@@ -15,14 +16,19 @@ import (
 // Which hub a program uses. The hub of the machine belongs to the installed SE: its program se is at the one path that the
 // hooks and the MCP entry of the plugin name too (sio.InstalledSE). A program se at another path, such as a build in a
 // worktree or a `go run`, works as with SE_HUB_DIR: in a runtime folder of its own, with a hub of its own. So it takes no
-// place and judges no hook of the installed one. se-hub and se-guard are of the program se beside them, so each of the three
-// finds the same folder by itself.
+// place and judges no hook of the installed one. se-hub is of the program se beside it, so each of the two finds the same folder
+// by itself.
 
 // The runtime folders of the programs that are not the installed SE, and in each one the file with the path of its program.
 const (
 	ownFolders = "at"
 	ownFile    = "program"
 )
+
+// OfHub gives the runtime folder of the hub of this machine for the environment env.
+func OfHub(env map[string]string) string {
+	return Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
 
 // Own gives the runtime folder of the program at path, which is not the installed SE, under the runtime folder run.
 func Own(run, path string) string {

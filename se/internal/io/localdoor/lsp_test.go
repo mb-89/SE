@@ -231,10 +231,12 @@ func TestFrames(t *testing.T) {
 func TestReplayAfterRestart(t *testing.T) {
 	d := newDaemon(true)
 	e := edit(t, d)
-	e.say(lspBegin, lspReady, lspOpenA, lspOpenB, lspEditA, lspCloseB)
+	e.say(lspBegin)
 	if got := e.hears(d); !strings.Contains(got, `"id":0,"result"`) {
 		t.Fatalf("initialize: %s", got)
 	}
+	e.say(lspReady, lspOpenA, lspOpenB, lspEditA, lspCloseB)                                                                                               // the session stands: each goes to it as it is
+	d.until(t, "initialize 0", "initialized", "textDocument/didOpen one", "textDocument/didOpen b", "textDocument/didChange two", "textDocument/didClose") // none is on its way at the restart
 	d.say(lspMarkA)
 	if got := e.hears(d); got != lspMarkA {
 		t.Errorf("a finding: %s", got)

@@ -637,6 +637,25 @@ package msg
 	guarantee: #SettingsSet
 }
 
+#requests: "cfg/reset": {
+	asks:     "request"
+	answers:  "settings"
+	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
+	reserved: true
+	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}]) // F64.a
+	assume: {
+		args: close({
+			key:    #Text
+			scope:  "session" | "project"
+			batch?: true
+			why?:   #Text
+			if key =~ "^guard\\." {why!: #Text...}
+		})
+		if args.scope == "session" {session!: #Text}
+	}
+	guarantee: #SettingsSet
+}
+
 #requests: "cfg/renew": {
 	asks:     "request"
 	answers:  "answer"
@@ -772,15 +791,6 @@ package msg
 	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
 	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
-}
-
-#requests: "checks/call": {
-	asks:     "request"
-	answers:  "item"
-	does:     "tells the guard what the checks know of a tool call that it judges. commit: what the commit that takes adds and updates may not take, as entries with their rule. document: whether se doc patch can change the data of that file, of the project at top when it names one. match: why the test command goes by hand here. words: the line of se test that does the same in the folder. flow: whether se-flow manages the project"
-	each:     true
-	assume: args: close({commit: true, adds: [...string], updates: [...string]} | {document: #Text, top?: #Text} | {match: #Text} | {words: [#Text, ...string], folder: string} | {flow: true})
-	guarantee: #Item & {fields: {entries?: [...{rule: #Text, cause: #Text, remedy: string}], patched?: bool, why?: string, line?: string, flow?: bool}}
 }
 
 #requests: "release/start": {
@@ -980,7 +990,7 @@ package msg
 	answers: "item"
 	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
-	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes" | "behind", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -1047,14 +1057,6 @@ package msg
 	guarantee: #Note
 }
 
-#requests: "programs/run": {
-	asks:    "request"
-	answers: "answer"
-	does:    "runs an outside program that no other I/O module owns (go, vale, jj) and returns its output"
-	assume: args: close({program: "go" | "vale" | "jj", args: [...string]})
-	guarantee: #Answer
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Not commands: words of the stories that look like commands and reach no name.
 
@@ -1113,6 +1115,7 @@ requests: {for n, r in #requests {
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
 		if r.stuck != _|_ {stuck: r.stuck}
+		if r.each != _|_ {each: r.each}
 	}
 }}
 

@@ -9,21 +9,19 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
-	"se/internal/app"
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
-	"se/internal/process/sentinel"
+	processpart "se/internal/process/part"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/testsel/part"
-	"se/internal/vc"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -77,23 +75,25 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
+	var ms []*resolve.Manifest // nil: SE's own
+	if x.Modules != nil {      // with the modules that the project installed, as the daemon reads them
+		project, _ := x.Files.Read(sio.ProjectFile)
+		if ms, _, err = resolve.OfProject(x.Modules, project); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The owner of the settings, as the daemon starts it (cmd/se/settings.go): the levels of the rules come from it.
 	op, err := b.Port(settings.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OwnSettings()}
+	owner := &settings.Service{Port: op, Files: x.Files}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	cp, err := b.Port(checks.ModuleName) // the checks answer what the guard asks them
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer part.Answer(x, cp)()
-	e, err := sentinel.Sentinel(p, nil, func(cwd string) (sio.IO, func()) {
+	e, err := processpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -110,7 +110,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		if step.Rule == "tests.direct" {
 			return ""
 		}
-		return sentinel.HandWay(nil, step, at, func(string) bool { return true })
+		return processpart.HandWay(x, step, at, func(string) bool { return true })
 	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {
@@ -119,7 +119,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: sentinel.Foreign(x), Mark: vc.Mark, Missed: missed})
+		Foreign: processpart.Foreign(x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

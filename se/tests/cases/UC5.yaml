@@ -14,11 +14,10 @@
     - se_project: {}
     - chat: c1
   run:
-    prompt: /se-config set rule.chk-35.level warning
+    prompt: /se:cfg set rule.chk-35.level warning
   want:
-    exit: 2
-    stderr_contains: [rule.chk-35]
-    remedy: rule.chk-035.level
+    exit: 0
+    stdout_contains: [no setting has the key rule.chk-35.level, 'remedy: give one of these keys: rule.chk-035.level']
     unchanged: [.se/op.log, '{hub}/findings/checks']
   status: ready
   wave: 2

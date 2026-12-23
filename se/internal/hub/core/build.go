@@ -19,12 +19,11 @@ import (
 	"se/internal/module/world"
 )
 
-// Build is the build of SE that a program of it runs. SE is three programs in one folder, se, se-hub and se-guard, so a build is
-// all three.
+// Build is the build of SE that a program of it runs. SE is two programs in one folder, se and se-hub, so a build is both.
 type Build struct {
 	SE     string // the path of se; the one of the installed SE, where se leads there (statedir.Settle)
 	Hub    bool   // this program is se-hub; else it is se
-	stamps [3]string
+	stamps [2]string
 	id     func() string // reads the programs at the first ask; "": one of them is another one now
 }
 
@@ -59,12 +58,12 @@ func Here(se string, isHub bool) Build {
 	return b
 }
 
-// beside gives the paths of the three programs of the build whose se is at se.
-func beside(se string) [3]string {
-	return [3]string{se, programs.HubBeside(se), programs.GuardBeside(se)}
+// beside gives the paths of the two programs of the build whose se is at se.
+func beside(se string) [2]string {
+	return [2]string{se, programs.HubBeside(se)}
 }
 
-func stampsOf(se string) (out [3]string) {
+func stampsOf(se string) (out [2]string) {
 	for i, p := range beside(se) {
 		out[i] = programs.StampOf(p)
 	}
@@ -72,7 +71,7 @@ func stampsOf(se string) (out [3]string) {
 }
 
 // stamp gives the stamps as one; "": se is gone. A program that is not there has none: se does its work then.
-func stamp(of [3]string) string {
+func stamp(of [2]string) string {
 	if of[0] == "" {
 		return ""
 	}
@@ -87,8 +86,8 @@ func (b Build) Kept() string {
 	return cmp.Or(b.id(), stamp(b.stamps))
 }
 
-// doors are the real doors of the hub (DEC-U63). The hub follows the files that it runs from (HUB1.10): se, and se-hub and
-// se-guard beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name would show
+// doors are the real doors of the hub (DEC-U63). The hub follows the files that it runs from (HUB1.10): se, and se-hub
+// beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name would show
 // no change.
 func (b Build) doors(env map[string]string) hub.Doors {
 	d := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
@@ -112,14 +111,14 @@ const (
 	tryIdle = "15s"
 )
 
-// try starts the hub of the program files beside this one, in a new runtime folder of its own, until its guard serves the door
-// there. So a build whose guard does not start gets no place either. Each build of SE knows both variables.
+// try starts the hub of the program files beside this one, in a new runtime folder of its own, until its door answers there and
+// each of its programs serves (hub.Serves). So a build whose sentinel does not start gets no place either. Each build of SE knows both variables.
 func (b Build) try() error {
 	exe, args := programs.HubOf(b.SE)
 	env := func(dir string) []string {
 		return append(osdoor.Real{}.Environ(), hub.DirEnv+"="+dir, IdleEnv+"="+tryIdle)
 	}
-	return programs.Process{}.Try(exe, args, env, localdoor.Serves, tryWait)
+	return programs.Process{}.Try(exe, args, env, func(dir string) bool { return hub.Doors{Files: files.Private}.Serves(dir) && localdoor.Serves(dir) }, tryWait)
 }
 
 // next starts the hub that takes the place of this one: of the program files, else of the program that runs. Then hooks are

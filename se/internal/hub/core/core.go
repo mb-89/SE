@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"se/internal/hub"
-	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -49,12 +48,12 @@ func Machine(b Build, dir string, env map[string]string) (hub.Real, error) {
 // it, detached, on first use.
 func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
-	held := programs.Hold(start, programs.GuardBeside(start))                                           // before an install takes them: they are of the build of this hub
+	held := programs.Hold(start)                                                                        // before an install takes it: it is of the build of this hub
 	b, handle, _ := programs.Process{}.Left()                                                           // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: held.WithDoor, // the program of the guard serves it
-		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.GuardName }}, handle)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: held.WithDoor, // the module host serves it
+		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
-	osdoor.Real{}.Forget(again.WhyEnv) // told once: no child of this daemon tells it again
+	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
 	for _, k := range slices.Concat(vcs.Bound(), hub.ClientEnv(), []string{hub.LeftEnv}) {
 		osdoor.Real{}.Forget(k)
@@ -80,14 +79,12 @@ func Serve(p Program) int {
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	table := resolve.BuiltinTable()
-	doors.ModuleHost = append([]string{start, HostCommand}, table.Parts...)
-	exe, args := programs.GuardOf(start, HostCommand)
-	doors.Guard = slices.Concat([]string{exe}, args, table.Guards)
+	doors.ModuleHost, doors.Apart = append([]string{start, HostCommand}, table.Parts...), table.Apart
 	err := hub.Serve(p.Dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(osdoor.Real{}.Environ())
 		if errors.Is(err, hub.ErrStuck) {
-			next, _ = again.Env(next, err.Error(), clock.Real{}.Now())
+			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
 		socket := door.Take()
@@ -148,6 +145,21 @@ func (n *nextHub) Spawn() error {
 	err := n.start()
 	n.started = err == nil
 	return err
+}
+
+// Revive gives what starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
+// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
+//
+// door is the socket of the local door in this program: the new hub gets it, so the calls that come meanwhile wait there.
+func Revive(b Build, door *localdoor.Socket) func(stand []byte) {
+	return func(stand []byte) {
+		if env, ok := hub.AgainEnv(osdoor.Real{}.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
+			_ = b.next(func(exe string, args []string) error {
+				return programs.Process{}.Successor(exe, args, env, stand, door.File, nil)
+			})
+		}
+	}
 }
 
 // hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept

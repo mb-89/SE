@@ -259,6 +259,55 @@
   "Why": ""
  },
  {
+  "Key": "learn.overhaul_cards",
+  "Value": 5,
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "learn.overhaul_copy_pct",
+  "Value": 80,
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "learn.overhaul_days",
+  "Value": 30,
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "learn.overhaul_ignore",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "learn.overhaul_old_words",
+  "Value": "old, legacy, v1",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "learn.overhaul_reach_pct",
+  "Value": 50,
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "learn.retro_every",
+  "Value": 9,
+  "Source": "session",
+  "By": "person",
+  "Why": ""
+ },
+ {
   "Key": "plan.deadline",
   "Value": "2027-01-31",
   "Source": "project",
@@ -309,9 +358,9 @@
  },
  {
   "Key": "release.branch",
-  "Value": "next",
-  "Source": "session",
-  "By": "person",
+  "Value": "release",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {
@@ -1159,6 +1208,13 @@
   "Value": 7,
   "Source": "project",
   "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "work.max_workers",
+  "Value": 1,
+  "Source": "default",
+  "By": "se",
   "Why": ""
  }
 ]

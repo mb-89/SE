@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"se/internal/errid"
+	"se/internal/keep"
 )
 
 // The prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
@@ -215,8 +216,7 @@ const maxAsked = 3
 // answerFirst gives a finding for a research report (template: research) whose first paragraph ends with a question, and
 // one when its sections of questions ask more than maxAsked, on the first question too many.
 func answerFirst(b []byte, lines []string, ok []bool) []at {
-	front, _, _ := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n"), "\n---")
-	if !strings.HasPrefix(string(b), "---") || !researchReport.MatchString(front) {
+	if f, has := keep.Cut(b); !has || !researchReport.MatchString(keep.LF(f.Head)) {
 		return nil
 	}
 	var out []at

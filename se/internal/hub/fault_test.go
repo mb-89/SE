@@ -229,7 +229,7 @@ func TestAPanicInTheModuleHostIsARefusal(t *testing.T) {
 	}
 }
 
-// A module that cannot start, or whose hello does not fit, is told too.
+// A module that cannot start, or whose hello does not fit, is told too: it stays down until the installer repairs it.
 func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	told := make(chan string, 4)
 	down := func(name, text string, broken bool) {
@@ -259,96 +259,6 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	wrong.procs.Program(echoBin, wrong.echoMain([]string{"echo/other"}, nil))
 	wrong.start()
 	wantTold("said hello with")
-}
-
-// A program file can be away for a moment, as while an install writes it. The start that failed is tried again, and the module
-// answers then. The guard is tried each second, however long the file is away.
-func TestAStartThatFailedIsTriedAgain(t *testing.T) {
-	rec := testRecord()
-	rec.Components[0].Program = "/se/away"
-	r := newRig(t, rec, nil)
-	r.tune = vital
-	r.start()
-	if r.procs.Started("/se/away") != 0 {
-		t.Fatal("the file is there")
-	}
-	for range 8 { // no try finds it
-		r.c.Sleep(time.Second)
-		r.sup.Tick()
-	}
-	r.procs.Program("/se/away", r.echoMain([]string{"echo/ask"}, nil))
-	r.c.Sleep(time.Second)
-	r.sup.Tick()
-	if n := r.procs.Started("/se/away"); n != 1 {
-		t.Fatalf("a second after the file came the program was started %d times; want 1", n)
-	}
-	if a := answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`); !strings.Contains(a, `"hi"`) {
-		t.Errorf("the module answers %q", a)
-	}
-}
-
-// A new guard starts while the old one still ends, and finds its lock: it is tried again in a moment, not after seconds.
-func TestAVitalProgramWaitsForNoLongEnd(t *testing.T) {
-	r := newRig(t, testRecord(), nil)
-	up := make(chan string, 8)
-	r.tune = func(c *SuperviseConfig) { vital(c); c.Up = func(name string) { up <- name } }
-	r.procs.Hold(module.LockPath("/run", "echo", echoV))
-	r.start()
-	from := r.c.Now()
-	for n := 1; n <= 5; n++ {
-		if err := waitFor(func() bool { r.c.Sleep(vitalWait / 5); return r.procs.Started(echoBin) > n }); err != nil {
-			t.Fatalf("after %d held starts nobody tried again", n)
-		}
-	}
-	if d := r.c.Now().Sub(from); d > time.Second {
-		t.Errorf("five tries took %s; want less than a second", d)
-	}
-	r.procs.Free(module.LockPath("/run", "echo", echoV))
-	if err := waitFor(func() bool { r.c.Sleep(vitalWait); return len(up) > 0 }); err != nil {
-		t.Error("the old copy has ended, and the program does not run")
-	}
-}
-
-// A guard that ends before its hello again and again does not start: SE says so, and its next try waits for longer than the socket of the
-// door stays open (localdoor.Held). So a call hears at once that nobody checks it, in place of a wait of two seconds.
-func TestAVitalProgramThatDoesNotStartHoldsNoCall(t *testing.T) {
-	r := newRig(t, testRecord(), nil)
-	told := make(chan bool, 64)
-	r.tune = func(c *SuperviseConfig) { vital(c); c.Down = func(_, _ string, broken bool) { told <- broken } }
-	r.procs.Program(echoBin, func(*FakeProc) int { return 3 })
-	r.start()
-	for range maxFaults {
-		<-told
-	}
-	was, from := r.procs.Started(echoBin), r.c.Now()
-	if err := waitFor(func() bool { r.c.Sleep(vitalWait); return r.procs.Started(echoBin) > was }); err != nil {
-		t.Fatal("nobody tried again")
-	}
-	if d := r.c.Now().Sub(from); d < deafWait/2 {
-		t.Errorf("the next try came after %s; want about %s", d, deafWait)
-	}
-}
-
-// vital makes the first component of the record one that is started again at once. No record on the disk can say it.
-func vital(c *SuperviseConfig) { c.Record.Components[0].vital = true }
-
-// The guard has no pause after its third fault in a minute, as another module has.
-func TestAVitalProgramHasNoPause(t *testing.T) {
-	r := newRig(t, testRecord(), nil)
-	r.tune = vital
-	r.start()
-	for n := 1; n <= 2*maxFaults; n++ {
-		if err := waitFor(func() bool { return r.procs.Started(echoBin) >= n }); err != nil {
-			t.Fatalf("after %d crashes in a moment nobody started the program again", n-1)
-		}
-		r.procs.Last(echoBin).Kill()
-		if n >= maxFaults {
-			from := r.c.Now()
-			if err := waitFor(func() bool { r.c.Sleep(vitalWait); return r.procs.Started(echoBin) > n }); err != nil || r.c.Now().Sub(from) >= brokenFor/2 {
-				t.Fatalf("after %d crashes the program waits %s; %v", n, r.c.Now().Sub(from), err)
-			}
-		}
-	}
 }
 
 // A daemon that leaves closes the bus of a stuck part: an ask of the daemon itself that waits for the part, as each hook
@@ -399,7 +309,7 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	m := newMachineRig(t)
 	m.ph.again = make(chan stuck, 1)
 	m.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
-	m.ph.endHost = func(string) {}
+	m.ph.endHost = func(_ string, _ time.Time, first func()) { first() }
 	m.ph.down("modules", "panic: planted", true)
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
@@ -410,5 +320,24 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 		if got := m.ph.machine.list[id].Severity; got != want {
 			t.Errorf("%s is %q after the module host came back; want %s", id, got, want)
 		}
+	}
+}
+
+// serves: Q17.f
+// A module that hangs is stuck in each project that asks it. The first fault ends it; the others got their ask before the next process
+// started, so they leave that one alone. Else three projects would take the module away for a minute.
+func TestOneHangIsOneFault(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	up := make(chan string, 4)
+	r.tune = func(c *SuperviseConfig) { c.Up = func(name string) { up <- name } }
+	r.start()
+	name := <-up
+	held, told := r.c.Now(), 0
+	r.sup.End(name, held, func() { told++ })
+	<-up
+	r.c.Advance(time.Second)
+	r.sup.End(name, held.Add(-time.Second), func() { told++ })
+	if n := r.sup.Faults(name, testRecord().Components[0].Version); told != 1 || n != 1 {
+		t.Errorf("told %d times, %d faults; want one of each", told, n)
 	}
 }

@@ -390,7 +390,7 @@ func TestReleaseTwice(t *testing.T) {
 // The report never says that all checks pass while a finding is open, and it names each push that ran under chat
 // settings: the person decides on the release by it.
 func TestReportSaysWhatIsOpen(t *testing.T) {
-	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.on=false"}}},
+	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.level=off"}}},
 		{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "3"}}}, {}}
 	f := func(rule, severity string) checks.Finding { return checks.Finding{Rule: rule, Severity: severity} }
 	for _, c := range []struct {
@@ -401,10 +401,10 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 		{[]checks.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
 		{[]checks.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
 	} {
-		got := report("1.2.0", "minor", "release", since, testsel.Outcome{}, nil, nil, c.open)
-		want := []string{"1.2.0 (minor) on release: 2 pushes to dev", c.want, "project settings off default: none",
+		got := report("1.2.0", "minor", "release", "main", since, testsel.Outcome{}, nil, nil, c.open)
+		want := []string{"1.2.0 (minor) on release: 2 pushes to main", c.want, "project settings off default: none",
 			"chat settings: ignored, checks run again with project settings",
-			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.chk-031.on=false)", "high risks: none"}
+			"pushes to main under chat settings since the last tag: 1 (push 4: rule.chk-031.level=off)", "high risks: none"}
 		if !slices.Equal(got, want) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}

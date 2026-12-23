@@ -75,7 +75,7 @@
   note: The question is "Go on?"; with no answer, SE stays as it is.
 - id: S1.u3.e3
   source: stories/story-01-first-run.md
-  text: 'shell: se/RUNME setup install --version 0.2.0 # expect: says "SE 0.2.0 installed"'
+  text: 'shell: se/RUNME setup install --version 0.2.0 # expect: installs nothing; names the commands that bring this folder to 0.2.0'
   serves: [S1.r3]
   level: system
   kind: installed
@@ -85,9 +85,8 @@
     look:
       - ran: 3
   want:
-    stdout_contains: ['SE {version} installed']
+    stdout_contains: ['not 0.2.0', 'git switch --detach v0.2.0', RUNME setup install]
   status: ready
-  note: The version is the one release that this copy offers.
 - id: S1.u3.e4
   source: stories/story-01-first-run.md
   text: 'shell: se/RUNME setup -h # expect: prints the help of setup and its commands'

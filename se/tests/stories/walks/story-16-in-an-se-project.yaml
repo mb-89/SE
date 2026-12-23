@@ -1,0 +1,5 @@
+- person: show me what waits for me
+  agent:
+    - tool: mcp__plugin_se_se__se_tool_flow_waiting
+      input: {}
+    - says: '#9 The limit of the pressure waits for you.'

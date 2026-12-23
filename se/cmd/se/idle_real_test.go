@@ -10,7 +10,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
-	"se/internal/io/statedir"
 	"se/internal/testkit/real"
 )
 
@@ -41,13 +40,13 @@ func TestRealTheIdleHubIsQuiet(t *testing.T) {
 			}
 			d.run("", d.se, "status")
 			m := hub.Real{Dir: filepath.Join(filepath.Dir(d.home), "xdg", "se"), Doors: hub.Doors{Files: files.Private,
-				Process: programs.Process{}, Clock: clock.Real{}, Runs: programs.StampOf(d.se)}}
+				Process: programs.Process{}, Clock: clock.Real{}}} // it names no build, so each hub answers it
 			st, err := m.Standing()
 			if err != nil {
 				t.Fatalf("no hub stands: %v", err)
 			}
 			if x.other {
-				otherBuild(t, m, statedir.Workspace(d.proj))
+				otherBuild(t, m, hub.Workspace(d.proj))
 			}
 			var took time.Duration
 			for range idleSoon {

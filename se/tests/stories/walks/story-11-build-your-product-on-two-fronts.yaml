@@ -1,0 +1,24 @@
+- person: the day begins, in the state of the stand-in
+  run: node $FRONTS_JS start
+- person: what waits for me
+  run: node .flow/flow.html waiting --now --all
+- person: the worker of WP-9 tells what it found
+  run: >-
+    node "$FRONTS_JS" plan > before.txt;
+    CLAUDE_CODE_SESSION_ID=session_of_worker_9 node .flow/flow.html changed WP-9 --what "the sensor needs 24 V"
+- person: I open WP-14, and then the plan
+  run: node "$FRONTS_JS" input 14 && node "$FRONTS_JS" plan | diff before.txt - && echo "the plan is as before"
+- person: 'the designs of WP-15 to WP-19 are blessed, in the state of the stand-in'
+  run: node $FRONTS_JS blessed
+- person: what waits for me when I leave
+  run: >-
+    node .flow/flow.html waiting --now --all > evening.txt || exit 1; cat evening.txt;
+    if grep -E "#1[5-9] Part" evening.txt; then exit 1; fi; echo "in the evening none of the five waits for me"
+- person: the integrator looks what to start
+  run: node .flow/flow.html round
+- person: the workers claim, build and hand in
+  run: >-
+    node "$FRONTS_JS" pushed && for n in 15 16 17 18 19; do export CLAUDE_CODE_SESSION_ID=session_that_builds_$n;
+    node .flow/flow.html claim $n && node .flow/flow.html push $n $n.md || exit 1; done
+- person: what waits for me the next morning
+  run: node .flow/flow.html waiting --now --all

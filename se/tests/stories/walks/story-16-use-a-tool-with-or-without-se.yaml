@@ -8,3 +8,7 @@
   run: node flow.html how agent
 - person: the settings and where each comes from
   run: node flow.html settings
+- person: what came with the file
+  run: ls
+- person: the page, with my token and the repository of the side project
+  run: node $PAGE_JS flow.html mb-89/rig

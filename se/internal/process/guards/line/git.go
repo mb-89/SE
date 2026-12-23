@@ -236,7 +236,7 @@ func configWrites(rest []string) bool {
 // gitWrites gives the files a git command writes in the working tree from Git's store (C04 error 3): the paths of
 // git checkout (a lone name too: a branch name is no settings file), git restore (not --staged alone), git rm (not
 // --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
-// settings outside se config (C04: a pull of a committed se.yaml is not flagged).
+// settings outside se cfg (C04: a pull of a committed se.yaml is not flagged).
 func gitWrites(args []string) []string {
 	if len(args) == 0 || shell.Program(args[0]) != "git" {
 		return nil
