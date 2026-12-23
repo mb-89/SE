@@ -1039,7 +1039,7 @@ func TestChatIDAdded(t *testing.T) {
 		return in.Command, a
 	}
 	for line, want := range map[string]string{
-		"se config show":                           "se --chat c1 config show",
+		"se cfg get tests.quiet":                   "se --chat c1 cfg get tests.quiet",
 		"git status":                               "",
 		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
 		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
@@ -1056,7 +1056,7 @@ func TestChatIDAdded(t *testing.T) {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
 	x.Files.(*files.Fake).Delete("se.yaml")
-	if got, a := sent("se config show"); got != "" {
+	if got, a := sent("se cfg get tests.quiet"); got != "" {
 		t.Errorf("foreign: %+v", a)
 	}
 }

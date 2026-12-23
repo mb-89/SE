@@ -68,12 +68,10 @@ func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
 	if err != nil {
 		return statusbar.Notes{}
 	}
-	every := 20
-	if d, ok := learn.Settings()["learn.retro_every"].(int); ok {
-		every = d
-	}
-	if p, _ := settings.ParseProject(b); p != nil {
-		switch v := p["learn.retro_every"].Value.(type) {
+	every := 20 // the default of the manifest of learn
+	p, _ := settings.ParseProject(b)
+	if e := p["learn.retro_every"]; e.Module == learn.ModuleName { // at the top of the file it does not apply
+		switch v := e.Value.(type) {
 		case int:
 			every = v
 		case float64:

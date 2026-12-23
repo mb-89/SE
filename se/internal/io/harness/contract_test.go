@@ -150,7 +150,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		e.Chat, e.Args = "c1", `{"command": "se config show", "description": "show <settings>"}`
+		e.Chat, e.Args = "c1", `{"command": "se cfg get process.size", "description": "show <settings>"}`
 		in, err := h.Door(e, "se --chat c1 config show")
 		if err != nil || in != `{"command":"se --chat c1 config show","description":"show <settings>"}` {
 			t.Fatalf("%s %v", in, err)
@@ -166,7 +166,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			a.Hook.Decision != "" {
 			t.Fatalf("answer %d %q", code, out)
 		}
-		if in, err := h.Door(e, "se config show"); in != "" || err != nil {
+		if in, err := h.Door(e, "se cfg get process.size"); in != "" || err != nil {
 			t.Fatalf("the same command: %q %v", in, err)
 		}
 		e.Chat = ""
@@ -174,7 +174,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("no chat: %q %v", in, err)
 		}
 		e.Chat, e.Dialect = "c1", "copilot"
-		if _, err := h.Door(e, "se config show"); !errors.Is(err, sio.ErrNoRewrite) {
+		if _, err := h.Door(e, "se cfg get process.size"); !errors.Is(err, sio.ErrNoRewrite) {
 			t.Fatalf("copilot: %v", err)
 		}
 	})

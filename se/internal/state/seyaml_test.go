@@ -32,7 +32,7 @@ func TestSeYamlMarksTheProject(t *testing.T) {
 // T3 (ST1.5): the layers read se.yaml, nested and dotted keys; the chat file .se/sessions/<chat>.yaml beats it.
 func TestLayersReadSeYaml(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("rule:\n  chk-035:\n    level: warning\nlearn.retro_every: 10\n"))
+	_ = tree.Seed("se.yaml", []byte("rule:\n  chk-035:\n    level: warning\ncomponents: {se: {config: {learn: {learn.retro_every: 10}}}}\n"))
 	in := Read(x, schema, "")
 	if v, err := in.Get("rule.chk-035.level"); err != nil || v != (Value{"warning", "project"}) {
 		t.Fatalf("nested: %+v %v", v, err)
@@ -43,35 +43,6 @@ func TestLayersReadSeYaml(t *testing.T) {
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("learn.retro_every: 5\n"))
 	if v, err := Read(x, schema, "c1").Get("learn.retro_every"); err != nil || v != (Value{5, "chat"}) {
 		t.Fatalf("chat: %+v %v", v, err)
-	}
-}
-
-// T4 (ST1.5): se cfg set --project writes se.yaml; ST1.1's reader gives the value back; a nested key is changed
-// where it is, and the comments stay.
-func TestSetWritesSeYaml(t *testing.T) {
-	x, tree, g := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("# the team agreed\nrule:\n  chk-035:\n    level: warning # for now\n"))
-	if _, err := g.CommitAll("hand", false); err != nil {
-		t.Fatal(err)
-	}
-	for _, kv := range [][2]string{{"rule.chk-035.level", "error"}, {"learn.retro_every", "12"}} {
-		if a := Config(x, schema, []string{"set", kv[0], kv[1], "--project", "--reason", "r"}); a.Kind != cli.Done {
-			t.Fatalf("set %s: %+v", kv[0], a)
-		}
-	}
-	b, err := tree.Read("se.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, probs := st.ParseProject(b)
-	if len(probs) > 0 || got["rule.chk-035.level"].Value != "error" || got["learn.retro_every"].Value != 12 {
-		t.Fatalf("se.yaml %q: %+v %v", b, got, probs)
-	}
-	if s := string(b); !strings.Contains(s, "# the team agreed") || !strings.Contains(s, "# for now") || !strings.Contains(s, "  chk-035:") {
-		t.Fatalf("layout lost: %q", s)
-	}
-	if _, err := tree.Read("se.toml"); err == nil {
-		t.Fatal("se.toml written")
 	}
 }
 
@@ -93,7 +64,7 @@ func TestNewWritesSeYaml(t *testing.T) {
 // C13: se new in a repository whose se.yaml is of another tool, or older than the mark, adds the key project: and keeps
 // the rest. A second se new changes nothing.
 func TestNewMarksASeYaml(t *testing.T) {
-	for _, old := range []string{"", "{}\n", "# my project\n{}\n", "# my project\n\n{ } # none yet\n# end", "---\n{}\n", "runme:\n  run: x # mine", "# older\nlearn.retro_every: 10\n"} {
+	for _, old := range []string{"", "{}\n", "# my project\n{}\n", "# my project\n\n{ } # none yet\n# end", "---\n{}\n", "runme:\n  run: x # mine", "# older\nrule.chk-031.level: info\n"} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/Demo: x"})
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -116,7 +87,7 @@ func TestNewMarksASeYaml(t *testing.T) {
 
 // C13: where the lines of the key project: would not be read, or would break the file, se new refuses and writes nothing.
 func TestNewRefusesASeYamlItCannotMark(t *testing.T) {
-	for _, old := range []string{"learn.retro_every: 10\n...\n", "{learn.retro_every: 10}\n", "--- {}\n"} {
+	for _, old := range []string{"rule.chk-031.level: info\n...\n", "{rule.chk-031.level: info}\n", "--- {}\n"} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/demo"})
 		g := vcs.NewFake(tree)
 		g.Init("main")

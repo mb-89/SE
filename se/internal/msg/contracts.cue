@@ -637,6 +637,25 @@ package msg
 	guarantee: #SettingsSet
 }
 
+#requests: "cfg/reset": {
+	asks:     "request"
+	answers:  "settings"
+	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
+	reserved: true
+	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}]) // F64.a
+	assume: {
+		args: close({
+			key:    #Text
+			scope:  "session" | "project"
+			batch?: true
+			why?:   #Text
+			if key =~ "^guard\\." {why!: #Text...}
+		})
+		if args.scope == "session" {session!: #Text}
+	}
+	guarantee: #SettingsSet
+}
+
 #requests: "cfg/renew": {
 	asks:     "request"
 	answers:  "answer"

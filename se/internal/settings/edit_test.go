@@ -42,9 +42,9 @@ components:
 		{"a key of a module", func() ([]byte, error) { return SetKey([]byte(file), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
 		{"a key of a module that stood at the top", func() ([]byte, error) { return SetKey([]byte(file+"c.d: old\n"), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
 		{"the first key of a module", func() ([]byte, error) { return SetKey([]byte(file), "learn", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n      learn:\n        c.d: new\n"},
-		{"a key taken out", func() ([]byte, error) { return Unset([]byte(file), "learn.x") }, "learn:\n  x: 3\n", "learn: {}\n"},
-		{"a dotted key taken out", func() ([]byte, error) { return Unset([]byte(file), "rule.chk-035") }, "  chk-035: {level: error}\n", ""},
-		{"a key that is not there taken out", func() ([]byte, error) { return Unset([]byte(file), "rule.chk-036") }, "", ""},
+		{"a key taken out", func() ([]byte, error) { return Unset([]byte(file), "", "learn.x") }, "learn:\n  x: 3\n", ""},
+		{"a dotted key taken out", func() ([]byte, error) { return Unset([]byte(file), "", "rule.chk-035") }, "  chk-035: {level: error}\n", ""},
+		{"a key that is not there taken out", func() ([]byte, error) { return Unset([]byte(file), "", "rule.chk-036") }, "", ""},
 	} {
 		want := file
 		if c.old != "" {
@@ -57,7 +57,7 @@ components:
 			t.Errorf("%s: %v\n%s\nwant\n%s", c.name, err, got, want)
 		}
 	}
-	if got, err := Unset([]byte("a: 1\n"), "a"); err != nil || len(got) != 0 {
+	if got, err := Unset([]byte("a: 1\n"), "", "a"); err != nil || len(got) != 0 {
 		t.Errorf("the last key taken out: %q; want an empty file", got)
 	}
 }

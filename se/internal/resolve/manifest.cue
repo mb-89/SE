@@ -12,7 +12,7 @@ import (
 
 // The forms of the names a declaration uses.
 #ID:      =~"^[a-z][a-z0-9-]*$"
-#Key:     =~"^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+#Key:     =~"^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
 #Command: =~"^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
 #Request: =~"^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
 #Short:   =~"^[a-z]{2,5}$"

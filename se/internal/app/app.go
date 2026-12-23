@@ -31,7 +31,6 @@ import (
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
-	"se/internal/vc"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -57,7 +56,6 @@ func commands() map[string]command {
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
 		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
@@ -150,22 +148,8 @@ func foreign(x sio.IO) string {
 	return state.NewRemedy(x.VCS)
 }
 
-// schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
-// of the built-in manifests come first, so that the defaults of the elements' code win where a key is in both (AB5.5).
-func schema() state.Schema {
-	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
-}
-
-// OwnSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: that of an
-// element, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
-// waits for the answer on each key of each settings file.
-func OwnSettings() func(key string) bool {
-	s := schema()
-	return func(key string) bool {
-		_, ok := s[key]
-		return ok || strings.HasPrefix(key, vc.PrefixKeys)
-	}
-}
+// schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
+func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
 
 // manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
 // defaults; none when they cannot load.
@@ -191,8 +175,7 @@ func manifestSettings() map[string]any {
 func calls() sio.Calls {
 	c := sio.Calls{
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
-			v, found, err := state.SettingCall(x, schema(), args)
-			return v, errors.Join(err, checks.Apply(x, found))
+			return state.SettingCall(x, schema(), args)
 		},
 		"E2.step":        state.StepCall,
 		"E2.gates":       state.GatesCall,
@@ -202,7 +185,6 @@ func calls() sio.Calls {
 		"E7.seen":        testsel.SeenCall,
 		"E7.holds":       testsel.HoldsCall,
 		"E7.os_suite":    testsel.OSSuiteCall,
-		"E9.logged":      learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
@@ -328,6 +310,9 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
 	cmd, asks := strings.Join(args, " "), slices.ContainsFunc(args[1:], cli.HelpWord)
 	t := cli.Term{In: stdin, Out: stdout, Err: stderr}
+	if args[0] == "config" {
+		return cli.Refuse(errid.CliCommandUnknown, "config is no command of SE", "it "+oldConfig).Write(cmd, stdout, stderr)
+	}
 	if s := internalStarts()[args[0]]; s.run != nil {
 		if asks {
 			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
@@ -458,8 +443,6 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 // answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	switch ev.Kind {
-	case "typed-command":
-		return state.Typed(x, schema(), ev)
 	case "session-start":
 		return state.Start(x, schema(), ev)
 	case "session-end":
@@ -523,11 +506,15 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): the answer of a
-// /se-config command (Prompt), else the open looks (Suspects); false: nothing.
-func PromptText(open func() sio.IO, chat, prompt string) (string, bool) {
-	if text, ok := Prompt(open, chat, prompt); ok {
-		return text, true
+// oldConfig is what SE says to se config and /se-config, the settings command of before.
+const oldConfig = "is se cfg now: se cfg get '*' shows the settings, se cfg set <key> <value> and se cfg reset <key> change one; " +
+	"in a chat, /se:cfg in place of se cfg"
+
+// PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): where the settings command of
+// before went, else the open looks (Suspects); false: nothing.
+func PromptText(open func() sio.IO, _, prompt string) (string, bool) {
+	if name, _, _ := strings.Cut(prompt, " "); name == "/se-config" {
+		return "/se-config " + oldConfig, true
 	}
 	text := Suspects(open())
 	return text, text != ""
@@ -541,36 +528,6 @@ func Suspects(x sio.IO) string {
 	}
 	return checks.LookText(WithCalls(x))
 }
-
-// Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
-// answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
-// open gives the modules of the chat's repository; most prompts need none. A commit runs the hooks of the
-// project, which take as long as they take: after PromptWait the text says that the command still runs.
-func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
-	args, ok := state.TypedLine(prompt)
-	if !ok {
-		return "", false
-	}
-	x := WithCalls(open())
-	done := make(chan string, 1)
-	go func() {
-		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
-		var out strings.Builder
-		a.Write("/se-config "+args, &out, &out)
-		done <- strings.TrimSpace(out.String())
-	}()
-	select {
-	case text := <-done:
-		return text, true
-	case <-x.Clock.After(PromptWait):
-		return "/se-config " + args + " still runs: a commit waits for the hooks of the project; type /se-config show to see " +
-			"whether the setting is made", true
-	}
-}
-
-// PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
-// the harness shows nothing.
-const PromptWait = 1500 * time.Millisecond
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
 func version(x sio.IO) cli.Answer {
