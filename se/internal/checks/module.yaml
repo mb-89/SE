@@ -29,6 +29,9 @@ parameters:
   - key: release.places
     schema: 'string | *""'
     help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
+  - key: release.version-file
+    schema: 'string | *""'
+    help: the file that holds the version of your project, such as VERSION, with the number and nothing else. se push --bump raises it, and a release tags it. Empty means that a release counts the number from the commits (a project setting)
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -693,6 +696,24 @@ errors:
     remedy: do what the line says, then run se release again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: chk-103
+    name: land.version.none
+    description: You asked for a new version, and the project does not say which file holds its version.
+    remedy: name the file with the setting release.version-file, or push without --bump
+    level: error
+    fixed: nothing says where the new number goes
+  - id: chk-104
+    name: land.version.unreadable
+    description: The file that holds the version of the project is missing, or holds no number such as 0.1.0.
+    remedy: write the number into the file that the line names, commit it and push, then run the command again
+    level: error
+    fixed: there is no number to count from
+  - id: chk-105
+    name: land.version.tagged
+    description: The version of the project has a tag already, so it was released before.
+    remedy: raise the version with se push --bump patch, minor or major, then release again
+    level: error
+    fixed: one version names one release
 help:
   - topic: finding
     kind: term

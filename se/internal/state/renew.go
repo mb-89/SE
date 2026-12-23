@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/settings"
@@ -33,15 +34,15 @@ func On(x sio.IO) string {
 func Behind(x sio.IO) string {
 	const do = "run se new, which brings its files to this one"
 	switch on := On(x); {
-	case on == Version:
+	case on == releases.This():
 		return ""
 	case on == "":
-		return "this project names no version of SE yet; SE here is " + Version + ": " + do
-	case newer(on, Version):
-		return "this project is on SE " + on + ", SE here is " + Version + ": RUNME.cmd setup upgrade brings SE " + on +
-			"; or, when the person went back to " + Version + " on purpose, " + do
+		return "this project names no version of SE yet; SE here is " + releases.This() + ": " + do
+	case newer(on, releases.This()):
+		return "this project is on SE " + on + ", SE here is " + releases.This() + ": RUNME.cmd setup upgrade brings SE " + on +
+			"; or, when the person went back to " + releases.This() + " on purpose, " + do
 	default:
-		return "this project is on SE " + on + ", SE here is " + Version + ": " + do
+		return "this project is on SE " + on + ", SE here is " + releases.This() + ": " + do
 	}
 }
 
@@ -74,10 +75,10 @@ func versioned(b []byte) ([]byte, error) {
 	var is struct {
 		Project map[string]any `yaml:"project"`
 	}
-	if yaml.Unmarshal([]byte(out), &is) == nil && is.Project["se"] == Version {
+	if yaml.Unmarshal([]byte(out), &is) == nil && is.Project["se"] == releases.This() {
 		return []byte(out), nil
 	}
-	v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: Version}
+	v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: releases.This()}
 	b = settings.SetKey(b, "", VersionKey, v)
 	if len(b) == 0 {
 		return nil, errors.New("se.yaml does not read as YAML")
@@ -106,7 +107,7 @@ func setLine(text string) string {
 			indent, first = own, l
 		}
 		if m := versionLine.FindStringSubmatch(l); m != nil && own == indent {
-			lines[i+1] = m[1] + Version + m[3]
+			lines[i+1] = m[1] + releases.This() + m[3]
 			return text[:at[1]] + strings.Join(lines, "\n")
 		}
 	}
@@ -117,7 +118,7 @@ func setLine(text string) string {
 	if strings.HasSuffix(first, "\r") {
 		end = "\r"
 	}
-	return text[:at[1]] + "\n" + indent + "se: " + Version + end + text[at[1]:]
+	return text[:at[1]] + "\n" + indent + "se: " + releases.This() + end + text[at[1]:]
 }
 
 // documents gives the Markdown files of the project whose front matter names a template: the ones that the documents' part looks

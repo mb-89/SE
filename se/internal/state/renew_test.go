@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -113,7 +114,7 @@ func TestANewProjectNamesItsSE(t *testing.T) {
 	if a := New(x, cli.Term{}, false, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if got := textOf(t, tree, "se.yaml"); got != "project:\n  name: p\n  se: "+Version+"\n" || On(x) != Version || Behind(x) != "" {
+	if got := textOf(t, tree, "se.yaml"); got != "project:\n  name: p\n  se: "+releases.This()+"\n" || On(x) != releases.This() || Behind(x) != "" {
 		t.Errorf("se.yaml %q", got)
 	}
 }
@@ -138,11 +139,11 @@ func TestUpToDateAsksOnce(t *testing.T) {
 		t.Errorf("in a session: %+v", a)
 	}
 	a = New(x, cli.Term{Out: &out}, true, nil)
-	if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.Contains(a.Result, "wrote ") || !strings.Contains(a.Result, "the project is on SE "+Version+" now; it was on 7.1.0") {
+	if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.Contains(a.Result, "wrote ") || !strings.Contains(a.Result, "the project is on SE "+releases.This()+" now; it was on 7.1.0") {
 		t.Errorf("a yes: %+v", a)
 	}
 	yaml := textOf(t, tree, "se.yaml")
-	for _, want := range []string{"name: demo # ours", "se: " + Version + " # by hand", "# quiet, please", "tests.quiet: 9", "need: git   go"} {
+	for _, want := range []string{"name: demo # ours", "se: " + releases.This() + " # by hand", "# quiet, please", "tests.quiet: 9", "need: git   go"} {
 		if !strings.Contains(yaml, want) {
 			t.Errorf("se.yaml lacks %q:\n%s", want, yaml)
 		}
@@ -163,11 +164,11 @@ func TestUpToDateAsksOnce(t *testing.T) {
 // F4.d: with no document and no setting to change there is no question, and only the line of the version changes.
 func TestNoChangeNoQuestion(t *testing.T) {
 	for was, want := range map[string]string{
-		"project:\n  name: demo\n\n# theirs\nrunme:\n    need:   git   go\n":         "project:\n  se: " + Version + "\n  name: demo\n\n# theirs\nrunme:\n    need:   git   go\n",
-		"runme:\n  se: x\nproject: # us\r\n  name: demo\r\n  se: \"7.9.1\" # hm\r\n": "runme:\n  se: x\nproject: # us\r\n  name: demo\r\n  se: " + Version + " # hm\r\n",
-		"project: {}\n":           "project:\n  se: " + Version + "\n",
-		"project: {name: demo}\n": "project: {name: demo, se: " + Version + "}\n",
-		"project:\n":              "project:\n  se: " + Version + "\n",
+		"project:\n  name: demo\n\n# theirs\nrunme:\n    need:   git   go\n":         "project:\n  se: " + releases.This() + "\n  name: demo\n\n# theirs\nrunme:\n    need:   git   go\n",
+		"runme:\n  se: x\nproject: # us\r\n  name: demo\r\n  se: \"7.9.1\" # hm\r\n": "runme:\n  se: x\nproject: # us\r\n  name: demo\r\n  se: " + releases.This() + " # hm\r\n",
+		"project: {}\n":           "project:\n  se: " + releases.This() + "\n",
+		"project: {name: demo}\n": "project: {name: demo, se: " + releases.This() + "}\n",
+		"project:\n":              "project:\n  se: " + releases.This() + "\n",
 	} {
 		x, tree, _ := project(t, "work")
 		x.Dir = "/w/demo"
@@ -178,7 +179,7 @@ func TestNoChangeNoQuestion(t *testing.T) {
 		if a.Kind != cli.Done || out.Len() > 0 || !strings.HasPrefix(a.Result, "SE project: wrote se.yaml; commit it") {
 			t.Errorf("%q: %+v %q", was, a, out.String())
 		}
-		if got := textOf(t, tree, "se.yaml"); got != want && On(x) != Version || strings.Contains(was, "runme") && got != want {
+		if got := textOf(t, tree, "se.yaml"); got != want && On(x) != releases.This() || strings.Contains(was, "runme") && got != want {
 			t.Errorf("%q becomes %q; want %q", was, got, want)
 		}
 	}
@@ -189,7 +190,7 @@ func TestNoChangeNoQuestion(t *testing.T) {
 func TestADocumentThatDoesNotFit(t *testing.T) {
 	x, tree, _ := older(t, more)
 	a := New(x, cli.Term{}, true, nil)
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "it becomes a draft, for criteria.0.source is missing") || On(x) != Version || !strings.Contains(textOf(t, tree, doc), "state: draft") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "it becomes a draft, for criteria.0.source is missing") || On(x) != releases.This() || !strings.Contains(textOf(t, tree, doc), "state: draft") {
 		t.Errorf("a new question: %+v", a)
 	}
 	x, tree, _ = older(t, word)
@@ -218,10 +219,10 @@ func TestAnErrorLeavesTheVersion(t *testing.T) {
 func TestASessionSaysThatTheProjectIsBehind(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	for on, want := range map[string][]string{
-		Version:  nil,
-		"":       {"names no version of SE yet; SE here is " + Version, "run se new"},
-		"7.1.0":  {"this project is on SE 7.1.0, SE here is " + Version, "run se new"},
-		"99.0.1": {"this project is on SE 99.0.1, SE here is " + Version, "RUNME.cmd setup upgrade", "on purpose, run se new"},
+		releases.This(): nil,
+		"":              {"names no version of SE yet; SE here is " + releases.This(), "run se new"},
+		"7.1.0":         {"this project is on SE 7.1.0, SE here is " + releases.This(), "run se new"},
+		"99.0.1":        {"this project is on SE 99.0.1, SE here is " + releases.This(), "RUNME.cmd setup upgrade", "on purpose, run se new"},
 	} {
 		line := ""
 		if on != "" {

@@ -241,6 +241,12 @@
   v: 1
   value: ""
 - by: se
+  key: release.version-file
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: rule.cfg-001.level
   source: default
   type: settings

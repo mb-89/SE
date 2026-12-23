@@ -745,9 +745,9 @@ package msg
 #requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "writes what the person said to the decisions of the newest retro into its document, as answers of the session: bless, decline, ask or pick, each with the words; it is no act of the person (F22.e)"
+	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none (F22.e)"
 	wait:    600 // it builds the page again
-	assume: args: close({answers: #Text})
+	assume: args: close({issue: int & >0})
 	guarantee: #Answer
 }
 
@@ -796,9 +796,9 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
+	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch; bump raises the project's version first"
 	wait:     600 // the affected tests run before the push
-	assume: args: close({})
+	assume: args: close({bump?: "patch" | "minor" | "major"})
 	guarantee: #Verdict
 }
 

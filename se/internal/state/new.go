@@ -14,6 +14,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -101,7 +102,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
-	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: Version}, {Key: LookLine, Value: Here}}, paths)
+	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: LookLine, Value: Here}}, paths)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
@@ -172,7 +173,7 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 		}
 	}
 	if len(changes) > 0 && !yes {
-		list := "SE " + Version + " changes this:\n" + strings.Join(changes, "\n")
+		list := "SE " + releases.This() + " changes this:\n" + strings.Join(changes, "\n")
 		if t.In == nil {
 			return cli.Result(list + "\nnothing is changed yet; tell the person this list, and run se new --yes after they agreed")
 		}
@@ -230,10 +231,10 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	was := On(x)
 	if whole {
 		if err := change(versioned); err != nil {
-			return cli.Refuse(errid.StateNewMark, "se new cannot add the version of SE to se.yaml: "+err.Error(), "add the line se: "+Version+" below project: in se.yaml by hand")
+			return cli.Refuse(errid.StateNewMark, "se new cannot add the version of SE to se.yaml: "+err.Error(), "add the line se: "+releases.This()+" below project: in se.yaml by hand")
 		}
-		if was != "" && was != Version {
-			lines = append(lines, "the project is on SE "+Version+" now; it was on "+was)
+		if was != "" && was != releases.This() {
+			lines = append(lines, "the project is on SE "+releases.This()+" now; it was on "+was)
 		}
 	}
 	a := cli.Result("SE project: nothing is missing")
@@ -254,7 +255,7 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	case silent != nil:
 		a = a.Warn("the part of SE that writes documents did not answer ("+silent.Error()+"), so SE does not know whether the documents fit", "se new again")
 	case !whole:
-		a = a.Warn("a document does not fit SE "+Version+", so the project stays on the version that it was on", "change the document as its line says, then se new")
+		a = a.Warn("a document does not fit SE "+releases.This()+", so the project stays on the version that it was on", "change the document as its line says, then se new")
 	}
 	return a
 }
@@ -284,7 +285,7 @@ func marked(old []byte, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sio.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+Version+"\n")
+	return sio.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local

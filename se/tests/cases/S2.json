@@ -569,7 +569,7 @@
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.4.0"
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: {version}"
    },
    {
     "file": {

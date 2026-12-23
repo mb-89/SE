@@ -72,7 +72,7 @@ func TestRealAProjectComesAlongWithSE(t *testing.T) {
 	}
 	said = run(d.se, "new", "--yes")
 	yaml, doc = read("se.yaml"), read("docs/risk.md")
-	if !strings.Contains(said, "it was on 0.4.0") || !strings.Contains(yaml, "\n  se: "+releases.This+"\n") || !strings.Contains(yaml, "tests.quiet: 9 # ours") ||
+	if !strings.Contains(said, "it was on 0.4.0") || !strings.Contains(yaml, "\n  se: "+releases.This()+"\n") || !strings.Contains(yaml, "tests.quiet: 9 # ours") ||
 		!strings.Contains(doc, "acme/risk@2.0.0") || !strings.Contains(read("docs/risk.history.jsonl"), "acme/risk@1.0.0") {
 		t.Errorf("after the yes:\n%s\n%s\n%s", said, yaml, doc)
 	}

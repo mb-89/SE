@@ -15,7 +15,7 @@ import (
 // pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
 // default branch as a push to dev does, and then pushes the card's branch as it is. No default branch moves, neither here
 // nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that.
-func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answer {
+func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cli.Answer {
 	switch {
 	case !state.CardBranch(work):
 		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
@@ -31,9 +31,13 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	if err != nil {
 		return unread(main, err)
 	}
-	to := target{main: main, base: cmp.Or(onMain, near)}
+	to := target{main: main, base: cmp.Or(onMain, near), version: versionFile(x, schema)}
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
+	}
+	number, no := raise(x, schema, work, to.base, bump)
+	if no != nil {
+		return *no
 	}
 	theirs, _, no := to.leave(x.VCS, work)
 	if no != nil {
@@ -57,7 +61,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
 		}
 	}
-	return aside(x, work, to.base, func(untracked []string) cli.Answer {
+	return saysVersion(number, aside(x, work, to.base, func(untracked []string) cli.Answer {
 		a, id := merged(x, schema, work, to, theirs, untracked)
 		if a.Kind != cli.Done {
 			return a
@@ -67,5 +71,5 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 		}
 		a.Result = fmt.Sprintf("pushed %.6s to %s", head.ID, work) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main))
 		return a
-	})
+	}))
 }

@@ -122,7 +122,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			err = w.git("commit", "-q", "--allow-empty", "-m", "start")
 		}
 		if err == nil && step == "se_project" {
-			if err = w.write("se.yaml", "project: {se: "+releases.This+"}\n"); err == nil {
+			if err = w.write("se.yaml", "project: {se: "+releases.This()+"}\n"); err == nil {
 				if err = w.git("add", "se.yaml"); err == nil {
 					err = w.git("commit", "-q", "-m", "se project")
 				}
@@ -432,10 +432,13 @@ func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[stri
 
 // agentArgs are the arguments of an agent run. With SE installed in the home, the run picks the SE agent, as a
 // person does (C21: claude --agent se:se).
-func agentArgs(home, prompt, model string, turns int, allow []string) []string {
+func agentArgs(home, prompt, model string, turns int, allow []string, goesOn bool) []string {
 	var args []string
 	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "se", "agents", "se.md")); err == nil {
 		args = []string{"--agent", "se:se"} // the agent of SE's plugin (AB1.1)
+	}
+	if goesOn {
+		args = append(args, "--continue") // the newest session of the case folder
 	}
 	args = append(args, "-p", prompt)
 	if model != "" {
@@ -480,7 +483,7 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	if turns == 0 {
 		turns = 10
 	}
-	args := agentArgs(home, r.Agent, r.Model, turns, r.Allow)
+	args := agentArgs(home, r.Agent, r.Model, turns, r.Allow, r.Goes)
 	path := strings.Join([]string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), "/usr/bin", "/bin"},
 		string(os.PathListSeparator))
 	env := append([]string{"PATH=" + path}, identity...)
@@ -494,7 +497,13 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	}
 	_ = os.WriteFile(filepath.Join(w.harness, "transcript.jsonl"), []byte(out), 0o644)
 	if d := os.Getenv("SE_TRANSCRIPTS"); d != "" { // keep the transcript to read it after the run
-		_ = os.WriteFile(filepath.Join(d, c.ID+".jsonl"), []byte(out), 0o644)
+		name := filepath.Join(d, c.ID+".jsonl")
+		if r.Goes { // after the messages before it
+			before, _ := os.ReadFile(name)
+			_ = os.WriteFile(name, append(before, out...), 0o644)
+		} else {
+			_ = os.WriteFile(name, []byte(out), 0o644)
+		}
 	}
 	return result{Exit: code, Stdout: finalText(out), Stderr: stderr, Transcript: out, Elapsed: answered}
 }
