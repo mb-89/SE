@@ -12,7 +12,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
-	"se/internal/resolve"
 	"se/internal/state"
 )
 
@@ -153,7 +152,7 @@ func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
 // alone is a project that se-flow manages, in a clone with the branch work/12 only.
 func alone(t *testing.T) sio.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_, _ = tree.Seed("se.yaml", []byte("{}\n")), tree.Seed(state.FlowTool, []byte("the tool"))
 	g := vcs.NewFake(tree)
 	g.Init("work/12")

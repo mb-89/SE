@@ -6,7 +6,6 @@ import (
 	"path"
 	"slices"
 	"strconv"
-	"sync"
 	"testing/fstest"
 
 	sio "se/internal/io"
@@ -110,8 +109,13 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	full, _ := Installed(Full) // no id of it is one of the small process
-	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
+	steps := ids(processfiles.Full) // no id of it is one of the small process
+	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
+	if len(named) == 0 {
+		return false
+	}
+	full, _ := Load(processfiles.Full)
+	return slices.ContainsFunc(named, func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -121,37 +125,23 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	})
 }
 
-// The two sizes of the installation's process. A program loads each once: it is embedded in the binary, so it never
-// changes while the program runs. A Model gives copies of its uses, so its callers can share it.
-var (
-	installedSmall = sync.OnceValues(func() (*Model, []msg.Finding) { return installed(Small) })
-	installedFull  = sync.OnceValues(func() (*Model, []msg.Finding) { return installed(Full) })
-)
-
-// Installed gives the process of the installation of the size (C42).
+// Installed loads the process of the installation of the size, embedded in the binary (C42).
 func Installed(size string) (*Model, []msg.Finding) {
-	if size == Full {
-		return installedFull()
-	}
-	return installedSmall()
-}
-
-func installed(size string) (*Model, []msg.Finding) {
 	files, other := processfiles.Small, processfiles.Full
 	if size == Full {
 		files, other = other, files
 	}
 	m, fs := Load(files)
-	if o, ofs := Load(other); !hasError(fs) && !hasError(ofs) {
-		knowsStepsOf(m, o)
+	if !hasError(fs) {
+		knowsSteps(m, ids(other))
 	}
 	return m, fs
 }
 
-// knowsStepsOf lets the first step of m take the checkpoints of the steps of the other size: a project that grew keeps
+// knowsSteps lets the first step of m take the checkpoints of the steps others of the other size: a project that grew keeps
 // its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
 // is not in it.
-func knowsStepsOf(m, other *Model) {
+func knowsSteps(m *Model, others []string) {
 	known := map[string]bool{}
 	for _, u := range m.uses {
 		known[u.ID] = true
@@ -160,10 +150,7 @@ func knowsStepsOf(m, other *Model) {
 		}
 	}
 	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes"} // the process before the sizes
-	for _, u := range other.uses {
-		add = append(add, u.ID)
-	}
-	for _, id := range add {
+	for _, id := range append(add, others...) {
 		if !known[id] {
 			known[id] = true
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)

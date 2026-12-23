@@ -11,14 +11,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
-	"se/internal/resolve"
 )
 
 // door gives an SE project at /w/proj on the branch work, with SE installed at /se; the block lists are built in
 // (MOD1.6).
 func door(t *testing.T, _ map[string]*string) sio.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p", Install: "/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p", Install: "/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")

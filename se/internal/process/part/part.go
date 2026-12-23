@@ -42,16 +42,13 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
-	e, err := Sentinel(p, func(cwd string) (sio.IO, func()) {
+	e, err := Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
 	})
 	if err != nil {
 		return func() {}
-	}
-	if ms != nil {
-		e.Of(ms)
 	}
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}

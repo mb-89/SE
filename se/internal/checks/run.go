@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -65,7 +66,7 @@ type project struct {
 	mode      string   // state.Mode; "" while nobody asked
 	chat      string   // the chat of in
 	in        *state.Layers
-	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	formats   func() map[string]string                       // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
 	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
 	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
 	built     bool                                           // mods and errs are read
@@ -111,7 +112,7 @@ func newRun(x sio.IO) *checkRun {
 }
 
 func newProject() *project {
-	return &project{formats: resolve.BuiltinTable().Formats,
+	return &project{formats: sync.OnceValue(func() map[string]string { return resolve.BuiltinTable().Formats }), // most runs ask for none
 		errs: map[string]bool{}, doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
