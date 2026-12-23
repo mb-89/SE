@@ -977,6 +977,12 @@
         level: error
         name: datalang.stale
         remedy: take the row off
+      - description: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+        expects: a retro report and its times stay out of the repository (F57.h)
+        id: chk-100
+        level: error
+        name: retro.tracked
+        remedy: take the file out with git rm --cached
     help:
       - kind: command
         text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
@@ -1536,6 +1542,11 @@
         topic: chk-099
         was:
           - datalang.stale
+      - kind: rule
+        text: 'A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores. Remedy: take the file out with git rm --cached.'
+        topic: chk-100
+        was:
+          - retro.tracked
       - kind: term
         see:
           - cfg get
@@ -1712,7 +1723,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 7994bb53efbc
+  hash: 4abdc49a9677
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -3944,6 +3955,9 @@
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
+      - kind: guard
+        text: A retro and its times are private, so no commit adds a retro report.
+        topic: guard.git.retro
       - kind: rule
         text: 'The report on the notes still has empty fields, so the retro cannot use it. Remedy: fill the fields that the finding names.'
         topic: lrn-001
@@ -4048,10 +4062,10 @@
         local: true
         path: .se/retros/
       - items: true
+        path: .se/retros/
+      - items: true
         path: docs/findings/
         remedy: write the field report under docs/findings/
-      - items: true
-        path: docs/retro/
     parameters:
       - help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
@@ -4126,10 +4140,16 @@
         name:
           - notes/local
         port: call note note
-    sentinel: []
+    sentinel:
+      - expectation: a commit adds no retro report (F57.h)
+        help: A retro and its times are private, so no commit adds a retro report.
+        level: block
+        match: []
+        name: git.retro
+        remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
     short: lrn
     title: Learn
-  hash: 541c653fde56
+  hash: 3f84d99e737e
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -4879,7 +4899,7 @@
         path: docs/decisions/
       - items: true
         path: docs/
-        remedy: write under docs/, outside docs/findings/ and docs/retro/
+        remedy: write under docs/, outside docs/findings/
     parameters:
       - help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
         key: process.size
@@ -5135,7 +5155,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: 86ffc40798f0
+  hash: 17f1fa94fb22
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

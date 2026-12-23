@@ -579,6 +579,8 @@ const (
 	ResolveTypeMismatch known = "hub-064"
 	// ResolveWriterTwo: Two modules give the same value, or answer the same request. Only one may.
 	ResolveWriterTwo known = "hub-059"
+	// RetroTracked: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+	RetroTracked known = "chk-100"
 	// SeFailed: A command of SE failed by its own fault, not yours.
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
@@ -897,6 +899,7 @@ func Rules() []Entry {
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
