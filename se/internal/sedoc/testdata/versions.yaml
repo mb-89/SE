@@ -1,6 +1,7 @@
 # Each version of each template of se-std, with the hash of its files (TestAChangedTemplateHasANewVersion).
 # A row never changes: a changed template gets a new version.
 se-std/form/applicability-matrix@1.0.0: 3526a1e03560e875
+se-std/form/change-request@1.0.0: a1aa96490b30bf52
 se-std/form/context@1.0.0: 53ea29c648a90693
 se-std/form/contracts@1.0.0: f990fe75df97d056
 se-std/form/function-structure@1.0.0: af6df6b96552e74c
