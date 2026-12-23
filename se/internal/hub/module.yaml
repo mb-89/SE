@@ -481,6 +481,12 @@ errors:
     remedy: open the port of a module that the module host runs, or give the module a part of its own
     level: error
     fixed: the part that answers cannot go on
+  - id: hub-081
+    name: hub.module.unfit
+    description: An installed module does not fit SE or another module, so SE runs without it.
+    remedy: correct the module, or remove its folder
+    level: warning
+    expects: each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

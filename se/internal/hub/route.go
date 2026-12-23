@@ -57,19 +57,66 @@ type Contracts struct {
 	Checker *contract.Checker
 	Wiring  *msg.Wiring
 	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
+	// Installed are the modules beside SE's own that are in the catalog and the wiring; its Broken says why others are not.
+	Installed resolve.Installed
 }
 
 // Embedded gives the contracts built into se: the catalog, and the plan of the built-in modules for a project with
 // no port changes. It compiles contracts.cue: every program of SE does, once, at start (MSG1.4).
-func Embedded() (Contracts, error) {
-	c, err := contract.New()
+func Embedded() (Contracts, error) { return With(resolve.Installed{}) }
+
+// With gives the contracts of SE with the modules in: each brings the names of its contract.cue and its ports (MOD1.15).
+// A module whose contract or ports do not fit is left out, and the others stay. Each program of a machine gives the same
+// modules, else two of them would each reset the values that the other one does not know.
+func With(in resolve.Installed) (Contracts, error) {
+	c, err := joined(in)
+	if err == nil || len(in.Modules) == 0 {
+		return c, err
+	}
+	good := in
+	good.Modules = nil
+	for _, m := range in.Modules { // one after the other: the one that does not fit is found
+		try := good
+		try.Modules = append(slices.Clone(good.Modules), m)
+		if _, err := joined(try); err != nil {
+			good = good.Without(m.Element, refused(errid.HubModuleUnfit, "the module "+m.Element+" does not fit: "+why(err),
+				"the contract.cue and the ports of a module fit SE and the other modules", "correct the module, or remove its folder; until then SE runs without it"))
+			continue
+		}
+		good = try
+	}
+	return joined(good)
+}
+
+// why gives the first cause of err.
+func why(err error) string {
+	var many *resolve.Refused
+	if errors.As(err, &many) && len(many.Errors) > 0 {
+		return many.Errors[0].Cause
+	}
+	var one *msg.Refusal
+	if errors.As(err, &one) {
+		return one.Cause
+	}
+	return msg.First(err.Error())
+}
+
+// joined compiles the catalog with the contracts of the modules in, and checks the wiring with their ports.
+func joined(in resolve.Installed) (Contracts, error) {
+	var files []contract.File
+	for _, m := range in.Modules {
+		if src, ok := in.Contracts[m.Element]; ok {
+			files = append(files, contract.File{Name: m.Element + "/contract.cue", Src: "\n" + src})
+		}
+	}
+	c, err := contract.CompileWith(msg.ContractsCUE, files)
 	if err != nil {
 		return Contracts{}, err
 	}
-	return Contracts{Checker: c}.ForProject(nil)
+	return Contracts{Checker: c, Installed: in}.ForProject(nil)
 }
 
-// ForProject checks the built-in modules again for the project's se.yaml (components.se.connect) and gives the
+// ForProject checks the modules again for the project's se.yaml (components.se.connect) and gives the
 // contracts of its plan. On any error it gives a *resolve.Refused with every error, and no contracts (MOD1 D10).
 func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	names, err := c.Checker.Names()
@@ -85,11 +132,12 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	plan, errs := resolve.Check(p, names, ms)
+	plan, errs := resolve.Check(p, names, append(ms, c.Installed.Modules...))
 	if len(errs) > 0 {
 		return Contracts{}, &resolve.Refused{Errors: errs}
 	}
-	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info}, nil
+	c.Wiring, c.Info = plan.Wiring, plan.Info
+	return c, nil
 }
 
 // Plan gives the wiring of c.
