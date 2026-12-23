@@ -43,14 +43,14 @@ func TestRealAJoinInAShallowClone(t *testing.T) {
 	git(top, "clone", "-q", "--depth", "3", "--no-single-branch", "file://"+filepath.ToSlash(far), near)
 	git(near, "merge", "-q", "--allow-unrelated-histories", "-m", "join", "origin/side")
 	r := real(t, &Real{Dir: near, Env: author})
-	js, err := r.Joins("origin/main..HEAD")
+	js, err := r.Joins("origin/main..HEAD", "")
 	if err != nil || len(js) != 1 || len(js[0].Cut) != 2 || len(js[0].Bases) != 0 {
 		t.Fatalf("%+v %v; want one join, cut on both sides", js, err)
 	}
 	if err := r.Deepen("origin", 10, js[0].Cut); err != nil {
 		t.Fatal(err)
 	}
-	js, err = r.Joins("origin/main..HEAD")
+	js, err = r.Joins("origin/main..HEAD", "")
 	if err != nil || len(js) != 1 || len(js[0].Cut) != 0 || !slices.Equal(js[0].Bases, []string{base}) {
 		t.Errorf("%+v %v; want the join from %s", js, err, base)
 	}

@@ -6134,8 +6134,8 @@
     },
     "refusal": {
       "cause": "the state message breaks its type: field \"kind\" is \"\"",
-      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\"]",
+      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\" \"joins\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\" \"joins\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -6153,8 +6153,8 @@
     },
     "refusal": {
       "cause": "the state message breaks its type: field \"kind\" is \"\"",
-      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\"]",
+      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\" \"joins\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\" \"joins\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -6172,8 +6172,8 @@
     },
     "refusal": {
       "cause": "the state message breaks its type: field \"kind\" is \"zzz\"",
-      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\"]",
+      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\" \"joins\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\" \"joins\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },

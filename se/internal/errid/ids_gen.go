@@ -351,6 +351,8 @@ const (
 	ItemsUnreadable known = "itm-003"
 	// JoinLost: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
 	JoinLost known = "chk-115"
+	// JoinNumber: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
+	JoinNumber known = "chk-117"
 	// LandApart: Your branch and the one on the remote both have commits that the other lacks.
 	LandApart known = "chk-050"
 	// LandBranchCard: This project works with cards, and the work of a card is pushed from its own branch.
@@ -1022,6 +1024,7 @@ func Rules() []Entry {
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
+		{ID: JoinNumber, Name: "join.number", Level: "error", Expects: "each registered number stands for one thing"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

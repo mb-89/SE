@@ -42,6 +42,13 @@ package msg
 	}
 }
 
+#values: "joins/compared": {
+	examples: "a push that brought one join": {
+		given: "items/changed": #Fixture & {fixture: "item/f12-with-two-suspects.yaml"}
+		then: {kind: "joins", values: whole: [_]}
+	}
+}
+
 #requests: "checks/run": {
 	examples: "a link to a file that is not there": {
 		outside: "project-files": {"docs/plan.md": "See [the budget](budget.md)."}
