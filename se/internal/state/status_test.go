@@ -117,7 +117,7 @@ func TestTheFlowHasTheNextStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := st.Lines()
-	if lines[0] != wstate.FlowNext || lines[1] != wstate.FlowRole || !strings.HasPrefix(lines[2], "no steps done; out of date: ") {
+	if lines[0] != wstate.FlowNext || lines[1] != wstate.FlowRole || !strings.HasPrefix(lines[2], "no steps done; to do: ") {
 		t.Errorf("the state: %q", lines)
 	}
 	start := Start(x, Schema{}, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"compact"}`)})

@@ -27,6 +27,25 @@ commands:
     places:
       shell: prints a line for each open note
     request: notes/list
+  - name: note done
+    purpose: close a note, with what became of it
+    replaces: ["delete the file of a note"]
+    help: Closes one open note or several, once somebody says what became of them. Use it for a comment of a review copy that is worked in, and for a note that is done. The log keeps the words. The next review copy shows such a comment as resolved.
+    by-hand: {free: "the store of the notes is no file of the project"}
+    places:
+      shell: closes the notes and says how many stay open
+      tool: closes the notes and says how many stay open
+    request: notes/done
+    inputs:
+      - name: ids
+        type: text
+        help: the number of the note, such as n-1a2b3c4d5e6f; several with commas between them
+        positional: true
+        required: true
+      - name: why
+        type: text
+        help: what became of it, in one sentence
+        required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]
@@ -234,6 +253,12 @@ errors:
     remedy: run RUNME setup repair
     level: error
     fixed: SE cannot read what it needs
+  - id: lrn-023
+    name: notes.unknown
+    description: No open note has the number that you gave, or nothing says what became of it.
+    remedy: give the number of an open note, and say in one sentence what became of it
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term
@@ -274,6 +299,7 @@ ports:
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
   list: {port: answer request note, name: notes/list}
+  done: {port: answer request answer, name: notes/done}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   decide: {port: answer request answer, name: retro/decide}

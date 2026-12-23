@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/learn/notes"
 	"se/internal/learn/retro"
+	"se/internal/msg"
 )
 
 // session gives the words of the person as the session of their chat brings them.
@@ -52,6 +54,66 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 	}
 	if next := mustRetro(t, x, Ask{}); len(next.Report.Noted) != 0 {
 		t.Errorf("an answer comes back as a note: %+v", next.Report.Noted)
+	}
+}
+
+// F54.c: a note closes once somebody says what became of it, one or several at once. With a wrong number or no word it closes none.
+//
+// serves: F54.c
+func TestANoteIsDoneWithAWord(t *testing.T) {
+	x, b, _ := noteWorld(t)
+	for _, text := range []string{"one", "two", "three"} {
+		if err := take(t, b, "s-1", text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := b.Port("learn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := func(ids, why string) (string, error) {
+		ms, err := notes.Done(p, &msg.Request{Kind: notes.DoneName, Actor: "agent", Session: "s-2", Args: map[string]any{"ids": ids, "why": why}})
+		if err != nil {
+			return "", err
+		}
+		return ms[0].(*msg.Answer).Text, nil
+	}
+	one, two := notes.ID("s-1", "one"), notes.ID("s-1", "two")
+	for _, bad := range [][2]string{{one + " n-000000000000", "worked in"}, {one, " "}, {"", "worked in"}} {
+		if text, err := done(bad[0], bad[1]); err == nil {
+			t.Errorf("%q: %s", bad, text)
+		}
+	}
+	openIs(t, b, 3)
+	if text, err := done(one+", "+two, "the design says it now"); err != nil || !strings.Contains(text, "2 notes are done; 1 stays open") {
+		t.Errorf("%q %v", text, err)
+	}
+	openIs(t, b, 1)
+	if left := mustRetro(t, x, Ask{}).Report.Noted; len(left) != 1 || left[0].Text != "three" {
+		t.Errorf("the retro shows %+v", left)
+	}
+}
+
+// F22.e: a blessed decision of a project without se-flow is taken up once a requirement names it; until then each retro says it.
+//
+// serves: F22.e
+func TestABlessedDecisionIsTakenUpByARequirement(t *testing.T) {
+	x, tree, _, _, _ := retroWorld(t)
+	mustRetro(t, x, Ask{})
+	if _, err := AddFindings(x, "- {class: Slow, what: the texts, evidence: e, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], "+
+		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := Decide(x, retro.BySession, "", session(x, "1 yes"))
+	if err != nil || !strings.Contains(out[0].Brief, "(retro-1/decision-01)") || strings.Contains(out[0].Brief, "issue") {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if got := Blessed(x); len(got) != 1 {
+		t.Errorf("before: %q", got)
+	}
+	_ = tree.Seed("docs/need.md", []byte("- R2: It sorts the texts (retro-1/decision-01).\n"))
+	if got := Blessed(x); len(got) != 0 {
+		t.Errorf("a requirement takes it up: %q", got)
 	}
 }
 

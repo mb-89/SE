@@ -48,7 +48,7 @@ func buildReal(t *testing.T, f frame.Frame, view string, fixtures ...string) (st
 	for _, name := range fixtures {
 		take(t, in, fixture(t, name))
 	}
-	files, err := Feed(s)
+	files, err := feed(s)
 	if err != nil {
 		t.Fatal(err)
 	}
