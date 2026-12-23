@@ -851,7 +851,7 @@ const (
 	ToolsNotBuilt known = "cli-002"
 	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
-	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
+	// TraceLook: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then.
 	TraceLook known = "chk-027"
 	// TraceNothing: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches.
 	TraceNothing known = "chk-028"
