@@ -187,8 +187,8 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	}
 }
 
-// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode, the
-// next step and the house rules (F13.a), with no identity line (the band shows SE), and nothing is written in the
+// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode, no next
+// step, and the house rules (F13.a), with no identity line (the band shows SE), and nothing is written in the
 // repository. A chat that goes on has the rules, and an empty repository has none.
 func TestStartInAForeignProject(t *testing.T) {
 	own, _, _ := project(t, "work")
@@ -198,7 +198,8 @@ func TestStartInAForeignProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("AGENTS.md", []byte("x"))
 	tree.Delete("se.yaml")
-	want := "mode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
+	const mode = "mode: foreign project: SE follows the house rules and writes nothing of its own here"
+	want := mode + "\nse new makes it an SE project, when the person wants that"
 	for _, src := range []string{"startup", "clear", "compact"} {
 		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) > 0 ||
 			!strings.HasPrefix(a.Result, want+"\nThis project is foreign. Its house rules come first, over SE's guidance.\nRead and follow AGENTS.md.\n") {
@@ -211,6 +212,7 @@ func TestStartInAForeignProject(t *testing.T) {
 	empty, bare, _ := project(t, "work")
 	bare.Delete("se.yaml")
 	bare.Delete(fivesteps.Path)
+	want = mode + "\nnext: se new (makes it an SE project)" // no rules are there that a step leads away from
 	if a := Start(empty, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("an empty repository: got %+v, want %q", a, want)
 	}

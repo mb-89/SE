@@ -173,6 +173,36 @@ func TestTheAgentCommitsOnAWorkBranch(t *testing.T) {
 	}
 }
 
+// Story 4: in a project that SE does not manage, that project's rules and its habit count. So each rule of the agent file that
+// rests on SE's process, its files or its push stands below a heading that names the projects it is for.
+func TestARuleOfSEsProjectsIsForThemAlone(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(string(b), "You are SE")
+	its := []string{"se push", "se test", "se trace", "se check", "se fits", "se note", "se step", "se <step>", "corrections.yaml", "serves:",
+		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config"}
+	heading := ""
+	for _, part := range strings.Split(body, "\n- ") {
+		text, next, _ := strings.Cut(part, "\n\n") // the heading of the next section follows the last rule of this one
+		text = strings.Join(strings.Fields(text), " ")
+		if named := strings.Contains(heading, "SE project") || strings.Contains(heading, "se-flow manages"); !named && !strings.HasPrefix(text, "In an SE project") {
+			for _, w := range its {
+				if heading != "" && strings.Contains(text, w) {
+					t.Errorf("below %q a rule names %q: %s", heading, w, text)
+				}
+			}
+		}
+		if next != "" {
+			heading = next
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(body), " "), "it stands on the branch that is checked out, also when that is the default branch") {
+		t.Error("the agent file does not say where a commit stands in a project that is not SE's")
+	}
+}
+
 // T11: story 1 makes the status bar the sign that SE is there. The agent file asks for an introduction only when the session
 // start asks for it, which is where no bar shows (I7).
 func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {

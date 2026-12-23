@@ -275,6 +275,9 @@ func (st Status) ranges(ids []string) string {
 	return strings.Join(out, ", ")
 }
 
+// mayJoin is what SE still recommends in a project that is not its own: the choice of the person, and no next step.
+const mayJoin = "se new makes it an SE project, when the person wants that"
+
 // State is `se state` (C03); with --json the state as JSON. SE's own failures (E6's open critical findings, such
 // as "op-log not written since <time>", C06 error 1) come as warnings.
 func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
@@ -283,7 +286,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	if len(args) == 0 && Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
 		return cli.Result(msg.NoMarker + ". Follow its own rules; SE keeps no steps here and refuses nothing\n" +
-			"se check --all gives advice; se new makes it an SE project, when the person wants that")
+			"se check --all gives advice; " + mayJoin)
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
