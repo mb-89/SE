@@ -44,10 +44,10 @@ func TestAnyItemKeepsItsText(t *testing.T) {
 		if l, _ := e.Fields["list"].([]any); e.Fields["state"] != "done: # now" || len(l) != 2 || l[1] != "b # c" {
 			t.Fatalf("text %d\n%s\nbecomes\n%s\nand is read as %v", i, text, got, e.Fields)
 		}
-		if l, lost := wild.Lost(m.Said, string(got)); lost {
-			t.Fatalf("text %d\n%s\nbecomes\n%s\nwithout %q", i, text, got, l)
+		if c := wild.Changed(m.Said, text, string(got)); c != "" {
+			t.Fatalf("text %d\n%q\nbecomes\n%q\n%s", i, text, got, c)
 		}
-		if two, err := put(got); err != nil || string(two) != string(got) || wild.Mixed(string(got)) {
+		if two, err := put(got); err != nil || string(two) != string(got) {
 			t.Fatalf("text %d: the second put gives %v\n%s\nfrom\n%s", i, err, two, got)
 		}
 		if n := strings.Count(string(got), "\ufeff"); n != strings.Count(text, "\ufeff") {

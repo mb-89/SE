@@ -6,6 +6,7 @@ package wild
 import (
 	"fmt"
 	"math/rand/v2"
+	"regexp"
 	"strings"
 )
 
@@ -95,15 +96,23 @@ func (m *Maker) Broken() string {
 	return m.of([]string{"@: &x [F1, *x]\n", "@: *nowhere\n", "? @\n: x\n", "<<: {@: 1}\n", "@: 'open\n", "\t@: x\n", "...\n", "word @\n", "@: !!binary x\n", "- @\n"})
 }
 
-// Form gives the text with the line ends of Windows, with a mark of the byte order, or with no end of line at its end.
+// Form gives the text with the line ends of Windows or with those of both systems, with a mark of the byte order, or with no end of line
+// at its end.
 func (m *Maker) Form(s string) string {
-	switch m.IntN(5) {
-	case 0:
-		return strings.ReplaceAll(s, "\n", "\r\n")
-	case 1:
-		return "\ufeff" + s
-	case 2:
-		return strings.TrimSuffix(s, "\n")
+	ends := m.IntN(4) // 0: Windows, 1: both, else: Linux
+	var out strings.Builder
+	for _, l := range strings.SplitAfter(s, "\n") {
+		if strings.HasSuffix(l, "\n") && (ends == 0 || ends == 1 && m.IntN(2) == 0) {
+			l = l[:len(l)-1] + "\r\n"
+		}
+		out.WriteString(l)
+	}
+	s = out.String()
+	if m.IntN(4) == 0 {
+		s = strings.TrimSuffix(strings.TrimSuffix(s, "\n"), "\r")
+	}
+	if m.IntN(4) == 0 {
+		s = "\ufeff" + s
 	}
 	return s
 }
@@ -124,8 +133,40 @@ func Lost(said []string, text string) (string, bool) {
 	return "", false
 }
 
-// Mixed says whether a text has line ends of both kinds.
-func Mixed(s string) bool {
+// Changed says what a writer did to the lines said when it made now from old: one is gone, stands elsewhere or has another line end, or
+// a file with the line ends of one system has those of both. "" for nothing.
+func Changed(said []string, old, now string) string {
+	if l, lost := Lost(said, now); lost {
+		return fmt.Sprintf("the line %q is gone", l)
+	}
+	if mixed(now) && !mixed(old) {
+		return "the file has line ends of both kinds"
+	}
+	was := strings.SplitAfter(strings.TrimPrefix(old, "\ufeff"), "\n")
+	at, next, name := 0, 0, regexp.MustCompile(`w[0-9]`) // see Name
+	is := strings.SplitAfter(strings.TrimPrefix(now, "\ufeff"), "\n")
+	for _, s := range said {
+		if !name.MatchString(s) { // it may stand in the text of SE too
+			continue
+		}
+		for at < len(was) && strings.TrimRight(was[at], "\r\n") != s {
+			at++
+		}
+		for next < len(is) && strings.TrimRight(is[next], "\r\n") != s {
+			next++
+		}
+		if at == len(was) || next == len(is) {
+			return fmt.Sprintf("the line %q is not found", s)
+		}
+		if strings.HasSuffix(was[at], "\n") && was[at] != is[next] {
+			return fmt.Sprintf("the line %q is now %q", was[at], is[next])
+		}
+	}
+	return ""
+}
+
+// mixed says whether a text has line ends of both kinds.
+func mixed(s string) bool {
 	n := strings.Count(s, "\r\n")
 	return n > 0 && n < strings.Count(s, "\n")
 }

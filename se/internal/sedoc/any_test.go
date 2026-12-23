@@ -88,11 +88,8 @@ func overKeeps(t *testing.T, i int, tp *Template, m *wild.Maker, text string, wa
 	if err != nil || text1(d.Instance) != text1(now.Instance) || d.State != now.State {
 		t.Fatalf("text %d\n%s\nbecomes\n%s\nand is not read back: %v", i, text, got, err)
 	}
-	if l, lost := wild.Lost(m.Said, string(got)); lost {
-		t.Fatalf("text %d\n%s\nbecomes\n%s\nwithout %q", i, text, got, l)
-	}
-	if wild.Mixed(string(got)) && !wild.Mixed(text) {
-		t.Fatalf("text %d\n%q\nhas line ends of both kinds", i, got)
+	if c := wild.Changed(m.Said, text, string(got)); c != "" {
+		t.Fatalf("text %d\n%q\nbecomes\n%q\n%s", i, text, got, c)
 	}
 	if twice, err := tp.Over(got, d, now); err != nil || string(twice) != string(got) {
 		t.Fatalf("text %d: the second write gives %v\n%s", i, err, twice)

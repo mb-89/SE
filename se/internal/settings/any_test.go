@@ -39,13 +39,13 @@ func TestAnySettingsKeepTheirText(t *testing.T) {
 			continue
 		}
 		two, err := set(one)
-		if err != nil || string(one) != string(two) || wild.Mixed(string(one)) {
+		if err != nil || string(one) != string(two) {
 			t.Fatalf("text %d: the second gives %v\n%s\nfrom\n%s", i, err, two, one)
 		}
 		none, err := Unset(one, "learn.x")
 		for name, b := range map[string][]byte{"set": one, "unset": none} {
-			if l, lost := wild.Lost(m.Said, string(b)); lost || err != nil {
-				t.Fatalf("text %d, %s: %v\n%s\nbecomes\n%s\nwithout %q", i, name, err, text, b, l)
+			if c := wild.Changed(m.Said, text, string(b)); c != "" || err != nil {
+				t.Fatalf("text %d, %s: %v\n%s\nbecomes\n%s\n%s", i, name, err, text, b, c)
 			}
 		}
 	}

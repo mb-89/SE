@@ -78,10 +78,10 @@ func TestAnyListKeepsItsText(t *testing.T) {
 			b, _ := tree.Read(manifestPath)
 			runs = append(runs, string(b))
 		}
-		if l, lost := wild.Lost(m.Said, runs[0]); lost {
-			t.Fatalf("page %d\n%s\nbecomes\n%s\nwithout %q", i, text, runs[0], l)
+		if c := wild.Changed(m.Said, text, runs[0]); c != "" {
+			t.Fatalf("page %d\n%s\nbecomes\n%s\n%s", i, text, runs[0], c)
 		}
-		if runs[0] != runs[1] || wild.Mixed(runs[0]) || !strings.Contains(runs[0], "[[need") || !strings.Contains(runs[0], "[[other") {
+		if runs[0] != runs[1] || !strings.Contains(runs[0], "[[need") || !strings.Contains(runs[0], "[[other") {
 			t.Fatalf("page %d\n%s\nbecomes\n%s\nand then\n%s", i, text, runs[0], runs[1])
 		}
 	}

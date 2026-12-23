@@ -35,8 +35,8 @@ texts:
 		if err != nil || len(rows) != 2 || rows[1][0] != "I2" || rows[1][2] != "two" || !closed["I1"] || closed["I2"] {
 			t.Fatalf("text %d\n%s\nbecomes\n%s\nand is read as %v, closed %v, %v", i, text, b, rows, closed, err)
 		}
-		if l, lost := wild.Lost(m.Said, string(b)); lost || wild.Mixed(string(b)) {
-			t.Fatalf("text %d\n%s\nbecomes\n%s\nwithout %q", i, text, b, l)
+		if c := wild.Changed(m.Said, text, string(b)); c != "" {
+			t.Fatalf("text %d\n%s\nbecomes\n%s\n%s", i, text, b, c)
 		}
 	}
 }
