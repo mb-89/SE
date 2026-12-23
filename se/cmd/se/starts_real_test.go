@@ -96,7 +96,7 @@ func TestRealProgramStarts(t *testing.T) {
 	}
 	for _, name := range []string{"git", "go", "claude"} {
 		p, err := exec.LookPath(name)
-		if err != nil && name == "claude" { // a start of it counts, where it is not installed too
+		if name == "claude" { // a start of it counts, and the real one stays out
 			p = se
 		} else if err != nil {
 			t.Skip("no " + name + " here")

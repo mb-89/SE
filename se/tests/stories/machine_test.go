@@ -57,7 +57,7 @@ func machine(t testing.TB, real bool) *Machine {
 	m := &Machine{Home: home}
 	bin := filepath.Join(home, "agent-bin")
 	_, err = exec.LookPath("claude")
-	m.Real = real && os.Getenv("SE_REAL") == "1" && err == nil
+	m.Real = real && kit.Paid() && err == nil
 	if !m.Real { // the setup registers SE with an agent that it finds: a program that answers --version
 		m.build(t, "../fake", filepath.Join(bin, "claude"+exe))
 		if err := os.WriteFile(filepath.Join(bin, "claude.version"), []byte("2.1.0 (Claude Code)\n"), 0o644); err != nil {

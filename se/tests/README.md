@@ -31,7 +31,7 @@ folder. A case of `cases/i2` with the kind `installed` says what it looks at (`r
 number of a turn, or nothing for the end). One walk serves all the cases of its story; the runner of the tables skips them.
 
 The agent is a recorded stand-in (`walks/<story>.yaml`) that plays Claude Code. It runs the hooks, the MCP server and
-the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and
+the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1`, `SE_PAID=1` and
 `claude` on `PATH` the agent is the real one, and it costs model calls. A case about the words of the agent proves the
 agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`: a sealed
 run has no Git and skips them. The variables:
@@ -72,6 +72,13 @@ with its file and line. First come those that tests reach and still pass, then t
 - Suite-only tests and tests that skip themselves say nothing. The answer names them when a break survives.
 - A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
   not, leave it. There is no score to reach.
+
+## A start of the real agent is paid
+
+`SE_REAL=1` runs the tests that meet the real machine, and starts no paid session. A test that starts the real agent with a
+prompt takes it from `real.PaidAgent` (`internal/testkit/real`), and that wants `SE_PAID=1` too. Without it the test says so
+and is not run. A test that only loads the plugin takes `real.FreeAgent`, which has no way to a model. `paid_test.go` holds
+that no other test finds the agent by itself.
 
 ## What an act costs on a slow disk
 
