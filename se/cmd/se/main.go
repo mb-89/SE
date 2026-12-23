@@ -50,25 +50,26 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
+	me := core.Here(statedir.Start(self()), false) // first: a new install can take the files at any time
 	env := kept.Environ()
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
-		os.Exit(core.Serve(coreProgram(env)))
+		os.Exit(core.Serve(coreProgram(env, me)))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
 		if env[module.NameEnv] == module.GuardName {
-			os.Exit(program.Main(os.Args[2:], self()))
+			os.Exit(program.Main(os.Args[2:], me.SE))
 		}
-		os.Exit(module.MainHost(hostParts(), os.Args[2:], revive.Hub(self())))
+		os.Exit(module.MainHost(hostParts(me), os.Args[2:], revive.Hub(me.SE)))
 	}
 	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
-		os.Exit(serveLSP(env))
+		os.Exit(serveLSP(env, me.SE))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
-		go guardHub(env)
+		go guardHub(env, me)
 	}
 	mem := kept.Memory(env)
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
+	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, way{me, hookEnd(os.Args[1:], clock.Real{}.Now())})
 	code := 0
 	run := func(in io.Reader, out io.Writer) error {
 		code = app.Run(os.Args[1:], in, out, os.Stderr, x)
@@ -115,16 +116,16 @@ func hookEnd(args []string, now time.Time) time.Time {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) sio.IO {
+func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, w way) sio.IO {
 	vc := vcs.In(mem, dir)
 	top := vc.Dir
 	home := sio.Home(env)
-	install := home + "/.se"
+	install := sio.InstallDir(env)
 	copyDir := seCopy()
 	owned := world.Table(mem) // the owned and local paths of the modules (MOD1.5)
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
-	h := seHub(env, top, static, mem, until)
+	h := seHub(env, top, static, mem, w)
 	if folder, err := kept.Folder(env, top); err == nil {
 		mem.Recall(folder, kept.File, top, owned.Local)
 	}
@@ -145,7 +146,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
-		At:       func(d string) sio.IO { return modules(d, env, opened, static, mem, until) },
+		At:       func(d string) sio.IO { return modules(d, env, opened, static, mem, w) },
 		Folder: func(d string) sio.Files {
 			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
 		},
@@ -169,10 +170,16 @@ func seCopy() string {
 	return tools.CopyOf(exe)
 }
 
+// way is how a process comes to the hub. The hub itself needs none.
+type way struct {
+	me    core.Build
+	until time.Time // hub.Options.Until
+}
+
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
 // a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
-// and joins no hub: the bus runs on static, the one static router of the process (HUB1.3). until is hub.Options.Until.
-func seHub(env map[string]string, top string, static *hub.Static, mem *files.Memory, until time.Time) *hub.Lazy {
+// and joins no hub: the bus runs on static, the one static router of the process (HUB1.3).
+func seHub(env map[string]string, top string, static *hub.Static, mem *files.Memory, w way) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
 		c, err := hub.With(resolve.ReadInstalled(world.Modules(env)))
 		if err != nil {
@@ -195,16 +202,16 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
 					startAnswers(mem, env, top, b, a)
 				}
-				startItems(mem, env, top, b, false)
+				startItems(mem, env, top, b, w.me, false)
 				work.Start(top, disk(mem, env, top), b)
 			}
 			return b, err
 		}
-		m, err := core.Machine(self(), statedir.OfHub(env), env)
+		m, err := core.Machine(w.me, statedir.OfHub(env), env)
 		if err != nil {
 			return nil, err
 		}
-		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{Until: until})
+		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{Until: w.until})
 	})
 }
 
@@ -241,8 +248,8 @@ func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 }
 
 // guardHub keeps a hub on the machine while this program runs (hub.Guard).
-func guardHub(env map[string]string) {
-	m, err := core.Machine(self(), statedir.OfHub(env), env)
+func guardHub(env map[string]string, me core.Build) {
+	m, err := core.Machine(me, statedir.OfHub(env), env)
 	if err != nil {
 		return
 	}
@@ -255,21 +262,23 @@ func guardHub(env map[string]string) {
 }
 
 // coreProgram is this program as the hub: a copy of SE with no se-hub beside se runs the hub in se.
-func coreProgram(env map[string]string) core.Program {
+func coreProgram(env map[string]string, me core.Build) core.Program {
 	done, sig := make(chan struct{}), make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	return core.Program{SE: self(), Dir: statedir.OfHub(env), Env: env, Done: done, Errs: os.Stderr}
+	return core.Program{Build: me, Dir: statedir.OfHub(env), Env: env, Done: done, Errs: os.Stderr}
 }
 
 // openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and
-// starts nothing for it. A test or development hub (SE_HUB_DIR) keeps none.
-func openCount(env map[string]string) func(top string, n int) {
-	if env[hub.DirEnv] != "" {
+// starts nothing for it. A test or development hub (SE_HUB_DIR) keeps none. A program beside the installed SE that has a
+// store of its own counts it in a folder of its own.
+func openCount(env map[string]string, se string) func(top string, n int) {
+	own, ok := core.Counts(env, se)
+	if !ok {
 		return nil
 	}
 	return func(top string, n int) {
-		dir, err := statedir.Root(osdoor.Real{}, statedir.Workspace(top))
+		dir, err := statedir.Root(osdoor.Real{}, statedir.Workspace(top)+own)
 		if err != nil {
 			return
 		}

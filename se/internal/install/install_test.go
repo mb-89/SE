@@ -184,6 +184,38 @@ func TestNoOrder(t *testing.T) {
 	}
 }
 
+// The mark that tells the hub of a removal is there only while SE is removed: a removal that fails takes it back, and an install
+// removes one that a broken removal left.
+func TestTheMarkOfARemoval(t *testing.T) {
+	const mark = "/h/.se/" + sio.RemovedMark
+	x, _ := machine(t)
+	run(x, "", "install")
+	there := func() bool { _, err := x.Files.Read(mark); return err == nil }
+	real := x.Files
+	x.Files = stubborn{real}
+	if a, _ := run(x, "", "remove", "--yes"); a.Kind == cli.Done || there() {
+		t.Errorf("a removal that fails: %+v, the mark is there %v; want a fault and no mark", a, there())
+	}
+	x.Files = real
+	if err := x.Files.Write(mark, nil, files.Installer); err != nil {
+		t.Fatal(err)
+	}
+	x.Files.(*files.Fake).Delete("/h/.se/bin/se")
+	if a, _ := run(x, "", "repair"); a.Kind != cli.Done || there() {
+		t.Errorf("an install after a removal that broke off: %+v, the mark is there %v; want none", a, there())
+	}
+}
+
+// stubborn are files whose program of SE nobody can remove.
+type stubborn struct{ sio.Files }
+
+func (s stubborn) Remove(p, by string) error {
+	if strings.HasSuffix(p, "/bin/se") {
+		return errors.New("access denied")
+	}
+	return s.Files.Remove(p, by)
+}
+
 // The list names the release, the lockfile, the harnesses and the systems the release was tested on (C01 use 1).
 func TestListFirstLine(t *testing.T) {
 	x, _ := machine(t)

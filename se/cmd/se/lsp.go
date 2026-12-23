@@ -17,8 +17,7 @@ func isLSP(args []string) bool {
 
 // serveLSP is `se lsp` (CK6.1): the language server for an editor on its standard input and output. It is a thin forwarder
 // to the module host, and opens no hub, no index and no git. The editor starts it, so it is no tool of the registry.
-func serveLSP(env map[string]string) int {
-	start := self()
+func serveLSP(env map[string]string, start string) int {
 	err := localdoor.ForwardLSP(localdoor.RealLSPWorld(env, func() error {
 		exe, args := programs.HubOf(start)
 		return programs.Process{}.Detached(exe, args, os.Environ())

@@ -223,6 +223,9 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 	return err
 }
 
+// OnePath says whether a and b lead to one place, whether a file is there or not.
+func OnePath(a, b string) bool { return a == b || realPath(a) == realPath(b) }
+
 // Gone says whether the file at full was removed. While Replace puts another one there, it is away too for a moment on
 // Windows, but its next content waits beside it. A file that cannot be read is there.
 func Gone(full string) bool {

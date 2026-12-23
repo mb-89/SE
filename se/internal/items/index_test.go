@@ -331,7 +331,10 @@ func TestRestartRebuilds(t *testing.T) {
 	cases := map[string]func(w *world, head string) string{
 		"another version": func(_ *world, head string) string { return saved(Version+1, "/r", head) },
 		"another root":    func(_ *world, head string) string { return saved(Version, "/other", head) },
-		"broken bytes":    func(*world, string) string { return "{\"version\": 1, \"ent" },
+		"another build of SE": func(_ *world, head string) string {
+			return strings.Replace(saved(Version, "/r", head), "{", `{"build":"9 9",`, 1)
+		},
+		"broken bytes": func(*world, string) string { return "{\"version\": 1, \"ent" },
 		"the base is gone": func(*world, string) string {
 			return saved(Version, "/r", "0000000000000000000000000000000000000000")
 		},

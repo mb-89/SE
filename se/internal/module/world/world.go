@@ -31,7 +31,7 @@ func Disk(mem *files.Memory, env map[string]string, top string) files.Real {
 	home := sio.Home(env)
 	owned := Table(mem)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local,
-		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}
+		Temp: sio.Temp(env), Install: sio.InstallDir(env), Home: home}, Clock: clock.Real{}, Memory: mem}
 }
 
 // Git gives the Git of the repository at top.
@@ -50,7 +50,9 @@ func IO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 }
 
 // ModulesDir gives the folder of the installed modules of the user of env.
-func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" + resolve.ModulesFolder }
+func ModulesDir(env map[string]string) string {
+	return sio.InstallDir(env) + "/" + resolve.ModulesFolder
+}
 
 // Modules gives the files of that folder.
 func Modules(env map[string]string) fs.FS { return files.Folder(ModulesDir(env)) }
@@ -58,6 +60,6 @@ func Modules(env map[string]string) fs.FS { return files.Folder(ModulesDir(env))
 // Installation gives the files of the installation of the user of env.
 func Installation(env map[string]string) sio.IO {
 	home := sio.Home(env)
-	return sio.IO{Home: home, Install: home + "/.se",
-		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
+	return sio.IO{Home: home, Install: sio.InstallDir(env),
+		Files: files.Real{Root: home, Rules: files.Rules{Install: sio.InstallDir(env), Home: home}, Clock: clock.Real{}}}
 }

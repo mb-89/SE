@@ -2,6 +2,7 @@ package main
 
 import (
 	"maps"
+	"se/internal/hub/core"
 	"slices"
 	"testing"
 
@@ -17,7 +18,7 @@ func TestHostPartsAreTheModulesParts(t *testing.T) {
 		what  string
 		want  []string
 		parts map[string]module.Part
-	}{{"part", table.Parts, hostParts()}, {"guard", table.Guards, program.Parts(nil)}} {
+	}{{"part", table.Parts, hostParts(core.Build{})}, {"guard", table.Guards, program.Parts(nil)}} {
 		want := slices.Sorted(slices.Values(x.want))
 		if got := slices.Sorted(maps.Keys(x.parts)); !slices.Equal(got, want) {
 			t.Errorf("the program runs the parts of %v; the modules with %s: true are %v", got, x.what, want)

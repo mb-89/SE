@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/hub"
+	"se/internal/hub/core"
 	"se/internal/resolve"
 )
 
@@ -56,7 +57,7 @@ func TestTheHubsStartErrorHasTheForm(t *testing.T) {
 	}
 	was := os.Stderr
 	os.Stderr = w
-	code := run(map[string]string{hub.DirEnv: folder, "HOME": t.TempDir()})
+	code := run(core.Here(filepath.Join(t.TempDir(), "se"), true), map[string]string{hub.DirEnv: folder, "HOME": t.TempDir()})
 	os.Stderr = was
 	_ = w.Close()
 	b, _ := io.ReadAll(says)

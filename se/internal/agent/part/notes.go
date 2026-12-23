@@ -49,7 +49,7 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	home := sio.Home(env)
-	x.Home, x.Install = home, home+"/.se"
+	x.Home, x.Install = home, sio.InstallDir(env)
 	return x, ok
 }
 

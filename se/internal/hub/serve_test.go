@@ -88,6 +88,7 @@ func TestRealValuesComeOverTwice(t *testing.T) {
 	var build atomic.Value
 	build.Store("1")
 	d.Runs, d.Program = "1", func() string { return build.Load().(string) }
+	d.ID = func() string { return "one build" } // an install of the same build
 	r, _, end := served(t, dir, time.Second, d)
 	b, err := Open(r, d.Clock, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {

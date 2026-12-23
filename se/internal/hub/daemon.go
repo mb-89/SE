@@ -65,6 +65,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
+	mine := d.known()
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
@@ -121,6 +122,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
 			*d.Left = leave(a.filled(), values, stand)
+			d.Left.Build = mine
 		}
 	}()
 	a.mu.Lock()
@@ -134,7 +136,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	known := false      // known: something tells which sessions are open
 	var reopen []string // what the hub before this one had open
 	if d.Left != nil {
-		d.Left.take(values)
+		d.Left.take(mine, values)
 		known = d.Left.Handed || d.Left.Sessions != nil
 		ph.sessions.take(d.Left.Sessions)
 		reopen = d.Left.Open
@@ -220,7 +222,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if json.Unmarshal(b, &k) != nil {
 			return nil
 		}
-		k.take(values)
+		k.take(mine, values)
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
 			startsAgain(k.Why, k.Sessions != nil)
@@ -230,10 +232,22 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}); err != nil {
 		return err
 	}
+	pw := newProgramWatch(d, func(why string) { // a new install replaces the program: this daemon stops (HUB1.10)
+		f := faultFinding(string(errid.HubProgramStays), ModuleName, "warning", why+"; the hub goes on with the build that it runs")
+		f.Expectation, f.Remedy = "the program file of SE starts its hub", "run RUNME setup install"
+		if why == "" {
+			ph.clear(f.ID)
+		} else {
+			ph.finding(f)
+		}
+	})
+	if _, err := (natsConn{nc: nc}).Subscribe(placeSubject, pw.asked); err != nil {
+		return err
+	}
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin}
+	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin, Build: mine}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -317,11 +331,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:
 			return nil
+		case <-pw.tried:
+			if stop, err := pw.check(); stop {
+				return err
+			}
 		case s := <-ph.again:
 			broken = append(broken, s)
 		case <-c.After(tick):

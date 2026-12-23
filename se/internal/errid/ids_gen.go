@@ -165,6 +165,8 @@ const (
 	HubAgain known = "hub-004"
 	// HubAskInvalid: A request to the hub lacks a field that it needs.
 	HubAskInvalid known = "hub-018"
+	// HubBuildOther: The hub is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
+	HubBuildOther known = "hub-083"
 	// HubClaimUnanswered: The hub did not count the users of a resource.
 	HubClaimUnanswered known = "hub-020"
 	// HubClaimUnknown: The hub cannot tell which workspace uses the resource.
@@ -231,6 +233,8 @@ const (
 	HubPortNone known = "hub-049"
 	// HubPortTaken: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
 	HubPortTaken known = "hub-048"
+	// HubProgramStays: The program file of SE is gone, or its hub does not start. The hub goes on with the build that it runs and checks each tool call as before.
+	HubProgramStays known = "hub-084"
 	// HubRegister: The hub gave no token for this workspace.
 	HubRegister known = "hub-011"
 	// HubReplyBroken: The programs of SE on the two sides of the hub do not read each other.
@@ -479,6 +483,8 @@ const (
 	MsgVersion known = "hub-067"
 	// NotesBadId: The number of the note holds a character that no number of a note has.
 	NotesBadId known = "log-007"
+	// NotesElsewhere: This SE is a build beside the installed one. It keeps no note, for its records go with its file.
+	NotesElsewhere known = "log-014"
 	// NotesNoContent: A note came without its text or without its session, so SE does not keep it.
 	NotesNoContent known = "log-002"
 	// NotesNoId: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
@@ -1300,6 +1306,8 @@ func Errors() []Entry {
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubBuildOther, Name: "hub.build.other", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubProgramStays, Name: "hub.program.stays", Level: "warning", Fixed: "what the hub needs is not there"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1339,6 +1347,7 @@ func Errors() []Entry {
 		{ID: LogNotFound, Name: "log.not-found", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LogBadSession, Name: "log.bad-session", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LogFilter, Name: "log.filter", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: NotesElsewhere, Name: "notes.elsewhere", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesNoText, Name: "notes.no-text", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoSession, Name: "notes.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoProject, Name: "notes.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

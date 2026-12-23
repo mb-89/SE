@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
@@ -24,33 +25,45 @@ func beside(name string) (string, error) {
 	return filepath.Join(filepath.Dir(self), name) + filepath.Ext(self), nil
 }
 
-// spawn starts the hub of the se program beside se-hook, detached, as se starts it (AB1.2 A8).
-func spawn(env []string) func() error {
+// se gives the program that answers the hooks: the installed SE, wherever this se-hook is (a plugin of a worktree build),
+// for the door is the one of its hub. With SE_HUB_DIR it is the one beside se-hook.
+func se(env map[string]string) (string, error) {
+	exe, err := beside("se")
+	if err == nil && env[sio.HubDirEnv] == "" {
+		exe = filepath.FromSlash(sio.InstalledSE(env)) + filepath.Ext(exe)
+	}
+	return exe, err
+}
+
+// spawn starts the hub of that se, detached, as se starts it (AB1.2 A8).
+func spawn(env map[string]string) func() error {
 	return func() error {
-		exe, err := beside("se")
+		exe, err := se(env)
 		if err != nil {
 			return err
 		}
 		hub, args := programs.HubOf(exe)
-		return programs.Process{}.Detached(hub, args, env)
+		return programs.Process{}.Detached(hub, args, os.Environ())
 	}
 }
 
-// direct answers an event with the se program beside se-hook, where no daemon can.
-func direct(in []byte) string {
-	exe, err := beside("se")
-	if err != nil {
-		return ""
+// direct answers an event with the se program, where no daemon can.
+func direct(env map[string]string) func(in []byte) string {
+	return func(in []byte) string {
+		exe, err := se(env)
+		if err != nil {
+			return ""
+		}
+		var out strings.Builder
+		_, _ = programs.Real{Tools: filepath.Dir(exe)}.Tool(exe, []string{"hook", localdoor.Event(in)}, bytes.NewReader(in), &out, os.Stderr)
+		return out.String()
 	}
-	var out strings.Builder
-	_, _ = programs.Real{Tools: filepath.Dir(exe)}.Tool(exe, []string{"hook", localdoor.Event(in)}, bytes.NewReader(in), &out, os.Stderr)
-	return out.String()
 }
 
 // shell puts the folder of se on the PATH of the agent's shell.
 func shell(env map[string]string) func() error {
 	return func() error {
-		exe, err := beside("se")
+		exe, err := se(env)
 		if err != nil {
 			return err
 		}
@@ -72,5 +85,5 @@ func main() {
 			env[k] = v
 		}
 	}
-	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(os.Environ()), direct, shell(env)), in))
+	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(env), direct(env), shell(env)), in))
 }

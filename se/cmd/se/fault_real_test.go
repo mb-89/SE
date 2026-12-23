@@ -12,11 +12,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
@@ -47,13 +47,13 @@ func newFaultRig(t *testing.T) *faultRig {
 	if strings.HasSuffix(os.Args[0], ".exe") {
 		exe = ".exe"
 	}
-	r := &faultRig{t: t, se: filepath.Join(tmp, "se"+exe), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
-	for _, d := range []string{"xdg", "cfg/se", "home", "proj"} {
+	r := &faultRig{t: t, se: filepath.Join(tmp, "home", ".se", "bin", "se"+exe), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
+	for _, d := range []string{"xdg", "cfg/se", "home/.se/bin", "proj"} {
 		if err := os.MkdirAll(filepath.Join(tmp, d), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	real.BuildSE(t, tmp)
+	real.BuildSE(t, filepath.Dir(r.se))
 	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -156,16 +156,38 @@ func (r *faultRig) put(p string, b []byte) {
 	}
 }
 
+// build is the bytes of the three programs of a build: se-guard, se-hub and se.
+type build [3][]byte
+
+// beside gives the paths of the three programs whose se is at se.
+func beside(se string) [3]string {
+	return [3]string{programs.GuardBeside(se), programs.HubBeside(se), se}
+}
+
+// built reads the build whose se is at se.
+func (r *faultRig) built(se string) (b build) {
+	r.t.Helper()
+	for i, p := range beside(se) {
+		var err error
+		if b[i], err = os.ReadFile(p); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	return b
+}
+
+// take puts the build b in the place of the programs of SE.
+func (r *faultRig) take(b build) {
+	r.t.Helper()
+	for i, p := range beside(r.se) {
+		r.put(p, b[i])
+	}
+}
+
 // install puts a new build in the place of the programs of SE.
 func (r *faultRig) install() {
 	r.t.Helper()
-	for _, p := range []string{programs.GuardBeside(r.se), programs.HubBeside(r.se), r.se} {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			r.t.Fatal(err)
-		}
-		r.put(p, b)
-	}
+	r.take(r.built(r.se))
 }
 
 // A command that works while a new build takes over ends as it does on any other day.
@@ -273,8 +295,8 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	}
 }
 
-// part puts the first n bytes of se-hub in its place, as a copy that pauses does, and waits until the hub has left for it
-// and failed to start it. It gives the way back to the whole file.
+// part puts the first n bytes of se-hub in its place, as a copy that pauses does, and waits until the hub has tried it and goes
+// on with its own build. It gives the way back to the whole file.
 func (r *faultRig) part(n int) (whole func()) {
 	r.t.Helper()
 	core := programs.HubBeside(r.se)
@@ -282,37 +304,36 @@ func (r *faultRig) part(n int) (whole func()) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	old := r.pid()
 	r.put(core, b[:min(n, len(b)/2)])
-	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
-	time.Sleep(time.Second) // the first start of the file has failed
-	if r.pid() != 0 {
-		r.t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
+	for end := time.Now().Add(4 * time.Second); time.Now().Before(end); { // past the two looks and the try
+		if h := r.hook(); h != "deny" || r.pid() != old {
+			r.t.Fatalf("a program file that does not start: the hook %q of the hub %d; want the guard's answer of the hub %d", h, r.pid(), old)
+		}
 	}
 	return func() { r.put(core, b) }
 }
 
-// A program file that is not whole yet ends no hub for good: the hub starts the file once it is whole, and with only
-// hooks open nothing else would. The system refuses a small part; it starts a big one, which ends at once.
+// A program file that is not whole yet ends no hub: the hub goes on, and leaves its place once the file is whole. The system
+// refuses a small part; it starts a big one, which ends at once.
 func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
 	r := newFaultRig(t)
 	for _, n := range []int{20, 1 << 30} {
+		old := r.pid()
 		r.part(n)()
-		r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+		r.until("the hub of the whole file stands", 20*time.Second, func() bool {
+			if h := r.hook(); h != "deny" {
+				t.Fatalf("a hook before the hub of the whole file: %q; want the guard's answer", h)
+			}
+			p := r.pid()
+			return p != 0 && p != old
+		})
 	}
 }
 
-// An install can take much longer than a few seconds, as a virus scanner holds each new file. However long the program
-// file is not whole, the hub comes back with it, and with only hooks open nothing else would start it.
-func TestRealASlowInstallEndsNoHub(t *testing.T) {
-	r := newFaultRig(t)
-	whole := r.part(20)
-	time.Sleep(8 * time.Second) // past the starts in which the hub holds others off
-	whole()
-	r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
-}
-
 // While an install puts the program file there, Windows has none at its path for as long as a scanner holds the new one:
-// that is no removal of SE, so the hub stays until the file is there. With no file on its way, SE was removed.
+// that is no removal of SE, so the hub stays until the file is there. It stays too when the file is gone by accident, and
+// ends when RUNME says that it removes SE.
 func TestRealAProgramThatIsAwayForItsInstallIsNotRemoved(t *testing.T) {
 	r := newFaultRig(t)
 	old := r.pid()
@@ -338,29 +359,14 @@ func TestRealAProgramThatIsAwayForItsInstallIsNotRemoved(t *testing.T) {
 	if err := os.Rename(r.se, away+"2"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the hub of a removed SE ends", 10*time.Second, func() bool { return r.pid() == 0 })
-}
-
-// A person who ends a hub that waits for its program file to be whole gets no hub back.
-func TestRealAHubThatWaitsForItsFileCanBeStopped(t *testing.T) {
-	r := newFaultRig(t)
-	if strings.HasSuffix(r.se, ".exe") {
-		t.Skip("Windows ends a program with no signal")
+	time.Sleep(4 * time.Second)
+	if r.hook() != "deny" || r.pid() == 0 {
+		t.Error("the hub ended with its program file: no hook is checked")
 	}
-	old := r.pid()
-	whole := r.part(20)
-	p, err := os.FindProcess(old)
-	if err == nil {
-		err = p.Signal(syscall.SIGTERM)
-	}
-	if err != nil {
+	if err := os.WriteFile(filepath.Join(filepath.Dir(r.se), "..", sio.RemovedMark), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	whole()
-	time.Sleep(3 * time.Second) // past every try
-	if p := r.pid(); p != 0 {
-		t.Errorf("the hub %d runs after a person ended the last one", p)
-	}
+	r.until("the hub of a removed SE ends", 10*time.Second, func() bool { return r.pid() == 0 })
 }
 
 // The critical finding of a module host that stays down counts in se status: the writer of the counts is down with it.

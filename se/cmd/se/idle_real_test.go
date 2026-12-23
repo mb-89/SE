@@ -40,8 +40,8 @@ func TestRealTheIdleHubIsQuiet(t *testing.T) {
 				d.proj = t.TempDir()
 			}
 			d.run("", d.se, "status")
-			m := hub.Real{Dir: filepath.Join(filepath.Dir(d.bin), "xdg", "se"), Doors: hub.Doors{Files: files.Private,
-				Process: programs.Process{}, Clock: clock.Real{}}}
+			m := hub.Real{Dir: filepath.Join(filepath.Dir(d.home), "xdg", "se"), Doors: hub.Doors{Files: files.Private,
+				Process: programs.Process{}, Clock: clock.Real{}, Runs: programs.StampOf(d.se)}}
 			st, err := m.Standing()
 			if err != nil {
 				t.Fatalf("no hub stands: %v", err)

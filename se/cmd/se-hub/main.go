@@ -15,24 +15,25 @@ import (
 )
 
 func main() {
+	self, err := programs.Process{}.Exe()
+	if err != nil {
+		self = os.Args[0]
+	}
+	build := core.Here(statedir.Start(programs.SEBeside(self)), true) // first: a new install can take the files at any time
 	env := map[string]string{}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok {
 			env[k] = v
 		}
 	}
-	os.Exit(run(env))
+	os.Exit(run(build, env))
 }
 
 // run serves the hub and gives the exit code.
-func run(env map[string]string) int {
-	self, err := programs.Process{}.Exe()
-	if err != nil {
-		self = os.Args[0]
-	}
+func run(build core.Build, env map[string]string) int {
 	done, sig := make(chan struct{}), make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	return core.Serve(core.Program{SE: programs.SEBeside(self), Hub: self, Dir: statedir.OfHub(env),
+	return core.Serve(core.Program{Build: build, Dir: statedir.OfHub(env),
 		Env: env, Done: done, Errs: os.Stderr})
 }

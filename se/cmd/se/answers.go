@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"time"
 
 	"se/internal/app"
 	"se/internal/cli"
@@ -64,7 +63,7 @@ func both(ps ...module.Part) module.Part {
 // the stop. Answers that do not start leave their requests with no responder: the caller is told so.
 func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hub, a app.Answerer) func() {
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-	x := modules(top, env, &opened, nil, mem, time.Time{})
+	x := modules(top, env, &opened, nil, mem, way{})
 	x.Hub = h
 	stop, err := a.Serve(x)
 	if err != nil {

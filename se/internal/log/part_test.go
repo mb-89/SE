@@ -1,6 +1,7 @@
 package log
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func TestLogPartStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened := 0
-		start := Starter(nil, func(string, sio.Hub) (sio.Bucket, bool) {
+		start := Starter(nil, "", func(string, sio.Hub) (sio.Bucket, bool) {
 			if !w.project {
 				return nil, false
 			}
@@ -47,6 +48,35 @@ func TestLogPartStarts(t *testing.T) {
 		if !w.project && err == nil {
 			t.Errorf("%s: notes/local answered; want no responder", w.what)
 		}
+	}
+}
+
+// A program whose records do not last takes no new note: it names the program that keeps it. What it kept before is there still.
+func TestANoteIsKeptElsewhere(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	kept := newBucket(t)
+	open := func(string, sio.Hub) (sio.Bucket, bool) { return kept, true }
+	learn, _ := b.Port("learn")
+	note := func(op, id string) error {
+		_, err := learn.Call("notes/local", &msg.Note{Op: op, ID: id, Session: "s-1", Text: "a gap"})
+		return err
+	}
+	stop := Starter(nil, "", open)("/work/proj", partHub{b})
+	if err := note("keep", "n-1"); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	defer Starter(nil, "/h/.se/bin/se", open)("/work/proj", partHub{b})()
+	if err := note("keep", "n-2"); err == nil || !strings.Contains(err.Error(), "log-014") || !strings.Contains(err.Error(), "/h/.se/bin/se") {
+		t.Errorf("a new note: %v; want a refusal that names the installed SE", err)
+	}
+	if ids, _ := kept.Keys(); len(ids) != 1 || note("return", "n-1") != nil || note("delete", "n-1") != nil {
+		t.Errorf("the store holds %q; want the old note, to read and to delete", ids)
 	}
 }
 

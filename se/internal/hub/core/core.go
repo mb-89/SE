@@ -8,9 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"se/internal/hub"
@@ -24,7 +24,6 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/module"
-	"se/internal/module/world"
 	"se/internal/resolve"
 )
 
@@ -34,27 +33,27 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // Program is the program that runs the hub.
 type Program struct {
-	SE   string            // the path of the program se, which runs the parts of the modules
-	Hub  string            // the path of se-hub; "": se itself runs the hub
-	Dir  string            // the runtime folder of the hub
-	Env  map[string]string // its environment, which Serve takes the hub's own variables out of
-	Done <-chan struct{}   // closes when a person ends the hub
-	Errs io.Writer
+	Build                   // the build of it, whose se runs the parts of the modules
+	Dir   string            // the runtime folder of the hub
+	Env   map[string]string // its environment, which Serve takes the hub's own variables out of
+	Done  <-chan struct{}   // closes when a person ends the hub
+	Errs  io.Writer
 }
 
-// Machine is the machine as a client of the hub needs it, which may start the hub: se is the path of its program.
-func Machine(se, dir string, env map[string]string) (hub.Real, error) {
-	exe, args := programs.HubOf(se)
-	return hub.ForSE(dir, exe, args, env, doorsOf(se, env))
+// Machine is the machine as a client of the hub needs it, which may start the hub: b is the build of its program.
+func Machine(b Build, dir string, env map[string]string) (hub.Real, error) {
+	exe, args := programs.HubOf(b.SE)
+	return hub.ForSE(dir, exe, args, env, b.doors(env))
 }
 
 // Serve runs the machine's hub until a signal ends it or it stands idle (hub.IdleStop), and gives the exit code. se starts
 // it, detached, on first use.
 func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
-	runs := p.stamp()                                                                                       // first: a new install can take the file at any time
-	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the program of the guard serves it
+	held := programs.Hold(start, programs.GuardBeside(start)) // before an install takes them: they are of the build of this hub
+	build := func(door *os.File) sio.Procs { return held.Starts(programs.WithDoor(door)) }
+	b, handle, _ := programs.Process{}.Left()                                                   // what the daemon left whose place this one takes (hub.HandsOver)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: build, // the program of the guard serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.GuardName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(again.WhyEnv) // told once: no child of this daemon tells it again
@@ -66,16 +65,19 @@ func Serve(p Program) int {
 	vcs.Sweep(clock.Real{}.Now())
 	record := env[hub.RecordEnv]
 	if record == "" { // the install record of the installed SE (C01, DEC-U47)
-		record = filepath.Join(sio.Home(env), ".se", hub.RecordFile)
+		record = filepath.Join(sio.InstallDir(env), hub.RecordFile)
 	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
-	doors := doorsOf(start, env)
-	doors.Runs, doors.Env = runs, env
-	doors.Left = left
-	doors.Store = hubStore(env)
+	if own := statedir.OwnOf(env, start); own != "" {
+		_ = statedir.Claim(own, start, hub.ModuleName)
+		defer func() { _ = statedir.Leave(own, start) }() // of a program that is gone
+	}
+	doors := p.doors(env)
+	doors.Env, doors.Left = env, left
+	doors.Store = hubStore(env, start)
 	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
@@ -92,8 +94,9 @@ func Serve(p Program) int {
 		b, _ := json.Marshal(left)
 		socket := door.Take()
 		m := &nextHub{Real: hub.Real{Dir: p.Dir, Doors: doors}, start: func() error {
-			exe, args := programs.HubOf(start) // the new build may be the first one with a se-hub
-			return programs.Process{}.Successor(exe, args, next, b, socket, done)
+			return p.next(func(exe string, args []string) error {
+				return programs.Process{}.Successor(exe, args, next, b, socket, done)
+			})
 		}}
 		file := ""
 		for range 4 { // a file that is still written does not start; the start claim outlasts these tries
@@ -136,24 +139,6 @@ func Serve(p Program) int {
 // HostCommand is the command of the module host: se modules <module>... runs the parts of the modules named (MOD1.9.2 P2).
 const HostCommand = "modules"
 
-// stamp gives the stamp of the build that this program runs. Its own file can be a newer one from the first moment on.
-func (p Program) stamp() string {
-	own, guard := programs.Process{}.Stamp(), programs.StampOf(programs.GuardBeside(p.SE))
-	if p.Hub == "" {
-		return build(own, programs.StampOf(programs.HubBeside(p.SE)), guard)
-	}
-	return build(programs.StampOf(p.SE), own, guard)
-}
-
-// build gives the stamp of a build whose se has the stamp se, and the programs beside it have others; "" for one that is not there.
-// "": se is gone.
-func build(se string, others ...string) string {
-	if se == "" {
-		return ""
-	}
-	return strings.TrimSpace(se + " " + strings.Join(slices.DeleteFunc(others, func(s string) bool { return s == "" }), " "))
-}
-
 // nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.
 type nextHub struct {
 	hub.Real
@@ -170,28 +155,34 @@ func (n *nextHub) Spawn() error {
 // hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept
 // (LOG1.4 L5). A hub of its own folder (SE_HUB_DIR: a test or development hub) keeps it there instead, so that it
 // never touches the person's records. "": the state folder is unknown; the store is then in the runtime folder.
-func hubStore(env map[string]string) string {
-	if env[hub.DirEnv] != "" {
+// So does a program beside the installed SE, which takes no note (statedir.Keeper). With no installed SE it keeps the notes of
+// the person: its store is in the state folder, by its path, and stays when the program goes. It uses that one from then on.
+func hubStore(env map[string]string, se string) string {
+	own := statedir.OwnOf(env, se) != ""
+	if env[hub.DirEnv] != "" && !own {
 		return ""
 	}
 	root, err := statedir.Root(osdoor.Real{}, "hub")
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(root, "jetstream")
+	if !own {
+		return filepath.Join(root, "jetstream")
+	}
+	dir := statedir.Own(root, se)
+	if statedir.Keeper(env, se) != "" && files.Gone(dir) {
+		return ""
+	}
+	return filepath.Join(dir, "jetstream")
 }
 
-// doorsOf are the real doors of the hub (DEC-U63) for the program se. The hub follows the files that it runs from (HUB1.10):
-// se, and se-hub and se-guard beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
-// would show no change.
-func doorsOf(se string, env map[string]string) hub.Doors {
-	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
-		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
-		Program: func() string {
-			return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se)), programs.StampOf(programs.GuardBeside(se)))
-		},
-		Gone: func() bool { return files.Gone(se) }}
+// Counts names the store of the program se in the folder where RUNME setup remove reads the number of notes: "" for the store of
+// the installed SE. false: nobody asks, for its store goes with it.
+func Counts(env map[string]string, se string) (name string, ok bool) {
+	if env[hub.DirEnv] == "" {
+		return "", true
+	}
+	return "-" + filepath.Base(env[hub.DirEnv]), hubStore(env, se) != ""
 }
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, the installed modules that the project

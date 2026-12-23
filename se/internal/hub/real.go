@@ -43,12 +43,21 @@ type Doors struct {
 	// Program gives the stamp of the daemon's program file (programs.StampOf): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
-	// Gone says of a program file with no stamp whether SE was removed. false: an install puts another file in its place,
-	// which on Windows leaves none for a moment. nil: it was removed.
+	// Gone says of a program file with no stamp whether it is gone. false: an install puts another file in its place,
+	// which on Windows leaves none for a moment. nil: it is gone.
 	Gone func() bool
+	// Removed says of a program file that is gone whether SE was removed, so that the daemon ends. false: it goes on, for
+	// the hooks still ask it. nil: SE was removed.
+	Removed func() bool
+	// Try starts the hub of the program file once, beside this one, and gives why it did not stand. nil: each one starts.
+	Try func() error
 	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
-	// first moment on.
+	// first moment on. "": the process stands for no build (Ours).
 	Runs string
+	// ID gives the ID of the build that this process runs (programs.Process.BuildID). nil: nobody knows it.
+	ID func() string
+	// Stops ends the hub with the process pid. nil: this program ends no hub.
+	Stops func(pid int) bool
 	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
 	Folder func(top string) string

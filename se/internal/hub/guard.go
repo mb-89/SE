@@ -66,7 +66,7 @@ func (g *Guard) ended() <-chan struct{} {
 func (g *Guard) Bring(failed string, done <-chan struct{}) bool {
 	defer g.close()
 	if failed == "" { // there was no file: the next one is another one
-		failed = putting
+		failed = gone
 	}
 	g.failed, g.gone = failed, g.Clock.Now()
 	for removed := 0; removed < 2; {
@@ -104,6 +104,9 @@ func (g *Guard) look() {
 	}
 	st, err := g.Machine.Standing()
 	if conn, err := dialIf(g.Machine, st, err, st.Admin); err == nil {
+		if !g.Machine.Ours(st.Build) { // a session of a new build began: the next look finds the next hub
+			_ = askPlace(conn, g.Machine.Mine())
+		}
 		g.conn, g.gone, g.failed = conn, time.Time{}, ""
 		return
 	}

@@ -83,6 +83,12 @@ errors:
     remedy: "write words, or name: value, and join them with and; the line names what you can search for"
     level: error
     fixed: SE cannot read what it needs
+  - id: log-014
+    name: notes.elsewhere
+    description: This SE is a build beside the installed one. It keeps no note, for its records go with its file.
+    remedy: write the note with the installed SE; the line names its program
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports and the proofs (MOD1.2). Each port names its standard name; se.yaml changes it with
 # components.se.connect.<element>.<port>. The log and the notes are kept by the hub's JetStream (LOG1.4): the module
 # touches no outside thing of its own.

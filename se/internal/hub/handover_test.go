@@ -50,7 +50,7 @@ func TestValuesComeOver(t *testing.T) {
 		if err := f.Spawn(); err != nil {
 			t.Fatal(err)
 		}
-		Left{Values: map[string]map[string][]byte{"a": x.left}}.take(func(ws string) (Conn, error) {
+		Left{Values: map[string]map[string][]byte{"a": x.left}}.take(Build{}, func(ws string) (Conn, error) {
 			conn, _, err := Start(f, c, ws)
 			return conn, err
 		})

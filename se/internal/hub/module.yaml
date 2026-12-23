@@ -505,6 +505,18 @@ errors:
     remedy: answer the request in a part of the module, which the hub runs
     level: error
     fixed: the part that answers cannot go on
+  - id: hub-083
+    name: hub.build.other
+    description: The hub is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
+    remedy: run the command again; if it is refused again, run RUNME setup install
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-084
+    name: hub.program.stays
+    description: The program file of SE is gone, or its hub does not start. The hub goes on with the build that it runs and checks each tool call as before.
+    remedy: run RUNME setup install
+    level: warning
+    fixed: what the hub needs is not there
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

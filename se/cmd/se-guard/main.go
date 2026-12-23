@@ -7,6 +7,7 @@ import (
 
 	"se/internal/guard/program"
 	"se/internal/io/programs"
+	"se/internal/io/statedir"
 )
 
 func main() {
@@ -14,5 +15,5 @@ func main() {
 	if err != nil {
 		self = os.Args[0]
 	}
-	os.Exit(program.Main(os.Args[1:], programs.SEBeside(self)))
+	os.Exit(program.Main(os.Args[1:], statedir.Start(programs.SEBeside(self))))
 }

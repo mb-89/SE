@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"se/internal/hub/core"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -21,15 +22,17 @@ import (
 
 // itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
 // of items and follows the changes of the files.
-func itemsPart(h module.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, h.Env, top, hb, true) })
-	return func() {}, nil
+func itemsPart(me core.Build) module.Part {
+	return func(h module.Host) (func(), error) {
+		h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, h.Env, top, hb, me, true) })
+		return func() {}, nil
+	}
 }
 
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. With watches the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
-func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, watches bool) func() {
+func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, me core.Build, watches bool) func() {
 	p, err := h.Port(items.ModuleName)
 	if err != nil {
 		return func() {}
@@ -42,7 +45,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := files.Patient(tree), table.Local
 	owned, stopSteps := followSteps(p)
-	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
+	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top, Build: me.Kept()}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
