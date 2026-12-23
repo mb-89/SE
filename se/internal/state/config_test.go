@@ -285,6 +285,7 @@ func TestUnknownKeyClosest(t *testing.T) {
 		"rule.chk-035.levl loud":  "use rule.chk-035.level",
 		"rule.chk-031.of 1":       "use rule.chk-031.on",
 		"learn.retro_every.x yes": "use learn.retro_every",
+		"colour red":              "se config show, which lists the keys",
 	} {
 		a := Config(x, schema, append([]string{"set"}, strings.Fields(args)...))
 		if a.Kind != cli.Refusal || a.Note.Remedy != want {
@@ -488,7 +489,7 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"show", "--help"}, errid.CliUsage, "unknown option --help for show", "show, with nothing after it"},
-		{[]string{"show", "all"}, errid.SettingsKeyUnknown, "no setting all; closest: rule.chk-031.on or rule.chk-035.level", "se config show rule.chk-031.on or se config show rule.chk-035.level"},
+		{[]string{"show", "all"}, errid.SettingsKeyUnknown, "no setting all", "se config show, which lists the keys"},
 		{[]string{"list"}, errid.CliUsage, "unknown verb list", "show, set <key> <value> or reset <key>"},
 		{nil, errid.CliUsage, "no verb", "show, set <key> <value> or reset <key>"},
 	} {

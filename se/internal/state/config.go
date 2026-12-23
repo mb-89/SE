@@ -177,7 +177,7 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	key, p := args[0], settings.ChatFile(chat)
 	switch {
 	case schema[key] == nil:
-		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
+		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), lists)
 	case p == "":
 		return cli.Refuse(errid.SettingsNoChat, "no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
 	}
@@ -319,8 +319,8 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 			return cli.Refuse(r.ID, r.Cause, r.Remedy)
 		}
 		near := schema.closest(key)
-		if len(near) > 3 { // nothing close: show lists the keys
-			return cli.Refuse(errid.SettingsKeyUnknown, "no setting "+key, "se config show, which lists the keys")
+		if len(near) == 0 {
+			return cli.Refuse(errid.SettingsKeyUnknown, "no setting "+key, lists)
 		}
 		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
 	}

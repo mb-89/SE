@@ -11,7 +11,6 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/resolve"
@@ -153,13 +152,22 @@ func (s Schema) unknown(key string) error {
 	if r := settings.NoLevel(errid.Entries(), key, "se.yaml"); r != nil {
 		return errors.New(r.Cause + "; " + r.Remedy)
 	}
-	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
+	if near := s.closest(key); len(near) > 0 {
+		return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(near, " or "))
+	}
+	return errors.New("no setting " + key)
 }
+
+// lists is the remedy where no key is near.
+const lists = "se config show, which lists the keys"
 
 // nearest is the remedy of an unknown key with the value text (C43, F33): the whole command when one reading is
 // certain (one closest key, which takes the value), else the closest keys.
 func (s Schema) nearest(command, key, text string) string {
 	near := s.closest(key)
+	if len(near) == 0 {
+		return lists
+	}
 	if len(near) == 1 {
 		if _, err := s.parse(near[0], text); err == nil {
 			return command + " set " + near[0] + " " + text
@@ -168,29 +176,9 @@ func (s Schema) nearest(command, key, text string) string {
 	return "use " + strings.Join(near, " or ")
 }
 
-// closest gives the keys nearest to name: the keys that start or end with name as dotted parts, else the keys
-// with a dotted start (the whole key included) at the smallest edit distance.
+// closest gives the keys near to name, none for a far name.
 func (s Schema) closest(name string) []string {
-	keys := slices.Sorted(maps.Keys(s))
-	near := slices.DeleteFunc(slices.Clone(keys), func(k string) bool {
-		return !strings.HasPrefix(k, name+".") && !strings.HasSuffix(k, "."+name)
-	})
-	if len(near) > 0 {
-		return near
-	}
-	of := map[string][]string{} // a dotted start -> the keys that start with it
-	for _, k := range keys {
-		parts := strings.Split(k, ".")
-		for i := range parts {
-			start := strings.Join(parts[:i+1], ".")
-			of[start] = append(of[start], k)
-		}
-	}
-	for _, start := range cli.Closest(name, slices.Sorted(maps.Keys(of))) {
-		near = append(near, of[start]...)
-	}
-	slices.Sort(near)
-	return slices.Compact(near)
+	return settings.Closest(slices.Sorted(maps.Keys(s)), name)
 }
 
 // layer is one settings file: the value text of each key it holds, the reasons of the long forms, and its bytes.
