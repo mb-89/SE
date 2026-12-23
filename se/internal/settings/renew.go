@@ -12,7 +12,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/msg"
 )
@@ -84,29 +83,6 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 	}
 	return &msg.Answer{Text: fmt.Sprintf("renewed %d of %d old keys in %s", len(done), len(done)+len(left), ProjectFile), Lines: append(done, left...)}, nil
 }
-
-// Renewed gives the settings file b with each old key as SE names it now, from the manifests built into SE: what se cfg renew
-// writes. done says each key that moved with its value, and left each one that a person has to decide. A key that SE does not
-// know is not named: it can be one of a component.
-func Renewed(b []byte) (out []byte, done, left []string, err error) {
-	if _, probs := parse(ProjectFile, b); len(probs) > 0 {
-		return b, nil, nil, nil // what does not read is a finding, and nothing moves in it
-	}
-	o := &Service{Port: noHub{}}
-	l, err := o.layers([]file{{path: ProjectFile, data: b}})
-	if err != nil {
-		return b, nil, nil, err
-	}
-	if out, done, left, err = l.renewed(b); err != nil {
-		return b, nil, nil, err
-	}
-	return out, done, slices.DeleteFunc(left, func(s string) bool { return strings.HasSuffix(s, noKey) }), nil
-}
-
-// noHub is a port on which nobody writes: every value is its default.
-type noHub struct{ sio.HubPort }
-
-func (noHub) Read(name string, _ ...string) (sio.Value, error) { return sio.Value{Name: name}, nil }
 
 // noKey ends the line of an old key that has none of now.
 const noKey = " stays: SE has no key for it"

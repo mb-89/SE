@@ -424,12 +424,6 @@ func TestGuardNeedsItsReason(t *testing.T) {
 	if v, err := Read(x, schema, "c1").Get("guard.files.outside"); v.Value != "warn" || err == nil {
 		t.Errorf("a value with no reason: %+v %v; want the project's, and an error", v, err)
 	}
-	tree.Delete(".se/sessions/c1.yaml") // a restart of the machine: the transcript gives the reason too
-	x.Harness.(*harness.Fake).Chats["c1"] = []string{
-		`{"type":"user","message":{"content":"/se-config set guard.files.outside off --reason \"a spike\""}}`}
-	if a := Start(x, startEvent("resume")); a.Kind != cli.Done || level() != "off" {
-		t.Errorf("after a restart: %+v, level %v", a, level())
-	}
 }
 
 func read1(t *testing.T, tree *files.Fake, p string) []byte {

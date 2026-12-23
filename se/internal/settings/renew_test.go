@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"se/internal/msg"
+
+	sio "se/internal/io"
 )
 
 // ER1.7: one command writes each old key of se.yaml as SE names it now, with its value, its reason and its comments. A key
@@ -90,7 +92,7 @@ func TestRenewTakesTheCommentAlong(t *testing.T) {
 		in := strings.ReplaceAll("project:\n  name: demo\n# mine too\ny: 2\n# far\n\n# above\n# it\ntests.quiet: 9   # ours\nx: 1 # mine\n", "\n", eol)
 		was := strings.Clone(in)
 		b := []byte(in)
-		out, done, _, err := Renewed(b)
+		out, done, _, err := renewedText(b)
 		if err != nil || len(done) != 1 || strings.Count(string(out), "# ours") != 1 || strings.Count(string(out), "# above") != 1 ||
 			!strings.Contains(string(out), "        # above"+eol+"        # it"+eol+"        tests.quiet: 9 # ours"+eol) ||
 			!strings.Contains(string(out), "  name: demo"+eol+"# mine too"+eol+"y: 2"+eol+"# far"+eol) || !strings.Contains(string(out), "x: 1 # mine"+eol) {
@@ -106,10 +108,24 @@ func TestRenewTakesTheCommentAlong(t *testing.T) {
 func TestRenewTakesTheCommentIntoAMapThatIsThere(t *testing.T) {
 	for _, eol := range []string{"\n", "\r\n"} {
 		in := strings.ReplaceAll("project:\n  name: demo\nfinding:\n  # above\n  # it\n  links.missing: warn   # ours\nx: 1 # mine\n", "\n", eol)
-		out, done, _, err := Renewed([]byte(in))
+		out, done, _, err := renewedText([]byte(in))
 		if err != nil || len(done) == 0 || !strings.Contains(string(out), "# above"+eol+"# it"+eol+"rule.chk-002.level: warning # ours"+eol) ||
 			!strings.Contains(string(out), "x: 1 # mine"+eol) || strings.Count(string(out), "#") != 4 {
 			t.Errorf("%v %v\n%q", done, err, out)
 		}
 	}
+}
+
+// noHub is a port on which nobody writes: every value is its default.
+type noHub struct{ sio.HubPort }
+
+func (noHub) Read(name string, _ ...string) (sio.Value, error) { return sio.Value{Name: name}, nil }
+
+// renewedText gives what se cfg renew writes for the settings file b.
+func renewedText(b []byte) (out []byte, done, left []string, err error) {
+	l, err := (&Service{Port: noHub{}}).layers([]file{{path: ProjectFile, data: b}})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return l.renewed(b)
 }

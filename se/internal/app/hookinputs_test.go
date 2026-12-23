@@ -27,9 +27,8 @@ import (
 // The parts of a project that grow with its age. A hook runs on the agent's time, so what it reads must not grow
 // with them.
 const (
-	history    = "commits of the history"
-	transcript = "entries of the transcript"
-	fileBytes  = "bytes of files" // the op log is a file that grows
+	history   = "commits of the history"
+	fileBytes = "bytes of files" // the op log is a file that grows
 )
 
 // value names the messages of a value of the hub.
@@ -75,7 +74,7 @@ func samples() []sample {
 }
 
 // Each hook row reads as much on an old project as on a new one, but for the debts its sample names. The two
-// projects differ in the open findings, the history, the op log and the transcript. A row has work for a tool or a
+// projects differ in the open findings, the history and the op log. A row has work for a tool or a
 // reason when it answers one of its samples or writes; a command row starts a process, so its matcher names no other.
 func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
 	works := map[resolve.Hook]map[string]bool{}
@@ -242,8 +241,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	return m.read, m.wrote || string(out) != "{}"
 }
 
-// project gives a project of the size: so many open findings, commits, lines of the op log and entries of the
-// transcript of the chat s.
+// project gives a project of the size: so many open findings, commits and lines of the op log.
 func project(t *testing.T, size int) sio.IO {
 	t.Helper()
 	x, tree := world(t, true)
@@ -291,9 +289,9 @@ func (m *reads) write() {
 	m.mu.Unlock()
 }
 
-// over gives x with the meter around its files, history, harness and hub.
+// over gives x with the meter around its files, history and hub.
 func (m *reads) over(x sio.IO) sio.IO {
-	x.Files, x.VCS, x.Harness, x.Hub = meterFiles{x.Files, m}, meterVCS{x.VCS, m}, meterHarness{x.Harness, m}, meterHub{x.Hub, m}
+	x.Files, x.VCS, x.Hub = meterFiles{x.Files, m}, meterVCS{x.VCS, m}, meterHub{x.Hub, m}
 	return x
 }
 
@@ -344,17 +342,6 @@ func (g meterVCS) Trailed(ref, key string) ([]sio.Commit, []string, error) {
 	cs, from, err := g.VersionControl.Trailed(ref, key)
 	g.m.add(history, len(cs))
 	return cs, from, err
-}
-
-type meterHarness struct {
-	sio.Harness
-	m *reads
-}
-
-func (h meterHarness) Transcript(chat string) ([]string, error) {
-	l, err := h.Harness.Transcript(chat)
-	h.m.add(transcript, len(l))
-	return l, err
 }
 
 type meterHub struct {

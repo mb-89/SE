@@ -24,7 +24,7 @@ func On(x sio.IO) string {
 
 // Behind says that the project is on another SE than the one that is here, and what to do; "" when it is on this one.
 func Behind(x sio.IO) string {
-	const do = "run se new, which writes this version into se.yaml; se cfg renew renames its old settings"
+	const do = "run se new, which writes this version into se.yaml, and se cfg renew, which renames its old settings"
 	switch on := On(x); {
 	case on == releases.This():
 		return ""

@@ -480,11 +480,10 @@ func (c Caller) Said() string {
 type Harness interface {
 	Event(stdin []byte) (Event, error)
 	Answer(a Answer) (exit int, stdout, stderr string)
-	// Transcript gives the entries of the chat's transcript, or the error "no session log; ..." (C31).
-	Transcript(chat string) ([]string, error)
 	// Transcripts gives the entries of every chat of the project since the time, by chat: the entries with a time
 	// before it are left out, and a chat with none after it. at is the transcript a hook event named, or "": the
-	// chats next to it are the project's too. A subagent's chat is "<session>/<agent>". None: the error of Transcript.
+	// chats next to it are the project's too. A subagent's chat is "<session>/<agent>". None: the error
+	// "no session log; ..." (C31).
 	Transcripts(since time.Time, at string) (map[string][]string, error)
 	// Export gives the file of Copilot CLI's OpenTelemetry file export under env, or ErrNoExport, which names the
 	// setting, when the setting is unset or names no file (C31, C39).

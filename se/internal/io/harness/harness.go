@@ -431,15 +431,6 @@ func newest(p string) (string, error) {
 	}
 }
 
-func (r Real) Transcript(chat string) ([]string, error) {
-	for _, d := range r.folders("") {
-		if b, err := os.ReadFile(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return lines(string(b)), nil
-		}
-	}
-	return nil, ErrNoTranscript
-}
-
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
 	all := map[string][]string{}
 	for _, d := range r.folders(at) {
@@ -617,14 +608,6 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 
 func (f *Fake) Version(env map[string]string, chat, _ string) string {
 	return cmp.Or(version(f.Chats[chat]), named(env))
-}
-
-func (f *Fake) Transcript(chat string) ([]string, error) {
-	t, ok := f.Chats[chat]
-	if !ok {
-		return nil, ErrNoTranscript
-	}
-	return t, nil
 }
 
 // Transcripts gives the chats since the time; the fake holds the project's chats only.
