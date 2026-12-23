@@ -125,7 +125,7 @@ func TestThePersonSaysWhen(t *testing.T) {
 		t.Errorf("%+v, %q", a, when("CR-2"))
 	}
 	change(t, x, "drop", "CR-2", "--reason", "no need")
-	if b, _ := tree.Read("docs/changes/CR-2.md"); !strings.Contains(string(b), "enters: s2\nwhen: G3\n") {
+	if b, _ := tree.Read("docs/changes/CR-2.md"); when("CR-2") != "G3" {
 		t.Errorf("the word is lost: %q", b)
 	}
 	// Every step is done: no gate comes any more.

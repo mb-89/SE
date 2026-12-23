@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 // ChangesDir holds the change requests, a file for each: CR-4.md.
@@ -126,16 +127,16 @@ func (st States) Due(rs []Request, steps []Step) []Request {
 // and the text after it. A file with no front matter gives no keys and the whole text.
 func FrontMatter(b []byte) (map[string]string, string) {
 	keys := map[string]string{}
-	head, rest, ok := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n")
-	if !strings.HasPrefix(string(b), "---\n") || !ok {
+	f, ok := keep.Cut(b)
+	if !ok {
 		return keys, string(b)
 	}
-	for _, l := range strings.Split(head, "\n") {
+	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
 		if k, v, ok := strings.Cut(l, ":"); ok {
 			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
-	return keys, rest
+	return keys, keep.LF(f.Body)
 }
 
 // List reads a front matter list, "[a, b]", as its items.

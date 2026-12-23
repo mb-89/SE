@@ -182,39 +182,38 @@ func TestTheHistoryHasTheTextBeforeTheMove(t *testing.T) {
 	}
 }
 
-// Q6: a document that holds more than its template keeps stays as it is, and SE names what it holds: a key of the person's own, a
-// text beside the block, a comment. A move would take it away, and the history has the answers alone.
+// Q6: what a person wrote before, between and behind the answers, such as a key of their own, a comment or a paragraph, stays byte
+// for byte when the document moves: the version of its template is all that changes. Where that cannot be, the document stays.
 func TestTheTextOfAPersonStays(t *testing.T) {
-	for name, c := range map[string]struct{ old, now, want string }{
-		"a key of their own":    {"---\nse:\n", "---\nowner: Kim\nse:\n", "owner"},
-		"a key below se":        {"  state: complete\n", "  state: complete\n  since: May\n", "since"},
-		"a comment on top":      {"---\nse:\n", "---\n# ask Kim first\nse:\n", "# ask Kim first"},
-		"a text below":          {"", "\nWe asked the drivers too.\n", "We asked the drivers too."},
-		"a text above":          {"```se:pugh\n", "Read this first.\n\n```se:pugh\n", "Read this first."},
-		"a comment in the data": {"criteria:\n", "# from the workshop\ncriteria:\n", "# from the workshop"},
-		"other line ends":       {"\n", "\r\n", ""},
+	line := func(old, now string) func(string) string {
+		return func(b string) string { return strings.Replace(b, old, now, 1) }
+	}
+	for name, c := range map[string]struct {
+		edit func(string) string
+		want string
+	}{
+		"a key of their own":    {line("---\nse:\n", "---\nowner: Kim # asks first\nse:\n"), " whole"},
+		"a comment on top":      {line("---\nse:\n", "---\n# ask Kim first\nse:\n"), " whole"},
+		"a text above":          {line("```se:pugh\n", "Read this first.\n\n```se:pugh\n"), " whole"},
+		"a text below":          {func(b string) string { return b + "\nWe asked the drivers too.\n\n## More\n\n- one\n" }, " whole"},
+		"a comment in the data": {line("criteria:\n", "# from the workshop\ncriteria:\n\n"), " whole"},
+		"other line ends":       {func(b string) string { return strings.ReplaceAll(b+"\nMine.\n", "\n", "\r\n") }, " whole"},
+		"a new question":        {func(b string) string { return b + "\nMine.\n" }, " draft criteria.0.source is missing"},
 	} {
 		s, fs := service(t)
 		create(t, s, "pugh", matrix, transport(t))
-		b := text(t, fs, matrix)
-		if c.old == "" {
-			b += c.now
-		} else if name == "other line ends" {
-			b = strings.ReplaceAll(b, c.old, c.now)
-		} else {
-			b = strings.Replace(b, c.old, c.now, 1)
-		}
+		b := c.edit(text(t, fs, matrix))
 		_ = fs.Seed(matrix, []byte(b))
-		history := text(t, fs, HistoryPath(matrix))
-		n := after(s, other(t, "1.99.0", wider...))
-		for _, write := range []bool{false, true} {
-			got := moves(t, n, write, matrix)
-			if want := " whole"; c.want == "" && !strings.HasSuffix(got, want) || c.want != "" && !strings.Contains(got, " stays it holds ") || !strings.Contains(got, c.want) {
-				t.Errorf("%s: %q; want %q", name, got, c.want)
-			}
+		want, change := strings.Replace(b, "pugh@"+shipped, "pugh@1.99.0", 1), wider
+		if strings.Contains(c.want, "draft") {
+			want, change = strings.Replace(want, "state: complete", "state: draft", 1), asks
 		}
-		if c.want != "" && (text(t, fs, matrix) != b || text(t, fs, HistoryPath(matrix)) != history) {
-			t.Errorf("%s: the document is\n%s", name, text(t, fs, matrix))
+		n := after(s, other(t, "1.99.0", change...))
+		if got := moves(t, n, false, matrix); !strings.Contains(got, c.want) || text(t, fs, matrix) != b {
+			t.Errorf("%s: listed %q; want %q, and no change", name, got, c.want)
+		}
+		if got := moves(t, n, true, matrix); !strings.Contains(got, c.want) || text(t, fs, matrix) != want {
+			t.Errorf("%s: %q, and the document is\n%q\nwant\n%q", name, got, text(t, fs, matrix), want)
 		}
 	}
 }
