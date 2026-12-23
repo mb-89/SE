@@ -38,7 +38,9 @@ func (r result) Error() string {
 	return fmt.Sprintf("Windows says 0x%08X", uint32(r))
 }
 
-// call calls the method at the place m.
+// call calls the method at the place m. The directive keeps what the arguments point to where it is until Windows is done.
+//
+//go:uintptrescapes
 func (o *object) call(m int, args ...uintptr) error {
 	r, _, _ := syscall.SyscallN(o.methods[m], append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)...)
 	if int32(r) < 0 {

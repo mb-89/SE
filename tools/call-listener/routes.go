@@ -25,13 +25,8 @@ const (
 	unplugged
 )
 
-// A route is a way that brings what is played on this computer into a recording device, so that a dictation app can record
-// it. Neither way needs administrator rights at the time of the call.
-type route struct {
-	kind   string
-	device device // its recording device; the zero device when the computer has none
-}
-
+// The routes: the ways that bring what is played on this computer into a recording device, so that a dictation app can
+// record it. None needs administrator rights at the time of the call.
 const (
 	stereoMix = "Stereo Mix"
 	cable     = "Virtual cable"

@@ -4,6 +4,21 @@ template: manifest/1
 element: shell
 short: cli # the prefix of all that the module registers
 commands:
+  - name: tool call-listener start
+    purpose: let your dictation app hear both sides of a call
+    help: Plays your microphone and the sound of the call into one recording device, and names that device. Select it as the microphone in your dictation app. The call app keeps its own devices. It runs until you stop it, in the window where you started it. It runs on Windows only, changes no audio setting, and stores and sends nothing. With --mic, --call and --into, each with a part of the name of a device, you choose others than those that Windows uses for calls.
+    places:
+      shell: names the device to select and runs until it is stopped
+  - name: tool call-listener stop
+    purpose: stop the call listener after the call
+    help: Ends the call listener that runs. Every audio default and level is as before the call, because it changed none.
+    places:
+      shell: ends the one that runs, or says that none does
+  - name: tool call-listener status
+    purpose: say whether the call listener runs, and with which devices
+    help: Prints whether the call listener runs. When it does, the line has the microphone, the speaker of the call and the recording device for your dictation app.
+    places:
+      shell: prints one line
   - name: tool call-listener check
     purpose: see which audio route the call listener can use
     help: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
