@@ -25,6 +25,8 @@ type Fake struct {
 	// Repos are the other repositories on the disk, by their absolute top folder: true for an SE project (Holder). The test
 	// sets them before the first call.
 	Repos map[string]bool
+	// Missing are absolute paths that are not on the disk (Folder), nor is what is below them: any other path is a folder. The test sets them before the first call.
+	Missing []string
 }
 
 func NewFake(r Rules) *Fake {
@@ -88,7 +90,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -105,6 +107,17 @@ func (f *Fake) Holder(p string) (sio.Holder, bool) {
 		se, ok := f.Repos[dir]
 		return ok, se
 	})
+}
+
+func (f *Fake) Folder(p string) bool {
+	if q, err := f.at(p); err == nil {
+		f.disk.RLock()
+		defer f.disk.RUnlock()
+		if _, file := f.m[q]; file {
+			return false
+		}
+	}
+	return !slices.ContainsFunc(f.Missing, func(m string) bool { return strings.HasPrefix(p+"/", m+"/") })
 }
 
 func (f *Fake) Read(p string) ([]byte, error) {

@@ -10,7 +10,10 @@ import (
 
 // Entry is one thing a sentinel rule watches for: a command (Match gives the form), or a path of the repository (a
 // folder ends in "/"), with the rule and the cause and the remedy of its verdict.
-type Entry struct{ Rule, Match, Cause, Remedy string }
+type Entry struct {
+	Rule, Match, Cause, Remedy string
+	Hint                       string // what the remedy says beside: how to write the line plainly
+}
 
 // At gives the entry of a guarded path for a write to the path p that it names.
 func (e Entry) At(p string) Entry {
