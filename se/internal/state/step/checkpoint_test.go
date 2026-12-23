@@ -1,7 +1,8 @@
-package state
+package step
 
 import (
 	"errors"
+	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -204,7 +205,7 @@ func TestCheckpointOfACommittedOutput(t *testing.T) {
 	if a := StepCmd(x, []string{"done", "kickoff", "--reason", "committed by hand"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if st, err := ReadStatus(x); err != nil || !st.Is("kickoff", "green") {
+	if st, err := state.ReadStatus(x); err != nil || !st.Is("kickoff", "green") {
 		t.Errorf("%+v %v", st, err)
 	}
 }
@@ -216,7 +217,7 @@ func TestCheckpointBeforeTheFirstCommit(t *testing.T) {
 	g.Init("main")
 	x.VCS = g
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-	if st, err := ReadStatus(x); err != nil || !slices.Equal(st.Changed["kickoff"], []string{"ch6/goals.md"}) {
+	if st, err := state.ReadStatus(x); err != nil || !slices.Equal(st.Changed["kickoff"], []string{"ch6/goals.md"}) {
 		t.Errorf("%+v %v", st.Changed, err)
 	}
 	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || !strings.Contains(a.Result, "git commits process/steps.cue, se.yaml") {
@@ -232,13 +233,13 @@ func TestHalfWayIsNamed(t *testing.T) {
 	if err := g.Checkout(l[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: [a.md]\n"))
+	_ = tree.Seed(state.UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: [a.md]\n"))
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the uncommitted changes of work are put aside") ||
 		!strings.Contains(a.Note.Remedy, "se push") {
 		t.Errorf("%+v", a)
 	}
-	if st, err := ReadStatus(x); err != nil || !strings.Contains(strings.Join(st.Lines(), "\n"), "se push") {
+	if st, err := state.ReadStatus(x); err != nil || !strings.Contains(strings.Join(st.Lines(), "\n"), "se push") {
 		t.Errorf("%v %v", st.Lines(), err)
 	}
 	for _, src := range []string{"startup", "resume", "clear"} { // the session that comes after the killed one hears of it
@@ -253,23 +254,23 @@ func TestHalfWayIsNamed(t *testing.T) {
 func TestMerges(t *testing.T) {
 	tree := files.NewFake(files.Rules{})
 	on := errors.New("no branch")
-	m := &Merges{Files: tree, Git: branchFunc(func() error { return on })}
+	m := &state.Merges{Files: tree, Git: branchFunc(func() error { return on })}
 	if m.Now() {
 		t.Error("with no record a push has the tree")
 	}
-	_ = tree.Seed(UnderWayPath, []byte("branch: work\n"))
+	_ = tree.Seed(state.UnderWayPath, []byte("branch: work\n"))
 	if m.Now() {
 		t.Error("the record is read with no word of a change")
 	}
 	m.Heard("a.md")
-	m.Heard(UnderWayPath)
+	m.Heard(state.UnderWayPath)
 	if !m.Now() {
 		t.Error("with the record and no branch no push has the tree")
 	}
 	if on = nil; m.Now() {
 		t.Error("a person checked a branch out after a push that was ended half way, and the push still has the tree")
 	}
-	tree.Delete(UnderWayPath)
+	tree.Delete(state.UnderWayPath)
 	if on = errors.New("no branch"); m.Now() {
 		t.Error("the push ended, and it still has the tree")
 	}

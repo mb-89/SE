@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"errors"
@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/state"
 )
 
 // manifestPath is the page that lists the documents of a project, each as an Obsidian link, which obs makes a chapter
@@ -30,7 +31,7 @@ var bare = regexp.MustCompile(`^- \[\[[^\]|]*\|[^\]]*\]\]( \(\[[^\]]*\]\(\S*\)\)
 // there is nothing to change. A line of the person stays; a document that is not listed comes at the end, those of the
 // steps first; SE's line of a document that is gone goes. later are the changed files that this commit leaves out: the list
 // names none of them yet.
-func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
+func list(x sio.IO, model []state.Step, step state.Step, later []string) (string, error) {
 	in := func(p string) bool { return strings.HasPrefix(p, docsDir) }
 	if !slices.ContainsFunc(step.Owns, in) {
 		return "", nil
@@ -109,7 +110,7 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 	if text == string(read) {
 		return "", nil
 	}
-	return manifestPath, keep.Replace(x.Files, manifestPath, owner, read, []byte(text))
+	return manifestPath, keep.Replace(x.Files, manifestPath, state.Element, read, []byte(text))
 }
 
 // docLine is the line of the document doc in the manifest.
@@ -124,8 +125,8 @@ const readme = "README.md"
 // lead refuses the end of the step that owns the README while a README does not name the list of documents: a reader begins
 // there. The README is the person's file, so SE asks for the line and does not write it. A project with no README or no
 // list has nothing to name. nil: nothing is missing.
-func lead(x sio.IO, step Step) *cli.Answer {
-	if !step.owned(readme) {
+func lead(x sio.IO, step state.Step) *cli.Answer {
+	if !step.Owned(readme) {
 		return nil
 	}
 	b, err := x.Files.Read(readme)

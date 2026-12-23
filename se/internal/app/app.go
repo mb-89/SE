@@ -26,6 +26,7 @@ import (
 	"se/internal/learn"
 	"se/internal/resolve"
 	"se/internal/state"
+	"se/internal/state/step"
 	"se/internal/testsel"
 	side "se/internal/tools"
 	"se/internal/vc"
@@ -453,7 +454,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		return state.Start(x, ev)
+		return step.Start(x, ev)
 	case "post-tool":
 		return checks.After(x, ev, kept.AfterChange)
 	}
@@ -480,7 +481,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	switch ev.Kind {
 	case "post-tool":
 	case "session-start":
-		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
+		if line := step.SizeNote(x); line != "" { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
 		}
 	default:

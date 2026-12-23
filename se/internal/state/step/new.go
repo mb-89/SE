@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"errors"
@@ -19,11 +19,9 @@ import (
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
-
-// RemoteOffer says how the person puts the project on a server: SE needs none, and makes none by itself.
-const RemoteOffer = "to keep a copy on GitHub: gh repo create --private --source . --remote origin; or git remote add origin <address>; then se push"
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
 // paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
@@ -38,7 +36,7 @@ type Starter func(f sio.Files) ([]string, error)
 // person's ask (Q3, CR-9 K3).
 func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
-		if !InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
+		if !state.InRepo(x.VCS) && state.Empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
 			return Make(x, projectName(x), true, starters...)
 		}
 		return here(x, starters)
@@ -46,7 +44,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		return cli.Refuse(errid.CliUsage, "se new takes one name", "se new <name>")
 	}
-	inRepo := InRepo(x.VCS)
+	inRepo := state.InRepo(x.VCS)
 	mark, err := x.Files.Read(sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
@@ -54,7 +52,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
 		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
 	}
-	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
+	return Make(x, args[0], !inRepo && state.Empty(x.Files), starters...)
 }
 
 // Make is New for the project name: here, in the folder of the call, or in the new folder name.
@@ -103,7 +101,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
-	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: LookLine, Value: Here}}, paths)
+	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: state.LookLine, Value: state.Here}}, paths)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
@@ -112,42 +110,28 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
-		next + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
-	if !here && InRepo(x.VCS) {
+		next + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + state.RemoteOffer)
+	if !here && state.InRepo(x.VCS) {
 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
 	}
 	return a
 }
 
-// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (chk-027):
-// a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
-const (
-	LookLine = "SE-Looks-From"
-	Here     = "this commit"
-)
-
-// empty says whether the folder of f holds nothing of the person: no file, but for hidden ones such as the harness's own
-// folder.
-func empty(f sio.Files) bool {
-	names, err := f.List(".")
-	return errors.Is(err, sio.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
-}
-
 // Choice says in one sentence which process the project has, and when the larger one comes.
 func Choice(f sio.Files, g wstate.Git) string {
-	model, err := Model(f, g)
+	model, err := state.Model(f, g)
 	if err != nil || len(model) == 0 {
 		return ""
 	}
 	if process.SizeOf(f, g) == process.Full {
 		return fmt.Sprintf("process: full, %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
 	}
-	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
+	return "process: small, " + strings.Join(state.IDs(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
 func here(x sio.IO, starters []Starter) cli.Answer {
-	if !InRepo(x.VCS) {
+	if !state.InRepo(x.VCS) {
 		return cli.Refuse(errid.VcNoRepository, "not in a Git repository, and this folder is not empty", "se new <name> makes a new project in a new folder")
 	}
 	name := projectName(x)
@@ -200,15 +184,15 @@ func marked(old []byte, name string) ([]byte, error) {
 // ignores what a test run makes too. It gives the paths it wrote.
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
-	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
+	if b, err := f.Read(settings.ProjectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
-			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
+			err = keep.Replace(f, settings.ProjectFile, settings.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err
 		}
-		paths = append(paths, projectFile)
+		paths = append(paths, settings.ProjectFile)
 	} else if err != nil {
 		return nil, err
 	}
@@ -238,7 +222,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 		if len(junk) > 0 {
 			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
 		}
-		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
+		if err := keep.Replace(f, ".gitignore", state.Element, old, []byte(text)); err != nil {
 			return nil, err
 		}
 		paths = append(paths, ".gitignore")

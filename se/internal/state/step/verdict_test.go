@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"slices"
@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
 	"se/internal/vc"
@@ -58,7 +59,7 @@ func end(t *testing.T, x sio.IO, tree *files.Fake, step, p, text string) cli.Ans
 // stands checks the state of gate-1 and the step that comes next.
 func stands(t *testing.T, x sio.IO, when, gate, next, waits string) {
 	t.Helper()
-	st, err := ReadStatus(x)
+	st, err := state.ReadStatus(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,17 +89,17 @@ func bless(t *testing.T, x sio.IO, step string) {
 func TestALineInTheReportPassesNoGate(t *testing.T) {
 	x, _, _ := chapter(t, "Verdict: passed, by Kim")
 	stands(t, x, "a report that says passed", wstate.GateOpen, "gate-1", "waits for the bless of the person")
-	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
+	if st, _ := state.ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
 		t.Errorf("to hand in: %v", st.HandIn)
 	}
-	if st, _ := ReadStatus(x); !strings.HasSuffix(st.Lines()[0], "next: gate-1: waits for the bless of the person") {
+	if st, _ := state.ReadStatus(x); !strings.HasSuffix(st.Lines()[0], "next: gate-1: waits for the bless of the person") {
 		t.Errorf("se state: %q", st.Lines()[0])
 	}
 	bless(t, x, "1.1")
 	stands(t, x, "the bless of another step", wstate.GateOpen, "gate-1", "waits for the bless of the person")
 	bless(t, x, "gate-1")
 	stands(t, x, "blessed", wstate.GatePassed, "2.1", "")
-	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" || st.Blessed["gate-1"].Issue != "o/r#7" || len(st.HandIn) != 0 {
+	if st, _ := state.ReadStatus(x); st.Blessed["gate-1"].By != "kim" || st.Blessed["gate-1"].Issue != "o/r#7" || len(st.HandIn) != 0 {
 		t.Errorf("%+v, to hand in: %v", st.Blessed["gate-1"], st.HandIn)
 	}
 }
@@ -113,7 +114,7 @@ func TestAChangeOpensTheGateAgain(t *testing.T) {
 			bless(t, x, "gate-1")
 		}
 		_ = tree.Seed("ch1/gate-prep/p.md", []byte("handed over in other words"))
-		if st, err := ReadStatus(x); err != nil || len(st.HandIn) != 0 || st.Gate["gate-1"] != wstate.GateNotReady {
+		if st, err := state.ReadStatus(x); err != nil || len(st.HandIn) != 0 || st.Gate["gate-1"] != wstate.GateNotReady {
 			t.Errorf("blessed %v, a change that is not committed: %v, the gate is %s; %v", blessed, st.HandIn, st.Gate["gate-1"], err)
 		}
 		end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
@@ -137,7 +138,7 @@ func TestARepairComesBeforeThePerson(t *testing.T) {
 		x, tree, _ := chapter(t, line)
 		for _, time := range []string{"once", "twice"} {
 			stands(t, x, line, wstate.GateNotReady, "1.2", says)
-			if st, _ := ReadStatus(x); len(st.HandIn) != 0 {
+			if st, _ := state.ReadStatus(x); len(st.HandIn) != 0 {
 				t.Errorf("%s: to hand in: %v", line, st.HandIn)
 			}
 			end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired "+time)
@@ -149,7 +150,7 @@ func TestARepairComesBeforeThePerson(t *testing.T) {
 }
 
 // checksEnough writes the checkpoint that an older SE wrote at a gate when its checks alone were enough for a late change.
-func checksEnough(t *testing.T, x sio.IO, model []Step, gate Step) {
+func checksEnough(t *testing.T, x sio.IO, model []state.Step, gate state.Step) {
 	t.Helper()
 	ts, err := trailers(x, model, gate)
 	if err == nil {
@@ -169,7 +170,7 @@ func TestChecksLetTheBlessStand(t *testing.T) {
 		}
 		end(t, x, tree, "1.1", "ch1/a/a.md", "another layout")
 		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
-		model, err := Model(x.Files, x.VCS)
+		model, err := state.Model(x.Files, x.VCS)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +221,7 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
 	squash(t, x, tree, g, "work", "gate-1", all...)
 	stands(t, x, "squashed", wstate.GatePassed, "2.1", "")
-	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" || len(st.Open) > 0 {
+	if st, _ := state.ReadStatus(x); st.Blessed["gate-1"].By != "kim" || len(st.Open) > 0 {
 		t.Errorf("%+v, open %v", st.Blessed["gate-1"], st.Open)
 	}
 	squashed, err := g.Tip("HEAD")
@@ -245,7 +246,7 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 	// A card changes the chapter, SE's checks are enough, and its branch is squashed too.
 	end(t, x, tree, "1.1", "ch1/a/a.md", "another layout")
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over with another layout")
-	model, err := Model(x.Files, x.VCS)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +302,7 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 	}
 	squash(t, x, tree, g, "work", "gate-1", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
 	stands(t, x, "a report that changed after its checkpoint", wstate.GateOpen, "gate-1", "")
-	if st, _ := ReadStatus(x); len(st.HandIn) > 0 || len(st.Changed["gate-1"]) == 0 {
+	if st, _ := state.ReadStatus(x); len(st.HandIn) > 0 || len(st.Changed["gate-1"]) == 0 {
 		t.Errorf("to hand in %v, changed %v", st.HandIn, st.Changed)
 	}
 }

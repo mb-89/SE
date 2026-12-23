@@ -13,7 +13,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/releases"
 	"se/internal/learn"
-	"se/internal/state"
+	"se/internal/state/step"
 )
 
 // showcasePrompt is the first prompt of the showcase (CR-13 #842): a small fixed goal. The goal may change later;
@@ -53,7 +53,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 
 // scratch makes a new SE project of the name in the temp folder, with the files of the starters in its first commit, and gives its
 // modules and its folder. With no temp folder it stands in the working folder, and folder is its name alone.
-func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, folder string, no *cli.Answer) {
+func scratch(x sio.IO, name string, starters ...step.Starter) (here sio.IO, folder string, no *cli.Answer) {
 	here, folder = x, name
 	if x.Temp != "" && x.At != nil && x.OS != nil {
 		var err error
@@ -63,7 +63,7 @@ func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, fol
 		}
 		here = at(x, x.Temp)
 	}
-	if a := state.Make(here, name, false, starters...); a.Kind != cli.Done {
+	if a := step.Make(here, name, false, starters...); a.Kind != cli.Done {
 		return here, "", &a
 	}
 	if x.At != nil && folder != name {

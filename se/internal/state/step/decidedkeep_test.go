@@ -1,16 +1,17 @@
-package state
+package step
 
 import (
 	"strings"
 	"testing"
 
 	"se/internal/process"
+	"se/internal/state"
 )
 
 // The page of the decisions is one that a person can write in: a new row comes behind the last one, and all else stays byte for
 // byte, also when the commit fails and the row goes again. What another hand wrote in between is not written over.
 func TestADecisionKeepsTheTextOfAPerson(t *testing.T) {
-	s := Step{ID: "s1", End: process.EndYes}
+	s := state.Step{ID: "s1", End: process.EndYes}
 	row := func(what string) string { return "| " + what + " | yes | session: |" }
 	for name, old := range map[string]string{
 		"a text below":   decidedHead + row("one") + "\n\n\nMy words.\n\n\n",

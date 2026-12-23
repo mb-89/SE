@@ -30,8 +30,8 @@ func InRepo(g sio.VersionControl) bool {
 }
 
 // Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
-// empty folder is a place for a new project.
-func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
+// Empty folder is a place for a new project.
+func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !Empty(x.Files) }
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
 const FlowTool = wstate.FlowTool
@@ -86,4 +86,14 @@ func IsHandoverFile(p string) bool {
 		return false
 	}
 	return strings.EqualFold(path.Base(p), "handover.md")
+}
+
+// RemoteOffer says how the person puts the project on a server: SE needs none, and makes none by itself.
+const RemoteOffer = "to keep a copy on GitHub: gh repo create --private --source . --remote origin; or git remote add origin <address>; then se push"
+
+// Empty says whether the folder of f holds nothing of the person: no file, but for hidden ones such as the harness's own
+// folder.
+func Empty(f sio.Files) bool {
+	names, err := f.List(".")
+	return errors.Is(err, sio.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
 }

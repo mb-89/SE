@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // identityUnknown is git as it is on a host whose Git has no identity: a commit fails with git's own text.
@@ -43,7 +44,7 @@ func TestNewAsksForTheIdentityFirst(t *testing.T) {
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
 		t.Fatalf("%+v; want a refusal with the commands that set the identity", a)
 	}
-	if len(fs.Snapshot()) != 0 || InRepo(x.VCS) {
+	if len(fs.Snapshot()) != 0 || state.InRepo(x.VCS) {
 		t.Errorf("a refused se new wrote %v", fs.Snapshot())
 	}
 }
@@ -91,20 +92,20 @@ func TestNewReadsWindowsLineEnds(t *testing.T) {
 func TestStateInSomebodyElsesProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete("se.yaml")
-	if a := State(x, nil, nil); a.Kind != cli.Done || !strings.HasPrefix(a.Result, msg.NoMarker) || strings.Contains(a.Result, "next: ") {
+	if a := state.State(x, nil, nil); a.Kind != cli.Done || !strings.HasPrefix(a.Result, msg.NoMarker) || strings.Contains(a.Result, "next: ") {
 		t.Errorf("%+v", a)
 	}
 	empty := files.NewFake(files.Rules{})
 	g := vcs.NewFake(empty)
 	g.Init("main")
-	if a := State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
+	if a := state.State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
 		t.Errorf("an empty folder: %+v", a)
 	}
 }
 
 // F4.d: a new project names the SE that made it, also in a repository that becomes one.
 func TestANewProjectNamesItsSE(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: owner, "se.yaml": "settings", ".gitignore": owner}})
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: state.Element, "se.yaml": "settings", ".gitignore": state.Element}})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)

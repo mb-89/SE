@@ -1,10 +1,11 @@
-package state
+package step
 
 import (
 	"strings"
 	"testing"
 
 	"se/internal/keep"
+	"se/internal/state"
 	"se/internal/testkit/wild"
 	wstate "se/internal/work/state"
 )
@@ -16,7 +17,7 @@ func TestAnyListKeepsItsText(t *testing.T) {
 	for _, p := range []string{"docs/need.md", "docs/other.md"} {
 		_ = tree.Seed(p, []byte("x"))
 	}
-	step := Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
+	step := state.Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
 	own := []string{"- [[need|My @]]\n", "- [[need]] @\n", "- [[@#a]] words\n", "- ```\n  - [[gone|x]]\n  ```\n", "```\n- [[need|Need and checks]]\n```\n", "  - [[other|@]]\n"}
 	for i := range 1500 {
 		m.Begin()
@@ -28,7 +29,7 @@ func TestAnyListKeepsItsText(t *testing.T) {
 		_ = tree.Seed(manifestPath, []byte(text))
 		var runs []string
 		for range 2 {
-			if _, err := list(x, []Step{step}, step, nil); err != nil {
+			if _, err := list(x, []state.Step{step}, step, nil); err != nil {
 				t.Fatal(err)
 			}
 			b, _ := tree.Read(manifestPath)

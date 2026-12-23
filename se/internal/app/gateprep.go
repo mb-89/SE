@@ -16,6 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/step"
 	wstate "se/internal/work/state"
 )
 
@@ -42,7 +43,7 @@ func chapterOf(g state.Step) string {
 }
 
 // notesPath is the report of the notes that the preparation prep settles.
-func notesPath(prep string) string { return state.GateNotes + "notes-" + prep + ".md" }
+func notesPath(prep string) string { return step.GateNotes + "notes-" + prep + ".md" }
 
 // settled gives the report of the notes at the preparation prep, with its file; an empty one when there is none.
 func settled(x sio.IO, prep string) (notes.Report, []byte, error) {
@@ -261,7 +262,7 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 			}
 		}
 	}
-	return done(state.StepCmd(x, args))
+	return done(step.StepCmd(x, args))
 }
 
 // why gives the cause of an error in words.

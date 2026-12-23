@@ -17,7 +17,7 @@ import (
 
 const (
 	projectFile = settings.ProjectFile // se.yaml (DEC-U13)
-	owner       = "work"
+	Element     = "work"
 )
 
 // Value is a setting in force and its scope, the layer it comes from: "chat", "project" or "default" (C04).
@@ -50,7 +50,7 @@ type Layers struct {
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
 func Read(x sio.IO, schema Schema, chat string) Layers {
 	in := Layers{schema: schema}
-	for _, l := range []layer{{scope: "chat", path: settings.ChatFile(chat)}, {scope: "project", path: projectFile}} {
+	for _, l := range []layer{{scope: "chat", path: settings.ChatFile(chat)}, {scope: "project", path: settings.ProjectFile}} {
 		if l.path == "" {
 			continue
 		}

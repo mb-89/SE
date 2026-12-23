@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/step"
 	"se/internal/testsel"
 )
 
@@ -21,7 +22,7 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
-	said, ok := state.Said(args)
+	said, ok := step.Said(args)
 	if !ok {
 		if s.End == process.EndYes {
 			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", state.YesForm(s))
@@ -51,7 +52,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)}))))
+		a := done(checked(x, passed(x, s, code, step.CommitStep(x, s.ID, step.Ending{Said: said, Own: ownTerminal(x, t)}))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -113,7 +114,7 @@ func brief(x sio.IO, s state.Step, early bool) string {
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
 func holdText(s state.Step) string {
-	if ls := state.HoldLines(s); len(ls) > 0 {
+	if ls := step.HoldLines(s); len(ls) > 0 {
 		return "\n" + strings.Join(ls, "\n")
 	}
 	return ""

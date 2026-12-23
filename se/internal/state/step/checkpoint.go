@@ -1,7 +1,6 @@
-package state
+package step
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -13,8 +12,8 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/io/vcs"
 	"se/internal/process"
+	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -34,13 +33,13 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if len(with) > 0 {
 		end = with[0]
 	}
-	changed, err := changes(x.VCS)
+	changed, err := state.Changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
 	}
 	var mine, left []string // a file of another step or of the person stays as it is, and the answer names it
 	for _, p := range changed {
-		if step.owned(p) || elementOnly(model, p) {
+		if step.Owned(p) || elementOnly(model, p) {
 			mine = append(mine, p)
 		} else {
 			left = append(left, p)
@@ -50,8 +49,8 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
-	if !slices.ContainsFunc(changed, step.owned) {
-		held, err := held(x.VCS, step)
+	if !slices.ContainsFunc(changed, step.Owned) {
+		held, err := state.Held(x.VCS, step)
 		switch {
 		case err != nil:
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -59,7 +58,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
 		}
-		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
+		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+state.Places(step))
 	}
 	if a := says(x, step); a != nil {
 		return *a
@@ -111,14 +110,14 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 }
 
 // notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.
-func notMine(model []Step, left []string) string {
+func notMine(model []state.Step, left []string) string {
 	if len(left) == 0 {
 		return ""
 	}
 	by := map[string][]string{}
 	for _, p := range left {
 		how := "git"
-		if s, ok := Owner(model, p); ok {
+		if s, ok := state.Owner(model, p); ok {
 			how = "se " + s.ID
 		}
 		by[how] = append(by[how], p)
@@ -136,7 +135,7 @@ func notMine(model []Step, left []string) string {
 
 // says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
 // is missing. nil: the output says it.
-func says(x sio.IO, step Step) *cli.Answer {
+func says(x sio.IO, step state.Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err == nil {
 		var points []string
@@ -161,7 +160,7 @@ const testLines = 12
 
 // runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
 // build must pass. It gives the trailer that records the run, or the refusal.
-func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
+func runTests(x sio.IO, step state.Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
 		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
 		return nil, &a
@@ -190,7 +189,7 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 	case want == "pass" && r.Exit != 0:
 		return refuse("the tests fail: "+command+tail, "repair the code")
 	case want == "fail" && r.Exit == 0:
-		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
+		if st, err := state.ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
 			return append(trailer, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"}), nil
 		}
 		return refuse("the tests pass before the build, so they show nothing: "+command,
@@ -211,7 +210,7 @@ var (
 )
 
 // commandFile gives the file that names the test command of a step.
-func commandFile(step Step) string {
+func commandFile(step state.Step) string {
 	for _, h := range step.Holds {
 		if h.Tests != "" {
 			return h.Command
@@ -227,50 +226,34 @@ func lastLines(s string, n int) string {
 
 // after gives what follows a checkpoint: the next step with what its output must hold, and the growth notice.
 func after(x sio.IO) []string {
-	st, err := ReadStatus(x)
+	st, err := state.ReadStatus(x)
 	if err != nil {
 		return nil
 	}
 	if st.Flow {
-		if w := st.withYou(); w != "" {
+		if w := st.WithYou(); w != "" {
 			return []string{w}
 		}
 		return []string{wstate.FlowNext, wstate.FlowRole}
 	}
 	var out []string
-	if g := Grown(x.Files, st); g != "" {
+	if g := state.Grown(x.Files, st); g != "" {
 		out = append(out, g)
 	}
 	if st.Next == nil {
-		return append(out, "every step is green: the work is done", shipLine+changeLine(st))
+		return append(out, "every step is green: the work is done", shipLine+state.ChangeLine(st))
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
 	}
-	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
+	return append(append(out, "next: "+st.Next.Label()+": write "+state.Places(*st.Next)+", then se "+st.Next.ID+state.WithYou(*st.Next)), HoldLines(*st.Next)...)
 }
 
 // shipLine says how finished work leaves the machine.
 const shipLine = "to bring it to the others: se push; to make a version of it, with the yes of the person in a terminal: se release"
 
-// changeLine says where a change of finished work comes in: at the first step it touches.
-func changeLine(st Status) string {
-	if len(st.Model) == 0 || len(st.Model[0].Owns) == 0 {
-		return ""
-	}
-	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
-}
-
-// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
-func Places(s Step) string {
-	if len(s.Owns) <= 3 {
-		return strings.Join(s.Owns, ", ")
-	}
-	return s.Owns[0] + " (and " + s.Owns[1] + " and the programs and project files of your language at the top)"
-}
-
 // HoldLines gives what the output of the step must hold, a line per thing.
-func HoldLines(s Step) []string {
+func HoldLines(s state.Step) []string {
 	var out []string
 	for _, h := range s.Holds {
 		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
@@ -287,37 +270,26 @@ func HoldLines(s Step) []string {
 // shownLeft is how many files of one owner the answer of a checkpoint names.
 const shownLeft = 5
 
-// changes gives the changed files since HEAD, every file before the first commit. Git names a repository inside this one, or
-// a linked working tree, by its folder: it is no file of this project.
-func changes(g sio.VersionControl) ([]string, error) {
-	read := func() ([]string, error) { return g.Changed("HEAD") }
-	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		read = g.Untracked
-	}
-	ps, err := read()
-	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") }), err
-}
-
 // trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
 // which a copy of the checkpoint in the message of a squash is known to be of the text there.
-func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
+func trailers(x sio.IO, model []state.Step, s state.Step) (sio.Trailers, error) {
 	f := wstate.InGit(x.VCS, x.Files)
-	_, in, err := Inputs(f, model, s)
+	_, in, err := state.Inputs(f, model, s)
 	if err != nil {
 		return nil, err
 	}
-	out, err := wstate.OutputHash(workStep(s), f)
+	out, err := wstate.OutputHash(state.WorkStep(s), f)
 	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: releases.This()}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
 // process model. It gives the model and the step, or the answer to return; again names the command to type again.
-func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
-	refuse := func(a cli.Answer) ([]Step, Step, *cli.Answer) { return nil, Step{}, &a }
-	if Mode(x) != "SE" {
-		return refuse(Foreign(x, "SE does not commit here", "commit with git"))
+func stepFor(x sio.IO, id, again string) ([]state.Step, state.Step, *cli.Answer) {
+	refuse := func(a cli.Answer) ([]state.Step, state.Step, *cli.Answer) { return nil, state.Step{}, &a }
+	if state.Mode(x) != "SE" {
+		return refuse(state.Foreign(x, "SE does not commit here", "commit with git"))
 	}
-	u, ok, err := ReadUnderWay(x.Files)
+	u, ok, err := state.ReadUnderWay(x.Files)
 	if err != nil {
 		return refuse(cli.Fail(errid.StateRead, err.Error(), again))
 	}
@@ -325,66 +297,23 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 		cause, fix := u.Said()
 		return refuse(cli.Refuse(errid.LandHalfWay, cause, fix+", then "+again))
 	}
-	if cause, fix, ok := OnDefault(x.VCS); ok {
+	if cause, fix, ok := state.OnDefault(x.VCS); ok {
 		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
-	model, err := Model(x.Files, x.VCS)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
-		return refuse(unreadable(err, "check "+ModelPath))
+		return refuse(state.Unreadable(err, "check "+state.ModelPath))
 	}
-	step, ok := findStep(model, id)
+	step, ok := state.FindStep(model, id)
 	if !ok {
 		return refuse(noStep(model, id))
 	}
 	return model, step, nil
 }
 
-// findStep gives the step id of the model, or false.
-func findStep(model []Step, id string) (Step, bool) {
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
-	if i < 0 {
-		return Step{}, false
-	}
-	return model[i], true
-}
-
 // noStep is the refusal of a step id the process model does not have, with the closest ids.
-func noStep(model []Step, id string) cli.Answer {
-	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
-}
-
-// NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is
-// here.
-const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
-
-// OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
-// writes the default branch, or the merge of the flow in a project that se-flow manages. A commit with no branch checked out, or with no default branch known, is refused as
-// well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
-// commits; with no repository the commit answers.
-// The fix is the first half of the remedy.
-func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
-	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Head("HEAD"); err != nil {
-		return "", "", false // no commit yet, or no repository
-	}
-	cur, err := g.Branch()
-	if err != nil {
-		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
-	}
-	def, remote, err := g.DefaultBranch()
-	switch {
-	case err != nil:
-		return vcs.Line(err), NameDefault, true
-	case remote == "" && cur == def:
-		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
-	case cur == def:
-		by, to := "se push", work
-		if Flow(g) {
-			by, to = "the merge of the flow", ToCard
-		}
-		return def + " is the default branch; only " + by + " writes it", to, true
-	}
-	return "", "", false
+func noStep(model []state.Step, id string) cli.Answer {
+	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, state.IDs(model)), " or "))
 }
 
 // GateNotes is the folder of what a gate asks for: the notes that its preparation settles (PS5.3), one file per preparation, and what
@@ -395,14 +324,14 @@ const GateNotes = "docs/gates/"
 // in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
-func elementOnly(model []Step, p string) bool {
+func elementOnly(model []state.Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, wstate.ChangesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
-	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
+	return !slices.ContainsFunc(model, func(s state.Step) bool { return s.Owned(p) })
 }
 
 // trailerReason holds why a person or an agent set something by hand.
@@ -431,7 +360,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 			return *no
 		}
 	}
-	held, err := held(x.VCS, step)
+	held, err := state.Held(x.VCS, step)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}

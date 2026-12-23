@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/step"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -103,7 +104,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
 	}
-	return state.BlessStep(x, s.ID)
+	return step.BlessStep(x, s.ID)
 }
 
 // issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
@@ -153,7 +154,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 
 // decision is a decision of the person with the step that it ended.
 type decision struct {
-	state.Decision
+	step.Decision
 	step string
 }
 
@@ -168,7 +169,7 @@ func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
 		if s.Gate || !slices.Contains(g.Inputs, s.ID) && !slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID }) {
 			continue
 		}
-		ds, err := state.Decided(x, s)
+		ds, err := step.Decided(x, s)
 		if err != nil {
 			return nil, err
 		}

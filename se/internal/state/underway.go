@@ -24,7 +24,7 @@ type UnderWay struct {
 }
 
 // ReadUnderWay gives the record; ok is false when no command has the tree. With an error nobody knows: uncommitted
-// changes may be put aside.
+// Changes may be put aside.
 func ReadUnderWay(f sio.Files) (u UnderWay, ok bool, err error) {
 	b, err := f.Read(UnderWayPath)
 	if errors.Is(err, sio.ErrNotFound) {

@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"strings"
@@ -10,21 +10,22 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	st "se/internal/settings"
+	"se/internal/state"
 )
 
 // T2 (ST1.5, DEC-U13, DEC-U66): se.yaml marks an SE project; a folder with only se.toml is foreign.
 func TestSeYamlMarksTheProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	if m := Mode(x); m != "SE" {
+	if m := state.Mode(x); m != "SE" {
 		t.Fatalf("with se.yaml: %s", m)
 	}
 	_ = tree.Remove("se.yaml", st.ModuleName)
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	if m := Mode(x); m != "foreign" {
+	if m := state.Mode(x); m != "foreign" {
 		t.Fatalf("with only se.toml: %s", m)
 	}
 	_ = tree.Seed("se.yaml", []byte("runme:\n  run: node $here/x.js\n"))
-	if m := Mode(x); m != "foreign" {
+	if m := state.Mode(x); m != "foreign" {
 		t.Fatalf("with only the section of another tool: %s", m)
 	}
 }
@@ -33,15 +34,15 @@ func TestSeYamlMarksTheProject(t *testing.T) {
 func TestLayersReadSeYaml(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("rule:\n  chk-035:\n    level: warning\nlearn.retro_every: 10\n"))
-	in := Read(x, schema, "")
-	if v, err := in.Get("rule.chk-035.level"); err != nil || v != (Value{"warning", "project"}) {
+	in := state.Read(x, schema, "")
+	if v, err := in.Get("rule.chk-035.level"); err != nil || v != (state.Value{Value: "warning", Scope: "project"}) {
 		t.Fatalf("nested: %+v %v", v, err)
 	}
-	if v, err := in.Get("learn.retro_every"); err != nil || v != (Value{10, "project"}) {
+	if v, err := in.Get("learn.retro_every"); err != nil || v != (state.Value{Value: 10, Scope: "project"}) {
 		t.Fatalf("dotted: %+v %v", v, err)
 	}
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("learn.retro_every: 5\n"))
-	if v, err := Read(x, schema, "c1").Get("learn.retro_every"); err != nil || v != (Value{5, "chat"}) {
+	if v, err := state.Read(x, schema, "c1").Get("learn.retro_every"); err != nil || v != (state.Value{Value: 5, Scope: "chat"}) {
 		t.Fatalf("chat: %+v %v", v, err)
 	}
 }

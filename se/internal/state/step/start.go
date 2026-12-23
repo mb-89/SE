@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"cmp"
@@ -16,6 +16,7 @@ import (
 	"se/internal/process"
 	"se/internal/process/foreign"
 	"se/internal/settings"
+	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 
@@ -29,20 +30,20 @@ import (
 // (F13, F14).
 func Start(x sio.IO, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
-	if Mode(x) != "SE" {
+	if state.Mode(x) != "SE" {
 		lines := shell
-		if !InRepo(x.VCS) { // se new needs a name here
+		if !state.InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: no project here yet: not a Git repository. What the person wants to build is a new project: "+
 				"SE's process counts, and it begins with your questions",
 				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"))
 		} else {
 			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here")
-			if empty(x.Files) {
+			if state.Empty(x.Files) {
 				lines = append(lines, "next: se new (makes it an SE project)")
 			} else {
-				lines = append(lines, mayJoin) // a next step would lead away from the project's rules
+				lines = append(lines, state.MayJoin) // a next step would lead away from the project's rules
 			}
-			if Source(ev) != "resume" && !empty(x.Files) { // a chat that goes on has them; an empty folder has none
+			if Source(ev) != "resume" && !state.Empty(x.Files) { // a chat that goes on has them; an empty folder has none
 				rules, err := foreign.Read(x.Files, x.VCS)
 				a := cli.Result(strings.Join(append(lines, rules.Text()), "\n"))
 				if err != nil {
@@ -53,22 +54,22 @@ func Start(x sio.IO, ev sio.Event) cli.Answer {
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
-	lines, own := Machinery(x)
+	lines, own := state.Machinery(x)
 	lines = append(lines, shell...)
-	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
+	if cause, fix, ok := state.OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
-	var st Status
+	var st state.Status
 	var err error
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
-		_, err = Model(x.Files, x.VCS)
+		_, err = state.Model(x.Files, x.VCS)
 	case "compact", "clear": // the agent lost its context (F6): the state; se next names a note that somebody left
-		if st, err = ReadStatus(x); st.Model != nil {
+		if st, err = state.ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
 		}
 	}
-	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
+	if u, ok, _ := state.ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
 		cause, fix := u.Said()
 		lines = append(lines, cause+"; remedy: "+fix)
 	}
@@ -81,7 +82,7 @@ func Start(x sio.IO, ev sio.Event) cli.Answer {
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
-		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
+		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+state.ModelPath+", then se state")
 	}
 	return a
 }
@@ -92,7 +93,7 @@ const sizeSaid = ".se/size.said.txt"
 // SizeNote says once on each machine, at the first start, that the project goes on with the full process though it sets
 // no size; "" else. A project with a process of its own has no size.
 func SizeNote(x sio.IO) string {
-	if Mode(x) != "SE" {
+	if state.Mode(x) != "SE" {
 		return ""
 	}
 	if _, err := x.Files.Read(sizeSaid); err == nil {
@@ -101,7 +102,7 @@ func SizeNote(x sio.IO) string {
 	if own, err := process.ModelFiles(x.Files); err != nil || len(own) > 0 || !process.GoesOn(x.Files, x.VCS) {
 		return ""
 	}
-	_ = x.Files.Write(sizeSaid, []byte("said\n"), owner) // else the next start says it again
+	_ = x.Files.Write(sizeSaid, []byte("said\n"), state.Element) // else the next start says it again
 	return "SE: the commits of this project hold steps of the full process, so it goes on with that one; the setting " +
 		process.SizeKey + " in " + settings.ProjectFile + ", small or full, decides it"
 }
@@ -127,25 +128,6 @@ func agentShell(x sio.IO) []string {
 	}
 	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
 }
-
-// Machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
-// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
-// keeps them, or the closed finding when the check passes.
-func Machinery(x sio.IO) ([]string, api.Finding) {
-	causes := install.Verify(x)
-	if len(causes) == 0 {
-		return nil, api.Closed(machineryRule, "installed SE")
-	}
-	var lines []string
-	for _, c := range causes {
-		lines = append(lines, "critical: "+c+"; remedy: RUNME setup repair")
-	}
-	return lines, api.Finding{Rule: machineryRule, Path: "installed SE", Severity: "critical",
-		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
-}
-
-// machineryRule is SE's rule of its own machinery not in force (C05 chk-043).
-const machineryRule = string(errid.SetupBroken)
 
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
 // its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or

@@ -1,10 +1,11 @@
-package state
+package step
 
 import (
 	"strings"
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/state"
 )
 
 // Story 8: each end of a step keeps the list of the documents: those of the steps in their order, then the others. A line
@@ -59,7 +60,7 @@ func TestTheManifestListsEachDocument(t *testing.T) {
 // Story 8: a reader begins with README.md, and it leads to the documents. The README is the person's: SE asks, and writes nothing.
 func TestTheReadmeNamesTheDocuments(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	build := Step{ID: "build", Owns: []string{"README.md"}}
+	build := state.Step{ID: "build", Owns: []string{"README.md"}}
 	for _, c := range []struct {
 		readme, list string
 		refused      bool
@@ -84,7 +85,7 @@ func TestTheReadmeNamesTheDocuments(t *testing.T) {
 			t.Errorf("the README is %q now", b)
 		}
 	}
-	if a := lead(x, Step{ID: "need", Owns: []string{"docs/need.md"}}); a != nil {
+	if a := lead(x, state.Step{ID: "need", Owns: []string{"docs/need.md"}}); a != nil {
 		t.Errorf("a step with no README: %+v", a)
 	}
 }
@@ -99,8 +100,8 @@ func TestTheListKeepsTheWordsOfThePerson(t *testing.T) {
 		for p, s := range map[string]string{"docs/need.md": "x", "docs/more.md": "x", manifestPath: form(old)} {
 			_ = tree.Seed(p, []byte(s))
 		}
-		step := Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
-		if _, err := list(x, []Step{step}, step, nil); err != nil {
+		step := state.Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
+		if _, err := list(x, []state.Step{step}, step, nil); err != nil {
 			t.Fatal(err)
 		}
 		if b, _ := tree.Read(manifestPath); string(b) != form(want) {
@@ -117,9 +118,9 @@ func TestTheListHasEachDocumentOnce(t *testing.T) {
 		x, tree, _ := project(t, "work")
 		_ = tree.Seed("docs/need.md", []byte("x"))
 		_ = tree.Seed(manifestPath, []byte(above+line))
-		step := Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
+		step := state.Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
 		for range 3 {
-			if _, err := list(x, []Step{step}, step, nil); err != nil {
+			if _, err := list(x, []state.Step{step}, step, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

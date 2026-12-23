@@ -76,9 +76,9 @@ func ReadStatus(x sio.IO) (Status, error) {
 		return st, nil
 	}
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) { // before the first commit nothing is compared: what is there is written
-		ps, _ := changes(g)
+		ps, _ := Changes(g)
 		for _, s := range model {
-			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.owned(p) }); len(mine) > 0 {
+			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.Owned(p) }); len(mine) > 0 {
 				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
 			}
 		}
@@ -96,12 +96,12 @@ func ReadStatus(x sio.IO) (Status, error) {
 func workSteps(model []Step) []wstate.Step {
 	out := make([]wstate.Step, len(model))
 	for i, s := range model {
-		out[i] = workStep(s)
+		out[i] = WorkStep(s)
 	}
 	return out
 }
 
-func workStep(s Step) wstate.Step {
+func WorkStep(s Step) wstate.Step {
 	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
 		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate}
 }
@@ -109,11 +109,11 @@ func workStep(s Step) wstate.Step {
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
 // InputHash, which covers the step's definition hash too).
 func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err error) {
-	return wstate.InputHash(workSteps(model), workStep(s), f)
+	return wstate.InputHash(workSteps(model), WorkStep(s), f)
 }
 
-// held says whether HEAD holds an owned path of the step (C42).
-func held(g sio.VersionControl, s Step) (bool, error) {
+// Held says whether HEAD holds an owned path of the step (C42).
+func Held(g sio.VersionControl, s Step) (bool, error) {
 	c, err := g.Head("HEAD")
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return false, nil
@@ -121,7 +121,7 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return wstate.Holds(g, c.ID, workStep(s))
+	return wstate.Holds(g, c.ID, WorkStep(s))
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
@@ -223,10 +223,10 @@ func (st Status) Lines() []string {
 	}
 	for _, p := range []struct {
 		name string
-		ids  []string
+		IDs  []string
 	}{{"green", st.Green}, {"out of date", st.OutOfDate}, {"unknown", st.Unknown}} {
-		if len(p.ids) > 0 {
-			parts = append(parts, p.name+": "+st.ranges(p.ids))
+		if len(p.IDs) > 0 {
+			parts = append(parts, p.name+": "+st.ranges(p.IDs))
 		}
 	}
 	if len(st.Open) > 0 {
@@ -236,7 +236,7 @@ func (st Status) Lines() []string {
 	switch {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
-		if w := st.withYou(); w != "" {
+		if w := st.WithYou(); w != "" {
 			lines = append(lines, w)
 		}
 	case st.Next != nil:
@@ -246,7 +246,7 @@ func (st Status) Lines() []string {
 		}
 		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
-		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
+		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+ChangeLine(st)), "; ")}, st.Early...)
 	}
 	if st.Local != "" {
 		lines = append(lines, st.Local)
@@ -262,13 +262,13 @@ func (st Status) Lines() []string {
 	return lines
 }
 
-// withYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,
+// WithYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,
 // and for a project that did not take the full process.
-func (st Status) withYou() string {
+func (st Status) WithYou() string {
 	if len(st.OutOfDate) == 0 || st.Size != process.Full { // Next is nil in a project of the flow
 		return ""
 	}
-	next, _ := findStep(st.Model, st.OutOfDate[0])
+	next, _ := FindStep(st.Model, st.OutOfDate[0])
 	if next.End != process.EndYes {
 		return ""
 	}
@@ -283,7 +283,7 @@ func (st Status) withYou() string {
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id
 // before its last "."), is shown as "first-last".
-func (st Status) ranges(ids []string) string {
+func (st Status) ranges(IDs []string) string {
 	chapter := func(id string) string {
 		if i := strings.LastIndex(id, "."); i > 0 {
 			return id[:i]
@@ -293,12 +293,12 @@ func (st Status) ranges(ids []string) string {
 	var out []string
 	for i := 0; i < len(st.Model); {
 		s := st.Model[i]
-		if !slices.Contains(ids, s.ID) {
+		if !slices.Contains(IDs, s.ID) {
 			i++
 			continue
 		}
 		j := i
-		for j+1 < len(st.Model) && slices.Contains(ids, st.Model[j+1].ID) && chapter(s.ID) != "" &&
+		for j+1 < len(st.Model) && slices.Contains(IDs, st.Model[j+1].ID) && chapter(s.ID) != "" &&
 			chapter(st.Model[j+1].ID) == chapter(s.ID) {
 			j++
 		}
@@ -312,8 +312,8 @@ func (st Status) ranges(ids []string) string {
 	return strings.Join(out, ", ")
 }
 
-// mayJoin is what SE still recommends in a project that is not its own: the choice of the person, and no next step.
-const mayJoin = "se new makes it an SE project, when the person wants that"
+// MayJoin is what SE still recommends in a project that is not its own: the choice of the person, and no next step.
+const MayJoin = "se new makes it an SE project, when the person wants that"
 
 // State is `se state` (C03); with --json the state as JSON. SE's own failures (E6's open critical findings, such
 // as "op-log not written since <time>", C06 error 1) come as warnings.
@@ -323,11 +323,11 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	if len(args) == 0 && Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
 		return cli.Result(msg.NoMarker + ". Follow its own rules; SE keeps no steps here and refuses nothing\n" +
-			"se check --all gives advice; " + mayJoin)
+			"se check --all gives advice; " + MayJoin)
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+ModelPath)
+		return Unreadable(err, "check "+ModelPath)
 	}
 	var a cli.Answer
 	if len(args) == 1 {
@@ -354,4 +354,23 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return a.Report(st.Found...)
+}
+
+// ChangeLine says where a change of finished work comes in: at the first step it touches.
+func ChangeLine(st Status) string {
+	if len(st.Model) == 0 || len(st.Model[0].Owns) == 0 {
+		return ""
+	}
+	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
+}
+
+// YesForm is the command that ends a step with the yes of the person.
+func YesForm(s Step) string { return "se " + s.ID + ` --decided "<what>" --yes "<their words>"` }
+
+// WithYou says how a step that the person ends is done, for the agent; "" for any other step.
+func WithYou(s Step) string {
+	if s.End != process.EndYes {
+		return ""
+	}
+	return "; this step is done with the person: ask what you lack, show the output, and end it with their own words: " + YesForm(s)
 }

@@ -1,4 +1,4 @@
-package state
+package step
 
 import (
 	"strings"
@@ -9,6 +9,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 )
 
@@ -80,7 +81,7 @@ func TestTheYesStandsInTheCommitOfTheStep(t *testing.T) {
 	if a := CommitStep(x, "1.1", Ending{Said: said}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	model, err := Model(x.Files, x.VCS)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestTheYesStandsInTheCommitOfTheStep(t *testing.T) {
 	if _, err := g.Show("HEAD", "docs/gates/decided-1.1.md"); err != nil {
 		t.Errorf("the commit lacks the decisions: %v", err)
 	}
-	if st, err := ReadStatus(x); err != nil || !st.Is("1.1", "green") {
+	if st, err := state.ReadStatus(x); err != nil || !st.Is("1.1", "green") {
 		t.Errorf("the step is not green: %v %v", st.OutOfDate, err)
 	}
 	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests all brakes.\n"))
@@ -115,7 +116,7 @@ func TestAStepWithYouIsNamedInAProjectOfTheFlow(t *testing.T) {
 	_ = tree.Seed(".flow/flow.html", []byte("the flow tool"))
 	for yaml, want := range map[string]bool{"components: {se: {config: {process: {process.size: full}}}}\n": true, "components: {se: {config: {process: {process.size: full, process.with-person: 0}}}}\n": false, "project: {}\n": false} {
 		_ = tree.Seed("se.yaml", []byte("project: {}\n"+strings.TrimPrefix(yaml, "project: {}\n")))
-		st, err := ReadStatus(x)
+		st, err := state.ReadStatus(x)
 		if err != nil {
 			t.Fatal(err)
 		}

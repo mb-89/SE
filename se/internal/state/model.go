@@ -54,15 +54,15 @@ func (s Step) Label() string { return strings.TrimSpace(s.ID + " " + s.Title()) 
 // Owner gives the step of the model whose owned paths hold p, or false.
 func Owner(model []Step, p string) (Step, bool) {
 	for _, s := range model {
-		if s.owned(p) {
+		if s.Owned(p) {
 			return s, true
 		}
 	}
 	return Step{}, false
 }
 
-// owned says whether p is in the step's owned paths. The paths have the forms of wstate.OwnerOf.
-func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
+// Owned says whether p is in the step's owned paths. The paths have the forms of wstate.OwnerOf.
+func (s Step) Owned(p string) bool { return s.ownerOf(p) != "" }
 
 // ownerOf gives the owned path of the step that holds p, or "".
 func (s Step) ownerOf(p string) string { return wstate.OwnerOf(s.Owns, p) }
@@ -142,7 +142,7 @@ func StepCall(x sio.IO, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s, ok := findStep(model, a.ID); ok {
+	if s, ok := FindStep(model, a.ID); ok {
 		return s, nil
 	}
 	return nil, fmt.Errorf("no step %s in the process model", a.ID)
@@ -150,13 +150,13 @@ func StepCall(x sio.IO, args json.RawMessage) (any, error) {
 
 // Gates gives the ids of the gates of the process model, in model order: the steps with `gate: true` (C42).
 func Gates(model []Step) []string {
-	ids := []string{}
+	IDs := []string{}
 	for _, s := range model {
 		if s.Gate {
-			ids = append(ids, s.ID)
+			IDs = append(IDs, s.ID)
 		}
 	}
-	return ids
+	return IDs
 }
 
 // GatesCall is the call E2.gates: {} -> the gate ids of the process model (C42).
@@ -169,10 +169,10 @@ func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
 }
 
 // Judged says whether the person decides on the step by its report: it is a gate.
-func (s Step) Judged() bool { return workStep(s).Judged() }
+func (s Step) Judged() bool { return WorkStep(s).Judged() }
 
-// ids gives the ids of the steps.
-func ids(model []Step) []string {
+// IDs gives the ids of the steps.
+func IDs(model []Step) []string {
 	out := make([]string, len(model))
 	for i, s := range model {
 		out[i] = s.ID
@@ -199,4 +199,21 @@ type Item struct {
 	ID, Kind, Gate, Path string
 	Title, State, Reason string // State is "backlogged" for an item in the backlog, with its Reason
 	Traces               []string
+}
+
+// FindStep gives the step id of the model, or false.
+func FindStep(model []Step, id string) (Step, bool) {
+	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
+	if i < 0 {
+		return Step{}, false
+	}
+	return model[i], true
+}
+
+// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
+func Places(s Step) string {
+	if len(s.Owns) <= 3 {
+		return strings.Join(s.Owns, ", ")
+	}
+	return s.Owns[0] + " (and " + s.Owns[1] + " and the programs and project files of your language at the top)"
 }

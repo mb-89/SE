@@ -1,7 +1,8 @@
-package state
+package step
 
 import (
 	"errors"
+	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -19,7 +20,7 @@ import (
 )
 
 // schema is the key schema of the tests.
-var schema = Schema{"rule.chk-031.on": true, "rule.chk-035.level": "error", "learn.retro_every": 20}
+var schema = state.Schema{"rule.chk-031.on": true, "rule.chk-035.level": "error", "learn.retro_every": 20}
 
 // project is an SE project whose se.yaml at HEAD sets rule.chk-031.on, on the branch.
 func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
@@ -210,8 +211,8 @@ func TestStartLogsTheHarnessVersion(t *testing.T) {
 func TestOldPlaceNotRead(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("release.branch: old\n"))
-	s := NewSchema(schema, Schema{"release.branch": "release"})
-	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
+	s := state.NewSchema(schema, state.Schema{"release.branch": "release"})
+	if v, _ := state.Read(x, s, "").Get("release.branch"); v.Value != "release" {
 		t.Errorf("read %v; want the default release", v.Value)
 	}
 }
@@ -219,13 +220,13 @@ func TestOldPlaceNotRead(t *testing.T) {
 // C02 error 4 (CR-5 D16): a project with no remote is one person's own: there the default branch is the work branch.
 func TestTheDefaultBranch(t *testing.T) {
 	_, _, g := project(t, "main")
-	if _, _, refused := OnDefault(g); refused {
+	if _, _, refused := state.OnDefault(g); refused {
 		t.Fatal("no remote: the default branch takes the checkpoint")
 	}
 	if err := g.AddRemote("origin", "/o"); err != nil {
 		t.Fatal(err)
 	}
-	if cause, _, _ := OnDefault(g); cause != "main is the default branch; only se push writes it" {
+	if cause, _, _ := state.OnDefault(g); cause != "main is the default branch; only se push writes it" {
 		t.Fatalf("got %q", cause)
 	}
 }
@@ -235,28 +236,28 @@ func TestTheDefaultBranch(t *testing.T) {
 // map has no keys.
 func TestSettingsAreYAML(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block", "list": ""})
-	get := func(key, chat string, want Value, whole bool) {
+	schema := state.NewSchema(schema, map[string]any{"guard.files.outside": "block", "list": ""})
+	get := func(key, chat string, want state.Value, whole bool) {
 		t.Helper()
-		if v, err := Read(x, schema, chat).Get(key); (err == nil) != whole || v != want {
+		if v, err := state.Read(x, schema, chat).Get(key); (err == nil) != whole || v != want {
 			t.Errorf("%s: %+v %v, want %+v", key, v, err, want)
 		}
 	}
 	_ = tree.Seed("se.yaml", []byte("\"learn\":\n  'retro_every': 10\nrule:\n  chk-035:\n    level: {value: warning, why: old book}\nlist:\n  - a\n  - b = c\ncomponents: {se: {config: {checks: {guard.files.outside: {value: warn, why: r}}}}}\n"))
-	get("learn.retro_every", "", Value{10, "project"}, true)
-	get("rule.chk-035.level", "", Value{"warning", "project"}, true)
-	get("list", "", Value{`["a", "b = c"]`, "project"}, true)
-	get("rule.chk-031.on", "", Value{true, "default"}, true)
+	get("learn.retro_every", "", state.Value{Value: 10, Scope: "project"}, true)
+	get("rule.chk-035.level", "", state.Value{Value: "warning", Scope: "project"}, true)
+	get("list", "", state.Value{Value: `["a", "b = c"]`, Scope: "project"}, true)
+	get("rule.chk-031.on", "", state.Value{Value: true, Scope: "default"}, true)
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("learn.retro_every: often\nrule.chk-031.on: 1\nrule.chk-035.level: loud\nguard.files.outside: \"off\"\n"))
-	get("learn.retro_every", "c1", Value{10, "project"}, false)
-	get("rule.chk-031.on", "c1", Value{true, "default"}, false)
-	get("rule.chk-035.level", "c1", Value{"warning", "project"}, false)
-	get("guard.files.outside", "c1", Value{"warn", "project"}, false)
-	get("learn.retro_evry", "", Value{}, false)
-	if got, want := OffDefault(x, NewSchema(schema, map[string]any{"list": `["a", "b = c"]`})), []string{"guard.files.outside = warn (by the person: reason r)",
+	get("learn.retro_every", "c1", state.Value{Value: 10, Scope: "project"}, false)
+	get("rule.chk-031.on", "c1", state.Value{Value: true, Scope: "default"}, false)
+	get("rule.chk-035.level", "c1", state.Value{Value: "warning", Scope: "project"}, false)
+	get("guard.files.outside", "c1", state.Value{Value: "warn", Scope: "project"}, false)
+	get("learn.retro_evry", "", state.Value{}, false)
+	if got, want := state.OffDefault(x, state.NewSchema(schema, map[string]any{"list": `["a", "b = c"]`})), []string{"guard.files.outside = warn (by the person: reason r)",
 		"learn.retro_every = 10 (default 20)", "rule.chk-035.level = warning (by the person: reason old book)"}; !slices.Equal(got, want) {
 		t.Errorf("off their default: %q", got)
 	}
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: [\n"))
-	get("learn.retro_every", "", Value{20, "default"}, false)
+	get("learn.retro_every", "", state.Value{Value: 20, Scope: "default"}, false)
 }
