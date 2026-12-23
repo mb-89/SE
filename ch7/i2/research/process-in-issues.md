@@ -3,7 +3,8 @@
 Draft for the owner. It covers all but the gates; another session changes those. Question 1 and the pages are answered.
 
 **Bottom line.** Up to the chapter of one setting, each step is done together with you, in a session. The default is chapter 4.
-After it an agent hands in, and only 11 steps wait for your bless. The rest goes in when its checks are green.
+There your yes in the chat ends a step, and you bless once for each chapter: its gate. After it, 11 steps wait for your bless.
+The rest goes in when its checks are green.
 SE starts no web server and opens no browser. It makes a page as a file, and the agent shows it in the session.
 
 Settings, the retro, notes and quick questions stay as they are. No second way is built: no button for a gate, a release, a
@@ -17,13 +18,13 @@ two lines that SE can read: `SE-Issue: <owner/name>#<number>` and `SE-Blessed: <
 One setting: `process.with-person`, beside `process.size`. It is the number of the last chapter whose every step is done with
 you. Only you change it.
 
-| Value | Done with you | Waits for your bless | Goes in when green |
+| Value | Ends with your yes in the chat | Waits for your bless in the cockpit | Goes in when green |
 |---|---|---|---|
 | 0, never | 0 | 21 | 35 |
-| **4, the default** | **32** | **11** | **13** |
-| 5 | 41 | 6 | 9 |
-| 6 | 52 | 2 | 2 |
-| 7, always | 56 | 0 | 0 |
+| **4, the default** | **28** | **15** (4 gates, then 11) | **13** |
+| 5 | 36 | 11 | 9 |
+| 6 | 46 | 8 | 2 |
+| 7, always | 49 | 7 | 0 |
 
 The full process has 60 steps, counted from the process that SE loads. Four are the packages of chapter 7 (7.1 to 7.4). They are
 issues already and keep their own rules, so 56 are left.
@@ -49,12 +50,14 @@ issues already and keep their own rules, so 56 are left.
 | Where | In a session that you are in | A worker or a run, alone |
 | Who starts it | You: `/se:next` names it, you say yes | The integrator |
 | How | The agent asks, proposes and shows. You decide each choice. Your words go into the output at once. | The agent works it to the end |
-| Your yes | For this step only. The next step begins with its own questions. | On until the next step that waits for you |
-| In the cockpit | It stands there from its start, with the mark `se:with-person` | It stands there from its start |
-| End | `se <step>` checks it. You bless its issue. | You bless its issue, or it goes in when green |
-| A gate | A fresh agent reviews. You go through its findings in the session, then bless. | The issue comes when the reviewer says "passed" |
+| In the cockpit | One issue for each chapter, from its start, with the mark `se:with-person` | One issue for each step |
+| Your yes | It ends the step, and counts for this step only | A bless of the issue. The agents go on until the next step that waits for you. |
+| A gate | A fresh agent reviews. You go through its findings in the session. | The same, without you |
+| The end of a chapter | You bless the issue of the gate | You bless the issue of the gate |
 
-An agent cannot bless for you, also not when you say yes in the chat. So each step ends with one bless in the cockpit.
+**You decide each thing once.** SE writes your yes into the output of the step: what you decided, your words, the time, and
+`by: session`. It never counts as an act of yours, for an agent wrote it. The issue of the gate lists all of them with your words.
+There you see a wrong one, and your bless is the proof.
 
 ## 2. Pages
 
@@ -73,21 +76,21 @@ An agent cannot bless for you, also not when you say yes in the chat. So each st
 | #2563 Confirm on a page | Close | Built, about 1,500 lines with tests. A file cannot prove who pressed. You type a setting in the chat, and answer a retro there. |
 | #2564 Cockpit frame | Keep, smaller text | Not built. The menu goes: a file has no address to link to. The test that all filters read the same stays. |
 | #2570 Settings view | Close | Not built. `/se:cfg get *` shows each setting with its source, and you type the change. |
-| #2572 Retro page | Keep, smaller text | The report is built, with its decisions. The keys and "Send" go: you answer in the chat. |
+| #2572 Retro page | Keep, smaller text | The report is built, with its decisions. The keys and "Send" go: you answer in the chat, and the agent writes it down with `by: session`. |
 
-Three more follow:
+Three more touch it:
 
 | Design | What to do |
 |---|---|
 | **#2661 Pages on the real hub** | **Close it first.** It is the web server: blessed, not built. It starts by itself once you bless the result of #2662. Its rest is `new-returned-copy.txt`. |
-| #2614 Decisions of the retro | Change: the agent writes your answer from the chat. Each blessed decision still becomes an issue with its own bless. |
+| #2614 Decisions of the retro | No change: it is started. Its answers need a press on a page. #2572 brings in the way from the chat instead. |
 | #2568 Process view | Change: a file that the agent shows, not a live page. It still comes last, if you want it. |
 
 ## 3. Steps and acts
 
 | Step or act | Today, or as planned | As an issue | What falls away |
 |---|---|---|---|
-| Steps of chapters 1 to 4 (28, without the gates) | Files, ended with `se <step>`. | **Done with you** (section 1). **Bless:** what you decided together. | The agent's run through several steps in one go. |
+| Steps of chapters 1 to 4 (28, without the gates) | Files, ended with `se <step>`. | No issue of their own. They are worked in the issue of the chapter's gate, and your yes in the chat ends each. | The agent's run through several steps in one go. |
 | Steps of chapters 5 and 6 (18, without the gates), the kickoff of 7, its gate preparation, the prose review | The same. | **In:** the step's output. **Bless:** 5.0, 5.1, 5.2, 5.5, 6.0, 6.1, 6.7 and 7.0; the other 13 go in when green. **Back:** redo it with your words. | Little: `se <step>` still checks and commits the output. |
 | Plan (6.7) | `plan/bless` in the contracts; no program answers it. | **In:** the packages and their order. **Bless:** the order; then the agent files them under a milestone. **Back:** cut or order again. | `plan/bless` |
 | Packages (chapter 7) | Issues already. | No change. | `work/bless` and `work/send-back`: no program answers them. |
@@ -112,7 +115,7 @@ Three more follow:
 
 1. **Stop the second way.** Close #2661 first. Then change the designs in sections 2 and 6.
 2. **One small issue form,** called `step`: one hand-in, one bless. It is built on `work/step-issue` of se-flow.
-3. **The slider** (section 7). It needs the form.
+3. **The slider** (section 7): two issues, the one in se-flow first.
 4. **Late ideas, removals and the backlog of items.** They only change files, so the merge does the whole act.
 5. **One chapter as a trial, with you.** If it is good, the other chapters follow. Open point 1 of #2516 comes first: whether SE's
    process takes over chapters 5 to 7 at all.
@@ -139,31 +142,18 @@ The gate designs #2515 to #2519 belong to the other session.
 
 ## 7. What must change in the code
 
-Nothing of it is built. se-flow is read at `main` 62bdbcf and `work/step-issue` d8195b4, SE at `work/v7.3.0`. Sizes are
-estimates, without tests.
+Two designs, not built and not on GitHub yet. Sizes are estimates, without tests.
 
-**Today no rule keeps the integrator away.** The mark `se:with-person` stops only the runner. The integrator starts a worker
-session for a marked issue, and you are not in it.
+| Design | In | What it does | Size |
+|---|---|---|---|
+| [new-step-before-its-result.txt](process-in-issues/new-step-before-its-result.txt) | se-flow, on top of `work/step-issue` | A step stands in the cockpit before it is done. Nobody starts one with the mark. One with `bless: no` goes in when green. | 110 lines |
+| [new-steps-with-the-person.txt](process-in-issues/new-steps-with-the-person.txt) | SE, on top of `work/gate-issue` | The setting, who ends a step, your yes in the output, the list in the gate, the rules of the agent, the story and its cases | 250 lines |
 
-| Where | Change | Size |
-|---|---|---|
-| SE, `se/internal/process/module.yaml` | The setting `process.with-person`: a whole number from 0 to 7, default 4 | 3 lines, and the golden lists |
-| SE, `se/internal/process/steps.go` | Is a step with the person? Its `Chapter` is there already (`model.go`). | 10 lines |
-| SE, `se/process/`: `model/step.cue`, `chapters/kickoff.cue`, `gates/gates.cue`, `ch4.cue` to `ch6.cue` | A field that says "the person chooses here". True for a kickoff, a gate, and 4.2, 4.4, 5.1, 5.2, 5.5, 6.1, 6.7. | 12 lines, 10 in `model.go` |
-| SE, `se/process/chapters/5-8/ch6.cue`, step 6.1 | "Walk (agent with the person)" becomes "the agent drafts, the person decides at the bless" | 1 line |
-| SE, `se/internal/agent/agents/se.md` | Two rules say the opposite today: "work to the end without another question", and "write the outputs of several steps in one go". Up to the slider: one step, its questions, your decisions, then the next. | 5 lines, and a trial in a real session |
-| SE, `se/internal/work/state/flow.go` and `next.go` | In a project with the flow, `/se:next` names no step of SE. It must name the step that is due with the person. | 20 lines |
-| SE, `se/internal/app/handin.go` on `work/gate-issue` | It writes the issue of a gate. It must write the issue of each step, at its start, with the mark, and say whether it needs a bless. | 60 lines |
-| se-flow, `src/pull.js` | One more filter for each role: a `step` with the mark is given to nobody. `propose` and `round` use the same order, so the integrator starts nothing. `claim` by number still works. | 8 lines |
-| se-flow, `flow.json` | The mark says "no runner takes it": add the integrator. Two moves for a `step`: made without its result, and from ready to build. The filter gets its name. The dispatcher "works no issue itself": but a step with the person, it does. | 30 lines |
-| se-flow, `src/acts.js`, `src/engine.js`, `src/template/step.js` on `work/step-issue` | `new step` takes only a finished result today. It must also make the issue at the start, and set the mark. | 30 lines |
-| se-flow, `src/merge.js` on `work/step-issue` | "No rule lets a step in without the person" (R2.e). The 13 steps must go in when S1 and S2 are green and no point asks you. | 12 lines |
-| se-flow, `src/roles.js`, `SPEC.md` (R2.e, R3.b) | How a session starts such a step: the dispatcher names it, claims it on your yes, and works it with you. | 10 lines |
-| se-flow, the page | Nothing. An issue with the mark shows "for a session or you" today. | 0 |
+Three things are the other way today:
 
-An issue that is no step, such as a page design, can have the mark too. The integrator still starts a session for it. To hold
-these back as well, the tool must know who set the mark, for a stopped run sets it too: `markedBy` in `src/merge.js` can
-tell. That is 15 more lines, and part of the same issue.
+- The mark `se:with-person` stops only the runner. The integrator starts a worker session for a marked issue, and you are not in it.
+- "No rule lets a step in without the person" (R2.e of se-flow). So none of the 13 steps can go in when green.
+- `se.md` tells the agent: "work to the end without another question", and "write the outputs of several steps in one go".
 
 ## 8. Questions for you
 

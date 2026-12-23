@@ -1,0 +1,203 @@
+---
+template: work-item
+template_version: 2
+kind: feature
+element: Process
+serves: ["F8.c", "F8.d", "F7.b", "F61.d"]
+blocked_by: ["#2516"]
+where: ["se/internal/process/module.yaml", "se/internal/process/steps.go", "se/internal/process/model.go", "se/process/model/step.cue", "se/process/chapters/", "se/process/gates/gates.cue", "se/internal/state/checkpoint.go", "se/internal/state/decided.go (new)", "se/internal/app/target.go", "se/internal/app/handin.go", "se/internal/work/state/", "se/internal/work/next.go", "se/internal/agent/agents/se.md", "stories/story-03-continue-a-project.md", "se/tests/cases/S3.json"]
+refs: ["#2516: the gate is an issue, with handin.go", "#2985: every process step as an issue", "ch7/i2/research/process-in-issues.md, sections 1 and 7", "ch7/i2/research/process-in-issues/new-step-before-its-result.txt: the part in se-flow"]
+inherited: ["#2985, OP1: which steps wait for the person"]
+guidance: [work agent, Go code, interfaces, prompts]
+design_api: true
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+estimate_min: 150
+---
+# The first chapters are done with the person
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | From the owner's answer to OP1 of #2985. |
+
+## Overview
+
+Goal: you are there at every step of the design input, and you decide each thing once.
+
+One setting, `process.with-person`, names the last chapter whose every step is done with you. The default is 4; 0 is never, 7 is
+always. You change it with `/se:cfg set`.
+
+**Up to that chapter:**
+
+- A step runs in a session with you. The agent asks, proposes and shows. You decide.
+- Your yes in the chat ends the step. There is nothing to press.
+- SE writes your yes into the output of the step: your words, what you decided, the time, and `by: session`. It never counts as
+  an act of yours, for an agent wrote it.
+- At the end of the chapter you bless one issue in the cockpit: the gate. It lists each decision with your words. So you see there
+  when an agent wrote down something wrong.
+- From its start the chapter stands in the cockpit as one issue with the mark for a person. No worker takes it.
+
+**After that chapter:**
+
+- Each step is an issue, and the agents work on without asking.
+- 11 steps wait for your bless: the kickoffs, the gates, and the five steps with a real choice (5.1, 5.2, 5.5, 6.1, 6.7).
+- The other 13 go in when their checks are green.
+
+The packages of chapter 7 and the small process stay as they are. Without the flow tool there are no issues: then the five
+choices and the kickoffs also end with your yes in the chat, and you give the gate in your terminal, as #2516 says.
+
+Outcome: up to the chapter of one setting, each step ends with the person's yes in the session, and the gate shows every one of them.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Say of each step who ends it, by one setting, and act on it." |
+| O2 | Which checks show it is done? | yes | | F8.c: `TestWhoEndsAStep` gives each of the 60 steps its end, for the values 0, 4 and 7. `TestAStepWithThePersonNeedsTheirYes` refuses the end without one. F8.d: `TestTheYesStandsInTheOutput`, with words, time and session. F61.d: `TestTheGateListsEachDecision` and `TestASessionsYesBlessesNoGate`. F7.b: `TestNextNamesAStepWithYou`, in a project with the flow tool. Story 3: the cases S3.w1 to S3.w4. One trial in a real session, over chapter 1. |
+| O3 | Do the run flags follow the criteria? | yes | | Design in an API session: the owner's words settle it. Implementation in a session: the rules of the agent are tried with a person. Neither is trivial: it changes how each step ends. |
+
+Bottom line: up to chapter 4 you decide in the session and bless once for each chapter; after it, you see only the real choices.
+
+## Design
+
+**1. The setting.** In `se/internal/process/module.yaml`, beside `process.size`:
+
+- key `process.with-person`, schema `int & >=0 & <=7 | *4`;
+- help: "the last chapter whose every step is done with the person - 0 is never, 7 is always".
+
+**2. Who ends a step.** One function in `se/internal/process/steps.go`, and no other code decides it:
+
+`func (u Use) End(withPerson int, flow bool) string`
+
+The first line that fits gives the answer:
+
+1. No chapter (the small process), or a package, 7.1 to 7.4: `green`.
+2. A gate: `bless`.
+3. Its chapter is not after the setting: `yes`.
+4. It has the field `asks`: `bless`, and `yes` without the flow tool.
+5. Any other: `green`.
+
+`asks: bool | *false` is a new field of `#StepDef` in `se/process/model/step.cue`. It is true in `#Kickoff` and in 5.1, 5.2, 5.5, 6.1
+and 6.7. `Use` gets the field `Asks`. The row "Process" of 6.1 says "agent with the person" today. It becomes "the agent drafts, the person
+decides at the bless".
+
+**3. The yes.** `se <step>` takes no argument today. It gets the pair `--decided "<what>" --yes "<their words>"`, once for each
+decision. New file `se/internal/state/decided.go`:
+
+- For a step whose end is `yes`, the end needs at least one pair. Without one: "step 1.1 waits for the yes of the person", with
+  the command as the remedy. Nothing is committed. `se step done` refuses in the same way when the step has no decision yet.
+- SE adds a row to `decided.md` in the folder that the step owns, such as `ch1/vision/decided.md`. The columns are: decided, their
+  words, by, when. "By" is `session:<id>`, from `Harness.Caller`; "when" is SE's clock. The agent cannot give these two.
+- When you type `se 1.1` in a terminal of your own, that is the yes. The row says `by: terminal`.
+- A step that ends again, because its output changed, needs a new pair. The old rows stay.
+- The file is part of the output, so the commit of the step holds it. `Missing` in `se/internal/work/state` leaves it out: your
+  words must not stand for a section that the step must hold.
+- For a step whose end is `bless` or `green`, a pair is refused: "this step does not end with a yes in the chat".
+
+**4. The gate.** `issueOf` in `se/internal/app/handin.go` (#2516) reads each `decided.md` of the chapter, in the order of the
+steps. Each row becomes a row under "Choices", before the open points of the report:
+
+- Choice: "1.1 Vision: <what>";
+- Instead of: "another answer: send back, and name it";
+- Why: "<their words>" (by session:<id>, <time>).
+
+A row of `decided.md` blesses nothing. Only `SE-Blessed` of the merge passes the gate, as #2516 has it.
+
+**5. The issues of a chapter.** Only with the flow tool. `issuesOf(chapter)` in `handin.go` writes texts into `.se/issues/`, in the
+form `step`. The answer names the command `new step` for each, in order.
+
+- A chapter up to the setting: one text, that of the gate, with `with_person: true`. All steps of the chapter are worked on its
+  branch, `work/gate-1`.
+- A chapter after it: one text for each step but the packages. `after` names the steps that it reads from. `bless` is `no` where
+  `End` says `green`. For 7.5 it cannot name the packages: `blocked_by` names their milestone.
+
+A text says which step it is, what the step must write and what it reads: `HoldLines` and `Places` have this. It is written:
+
+- for the first chapter, by the first call of `se <kickoff>`;
+- for each later one, by `se gate-<n>` of the chapter before. The session files them together with the hand-in of the gate, and
+  they wait for its bless.
+
+When such a step ends, `se <step>` writes its result into the same file, as `handIn` does for a gate: rows S1 and S2, and a row under
+"Choices" for each choice.
+
+**6. The next step.** With the flow tool, SE names no step of its own today (`FlowNext`). That stays, with one exception. When
+`se.yaml` sets `process.size: full`, and the earliest step that is not green ends with `yes`, the answer is: "next, with you: 1.1
+Vision, in the issue of gate-1". After the setting's chapter it is the old text again.
+
+**7. The agent.** In `se/internal/agent/agents/se.md`:
+
+- "After the answer, work to the end without another question" gets a head: "In a step that does not end with a yes".
+- "You may write the outputs of several steps in one go" gets the same head.
+- New: "A step that ends with a yes: `se <step>` says so. Do it with the person, one step at a time. First ask what you lack, with
+  your proposed answers. Then show the output, or a page of it, and name what they decide. Go on only when they answer. Then
+  end the step with their own words: `se <step> --decided "<what>" --yes "<words>"`. Never write a yes that they did not say. A
+  yes is for this step only."
+- New: "In any other step, work on without asking. A choice of yours goes under Choices."
+
+**8. The story.** Story 3 gets the row "Work on the first chapters with SE | Does one step at a time with you: asks, proposes,
+shows, and writes down what you decide. At the end of the chapter you bless once". Its usage:
+
+```session
+/se:next
+# expect: "next, with you: 1.1 Vision"; changes nothing
+yes
+# expect: asks what it lacks, with a proposed answer for each; writes no output yet
+the second one, and call it a test rig
+# expect: shows the vision and names what you decide with it
+good, take it
+# expect: ends step 1.1 with your words; proposes 1.2 and waits
+```
+
+**9. The cases**, in `se/tests/cases/S3.json`, each in a project with `process.size: full`:
+
+- S3.w1: 1.0 is green, the vision is written. `se 1.1` exits not with 0, says "waits for the yes of the person", and makes no commit.
+- S3.w2: the same. `se 1.1 --decided "the vision" --yes "good, take it"` commits step 1.1. `ch1/vision/decided.md` has the words,
+  the time and `session:`.
+- S3.w3: `process.with-person: 0`. `se 1.1` commits step 1.1, with no `decided.md`.
+- S3.w4: chapter 1 is done, and the report says "passed". `se gate-1` writes `.se/issues/gate-1.md` with a choice for each
+  decision and the quoted words.
+
+**Tests**, in memory, red first:
+
+- `se/internal/process/steps_test.go`: `TestWhoEndsAStep`. Its table is written out, all 60 steps. For 4 it gives 28 `yes`,
+  15 `bless`, 13 `green` and the 4 packages.
+- `se/internal/state/decided_test.go`: `TestAStepWithThePersonNeedsTheirYes`, `TestTheYesStandsInTheOutput`,
+  `TestAChangedStepNeedsANewYes`, `TestTheWordsFillNoSection`.
+- `se/internal/app/gate_test.go`: `TestTheGateListsEachDecision`, `TestASessionsYesBlessesNoGate`, `TestTheIssuesOfAChapter`: one for
+  chapter 1, nine for chapter 5, and `bless: no` for 5.3, 5.4, 5.6 and 5.7 only.
+- `se/internal/work/next_test.go`: `TestNextNamesAStepWithYou`, and the old text after the setting's chapter.
+- The golden lists of the settings and the manifests follow: `all-defaults-from-manifests.yaml`, `manifests-built-into-se.yaml`,
+  `same-values.json`.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | The setting `process.with-person`; the field `asks` of `#StepDef`; `Use.End`; the options `--decided` and `--yes` of `se <step>`; the file `decided.md`; the front matter `with_person`, `after` and `bless` of the form `step`; `.se/issues/<step>.md`. |
+| D2 | Does it change a contract? | yes | | `#StepDef` gets one optional field. The message `#Step` of `contracts.cue` does not change. |
+| D3 | Which traps could sink the implementation? | yes | | (1) An agent writes a yes that you did not say. SE cannot tell; the row says who wrote it, and the gate shows it with the words. (2) `se <step>` runs without a pair in every older test of the full process: these tests set `process.with-person: 0`, or they give a pair. (3) `decided.md` changes the output, so the steps after it are looked at again: SE writes it before it takes the hash, in the same commit. (4) The new field `asks` changes the hash of each definition (`DefHash`), and every step would be out of date: leave it out of the hash. (5) A project in the middle of chapter 5 has no `decided.md` in chapters 1 to 4: a green step stays green, and only an end asks. (6) The numbers in a gate's list are of steps, not of issues. |
+| D4 | Will the implementation be trivial? | no | | It changes the end of each step and the rules of the agent. |
+| D5 | Can the implementation run in an API session? | no | | The rules of the agent are tried in a real session. |
+| D7 | Does the module state only things about itself? | yes | | The process states who ends a step. State writes the row, and the app writes the issue. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | OP1 of #2985: a setting, which stands at 4. | A fixed list of steps. | The owner: "I guess that can be a slider ... at least for the first 4 chapters, the human needs to be at every step." |
+| CH2 | A yes in the chat ends a step up to the setting. | A bless in the cockpit for each step. | It would ask the same thing twice. The proof of a person comes once, at the gate. |
+| CH3 | One issue for each chapter up to the setting: its gate. | One for each step, 28 more. | The session would wait for a merge after every step, and nobody has to press anything there. |
+| CH4 | SE writes the time and the session. | The agent writes the row. | An agent gets a time wrong, and a row looks different each time. |
+| CH5 | A field on the step says that it asks. | A list of step names in the code. | A project may have steps of its own. |
+| CH6 | OP9 of #2986: a yes is for this step only. After the setting, the agent goes on until a step that waits for you. | On until the next real choice, everywhere. | Up to the setting, every step is a choice. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | The issues of the steps need the flow tool. | `new step` takes only a finished result today, and no rule lets a step in without the person. | mechanism | It is in mb-89/se-flow: `src/acts.js`, `src/merge.js`. | Build the issue "A step of the process stands before its result" first. Without it, parts 1 to 4 and 6 to 9 work, and part 5 waits. | |
+
+Bottom line: one function says who ends a step; your yes stands in the output with your words, and the gate shows them all.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

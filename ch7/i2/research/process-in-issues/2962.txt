@@ -67,7 +67,8 @@ In all of them the chat, or the shell's prompt, stays the way in a project witho
 
 **The slider** (the owner). F57.j is new: "With the person. Up to the chapter that the setting `process.with-person` names (4*;
 0 is never, 7 is always), each step is done in a session with the person: the agent asks, proposes and shows, and the person decides
-each choice. No runner and no integrator starts such a step. After that chapter, only a kickoff, a gate and a step with a real
+each choice. Their yes in the chat ends the step. SE writes it into the output with their words, the time and the session, and it is
+no act of the person. The gate lists each one. No runner and no integrator starts such a step. After that chapter, only a kickoff, a gate and a step with a real
 choice wait for the person. The rest goes in when its checks are green." F57 says "SE shall build what the person blessed while the
 person designs what comes next"; that holds after the slider's chapter.
 

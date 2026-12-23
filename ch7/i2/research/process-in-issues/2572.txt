@@ -8,14 +8,14 @@ kind: page
 element: Learn
 serves: [F22.e, F22.b]
 blocked_by: ["#2614"]
-where: [se/internal/learn/, se/internal/app/retro.go, se/tests/cases/S7.json, stories/story-07-se-learns-from-its-own-work.md]
+where: [se/internal/learn/, se/internal/app/retro.go, se/internal/msg/contracts.cue, se/tests/cases/S7.json, stories/story-07-se-learns-from-its-own-work.md]
 refs: ["#2614 LN2.4: a blessed proposal becomes an issue", "#2913 LN2.11: what a proposal holds, and the chapters with a choice", "#2903 LN2.12: retros stay out of Git, and the private page", "#2834 BAT4: the field reports in the retro", "Source: ch6/i2/packages.yaml"]
 guidance: [work agent, cockpit house style, interfaces]
 design_api: false
 design_trivial: false
 implementation_api: true
 implementation_trivial: false
-estimate_min: 45
+estimate_min: 75
 ---
 
 # PG12 Retro report page
@@ -30,7 +30,7 @@ estimate_min: 45
 | v4 | 2026-12-21 | Design |  | The Design chapter: the page, Accept, interfaces, tests, mockup and three open points. |
 | v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The page exists, so only the bless of each proposal and one way back to SE are left. |
 | v6 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The page answers the decisions of #2614 with SE's own form (#2563). The input for answers and the file of classes are out. |
-| v7 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | You read the report in a session and answer in the chat. The keys and Send go, and the wait for #2563 with them. |
+| v7 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | You read the report in a session and answer in the chat. The keys and Send go, and the wait for #2563 with them. The way of an answer from the chat into the retro comes in. |
 
 ## Overview
 
@@ -42,7 +42,8 @@ what is missing. Its last chapter holds the decisions (#2614).
 What changes:
 
 - The agent shows you the report in the session, beside the chat or as a file. SE opens no window.
-- Each decision has a number. You answer in the chat, in your own words. The agent writes your answers into the retro (#2614).
+- Each decision has a number. You answer in the chat, in your own words. The agent writes your answers into the retro, with
+  `by: session`: it never counts as an act of yours. Each decision that you bless becomes an issue, and that waits for your bless.
 - The report then says "Blessed", "Declined" or "Picked" at the decision, with your words.
 - What you say to "Anything else?" becomes a private note.
 
@@ -51,7 +52,7 @@ Outcome: the person reads the retro report in a session and answers each decisio
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | O1 | Is it one thing? | yes | | "Show the retro report in the session and take the answers there." |
-| O2 | Which checks show it is done? | yes | | `TestReportNumbersItsDecisions`: each decision shows its number, and the answer of `se retro` names the file of the report and says that the agent shows it (F22.e). `TestBriefReachesTheSession`: the answer to a bless holds the brief of the issue, once (F22.e). `TestAnythingElseBecomesANote`: a comment there is a note (F22.e). `TestReportNamesItsGaps`: with one log missing and one session without a field report, both gaps are named and the rest still shows (F22.b). One trial in a real session: the report is shown, and two answers from the chat stand in it (F22.e). |
+| O2 | Which checks show it is done? | yes | | `TestReportNumbersItsDecisions`: each decision shows its number, and the answer of `se retro` names the file of the report and says that the agent shows it (F22.e). `TestBriefReachesTheSession`: the answer to a bless holds the brief of the issue, once (F22.e). `TestAnythingElseBecomesANote`: a comment there is a note (F22.e). `TestAnAnswerFromTheChat`: it stands there with the words, the time and the session, never as the person, and one without words is refused (F22.e). `TestReportNamesItsGaps`: with one log missing and one session without a field report, both gaps are named and the rest still shows (F22.b). One trial in a real session: the report is shown, and two answers from the chat stand in it (F22.e). |
 | O3 | Do the run flags follow the criteria? | yes | | Design not in an API session: you see and use the page. Implementation in one: the design settles it. Neither is trivial: a part you use changes. |
 
 Bottom line: the report is shown in the session, and your answers in the chat stand in it afterwards.
@@ -60,7 +61,8 @@ Bottom line: the report is shown in the session, and your answers in the chat st
 
 **Built already, and it stays.** In `main`: the page and its order (`se/internal/learn/retro/report.go`), its link
 (`se/internal/app/retro.go`), the missing logs, your open notes. On `work/LN2.4` (#2614): the chapter "The person decides" with a
-part for each decision, the answers in it, and the brief of a blessed decision.
+part for each decision, the answers in it, and the brief of a blessed decision. #2614 is started, and its text stays as it is. It keeps
+the chapter hidden until you can answer in it. This issue opens the way, and shows the chapter.
 
 **1. Number the decisions.** `decide` in `report.go` puts "1", "2" before each title: the number of `decision-01`, `decision-02`.
 "Anything else?" has none.
@@ -68,7 +70,17 @@ part for each decision, the answers in it, and the brief of a blessed decision.
 **2. Show it.** The answer of `se retro` names the file, and adds for the agent: show this file to the person, then ask for the
 answers. How it shows it is the session's: SE names no tool of one harness.
 
-**3. After your answers.** `learn.Decide` (#2614) writes them and builds the report again. Its answer holds the brief of each
+**3. Your answers.** #2614 takes an answer only from a person, with a proof, such as a press on a page. SE serves no page, so there is
+no such press. So the agent's tool `se_retro` gets one input, `answers`. Each has the number, the act (bless, decline, ask or
+pick), the option, and your words. It sends `retro/decide`.
+
+- `learn.Decide` takes an answer of a session too. It stands in the document with your words, `by: session:<id>` and the time. SE writes
+  the last two.
+- An answer with no words is refused.
+- A `by: session` answer blesses no issue. The brief makes an issue in the backlog, as every issue of an agent.
+- The input is offered to the agent only. In the shell, `se retro` has none.
+
+`learn.Decide` then writes the answers and builds the report again. Its answer holds the brief of each
 blessed decision, and the session writes the issues.
 
 **4. "Anything else?"** Your words go to `notes/add`, as a private note.
@@ -78,16 +90,16 @@ report gets a row in "Not checked": "the field reports", with the reason and the
 issues and names each issue that has none; the row points there.
 
 **Out.** The keys Bless, Decline, Ask and Pick, the comment field, **Send**, and the form of #2563. Of the branch `work/PG12` only
-the merge of `work/LN2.4` is needed. Start again from `work/LN2.4`.
+the merge of `work/LN2.4` is needed. Start again from `main` when #2614 is in it.
 
 **Tests**, in memory, red first: `TestReportNumbersItsDecisions` and `TestReportNamesItsGaps` in
-`se/internal/learn/retro/report_test.go`; `TestBriefReachesTheSession` and `TestAnythingElseBecomesANote` in
-`se/internal/learn/retro_test.go`.
+`se/internal/learn/retro/report_test.go`; `TestBriefReachesTheSession`, `TestAnythingElseBecomesANote` and
+`TestAnAnswerFromTheChat` in `se/internal/learn/retro_test.go`.
 
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | D1 | Are all interfaces named? | yes | | `learn.Decisions`, `learn.Decide` and `retro.Brief` (#2614); the request `notes/add`; `retro.Vault` for the report. |
-| D2 | Does it change a contract? | no | | `retro/decide` comes with #2614. |
+| D2 | Does it change a contract? | yes | | `retro/decide` comes with #2614. It takes an answer of a session beside one of the person. |
 | D3 | Which traps could sink the implementation? | yes | | (1) You answer a report that is older than the newest retro: the version of the decision does not fit, so the answer is refused. (2) The agent reads "2" as another decision: it says back each decision with its title before it writes the issue. (3) A comment holds a private word: it passes the same cleaner as the report. (4) The session cannot show a page: the agent gives the file, and the decisions as text. |
 | D4 | Will the implementation be trivial? | no | | Your answers take a new way to SE. |
 | D5 | Can the implementation run in an API session? | yes | | Nothing needs you but the trial of O2. |
@@ -102,7 +114,7 @@ the merge of `work/LN2.4` is needed. Start again from `work/LN2.4`.
 | CH2 | CH2, OP4: You read the report in the session. SE makes no private page of it. | A private page of your account, to read on the phone. | The owner: what is for a person is done in a session and not on the phone. |
 | CH3 | One decision asks once. | One question for each finding. | One decision has one cause and gives one issue. Your words can leave out a case. |
 | CH4 | Times stay on the page. | Only shares in percent. | The report is not in the repository. |
-| CH5 | CH5: The agent hands your answers in through `se_retro` (#2614). | The form of #2563. | #2563 closes. |
+| CH5 | CH5: The agent hands your answers in through `se_retro`, marked `by: session`. | The proof of a person, from the form of #2563 or a terminal. | #2563 closes. The proof is your bless of the issue that comes of it. |
 | CH6 | The answers stand in the document of the retro. | A file for the state. | #2614: the answered document is the record. |
 | CH7 | CH7: Each answer names the version of its decision, as before. | The number alone. | A report can be older than the newest retro. |
 

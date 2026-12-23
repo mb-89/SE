@@ -1,0 +1,123 @@
+---
+template: work-item
+template_version: 2
+kind: feature
+element: Flow
+serves: ["R2.e", "R3.b", "R5.o"]
+blocked_by: []
+where: ["flow.json", "src/template/step.js", "src/acts.js", "src/engine.js", "src/pull.js", "src/merge.js", "src/stands.js", "src/roles.js", "src/blockers.js", "SPEC.md", "test/step.test.js"]
+refs: ["branch work/step-issue: the form step", "mb-89/SE: ch7/i2/research/process-in-issues.md, sections 1 and 7", "mb-89/SE#2528: the key before"]
+inherited: []
+guidance: [work agent, JavaScript in se-flow]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 90
+---
+# A step of the process stands before its result
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-23 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The part in se-flow for the slider of SE. |
+
+## Overview
+
+Goal: a step of SE's process stands in the cockpit before it is done, and the right one takes it.
+
+Today a step comes into the cockpit only with its finished result, and each one waits for your bless. Three things change:
+
+- **It stands there from the start.** You see which steps are to do.
+- **A step for you is yours.** With the mark "with-person" no run takes it, and the integrator starts no session for it. Today the
+  integrator starts one, and you are not in it. The agent that you talk to works it with you, in your session.
+- **A step that decides nothing goes in by itself.** SE says so of a step. Then the tool merges it when its checks are green.
+
+What you will see: a step for you says "for a session or you", as today. A step that went in by itself is in the list of what went in
+by the rule.
+
+Outcome: a step is an issue from its start, a marked one is started by nobody but the person, and one that needs no bless goes in when green.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Let a step stand before its result, and give it to the right one." |
+| O2 | Which checks show it is done? | yes | | In `test/step.test.js`: "R2.e: a step without its result is ready, and has no branch". "R3.b: nobody is given a step with the mark, and a claim by its number works". "R3.b: a round proposes no session for it, also after a send back". "R5.o: a step that says bless: no goes in with green checks". "R5.o: it waits with a question, with the mark, or with a red row". "R2.a: after links to the step it names, and a name with no open step is refused". |
+| O3 | Do the run flags follow the criteria? | yes | | Both in an API session: nothing needs the person. Neither is trivial: a new move, a new filter and a new rule of the merge. |
+
+Bottom line: steps are planned like issues, the marked ones are left to you, and the ones without a decision need no press.
+
+## Design
+
+It goes on top of the branch `work/step-issue`, which has the form `step`.
+
+**1. The form** (`src/template/step.js`). Three optional keys in the front matter:
+
+- `with_person: true`: the step is done in a session with the person.
+- `after: ["5.0"]`: the steps that must be done before, by their `step:`.
+- `bless: no`: it goes in when its checks are green.
+
+The chapter "Result" is due in `wait-output` and `done` only. A text without it is a step to do. Its section "Work" says
+what to write; `other` of the form gets that name.
+
+**2. Making it** (`create` in `src/acts.js`, `transitions` in `flow.json`). A new move, `new` to `ready`, by the person and an agent, with the guard "a
+step before its result". It asks for no branch, and opens no pull request. With `with_person: true` the issue gets the mark
+`se:with-person`. A text with the chapter "Result" goes the way of today.
+
+`after` becomes links: `new` finds the open issue with this `step:` and makes it a blocker. #2528 of SE plans the key `before` in the
+same place, for the other direction. A name that no open issue has is refused.
+
+**3. Working it.** A new move, `ready` to `build`, act `pull`, with the guard "a step of the process". It stands before the move to `design`, so a
+step never gets a design phase. The claim makes the branch `work/<id>`. The code for this is there; the first commit says
+"<id>: step <step>" in place of the blessed design. When a claim ends, a step goes back to `ready` and keeps its branch. `src/stands.js` reads
+the phase of a step from the same place.
+
+**4. Who gets it** (`src/pull.js`). One more filter of the queue `work`, `with_person`, for every role: "it is done with the person: the
+session they talk to claims it by its number". It holds for a card of the form `step` with the mark, also after a send back.
+`propose` and `round` take their order from the queue, so they start nothing. `claim <n>` asks no filter, so a session gets
+it by its number.
+
+**5. Letting it in** (`judge` in `src/merge.js`). Today a card that is no work item always waits. New, for a step with `bless: no`:
+
+- it goes in when S1 and S2 say "yes" and no open point asks the person;
+- a red row sends it back once, then it asks the person, as for a build;
+- the mark, a send back by the person and `by_rule` hold it, as for a build;
+- the setting `visible` is not asked: SE has said that the step decides nothing.
+
+The message of the merge gets no `SE-Blessed`. A gate of SE therefore stays closed, also when somebody writes `bless: no` into it.
+
+**6. What a hand-in may not change.** `named` in `src/acts.js` keeps `with_person`, `after` and `bless`, as it keeps the id. So a worker cannot free its
+own step from the bless.
+
+**7. The roles.** The meaning of the mark in `flow.json` gets: "and no integrator starts a session for a step". The dispatcher gets one
+exception: "it works no issue itself, but a step with the person: it names it, claims it when they say yes, and works it with
+them in this session". `src/roles.js` says the same in the step `talk`. `SPEC.md`: R2.e and R3.b.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | The keys `with_person`, `after` and `bless` of the form `step`; the guards "a step before its result" and "a step of the process"; the filter `with_person`. |
+| D2 | Does it change a contract? | yes | | `flow.json` gets three moves and a filter. Each name has its function (R1.c). |
+| D3 | Which traps could sink the implementation? | yes | | (1) `moveOf` takes the first move that fits, and "pick rule" always fits: the new move must stand first, or a step gets a design. (2) `freed` ends the mark after a bless of a design: a step has none, so it must not ask `freed`. (3) The session of the person holds a claim for days: the round looks whether the session lives, and never at a clock. (4) An agent writes `bless: no` into a step that has a choice: SE writes the text, a hand-in cannot change it, and the list of what went in shows it. (5) A step goes to `ready` with no plan of the person: only the form `step` may. |
+| D4 | Will the implementation be trivial? | no | | It changes who gets work, and what goes in without a bless. |
+| D5 | Can the implementation run in an API session? | yes | | Every test runs on recorded answers. |
+| D7 | Does the module state only things about itself? | yes | | The tool knows the form and its keys. Which step needs a bless, SE says. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The filter holds for steps only. | For each issue with the mark. | A run that stopped sets the mark too, and then a session must take the issue. |
+| CH2 | The text says that it needs no bless. | The tool knows the steps of SE. | The tool serves projects with another process. |
+| CH3 | A step is ready at once. | It waits in the backlog. | The person blessed the chapter before it, and its order comes from the process. |
+| CH4 | The dispatcher works a step with the person. | A session of its own for it. | It is the one session that the person talks to. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+
+Bottom line: two moves and one filter bring a step to the right one, and one line in its text says whether it needs a bless.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
