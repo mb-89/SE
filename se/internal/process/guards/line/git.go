@@ -143,20 +143,21 @@ func isPush(args []string) bool {
 	return sub == "push"
 }
 
-// gitMakes gives the folder that git clone, git init or git worktree add makes, taken from the folder git works in, or "", and whether it fills it.
-func gitMakes(args []string) (dir string, full bool) {
-	sub, rest, _ := gitSub(args[1:])
+// gitMakes gives the folder that git clone, git init or git worktree add makes, taken from the folder git works in, for the arguments
+// args of git.
+func gitMakes(args []string) []string {
+	sub, rest, _ := gitSub(args)
 	g := grammar{short: "bcoju", long: "branch origin depth config jobs template reference upload-pack filter object-format initial-branch reason orphan"}
 	plain := g.read(rest).plain
 	switch {
 	case sub == "init" && len(plain) > 0:
-		return plain[0], false
+		return plain[:1]
 	case (sub == "clone" || sub == "worktree" && len(plain) > 0 && plain[0] == "add") && len(plain) > 1:
-		return plain[1], true
+		return plain[1:2]
 	case sub == "clone" && len(plain) == 1:
-		return strings.TrimSuffix(path.Base(clean(plain[0])), ".git"), true
+		return []string{strings.TrimSuffix(path.Base(clean(plain[0])), ".git")}
 	}
-	return "", false
+	return nil
 }
 
 // gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only

@@ -35,6 +35,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		return nil
 	}
 	var out []line.Entry
+	if rd.Unread {
+		out = append(out, line.Entry{Rule: unparsed, Cause: "the line has too much to read", Remedy: plainer})
+	}
 	release := ""
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
@@ -54,13 +57,14 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t)); x != nil {
+			x.Hint = rd.Hints[t]
 			out = append(out, *x)
 		}
 	}
 	for _, l := range rd.Links { // E6: a link in the repository to outside it
 		_, in := rel(l[0])
 		if _, to := rel(l[1]); in && !to {
-			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository"})
+			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository", Hint: rd.Hints[l[0]]})
 		}
 	}
 	return out

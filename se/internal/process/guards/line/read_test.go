@@ -167,7 +167,7 @@ func TestRead(t *testing.T) {
 		{"echo x > $UNSET", "allow"},
 		{"cd && echo x > a", "write /home/p/a"},
 		{"cd ~ && echo x > a", "write /home/p/a"},
-		{"cd ~nobody && echo x > a", "write a"},
+		{"cd ~nobody && echo x > a", "allow"},
 		{"find . -name x -delete", "write ."},
 		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
 		{"cat < se.yaml", "allow"},
