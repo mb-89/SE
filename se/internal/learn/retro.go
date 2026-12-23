@@ -740,6 +740,9 @@ func changes(log []sio.Commit) []retro.Change {
 // packages lists the Go packages of the modules that the commits of the window touched: no other module can hold a
 // central file. A module that the Go tool cannot list is an error; the others stay.
 func packages(x sio.IO, t retro.Tree) ([]retro.Package, error) {
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(t.Files)), func(p string) bool { return path.Base(p) == "go.mod" }) {
+		return nil, nil // no Go here: nothing is missing
+	}
 	touched := map[string]bool{}
 	for _, c := range t.Changes {
 		if len(c.Files) >= retro.Bulk {

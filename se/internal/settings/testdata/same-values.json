@@ -14,13 +14,6 @@
   "Why": ""
  },
  {
-  "Key": "component.release-notes",
-  "Value": "on",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
   "Key": "guard.acts.reserved",
   "Value": "block",
   "Source": "default",

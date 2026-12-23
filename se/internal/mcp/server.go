@@ -185,6 +185,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return result(cli.RefusedLine(err), true)
 	}
 	refused := false
+	ms, more := cli.Fold(ms)
 	for _, m := range ms {
 		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" { // the call went through: the text says why to take care (PS3.6 V2)
 			lines = append(lines, cli.Warning(v))
@@ -198,6 +199,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		if txt := cli.Show(m); txt != "" {
 			lines = append(lines, txt)
 		}
+	}
+	if more != "" {
+		lines = append(lines, more)
 	}
 	return result(strings.Join(lines, "\n"), refused)
 }

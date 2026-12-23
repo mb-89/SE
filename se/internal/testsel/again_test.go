@@ -219,7 +219,7 @@ func notRun(t *testing.T, x sio.IO) string {
 	return strings.Join(out, "\n")
 }
 
-// F10.a: a case of a test that measured nothing here is kept as the warning chk-042 on the file of the test, though the
+// F10.a: a case of a test that measured nothing here is kept as the information chk-042 on the file of the test, though the
 // test itself passed. It stays open until the test ran and measured. A release runs the test again: its pass is no proof.
 func TestAMeasurementThatDidNotRunIsKept(t *testing.T) {
 	if notMeasured != cost.NotMeasured {
@@ -251,15 +251,15 @@ func TestAMeasurementThatDidNotRunIsKept(t *testing.T) {
 		t.Fatalf("open: %q\nwant: %q\n%+v", got, want, a)
 	}
 	open, _ := checks.Open(x)
-	if got := open.Findings[0]; got.Severity != "warning" || got.Line != 5 {
-		t.Errorf("%+v; want a warning on the line of the test", got)
+	if got := open.Findings[0]; got.Severity != "info" || got.Line != 5 {
+		t.Errorf("%+v; want an information on the line of the test", got)
 	}
 	port, err := x.Hub.Port("work")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := state.ReadCounts(port); err != nil || n["W"] != 1 {
-		t.Errorf("se status counts %v %v; want 1 warning", n, err)
+	if n, err := state.ReadCounts(port); err != nil || n["I"] != 1 {
+		t.Errorf("se status counts %v %v; want 1 information", n, err)
 	}
 	_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
 	Test(x, []string{"b/b_test.go"}, nil)
@@ -283,7 +283,7 @@ func TestAMeasurementThatDidNotRunIsKept(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 	for range 2 { // each release runs it again
-		if got := release(); got != "chk-042 warning a/a_test.go: TestA not measured: valgrind is missing" || !strings.Contains(runs[len(runs)-1], "m/a") {
+		if got := release(); got != "chk-042 info a/a_test.go: TestA not measured: valgrind is missing" || !strings.Contains(runs[len(runs)-1], "m/a") {
 			t.Errorf("a release found %q, and ran %q", got, runs[len(runs)-1])
 		}
 	}

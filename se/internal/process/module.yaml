@@ -319,7 +319,7 @@ help:
     see: [next]
   - topic: module repository
     kind: term
-    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills."
+    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills. SE cannot take a module from a release yet. A project on your machine takes one that has a component.yaml from its folder: se help add component."
     see: [new]
   - topic: how a step works
     kind: topic

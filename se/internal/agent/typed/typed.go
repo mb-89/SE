@@ -133,7 +133,8 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 		return "", nil, err
 	}
 	var out, warnings []string
-	for _, m := range ms {
+	shown, more := cli.Fold(ms)
+	for _, m := range shown {
 		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" {
 			warnings = append(warnings, cli.Warning(v))
 			continue
@@ -147,6 +148,9 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 	}
 	if len(out) == 0 {
 		return "done", warnings, nil
+	}
+	if more != "" {
+		out = append(out, more)
 	}
 	return strings.Join(out, "\n"), warnings, nil
 }
