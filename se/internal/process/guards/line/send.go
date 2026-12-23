@@ -130,7 +130,7 @@ func writes(group, verb string) bool {
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
 // command of gh or of se-flow that sends a text.
 func (r Ran) Says() (host string, texts []Said, ok bool) {
-	args := r.Args
+	args := ghCommand(r.Args)
 	if shell.Program(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
 		for _, w := range args[2:] { // a card's file, or a text: the guard reads the file when there is one
 			_, v, eq := strings.Cut(w, "=")

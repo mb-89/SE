@@ -18,6 +18,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process"
@@ -79,6 +80,17 @@ type Place struct {
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
+// owns says whether repo, as a command names it, is the repository of the project: "" is that of the folder. Where Git does not
+// tell the name of the project's own, each one can be it.
+func (p Place) owns(repo string) bool {
+	if repo == "" || p.VCS == nil {
+		return true
+	}
+	own, err := issues.Origin(p.VCS)
+	parts := strings.Split(strings.TrimSuffix(repo, ".git"), "/") // HOST/OWNER/REPO, or an address
+	return err != nil || own == "" || len(parts) < 2 || strings.EqualFold(own, strings.Join(parts[len(parts)-2:], "/"))
+}
+
 func (p Place) card() bool { return p.Card != nil && p.Card() }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
@@ -100,6 +112,7 @@ const (
 	link     = "files.link-outside"
 	home     = "templates.home"
 	replaced = "tools.replaced"
+	flowNew  = "git.flow-new"
 )
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
@@ -308,6 +321,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			if ok {
 				add(x)
 			}
+		}
+		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
+			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
 		}
 	}
 	for _, x := range e.read(a, at) {
