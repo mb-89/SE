@@ -89,6 +89,13 @@ func realPath(p string) string {
 	}
 }
 
+// Same says whether a and b are names of one folder or file that is there.
+func Same(a, b string) bool {
+	x, err := os.Stat(filepath.FromSlash(a))
+	y, no := os.Stat(filepath.FromSlash(b))
+	return err == nil && no == nil && os.SameFile(x, y)
+}
+
 func (r Real) full(q string, a area) string {
 	if a == repo {
 		return filepath.Join(r.Root, filepath.FromSlash(q))

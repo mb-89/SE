@@ -289,7 +289,10 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 			continue
 		}
 		tops = append(tops, h.Top)
-		if q, ok := b.At(h.Top); ok {
+		switch q, ok := b.At(h.Top); {
+		case ok && q.Top != "" && q.Top == p.Top: // the session's own project: Windows and git can write its name in two ways
+			own = true
+		case ok:
 			out = append(out, q)
 		}
 	}
