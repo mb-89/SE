@@ -7,6 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/keep"
 	"se/internal/pages/frame"
 )
 
@@ -20,15 +21,14 @@ var (
 // page goes to somebody who has no other file of the project, so a link to one shows its words alone. The fields before the
 // text stand in the page too, for a reader has something to say on them.
 func Document(p, text string) frame.Page {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
 	title, fields := strings.TrimSuffix(path.Base(p), ".md"), ""
-	if rest, ok := strings.CutPrefix(text, "---\n"); ok {
-		if head, body, found := strings.Cut(rest, "\n---\n"); found {
-			text, fields = body, "```yaml\n"+head+"\n```\n\n"
-			var f struct{ Title string }
-			if yaml.Unmarshal([]byte(head), &f) == nil && f.Title != "" {
-				title = f.Title
-			}
+	cut, ok := keep.Cut([]byte(keep.Plain(text)))
+	text = cut.Body
+	if ok {
+		fields = "```yaml\n" + cut.Head + "```\n\n"
+		var f struct{ Title string }
+		if yaml.Unmarshal([]byte(cut.Head), &f) == nil && f.Title != "" {
+			title = f.Title
 		}
 	}
 	text = strings.TrimLeft(text, "\n")
