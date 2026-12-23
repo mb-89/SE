@@ -15,6 +15,29 @@ value propositions are the same as in `main`.
 | UC9 | Story 7 now has two yeses: you answer the retro on its issue, then you bless each issue that comes from it. | does not fit | It still says: "It then proposes tools and changes. On your yes it builds them." | "It then proposes tools and changes on an issue. Each one that you take becomes an issue of its own, and SE builds it after your bless." |
 | The plan, HUB1.4 (`ch6/i2/packages.yaml`) | Q17.f, as above | does not fit | It still says: "Start each module program per workspace on its first request". Q17.f says one process for all workspaces, started with SE. | "Start each module program once, when SE starts, for every workspace." |
 
+### The smallest change for the two that do not fit
+
+In both, change the **text**. The program already does what the changed text says.
+
+**UC9** (`use-cases/UC09-improve-se-from-its-own-work.md`), one sentence:
+
+- Now: "It then proposes tools and changes. On your yes it builds them."
+- New: "It then proposes tools and changes on an issue. Each one that you take becomes an issue of its own, and SE builds it after your bless."
+- The value: Guardrails wants no work to be merged that you did not want, and the second yes is for that. The price is one more press
+  for each tool, against the value Tools.
+- The other way is to change the program: your first yes is enough, and Story 7 goes back. Take it if the second yes is too much.
+
+**The plan, HUB1.4** (`ch6/i2/packages.yaml`), one line, three places in it:
+
+- Title now: "Elements in the hub on first use". New: "Elements in the hub".
+- Now: "Start each module program per workspace on its first request (MOD1 D2)". New: "Start each installed and enabled module once, when SE
+  starts, for all workspaces (DEC-U46)".
+- Test now: "a first request to Log starts Log in the hub and is answered". New: "Log runs before its first request, and two workspaces
+  get the same process". The rest of the line stays.
+- The value: this text follows Q17.f and your decision DEC-U46. Whether Q17.f itself follows Modularity is the first doubt above, so
+  **answer that one first**. If you want a part to start only when something needs it, HUB1.4 is right as it is, and then Q17.f and the
+  program change.
+
 ## Open places that fit
 
 | Place | Changed text | Why it fits |
