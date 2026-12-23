@@ -1,13 +1,15 @@
-// Package contracts generates the contract tests that each element owes the others (AT1.4), from the contracts
-// themselves: the catalog, each module's examples.cue, and the modules' ports in module.yaml. It ports the rules of
-// ch6/i2/contracts63.py, which it replaces: per port direction (responder, caller, writer, reader) a fixed rule
-// gives the cases, and a reader port that relies on a field no example carries gives one failing case (Q11.c).
+// Package contracts reads the contracts from their one source (MSG2): the catalog, each module's examples.cue, and the
+// modules' ports in module.yaml. It generates the contract tests that each element owes the others (AT1.4): per port
+// direction (responder, caller, writer, reader) a fixed rule gives the cases, and a reader port that relies on a field no
+// example carries gives one failing case (Q11.c). It writes the page of the contracts, ch6/i2/contracts.md, and checks
+// them against the stories (check.go, page.go).
 //
 // A case is done when a Go test claims it: a test function whose doc comment holds the line
 // "Contract: CT.<instance>.<name>.<n>". Until then the case is pending ("not built yet"). A case claimed twice is
 // an error. A test file that claims a case imports no other element's package and not the real hub (Q11.b).
 //
-//	go run ./tests/contracts/write    writes the table se/tests/contracts/cases.yaml (run it in se/)
+//	go run ./tests/contracts/write          writes the page and the table cases.yaml (run it in se/)
+//	go run ./tests/contracts/write -view    writes the concrete view of the contracts to standard output, and no file
 package contracts
 
 import (
@@ -27,13 +29,16 @@ import (
 	"se/tests/cases/casegen"
 )
 
-// The places of the sources and of the table, from the root of the repository. The sources are in se/ (MOD1.4):
-// the catalog, each module's examples.cue, and the wiring of the hub. ch6/i2/contracts keeps the chapter 6 record.
+// The places of the sources, of the page and of the table, from the root of the repository. The sources are in se/ (MOD1.4):
+// the catalog, each module's examples.cue, and the ports in each module.yaml.
 const (
 	ContractsMD = "ch6/i2/contracts.md"
 	TablePath   = "se/tests/contracts/cases.yaml"
 	// ContractsSource is the source each case of the table names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
+	// StoriesDir holds the stories, whose commands and page actions reach the names; PairsMD the element pairs of 5.5.
+	StoriesDir = "stories"
+	PairsMD    = "ch5/i2/elements/interfaces.md"
 )
 
 // exampleDirs are the folders, from the root of the repository, whose subfolders hold the examples.cue files: the
@@ -44,7 +49,7 @@ func exampleDirs() []string { return []string{"se/internal", "se/internal/io", "
 type Reader = casegen.Reader
 
 // keyed is a JSON object with the order of its keys kept: the examples and error cases in the order of the
-// contracts, as contracts63.py lists them.
+// contracts.
 type keyed[V any] struct {
 	Keys []string
 	Vals map[string]V
@@ -78,6 +83,34 @@ type Example struct {
 	Writes  []string `json:"writes"`
 	Fields  []string `json:"fields"`
 	Member  string   `json:"member"` // a family's example: the member its writer writes (MOD1 D13)
+
+	From          *From                  `json:"from"`
+	Given         keyed[json.RawMessage] `json:"given"`
+	Outside       keyed[json.RawMessage] `json:"outside"`
+	Before        []Call                 `json:"before"`
+	When          []Call                 `json:"when"`
+	Calls         []Call                 `json:"calls"`
+	Ask           json.RawMessage        `json:"ask"`
+	Answer        json.RawMessage        `json:"answer"` // of a request
+	Then          json.RawMessage        `json:"then"`   // of a value
+	OutsideAssume bool                   `json:"outside_assume"`
+}
+
+// From is the story line that an example comes from.
+type From struct{ Story, Line string }
+
+// Call is a request of an example: one that the instance gets first, or one that it makes.
+type Call struct {
+	Name string          `json:"name"`
+	Ask  json.RawMessage `json:"ask"`
+	raw  json.RawMessage
+}
+
+// UnmarshalJSON keeps the whole call too: two cases are the same only with the same calls and replies.
+func (c *Call) UnmarshalJSON(b []byte) error {
+	type plain Call
+	c.raw = slices.Clone(b)
+	return json.Unmarshal(b, (*plain)(c))
 }
 
 // Contract is the contract of one standard name.
@@ -88,12 +121,18 @@ type Contract struct {
 	Actions  []string       `json:"actions"`
 	Examples keyed[Example] `json:"examples"`
 	Errors   keyed[Example] `json:"errors"`
+
+	Type    string          `json:"type"` // of a value
+	Asks    string          `json:"asks"` // of a request, with Answers
+	Answers string          `json:"answers"`
+	Default json.RawMessage `json:"default"`
 }
 
 // Instance is a module of the plan: its title and the proofs it sends for a reserved act.
 type Instance struct {
 	Element string
 	Proof   []string
+	IO      []string // the outside things that it touches; "<thing> read-only" for one that it only reads
 }
 
 // Source is the loaded contracts: the contract of each name, the instances and the wiring.
@@ -101,6 +140,17 @@ type Source struct {
 	Contracts map[string]Contract
 	Instances map[string]Instance
 	Wiring    *msg.Wiring
+
+	Types       []string            // the types of the messages
+	NotCommands map[string]string   // the words of the stories that look like commands and are none
+	Choices     []string            // the choices between code that the contracts make
+	Open        []string            // the open points of the contracts
+	Outside     map[string][]string // each outside thing with the modules that only read it
+	Stories     map[string]string   // the text of each story, by its file name without .md
+	Pairs       string              // the text of PairsMD
+
+	doc map[string]json.RawMessage // the concrete view, the families still as one name
+	src string                     // the joined CUE source, for Keeps
 }
 
 // Load reads the contracts from the repository.
@@ -138,7 +188,30 @@ func Load(r Reader) (Source, error) {
 	for i := range ex {
 		ex[i].Name = strings.TrimPrefix(ex[i].Name, "se/")
 	}
-	return Parse(catalog, mods, ex...)
+	s, err := Parse(catalog, mods, ex...)
+	if err != nil {
+		return Source{}, err
+	}
+	s.Stories = map[string]string{}
+	names, err := r.List(StoriesDir)
+	if err != nil {
+		return Source{}, fmt.Errorf("%s: %w", StoriesDir, err)
+	}
+	for _, n := range names {
+		if id, ok := strings.CutSuffix(n, ".md"); ok && strings.HasPrefix(n, "story-") {
+			b, err := r.Read(StoriesDir + "/" + n)
+			if err != nil {
+				return Source{}, fmt.Errorf("%s: %w", n, err)
+			}
+			s.Stories[id] = strings.ReplaceAll(string(b), "\r\n", "\n")
+		}
+	}
+	b, err := r.Read(PairsMD)
+	if err != nil {
+		return Source{}, fmt.Errorf("%s: %w", PairsMD, err)
+	}
+	s.Pairs = strings.ReplaceAll(string(b), "\r\n", "\n")
+	return s, nil
 }
 
 // Parse reads the contracts from the catalog and the examples (compiled with CUE, as SE does: MSG1.4) and the
@@ -173,11 +246,24 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 	var doc struct {
 		Values   map[string]Contract `json:"values"`
 		Requests map[string]Contract `json:"requests"`
+
+		Types       map[string]json.RawMessage `json:"types"`
+		NotCommands map[string]string          `json:"not_commands"`
+		Choices     []string                   `json:"choices"`
+		Open        []string                   `json:"open"`
 	}
 	if err := json.Unmarshal(contractsJSON, &doc); err != nil {
 		return Source{}, fmt.Errorf("the export of contracts.cue: %w", err)
 	}
-	s := Source{Contracts: map[string]Contract{}, Instances: map[string]Instance{}, Wiring: w}
+	s := Source{Contracts: map[string]Contract{}, Instances: map[string]Instance{}, Wiring: w, Types: slices.Sorted(maps.Keys(doc.Types)),
+		NotCommands: doc.NotCommands, Choices: doc.Choices, Open: doc.Open, Outside: map[string][]string{}}
+	if err := json.Unmarshal(contractsJSON, &s.doc); err != nil {
+		return Source{}, err
+	}
+	s.src = contract.Join("", string(contractsCUE))
+	for _, f := range examples {
+		s.src += "\n" + contract.Join(f.Name, f.Src)
+	}
 	for n, c := range doc.Values {
 		c.Kind = msg.KindValue
 		s.Contracts[n] = c
@@ -188,13 +274,19 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 	}
 	for n, c := range doc.Values {
 		if msg.IsFamily(n) {
+			c.Kind = msg.KindValue
 			for _, m := range w.Members(n) {
 				s.Contracts[m] = member(c, m)
 			}
 		}
 	}
 	for _, m := range plan.Modules {
-		s.Instances[m.Element] = Instance{Element: m.Title, Proof: m.Proof}
+		s.Instances[m.Element] = Instance{Element: m.Title, Proof: m.Proof, IO: m.IO}
+	}
+	for _, m := range ms { // a door has no port, and may own a thing
+		for thing, o := range m.Outside {
+			s.Outside[thing] = o.Readers
+		}
 	}
 	return s, nil
 }
@@ -268,7 +360,7 @@ func writes(e Example) string {
 	return "; writes " + strings.Join(e.Writes, ", ")
 }
 
-// Generate gives the contract tests of every instance of the wiring, by the rules of contracts63.py: per instance
+// Generate gives the contract tests of every instance of the wiring: per instance
 // in the order of the plan, per name in sorted order, per binding the rule of its direction.
 func Generate(s Source) []Case {
 	per := map[string]map[string][]Case{} // instance -> name -> cases
@@ -393,7 +485,7 @@ func Relies(s Source) []Case {
 	return out
 }
 
-// Markdown gives the cases as contracts63.py lists them in contracts.md, section "Contract tests per instance".
+// Markdown gives the section "Contract tests per instance" of the page.
 func Markdown(s Source, cs []Case) string {
 	by := map[string][]Case{}
 	for _, c := range cs {

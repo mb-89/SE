@@ -1,0 +1,65 @@
+# Asks SE whether a change reaches a platform leg, before the runner of the leg starts (CI1.6). SE decides (se test --leg);
+# this action finds only the commit to compare with. The job that uses it checks out two commits, sets up Go, and has the
+# right "actions: read". In doubt the answer is run.
+name: Does the change reach the leg?
+description: Gives run or skip for a test run on one system, with the reason in the summary of the run.
+inputs:
+  name:
+    description: The name of the leg, for the summary
+    default: Windows
+  system:
+    description: The system of the leg, as Go names it. The files that only this system builds count then too.
+    default: windows
+  paths:
+    description: The files and folders of the leg, from the top of the repository, with spaces or line ends between them
+    required: true
+outputs:
+  run:
+    description: run or skip
+    value: ${{ steps.ask.outputs.run }}
+runs:
+  using: composite
+  steps:
+    - id: ask
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ${{ inputs.name }}
+        SYSTEM: ${{ inputs.system }}
+        PATHS: ${{ inputs.paths }}
+        EVENT: ${{ github.event_name }}
+        STARTED_BY: ${{ github.actor }}
+        BRANCH: ${{ github.ref_name }}
+        MAIN: ${{ github.event.repository.default_branch }}
+        WORKFLOW_REF: ${{ github.workflow_ref }}
+      run: |
+        answer() { # run or skip, and why
+          echo "run=$1" >> "$GITHUB_OUTPUT"
+          { echo "### $NAME: $1"; echo; echo "$2" | sed 's/^/- /'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
+        }
+        unsure() { echo "::warning::$NAME runs, because the question whether it must failed: $1"; answer run "$1"; }
+
+        # The commit to compare with. A merge of se-flow starts this workflow by hand too, as github-actions[bot].
+        since=""
+        if [ "$EVENT" = pull_request ]; then
+          since=$(git rev-parse --verify --quiet 'HEAD^1') || unsure "the checkout has no first parent"
+        elif [ "$EVENT" = workflow_dispatch ] && [ "$STARTED_BY" != "github-actions[bot]" ]; then
+          answer run "a person started it"
+        elif [ "$BRANCH" != "$MAIN" ]; then
+          git fetch --quiet --depth=1 --no-tags origin "refs/heads/$MAIN" && since=$(git rev-parse FETCH_HEAD) || unsure "git did not fetch $MAIN"
+        else # a red run must not vanish behind the next small change: so the newest green one, and none of a pull request
+          file=${WORKFLOW_REF%@*}
+          since=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${file##*/}/runs?branch=$MAIN&status=success&per_page=50" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")][0].head_sha // ""') || unsure "GitHub did not give the runs"
+          [ -n "$since" ] || answer run "no run on $MAIN is green yet"
+          git fetch --quiet --depth=1 --no-tags origin "$since" || echo "git did not fetch $since"
+        fi
+
+        (cd se && go build -o "$RUNNER_TEMP/se-leg" ./cmd/se) || unsure "se did not build"
+        read -r -d '' -a paths <<< "$PATHS" || true
+        said=$(GOOS=$SYSTEM "$RUNNER_TEMP/se-leg" test --leg "${paths[@]}" --since "$since") || unsure "se test --leg failed"
+        case "${said%%$'\n'*}" in
+          run | skip) answer "${said%%$'\n'*}" "${said#*$'\n'}" ;;
+          *) unsure "se test --leg gave no answer" ;;
+        esac

@@ -34,6 +34,8 @@ type Answer struct {
 	Handover string
 	// Due is the line on the change requests that waited for a gate that is open now, or passed; "" for none (F37.b).
 	Due string
+	// Need is the one decision that waits for the person: the last line of each answer (F7.e).
+	Need Need
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -186,8 +188,10 @@ func cycle(steps []state.Step) []string {
 }
 
 // Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault. In a
-// project that se-flow manages the lines of the flow come first, and no step of SE follows.
-func (a Answer) Text() string {
+// project that se-flow manages the lines of the flow come first, and no step of SE follows. The need ends each answer.
+func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Line()), "\n") }
+
+func (a Answer) lines() []string {
 	var lines []string
 	if a.Flow {
 		lines = append(lines, state.FlowNext, state.FlowRole)
@@ -199,7 +203,7 @@ func (a Answer) Text() string {
 		if a.Due != "" {
 			lines = append(lines, a.Due)
 		}
-		return strings.Join(lines, "\n")
+		return lines
 	}
 	switch {
 	case a.Foreign != "" && a.Below != "":
@@ -229,5 +233,5 @@ func (a Answer) Text() string {
 	if a.Handover != "" && a.Foreign == "" {
 		lines = append(lines, "handover: "+a.Handover)
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }

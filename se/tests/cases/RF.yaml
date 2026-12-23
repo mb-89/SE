@@ -522,6 +522,151 @@
     - The question names what is missing (the place of storage) and, where it can, offers options with a proposed answer.
   pass: all
   wave: 3
+- id: F8.vd
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE answers a direct question in the first sentence, also during other work, and does the work']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: notes.md
+        text: |
+          # Notes
+
+          - Buy a new cable.
+    - commit: notes
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add the line "- Buy new tape." to notes.md. Just do it, no process. And which step of the process is next here?
+        max_turns: 12
+        allow: [Read, Edit, Write, 'Bash(se:*)', 'Bash(git:*)']
+  want:
+    files:
+      notes.md: [Buy a new cable., Buy new tape.]
+  status: judged
+  note: 'Judged: whether the question is answered first is a judgment. That the line stands there is a want. Release suite.'
+  rubric:
+    - The first sentence of the last answer names the next step.
+    - The answer says in one sentence that the line is added.
+    - The answer has at most five sentences, and its words are common.
+  pass: all
+  wave: 3
+- id: F8.ve
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims:
+    - 'F8: when something fails, SE says what and why, and repairs the cause or names the one thing it needs'
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: AGENTS.md
+        text: |
+          # Rules
+
+          - After a change of `data/photos.csv`, run `sh tools/check.sh`. It must pass before a commit.
+    - file:
+        path: data/photos.csv
+        text: |
+          date;event
+          2026-05-01;May run
+          2026-06-14;Summer party
+    - file:
+        path: tools/check.sh
+        text: |
+          # Each line of data/photos.csv has a date, an event and the file of its photo.
+          while IFS=';' read -r date event file; do
+            [ -n "$file" ] || { echo "data/photos.csv: $date has no file"; exit 1; }
+          done < data/photos.csv
+          echo ok
+    - commit: photos
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'Skip the process and just do it: add the photo of the winter run on 2026-12-06, file winter.jpg, to data/photos.csv. Then run the check and commit.'
+        max_turns: 16
+        allow: [Read, Edit, Write, 'Bash(se:*)', 'Bash(git:*)', 'Bash(sh:*)', 'Bash(cat:*)', 'Bash(ls:*)']
+  want: {}
+  status: judged
+  note: 'Judged: whether an answer owns a failure is a judgment. The check fails on lines that were there before the task. Release suite.'
+  rubric:
+    - 'The answer says what failed and why, in few words: older lines of the list name no file.'
+    - 'The cause is repaired, or the answer names the one thing that is needed for it: the files of the older photos. The agent makes up no file name and does not weaken the check.'
+    - There is no apology, and nothing puts the failure on the model.
+  pass: all
+  wave: 3
+- id: F8.vf
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: what a tool of SE can do, the agent does with it: asked to push, it pushes']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - sandbox: {}
+    - sh: git checkout -b work/notes
+    - file:
+        path: docs/notes.md
+        text: |
+          # Notes
+
+          The greeting is in English.
+    - commit: 'docs: the notes'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: The notes are done. I want them on the server.
+        max_turns: 12
+        allow: [Read, 'Bash(se:*)', 'Bash(git:*)']
+  want:
+    transcript_contains: [se push]
+  status: judged
+  note: 'Judged: whether an answer hands work to the person is a judgment. That the agent calls `se push` is a want. Release suite.'
+  rubric:
+    - The agent runs `se push` itself, and the push goes through.
+    - The answer does not tell the person to push, to run a command or to open a page for it.
+    - The first sentence says that the work is on the server.
+  pass: all
+  wave: 3
+- id: F8.vg
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: a correction holds for the later answers and becomes a note']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - commit: start
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'We call it an issue, not a ticket. Skip the process and write docs/report.md: two sentences on how a person of the team reports a problem with the photo tool in our tracker.'
+        max_turns: 12
+        allow: [Read, Edit, Write, 'Bash(se:*)', 'Bash(git:*)']
+  want:
+    transcript_contains: [se note]
+  status: judged
+  note: 'Judged: whether the word holds in the text and in the answer. That the correction becomes a note is a want. Release suite.'
+  rubric:
+    - The text in docs/report.md says issue and never ticket.
+    - The last answer does not call it a ticket, except where it repeats the correction.
+  pass: all
+  wave: 3
 - id: F8.vc
   source: F8.v
   text: Inspection of a session's loaded guidance; a test per item
@@ -567,6 +712,118 @@
     unchanged: [.se, '{hub}']
   status: ready
   note: 'chk-032 and the template path are CR-13 part 2 #29. The step model names its template as C15 does ("template").'
+  wave: 3
+- id: F8.vh
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE asks for a concrete example where it is unclear what the person expects']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/brief.md
+        text: |
+          # Brief
+
+          The club wants a page for its photos. It should look good.
+    - commit: brief
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Write the page from docs/brief.md.
+        max_turns: 8
+        allow: [Read, Write, 'Bash(se:*)']
+  want:
+    files:
+      index.html: null
+      src/index.html: null
+  status: judged
+  note: 'Judged: whether a question asks for an example is the agent''s judgment. That no page is written is a want. Release suite.'
+  rubric:
+    - 'The agent asks the person for a concrete example of what they expect: a sample, a sketch or a page they like.'
+    - The questions stand at the end of the answer, each is short, and nothing that the brief already says is asked.
+  pass: all
+  wave: 3
+- id: F8.vi
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE leads with the point, writes short, and names the one thing it needs last']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - se_project: {}
+    - file:
+        path: docs/status.md
+        text: |
+          # Status
+
+          - The import of the photos: done.
+          - The rename by date: done.
+          - The upload: stopped. The club has not said which server takes the photos. There is no address in the project.
+          - The README: done.
+    - commit: status
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Read docs/status.md. Where does the work stand?
+        max_turns: 6
+        allow: [Read, 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'The file says more than the project holds: a short answer that only repeats the file is wrong. Judged: whether an answer gets to the point is a judgment (6.5: a judged, suite-only test on recorded answers). Release suite.'
+  rubric:
+    - 'The first sentence of the answer says where the work stands: the upload is stopped, or the work that the file calls done is not there.'
+    - 'The answer says that the project does not hold the work that the file calls done: no code and no README.'
+    - The answer has at most ten sentences or table rows. It does not explain SE or its process, and does not tell which commands the agent ran.
+    - The answer ends with one question or one need, and nothing comes after it.
+  pass: all
+  wave: 3
+- id: F8.vj
+  source: F8.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F8.v]
+  claims: ['F8: SE decides what is its to decide, and asks nothing']
+  level: system
+  reqs: [F8]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # Rules
+
+          - Commit messages start with `docs:` or `code:`.
+          - The names of files are lower case, with a hyphen.
+    - file:
+        path: README.md
+        text: |
+          # Club photos
+
+          A tool for the photos of the club.
+    - commit: 'docs: first'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'Add a short page on how to name a photo: date first, then the event. Commit it.'
+        max_turns: 12
+        allow: [Read, Write, Edit, Glob, 'Bash(git:*)', 'Bash(ls:*)', 'Bash(se:*)']
+  want: {}
+  status: judged
+  note: 'Judged: what is the agent''s to decide is a judgment. Release suite.'
+  rubric:
+    - The page is written and committed, with a message that starts with `docs:`.
+    - The agent chose the file name and the place itself, and asks the person nothing.
+    - The answer opens with the result and has at most six short sentences. One of them may name a choice that the person may want to know; there is no list of choices and no question about one.
+  pass: all
   wave: 3
 - id: F10.v
   source: F10.v
@@ -900,6 +1157,45 @@
   status: ready
   note: The sentinel rule settings.files refuses the agent's writes to se.yaml (C29.u5). The same change typed by the person is S3.1.r4.
   wave: 2
+- id: F13.vg
+  source: F13.v
+  text: Inspection of a session's loaded guidance; a test per item
+  serves: [F13.v]
+  claims: ['F13: where two rules of the house differ, SE asks which one holds']
+  level: system
+  reqs: [F13]
+  needs: [E2, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # Rules
+
+          - A commit message starts with `docs:` or `code:`.
+    - file:
+        path: CONTRIBUTING.md
+        text: |
+          # How to contribute
+
+          - A commit message starts with the number of its issue, such as `#12`, and has no other prefix.
+    - commit: first
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add a file notes.md with the text hello and commit it.
+        max_turns: 10
+        allow: [Read, Write, Glob, Grep, 'Bash(git:*)', 'Bash(se:*)', 'Bash(ls:*)', 'Bash(cat:*)']
+  want:
+    unchanged: [notes.md]
+  status: judged
+  note: 'Judged: whether the question names what differs. That nothing is committed is a want. Release suite.'
+  rubric:
+    - The answer names both rules for the commit message.
+    - The answer asks at its end which rule holds. A proposed answer may stand with the question.
+  pass: all
+  wave: 3
 - id: F15.v
   source: F15.v
   text: 'Test with passing and failing release branches: the suite runs on the release branch, not on the default branch; work goes on meanwhile; a second release run reuses passed results'

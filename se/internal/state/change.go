@@ -25,8 +25,8 @@ type Item struct {
 // Items gives the trace of the project (E6, C30).
 type Items func(x sio.IO) ([]Item, error)
 
-// ChangeUse is how se change is typed.
-const ChangeUse = `se change add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`
+// changeUse is how se change is typed.
+const changeUse = `se change add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`
 
 // Change is `se change add|enter|suspects|gates|drop` (C34): it keeps an idea for an earlier step as a change request with
 // the earliest step it touches, and with the person's word on when it goes in (F37.b). It names what the change makes suspect
@@ -74,7 +74,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		}
 		return cli.Refuse(errid.CliUsage, words, "se change add "+strconv.Quote(args[0])+" --enters "+enters)
 	}
-	return cli.Refuse(errid.CliUsage, words, ChangeUse)
+	return cli.Refuse(errid.CliUsage, words, changeUse)
 }
 
 // stepOf gives the place in the model of the step that the request enters, else the refusal.
@@ -134,7 +134,7 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 	named := false
 	for ; len(opts) > 0; opts = opts[2:] {
 		if len(opts) == 1 || opts[0] != "--enters" && opts[0] != "--changes" {
-			return cli.Refuse(errid.CliUsage, "se change add takes --changes and --enters, not "+opts[0], ChangeUse)
+			return cli.Refuse(errid.CliUsage, "se change add takes --changes and --enters, not "+opts[0], changeUse)
 		}
 		if opts[0] == "--enters" {
 			enters = opts[1]
@@ -148,7 +148,7 @@ func add(x sio.IO, model []Step, idea string, opts []string, items Items) cli.An
 		}
 	}
 	if !named && enters == "" {
-		return cli.Refuse(errid.CliUsage, "the idea has no place", "name the items that it changes, or the step: "+ChangeUse)
+		return cli.Refuse(errid.CliUsage, "the idea has no place", "name the items that it changes, or the step: "+changeUse)
 	}
 	if enters != "" {
 		if _, ok := findStep(model, enters); !ok {

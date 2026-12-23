@@ -186,7 +186,7 @@ and the system's basic programs. Of the host's variables it gets only those that
 The run ends at its answer: when the harness writes its result event, it gets a few seconds to exit. Then it and its
 background jobs are stopped, so a worker the agent left running does not hold the case. stdout is the final answer;
 the transcript (what came until the answer) is kept for `transcript_contains` and for the grader. The want `within`
-of an agent step times its answer. `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript there as `<case id>.jsonl`. Agent runs
+of an agent step times its answer. `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript there as `<case id>.jsonl`, and the time and the guidance of each step as `<case id>.steps.tsv`. The log of the test has these steps too. Agent runs
 belong to the release suite: they need real mode and `SE_SUITE=1`; otherwise they are skipped and listed. `SE_CLAUDE` names the program, if `claude`
 on `PATH` is not the one.
 
@@ -201,6 +201,8 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 |---|---|
 | `exit` | The exit code |
 | `within` | Seconds: the run ends within this wall time. In a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |
+| `counted_within` | Seconds: an agent run ends within this time, without the time that the model took (Q2). A failure names the three slowest steps |
+| `guidance_only` | The guidance that an agent run may load by itself: a skill, a page of help, a file of guidance. `[]` allows none. Each other one fails the case, with its step |
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |

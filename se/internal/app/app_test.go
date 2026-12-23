@@ -159,7 +159,7 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSettings()}).Serve(x.Clock)
+	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OwnSettings()}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,7 +446,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
 		t.Fatalf("findings: %s", f)
 	}
-	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
+	if _, err := api.Call(WithCalls(x), "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
 		t.Fatalf("logged: %v", err)
 	}
 }
@@ -687,7 +687,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push"},
 		{"release"},
 		{"retro"},
-		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
 		{"config", "set", "rule.all.on", "false"},

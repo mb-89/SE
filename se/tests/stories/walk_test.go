@@ -91,9 +91,9 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 	case !slices.ContainsFunc(turns, func(x Turn) bool { return x.Run == "" }):
 		a = &commands{}
 	case m.Real:
-		a = &real{m: m, dir: dir}
+		a = &beside{Agent: &real{m: m, dir: dir}}
 	default:
-		a = newStandIn(t, m, dir, turns)
+		a = &beside{Agent: newStandIn(t, m, dir, turns)}
 	}
 	look("start")
 	for i, turn := range turns {
@@ -110,9 +110,12 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 				c.run(t, m, dir, i+1, turn.Run)
 			}
 		} else if turn.Run != "" { // between two turns of the agent the person works in a shell
-			if out, code := m.Run(t, dir, "", "sh", "-c", turn.Run); code != 0 {
+			out, code := m.Run(t, dir, "", "sh", "-c", turn.Run)
+			if code != 0 {
 				t.Fatalf("%s: %d\n%s", turn.Run, code, out)
 			}
+			b := a.(*beside)
+			b.ran = append(b.ran, Event{i + 1, "ran", out})
 		} else {
 			if turn.In != "" {
 				a.Open(t, i+1, filepath.Join(dir, turn.In))
@@ -232,6 +235,14 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 
 // showcase finds the folder that RUNME showcase names.
 var showcase = regexp.MustCompile(`showcase project: (.*)`)
+
+// beside is an agent, and what the lines printed that the person ran in a shell between its turns.
+type beside struct {
+	Agent
+	ran []Event
+}
+
+func (b *beside) Log() []Event { return slices.Concat(b.Agent.Log(), b.ran) }
 
 // commands is a walk with no agent: the person runs commands.
 type commands struct{ log []Event }

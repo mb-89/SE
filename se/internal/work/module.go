@@ -438,7 +438,8 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if a.Foreign == "" {
 		a.Due = m.due()
 	}
-	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
+	a.Need = m.need()
+	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
 }
 
 // due gives the line on the change requests whose gate came, from the states of the last derivation; "" before the first.

@@ -20,6 +20,7 @@ stories. A stakeholder never gets the column "SE does" or the section "Usage": t
 | Stakeholder | From | File |
 |---|---|---|
 | A developer who joins a team that uses SE | the learning path; stories 1 to 8, 10, 11, 12, 15 | [developer](stakeholders/developer.md) |
+| A newcomer who found SE alone | "Start here" of the learning path | [newcomer](stakeholders/newcomer.md) |
 | The colleague who develops SE | the side story 9 | with story 9 |
 | The colleague who gets a page for review, and has no SE | story 15 | with story 15 |
 
@@ -42,6 +43,13 @@ A story passes when the person says "done", its hard check holds, and no row is 
 
 The session runs once with the smart and once with the small model. The person and the judge have the same model in both
 runs, so only SE's side changes. The result is a table: story, passed, rows met, where it got stuck, acts, cost.
+
+## The newcomer
+
+One more walk stands beside the path: `TestANewcomerStartsASession`. The newcomer has a home and a talk of their own, and only
+two pages: the front page and the learning path. They get no line of `path.json`. The walk passes when SE is installed, SE's
+agent is open with its line on the screen, and SE asked or proposed something. The case IT36 holds the words that must stand on
+the screen. No judge is asked. It takes the variables of section 5, with its own name in place of the last one.
 
 ## 5. When it runs, and its ceiling
 

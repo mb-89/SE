@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -178,7 +179,7 @@ func TestPendingIsRed(t *testing.T) {
 	if err := json.Unmarshal(c.Run, &r); err != nil || r.Call != PendingCall {
 		t.Fatalf("run %s: %v", c.Run, err)
 	}
-	v, err := app.Call(sio.IO{}, r.Call, r.Args)
+	v, err := api.Call(app.WithCalls(sio.IO{}), r.Call, r.Args)
 	res := runner.Result{Value: v, Err: err}
 	if got := runner.Judge(runner.Mode{Red: true}, c, nil, nil, res); got.Outcome != runner.RightRed || got.Reason != runner.ReasonNotImplemented {
 		t.Errorf("red mode: %s (%q), %v", got.Outcome, got.Reason, err)

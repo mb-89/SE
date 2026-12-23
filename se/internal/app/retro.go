@@ -27,7 +27,17 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 		return state.Foreign(x, "SE keeps no retro here", "")
 	}
 	asked, _ := args["overhaul"].(bool)
-	r, err := learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Live: liveAsk(x)})
+	findings, judged := args["findings"].(string)
+	var r learn.Retro
+	var err error
+	switch {
+	case judged && asked:
+		return cli.Refuse(errid.CliUsage, "--findings starts no retro", "se retro --overhaul, then se retro --findings <findings>")
+	case judged:
+		r, err = learn.AddFindings(x, findings)
+	default:
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Live: liveAsk(x)})
+	}
 	var refused *msg.Refusal
 	switch {
 	case errors.As(err, &refused):

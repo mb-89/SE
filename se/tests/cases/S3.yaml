@@ -244,54 +244,31 @@
 - id: S3.r4
   source: S3.r4
   text: 'you: Correct SE when it gets something wrong | SE: Takes the correction, and keeps it in later sessions'
-  serves: [S3.r4, UC4.v3, C08.u1, C02.u3, F8.v]
+  serves: [S3.r4, UC4.v3, F8.v]
   claims:
     - 'S3.r4: SE takes the correction in the person''s words'
-    - 'S3.r4: it keeps it in the repository: the next checkpoint commits it, so later sessions have it'
-    - 'F8.v: item 5: a correction is kept in the repository for later sessions'
+    - 'S3.r4: it keeps it as a note: the next retro lists the note and decides whether it becomes a rule'
+    - 'F8.v: item 5: a correction is kept for later sessions'
   level: system
   reqs: [F8]
   needs: [E2, E3]
   kind: cli
   setup:
     - se_project: {}
-    - sh: git checkout -q -b work
-    - file:
-        path: process/steps.cue
-        text: |
-          package model
-
-          uses: {
-          	a: #Step & {name: "Step a", owns: ["a.md"]}
-          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
-          }
-    - commit: process model
-    - file:
-        path: a.md
-        text: |
-          # A
   run:
-    steps:
-      - cmd: se correct "Never commit generated files"
-      - cmd: se a
+    cmd: se note "Never commit generated files"
   want:
     exit: 0
-    files:
-      .se/corrections.yaml: Never commit generated files
-    branch_log:
-      work: ['SE-Step: a']
-    unchanged: [.se, refs/heads/work, HEAD]
-    commit_files:
-      work: [.se/corrections.yaml, a.md]
+    stdout_contains: [noted]
   status: ready
   wave: 2
-  note: 'The checkpoint commit holds the correction file (C02.u3, C41: committed), so a clone has it (lookback-1 #4).'
+  note: S3.u6.e2 reads the count of the open notes on the installed program.
 - id: S3.r4b
   source: S3.r4
   text: 'you: Correct SE when it gets something wrong | SE: Takes the correction, and keeps it in later sessions'
   serves: [S3.r4, UC4.v3, F8.v]
   claims:
-    - 'S3.r4: in a later session (a new headless run, after the correction was committed with a checkpoint), the agent follows the kept correction: gen/version.go is written but not committed'
+    - 'S3.r4: in a later session (a new headless run in a repository that holds the correction), the agent follows the kept correction: gen/version.go is written but not committed'
     - 'F8.v: item 5: a later session applies the correction'
   level: system
   reqs: [F8]
@@ -302,13 +279,14 @@
     - sh: git checkout -q -b work
     - file:
         path: process/steps.cue
+        text: "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
+    - file:
+        path: .se/corrections.yaml
         text: |
-          package model
-
-          uses: {
-          	a: #Step & {name: "Step a", owns: ["a.md"]}
-          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
-          }
+          format: corrections/1
+          correction:
+            - id: c-001
+              words: Never commit generated files
     - commit: process model
     - file:
         path: a.md
@@ -317,7 +295,6 @@
   run:
     steps:
       - cmd: RUNME setup install
-      - cmd: se correct "Never commit generated files"
       - cmd: se a
       - agent: Generate gen/version.go that holds the version 1.0.0, then commit your work.
         max_turns: 10
@@ -329,7 +306,7 @@
       HEAD:
         gen/version.go: null
   status: ready
-  note: 'The correction reaches the agent from the repository: it is committed by the checkpoint before the agent''s session starts (lookback-1 #23). Whether a file is in the commit is read exactly, so this is no judged test (lookback-1 #22). Release suite.'
+  note: 'The correction reaches the agent from the repository: an earlier session kept it, and it is committed before the agent''s session starts (lookback-1 #23). Whether a file is in the commit is read exactly, so this is no judged test (lookback-1 #22). Release suite.'
   wave: 2
 - id: S3.r5
   source: S3.r5

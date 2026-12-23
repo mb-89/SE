@@ -152,8 +152,28 @@ func (x *bus) start() {
 	x.t.Cleanup(stop)
 }
 
-// ask asks next/get as the shell does for se next and gives the text.
+// ask asks next/get as the shell does for se next and gives the text without its last line, the need (F7.e).
 func (x *bus) ask() string {
+	x.t.Helper()
+	text := x.asked().Text
+	body, need, ok := cutNeed(text)
+	if !ok || strings.Contains(need, "\n") {
+		x.t.Errorf("the answer does not end with the need: %q", text)
+	}
+	return body
+}
+
+// cutNeed parts an answer before its line of the need.
+func cutNeed(text string) (body, need string, ok bool) {
+	i := strings.LastIndex(text, "\nneed: ")
+	if i < 0 {
+		return text, "", false
+	}
+	return text[:i], text[i+1:], true
+}
+
+// asked asks next/get as the shell does for se next.
+func (x *bus) asked() *msg.Answer {
 	x.t.Helper()
 	ms, err := x.shell.Call("next/get", &msg.Request{Kind: "next/get", Args: map[string]any{}, Actor: "person",
 		Proof: "typed command"})
@@ -167,7 +187,7 @@ func (x *bus) ask() string {
 	if err := kit.Check(x.t, a); err != nil {
 		x.t.Errorf("the answer: %v", err)
 	}
-	return a.Text
+	return a
 }
 
 // status gives the steps of work/state.

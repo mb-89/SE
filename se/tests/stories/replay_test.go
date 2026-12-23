@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/install"
 	"se/internal/msg"
 	"se/tests/runner"
 )
@@ -58,6 +59,7 @@ type replay struct {
 	limit   float64
 	cwd     string
 	screens []string
+	asSE    bool   // the person started the agent as SE's, or SE did
 	chat    string // of the person: one talk over the whole path, so the person learns
 }
 
@@ -67,7 +69,9 @@ const (
 	walkTime   = time.Hour // the table comes at the end, so a run that the test's time limit cuts off gives none
 )
 
-func TestReplayTheLearningPath(t *testing.T) {
+// started gives a replay on a clean machine, or skips t where no replay may run.
+func started(t *testing.T) *replay {
+	t.Helper()
 	if os.Getenv("SE_REPLAY") != "1" || os.Getenv("SE_REAL") != "1" {
 		t.Skip("agents walk the learning path, release tier: set SE_REPLAY=1 (it costs model calls)")
 	}
@@ -83,8 +87,13 @@ func TestReplayTheLearningPath(t *testing.T) {
 		t.Fatal("the test's time limit may cut the replay off, and its table with it: set GOFLAGS=-timeout=90m")
 	}
 	r := &replay{t: t, m: m, model: os.Getenv("SE_REAL_MODEL"), people: os.Getenv("SE_REPLAY_PEOPLE"), limit: limit, apart: t.TempDir()}
-	legs := path(t)
 	r.home()
+	return r
+}
+
+func TestReplayTheLearningPath(t *testing.T) {
+	legs := path(t)
+	r := started(t)
 	table := []string{"| Story | Passed | Rows met | Not met | Unclear | Where it got stuck | Acts | Dollars |", "|---|---|---|---|---|---|---|---|"}
 	for _, l := range legs {
 		if r.spent >= r.limit {
@@ -166,11 +175,6 @@ func (r *replay) walk(l leg) string {
 	}
 	want, rows := told(string(text))
 	r.screens, r.session, r.cwd = nil, nil, r.m.Home // the person stays the same one, and remembers
-	who, err := os.ReadFile(filepath.Join(top, "stories", "stakeholders", "developer.md"))
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	front, _ := os.ReadFile(filepath.Join(top, "README.md"))
 	var does []string
 	for _, x := range rows {
 		does = append(does, "- "+x[0])
@@ -179,44 +183,11 @@ func (r *replay) walk(l leg) string {
 		strings.NewReplacer("{src}", top, "{team}", at, "{theirs}", at).Replace(l.Has) +
 		"\n\nYour first act?"
 	if r.chat == "" {
-		first = "The front page of SE's repository:\n" + string(front) + "\n\n" + first
+		first = "The front page of SE's repository:\n" + page(r.t, "README.md") + "\n\n" + first
 	} else {
 		first = "Another day. You sit in a new shell in your home folder, and what you did before is still there.\n\n" + first
 	}
-	system := "You play a person at a computer. Stay in the role.\n\n" + string(who) + `
-
-You see only what the screen shows. Give exactly one act as a JSON object and nothing else:
-{"shell": "<one line you type in your shell>"} runs in your shell; it keeps its folder. You start your agent there, as
-  the screen or the front page tells you.
-{"say": "<what you type into the open session of your agent>"}
-{"done": "<why you have what you wanted>"} when you have done each thing of the list that applies here.
-{"stuck": "<what stops you>"} when you do not know how to go on.`
-	screen, acts, passed, stuck := first, 0, false, "after "+strconv.Itoa(maxActs)+" acts"
-	var log []string
-	for ; acts < maxActs; acts++ {
-		if r.spent >= r.limit {
-			stuck = "the ceiling"
-			break
-		}
-		reply := r.ask(system, screen, &r.chat)
-		var a personAct
-		if json.Unmarshal([]byte(object(reply)), &a) != nil || a == (personAct{}) {
-			screen = "That was no act. Give one JSON object."
-			continue
-		}
-		log = append(log, "PERSON "+object(reply))
-		if a.Done != "" || a.Stuck != "" {
-			passed, stuck = a.Done != "", a.Stuck
-			break
-		}
-		if a.Shell != "" {
-			screen = r.shell(a.Shell)
-		} else {
-			screen = r.say(a.Say)
-		}
-		log = append(log, "SCREEN "+screen)
-		r.screens = append(r.screens, screen)
-	}
+	log, acts, stuck := r.play("developer", first)
 	state := r.state()
 	fault := r.hard(l.Story, at)
 	vs := r.judge(l, rows, state)
@@ -239,13 +210,130 @@ You see only what the screen shows. Give exactly one act as a JSON object and no
 	r.keep(l.Story+".txt", strings.Join(log, "\n\n")+"\n\nSTATE\n"+state+"\n\nHARD CHECK "+fault+"\n\nJUDGE "+string(js)+"\n")
 	ok := "yes"
 	switch {
-	case !passed || fault != "" || len(notMet) > 0:
+	case stuck != "" || fault != "" || len(notMet) > 0:
 		ok = "no"
 	case len(open) > 0:
 		ok = "unclear"
 	}
 	return fmt.Sprintf("| %s | %s | %d of %d | %s | %s | %s | %d | %.2f |", l.Story, ok, met, len(rows), strings.Join(notMet, ", "), strings.Join(open, ", "),
 		strings.ReplaceAll(strings.ReplaceAll(why, "\n", " "), "|", "/"), acts, r.spent-before)
+}
+
+// page gives the text of a file of SE's repository.
+func page(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// play lets the person act from the first words on. It gives what was said and shown, the number of acts, and where the
+// person got stuck: "" when they are done.
+func (r *replay) play(who, first string) (log []string, acts int, stuck string) {
+	system := "You play a person at a computer. Stay in the role.\n\n" + page(r.t, "stories/stakeholders/"+who+".md") + `
+
+You see only what the screen shows. Give exactly one act as a JSON object and nothing else:
+{"shell": "<one line you type in your shell>"} runs in your shell; it keeps its folder. You start your agent there, as
+  the screen or the front page tells you.
+{"say": "<what you type into the open session of your agent>"}
+{"done": "<why you have what you wanted>"} when you have done each thing of the list that applies here.
+{"stuck": "<what stops you>"} when you do not know how to go on.`
+	screen := first
+	for ; acts < maxActs; acts++ {
+		if r.spent >= r.limit {
+			return log, acts, "the ceiling"
+		}
+		reply := r.ask(system, screen, &r.chat)
+		var a personAct
+		if json.Unmarshal([]byte(object(reply)), &a) != nil || a == (personAct{}) {
+			screen = "That was no act. Give one JSON object."
+			continue
+		}
+		log = append(log, "PERSON "+object(reply))
+		if a.Done != "" || a.Stuck != "" {
+			return log, acts, a.Stuck
+		}
+		if a.Shell != "" {
+			screen = r.shell(a.Shell)
+		} else {
+			screen = r.say(a.Say)
+		}
+		log = append(log, "SCREEN "+screen)
+		r.screens = append(r.screens, screen)
+	}
+	return log, acts, "after " + strconv.Itoa(maxActs) + " acts"
+}
+
+// The newcomer has the two pages and nothing else, and reaches a running session (IT36, Q4.b). Git takes the address of the
+// front page from this copy of SE, so no hint names another one. Rules decide: no judge is asked.
+func TestANewcomerStartsASession(t *testing.T) {
+	r := started(t)
+	top, _ := filepath.Abs("../../..")
+	if out, code := r.m.Run(t, r.m.Home, "", "git", "config", "--global", "url."+top+".insteadOf", "https://github.com/mb-89/SE.git"); code != 0 {
+		t.Fatal(out)
+	}
+	r.cwd = r.m.Home
+	log, acts, stuck := r.play("newcomer", "The front page of SE's repository:\n"+page(t, "README.md")+"\n\nThe learning path:\n"+
+		page(t, "stories/README.md")+"\n\nWhat you want now:\nYou have no teammate. Start with SE, until you are there as the learning path says. "+
+		"Your wish: you type a date and see how many days are left until then.\n\nYou sit in a shell in your home folder. Your first act?")
+	seen := strings.Join(r.screens, "\n----\n")
+	faults := r.arrived()
+	if stuck != "" {
+		faults = append(faults, "the newcomer got stuck: "+stuck)
+	}
+	st := runner.NewState()
+	for _, c := range Cases(t, "integration") {
+		if c.ID == "IT36" {
+			faults = append(faults, runner.Check(c, st, st, runner.Result{Stdout: seen})...)
+		}
+	}
+	end := fmt.Sprintf("%d acts, %.2f dollars, faults: %q", acts, r.spent, faults)
+	r.keep("newcomer.txt", strings.Join(log, "\n\n")+"\n\n"+end+"\n")
+	t.Log(end)
+	if len(faults) > 0 {
+		t.Errorf("the newcomer did not reach a running session: %q\n%s", faults, seen)
+	}
+}
+
+// arrived gives what is missing at a running session with SE.
+func (r *replay) arrived() []string {
+	var faults []string
+	if _, err := os.Stat(filepath.Join(r.m.Home, ".se", "bin")); err != nil {
+		faults = append(faults, "SE is not installed")
+	}
+	switch {
+	case r.session == nil:
+		return append(faults, "no session is open")
+	case !r.asSE:
+		faults = append(faults, "the agent was opened, but not as SE")
+	}
+	_, err := os.Stat(filepath.Join(r.session.dir, "se.yaml"))
+	if err != nil && !slices.ContainsFunc(r.session.log, func(e Event) bool { return e.Kind == "says" && strings.Contains(e.Text, "?") }) {
+		faults = append(faults, "SE asked and proposed nothing")
+	}
+	return faults
+}
+
+// A session counts only when it is SE's and SE has asked or proposed something.
+func TestAnOpenSessionIsNotYetARunningOne(t *testing.T) {
+	r := &replay{t: t, m: &Machine{Home: t.TempDir()}}
+	if got := r.arrived(); !slices.Equal(got, []string{"SE is not installed", "no session is open"}) {
+		t.Errorf("a machine with nothing: %q", got)
+	}
+	if err := os.MkdirAll(filepath.Join(r.m.Home, ".se", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.session = &real{m: r.m, dir: r.m.Home, log: []Event{{1, "says", "Hello."}, {1, "call", "a?"}}}
+	if got := r.arrived(); !slices.Equal(got, []string{"the agent was opened, but not as SE", "SE asked and proposed nothing"}) {
+		t.Errorf("a plain agent: %q", got)
+	}
+	r.asSE = true
+	r.session.log = append(r.session.log, Event{1, "says", "What do you want to build?"})
+	if got := r.arrived(); len(got) > 0 {
+		t.Errorf("SE asked: %q", got)
+	}
 }
 
 // told gives the want of a story and the rows of its table: what the person does, and what SE does.
@@ -337,6 +425,7 @@ func (r *replay) shell(line string) string {
 	dir, args, _ := strings.Cut(string(b), "\n")
 	words := strings.Split(strings.TrimSuffix(args, "\x00"), "\x00")
 	r.session = &real{m: r.m, dir: dir}
+	r.asSE = r.asSE || slices.ContainsFunc(words, func(w string) bool { return w == "se" || w == install.Agent("claude") })
 	out += "\nClaude Code opened in " + dir + "\n" + r.bar()
 	if first := prompt(words); first != "" {
 		return "$ " + line + "\n" + out + "\n> " + first + "\n" + r.say(first)

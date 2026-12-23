@@ -154,6 +154,8 @@ sentinel:
   - name: acts.reserved
     help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
     level: block
+    match:
+      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
   - name: card.direct-write
@@ -170,6 +172,7 @@ sentinel:
     remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [14, 15]
 errors:
   - id: prc-001
     name: step.output-says
@@ -241,18 +244,6 @@ errors:
     name: process.module.name
     description: The name does not work for a module.
     remedy: use small letters, digits and -, and start with a letter, such as my-module
-    level: error
-    fixed: the command stopped here, and nothing after it ran
-  - id: prc-014
-    name: guidance.broken
-    description: SE cannot read the guidance that came with it.
-    remedy: run RUNME setup repair
-    level: error
-    fixed: SE cannot read what it needs
-  - id: prc-015
-    name: guidance.no-step
-    description: No step is open, so there is no guidance to explain.
-    remedy: start the next step with se next, then run se explain
     level: error
     fixed: the command stopped here, and nothing after it ran
 help:
@@ -327,8 +318,9 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
+  # The script that Git runs before a push by hand (PS3.3).
+  - {path: ".githooks/pre-push"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
@@ -337,7 +329,7 @@ owns:
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard, internal/guidance, process]
+code: [internal/process, internal/guard, process]
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

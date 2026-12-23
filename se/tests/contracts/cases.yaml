@@ -1998,6 +1998,118 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.8
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.8
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.9
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "a link that names no item" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.9
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.10
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "the port of the local door is taken" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.10
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.11
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "the project needs SE 0.10" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.11
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.12
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "bad YAML in F12" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.12
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.13
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.13
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.findings/*.14
+  source: se/internal/msg/contracts.cue
+  text: 'checks findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.findings/*.14
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.findings/checks.1
   source: se/internal/msg/contracts.cue
   text: 'checks findings/checks: Writes example "a link that names no item": the value holds a message that meets then and the invariant'
@@ -7392,7 +7504,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.work/bless.4
   source: se/internal/msg/contracts.cue
-  text: 'pages work/bless: Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail'
+  text: 'pages work/bless: Takes the answer of example "the issue of gate 6": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
@@ -7408,7 +7520,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.work/bless.5
   source: se/internal/msg/contracts.cue
-  text: 'pages work/bless: Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail'
+  text: 'pages work/bless: Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail'
   serves: [Q11.b]
   level: system
   kind: api
@@ -7416,6 +7528,22 @@
   run:
     args:
       case: CT.pages.work/bless.5
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.pages.work/bless.6
+  source: se/internal/msg/contracts.cue
+  text: 'pages work/bless: Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.pages.work/bless.6
     call: pending
   want:
     result:
@@ -10832,7 +10960,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.3
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
+  text: 'work work/bless: Answers example "the issue of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10848,7 +10976,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.4
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
+  text: 'work work/bless: Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10864,7 +10992,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.5
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10880,7 +11008,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.6
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10896,7 +11024,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.7
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10912,7 +11040,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.8
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  text: 'work work/bless: Refuses an agent (F64): example "the issue of gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10928,7 +11056,7 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.work/bless.9
   source: se/internal/msg/contracts.cue
-  text: 'work work/bless: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  text: 'work work/bless: Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
   serves: [Q11.b]
   level: system
   kind: api
@@ -10936,6 +11064,38 @@
   run:
     args:
       case: CT.work.work/bless.9
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.work.work/bless.10
+  source: se/internal/msg/contracts.cue
+  text: 'work work/bless: Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.work.work/bless.10
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.work.work/bless.11
+  source: se/internal/msg/contracts.cue
+  text: 'work work/bless: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.work.work/bless.11
     call: pending
   want:
     result:

@@ -503,3 +503,21 @@ func deletes(f map[string]any) bool {
 	t, ok := f["text"]
 	return ok && t == nil
 }
+
+// C6.v: the timed run of an agent is of the release tier: a run during work skips it, and lists it.
+func TestQ2AgentCaseIsSuiteOnly(t *testing.T) {
+	for _, c := range load(t, runner.Mode{Wave: -1}) {
+		if c.ID != "Q2.vd" {
+			continue
+		}
+		var r Run
+		if err := json.Unmarshal(c.Run, &r); err != nil {
+			t.Fatal(err)
+		}
+		if tier := runner.Tier(&c, r); tier != "release" || runner.TierRuns(tier, false, false) || !runner.RealCase(&c, r) {
+			t.Errorf("tier %s", tier)
+		}
+		return
+	}
+	t.Error("no case Q2.vd")
+}

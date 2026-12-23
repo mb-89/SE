@@ -87,3 +87,5 @@
     - tool: mcp__plugin_se_se__se_push
       input: {}
     - says: The work is on the remote. Nothing is needed from you.
+- person: 'a push by hand with the check on: first with an error, two documents with one ID, then without it'
+  run: 'git checkout -q main && se pre-push --on && git add -A && git commit -q -m ''check a push by hand'' && printf ''%s\n'' --- ''id: R-0001'' --- > docs/a.md && cp docs/a.md docs/b.md && git add -A && git commit -q -m ''one ID for two'' && if git push origin main; then echo ''it went''; else echo ''it stopped''; fi && git reset -q --hard HEAD~1 && git push origin main'
