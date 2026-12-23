@@ -18,6 +18,7 @@ import (
 	"se/internal/io/clock"
 	selog "se/internal/log"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/state"
 )
@@ -28,16 +29,44 @@ type bus struct{ b *hub.Bus }
 func (h bus) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h bus) Close()                             {}
 
-// Hook answers the hook event on the project x: the exit code, standard output and standard error for the harness,
-// and the lines of the sentinel's log (its kind and its text).
+// SE is what the daemon reads of SE at its start: the contracts and the manifests. A test that makes many calls reads it
+// once (Read), so that a table of a hundred calls costs a hundred verdicts.
+type SE struct {
+	contracts hub.Contracts
+	manifests []*resolve.Manifest
+	items     []*msg.Item
+	elsewhere func(key string) bool
+}
+
+// Read reads SE.
+func Read() (*SE, error) {
+	c, err := hub.Embedded()
+	if err != nil {
+		return nil, err
+	}
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		return nil, err
+	}
+	return &SE{contracts: c, manifests: ms, items: resolve.Items(ms), elsewhere: app.OldSettings()}, nil
+}
+
+// Hook answers one event with an SE of its own (SE.Hook).
 func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
-	c, err := hub.Embedded()
+	s, err := Read()
 	if err != nil {
 		t.Fatal(err)
 	}
+	return s.Hook(t, x, event)
+}
+
+// Hook answers the hook event on the project x: the exit code, standard output and standard error for the harness,
+// and the lines of the sentinel's log (its kind and its text).
+func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
+	t.Helper()
 	clk := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	b, err := hub.OpenStatic(hub.NewStatic(clk), clk, "proj-0000abcd", c, hub.Options{Wait: time.Second})
+	b, err := hub.OpenStatic(hub.NewStatic(clk), clk, "proj-0000abcd", s.contracts, hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,13 +91,13 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OldSettings()}
+	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: s.elsewhere, Builtin: func() ([]*msg.Item, error) { return s.items, nil }}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	e, err := app.Sentinel(p, func(cwd string) (sio.IO, func()) {
+	e, err := app.Sentinel(p, s.manifests, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -88,20 +117,20 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: app.Foreign(x), Missed: missed})
+		Foreign: app.Foreign(s.manifests, x), Missed: missed})
 	return code, out, errs, log
 }
 
 // Answer answers the event ev on the project x: a refusal with its cause and remedy, or done with the warnings of
 // the rules at warn and the input that takes the call's place.
-func Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+func (s *SE) Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
 	t.Helper()
 	event, err := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": ev.Chat, "cwd": ev.Cwd,
 		"tool_name": ev.Name, "tool_input": json.RawMessage(ev.Args)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs, log := Hook(t, x, string(event))
+	code, out, errs, log := s.Hook(t, x, string(event))
 	if code != 0 {
 		cause, remedy, _ := strings.Cut(strings.TrimSpace(errs), "; remedy: ")
 		return cli.Refuse(errid.TestkitRefused, cause, remedy), log

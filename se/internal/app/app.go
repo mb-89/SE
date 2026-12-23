@@ -113,8 +113,11 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
 // of the built-in manifests come first, so that the old elements' own defaults win where a key is in both (AB5.5).
-func schema() state.Schema {
-	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
+func schema() state.Schema { return schemaOf(nil) }
+
+// schemaOf is schema for a caller that has the built-in manifests ms already; nil: it reads them.
+func schemaOf(ms []*resolve.Manifest) state.Schema {
+	return state.NewSchema(manifestSettings(ms), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
 // OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
@@ -130,11 +133,13 @@ func OldSettings() func(key string) bool {
 
 // manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
 // defaults; none when they cannot load.
-func manifestSettings() map[string]any {
+func manifestSettings(ms []*resolve.Manifest) map[string]any {
 	out := map[string]any{}
-	ms, err := resolve.Load(resolve.Builtin())
-	if err != nil {
-		return out
+	if ms == nil {
+		var err error
+		if ms, err = resolve.Load(resolve.Builtin()); err != nil {
+			return out
+		}
 	}
 	for _, m := range ms {
 		for _, p := range m.Parameters {
