@@ -945,6 +945,13 @@ package msg
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
 }
+#requests: "items/requirements": {
+	asks:    "request"
+	answers: "answer"
+	does:    "lists the requirements that a filter matches, one line each with the ID and the title; with json, every field of them as one JSON list"
+	assume: args: close({filter?: #Text, json?: bool})
+	guarantee: #Answer
+}
 #requests: "items/ids": {
 	asks:    "request"
 	answers: "item"

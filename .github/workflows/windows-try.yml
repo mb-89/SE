@@ -1,0 +1,58 @@
+# A measurement on Windows without a change of a workflow: it runs the tests that you name, as often as you say, and also on a
+# busy machine. Start it by hand, on the branch that has the change or the extra output:
+#   gh workflow run windows-try.yml --ref <branch> -f packages=./cmd/se/ -f tests=TestRealANewBuild -f count=6 -f busy=2
+# It decides nothing: check.yml runs each test on Windows once, for a pull request and for main.
+name: windows-try
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: The packages from se/, with spaces between them, such as ./cmd/se/ ./internal/hub/
+        required: true
+      tests:
+        description: The tests to run, a pattern of go test -run; all of them when it is empty
+        default: ''
+      count:
+        description: How often each test runs
+        default: '5'
+      busy:
+        description: How many builds run beside the tests, to make the machine slow
+        default: '0'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-try:
+    runs-on: windows-latest
+    timeout-minutes: 70
+    defaults:
+      run:
+        shell: bash
+        working-directory: se
+    steps:
+      # The tests compare files byte for byte: no CRLF from the checkout.
+      - name: Line ends as in the repository
+        working-directory: .
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - name: Git identity for the tests' repositories
+        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
+      - name: The tests
+        env:
+          SE_REAL: "1"
+          PACKAGES: ${{ inputs.packages }}
+          TESTS: ${{ inputs.tests }}
+          COUNT: ${{ inputs.count }}
+          BUSY: ${{ inputs.busy }}
+        run: |
+          for n in $(seq 1 "$BUSY"); do (while :; do go build -a -o "$RUNNER_TEMP/busy$n.exe" ./cmd/se-hook >/dev/null 2>&1; done) & done
+          read -r -a packages <<< "$PACKAGES"
+          r=0; go test -v -p 1 -timeout 60m "-count=$COUNT" "-run=$TESTS" "${packages[@]}" || r=$?
+          kill $(jobs -p) 2>/dev/null || true
+          exit $r

@@ -321,3 +321,21 @@ func TestADropKeepsTheFirstReason(t *testing.T) {
 		t.Errorf("%v from\n%s", k, b)
 	}
 }
+
+// Each form in which a person writes a list of ids gives the ids.
+func TestTheIDsOfAList(t *testing.T) {
+	for line, want := range map[string]string{"[F1, F2]": "F1 F2", "[[F1]]": "F1", "[F1, [F2, F3]]": "F1 F2 F3", "['F1', \"F2\"] # both": "F1 F2", "\n  - F1\n  - F2": "F1 F2",
+		"[F1: x, F2]": "F1: x F2", "F1": "F1", "[]": "", "": ""} {
+		k, _ := wstate.FrontMatter([]byte("---\nid: A\ntraces: " + line + "\n---\n"))
+		if got := strings.Join(wstate.List(k["traces"]), " "); got != want {
+			t.Errorf("traces: %s: %q; want %q", line, got, want)
+		}
+	}
+	k, _ := wstate.FrontMatter([]byte("---\none: &a F1\nmany: &b [F2, F3]\ntraces: [*a, *b]\nx: *b\ny: *a\n---\n"))
+	if k["traces"] != "[*a, *b]" || k["x"] != "*b" || k["y"] != "*a" {
+		t.Errorf("aliases: %v", k)
+	}
+	if k, _ := wstate.FrontMatter([]byte("---\nid: A\ntraces: &x [F1, *x]\n---\n")); k["traces"] != "[F1, *x]" {
+		t.Errorf("a list that holds itself: %v", k)
+	}
+}

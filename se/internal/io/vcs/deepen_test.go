@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // SE_REAL=1: a shallow clone says at which commits it cuts the history of a join, and Deepen brings only what is missing until the
@@ -47,8 +48,26 @@ func TestRealAJoinInAShallowClone(t *testing.T) {
 	if err != nil || len(js) != 1 || len(js[0].Cut) != 2 || len(js[0].Bases) != 0 {
 		t.Fatalf("%+v %v; want one join, cut on both sides", js, err)
 	}
+	cut := func() (n int) {
+		log, err := r.LogSince("HEAD", time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range log {
+			if c.Cut {
+				n++
+			}
+		}
+		return n
+	}
+	if n := cut(); n != 2 {
+		t.Errorf("%d commits of the log are cut; want one on each side", n)
+	}
 	if err := r.Deepen("origin", 10, js[0].Cut); err != nil {
 		t.Fatal(err)
+	}
+	if n := cut(); n != 1 {
+		t.Errorf("%d commits of the log are cut; want one, before the place where the sides went apart", n)
 	}
 	js, err = r.Joins("origin/main..HEAD", "")
 	if err != nil || len(js) != 1 || len(js[0].Cut) != 0 || !slices.Equal(js[0].Bases, []string{base}) {

@@ -282,6 +282,10 @@ func traceIDs(to []string) []string {
 // comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
 // messages use is serves; traces counts as well.
 func comments(b []byte, keys ...string) []string {
+	low := bytes.ToLower(b) // most files name none, and the pattern below is slow
+	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k)) }) {
+		return nil
+	}
 	var out []string
 	for _, m := range commentAt.FindAllSubmatch(b, -1) {
 		if slices.Contains(keys, strings.ToLower(string(m[1]))) {

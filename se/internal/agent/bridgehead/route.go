@@ -57,6 +57,8 @@ type Place struct {
 	Mark doors.Reader
 
 	Prompt func(chat, prompt string) (string, bool)
+	// Used hears the name of each typed command that SE answers, for the op log; nil: nobody.
+	Used func(name string)
 	// Tools gives the commands that a person can type in the project; nil: those of SE alone.
 	Tools func() (*resolve.Registry, error)
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and

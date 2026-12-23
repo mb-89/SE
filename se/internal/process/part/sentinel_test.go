@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
+	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -219,5 +220,22 @@ func TestHookJudgesWrites(t *testing.T) {
 	}
 	if got := string(br.Route("claude", bash("se state"), noHeader)); !strings.Contains(got, `"command":"se --chat s-1 state"`) {
 		t.Errorf("se state: %s; want the chat ID", got)
+	}
+}
+
+// The line of se test for a run by hand is that of the folder in which the call stands.
+// serves: F29.a
+func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
+	f := files.NewFake(files.Rules{Repo: "/r"})
+	_ = f.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n"))
+	x := sio.IO{Files: f, Dir: "/r"}
+	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
+		at := guard.Place{IO: sio.IO{Files: f, Dir: dir}}
+		if got := instead(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
+			t.Errorf("%s in %s: %q", line, dir, got)
+		}
+		if got := instead(x, "git.push-dev", strings.Fields(line), at); got != "" {
+			t.Errorf("another rule: %q", got)
+		}
 	}
 }

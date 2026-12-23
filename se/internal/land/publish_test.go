@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	pub "se/internal/release"
 	"se/internal/resolve"
@@ -18,14 +19,15 @@ import (
 // shop is a project that releases files and pages: its build writes them from src.txt. Its places are the folder ../down,
 // and the branch pages of the remote origin.
 type shop struct {
-	x      sio.IO
-	tree   *files.Fake
-	git    *vcs.Fake
-	bare   *vcs.Bare
-	down   *files.Fake // the folder ../down
-	builds int
-	broken bool // the build ends with 1
-	litter bool // the build writes a file that Git takes
+	x        sio.IO
+	tree     *files.Fake
+	git      *vcs.Fake
+	bare     *vcs.Bare
+	programs *programs.Fake
+	down     *files.Fake // the folder ../down
+	builds   int
+	broken   bool // the build ends with 1
+	litter   bool // the build writes a file that Git takes
 }
 
 const shopURL = "git@github.com:o/r.git"
@@ -35,7 +37,7 @@ const shopSettings = "components: {se: {config: {checks: {release.build: npm run
 func newShop(t *testing.T, places string) *shop {
 	t.Helper()
 	x, tree, g, p := releaseWorld(t)
-	s := &shop{x: x, tree: tree, git: g, down: files.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
+	s := &shop{x: x, tree: tree, git: g, programs: p, down: files.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
 	tree.Rules.Local, tree.Rules.Temp = append(slices.Clone(tree.Rules.Local), "dist/", "site/", ".se/private.local"), "/tmp" // .gitignore names them
 	s.x.Dir, s.x.Temp = "/w/proj", "/tmp"
 	s.x.Folder = func(dir string) sio.Files {
