@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/msg"
 )
 
@@ -108,14 +109,14 @@ func TestOpenSEOff(t *testing.T) {
 	if v, err := portOf(t, same, "agent").Read("work/state"); err != nil || !v.Provided {
 		t.Errorf("a second bus of the process with the hub off: %+v %v", v, err)
 	}
-	if f.Spawns() != 0 || b.Workspace() != Workspace(top) {
+	if f.Spawns() != 0 || b.Workspace() != statedir.Workspace(top) {
 		t.Errorf("hub off: %d spawns, workspace %q", f.Spawns(), b.Workspace())
 	}
 	if env := b.ChildEnv(); env[OffEnv] != "1" {
 		t.Errorf("hub off: child env %v", env)
 	}
 	child, err := OpenSE(nil, f.Clock, b.ChildEnv(), "/tmp/worktree", embedded(t), Options{})
-	if err != nil || child.Workspace() != Workspace(top) {
+	if err != nil || child.Workspace() != statedir.Workspace(top) {
 		t.Fatalf("a child with the hub off: %v", err)
 	}
 	child.Close()

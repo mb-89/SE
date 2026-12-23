@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/testkit/hostile"
 	"se/internal/testkit/real"
 )
 
@@ -58,7 +59,7 @@ func attack(t *testing.T, n int) {
 	r := newFaultRig(t)
 	tops := r.projects(n)
 	others := func() int { return real.ChildWith(r.pid(), "se", "checks") }
-	guard := func() int { return real.ChildWith(r.pid(), "se", "process") }
+	guard := func() int { return real.Child(r.pid(), "se-guard") }
 	if others() == 0 || guard() == 0 || others() == guard() {
 		t.Skipf("this system does not tell two programs of se apart: %d and %d", guard(), others())
 	}
@@ -76,7 +77,8 @@ func attack(t *testing.T, n int) {
 		{"the other parts hang", 0, func() {
 			p := others()
 			if !real.Freeze(p) {
-				t.Error("nothing to freeze")
+				t.Log("not looked at: this system does not stop a program for a while")
+				return
 			}
 			time.Sleep(6 * time.Second)
 			real.Thaw(p)
@@ -100,7 +102,8 @@ func attack(t *testing.T, n int) {
 		{"the guard hangs", sessions, func() {
 			p := guard()
 			if !real.Freeze(p) {
-				t.Error("nothing to freeze")
+				t.Log("not looked at: this system does not stop a program for a while")
+				return
 			}
 			time.Sleep(8 * time.Second)
 			real.Thaw(p)
@@ -146,5 +149,27 @@ func attack(t *testing.T, n int) {
 		}
 		say("%d projects, %s: %d of %d calls got no verdict within the 2 seconds of a hook", n, x.name, open.Load(), calls.Load())
 		r.until("the guard is there again after: "+x.name, 30*time.Second, func() bool { return r.force(tops[0]) })
+	}
+}
+
+// No agent stops the guard by what it writes in a call: each hostile line, posted at the real door, is refused, and the same
+// program of the guard goes on. The line that it cannot read to its end counts as refused, not as passed.
+func TestRealNoCallTextStopsTheGuard(t *testing.T) {
+	r := newFaultRig(t)
+	guard := func() int { return real.Child(r.pid(), "se-guard") }
+	was := guard()
+	if was == 0 {
+		t.Fatal("no guard under the hub")
+	}
+	for name, l := range hostile.Lines() {
+		if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": l}); got != "deny" {
+			t.Errorf("%s: %.300q; want a refusal", name, got)
+		}
+		if now := guard(); now != was {
+			t.Fatalf("%s: the guard was %d and is %d: the call ended it", name, was, now)
+		}
+	}
+	if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "true"}); got != "{}" {
+		t.Errorf("a call that does nothing: %s; want it to pass", got)
 	}
 }

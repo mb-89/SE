@@ -80,10 +80,9 @@ type Place struct {
 	sio.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
-	// Adds gives the private files that the commit of the shell line rd adds: a handover (HND1), a retro (F57.h).
+	// Adds gives what the commit of the shell line rd may not take: a handover (HND1), a retro (F57.h), and a file which SE derived
+	// (PS2.4).
 	Adds func(rd line.Reading) []line.Entry
-	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
-	Home func(rd line.Reading) (cause, remedy string)
 	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
 	// patch can change; nil: none is.
 	Document func(top, p string) bool
@@ -151,7 +150,6 @@ func (e *Element) WithSettings(follow func() error) *Element {
 const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
-	home     = "templates.home"
 	record   = "git.record"
 	document = "docs.by-hand"
 	replaced = "tools.replaced"

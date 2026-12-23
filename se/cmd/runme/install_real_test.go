@@ -54,7 +54,7 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 		}
 	}
 	for dir, flags := range map[string]string{a: "", b: "-X=main.ciBuild=b"} { // two builds of one release
-		for _, p := range []string{"runme", "se", "se-hub", "se-hook"} {
+		for _, p := range []string{"runme", "se", "se-hub", "se-guard", "se-hook"} {
 			args := []string{"build", "-o", filepath.Join(dir, p+exe)}
 			if flags != "" {
 				args = append(args, "-ldflags="+flags)

@@ -4,9 +4,9 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -27,7 +27,7 @@ func run(host module.Host, told func(top string, n int)) (func(), error) {
 		if !ok || !host.IsProject(top) {
 			return nil, false
 		}
-		b, err := r.Bucket(ModuleName, Records(hub.Workspace(top)))
+		b, err := r.Bucket(ModuleName, Records(statedir.Workspace(top)))
 		return b, err == nil
 	}))
 	host.Each(func(top string, h sio.Hub) func() {
@@ -35,7 +35,7 @@ func run(host module.Host, told func(top string, n int)) (func(), error) {
 		if !ok || !host.IsProject(top) {
 			return func() {}
 		}
-		s, err := r.Stream(ModuleName, Records(hub.Workspace(top)))
+		s, err := r.Stream(ModuleName, Records(statedir.Workspace(top)))
 		if err != nil {
 			return func() {}
 		}

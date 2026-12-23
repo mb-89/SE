@@ -35,6 +35,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		return nil
 	}
 	var out []line.Entry
+	if rd.Unread() {
+		out = append(out, line.Entry{Rule: "shell.unparsed", Cause: "the command line repeats too much to check"})
+	}
 	release := ""
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
@@ -48,11 +51,6 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	if rd.Commits && at.Adds != nil {
 		out = append(out, at.Adds(rd)...)
-	}
-	if rd.Commits && at.Home != nil {
-		if cause, remedy := at.Home(rd); cause != "" {
-			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
-		}
 	}
 	for _, t := range rd.Targets { // a document that goes, or gets another name, keeps its data
 		if p, in := rel(t); in && !a.Words && !slices.Contains(rd.Gone, t) && at.document("", p) {

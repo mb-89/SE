@@ -64,6 +64,8 @@ type Place struct {
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
 	// gives their answer; env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
+	// Passed keeps in the log of the project that n calls passed with no verdict, because of cause; nil: nobody keeps it.
+	Passed func(n int, cause string)
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
 }
@@ -91,6 +93,8 @@ type Bridge struct {
 	Seen func(event, cwd string)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
+	// Passed hears of each call that passed with no verdict here, with the post of its hook; nil: nobody listens.
+	Passed func(body []byte)
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
 	// programs. nil: an edit has the daemon's.
 	Paths *sync.Map
@@ -108,6 +112,9 @@ func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200
 // the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
 	event := localdoor.Event(body)
+	if event == "" && harness == "claude" && len(body) > 0 {
+		return Refused("the call cannot be read: it is no JSON that names its event, or it is nested too deep")
+	}
 	var late <-chan time.Time
 	if b.Clock != nil {
 		late = b.Clock.After(answerWait(event))
@@ -117,7 +124,12 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		broke  error
 	}
 	got := make(chan result, 1)
-	missed := sync.OnceFunc(func() { b.Missed.add(1) })
+	missed := sync.OnceFunc(func() {
+		b.Missed.add(1)
+		if b.Passed != nil {
+			b.Passed(body)
+		}
+	})
 	go func() {
 		var r result
 		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
@@ -130,6 +142,9 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			return r.answer
 		}
 		cause = r.broke.Error()
+		if event == "PreToolUse" && harness == "claude" && module.Caught(func() { b.route(harness, still(body), header, func() {}) }) == nil {
+			return Refused(cause) // SE judges a call that does nothing, so this one is the cause
+		}
 	case <-late:
 	}
 	if event != "PreToolUse" {
@@ -141,6 +156,21 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	a := unchecked("pre-tool", cause, missed)
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
+}
+
+// Refused is the answer to a tool call that SE cannot judge, because of cause, while it judges others.
+func Refused(cause string) []byte {
+	code, out, errs := harnessio.Real{}.Answer(unjudged("pre-tool", cause))
+	return httpForm("PreToolUse", code, out, errs)
+}
+
+// still gives the tool call of body with a line that does nothing in place of its own.
+func still(body []byte) []byte {
+	m := map[string]json.RawMessage{}
+	_ = json.Unmarshal(body, &m)
+	m["tool_name"], m["tool_input"] = json.RawMessage(`"Bash"`), json.RawMessage(`{"command":"true"}`)
+	b, _ := json.Marshal(m)
+	return b
 }
 
 // Unfinished is the answer to a hook whose work did not end, because of cause (unfinished).
@@ -171,9 +201,26 @@ func (b Bridge) Follow(harness string, body []byte) {
 	}
 }
 
+// Late keeps in the log of its project that the tool call of body passed with no verdict of the guard, which runs in another program.
+func (b Bridge) Late(body []byte) {
+	var m struct {
+		Cwd string `json:"cwd"`
+	}
+	if json.Unmarshal(body, &m) != nil || m.Cwd == "" {
+		return
+	}
+	if p, ok := b.At(m.Cwd); ok && p.project() && p.Passed != nil {
+		p.Passed(1, "the guard gave no verdict in time")
+	}
+}
+
 // scan counts the calls of the transcript that got no answer, and gives the checks each file that such an edit wrote.
 func (b Bridge) scan(harness, transcript, event, session, cwd string, env map[string]string, p Place) {
-	b.Missed.scan(transcript, event, func(file string) {
+	b.Missed.scan(transcript, event, func(n int) {
+		if p.Passed != nil {
+			p.Passed(n, "SE did not run, or ended while it held them")
+		}
+	}, func(file string) {
 		if p.Work == nil {
 			return
 		}

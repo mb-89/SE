@@ -26,6 +26,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
+	retrospect "se/internal/learn/retro"
 	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/state"
@@ -411,6 +412,12 @@ func Used(x sio.IO, source, name string) {
 		return
 	}
 	found, _ := learn.Log(x, source, "se "+name, "asked")
+	report(x, cli.Answer{Findings: found})
+}
+
+// Passed writes into the op log that n tool calls passed with no verdict of the guard, because of cause: the retro shows each time.
+func Passed(x sio.IO, n int, cause string) {
+	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
 }
 

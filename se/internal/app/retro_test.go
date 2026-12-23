@@ -28,7 +28,11 @@ func TestRetroCommandWritesTheReport(t *testing.T) {
 	p.Missing("obs-document")
 	x.Programs = p
 	defer answering(t, x)()
+	Passed(x, 2, "the guard was down")
 	code, out, errs := run(x, "", "retro")
+	if b, err := x.Files.Read(".se/retros/retro-1/guards.md"); err != nil || !strings.Contains(string(b), "passed with no check") || !strings.Contains(string(b), "the guard was down") {
+		t.Errorf("the note on the guards does not name the calls that passed unchecked: %s %v", b, err)
+	}
 	if code != 0 || !strings.Contains(out, "Retro #1: ") || !strings.Contains(out, "report: .se/retros/retro-1/manifest.md") {
 		t.Fatalf("se retro: %d %q %q", code, out, errs)
 	}

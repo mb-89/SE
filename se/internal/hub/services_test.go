@@ -15,6 +15,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -271,7 +272,7 @@ func TestTheHubListsItsServices(t *testing.T) {
 		return func() {}, nil
 	}}
 	top := "/w/a"
-	b, err := open(f, c, Workspace(top), top, embedded(t), Options{Wait: 5 * time.Second})
+	b, err := open(f, c, statedir.Workspace(top), top, embedded(t), Options{Wait: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

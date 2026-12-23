@@ -1,13 +1,18 @@
-package part
+// Package door is the part of the Agent module that serves the local door and judges each tool call there. It runs in the program of
+// the guard, which does nothing else. Every other post goes to the module host, whose part (se/internal/agent/part) takes it here.
+package door
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/doors"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -16,7 +21,7 @@ import (
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
-	"se/internal/state"
+	"se/internal/work/state"
 )
 
 // handed is what the two programs of the module hand to each other over the hub (module.Host.Hand): a post at the door that the
@@ -31,6 +36,7 @@ type handed struct {
 // The words.
 const (
 	judged = "judged" // to the module host: a tool call, which the guard judges
+	passed = "passed" // to the module host: a tool call that passed with no verdict
 	ask    = "port"   // to the guard: which port has the door?
 	news   = "news"   // to the guard: something changed that the status bands show
 )
@@ -87,6 +93,9 @@ func hooks(h module.Host, b bridgehead.Bridge) localdoor.Route {
 			go func() { _, _ = hand(h, module.HostName, handed{Route: judged, Name: name, Body: body}, wordWait) }()
 			return b.Route(name, body, header)
 		}
+		if event == "" {
+			return b.Route(name, body, header)
+		}
 		if !bridgehead.Caught(event) {
 			return []byte("{}")
 		}
@@ -129,8 +138,8 @@ func hand(h module.Host, to string, x handed, limit time.Duration) ([]byte, erro
 	return h.Hand(to, b, limit)
 }
 
-// taker answers in the module host what the door hands over: the posts, and the word of a tool call.
-func taker(b bridgehead.Bridge, editors localdoor.Route) func([]byte) []byte {
+// Taker answers in the module host what the door hands over: the posts, and the word of a tool call.
+func Taker(b bridgehead.Bridge, editors localdoor.Route) func([]byte) []byte {
 	return func(data []byte) []byte {
 		var x handed
 		if json.Unmarshal(data, &x) != nil {
@@ -142,6 +151,8 @@ func taker(b bridgehead.Bridge, editors localdoor.Route) func([]byte) []byte {
 			return b.Route(x.Name, x.Body, header)
 		case "lsp":
 			return editors(x.Name, x.Body, header)
+		case passed:
+			go func() { _ = module.Caught(func() { b.Late(x.Body) }) }()
 		case judged:
 			go func() { _ = module.Caught(func() { b.Follow(x.Name, x.Body) }) }()
 		}
@@ -154,9 +165,9 @@ func News(h module.Host) func() {
 	return func() { go func() { _, _ = hand(h, module.GuardName, handed{Route: news}, wordWait) }() }
 }
 
-// doorOf gives the port of the door, which the program of the guard knows; 0: not now. A port stays while SE runs, so it is
+// PortOf gives the port of the door, which the program of the guard knows; 0: not now. A port stays while SE runs, so it is
 // asked again only while there is none, and each minute.
-func doorOf(h module.Host) func() int {
+func PortOf(h module.Host) func() int {
 	var mu sync.Mutex
 	var port int
 	var at time.Time
@@ -200,7 +211,7 @@ func (c Judge) bridge(h module.Host) bridgehead.Bridge {
 			return bridgehead.Place{}, false
 		}
 		in := world.Git(h.Memory, top)
-		p := bridgehead.Place{Top: filepath.ToSlash(top), Files: world.Disk(h.Memory, env, top), InRepo: untilYes(func() bool { return state.InRepo(in) }),
+		p := bridgehead.Place{Top: filepath.ToSlash(top), Files: world.Disk(h.Memory, env, top), InRepo: UntilYes(func() bool { return state.InRepo(in) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark}
 		if ok { // else not kept: the next call tries again, and the hook says that this one was not checked
 			p.Hub = hb
@@ -209,6 +220,43 @@ func (c Judge) bridge(h module.Host) bridgehead.Bridge {
 		return p, true
 	}
 	return bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map),
-		Missed: &bridgehead.Missed{Tell: func(n int) { h.Finding(unanswered(n, "@"+module.GuardName)) }},
+		Passed: func(body []byte) { // the module host may be down too, and then hears of it when it is back
+			go func() { _, _ = hand(h, module.HostName, handed{Route: passed, Body: body}, time.Minute) }()
+		},
+		Missed: &bridgehead.Missed{Tell: func(n int) { h.Finding(Unanswered(n, "@"+module.GuardName)) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
+}
+
+// machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken
+// hook.json. The person sees it in the C count and in se status C, with its remedy (ER1).
+func machineFinding(r *msg.Refusal) msg.Finding {
+	link := r.Link
+	if link == "" {
+		link = "se help " + r.ID.String()
+	}
+	return msg.Finding{ID: r.ID.String(), Rule: r.ID.String(), Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
+		Remedy: r.Remedy, Link: link}
+}
+
+// Unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
+// count too, for se status lists a finding with its remedy only. by names the program that counted, "" for the module host: each
+// counts its own.
+func Unanswered(n int, by string) msg.Finding {
+	const id = string(errid.GuardUnanswered)
+	return msg.Finding{ID: id + by, Rule: id, Severity: "warning",
+		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
+		Expectation: "the sentinel judges each tool call of an SE project",
+		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}
+}
+
+// UntilYes gives a question that asks again until the answer is yes: se new may make the repository while the daemon
+// runs, and the sentinel then judges its calls.
+func UntilYes(ask func() bool) func() bool {
+	var yes atomic.Bool
+	return func() bool {
+		if !yes.Load() {
+			yes.Store(ask())
+		}
+		return yes.Load()
+	}
 }

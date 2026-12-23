@@ -4,6 +4,7 @@
 package part
 
 import (
+	"se/internal/agent/door"
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -24,6 +25,8 @@ type Commands struct {
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
 	// Used writes into the op log that the command name came in from source.
 	Used func(x sio.IO, source, name string)
+	// Passed writes into the op log that n tool calls passed with no verdict of the guard, because of cause.
+	Passed func(x sio.IO, n int, cause string)
 	// ReleaseDue gives, for one workspace, the question whether a release is due there (F7.e). It keeps what it read.
 	ReleaseDue func() func(x sio.IO) (bool, error)
 }
@@ -37,12 +40,12 @@ type Desk interface {
 func Run(c Commands, news func(h module.Host) func()) module.Part {
 	return func(h module.Host) (func(), error) {
 		x := world.Installation(h.Env)
-		port := doorOf(h)
+		port := door.PortOf(h)
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: news(h)}
 		b, editors := c.bridge(h, port, above), languageServer(h)
-		if err := h.Take(taker(b, editors.Route)); err != nil {
+		if err := h.Take(door.Taker(b, editors.Route)); err != nil {
 			return nil, err
 		}
 		c.band(h, port, above)

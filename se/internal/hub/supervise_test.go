@@ -570,7 +570,7 @@ func TestRouterHasNoElements(t *testing.T) {
 		}
 		for _, imp := range file.Imports {
 			p := strings.Trim(imp.Path.Value, `"`)
-			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/errid" && p != "se/internal/msg/contract" && p != "se/internal/module" && p != "se/internal/resolve" && p != "se/internal/api" &&
+			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/errid" && p != "se/internal/msg/contract" && p != "se/internal/module" && p != "se/internal/resolve" && p != "se/internal/api" && p != "se/internal/hub/again" &&
 				p != "se/internal/io" && !strings.HasPrefix(p, "se/internal/io/") {
 				t.Errorf("%s imports %s", f, p)
 			}

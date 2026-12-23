@@ -159,7 +159,7 @@ func (r *faultRig) put(p string, b []byte) {
 // install puts a new build in the place of the programs of SE.
 func (r *faultRig) install() {
 	r.t.Helper()
-	for _, p := range []string{programs.HubBeside(r.se), r.se} {
+	for _, p := range []string{programs.GuardBeside(r.se), programs.HubBeside(r.se), r.se} {
 		b, err := os.ReadFile(p)
 		if err != nil {
 			r.t.Fatal(err)

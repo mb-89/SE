@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/msg"
 )
 
@@ -188,7 +189,7 @@ func TestAResetStartsTheWritersAgain(t *testing.T) {
 		build Contracts
 		want  int // the starts of a writer in /w/a so far
 	}{{"the same build", embedded(t), 1}, {"other defaults", otherDefaults(t), 2}, {"the first defaults again", embedded(t), 3}} {
-		opens(Workspace("/w/a"), c.build)
+		opens(statedir.Workspace("/w/a"), c.build)
 		if err := waitFor(func() bool { return r.starts("/w/a") == c.want }); err != nil || r.starts("/w/b") != 1 {
 			t.Errorf("%s: the starts are %v; want %d for /w/a and 1 for /w/b", c.what, r.started, c.want)
 		}
@@ -247,13 +248,13 @@ func TestRegisterOpensTheWorkspace(t *testing.T) {
 		return b
 	}
 	for range 2 {
-		a := ask(Workspace("/w/proj"), "/w/proj")
+		a := ask(statedir.Workspace("/w/proj"), "/w/proj")
 		opens(a, r.ph.register(a), r.ph.workspace)
 	}
 	if r.started["/w/proj"] != 1 {
 		t.Errorf("starters ran %d times for /w/proj; want 1", r.started["/w/proj"])
 	}
-	for _, a := range [][]byte{ask(Workspace("/w/other"), ""), ask(Workspace("/w/other"), "/w/third")} {
+	for _, a := range [][]byte{ask(statedir.Workspace("/w/other"), ""), ask(statedir.Workspace("/w/other"), "/w/third")} {
 		opens(a, r.ph.register(a), r.ph.workspace)
 	}
 	if r.started["/w/other"]+r.started["/w/third"] != 0 {

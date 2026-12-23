@@ -774,6 +774,15 @@ package msg
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
+#requests: "checks/call": {
+	asks:     "request"
+	answers:  "item"
+	does:     "tells the guard what the checks know of a tool call that it judges. commit: what the commit that takes adds and updates may not take, as entries with their rule. document: whether se doc patch can change the data of that file, of the project at top when it names one. match: why the test command goes by hand here. words: the line of se test that does the same in the folder"
+	each:     true
+	assume: args: close({commit: true, adds: [...string], updates: [...string]} | {document: #Text, top?: #Text} | {match: #Text} | {words: [#Text, ...string], folder: string})
+	guarantee: #Item & {fields: {entries?: [...{rule: #Text, cause: #Text, remedy: string}], patched?: bool, why?: string, line?: string}}
+}
+
 #requests: "release/start": {
 	asks:     "request"
 	answers:  "answer"

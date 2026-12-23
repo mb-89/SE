@@ -10,8 +10,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/items"
 	"se/internal/testkit/toolcall"
+	"se/internal/vc"
 )
 
 const (
@@ -141,7 +141,7 @@ func TestTheMarkOnTheDisk(t *testing.T) {
 			c.in["file_path"] = filepath.Join(top, filepath.FromSlash(p))
 		}
 		b, _ := json.Marshal(c.in)
-		if got := doors.Mark(tree, sio.Event{Kind: "pre-tool", Name: c.tool, Args: string(b), Cwd: top}, items.Mark); got != c.act {
+		if got := doors.Mark(tree, sio.Event{Kind: "pre-tool", Name: c.tool, Args: string(b), Cwd: top}, vc.Mark); got != c.act {
 			t.Errorf("%s: %q; want %q", c.name, got, c.act)
 		}
 	}

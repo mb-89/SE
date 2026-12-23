@@ -1,17 +1,14 @@
 package part
 
 import (
-	"fmt"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 
 	"se/internal/agent"
 	"se/internal/agent/bridgehead"
+	"se/internal/agent/door"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
-	"se/internal/errid"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/harness"
@@ -21,19 +18,18 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
-	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/state"
 )
 
-// bridge gives the hook route of the module host: it does all that a hook needs, but for the verdict of a tool call. door gives
+// bridge gives the hook route of the module host: it does all that a hook needs, but for the verdict of a tool call. port gives
 // the port of the local door.
-func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above) bridgehead.Bridge {
+func (c Commands) bridge(h module.Host, port func() int, above *statusbar.Above) bridgehead.Bridge {
 	env := h.Env
 	var mu sync.Mutex
 	// the band's notes, also when a hook writes the feed (AB5.7)
-	notes := c.bandNotes(h.Memory, env, clock.Real{}, door)
+	notes := c.bandNotes(h.Memory, env, clock.Real{}, port)
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 	tops := map[string]string{}             // by cwd, also for a folder of no workspace
 	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
@@ -80,7 +76,7 @@ func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above)
 			}
 			return x
 		})
-		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: door.UntilYes(func() bool { return state.InRepo(x().VCS) }),
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
 				y.Env, y.Dir = env, ev.Cwd
@@ -95,6 +91,7 @@ func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above)
 		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
 		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
+		p.Passed = func(n int, cause string) { c.Passed(x(), n, cause) }
 		p.Used = func(name string) { c.Used(x(), "typed", name) }
 		p.Tools = func() (*resolve.Registry, error) {
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
@@ -106,42 +103,8 @@ func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above)
 		return p, true
 	}
 	return bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
-		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n, "")) }},
+		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(door.Unanswered(n, "")) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
-}
-
-// machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken
-// hook.json. The person sees it in the C count and in se status C, with its remedy (ER1).
-func machineFinding(r *msg.Refusal) msg.Finding {
-	link := r.Link
-	if link == "" {
-		link = "se help " + r.ID.String()
-	}
-	return msg.Finding{ID: r.ID.String(), Rule: r.ID.String(), Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
-		Remedy: r.Remedy, Link: link}
-}
-
-// unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
-// count too, for se status lists a finding with its remedy only. by names the program that counted, "" for the module host: each
-// counts its own.
-func unanswered(n int, by string) msg.Finding {
-	const id = string(errid.GuardUnanswered)
-	return msg.Finding{ID: id + by, Rule: id, Severity: "warning",
-		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
-		Expectation: "the sentinel judges each tool call of an SE project",
-		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}
-}
-
-// untilYes gives a question that asks again until the answer is yes: se new may make the repository while the daemon
-// runs, and the sentinel then judges its calls.
-func untilYes(ask func() bool) func() bool {
-	var yes atomic.Bool
-	return func() bool {
-		if !yes.Load() {
-			yes.Store(ask())
-		}
-		return yes.Load()
-	}
 }
 
 // envOS is the operating system with the environment env, the one SE was given.
@@ -158,7 +121,7 @@ func (o envOS) Env(name string) (string, bool, error) {
 
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
 func stateNotes(env map[string]string, top string) typed.Notes {
-	root, err := statedir.Root(envOS{env: env}, hub.Workspace(top))
+	root, err := statedir.Root(envOS{env: env}, statedir.Workspace(top))
 	if err != nil {
 		return nil
 	}

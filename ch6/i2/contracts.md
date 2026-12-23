@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 13 warnings. 27 values, 50 requests, 15 types, 19 instances, 17 outside things.
+Check: 1 errors, 16 known errors, 13 warnings. 27 values, 51 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 121 examples, 25 error cases, 754 generated tests (181 responder, 280 caller, 58 writer, 235 reader), and 142 checks that are always on.
+Counts: 122 examples, 25 error cases, 757 generated tests (183 responder, 281 caller, 58 writer, 235 reader), and 143 checks that are always on.
 
 ## Check
 
@@ -31,6 +31,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - known error: benchmark/run example "se benchmark run": from "se benchmark run" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 - known error: benchmark/run example "se benchmark run --no-ask": from "se benchmark run --no-ask" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
 - known error: benchmark/run example "/se:benchmark": from "/se:benchmark" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
+- error: checks/call example "an edit by hand of a file that is no document": the outside thing project-files is not in the io of checks
 - known error: checks/run example "a link to a file that is not there": the outside thing project-files is not in the io of checks
 - known error: findings/se: no example
 - known error: findings/settings: no example
@@ -85,6 +86,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `cfg/get` | request | request → settings | settings | agent, pages, process, shell | 2 | 0 |
 | `cfg/renew` | request (act) | request → answer | settings | shell | 1 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
+| `checks/call` | request | request → item | checks | process | 1 | 0 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
 | `doc/create` | request | request → answer | sedoc | agent, pages, shell | 1 | 1 |
@@ -337,8 +339,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 77 tests
+### checks (Checks): 79 tests
 
+- `checks/call`
+  - Answers example "an edit by hand of a file that is no document": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "the item index does not answer": a refusal with Q5 that meets the case. Nothing is written
@@ -957,12 +962,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 45 tests
+### process (Process steps): 46 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
   - Takes the answer of example "every key": the fake responder gives it; the caller does not fail
+- `checks/call`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an edit by hand of a file that is no document": the fake responder gives it; the caller does not fail
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -1433,7 +1441,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Checks | Items | files/since, items/ids, items/query |
 | Checks | Log | log/append |
 | Checks | Pages | findings/checks, findings/se, release/confirm (answer), release/status, results/tests, trace/current |
-| Checks | Process steps | guard/check |
+| Checks | Process steps | checks/call (answer), guard/check |
 | Checks | Programs | programs/run |
 | Checks | Version control | vc/read, vc/write |
 | Checks | Work queue | findings/checks, findings/se, results/tests, trace/current |
@@ -1517,7 +1525,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Settings | cfg/get, cfg/set |
 | Pages | Work queue | plan/bless, work/bless, work/send-back |
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), steps/resolved |
-| Process steps | Checks | findings/process, guard/check (answer) |
+| Process steps | Checks | checks/call, findings/process, guard/check (answer) |
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer) |
 | Process steps | Hub | hub/services |
 | Process steps | Items | items/put, items/query, steps/resolved |

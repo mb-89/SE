@@ -22,6 +22,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -187,7 +188,7 @@ func newRealRig(t *testing.T) *realRig {
 	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote", "CLAUDE_CONFIG_DIR="+filepath.Join(tmp, "claude"))
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
 		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
-	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), hubkit.Contracts(t), hub.Options{})
+	b, err := hub.Open(m, clock.Real{}, statedir.Workspace(proj), hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

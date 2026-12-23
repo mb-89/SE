@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
@@ -119,9 +120,9 @@ type SuperviseConfig struct {
 // The supervisor's times (S11, S13).
 const (
 	startingWait = 200 * time.Millisecond // a request waits this long for a module that starts
-	faultWindow  = time.Minute            // three faults within it make a module broken
+	faultWindow  = again.Window           // three faults within it make a module broken
 	brokenFor    = time.Minute            // a broken module waits this long before the next start
-	maxFaults    = 3
+	maxFaults    = again.Most
 	vitalWait    = 50 * time.Millisecond // the wait before the next start of a vital program that keeps ending
 	heldMost     = 10 * time.Second      // the longest wait before the next start of a copy that another one holds out
 )

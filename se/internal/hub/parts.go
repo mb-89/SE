@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -239,7 +240,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
 	}
-	ws := Workspace(top)
+	ws := statedir.Workspace(top)
 	p.a.mu.Lock()
 	_, known := p.a.book[ws]
 	p.a.mu.Unlock()
@@ -344,7 +345,7 @@ func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
 	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
 		return
 	}
-	if a.Top == "" || Workspace(a.Top) != a.Workspace {
+	if a.Top == "" || statedir.Workspace(a.Top) != a.Workspace {
 		return
 	}
 	_, _ = workspace(a.Top)

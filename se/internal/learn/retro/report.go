@@ -224,6 +224,9 @@ func Facts(r Report) string {
 			out = append(out, fmt.Sprintf("%d guards refused %s, first of all %s.", len(refusals), calls, code(refusals[0].Name)))
 		}
 	}
+	if times, calls := Passed(r.Ops); calls > 0 {
+		out = append(out, fmt.Sprintf("%s passed with no check of the guard, at %s.", sentenceStart(count(calls, "tool call", "tool calls")), count(len(times), "time", "times")))
+	}
 	switch {
 	case len(r.Chats) == 0:
 		where := "on this machine"
@@ -564,6 +567,14 @@ func (b *book) guards(r Report) note {
 		s.WriteString(b.table("refusal-cost", []string{"Guard", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
 	}
 	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
+	if times, calls := Passed(r.Ops); calls > 0 {
+		s.WriteString("## Calls that passed with no check\n\nThe guard was down, or gave no verdict in time. Read what these calls did.\n\n")
+		var rows [][]string
+		for _, l := range times {
+			rows = append(rows, []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]})
+		}
+		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows) + "\n")
+	}
 	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)
 	n.body = s.String()
 	return n

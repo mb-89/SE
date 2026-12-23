@@ -1742,6 +1742,38 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.checks/call.1
+  source: se/internal/msg/contracts.cue
+  text: 'checks checks/call: Answers example "an edit by hand of a file that is no document": the answer meets guarantee and the example; the calls are the scripted ones, in order'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.checks/call.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.checks/call.2
+  source: se/internal/msg/contracts.cue
+  text: 'checks checks/call: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.checks/call.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.checks.checks/run.1
   source: se/internal/msg/contracts.cue
   text: 'checks checks/run: Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order'
@@ -7928,6 +7960,22 @@
   run:
     args:
       case: CT.process.cfg/get.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.checks/call.1
+  source: se/internal/msg/contracts.cue
+  text: 'process checks/call: Takes the answer of example "an edit by hand of a file that is no document": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.checks/call.1
     call: pending
   want:
     result:

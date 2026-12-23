@@ -14,6 +14,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -125,7 +126,7 @@ func TestRealAHubAfterACrashHoldsOn(t *testing.T) {
 		{"a session was open", crash, map[string]time.Time{"s-1": time.Now()}, true},
 	} {
 		d := realDoors()
-		d.Env, d.Left = map[string]string{WhyEnv: x.why}, &Left{}
+		d.Env, d.Left = map[string]string{again.WhyEnv: x.why}, &Left{}
 		b, _ := json.Marshal(Left{Sessions: x.told}) // as it comes from the module host
 		if err := json.Unmarshal(b, d.Left); err != nil {
 			t.Fatal(err)
@@ -179,7 +180,7 @@ func TestRealASessionAtTheIdleEndGetsAHub(t *testing.T) {
 func TestRealAPartThatCameBackIsLeftAlone(t *testing.T) {
 	d := realDoors()
 	free := strconv.FormatInt(time.Now().Add(5*time.Second-faultWindow).Unix(), 10)
-	d.Env = map[string]string{againEnv: free + "," + free + "," + free}
+	d.Env = map[string]string{again.TimesEnv: free + "," + free + "," + free}
 	bus := make(chan sio.Hub, 1)
 	_, done, end := served(t, filepath.Join(t.TempDir(), "run"), 10*time.Second, d, func(h Host) (func(), error) {
 		hb, _ := h.Workspace("/w/a")
@@ -335,7 +336,7 @@ func TestRealTheWordAfterACrashReachesTheHubThatStands(t *testing.T) {
 	}()
 	<-locked
 	late := d
-	late.Env = map[string]string{WhyEnv: "it crashed"}
+	late.Env = map[string]string{again.WhyEnv: "it crashed"}
 	late.Left = &Left{Sessions: map[string]time.Time{"s-1": time.Now()}, Open: []string{top}}
 	lost := make(chan error, 1)
 	go func() { lost <- Serve(dir, time.Second, nil, late, "") }()

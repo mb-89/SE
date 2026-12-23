@@ -2,6 +2,7 @@ package real
 
 import (
 	"os"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -24,7 +25,7 @@ func StopHub(pid int) {
 	}
 	if p.Signal(syscall.SIGTERM) != nil {
 		ends := []*os.Process{p}
-		for _, id := range Children(pid, "se") {
+		for _, id := range slices.Concat(Children(pid, "se"), Children(pid, "se-guard")) {
 			if host, err := os.FindProcess(id); err == nil {
 				ends = append(ends, host)
 			}

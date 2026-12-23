@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/statedir"
 	"se/internal/msg"
 )
 
@@ -25,7 +26,7 @@ func (r *faultRig) values() map[string]bool {
 	}
 	m := r.hub
 	m.Doors.Process, m.Doors.Lock, m.Exe = programs.Process{}, osdoor.Real{}.TryLock, "/no/such/program"
-	b, err := hub.Open(m, clock.Real{}, hub.Workspace(r.proj), c, hub.Options{Wait: time.Second})
+	b, err := hub.Open(m, clock.Real{}, statedir.Workspace(r.proj), c, hub.Options{Wait: time.Second})
 	if err != nil {
 		return nil // no hub now
 	}

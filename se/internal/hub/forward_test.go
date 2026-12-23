@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -49,7 +50,7 @@ func newHostRig(t *testing.T) *hostRig {
 			func(stand []byte) { h.orphan <- stand })
 	})
 	h.start()
-	h.bus = ownBus(t, machine{m: h.f, c: h.c}, Workspace(h.top), embedded(t), Options{Wait: time.Second})
+	h.bus = ownBus(t, machine{m: h.f, c: h.c}, statedir.Workspace(h.top), embedded(t), Options{Wait: time.Second})
 	conn, err := h.sup.c.Dial(ModuleAccount(module.HostName, hostVersion))
 	if err != nil {
 		t.Fatal(err)
@@ -268,7 +269,7 @@ func TestHostReachesNoWorkspace(t *testing.T) {
 	if in := users(up.srv); !slices.Contains(in, moduleUser+ModuleAccount(module.HostName, hostVersion)) {
 		t.Fatalf("the module host's token connects to one of %q; want its own module account", in)
 	}
-	ws := Workspace(h.top)
+	ws := statedir.Workspace(h.top)
 	subject, _ := Subject(ws, "ids/take")
 	if _, err := conn.Request(subject, []byte(`{}`), time.Second); !errors.Is(err, ErrNoResponders) {
 		t.Errorf("the module host reached %s: %v", subject, err)

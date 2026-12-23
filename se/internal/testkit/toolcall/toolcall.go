@@ -10,18 +10,20 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/app"
+	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
-	processpart "se/internal/process/part"
+	"se/internal/process/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/testsel/part"
+	"se/internal/vc"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -70,7 +72,12 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	e, err := processpart.Sentinel(p, func(cwd string) (sio.IO, func()) {
+	cp, err := b.Port(checks.ModuleName) // the checks answer what the guard asks them
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer part.Answer(x, cp)()
+	e, err := sentinel.Sentinel(p, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -87,7 +94,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 		if s.Rule == "tests.direct" {
 			return ""
 		}
-		return processpart.HandWay(x, s, at, func(string) bool { return true })
+		return sentinel.HandWay(nil, s, at, func(string) bool { return true })
 	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {
@@ -96,7 +103,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: processpart.Foreign(x), Mark: items.Mark, Missed: missed})
+		Foreign: sentinel.Foreign(x), Mark: vc.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

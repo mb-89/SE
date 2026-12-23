@@ -37,7 +37,7 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 		}
 	}
 	se, hook := filepath.Join(bin, programs.Real{}.File("se")), filepath.Join(bin, programs.Real{}.File("se-hook"))
-	for out, pkg := range map[string]string{se: "se/cmd/se", programs.HubBeside(se): "se/cmd/se-hub", hook: "se/cmd/se-hook"} {
+	for out, pkg := range map[string]string{se: "se/cmd/se", programs.HubBeside(se): "se/cmd/se-hub", programs.GuardBeside(se): "se/cmd/se-guard", hook: "se/cmd/se-hook"} {
 		if b, err := exec.Command("go", "build", "-o", out, pkg).CombinedOutput(); err != nil {
 			t.Fatalf("go build %s: %v\n%s", pkg, err, b)
 		}

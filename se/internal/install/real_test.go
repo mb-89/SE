@@ -47,7 +47,7 @@ func TestRealPluginLoads(t *testing.T) {
 		t.Skip("no claude on the path")
 	}
 	bin := t.TempDir()
-	build := exec.Command("go", "build", "-o", bin+"/", "se/cmd/se", "se/cmd/se-hub", "se/cmd/se-hook")
+	build := exec.Command("go", "build", "-o", bin+"/", "se/cmd/se", "se/cmd/se-hub", "se/cmd/se-guard", "se/cmd/se-hook")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}

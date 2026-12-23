@@ -1,4 +1,4 @@
-package part
+package sentinel
 
 import (
 	"encoding/json"
@@ -10,6 +10,7 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/app"
+	"se/internal/checks"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -20,6 +21,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
+	"se/internal/testsel/part"
 )
 
 // busHub is a sio.Hub over one bus.
@@ -229,14 +231,35 @@ func TestHookJudgesWrites(t *testing.T) {
 func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 	f := files.NewFake(files.Rules{Repo: "/r"})
 	_ = f.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n"))
-	x := sio.IO{Files: f, Dir: "/r"}
+	_, b := live(t)
+	checksPort, err := b.Port(checks.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer part.Answer(sio.IO{Files: f, Dir: "/r"}, checksPort)()
+	p, err := b.Port(guard.Instance)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
 		at := guard.Place{IO: sio.IO{Files: f, Dir: dir}}
-		if got := instead(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
+		if got := instead(p, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
 			t.Errorf("%s in %s: %q", line, dir, got)
 		}
-		if got := instead(x, "git.push-dev", strings.Fields(line), at); got != "" {
+		if got := instead(p, "git.push-dev", strings.Fields(line), at); got != "" {
 			t.Errorf("another rule: %q", got)
+		}
+	}
+}
+
+// The checks run in another program. When they do not answer, a commit waits: a private file in it is hard to take back. A file
+// that can hold data of SE waits for its document too, and no other call does.
+func TestNoAnswerOfTheChecksHoldsACommit(t *testing.T) {
+	br, _ := live(t)
+	for line, want := range map[string]string{"git commit -m x": "deny", "ls": ""} {
+		d, why, _ := decision(t, br.Route("claude", bash(line), noHeader))
+		if d != want || want != "" && !strings.Contains(why, "commit again") {
+			t.Errorf("%s: %q %s; want %q", line, d, why, want)
 		}
 	}
 }

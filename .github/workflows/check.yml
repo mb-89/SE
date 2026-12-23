@@ -154,7 +154,7 @@ jobs:
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
         if: ${{ !cancelled() }}
-        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub)?\.exe'; else ! pgrep -af '( hub|/se-hub)$'; fi
+        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub|-guard)?\.exe'; else ! pgrep -af '( hub|/se-hub)$|/se-guard '; fi
       - name: What did not run, and why
         if: ${{ !cancelled() }}
         run: |
@@ -169,7 +169,7 @@ jobs:
       - name: No errors and no warnings
         if: ${{ runner.os == 'Linux' }}
         run: |
-          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub
+          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub ./cmd/se-guard
           cd ..
           "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
           "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"

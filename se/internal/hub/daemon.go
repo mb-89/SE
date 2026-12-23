@@ -14,6 +14,7 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"se/internal/errid"
+	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
@@ -58,7 +59,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err == nil
 	})
 	if err != nil {
-		if why := d.Env[WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
+		if why := d.Env[again.WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
 			m.tell(crash{Why: why, Left: *d.Left})
 		}
 		return err
@@ -190,14 +191,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
-	again := func(why string, known bool) {
+	startsAgain := func(why string, known bool) {
 		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
 			ph.sessions.seen("open before the crash", true, c.Now())
 		}
 		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
-	if why := d.Env[WhyEnv]; why != "" {
-		again(why, known)
+	if why := d.Env[again.WhyEnv]; why != "" {
+		startsAgain(why, known)
 	}
 	ph.starts.each(servicesPart(d.Version, sup))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
@@ -222,7 +223,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		k.take(values)
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
-			again(k.Why, k.Sessions != nil)
+			startsAgain(k.Why, k.Sessions != nil)
 		}
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
@@ -345,7 +346,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
 		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
-			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
+			if _, ok := again.Env([]string{again.TimesEnv + "=" + d.Env[again.TimesEnv]}, broken[0].why, c.Now()); ok {
 				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
 					<-c.After(dropAfter)
 					ph.drop(broken)

@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -212,7 +213,7 @@ func (f *forward) openTop(b []byte) []byte {
 	if json.Unmarshal(b, &o) != nil || o.Top == "" {
 		return mustJSON(module.Opened{})
 	}
-	ws, done := Workspace(o.Top), make(chan struct{})
+	ws, done := statedir.Workspace(o.Top), make(chan struct{})
 	served := func() sio.Hub {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -275,7 +276,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	if f.wants != nil && !f.wants(top) {
 		return nil
 	}
-	ws := Workspace(top)
+	ws := statedir.Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
 		serve := f.conn.Subscribe

@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/hub/again"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/statedir"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -100,20 +102,20 @@ func TestAStuckStopDoesNotHoldTheDaemon(t *testing.T) {
 // The hub starts again by itself at most three times within a minute: a fault at every start ends the tries.
 func TestTheHubStartsAgainThreeTimesAMinute(t *testing.T) {
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
-	env := []string{"HOME=/h", WhyEnv + "=an old reason"}
+	env := []string{"HOME=/h", again.WhyEnv + "=an old reason"}
 	for i := range maxFaults {
 		var ok bool
-		if env, ok = AgainEnv(env, "it crashed", now.Add(time.Duration(i)*time.Second)); !ok {
+		if env, ok = again.Env(env, "it crashed", now.Add(time.Duration(i)*time.Second)); !ok {
 			t.Fatalf("start %d refused; want three", i+1)
 		}
 	}
-	if !slices.Contains(env, "HOME=/h") || !slices.Contains(env, WhyEnv+"=it crashed") || len(env) != 3 {
+	if !slices.Contains(env, "HOME=/h") || !slices.Contains(env, again.WhyEnv+"=it crashed") || len(env) != 3 {
 		t.Errorf("the environment is %v; want the old one, one reason and the times", env)
 	}
-	if _, ok := AgainEnv(env, "it crashed", now.Add(10*time.Second)); ok {
+	if _, ok := again.Env(env, "it crashed", now.Add(10*time.Second)); ok {
 		t.Error("a fourth start within a minute; want none")
 	}
-	if _, ok := AgainEnv(env, "it crashed", now.Add(2*time.Minute)); !ok {
+	if _, ok := again.Env(env, "it crashed", now.Add(2*time.Minute)); !ok {
 		t.Error("no start after a quiet minute")
 	}
 }
@@ -127,7 +129,7 @@ func TestAStuckPartIsEnded(t *testing.T) {
 	r.ph.endHost = func(program string) { ended = append(ended, program) }
 	r.ph.again = make(chan stuck, 1)
 	r.findings(t, "/w/a")
-	ws := Workspace("/w/a")
+	ws := statedir.Workspace("/w/a")
 	r.ph.fault(ws)(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	if len(ended) != 1 || len(r.ph.again) != 0 {
 		t.Errorf("a stuck part of the module host: ended %v, a new daemon %v; want its process ended", ended, len(r.ph.again) > 0)
@@ -216,7 +218,7 @@ func TestTwoProjectsStuckAtOnce(t *testing.T) {
 	r := newMachineRig(t)
 	r.ph.again = make(chan stuck, 1)
 	back := make(chan struct{})
-	a, b := Workspace("/w/a"), Workspace("/w/b")
+	a, b := statedir.Workspace("/w/a"), statedir.Workspace("/w/b")
 	r.ph.fault(a)(Fault{Name: "guard/check", Stuck: true, Cause: "late", Back: back})
 	r.ph.fault(b)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
 	r.stuck(t, a, b)

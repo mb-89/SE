@@ -884,6 +884,7 @@ ports:
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
   run-files: {port: answer request item, name: checks/run}
+  call: {port: answer request item, name: checks/call}
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
