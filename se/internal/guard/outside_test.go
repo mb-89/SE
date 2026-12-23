@@ -119,7 +119,7 @@ func TestGuardFromAForeignFolder(t *testing.T) {
 // every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
 // the lists (the project's settings) stays whatever the level.
 func TestGuardOutsideLevel(t *testing.T) {
-	setting := func(v string) string { return level("checks", "files.outside", v) }
+	setting := func(v string) string { return level("files.outside", v) }
 	x, _ := outsideWorld(t, setting("off"))
 	for _, p := range []string{"/etc/hosts", "/w/a.md"} {
 		if a := guardWrite(t, x, "Bash", p); a.Kind != cli.Done || len(a.Warnings) > 0 {

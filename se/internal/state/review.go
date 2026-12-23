@@ -89,7 +89,7 @@ func brief(ids []string) string {
 }
 
 // Base gives the commit on which the gate was last reviewed: the newest checkpoint of its report, or the merge that brought it in
-// blessed. false for a gate that has none.
+// blessed. A checkpoint with a reason (se step done of an older SE) is no review. false for a gate that has none.
 func Base(g sio.VersionControl, gate Step) (string, bool, error) {
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return "", false, nil
@@ -99,7 +99,7 @@ func Base(g sio.VersionControl, gate Step) (string, bool, error) {
 		return "", false, err
 	}
 	for _, c := range vc.Marks(cs) {
-		if id := c.Trailers.Get(vc.TrailerStep); (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" {
+		if id := c.Trailers.Get(vc.TrailerStep); (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" && c.Trailers.Get(trailerReason) == "" {
 			return c.ID, true, nil
 		}
 	}

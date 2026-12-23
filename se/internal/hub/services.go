@@ -222,7 +222,13 @@ func ServeServices(b *Bus, version string, programs func() []Served) (stop func(
 		if programs != nil {
 			ss = byModule(append(ss, programs()...))
 		}
-		return []msg.Message{&msg.Answer{Text: servicesText(ss, version)}}, nil
+		var now []string // for a part that has to know whether a request has an answer
+		for _, s := range ss {
+			if s.Now {
+				now = append(now, s.Name)
+			}
+		}
+		return []msg.Message{&msg.Answer{Text: servicesText(ss, version), Lines: now}}, nil
 	})
 }
 

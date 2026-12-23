@@ -66,9 +66,39 @@ func TestTheUsersRunnerPassesWhereSeTestCannotRun(t *testing.T) {
 		} else if strings.HasPrefix(c.line, "npx") {
 			match = "npx jest"
 		}
-		got := ByHand(x, match)
+		got := ByHand(x, match, c.line)
 		if c.why == "" && got != "" || c.why != "" && (!strings.HasPrefix(got, "se test cannot run the ") || !strings.Contains(got, c.why)) {
 			t.Errorf("%s: %q; want %q", c.name, got, c.why)
+		}
+	}
+}
+
+// What se test has no form of passes by hand, also in a strict project; a flag that only says what se test does anyway passes
+// nothing.
+func TestWhatSeTestHasNoFormOfPassesByHand(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {checks: {guard.tests.direct: block}}}}\n"))
+	for _, c := range []struct{ match, line, flag string }{
+		{"go test", "go test -bench=. -run ^$ ./a", "-bench=."},
+		{"go test", "go test -race ./...", "-race"},
+		{"go test", "go test -run TestX -count 20 ./a", "-count"},
+		{"go test", "go test --cpuprofile cpu.out ./a", "--cpuprofile"},
+		{"go test", "go test -fuzz FuzzX ./a", "-fuzz"},
+		{"pytest", "pytest --pdb a_test.py", "--pdb"},
+		{"npx jest", "npx jest --coverage", "--coverage"},
+		{"go test", "go test ./...", ""},
+		{"go test", "go test -v -count=1 -run TestX ./a", ""},
+		{"go test", "go test -count 1 -timeout 60s ./a", ""},
+		{"go test", "go test ./a -args -race", ""},
+		{"go test", "go test ./race ./bench", ""},
+		{"pytest", "pytest -q -k trace", ""},
+	} {
+		want := ""
+		if c.flag != "" {
+			want = "se test has no " + c.flag
+		}
+		if got := ByHand(x, c.match, c.line); got != want {
+			t.Errorf("%s: %q, want %q", c.line, got, want)
 		}
 	}
 }

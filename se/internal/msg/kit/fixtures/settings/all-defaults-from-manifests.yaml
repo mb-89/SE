@@ -31,6 +31,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.docs.by-hand
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.files.link-outside
   source: default
   type: settings
@@ -97,7 +103,19 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.record
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.git.retro
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.ids.ledger
   source: default
   type: settings
   v: 1
@@ -110,6 +128,18 @@
   value: block
 - by: se
   key: guard.private.send
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.release.record
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.retro.report
   source: default
   type: settings
   v: 1
@@ -191,7 +221,7 @@
   source: default
   type: settings
   v: 1
-  value: warn
+  value: block
 - by: se
   key: plan.deadline
   source: default

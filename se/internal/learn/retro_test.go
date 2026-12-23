@@ -670,3 +670,35 @@ func TestRetroNamesWhatWasDoneAgain(t *testing.T) {
 		t.Errorf("the decision: %s", b)
 	}
 }
+
+// serves: F22.h
+// In a shallow clone the retro brings the commits that it lacks, as a push does. With no way to them, it says from which day on it
+// counts.
+func TestRetroInAShallowClone(t *testing.T) {
+	for _, reach := range []bool{true, false} {
+		x, tree, g, _, _ := retroWorld(t)
+		for i, text := range []string{"two\n", "a\n", "two\n"} {
+			_ = tree.Seed("a.md", []byte(text))
+			if _, err := g.CommitAll(fmt.Sprintf("A%d a change", i+1), false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if reach {
+			if err := g.AddRemote("origin", "/far.git"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		log, err := g.LogSince("HEAD", time.Time{})
+		if err != nil || len(log) != 4 {
+			t.Fatal(log, err)
+		}
+		g.SetCut(log[1].ID) // the clone holds the newest two
+		r := mustRetro(t, x, Ask{}).Report
+		if said := names(r.Missing, "commits before 2026-01-08", "only from that day on", "git fetch --unshallow"); said == reach {
+			t.Errorf("with a remote %v: %+v", reach, r.Missing)
+		}
+		if want := map[bool]int{true: 4, false: 2}[reach]; r.Commits != want || (len(r.Redone) == 1) != reach {
+			t.Errorf("with a remote %v: %d commits, done again %+v; want %d commits", reach, r.Commits, r.Redone, want)
+		}
+	}
+}

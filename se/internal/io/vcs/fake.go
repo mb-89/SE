@@ -505,6 +505,7 @@ func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	l = slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) })
 	defer f.lock()()
 	for i, c := range l {
+		l[i].Cut = c.ID == f.cut
 		if len(c.Files) == 0 {
 			continue
 		}

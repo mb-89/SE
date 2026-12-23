@@ -35,49 +35,46 @@
   text: 'shell: node flow.html help # expect: the tool''s commands, each with its help, from the manifest in the file'
   serves: [S16.r3]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u3.e1
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 1
   want:
-    result:
-      written: true
+    stdout_contains: ['waiting', 'The settings and where each value comes from']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The list comes from the definition in the file.'
 - id: S16.u3.e2
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html waiting # expect: the cards that wait for you, the same list as the page'
   serves: [S16.r3]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u3.e2
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 2
   want:
-    result:
-      written: true
+    stdout_contains: ['#9 The limit of the pressure']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The stand-in for GitHub has one card that waits.'
 - id: S16.u4.e1
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html setup claude # expect: the steps: the API sign-in, the secret in GitHub Actions, the token''s rights, the labels'
   serves: [S16.r4]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u4.e1
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 3
   want:
-    result:
-      written: true
+    stdout_contains: ['The Claude sign-in for the runner', 'The labels', 'The workflows']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The command is setup now, with no word after it.'
 - id: S16.u4.e2
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html setup claude # expect: writes the runner workflow into .github/workflows/, pinned to the file''s version'
@@ -99,49 +96,46 @@
   text: 'shell: node flow.html setup check # expect: names each part that is missing, such as the secret ANTHROPIC_API_KEY'
   serves: [S16.r4]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u4.e3
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 3
   want:
-    result:
-      written: true
+    stdout_contains: ['to do', '.flow/flow.html is missing']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'setup itself names each part that is missing; there is no setup check.'
 - id: S16.u5.e1
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html agent worker # expect: the worker''s instructions: how to claim a card, fill the template and hand it in; then the project''s additions'
   serves: [S16.r5]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u5.e1
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 4
   want:
-    result:
-      written: true
+    stdout_contains: ['claim', 'push']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The command is how <role> now.'
 - id: S16.u6.e1
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html config # expect: each setting with its value and its source: the file''s default, the project''s file, or a local value'
   serves: [S16.r6]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u6.e1
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 5
   want:
-    result:
-      written: true
+    stdout_contains: ['default']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The command is settings now.'
 - id: S16.u6.e2
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html config set references "serves in ch6/i2/trace65.json facets" # expect: the reference check now takes the project''s query; a card that serves an unknown id is refused'

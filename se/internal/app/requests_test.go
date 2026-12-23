@@ -88,6 +88,9 @@ func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 				continue
 			}
 			stop, err := p.Answer(c.Request, func(msg.Message) ([]msg.Message, error) {
+				if c.Request == "notes/list" { // it carries notes
+					return []msg.Message{&msg.Note{ID: "n-1", Session: "s-1", Text: "answered by " + m.Element}}, nil
+				}
 				return []msg.Message{&msg.Answer{Text: "answered by " + m.Element}}, nil
 			})
 			if r := (*msg.Refusal)(nil); errors.As(err, &r) && r.ID == errid.HubResponderTwice {

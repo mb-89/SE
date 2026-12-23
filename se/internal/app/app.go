@@ -53,7 +53,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
@@ -343,6 +343,9 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if at < 0 { // letter case is a certain reading: it is reported, and the command goes on (C43 use 9, F33)
 		names := append(line.Names(), steps...)
 		fixed, ok := caseFix(args[0], names)
+		if !ok && slices.Contains([]string{"remove", "uninstall", "setup"}, strings.ToLower(args[0])) { // the start file does that
+			return cli.Refuse(errid.CliCommandUnknown, "se does not remove itself; what installed SE removes it", install.Removal(x)).Write(cmd, stdout, stderr)
+		}
 		if !ok {
 			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+
 				"; se -h lists the commands").Write(cmd, stdout, stderr)

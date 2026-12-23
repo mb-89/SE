@@ -990,22 +990,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.agent.notes/list.1
-  source: se/internal/msg/contracts.cue
-  text: 'agent notes/list: Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.agent.notes/list.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.notes/mirror.1
   source: se/internal/msg/contracts.cue
   text: 'agent notes/mirror: Writes example "two notes in the artifact": the value holds a message that meets then and the invariant'
@@ -3960,6 +3944,22 @@
   run:
     args:
       case: CT.shell.notes/add.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.notes/list.1
+  source: se/internal/msg/contracts.cue
+  text: 'shell notes/list: Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.notes/list.1
     call: pending
   want:
     result:
@@ -7992,6 +7992,22 @@
   run:
     args:
       case: CT.process.guard/check.5
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.hub/services.1
+  source: se/internal/msg/contracts.cue
+  text: 'process hub/services: Takes the answer of example "se services": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.hub/services.1
     call: pending
   want:
     result:

@@ -6,6 +6,7 @@ package model
 uses: {
 	need: #Step & {
 		name:         "Need and checks"
+		tags: asks: true // the person says what they need: it ends with their yes (process.with-person)
 		owns:         ["docs/need.md"]
 		renamed_from: ["kickoff"]
 		holds: [{
@@ -23,6 +24,7 @@ uses: {
 	}
 	shape: #Step & {
 		name:   "Shape and parts"
+		tags: asks: true
 		inputs: ["need"]
 		owns:   ["docs/shape.md"]
 		holds: [{

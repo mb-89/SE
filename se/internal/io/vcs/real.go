@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -252,16 +253,25 @@ func Line(err error) string {
 	return ""
 }
 
-// Message joins a message and its trailers, in their order, the way both modules write them.
+var (
+	// breaks are the characters that end a line for a reader of a commit.
+	breaks = regexp.MustCompile(`[\r\n\v\f\x{85}\x{2028}\x{2029}]+`)
+	// ownLine is a line of a text that Git would read as a record of SE.
+	ownLine = regexp.MustCompile(`(?m)^[ \t]*SE-[A-Za-z-]+[ \t]*:`)
+)
+
+// Message joins a message and its trailers, in their order, the way both modules write them. Only the trailers become records
+// of SE. A value is one line, and a line of the message that looks like a record is quoted: else a reason with a line
+// break would write a trailer of its own, such as a yes that nobody gave.
 func Message(message string, trailers sio.Trailers) string {
-	msg := strings.TrimSpace(message)
+	msg := ownLine.ReplaceAllString(strings.TrimSpace(message), "> $0")
 	if len(trailers) == 0 {
 		return msg
 	}
 	var b strings.Builder
 	b.WriteString(msg + "\n")
 	for _, t := range trailers {
-		fmt.Fprintf(&b, "\n%s: %s", t.Key, t.Value)
+		fmt.Fprintf(&b, "\n%s: %s", t.Key, strings.TrimSpace(breaks.ReplaceAllString(t.Value, " ")))
 	}
 	return b.String()
 }
@@ -359,7 +369,15 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
-	return r.commits(ref, args...)
+	cs, err := r.commits(ref, args...)
+	if err != nil {
+		return nil, err
+	}
+	cuts, err := r.cuts()
+	for i := range cs {
+		cs[i].Cut = cuts[cs[i].ID]
+	}
+	return cs, err
 }
 
 // Newest: see sio.VersionControl. One git log -<n>, which reads no tree.

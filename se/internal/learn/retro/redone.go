@@ -36,11 +36,11 @@ type step struct {
 
 // RedoneIn reads the commits, newest first, as the log gives them. A file came back when a commit gives it a text that it had
 // before, over the steps in between. It was corrected twice when two commits say that they correct, and touch it. A bulk
-// change counts for no file, and the same commit on two branches counts once. What cost the most stands first.
+// change counts for no file, nor the commit at which a shallow clone begins, and the same commit on two branches counts once. What cost the most stands first.
 func RedoneIn(cs []Change) []Redone {
 	files := map[string][]step{}
 	for _, c := range slices.Backward(cs) {
-		if len(c.Files) >= Bulk {
+		if c.Cut || len(c.Files) >= Bulk {
 			continue
 		}
 		for _, f := range c.Files {

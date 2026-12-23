@@ -1,11 +1,13 @@
 package forms
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
 
+	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
 )
 
@@ -148,6 +150,93 @@ func follows(now, was, answers any) bool {
 		return true
 	}
 	return false
+}
+
+// join brings the answers of a form into now, which somebody changed since the form went out as was. Each value that only one
+// of them changed is taken. Where both changed it, now stays, and lost gets the place with the answer that was not taken.
+func join(was, now, answers any, at string, lost *[]widgets.Problem) any {
+	switch {
+	case alike(now, was), alike(now, answers):
+		return answers
+	case alike(answers, was):
+		return now
+	}
+	if x, ok := now.(map[string]any); ok {
+		if a, ok := answers.(map[string]any); ok {
+			keys := maps.Clone(x)
+			maps.Copy(keys, a)
+			out := map[string]any{}
+			for _, k := range slices.Sorted(maps.Keys(keys)) {
+				v := join(under(was, k), under(x, k), under(a, k), at+"/"+strings.NewReplacer("~", "~0", "/", "~1").Replace(k), lost)
+				if v != any(none{}) {
+					out[k] = v
+				}
+			}
+			return out
+		}
+	}
+	if x, ok := now.([]any); ok {
+		if a, ok := answers.([]any); ok {
+			w, _ := was.([]any)
+			if out, ok := joinRows(w, x, a, at, lost); ok {
+				return out
+			}
+		}
+	}
+	says := "This answer was not taken: " + brief(answers) + "."
+	if answers == any(none{}) {
+		says = "The answer that takes it out was not taken."
+	}
+	*lost = append(*lost, widgets.Problem{Pointer: at, Text: "It says " + brief(now) + " since the form went out. " + says})
+	return now
+}
+
+// joinRows joins the rows of a list by the name of each row: those of now first, then the new ones of the form. false: a row has
+// no name, or two have the same one, so nobody can say which row is meant.
+func joinRows(was, now, answers []any, at string, lost *[]widgets.Problem) ([]any, bool) {
+	row := func(rows []any, name string) any {
+		for _, r := range rows {
+			if _, n := naming(r); n == name {
+				return r
+			}
+		}
+		return none{}
+	}
+	var names []string
+	for _, rows := range [][]any{was, now, answers} {
+		seen := map[string]bool{}
+		for _, r := range rows {
+			_, n := naming(r)
+			if n == "" || seen[n] {
+				return nil, false
+			}
+			seen[n] = true
+		}
+	}
+	for _, r := range slices.Concat(now, answers) {
+		if _, n := naming(r); !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+	out := []any{}
+	for _, n := range names {
+		if v := join(row(was, n), row(now, n), row(answers, n), at+"/"+strconv.Itoa(len(out)), lost); v != any(none{}) {
+			out = append(out, v)
+		}
+	}
+	return out, true
+}
+
+// brief shows a value in a few words.
+func brief(v any) string {
+	if v == any(none{}) {
+		return "nothing"
+	}
+	if s, ok := v.(string); ok {
+		return `"` + shown(s) + `"`
+	}
+	b, _ := json.Marshal(v)
+	return shown(string(b))
 }
 
 // size counts the values in v, with those that hold others.
