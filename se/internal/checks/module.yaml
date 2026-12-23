@@ -27,10 +27,10 @@ commands:
     words: '--open'
     replaces: ["read the output of each check again"]
   - name: fits
-    purpose: say that what rests on a changed text still fits it
+    purpose: say that what rests on a changed text still fits it, or waits in an issue
     places:
       shell: keeps your reason, and the look at the text is no longer open
-    words: '<id>... --why "<reason>"'
+    words: '<id> --why "<reason>" [<id> --why "<reason>"]... | <id> --issue <number>'
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
@@ -265,7 +265,7 @@ errors:
   - id: chk-027
     name: trace.look
     description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
-    remedy: change what the finding names; when it fits as it is, a person says se fits <id> --why "<reason>"
+    remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>
     level: error
     expects: what rests on a text was looked at after the text changed
     was: trc-002
@@ -555,8 +555,8 @@ errors:
     fixed: what the command needs is not there
   - id: chk-073
     name: checks.fits.no-reason
-    description: You say that something still fits, and others need to know why.
-    remedy: add --why and the reason
+    description: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
+    remedy: add --why and the reason after each place
     level: error
     fixed: the request lacks what SE needs to do it
   - id: chk-074
@@ -774,7 +774,7 @@ help:
     see: [cfg get]
   - topic: lsp
     kind: topic
-    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it is offered the values that the template lists for a field. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
   - topic: guardrail
     kind: term

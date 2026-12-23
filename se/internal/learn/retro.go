@@ -19,6 +19,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/principles"
 	"se/internal/learn/retro"
@@ -40,6 +41,7 @@ const (
 type Ask struct {
 	Overhaul bool     // the person or the agent asks for an overhaul now
 	Rules    []string // the ids of the rules the person may switch off
+	Live     LiveAsk  // for the live tests of an overhaul
 }
 
 // Retro is the answer of one retro: its report and what the caller tells the person.
@@ -196,8 +198,8 @@ func overhaulWhy(ask Ask, since int, ops []retro.OpLine) string {
 }
 
 // RunRetro is `se retro` (C31, LN2): it reads the logs since the last retro, measures them, runs the overhaul first
-// when one is due or asked for, and writes the report as an obs vault to .se/retros/retro-<n>. It uses no model. It
-// changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
+// when one is due or asked for, and writes the report as an obs vault to .se/retros/retro-<n>. It uses no model, but an
+// overhaul runs the live tests, each a small run of the person's agent (Live). It changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
 func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	now := x.Clock.Now().UTC()
 	clean, err := cleaner(x)
@@ -230,6 +232,9 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
 	readProject(x, ask, &r)
+	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the ad hoc scripts", Why: err.Error(), Remedy: "make a first commit"})
+	}
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
@@ -568,16 +573,26 @@ func count(n int, one, more string) string {
 	return strconv.Itoa(n) + " " + more
 }
 
-// overhaul measures what an overhaul adds (F22.g): the hotspots, the design principles and the rules that never
-// fired. It reads the committed files once, for both measures.
+// overhaul measures what an overhaul adds (F22.g): the live tests, the hotspots, the design principles and the rules that never
+// fired, which are the ones that are due to end. It reads the committed files once, for both measures.
 func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
 	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules), OverBudget: overBudget(x)}
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
 	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
-	not("the full test suite", "a retro runs no tests", "se test --all")
-	not("the sunset of rules and guidance", "no rule states when it ends", "the rules that never fired stand in for it")
+	not("the full test suite", "an overhaul runs only the live tests", "se test --all")
+	not("the guidance that nobody loads", "SE keeps only the newest step of a session", "read the guidance of the steps by hand")
+	tests, err := Live(x, ask.Live)
+	if err != nil {
+		not("the record of the live tests", err.Error(), "check "+benchDir)
+	}
+	for _, t := range tests {
+		if t.Result == live.NotRun {
+			not("the live test "+t.Name, t.Cause, "se bench --live")
+		}
+	}
+	r.Live = tests
 	paths, err := x.VCS.Files("HEAD")
 	if err != nil {
 		not("the files, the copies and the principles", err.Error(), "make a first commit")

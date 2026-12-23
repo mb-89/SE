@@ -264,7 +264,7 @@ func TestLifecycle(t *testing.T) {
 	w := newWorld(t, "/w")
 	e := editor{w, "a"}
 	r := e.post(true, false, begin("file:///w"))
-	if want := `{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/","."]}},"serverInfo":{"name":"se","version":"9.9"}}}`; string(r.Messages[0]) != want {
+	if want := `{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}},"serverInfo":{"name":"se","version":"9.9"}}}`; string(r.Messages[0]) != want {
 		t.Errorf("initialize\n got  %s\n want %s", r.Messages[0], want)
 	}
 	for ask, want := range map[string]string{

@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // Items gives the nodes of the trace, each with what it rests on (C30), for the change requests (state.Change). A decision
@@ -32,7 +33,7 @@ func Items(x sio.IO) ([]state.Item, error) {
 			if err != nil {
 				return nil, err
 			}
-			keys, _ := state.FrontMatter(b)
+			keys, _ := wstate.FrontMatter(b)
 			if keys["id"] == n.ID { // the page is the decision itself
 				it.Gate = keys["gate"]
 			}
@@ -58,7 +59,7 @@ func Backlog(f sio.Files, dirs []string) ([]state.Item, error) {
 
 func backlogIn(f sio.Files, p string) ([]state.Item, error) {
 	if b, err := f.Read(p); err == nil {
-		keys, _ := state.FrontMatter(b)
+		keys, _ := wstate.FrontMatter(b)
 		if !strings.HasSuffix(p, ".md") || keys["id"] == "" || keys["state"] != "backlogged" {
 			return nil, nil
 		}
