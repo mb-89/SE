@@ -723,6 +723,11 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if !all && !trace { // a hook waits, after an edit or with a prompt
+		fs := o.x.Files
+		o.x.Files = files.Hurried(fs)
+		defer func() { o.x.Files = fs }()
+	}
 	o.after()
 	if err := o.pull(); err != nil { // what changed before the ask counts
 		return nil, err

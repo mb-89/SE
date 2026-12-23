@@ -126,6 +126,17 @@ func Patient(f sio.Files) sio.Files {
 	return r
 }
 
+// Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
+// changed just now, and the next reader opens it once more.
+func Hurried(f sio.Files) sio.Files {
+	r, ok := f.(Real)
+	if !ok {
+		return f
+	}
+	r.patient = false
+	return r
+}
+
 // place is where the memory of one project is kept.
 type place struct {
 	box            sio.Files
