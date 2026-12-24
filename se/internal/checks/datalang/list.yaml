@@ -11,7 +11,6 @@ rows:
   - {path: se/internal/agent/typed/testdata/*.json, kind: protocol, reason: recorded hook events of Claude Code}
   - {path: se/tests/events/claude/*.json, kind: protocol, reason: recorded hook events of Claude Code}
   - {path: "se/internal/**/testdata/*.golden.json", kind: generated, reason: a golden test writes it with se test --update}
-  - {path: "tools/**/testdata/*.golden.json", kind: generated, reason: a golden test writes it with se test --update}
   - {path: tools/call-listener/control/tasks.json, kind: protocol, reason: the format of the tasks of VS Code}
   - {path: tools/call-listener/control/testdata/items.json, kind: protocol, reason: the input of the word map as an agent writes it}
   - {path: se/internal/settings/testdata/same-values.json, kind: generated, reason: a golden test writes it with se test --update}
