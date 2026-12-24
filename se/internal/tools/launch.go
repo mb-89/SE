@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
+	"se/internal/io/files/owns"
 	sio "se/internal/io/port"
 	"se/internal/msg"
 )
@@ -100,50 +101,37 @@ func (l Launcher) abs(p string) string { return path.Join(filepath.ToSlash(l.Cop
 func (l Launcher) source(src string) (string, error) {
 	var files []string
 	var walk func(dir string) error
-	walk = func(dir string) error {
-		names, err := l.Files.List(dir)
+	walk = func(dir string) error { // the paths count from src
+		names, err := l.Files.List(src + dir)
 		if err != nil {
 			return err
 		}
 		for _, n := range names {
 			p := dir + "/" + n
-			if _, err := l.Files.Read(p); err == nil {
-				files = append(files, p)
+			if _, err := l.Files.Read(src + p); err == nil {
+				files = append(files, p[1:])
 			} else if err := walk(p); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := walk(src); err != nil {
+	if err := walk(""); err != nil {
 		return "", err
 	}
 	slices.Sort(files)
-	h := sha256.New()
-	for _, p := range files {
-		b, err := l.Files.Read(p)
-		if err != nil {
-			return "", err
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00", strings.TrimPrefix(p, src+"/"), len(b))
-		h.Write(b)
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return owns.TreeHash(func(p string) ([]byte, error) { return l.Files.Read(src + "/" + p) }, files)
 }
 
 // CopyOf gives the folder of SE's copy from the path of the running se program: the folder above the program's
 // folder, where RUNME puts se in bin/ or .build/ (L3), with slashes as each path of SE.
 func CopyOf(exe string) string { return path.Dir(path.Dir(filepath.ToSlash(exe))) }
 
-// notBuiltErr is a refusal that is also sio.ErrNotImplemented: the command line gives it as "not built yet", exit 3.
-type notBuiltErr struct{ *msg.Refusal }
-
-func (e notBuiltErr) Unwrap() []error { return []error{e.Refusal, sio.ErrNotImplemented} }
-
+// notBuilt is a refusal that is also sio.ErrNotImplemented: the command line gives it as "not built yet", exit 3.
 func notBuilt(name string) error {
-	return notBuiltErr{msg.Refuse(errid.ToolsNotBuilt, "not built yet: this copy of SE has no side tool "+name,
+	return errors.Join(msg.Refuse(errid.ToolsNotBuilt, "not built yet: this copy of SE has no side tool "+name,
 		"the tool's source with its go.mod in tools/"+name+"/ of SE's copy",
-		"update SE once the package that builds the tool is merged; se -h lists the commands")}
+		"update SE once the package that builds the tool is merged; se -h lists the commands"), sio.ErrNotImplemented)
 }
 
 func noGo(name string, err error, res sio.Result) error {

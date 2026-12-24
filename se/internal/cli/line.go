@@ -993,16 +993,15 @@ func place(x msg.Finding) string {
 
 // badFilter is the refusal of a filter that cannot be read.
 func badFilter(f string, err error) *msg.Refusal {
-	r := msg.Refuse(errid.ItemsFilter, "the filter "+f+" cannot be read: "+err.Error(),
-		"a filter in SE's filter language (DEC-U5, IF4.e): the short form (words, name: value, and, or, "+
-			"not, brackets, * and /patterns/) or a Bases statement",
-		"close every quote, bracket and /pattern/; for one count, give its letter, for example se status S")
+	cause, remedy := err.Error(), "close every quote, bracket and /pattern/"
 	var fe *filter.Error
 	if errors.As(err, &fe) {
-		r.Cause = "the filter " + f + " cannot be read: " + strings.SplitN(fe.Error(), ";", 2)[0]
-		r.Remedy = fe.Remedy + "; for one count, give its letter, for example se status S"
+		cause, remedy = strings.SplitN(fe.Error(), ";", 2)[0], fe.Remedy
 	}
-	return r
+	return msg.Refuse(errid.ItemsFilter, "the filter "+f+" cannot be read: "+cause,
+		"a filter in SE's filter language (DEC-U5, IF4.e): the short form (words, name: value, and, or, "+
+			"not, brackets, * and /patterns/) or a Bases statement",
+		remedy+"; for one count, give its letter, for example se status S")
 }
 
 // Show gives one message of an answer as the shell prints it.

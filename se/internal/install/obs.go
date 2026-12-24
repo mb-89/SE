@@ -94,21 +94,20 @@ func hasObs(x sio.IO) bool {
 // putObs brings obs, obs-html and their style into the installation at their fixed versions, and records them. Where they
 // are there already, it does nothing.
 func (s *setup) putObs() (line string, err error) {
-	if hasObs(s.x) {
-		s.l.Components[obs] = component{Version: port.ObsVersion(), Source: "uv"}
-		return "", nil
-	}
-	if s.progress != nil {
-		fmt.Fprintln(s.progress, obsSays)
-	}
-	if err := s.slow("install obs, which draws the pages", s.fetchObs); err != nil {
-		return "", err
-	}
-	if err := s.x.Files.Write(obsMark(s.x), []byte(port.ObsVersion()+"\n"), files.Installer); err != nil {
-		return "", err
+	if !hasObs(s.x) {
+		if s.progress != nil {
+			fmt.Fprintln(s.progress, obsSays)
+		}
+		if err := s.slow("install obs, which draws the pages", s.fetchObs); err != nil {
+			return "", err
+		}
+		if err := s.x.Files.Write(obsMark(s.x), []byte(port.ObsVersion()+"\n"), files.Installer); err != nil {
+			return "", err
+		}
+		line = "installed obs, which draws SE's pages"
 	}
 	s.l.Components[obs] = component{Version: port.ObsVersion(), Source: "uv"}
-	return "installed obs, which draws SE's pages", nil
+	return line, nil
 }
 
 // fetchObs gets the three parts. Each step gives up on a silent server and asks nobody for a password.

@@ -184,18 +184,8 @@ func sideTools(x sio.IO) ([]string, error) {
 	return out, nil
 }
 
-// binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
-// (AB1.2), side by side.
-// The release source gives them. It maps each path to the program's name; the file name is the system's (CI1.2).
-func binaries(x sio.IO) map[string]string {
-	out := map[string]string{}
-	for _, n := range programNames() {
-		out[Program(x, n)] = n
-	}
-	return out
-}
-
-// programNames are the names of the installed programs.
+// programNames are the names of the installed programs, side by side in bin/: se (CR-13 #812), the hub se-hub (MOD2) and the
+// hook client se-hook (AB1.2). The release source gives them.
 func programNames() []string { return []string{"se-hub", "se", "se-hook"} }
 
 // Program gives the path in the installation of the program name: bin/<name>, with .exe on Windows (CI1.2).
@@ -208,8 +198,8 @@ func Program(x sio.IO, name string) string {
 
 // content gives the text of a release file: a program from the release source, the others embedded.
 func content(x sio.IO, p string) ([]byte, error) {
-	if n, ok := binaries(x)[p]; ok {
-		return x.Releases.Program(n)
+	if n, ok := strings.CutPrefix(p, "bin/"); ok {
+		return x.Releases.Program(strings.TrimSuffix(n, ".exe"))
 	}
 	if strings.HasPrefix(p, toolsDir) {
 		return x.Files.Read(x.Env["here"] + "/" + p)
@@ -223,7 +213,7 @@ func write(x sio.IO, p string) ([]byte, error) {
 	if err == nil {
 		err = x.Files.Write(x.Install+"/"+p, b, owns.Installer)
 	}
-	if _, bin := binaries(x)[p]; err == nil && bin {
+	if err == nil && strings.HasPrefix(p, "bin/") {
 		err = x.OS.Mode(x.Install+"/"+p, 0o755)
 	}
 	return b, err
@@ -336,10 +326,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 		return cli.Fail(errid.InstallRecord, "cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
 	}
 	osName, _, _ := x.OS.Name()
-	s := &setup{x: x, t: t, progress: progress, l: l, tags: tags, source: map[string]string{"windows": "winget"}[osName]}
-	if s.source == "" {
-		s.source = "apt"
-	}
+	s := &setup{x: x, t: t, progress: progress, l: l, tags: tags, source: cmp.Or(map[string]string{"windows": "winget"}[osName], "apt")}
 	if i := slices.Index(args, "--editable"); i >= 0 {
 		if args[0] != "install" || len(args) != 3 || i != 1 {
 			return cli.Refuse(errid.CliUsage, "--editable goes with install and one folder", "RUNME setup install --editable <folder>")

@@ -158,17 +158,11 @@ func eachTaken(x sio.IO, taken []takes.Taken, err error, stderr io.Writer) int {
 	}
 	code := 0
 	for _, no := range taken {
-		code = worse(code, judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr))
+		if c := judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr); c == 1 || code == 0 { // a refusal counts, then an act that nobody judged
+			code = c
+		}
 	}
 	return code
-}
-
-// worse gives the answer that counts of two of gitHook: a refusal, then an act that nobody judged.
-func worse(a, b int) int {
-	if a == 1 || b == 1 {
-		return 1
-	}
-	return max(a, b)
 }
 
 // judged asks the sentinel about the act in args.

@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -81,13 +82,7 @@ func ensureDoor(x sio.IO, renew bool) error {
 	if err == nil && !renew {
 		return nil
 	}
-	user := x.Env["USER"]
-	if user == "" {
-		user = x.Env["USERNAME"]
-	}
-	if user == "" {
-		user = x.Home
-	}
+	user := cmp.Or(x.Env["USER"], x.Env["USERNAME"], x.Home)
 	port, err := talk.Choose(talk.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
 	if err != nil {
 		return err
@@ -129,22 +124,24 @@ func register(x sio.IO, h string, l lock) error {
 	if err != nil {
 		return err
 	}
-	var there, gone []string
+	var there []string
 	if h == "claude" {
 		if there, err = below(x, dir); err != nil {
 			return err
 		}
 	}
 	for _, p := range there {
-		if _, keep := want[p]; !keep && !toolSkill(x, p) {
-			if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
+		if _, keep := want[p]; keep || toolSkill(x, p) {
+			continue
+		}
+		if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
+			return err
+		}
+		if f := strings.SplitN(p, "/", 3); len(f) == 3 && f[0] == "skills" && !holds(want, "skills/"+f[1]+"/") { // a skill that is no more
+			if err := x.Files.RemoveAll(dir+"skills/"+f[1], owns.Installer); err != nil {
 				return err
 			}
-			gone = append(gone, p)
 		}
-	}
-	if err := emptied(x, dir, gone, want); err != nil {
-		return err
 	}
 	for p, b := range want {
 		if err := x.Files.Write(dir+p, b, owns.Installer); err != nil {

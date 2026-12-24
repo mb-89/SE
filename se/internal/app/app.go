@@ -422,16 +422,12 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 // caseFix gives the one name of names that is name in another letter case (C43: a tool corrects input only when
 // one reading is certain); none, or more than one, is no correction.
 func caseFix(name string, names []string) (string, bool) {
-	var found []string
-	for _, n := range names {
-		if strings.EqualFold(n, name) && !slices.Contains(found, n) {
-			found = append(found, n)
-		}
-	}
-	if len(found) != 1 {
+	same := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return !strings.EqualFold(n, name) })
+	slices.Sort(same)
+	if same = slices.Compact(same); len(same) != 1 {
 		return "", false
 	}
-	return found[0], true
+	return same[0], true
 }
 
 // failed adds the warning of SE's own failure in the command what (C43 use 4, F10), which a push to dev

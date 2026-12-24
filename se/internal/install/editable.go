@@ -154,7 +154,7 @@ func (s *setup) ready(it Folder) (known.Component, *msg.Refusal) {
 	}
 	if b, err := x.Files.Read(it.Path + "/module.yaml"); err == nil {
 		if c.Names, err = resolve.Answers(it.Name+"/module.yaml", b); err != nil && runs {
-			return refuse("its module.yaml does not read ("+firstOf(err.Error())+")", "a module.yaml as SE reads it", "correct it, then "+buildAgain)
+			return refuse("its module.yaml does not read ("+msg.First(err.Error())+")", "a module.yaml as SE reads it", "correct it, then "+buildAgain)
 		}
 	}
 	if c.Names == nil {
@@ -493,5 +493,3 @@ func lastLines(r sio.Result, n int) string {
 	}
 	return strings.Join(ls[max(0, len(ls)-n):], " / ")
 }
-
-func firstOf(s string) string { l, _, _ := strings.Cut(strings.TrimSpace(s), "\n"); return l }
