@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -174,14 +173,12 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 	return nil
 }
 
-// worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass.
+// worse gives the result of a case that two runs gave a result: a fail wins, and a skip says nothing beside a pass. That is the order of the words.
 func worse(a, b string) string {
-	for _, r := range []string{"fail", "pass"} {
-		if a == r || b == r {
-			return r
-		}
+	if a == "" || b == "" {
+		return a + b
 	}
-	return cmp.Or(a, b)
+	return min(a, b)
 }
 
 // Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and

@@ -30,22 +30,9 @@ func (a Ask) Wants(id string) bool {
 	if len(a.Tests) > 0 && !slices.Contains(a.Tests, name) {
 		return false
 	}
-	if len(a.Names) == 0 {
-		return true
-	}
-	for _, n := range a.Names {
-		if n == id {
-			return true
-		}
-		if strings.Contains(n, "::") {
-			continue
-		}
-		n = path.Clean(n)
-		if n == "." || n == file || strings.HasPrefix(file, n+"/") {
-			return true
-		}
-	}
-	return false
+	return len(a.Names) == 0 || slices.ContainsFunc(a.Names, func(n string) bool {
+		return n == id || !strings.Contains(n, "::") && under(file, path.Clean(n))
+	})
 }
 
 // String names the ask for the head line of se test: "all", or the names.

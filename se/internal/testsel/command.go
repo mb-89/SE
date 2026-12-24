@@ -97,13 +97,12 @@ func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, 
 // gets no hub of the person, as with every other runner.
 func InShell(x sio.IO, command string) (r sio.Result, why string) {
 	r, err := x.Programs.Run("sh", []string{"-c", "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n" + command}, "")
-	switch {
-	case err != nil:
-		return r, err.Error()
-	case r.Exit == 126 || r.Exit == 127:
-		return r, LastLine(r.Stdout + "\n" + r.Stderr)
+	if err != nil {
+		why = err.Error()
+	} else if r.Exit == 126 || r.Exit == 127 {
+		why = LastLine(r.Stdout + "\n" + r.Stderr)
 	}
-	return r, ""
+	return r, why
 }
 
 // covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.

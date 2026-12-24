@@ -185,7 +185,7 @@ func goReach(x sio.IO, changed []string) (bool, error) {
 		} else if err != nil {
 			return false, err
 		}
-		if m == "." && len(changed) > 0 || slices.ContainsFunc(changed, func(c string) bool { return strings.HasPrefix(c, m+"/") }) {
+		if slices.ContainsFunc(changed, func(c string) bool { return under(c, m) }) {
 			return true, nil
 		}
 	}

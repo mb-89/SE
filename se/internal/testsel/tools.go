@@ -23,8 +23,8 @@ func pyTests(x sio.IO, s selection) (Outcome, error) {
 	if _, err := x.Files.List(sio.ScriptsDir); err == nil { // a one-off script may have the name of a test
 		args = append(args, "--ignore="+sio.ScriptsDir)
 	}
-	names, ok := askedFor(s.ask, "python")
-	if !ok || len(s.flags) > 0 && !hasTests(x, s, "python") { // the flags are those of another runner
+	names, ok := askedFor(x, s, "python")
+	if !ok {
 		return Outcome{}, nil
 	}
 	r, err := x.Programs.Run("pytest", slices.Concat(args, s.flags, names), "")
@@ -105,8 +105,8 @@ func jestTests(x sio.IO, s selection) (Outcome, error) {
 	if !s.all {
 		args = append(args, "--changedSince="+s.base)
 	}
-	names, ok := askedFor(s.ask, "javascript")
-	if !ok || len(s.flags) > 0 && !hasTests(x, s, "javascript") { // the flags are those of another runner
+	names, ok := askedFor(x, s, "javascript")
+	if !ok {
 		return Outcome{}, nil
 	}
 	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
@@ -218,20 +218,14 @@ func LastLine(s string) string {
 
 // askedFor gives the names of the ask that a runner of the language lang takes (CK3.1 S9: the tool's own selection
 // is the touched set; the names narrow it): folders, and files and test ids of that language. An ask for all gives
-// none; false when the ask names nothing of the language, so its runner does not run.
-func askedFor(a Ask, lang string) ([]string, bool) {
-	if len(a.Tests) > 0 { // the names of Go tests
+// none; false when the ask names nothing of the language, or its flags are those of another runner, so its runner does not run.
+func askedFor(x sio.IO, s selection, lang string) ([]string, bool) {
+	if len(s.ask.Tests) > 0 || len(s.flags) > 0 && !hasTests(x, s, lang) { // Tests are the names of Go tests
 		return nil, false
 	}
-	if len(a.Names) == 0 {
-		return nil, true
-	}
-	var out []string
-	for _, n := range a.Names {
-		file := fileOf(n)
-		if l := Language(file); l == lang || l == "" && path.Ext(file) == "" {
-			out = append(out, n)
-		}
-	}
-	return out, len(out) > 0
+	out := slices.DeleteFunc(slices.Clone(s.ask.Names), func(n string) bool {
+		l := Language(fileOf(n))
+		return l != lang && (l != "" || path.Ext(fileOf(n)) != "")
+	})
+	return out, len(out) > 0 || len(s.ask.Names) == 0
 }

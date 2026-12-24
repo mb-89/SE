@@ -47,7 +47,7 @@ func (r reader) casesOf(t Result, tests map[string]string) map[string]string {
 func (r reader) reads(test, table string) bool {
 	file := fileOf(test)
 	dir := path.Dir(file)
-	if dir == "." || strings.HasPrefix(table, dir+"/") {
+	if under(table, dir) {
 		return true
 	}
 	from := []string{file}
@@ -71,7 +71,7 @@ func (r reader) reads(test, table string) bool {
 			return true
 		}
 		for _, to := range outside(p, []byte(text)) {
-			if like, _ := path.Match(to, table); like || to != "." && strings.HasPrefix(table, to+"/") {
+			if like, _ := path.Match(to, table); like || to != "." && under(table, to) {
 				return true
 			}
 		}
