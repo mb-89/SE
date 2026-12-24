@@ -168,7 +168,11 @@ func (f *forward) openTop(b []byte) []byte {
 	if !ok {
 		return mustJSON(module.Opened{})
 	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h), Each: eachOf(h)})
+	ws := Workspace(o.Top)
+	f.mu.Lock()
+	run := f.runs[ws]
+	f.mu.Unlock()
+	return mustJSON(module.Opened{Top: o.Top, Workspace: ws, Run: run, Waits: waitsOf(h), Each: eachOf(h)})
 }
 
 // waitsOf gives the waits that the contracts of the hub h declare, by request.

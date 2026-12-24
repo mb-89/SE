@@ -390,6 +390,28 @@ func TestAHungProjectHoldsNoOtherAfterACrash(t *testing.T) {
 	}
 }
 
+// After a crash the projects open a few at a time, so that the one with a call has the machine.
+func TestAfterACrashTheProjectsComeAFewAtATime(t *testing.T) {
+	r := newMachineRig(t)
+	came, next := make(chan string, 9), make(chan struct{})
+	var tops []string
+	for i := range 9 {
+		tops = append(tops, fmt.Sprintf("/w/p%d", i))
+	}
+	go r.ph.reopen(tops, func(top string) bool { came <- top; <-next; return true })
+	if err := waitFor(func() bool { return len(came) == reopenAtOnce }); err != nil {
+		t.Errorf("%d projects open at once; want %d", len(came), reopenAtOnce)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if n := len(came); n != reopenAtOnce {
+		t.Errorf("%d projects open at once; want %d", n, reopenAtOnce)
+	}
+	close(next)
+	if err := waitFor(func() bool { return len(r.ph.starts.tops()) == len(tops) }); err != nil {
+		t.Errorf("open are %v; want all nine", r.ph.starts.tops())
+	}
+}
+
 // A project that does not open is a critical finding until it opens.
 func TestAProjectThatDoesNotOpenIsTold(t *testing.T) {
 	r := newMachineRig(t)
