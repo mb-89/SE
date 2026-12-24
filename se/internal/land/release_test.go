@@ -17,6 +17,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testsel"
 )
@@ -321,6 +322,33 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 	}
 	if o, _ := checks.Open(x); len(o.Findings) != 0 {
 		t.Fatalf("open: %+v", o)
+	}
+}
+
+// A warning of another part of SE stops a release too, such as a key of se.yaml that no part knows: the project meant something by it. One on this
+// machine, or on a file that the release does not hold, stops none.
+//
+// serves: F15.e
+func TestTheFindingsOfEachPartStopARelease(t *testing.T) {
+	for _, c := range []struct {
+		path, severity string
+		stops          bool
+	}{{"se.yaml", "warning", true}, {"se.yaml", "info", false}, {"", "error", false}, {"not/there.md", "error", false}} {
+		x, tree, g, _ := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		p, err := x.Hub.Port("settings")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Write("findings/settings", &msg.Finding{Type: "finding", V: 1, ID: "cfg-001@se.yaml#release.brunch", Rule: "cfg-001", Severity: c.severity, Path: c.path,
+			Cause: "se.yaml sets release.brunch, which no element registers", Expectation: "a key that SE knows", Remedy: "use release.branch", Link: "se help cfg-001"}); err != nil {
+			t.Fatal(err)
+		}
+		a, out := release(x, "y\n")
+		tags, _ := g.Tags()
+		if c.stops != (len(tags) == 0) || c.stops != strings.Contains(a.Note.Cause+out, "release.brunch") {
+			t.Errorf("%+v: %+v, tags %v\n%s", c, a, tags, out)
+		}
 	}
 }
 

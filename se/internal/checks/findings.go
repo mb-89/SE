@@ -526,9 +526,9 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	return out, nil
 }
 
-// beside gives the open findings of the parts of SE beside the checks, such as the item index: the status bar counts them,
-// and a push does not read them.
-func beside(x sio.IO) ([]Finding, error) {
+// Beside gives the open findings of the parts of SE beside the checks, such as the item index and the settings: the status bar counts them, and
+// a release reads those of its files. A push does not read them.
+func Beside(x sio.IO) ([]Finding, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return nil, err

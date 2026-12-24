@@ -1256,6 +1256,7 @@
     - file:
         path: se.yaml
         text: |
+          project:
           components:
             se:
               config:
@@ -1553,6 +1554,7 @@
     - file:
         path: se.yaml
         text: |
+          project:
           components:
             se:
               config:

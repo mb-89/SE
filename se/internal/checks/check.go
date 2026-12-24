@@ -146,7 +146,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		a.Result += "\nnot checked here, for it reads the whole project: " + strings.Join(unread, ", ") + "; se check " + strings.Join(unread, " ") + " does"
 	}
 	if all && len(rules) == 0 {
-		fs, err := beside(x)
+		fs, err := Beside(x)
 		if err != nil {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --all again")
 		}

@@ -292,3 +292,14 @@ func (f *oneRead) Read(p string) ([]byte, error) {
 	}
 	return f.Files.Read(p)
 }
+
+// A key with nothing behind it sets nothing: the default holds, and no release goes to a branch with the name of nothing.
+//
+// serves: F15.e
+func TestAnEmptySettingIsTheDefault(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	put(t, tree, g, "se.yaml", "components: {se: {config: {checks: {release.branch: }}}}\n")
+	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0 on release") {
+		t.Errorf("%+v", a)
+	}
+}
