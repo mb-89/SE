@@ -244,7 +244,7 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 	what := map[string]string{HandoverName: "a handover", RetroName: "a retro", BigName: "a large file"}[rule]
 	var says, paths []string
 	for _, f := range fs {
-		if p := sio.Quote(f.Path); !slices.Contains(paths, p) {
+		if p := sio.PathWord(f.Path); !slices.Contains(paths, p) {
 			paths = append(paths, p)
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"se/internal/errid/register"
+	sio "se/internal/io"
 	"se/internal/learn/live"
 )
 
@@ -114,7 +115,7 @@ func Classes(r Report) []Class {
 	add(redoneClass, Each(first(mostTold, r.Redone), Redone.finding))
 	add(unusedClass, dropping(r.Unused))
 	branches := func(evidence, flag string) func(string) Finding {
-		return func(b string) Finding { return plan(code(b), evidence, code("git branch "+flag+" "+b)) }
+		return func(b string) Finding { return plan(code(b), evidence, code("git branch "+flag+" "+sio.Word(b))) }
 	}
 	add(leftBranches, append(Each(r.Leftover, branches("every commit of it is on the default branch", "-d")),
 		Each(r.Squashed, branches("its content is on the default branch, without its commits", "-D"))...)) // -d refuses it, as its commits are on no other branch

@@ -504,14 +504,6 @@ func apart(was, now string) (string, string) {
 	return cut(a), cut(b)
 }
 
-// quoted gives the ID as a person types it in a shell.
-func quoted(id string) string {
-	if !strings.ContainsAny(id, " '\"$`") {
-		return id
-	}
-	return "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
-}
-
 // finding is the open finding of the look.
 func (l Look) finding() Finding {
 	was, now := apart(l.Was, l.On.says())
@@ -531,7 +523,7 @@ func (l Look) finding() Finding {
 	}
 	return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: levels()[lookRule],
 		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
-		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, quoted(l.At.ID))}
+		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, sio.Word(l.At.ID))}
 }
 
 // Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of
@@ -543,7 +535,7 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+sio.Word(args[0]))
 	}
 	if g.inBacklog(args[0]) {
 		says := args[0] + " is in the backlog, and out of the trace"
@@ -557,11 +549,15 @@ func Trace(x sio.IO, args []string) cli.Answer {
 		if len(near) == 0 {
 			return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
 		}
-		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
+		var words []string
+		for _, n := range near {
+			words = append(words, sio.Word(n))
+		}
+		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(words, " or se trace "))
 	}
 	if n := g.nodes[i]; part != "" {
 		if _, ok := n.facet(part); !ok {
-			return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+			return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+sio.Word(n.ID))
 		}
 	}
 	return cli.Result(g.told(i, part))
@@ -768,7 +764,7 @@ func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
 		} else {
 			n, err := strconv.Atoi(strings.TrimPrefix(value, "#"))
 			if err != nil || n < 1 {
-				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+quoted(p.names[0])+" --issue <number>")
+				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+sio.Word(p.names[0])+" --issue <number>")
 			}
 			p.issue = itoa(n)
 		}
@@ -776,7 +772,7 @@ func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
 	}
 	if len(p.names) > 0 {
 		return refuse(errid.ChecksFitsNoReason, "no reason for "+strings.Join(p.names, ", "),
-			"se fits "+quoted(p.names[0])+` --why "<reason>": why it still fits the text that changed`)
+			"se fits "+sio.Word(p.names[0])+` --why "<reason>": why it still fits the text that changed`)
 	}
 	if len(parts) == 0 {
 		return refuse(errid.CliUsage, "se fits names nothing", fitsUsage)
@@ -791,7 +787,7 @@ func eachPlace(ids []string) string {
 		if i == shownRows {
 			return out + " ..."
 		}
-		out += " " + quoted(id) + ` --why "<reason>"`
+		out += " " + sio.Word(id) + ` --why "<reason>"`
 	}
 	return out
 }
@@ -874,7 +870,7 @@ func closedOf(open, left []Look) int {
 const yesOption = "--yes"
 
 // yesUsage is the command of the person for the place.
-func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(id) }
+func yesUsage(id string) string { return "se fits " + yesOption + " " + sio.Word(id) }
 
 // sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
 // keeps the reason of the agent. No agent can say it.
@@ -975,7 +971,7 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 	case len(on) == 0 && len(below) > 0:
 		a := cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name each place that rests on it", eachPlace(below))
 		if p.issue != "" {
-			a = cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name the place that does not fit it", "se fits "+quoted(below[0])+" --issue "+p.issue)
+			a = cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name the place that does not fit it", "se fits "+sio.Word(below[0])+" --issue "+p.issue)
 		}
 		return "", nil, &a
 	case len(on) == 0:

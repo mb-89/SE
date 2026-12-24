@@ -138,7 +138,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if n := len(mine); n > 0 {
 			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
 				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
-				"se push, then se release; to release without them: git checkout "+main+", then se release")
+				"se push, then se release; to release without them: git checkout "+sio.Word(main)+", then se release")
 		}
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
@@ -147,7 +147,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+cmp.Or(remote, "this repository")+" ("+gitwords.Line(err)+")", "make it answer, then se release")
 	case apart:
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
-			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
+			fmt.Sprintf("git checkout %s, git merge %s, git checkout %s, then se release", sio.Word(branch), sio.Word(remote+"/"+branch), sio.Word(start)))
 	}
 	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
 	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
@@ -188,7 +188,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		fix := "se push, then se release"
 		if remote != "" { // a release that was ended before its last push
-			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
+			fix += "; if " + remote + " lacks the tag, a person runs git push " + sio.Word(remote) + " " + sio.Word(last)
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
@@ -380,7 +380,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		fix := "a person runs git push " + remote + " " + name
+		fix := "a person runs git push " + sio.Word(remote) + " " + sio.Word(name)
 		if out != nil {
 			fix += ", then se release"
 		}

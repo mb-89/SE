@@ -40,7 +40,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return left(x, a, remote, main, done)
 	}
 	if bump != "" {
-		return cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then se push --bump "+bump)
+		return cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then "+bumping(bump))
 	}
 	if remote == "" {
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)

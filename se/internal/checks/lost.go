@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"cmp"
 	"fmt"
 	"path"
 	"regexp"
@@ -83,7 +82,11 @@ func NotCompared(left int, remote string) (cause, remedy string) {
 	if left > 1 {
 		joins = fmt.Sprintf("%d joins", left)
 	}
-	return joins + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
+	from := "<remote>"
+	if remote != "" {
+		from = sio.Word(remote)
+	}
+	return joins + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + from + ", then push again"
 }
 
 var (

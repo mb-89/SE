@@ -67,7 +67,7 @@ func Costs(x sio.IO) cli.Answer {
 	chat := x.Harness.Caller(x.Env).Chat
 	for _, p := range ps {
 		if _, err := t.check(chat, p, true); err != nil {
-			return cli.Fail(errid.ChecksFailed, "cannot check "+p+" ("+err.Error()+")", "se check "+p)
+			return cli.Fail(errid.ChecksFailed, "cannot check "+p+" ("+err.Error()+")", "se check "+sio.PathWord(p))
 		}
 	}
 	t.costs.timed(looksAgain, func() []Finding {

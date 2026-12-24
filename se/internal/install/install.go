@@ -445,7 +445,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if version != "" {
 		if !slices.Contains(offered, version) {
 			return cli.Refuse(errid.InstallReleaseUnknown, "this folder holds SE "+strings.Join(offered, ", ")+", not "+version,
-				"take that version in the clone of SE: git switch --detach v"+version+", then RUNME setup install in a terminal; git switch - goes back")
+				"take that version in the clone of SE: git switch --detach "+sio.Word("v"+version)+", then RUNME setup install in a terminal; git switch - goes back")
 		}
 		target = version
 	}

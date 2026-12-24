@@ -290,7 +290,7 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 		err := private.Outgoing(g, l, remote, ref, mostSent)
 		if errors.Is(err, sio.ErrTooMuch) {
 			return again(fmt.Sprintf("the push of %s has more than %d MB of new text, too much to read before the call", ref, mostSent>>20),
-				"push fewer commits at once (git push "+remote+" <commit>:refs/heads/<branch>); or, in a project of SE, se push, which reads them all; or a person pushes it in a terminal")
+				"push fewer commits at once (git push "+sio.Quote(remote)+" <commit>:refs/heads/<branch>); or, in a project of SE, se push, which reads them all; or a person pushes it in a terminal")
 		}
 		if err != nil {
 			return err

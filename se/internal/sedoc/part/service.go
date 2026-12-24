@@ -499,7 +499,7 @@ func (s *Service) Trust(r *msg.Request) (*msg.Answer, error) {
 	}
 	if a.Version == "" || a.Version != m.Component.Version {
 		return nil, msg.Refuse(errid.DocTrust, "se.yaml names "+a.Module+" at "+m.Component.Version+", not at "+a.Version,
-			"a trust for the version of the module's entry", "se trust "+a.Module+"@"+m.Component.Version)
+			"a trust for the version of the module's entry", "se trust "+sio.Word(a.Module+"@"+m.Component.Version))
 	}
 	rec, _ := json.Marshal(sedoc.Trust{Version: a.Version, Hash: m.Hash})
 	return &msg.Answer{Text: "trust " + a.Module + "@" + a.Version + " " + m.Hash, Lines: []string{string(rec)}}, nil

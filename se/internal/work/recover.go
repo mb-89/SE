@@ -143,7 +143,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 			if err != nil || whole(p, b) {
 				return false
 			}
-			here, words = append(here, p), append(words, word(p))
+			here, words = append(here, p), append(words, sio.PathWord(p))
 			return true
 		})
 		if len(here) > 0 {
@@ -189,14 +189,6 @@ func whole(p string, b []byte) bool {
 		}
 	}
 	return false
-}
-
-// word gives the path as one word of a command line.
-func word(p string) string {
-	if strings.ContainsAny(p, " \t'&;()$`") {
-		return `"` + p + `"`
-	}
-	return p
 }
 
 func short(id string) string { return id[:min(10, len(id))] }

@@ -27,7 +27,7 @@ import (
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). with says what the
 // end takes along: the reviews of the gates that the step prepares, and the yes of the person.
 func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
-	model, step, refused := stepFor(x, stepID, "se "+stepID)
+	model, step, refused := stepFor(x, stepID, "se "+sio.Word(stepID))
 	if refused != nil {
 		return *refused
 	}
@@ -40,7 +40,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	}
 	changed, err := changes(x.VCS)
 	if err != nil {
-		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
+		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+sio.Word(stepID)+" in a Git repository")
 	}
 	var mine, left []string // a file of another step or of the person stays as it is, and the answer names it
 	for _, p := range changed {
@@ -52,7 +52,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	}
 	changed = mine
 	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4
-		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
+		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+sio.Word(stepID))
 	}
 	if !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
@@ -434,7 +434,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
 	id := args[1]
-	model, step, refused := stepFor(x, id, "se step done "+id+" --reason <why>")
+	model, step, refused := stepFor(x, id, "se step done "+sio.Word(id)+" --reason <why>")
 	if refused != nil {
 		return *refused
 	}

@@ -66,7 +66,7 @@ func measuring(tests []Result, skipped map[string]string) []api.Finding {
 		file, name, _ := strings.Cut(t.ID, "::")
 		cause, remedy, _ := strings.Cut(why[t.ID], "; remedy: ")
 		out = append(out, api.Finding{Rule: NotRunRule, Path: file, Line: t.line, Severity: "info", Cause: name + " " + cause,
-			Remedy: strings.TrimPrefix(remedy+", then se test "+t.ID, ", then ")})
+			Remedy: strings.TrimPrefix(remedy+", then se test "+sio.PathWord(t.ID), ", then ")})
 	}
 	return out
 }

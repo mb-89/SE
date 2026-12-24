@@ -15,6 +15,7 @@ import (
 	"cuelang.org/go/cue"
 
 	"se/internal/errid"
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/pages/data"
 	"se/internal/pages/forms/widgets"
@@ -121,7 +122,7 @@ func Pages(in Input) ([]data.Page, error) {
 					return nil, msg.Refuse(errid.PagesFormGone, id+": "+err.Error(), "the ID of a document or item, its Markdown file, or "+New, "check the ID; "+New+" gives an empty form")
 				}
 				if short(e.Template) != short(t.Ref) {
-					return nil, msg.Refuse(errid.PagesFormOther, id+" has the template "+e.Template, "a "+t.Name, "make the form of its template: se snapshot "+PageOf(e.Template))
+					return nil, msg.Refuse(errid.PagesFormOther, id+" has the template "+e.Template, "a "+t.Name, "make the form of its template: se snapshot "+sio.Word(PageOf(e.Template)))
 				}
 				return Draw(t, &e, in.Tokens)
 			}})
