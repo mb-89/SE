@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -24,6 +25,29 @@ func packages(states ...string) sio.Value {
 	return v
 }
 
+// Story 15: se next names the comments of a review that wait, and on which document, also where se-flow has the next step. A note with
+// no file is none of them.
+//
+// serves: F59.c
+func TestNextNamesTheCommentsThatWait(t *testing.T) {
+	open := []*msg.Note{{ID: "n-3", Path: "docs/shape.md"}, {ID: "n-2"}, {ID: "n-1", Path: "docs/shape.md"}, {ID: "n-4", Path: "docs/need.md"}}
+	says := api.CommentsWait(open)
+	if !strings.HasPrefix(says, "comments wait: 1 on docs/need.md (n-4), 2 on docs/shape.md (n-1, n-3); ") {
+		t.Errorf("%q", says)
+	}
+	if got := api.CommentsWait(open, "docs/shape.md", "a.md"); !strings.HasPrefix(got, "comments wait: 2 on docs/shape.md (n-1, n-3); ") {
+		t.Errorf("of the files of a step: %q", got)
+	}
+	for _, a := range []Answer{{Next: "shape", Comments: says}, {Flow: true, Comments: says}, {Done: true, Comments: says}} {
+		if !strings.Contains(a.Text(), says) {
+			t.Errorf("%q", a.Text())
+		}
+	}
+	if got := api.CommentsWait(open[1:2]) + api.CommentsWait(open, "a.md"); got != "" {
+		t.Errorf("no comments: %q", got)
+	}
+}
+
 // F7.e: every answer ends with the need or none, whatever stands before it.
 func TestEveryAnswerEndsWithTheNeed(t *testing.T) {
 	queues := map[string]Need{
@@ -34,6 +58,7 @@ func TestEveryAnswerEndsWithTheNeed(t *testing.T) {
 	for name, a := range map[string]Answer{
 		"next":     {Next: "3.1", Then: []string{"3.2"}},
 		"done":     {Done: true},
+		"behind":   {Behind: "behind: origin/main has 2 commits", Next: "3.1"},
 		"broken":   {Broken: []Fault{{Cause: "x", Remedy: "y"}}},
 		"foreign":  {Foreign: "app"},
 		"flow":     {Flow: true, Broken: []Fault{{Cause: "x", Remedy: "y"}}},

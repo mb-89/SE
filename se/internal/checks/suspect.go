@@ -68,16 +68,16 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 			}
 		}
 		if len(old) > 0 {
-			v.State, v.Why = StateSuspect, "its text changed after "+few(old)+" last changed"
+			v.State, v.Why = StateSuspect, "its text changed and "+few(old)+" did not"
 		}
 		out, tests = append(out, v), append(tests, ts)
 	}
 	return out, tests
 }
 
-// Served gives what a run of the tests sees, for its kept results: the text of each requirement that a test serves,
-// and the hash of each of these tests. Nil maps: no test names a requirement.
-func Served(x sio.IO) (texts, tests map[string]string, err error) {
+// Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
+// these requirements. Nil maps: no test names one.
+func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
@@ -88,13 +88,14 @@ func Served(x sio.IO) (texts, tests map[string]string, err error) {
 			continue
 		}
 		for _, e := range g.above[i] {
-			if texts == nil {
-				texts, tests = map[string]string{}, map[string]string{}
+			if tests == nil {
+				tests, serves = map[string]string{}, map[string][]string{}
 			}
-			texts[g.nodes[e.to].ID], tests[n.ID] = g.nodes[e.to].Text, n.Hash
+			tests[n.ID] = n.Hash
+			serves[n.ID] = append(serves[n.ID], g.nodes[e.to].ID)
 		}
 	}
-	return texts, tests, nil
+	return tests, serves, nil
 }
 
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
@@ -507,8 +508,8 @@ func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
 }
 
 // LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. The owner of the findings
-// works them out after each change, so a prompt starts no program. While the owner does not know them, nobody tells: the
-// next prompt does.
+// works them out after each change, so a prompt starts no program. While the owner does not know them, as in its first check of
+// the project or after a change of many files, nobody tells: the next prompt does.
 func LookText(x sio.IO) string {
 	if x.Hub == nil {
 		return ""

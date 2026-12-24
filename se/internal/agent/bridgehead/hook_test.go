@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/agent/start"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -226,7 +228,8 @@ func allowingBus(t *testing.T) sio.Hub {
 func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 	h, _ := static(t, Wait)
 	f := hubkit.New(t, Instance)
-	f.Script(hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
+	no := hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)}
+	f.Script(no, no) // the second one: a call that does nothing gets no verdict either, so SE is the cause
 	for _, c := range []struct {
 		what, cause string
 		hub         sio.Hub
@@ -239,6 +242,26 @@ func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 		saysUnchecked(t, c.what, []byte(out), c.cause)
 	}
 	f.Done()
+}
+
+// A call that the guard cannot judge while it judges others is refused, whatever breaks: else an agent could write one that passes. So
+// is a call that nobody can read.
+func TestACallThatBreaksTheGuardIsRefused(t *testing.T) {
+	f := hubkit.New(t, Instance)
+	f.Script(hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"panic: planted","expectation":"a verdict","remedy":"none"}}`)},
+		hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+	missed := 0
+	code, _, errs := RunAt(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), Place{Hub: f.Hub(), Files: barWorld(), Missed: func() { missed++ }})
+	if code != 2 || !strings.Contains(errs, "panic: planted") || missed != 0 {
+		t.Errorf("a call that breaks the guard: exit %d, %s, %d counted; want a refusal", code, errs, missed)
+	}
+	f.Done()
+	broken := Bridge{At: func(cwd string) (Place, bool) { return Place{Files: barWorld()}, true }}
+	for what, body := range map[string][]byte{"no JSON": []byte(`{"hook_event_name":`), "too deep": []byte(`{"hook_event_name":"PreToolUse","tool_input":` + strings.Repeat("[", 20000) + strings.Repeat("]", 20000) + `}`)} {
+		if got := string(broken.Route("claude", body, http.Header{}.Get)); !strings.Contains(got, `"permissionDecision":"deny"`) {
+			t.Errorf("%s: %s; want a refusal", what, got)
+		}
+	}
 }
 
 // saysUnchecked fails t unless the hook answer b tells the agent and the person that the call was not checked, and why.
@@ -266,8 +289,8 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	never := make(chan struct{})
 	defer close(never)
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	told := 0
-	missed := &Missed{Tell: func(n int) { told = n }}
+	told := make(chan int, 9)
+	missed := &Missed{Tell: func(n int) { told <- n }}
 	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
 	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
@@ -277,12 +300,16 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	if got := string(broken.Route("claude", end, noHeader)); got != "{}" {
 		t.Errorf("the end of a session: %s; want {}", got)
 	}
-	if told != 2 {
-		t.Errorf("%d calls counted; want the two tool calls", told)
+	if n := <-told + <-told; n != 3 || len(told) > 0 {
+		t.Errorf("the counts give %d, and %d more; want 1 and 2, for the two tool calls", n, len(told))
+	}
+	deaf := Bridge{Missed: &Missed{Tell: func(int) { <-never }}, At: func(string) (Place, bool) { panic("planted") }}
+	for range 2 { // nobody takes the count
+		saysUnchecked(t, "deaf", deaf.Route("claude", tool, noHeader), "planted")
 	}
 	// Silence would look like an edit with no finding, and like a session that SE knows.
 	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": "",
-		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "/se-config"} {
+		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "se status"} {
 		m := answerOf(t, event, stuck.Route("claude", []byte(`{"session_id":"s-1","tool_name":"Edit","command_name":"se:new","hook_event_name":"`+event+`"}`), noHeader))
 		person, _ := m["systemMessage"].(string)
 		spec, _ := m["hookSpecificOutput"].(map[string]any)
@@ -356,4 +383,33 @@ func TestAResumeSaysHowOldQIs(t *testing.T) {
 	if !strings.Contains(out, "waiting for you: 5 items (Q is 4 days old)") {
 		t.Errorf("%q", out)
 	}
+}
+
+// A call in the moment in which the sentinel starts, such as right after se new, waits for it and is checked: a push by hand did
+// not go out unread.
+func TestACallWaitsForASentinelThatStarts(t *testing.T) {
+	h, b := static(t, Wait)
+	p, err := b.Port("process")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
+	started := make(chan error, 1)
+	go func() {
+		<-clock.Real{}.After(200 * time.Millisecond)
+		_, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{v}, nil })
+		started <- err
+	}()
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h, barWorld())
+	if err := <-started; err != nil {
+		t.Fatal(err)
+	}
+	if code != 2 || !strings.Contains(errs, v.Cause) {
+		t.Errorf("exit %d, stdout %q, stderr %q; want the refusal of the sentinel", code, out, errs)
+	}
+}
+
+// Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3).
+func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
+	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }

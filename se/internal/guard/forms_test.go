@@ -97,9 +97,10 @@ func guarded() map[string][]string {
 		"git.dev-branch":        {"git branch -f main HEAD"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"git.flow-new":          {"gh issue create --title a", "gh pr create --fill"},
+		"acts.flow":             {"node .flow/flow.html bless", "npx se-flow send-back 12"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
-		"settings.agent-change": {"se config set rule.x off"},
+		"settings.agent-change": {"se cfg set rule.x off"},
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},
@@ -166,7 +167,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 // the table above, but for those that judge no command of bash.
 func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
 	rules, _, _ := Join(manifests(t))
-	other := []string{"no-example", "git.handover", "git.record", "git.retro", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
+	other := []string{"no-example", "git.big-files", "git.handover", "git.many-binaries", "git.record", "git.retro", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
 	for name := range guarded() {
 		if _, ok := rules[name]; !ok {
 			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)

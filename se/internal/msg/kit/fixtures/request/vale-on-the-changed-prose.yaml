@@ -1,9 +1,0 @@
-# programs/run, example "vale on the changed prose": the ask.
-type: request
-v: 1
-kind: programs/run
-args:
-  program: vale
-  args: [docs/plan.md]
-actor: agent
-session: s-41

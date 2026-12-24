@@ -3,11 +3,13 @@ package sedoc
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -70,6 +72,58 @@ func TestPatchAllOrNothing(t *testing.T) {
 		map[string]any{"op": "replace", "path": "/title", "value": "New title"}}
 	if _, err := s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": ok})); err != nil {
 		t.Errorf("a patch on the right base: %v", err)
+	}
+}
+
+// F53.a: a request that puts an item into the backlog, or takes it out, needs the word of the sentinel; the writes beside that do not.
+//
+// serves: F53.a
+func TestAPatchMovesNoMarkOfTheBacklog(t *testing.T) {
+	s, fs := service(t)
+	var asked []*msg.Action
+	no := msg.Refuse(errid.ProcessPersonOnly, "item/backlog is a reserved act", "a person", "ask the person")
+	allow := false
+	s.Permit = func(a *msg.Action) error {
+		if asked = append(asked, a); allow {
+			return nil
+		}
+		return no
+	}
+	item := map[string]any{"id": "F12", "title": "Lamp", "status": "review", "statement": "The rig shall have a lamp:", "kind": "functional", "phases": []any{"1"},
+		"why": "to see", "facets": []any{map[string]any{"letter": "a", "name": "On", "text": "it shines.", "verification": map[string]any{"methods": []any{"test"}, "pass": "it shines"}}}}
+	create := func(p string) error {
+		_, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/requirement", "path": p, "instance": item}))
+		return err
+	}
+	patch := func(op, field string, v any) error {
+		o := map[string]any{"op": op, "path": "/" + field}
+		if v != nil {
+			o["value"] = v
+		}
+		_, err := s.Patch(req(PatchName, map[string]any{"path": "docs/F12.md", "patch": []any{o}}))
+		return err
+	}
+	if err := errors.Join(create("docs/F12.md"), patch("replace", "title", "Lamp 2")); err != nil || len(asked) != 0 {
+		t.Fatalf("other writes: %v, asked %d", err, len(asked))
+	}
+	before, _ := fs.Read("docs/F12.md")
+	if err := patch("add", "state", "backlogged"); !errors.Is(err, error(no)) || len(asked) != 1 || asked[0].Act != moveMark || asked[0].Actor != "agent" {
+		t.Errorf("into the backlog: %v, %+v", err, asked)
+	}
+	if after, _ := fs.Read("docs/F12.md"); !bytes.Equal(before, after) {
+		t.Error("the refused patch changed the file")
+	}
+	allow = true
+	if err := patch("add", "state", "backlogged"); err != nil {
+		t.Fatal(err)
+	}
+	allow = false
+	if err := patch("remove", "state", nil); err == nil {
+		t.Error("an agent takes it out")
+	}
+	item["state"] = "backlogged"
+	if err := create("docs/F13.md"); err == nil {
+		t.Error("an agent makes one that is in the backlog")
 	}
 }
 
@@ -279,5 +333,45 @@ func TestAFieldHoldsABlockOfCode(t *testing.T) {
 	}
 	if d, err := ReadHome(home); err != nil || Hash(d.Instance) != Hash(v) {
 		t.Errorf("the home reads as another document: %v\n%s", err, home)
+	}
+}
+
+// The first block of a document is its data, as it always was. A document with a second one, an example or an older version, is read, and a
+// patch of it is refused with the lines of both.
+func TestASecondBlockIsNoGuess(t *testing.T) {
+	const p = "docs/transport.md"
+	for name, add := range map[string]string{
+		"an older version below": "\n## Before\n\n```se:pugh\ntitle: old\n```\n",
+		"an example below":       "\n````md\n```se:pugh\ntitle: an example\n```\n````\n",
+	} {
+		s, fs := service(t)
+		if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": transport(t)})); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := fs.Read(p)
+		home := strings.Replace(string(b), "```se:pugh\n", "- ```sh\n  run\n  ```\n\n```se:pugh\n", 1) + add
+		_ = fs.Seed(p, []byte(home))
+		if d, err := ReadHome([]byte(home)); err != nil || Hash(d.Instance) != Hash(transport(t)) {
+			t.Errorf("%s: read as other data: %v", name, err)
+		}
+		_, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}}))
+		r, ok := err.(*msg.Refusal)
+		if now, _ := fs.Read(p); !ok || strings.Count(r.Cause, "```se:pugh") != 2 || !strings.Contains(r.Cause, "more than one block") || string(now) != home {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A field may hold the line that begins the block of its own document: the next patch goes through.
+func TestAFieldHoldsTheMarkOfItsBlock(t *testing.T) {
+	const p = "docs/transport.md"
+	s, _ := service(t)
+	inst := transport(t).(map[string]any)
+	inst["title"] = "Two\n```se:pugh\ntitle: x\n```\n"
+	if _, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": p, "state": Complete, "instance": inst})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Patch(req(PatchName, map[string]any{"path": p, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "New"}}})); err != nil {
+		t.Error(err)
 	}
 }

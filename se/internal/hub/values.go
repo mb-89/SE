@@ -34,7 +34,8 @@ type Bucket interface {
 	Delete(key string) error
 	// Keys gives the keys the bucket holds.
 	Keys() ([]string, error)
-	// Watch calls fn with each entry put on key after the call, once and in order. A delete is not delivered.
+	// Watch calls fn with the entries put on key after the call, each once at most and in order. Puts close together may come
+	// as one, the last. A delete is not delivered.
 	Watch(key string, fn func(data []byte)) (stop func(), err error)
 }
 

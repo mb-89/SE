@@ -1,12 +1,13 @@
 // Package bridgehead is the far side of the hook bridgehead (AB1.5, DEC-U84): it runs in the daemon, behind the
 // local door's hook route. It turns one hook event into a hub message of the instance agent and the verdict into
 // the hook's answer. Its filter table names the events it catches; any other event passes at once. When SE cannot
-// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25). The route and the
-// benchmark's replay (BM1.1) both call Run, so the replay measures the logic that ships.
+// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25).
 package bridgehead
 
 import (
 	"encoding/json"
+	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
@@ -38,13 +40,8 @@ const (
 	GuardName  = doors.GuardName
 )
 
-// Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
-// code, standard output and standard error for the harness.
-func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunAt(stdin, env, Place{Hub: h, Files: fs})
-}
-
-// RunAt is Run at the place p: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
+// RunAt answers one hook event at the place p, its hub, files, notes, feed and guide: the exit code, standard output and standard error
+// for the harness. The guide (AB1.4) adds the step context at a
 // session start, and at a prompt whose step changed in that chat.
 func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	h, fs := p.Hub, p.Files
@@ -62,15 +59,26 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return ad.Answer(unfinished("UserPromptSubmit", noHub, stdin))
 	}
+	var back sio.Answer
+	if ev.Kind == "prompt" || ev.Kind == "typed-command" && typed.Ours(ev.Name) { // the settings of the chat come first
+		if back = p.work(ev, env); back.Block {
+			return ad.Answer(back)
+		}
+	}
 	if a, ok := typedAnswer(ev, p); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+		if a.Block {
+			a.Reason = strings.TrimSuffix(a.Reason+"\n"+back.Notice, "\n")
+		} else {
+			a = with(a, back)
+		}
 		if ev.Kind == "prompt" {
 			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		return ad.Answer(a)
 	}
 	if ev.Kind == "prompt" {
-		if lines := guide(ev, h, p.Guide); len(lines) > 0 {
-			return ad.Answer(sio.Answer{Event: ev.Kind, Context: join("", lines)})
+		if a := with(sio.Answer{Event: ev.Kind, Context: join("", guide(ev, h, p.Guide))}, back); a.Context != "" || a.Notice != "" {
+			return ad.Answer(a)
 		}
 		return 0, "", ""
 	}
@@ -121,9 +129,17 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {
+	case err != nil && plain(h, a): // the guard answers, so it is this call that it cannot judge
+		return ad.Answer(unjudged(ev.Kind, err.Error()))
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
+		if l, ok := seTest(a, v); ok {
+			if in, err := ad.Door(ev, line.WithChat(l, env, ev.Chat)); err == nil && in != "" {
+				out.Input, out.Context = in, "SE runs the tests here, so this call is now: "+l.Text+". It runs what the change touches; se test --all runs every test"
+				return ad.Answer(out)
+			}
+		}
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
@@ -135,6 +151,23 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
+}
+
+// plainTest is a call that is one go test with packages, -run, -v and -count=1, and nothing that a shell reads.
+var plainTest = regexp.MustCompile(`^go test( +(-v|-count=1|-run[= ][\w/]+|\.[\w./-]*))*$`)
+
+// seTest gives the line of se test that runs in place of the call which v refuses, false where the refusal stands: v is of another rule,
+// the call is more than one plain go test, or SE knows no line that does the same.
+func seTest(a *msg.Action, v *msg.Verdict) (line.Line, bool) {
+	l, ok := line.Of(a)
+	if !ok || !l.Bash() || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
+		return line.Line{}, false
+	}
+	if v.Remedy != "se test" && !strings.HasPrefix(v.Remedy, "se test ") || strings.Contains(v.Remedy, ";") {
+		return line.Line{}, false
+	}
+	l.Text = v.Remedy
+	return l, true
 }
 
 // work gives the answer of the elements to the event (Place.Work).
@@ -178,6 +211,19 @@ func unchecked(event, cause string, missed func()) sio.Answer {
 			"and blesses nothing, and tell the person when it did."}
 }
 
+// plain says whether the guard gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a
+// itself, a is the cause: such a call must not pass. When it does not, SE is broken or away, and unchecked holds.
+func plain(h sio.Hub, a *msg.Action) bool {
+	_, err := check(h, &msg.Action{Type: "action", V: 1, Actor: a.Actor, Via: a.Via, Tool: "bash", Args: []string{"true"}, Paths: []string{}, Cwd: a.Cwd, Session: a.Session})
+	return err == nil
+}
+
+// unjudged is the answer of a tool call that the guard cannot judge while it judges others: a refusal.
+func unjudged(event, cause string) sio.Answer {
+	return sio.Answer{Event: event, Refuse: true, Reason: "SE cannot judge this call: " + cause + "; expected: a call that SE can read",
+		Remedy: "write it in a simpler way: a shorter line, a script in a file that you run by its path, or fewer things in one call"}
+}
+
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
 // the next prompt, and a sender's call with a /se: line, which is refused before guard/check. false: none of them.
 func typedAnswer(ev sio.Event, p Place) (sio.Answer, bool) {
@@ -191,7 +237,7 @@ func typedAnswer(ev sio.Event, p Place) (sio.Answer, bool) {
 		if err != nil {
 			return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}, true
 		}
-		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes}.Typed(ev)
+		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes, Used: p.Used}.Typed(ev)
 	case "prompt":
 		return typed.Hook{Notes: p.Notes}.Prompt(ev)
 	case "pre-tool":
@@ -299,6 +345,19 @@ func write(h sio.Hub, s *msg.Session) error {
 	return p.Write(EventsName, s)
 }
 
+// How long a tool call waits for a sentinel that starts, and how often it asks: well under the wait of the hook.
+const (
+	guardWait  = 1500 * time.Millisecond
+	guardEvery = 50 * time.Millisecond
+)
+
+// starting says whether nobody answers the request yet, or the sentinel ended with it: the next one has not seen it. An answer that
+// comes late is another matter: it is not asked again.
+func starting(err error) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && (r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder") || r.ID == errid.HubModuleStopped)
+}
+
 // check asks guard/check for the verdict of a.
 func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if h == nil {
@@ -308,7 +367,13 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The part that answers starts a moment after the workspace opens, or after se new made it a project: a call of that moment
+	// waits for it and does not go unchecked. No responder means that nobody has the request, so to ask again is safe.
+	c := clock.Real{}
 	ms, err := p.Call(GuardName, a)
+	for end := c.Now().Add(guardWait); starting(err) && c.Now().Before(end); ms, err = p.Call(GuardName, a) {
+		<-c.After(guardEvery)
+	}
 	if err != nil {
 		return nil, err
 	}

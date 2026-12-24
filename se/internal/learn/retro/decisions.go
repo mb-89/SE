@@ -75,12 +75,22 @@ const idForm = "decision-%02d"
 const AnythingElse = "anything-else"
 
 // Decisions gives what the person decides in a retro that no agent has judged yet: the ad hoc scripts that become a tool or
-// go (F22.i), and the last question. For any other finding SE has one good way, and that is a plan and no question (LN2.11).
+// go (F22.i), what was done again and cost a piece of work, the
+// commands that nobody uses, and the last question. For any other finding SE has one good way, and that is a plan and no question (LN2.11).
 func Decisions(r Report) []Decision {
 	var out []Decision
-	if fs := moving(r.Scripts); len(fs) > 0 {
-		out = append(out, Decision{ID: fmt.Sprintf(idForm, 1), Title: scriptsClass, Says: "Each script goes the way that stands beside it.", Findings: fs})
+	ask := func(title, says string, fs []Finding) {
+		if len(fs) > 0 {
+			out = append(out, Decision{ID: fmt.Sprintf(idForm, len(out)+1), Title: title, Says: says, Findings: fs})
+		}
 	}
+	ask(scriptsClass, "Each script goes the way that stands beside it.", moving(r.Scripts))
+	says := "One work item settles each file: it finds the cause, and a test or a rule holds what is right."
+	if n := len(r.Redone); n > mostTold {
+		says += fmt.Sprintf(" These cost the most of %d files.", n)
+	}
+	ask(redoneClass, says, costly(r.Redone))
+	ask(unusedClass, "Each command leaves the project, with its help and its tests. Name the ones that stay.", dropping(r.Unused))
 	return append(out, Decision{ID: AnythingElse, Title: "Anything else?", Says: anything(r)})
 }
 
@@ -197,6 +207,11 @@ func Brief(retro int, d Decision) string {
 		helps += ", and F22.e, for it builds a tool"
 		s.WriteString("\nThe tool names this step under `replaces:` in its manifest.")
 	}
+	if d.Answer.By == BySession { // a project with no se-flow has no issues that SE knows of
+		fmt.Fprintf(&s, "\nDo it in this project. A change of what the project does starts with its requirement in docs/need.md, and the later steps follow."+
+			"\nWrite (%s) into that requirement, so that the next retro knows it is taken up.", Name(retro, d.ID))
+		return s.String()
+	}
 	fmt.Fprintf(&s, "\nWrite one issue for all of it. It names %s. "+
 		"It says: find and fix all of them, and any further one. No measured time goes into it."+
 		"\nThe commit that builds it ends with the trailer %s: %s", helps, Trailer, Name(retro, d.ID))
@@ -220,7 +235,11 @@ func decide(retro int, ds []Decision) []note {
 		if d.ID != AnythingElse {
 			s.WriteString(bluf(d.Says))
 			for _, f := range d.Findings {
-				fmt.Fprintf(&s, "- %s: %s\n", f.What, f.Evidence)
+				way := ""
+				if len(d.Options) == 0 {
+					way = "; " + f.Action
+				}
+				fmt.Fprintf(&s, "- %s: %s%s\n", f.What, f.Evidence, way)
 			}
 			for _, o := range d.Options {
 				mark := ""

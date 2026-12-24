@@ -17,7 +17,6 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/learn/principles"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
@@ -88,6 +87,27 @@ func TestRetroChangesNothing(t *testing.T) {
 	}
 	if !slices.Equal(r.Report.Leftover, []string{"done"}) {
 		t.Errorf("the leftover branch is not named: %v", r.Report.Leftover)
+	}
+}
+
+// F22.b: the retro says how large the repository is and which new file made it grow most. A file that is gone does not count.
+func TestRetroSaysHowLargeTheRepositoryIs(t *testing.T) {
+	x, tree, g, h, _ := retroWorld(t)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	for p, size := range map[string]int{"big.bin": 3 << 20, "small.md": 10, "gone.bin": 9 << 20} {
+		_ = tree.Seed(p, make([]byte, size))
+	}
+	if _, err := g.CommitAll("add files", false); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("gone.bin")
+	_ = tree.Seed(".git/objects/pack/a.pack", make([]byte, 2<<20))
+	_ = tree.Seed(".git/objects/pack/a.idx", make([]byte, 5<<20))
+	r := mustRetro(t, x, Ask{})
+	b, _ := tree.Read(r.Dir + "/sessions.md")
+	if got := r.Report.Repo; got.Packed != 2<<20 || got.Largest != "big.bin" || got.Size != 3<<20 || got.Grown < 3<<20+10 || got.Grown > 4<<20 ||
+		!strings.Contains(string(b), "Git holds 2.0 MB packed.") || !strings.Contains(string(b), "the largest `big.bin` with 3.0 MB") {
+		t.Errorf("%+v in %s", got, b)
 	}
 }
 
@@ -211,15 +231,15 @@ func TestRetroDue(t *testing.T) {
 	}
 }
 
-// logCount counts the reads of a log.
+// logCount counts the searches of the log.
 type logCount struct {
 	sio.VersionControl
 	n int
 }
 
-func (l *logCount) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+func (l *logCount) Search(ref, line string, most int) ([]sio.Commit, error) {
 	l.n++
-	return l.VersionControl.LogSince(ref, since)
+	return l.VersionControl.Search(ref, line, most)
 }
 
 // F22.h: the sessions that the commits name and this machine does not hold are missing logs.
@@ -239,12 +259,10 @@ func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 	}
 }
 
-// F22.g: an overhaul reads the repository through the doors: the central file by go list and the log, the principles
-// of PRINCIPLES.md, each with its table, and what it cannot check by its name.
+// F22.g: an overhaul reads the repository through the doors: the central file by go list and the log, and what it cannot check by its name.
 func TestOverhaulMeasuresTheRepository(t *testing.T) {
 	x, tree, g, _, _ := retroWorld(t)
 	seed := map[string]string{
-		"PRINCIPLES.md":            "- **Pure functions.** x\n- **Be kind.** y\n",
 		"app/go.mod":               "module app\n",
 		"app/io/io.go":             "package io\n\ntype Files interface{ Read(p string) ([]byte, error) }\n",
 		"app/io/files/module.yaml": "template: manifest/1\nelement: files\nshort: fil\ndoor:\n  leads: [files]\n",
@@ -278,9 +296,6 @@ func TestOverhaulMeasuresTheRepository(t *testing.T) {
 	if !slices.ContainsFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Old && h.File == "app/legacy/x.go" }) {
 		t.Errorf("the old name is not found: %+v", o.Hotspots)
 	}
-	if len(o.Principles) != 2 || len(o.Principles[0].Rows) != 1 || o.Principles[0].Rows[0].Place != "app/run/run.go:5" || o.Principles[1].Unchecked == "" {
-		t.Errorf("the principles: %+v", o.Principles)
-	}
 	if !names(r.NotChecked, "the full test suite") {
 		t.Errorf("not checked: %+v", r.NotChecked)
 	}
@@ -308,6 +323,20 @@ func TestOverhaulInAShallowClone(t *testing.T) {
 	}
 }
 
+// F22.g: a project with no Go code gets no word on the Go tool: its files have no packages, and nothing is missing.
+//
+// serves: F22.g
+func TestOverhaulOfAProjectWithoutGo(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	_ = tree.Seed("src/tide.py", []byte("print(1)\n"))
+	if _, err := g.CommitAll("tide", false); err != nil {
+		t.Fatal(err)
+	}
+	if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the reach of the files") {
+		t.Errorf("%+v", r.NotChecked)
+	}
+}
+
 // When the Go tool fails, the overhaul names the reach as not checked and still finds the rest.
 func TestOverhaulWithoutTheGoTool(t *testing.T) {
 	x, tree, g, _, _ := retroWorld(t)
@@ -320,13 +349,6 @@ func TestOverhaulWithoutTheGoTool(t *testing.T) {
 	r := mustRetro(t, x, Ask{Overhaul: true}).Report
 	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") {
 		t.Errorf("not checked: %+v", r.NotChecked)
-	}
-	var by []string // the project names no principles of its own, so those of SE hold
-	for _, p := range r.Overhaul.Principles {
-		by = append(by, p.Name)
-	}
-	if !slices.Equal(by, principles.Names(principles.Own)) {
-		t.Errorf("a project with no PRINCIPLES.md is measured by %q", by)
 	}
 	if len(r.Overhaul.Hotspots) != 1 || r.Overhaul.Hotspots[0].Reach != -1 {
 		t.Errorf("%+v", r.Overhaul.Hotspots)
@@ -349,7 +371,7 @@ func TestRetroBuildsThePage(t *testing.T) {
 	x.Programs = p
 	r := mustRetro(t, x, Ask{})
 	want := []string{"obs-document --source .se/retros/retro-1/manifest.md --document .se/retros/retro-1/document.json",
-		"obs-html .se/retros/retro-1/document.json .se/retros/retro-1/report.html"}
+		"obs-html .se/retros/retro-1/document.json .se/retros/retro-1/report.html --style /.se/obs-style"}
 	if r.Page != ".se/retros/retro-1/report.html" || !slices.Equal(ran, want) {
 		t.Errorf("page %q, ran %q", r.Page, ran)
 	}
@@ -605,11 +627,10 @@ func TestRetroGivesEachScriptADisposition(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list := "---\nformat: scripts/1\n---\n\n# Scripts\n"
-	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n", "work-A-1/scripts.md": list})
+	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n"})
 	clk.Advance(time.Hour)
 	mustRetro(t, x, Ask{})
-	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n", "work-A-2/scripts.md": list})
+	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n"})
 	tree.Delete("docs/scripts/work-A-2/gone.py")
 	commit("one goes", nil)
 	clk.Advance(time.Hour)
@@ -634,5 +655,71 @@ func TestRetroGivesEachScriptADisposition(t *testing.T) {
 	clk.Advance(time.Hour)
 	if r := mustRetro(t, x, Ask{}); len(r.Report.Scripts) != 0 {
 		t.Errorf("a script comes twice: %v", r.Report.Scripts)
+	}
+}
+
+// serves: F22.d
+// A retro names what came back to an earlier text, and asks the person once it cost a second piece of work. A file that is
+// gone, or that a program writes, asks nobody.
+func TestRetroNamesWhatWasDoneAgain(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	head := "// Code generated by make. DO NOT EDIT.\n"
+	for _, c := range []struct{ subject, a, made, gone string }{
+		{"A1 the first", "one\n", head + "1\n", "1\n"},
+		{"A2 another way", "two\n", head + "2\n", "2\n"},
+		{"A3 as it was", "one\n", head + "1\n", "1\n"},
+	} {
+		for p, text := range map[string]string{"a.md": c.a, "made.go": c.made, "gone.md": c.gone} {
+			_ = tree.Seed(p, []byte(text))
+		}
+		if _, err := g.CommitAll(c.subject, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tree.Remove("gone.md", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.CommitAll("A4 it goes", false); err != nil {
+		t.Fatal(err)
+	}
+	r := mustRetro(t, x, Ask{})
+	if len(r.Report.Redone) != 1 || r.Report.Redone[0].File != "a.md" || r.Report.Redone[0].Returns != 1 {
+		t.Errorf("%+v", r.Report.Redone)
+	}
+	b, _ := tree.Read(r.Dir + "/decision-01.md")
+	if !strings.Contains(string(b), "back to an earlier text 1 time; 2 pieces of work") || !strings.Contains(string(b), "A3 as it was") {
+		t.Errorf("the decision: %s", b)
+	}
+}
+
+// serves: F22.h
+// In a shallow clone the retro brings the commits that it lacks, as a push does. With no way to them, it says from which day on it
+// counts.
+func TestRetroInAShallowClone(t *testing.T) {
+	for _, reach := range []bool{true, false} {
+		x, tree, g, _, _ := retroWorld(t)
+		for i, text := range []string{"two\n", "a\n", "two\n"} {
+			_ = tree.Seed("a.md", []byte(text))
+			if _, err := g.CommitAll(fmt.Sprintf("A%d a change", i+1), false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if reach {
+			if err := g.AddRemote("origin", "/far.git"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		log, err := g.LogSince("HEAD", time.Time{})
+		if err != nil || len(log) != 4 {
+			t.Fatal(log, err)
+		}
+		g.SetCut(log[1].ID) // the clone holds the newest two
+		r := mustRetro(t, x, Ask{}).Report
+		if said := names(r.Missing, "commits before 2026-01-08", "only from that day on", "git fetch --unshallow"); said == reach {
+			t.Errorf("with a remote %v: %+v", reach, r.Missing)
+		}
+		if want := map[bool]int{true: 4, false: 2}[reach]; r.Commits != want || (len(r.Redone) == 1) != reach {
+			t.Errorf("with a remote %v: %d commits, done again %+v; want %d commits", reach, r.Commits, r.Redone, want)
+		}
 	}
 }

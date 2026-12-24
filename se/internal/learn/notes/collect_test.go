@@ -28,7 +28,7 @@ func (f files) read(p string) ([]byte, error) {
 func collectorOn(t *testing.T, f files, saved ...msg.Message) (*hubkit.Hub, *Learn) {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	l := NewWith(h.Port(), Local{Port: h.Port()}, saved)
+	l := New(h.Port(), Local{Port: h.Port()}, saved)
 	stop, err := l.Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
@@ -64,13 +64,13 @@ func putAt(t *testing.T, path, template string) hubkit.Call {
 	return hubkit.Call{Name: "items/put", Ask: ask, Reply: reply}
 }
 
-// deletesOf are the scripted deletes of the note id of session from both stores.
+// deletesOf are the scripted deletes of the note id of session from the store.
 func deletesOf(t *testing.T, id, session string) []hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"op": "delete", "id": id, "session": session})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
 		"session": session}})
-	return []hubkit.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
+	return []hubkit.Call{{Name: "notes/local", Ask: ask, Reply: reply}}
 }
 
 // collected asks notes/collect as caller and gives the text of the one answer.
@@ -175,8 +175,8 @@ func TestFailingCollectLeavesEveryNote(t *testing.T) {
 	h.Done()
 }
 
-// C-T3: a note in both stores counts once.
-func TestNoteInBothStoresCountsOnce(t *testing.T) {
+// C-T3: a note that was saved twice counts once.
+func TestANoteSavedTwiceCountsOnce(t *testing.T) {
 	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"}, &msg.Note{ID: "n-1", Session: "s-41"})
 	h.Script(putAt(t, ".se/retros/notes-3.2.md", "finding"))
 	if text := collected(t, h, "process", collectAsk("3.2", "", "s-41")); !strings.Contains(text,
@@ -212,7 +212,7 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 	ask, _ := json.Marshal(map[string]any{"op": "return", "id": "n-1"})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": "n-1",
 		"session": "s-41", "text": "check whether the cold start test needs a climate chamber"}})
-	h.Script(hubkit.Call{Name: "notes/artifact", Ask: ask, Reply: reply})
+	h.Script(hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply})
 	a, err := h.AskAs("pages", ListName, &msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person",
 		Proof: "page button"})
 	if err != nil || len(a) != 1 {
@@ -220,24 +220,6 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 	}
 	if n, ok := a[0].(*msg.Note); !ok || n.ID != "n-1" || n.Text == "" {
 		t.Errorf("the list answered %+v; want n-1 with its text", a[0])
-	}
-	h.Done()
-}
-
-// A note that the artifact does not hold is read from the local store.
-func TestListFallsBackToLocal(t *testing.T) {
-	h, _ := collectorOn(t, files{}, &msg.Note{ID: "n-1", Session: "s-41"})
-	ask, _ := json.Marshal(map[string]any{"op": "return", "id": "n-1"})
-	refused, _ := json.Marshal(map[string]any{"refused": map[string]any{"id": refusedID(noArtifacts), "cause": noArtifacts,
-		"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
-	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": "n-1",
-		"session": "s-41", "text": "the local text"}})
-	h.Script(hubkit.Call{Name: "notes/artifact", Ask: ask, Reply: refused},
-		hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply})
-	a, err := h.AskAs("pages", ListName, &msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person",
-		Proof: "page button"})
-	if err != nil || len(a) != 1 || a[0].(*msg.Note).Text != "the local text" {
-		t.Errorf("list: %v, %v; want the local text", a, err)
 	}
 	h.Done()
 }

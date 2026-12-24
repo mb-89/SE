@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -23,6 +24,7 @@ import (
 const (
 	CollectName = "notes/collect"
 	ListName    = "notes/list"
+	DoneName    = "notes/done"
 )
 
 // Collector answers notes/collect and notes/list for the note capture l.
@@ -190,8 +192,7 @@ func number(v any) int {
 	return 0
 }
 
-// List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2). The text comes
-// from the notes artifact, or from the local store when the artifact does not hold the note.
+// List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2).
 func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
 	if err := personOnly(ask); err != nil {
 		return nil, err
@@ -207,11 +208,19 @@ func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
 func personOnly(ask msg.Message) error {
 	r, err := request(ListName, ask)
 	if err == nil && (r.Actor != "person" || r.Proof == "") {
-		return msg.Refuse(errid.NotesPersonOnly, "notes/list is asked by "+r.Actor+", not by the person",
+		return msg.Refuse(errid.NotesPersonOnly, "nothing proves that the person asks: "+asker(r),
 			"only the person reads the text of the open notes, with a proof (a page button or a typed command)",
 			"the person types se note list in a terminal of their own; an agent collects the notes with se retro")
 	}
 	return err
+}
+
+// asker says where an ask came from that is not the person's.
+func asker(r *msg.Request) string {
+	if r.Actor == "person" {
+		return "a session started this shell"
+	}
+	return "it comes from the " + r.Actor
 }
 
 // ListLocal answers notes/list from the store of this machine: each open note with its text, and one that does not read without.
@@ -233,13 +242,46 @@ func ListLocal(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	return out, nil
 }
 
-// text gives n with its text from the notes artifact, else from notes/local, else without its text.
-func (c *Collector) text(n *msg.Note) *msg.Note {
-	for _, name := range []string{ArtifactName, LocalName} {
-		a, err := c.rp.Port.Call(name, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
-		if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
-			return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path, Text: t.Text}
+// Done answers notes/done from the store of this machine: it closes the open notes that ids names, once somebody says what became of
+// them (F54.c). The log keeps the words, and with one wrong number it closes none.
+func Done(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
+	r, err := request(DoneName, ask)
+	if err != nil {
+		return nil, err
+	}
+	why, _ := r.Args["why"].(string)
+	ids, _ := r.Args["ids"].(string)
+	open, _, err := Read(p)
+	if err != nil {
+		return nil, err
+	}
+	var closing []Open
+	for _, id := range strings.FieldsFunc(ids, func(c rune) bool { return c == ',' || unicode.IsSpace(c) }) {
+		i := slices.IndexFunc(open, func(n Open) bool { return n.ID == id })
+		if i < 0 {
+			return nil, msg.Refuse(errid.NotesUnknown, "no open note has the number "+id+"; none is closed", "the number of an open note, such as n-1a2b3c4d5e6f",
+				"the person finds it with se note list; an agent has the number from the answer that made the note, or from se retro")
 		}
+		closing = append(closing, open[i])
+	}
+	if len(closing) == 0 || strings.TrimSpace(why) == "" {
+		return nil, msg.Refuse(errid.NotesUnknown, "no note is named, or nothing says what became of it", "the number of an open note, and what became of it",
+			`se note done <number> --why "<what became of it>"`)
+	}
+	if err := Taken(p, closing); err != nil {
+		return nil, err
+	}
+	for _, n := range closing { // unbatched: one line of the log for each note
+		_, _ = p.Call(LogName, &msg.Log{Session: n.Session, Kind: "note", Text: n.ID + " done: " + strings.Join(strings.Fields(why), " ")})
+	}
+	return []msg.Message{&msg.Answer{Text: count(len(closing), "note is", "notes are") + " done; " + count(len(open)-len(closing), "stays", "stay") + " open"}}, nil
+}
+
+// text gives n with its text from notes/local, else without its text.
+func (c *Collector) text(n *msg.Note) *msg.Note {
+	a, err := c.rp.Port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
+	if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
+		return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path, Text: t.Text}
 	}
 	return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
 }

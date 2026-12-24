@@ -1,19 +1,3 @@
-- id: S7.u1
-  source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'you: Work as usual | SE: Logs every step with its time and the commands it ran'
-  serves: [S7.r1]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S7.u1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S7.u2.e1
   source: stories/story-07-se-learns-from-its-own-work.md
   text: 'session: /se:note writing the examples took longer than the requirement # expect: says "noted"; the note keeps your words and where it came from; the status bar''s N count goes up'
@@ -30,22 +14,6 @@
     stdout_contains: ['noted n-', 'writing the examples took longer than the requirement', 'N01']
   status: ready
   note: 'se note list shows the note with its text to the person.'
-- id: S7.u3
-  source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'you: Let a worker finish its package | SE: Wraps the worker''s notes into a field report. Both pass the private check first, so nothing private leaves the session. The notes of your own sessions stay private, in a notes artifact or on your machine, until a gate or a retro collects them'
-  serves: [S7.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S7.u3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S7.u4.e1
   source: stories/story-07-se-learns-from-its-own-work.md
   text: 'session: /se:retro # expect: writes the retro report: where the time went, what repeated, which guards were overridden, the notes and'
@@ -61,67 +29,57 @@
     stdout_contains: ['.se/retros/retro-1']
   status: ready
   note: 'The agent gives the place of the report.'
-- id: S7.u4.e2
-  source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'session: /se:retro # expect: field reports since the last retro, and proposals for the costliest steps; gives the link to the report'
-  serves: [S7.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S7.u4.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S7.u5.e1
-  source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'session: I answered the retro on its issue # expect: the report shows "Blessed." with your words from the issue; one issue of it waits for your bless, and once it is built the step runs through the tool'
-  serves: [S7.r5]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S7.u5.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S7.u6.e1
   source: stories/story-07-se-learns-from-its-own-work.md
   text: 'session: /se:retro # expect: an overhaul is due: runs it first, then the retro; the retro report includes the overhaul'
   serves: [S7.r6]
   level: system
-  kind: api
-  setup: []
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: .se/retros/retro-1/retro.yaml
+        text: |
+          format: retro/1
+          retro: 1
+          at: 2026-12-01T09:00:00Z
+          overhaul: false
+    - file:
+        path: .se/retros/retro-2/retro.yaml
+        text: |
+          format: retro/1
+          retro: 2
+          at: 2026-12-05T09:00:00Z
+          overhaul: false
+    - fake: claude
+    - transcript:
+        chat: c1
+        lines:
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:02:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:03:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Bash","input":{"command":"git status"}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:04:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:05:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_05","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:06:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_06","name":"Bash","input":{"command":"git status"}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:07:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_07","name":"Bash","input":{"command":"go vet ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:08:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_08","name":"Bash","input":{"command":"go build ./..."}}]}}'
+          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:09:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_09","name":"Bash","input":{"command":"git status"}}]}}'
   run:
-    args:
-      case: S7.u6.e1
-    call: pending
+    cmd: se retro
   want:
-    result:
-      written: true
+    exit: 0
+    stdout_contains: ['Overhaul #3']
+    files:
+      .se/retros/retro-3/manifest.md:
+        - 'SE: Overhaul #3'
+        - |-
+          - [[what-we-change|What we change]]
+          - [[central-files|Central files, copies and old names]]
+        - |-
+          - [[time|Where the time went]]
+          - [[repeats|What repeated]]
+          - [[guards|Guards]]
+      .se/retros/retro-3/central-files.md: This is an overhaul because every 3 retros one is an overhaul.
+      .se/retros/retro-3/repeats.md: '`go vet` → `go build` → `git status` | 3 |'
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S7.u6.e2
-  source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'session: /se:retro # expect: proposes guidance, tools or guardrails to switch off, each with its evidence'
-  serves: [S7.r6]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S7.u6.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'Two retros without an overhaul stand in the store, so the next one is due as an overhaul, and nobody asks for it. One report holds both: the chapters of the overhaul stand before those of the retro. The case S7.r4 makes the two earlier retros by a run.'

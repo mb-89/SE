@@ -28,7 +28,11 @@ func TestRetroCommandWritesTheReport(t *testing.T) {
 	p.Missing("obs-document")
 	x.Programs = p
 	defer answering(t, x)()
+	Passed(x, 2, "the guard was down")
 	code, out, errs := run(x, "", "retro")
+	if b, err := x.Files.Read(".se/retros/retro-1/guards.md"); err != nil || !strings.Contains(string(b), "passed with no check") || !strings.Contains(string(b), "the guard was down") {
+		t.Errorf("the note on the guards does not name the calls that passed unchecked: %s %v", b, err)
+	}
 	if code != 0 || !strings.Contains(out, "Retro #1: ") || !strings.Contains(out, "report: .se/retros/retro-1/manifest.md") {
 		t.Fatalf("se retro: %d %q %q", code, out, errs)
 	}
@@ -266,7 +270,7 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 		}
 	}
 	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "1 - yes, with a short name\nThe report is long."}`)
-	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 1 || !strings.Contains(text, "It is a private note, too.") {
+	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 0 || !strings.Contains(text, "Do now what they ask for") {
 		t.Errorf("%v %q %+v", isErr, text, *noted)
 	}
 	_, ds, _ = learn.Decisions(x.Files)
@@ -278,10 +282,85 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 	}
 }
 
+// The way that lrn-020 names can be walked to its end, also after a retro with nothing to decide: the agent is told what to ask, and
+// each word of the person is taken as it is, marked as brought by the session.
+func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
+	noted := notesOf(t, x)
+	text, isErr := callTool(t, x, "se_retro", `{}`)
+	if _, ds, err := learn.Decisions(x.Files); err != nil || len(ds) != 1 {
+		t.Fatalf("the retro has something to decide: %+v %v", ds, err)
+	}
+	if isErr || !strings.Contains(text, "Nothing waits for a decision") || !strings.Contains(text, "se_retro_answer") {
+		t.Errorf("se_retro says nothing of the last question: %v %q", isErr, text)
+	}
+	if text, isErr = callTool(t, x, "se_retro_answer", `{"words": " "}`); !isErr {
+		t.Errorf("no words: %q", text)
+	}
+	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "yes, look at the tea time\nDrop coffee."}`)
+	if isErr || len(*noted) != 0 { // a note of the answer would only come back in the next retro
+		t.Fatalf("%v %q %+v", isErr, text, *noted)
+	}
+	_, ds, _ := learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.By != "session" || a.Text != "yes, look at the tea time\nDrop coffee." {
+		t.Errorf("the record: %+v", a)
+	}
+	for range 2 { // a word that comes later joins the first ones, once
+		callTool(t, x, "se_retro_answer", `{"words": "And buy cups."}`)
+	}
+	_, ds, _ = learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.Text != "yes, look at the tea time\nDrop coffee.\nAnd buy cups." || len(*noted) != 0 {
+		t.Errorf("a second word: %+v and %d notes; want both words, and no note", a, len(*noted))
+	}
+}
+
 // Nobody has a command for it in a shell: the answers come from the issue.
 func TestRetroAnswerIsNoShellCommand(t *testing.T) {
 	x := hubWorld(t)
 	if code, _, errs := run(x, "", "retro", "answer"); code == 0 || errs == "" {
 		t.Errorf("%d %q", code, errs)
+	}
+}
+
+// serves: F22.g
+// A project can drop the commands of the modules whose source it holds. The commands of the installed SE are not its to drop.
+func TestAProjectDropsItsOwnCommandsOnly(t *testing.T) {
+	x, tree := world(t, true)
+	if got := droppable(x); len(got) != 0 {
+		t.Errorf("a project that uses SE: %+v; want none", got)
+	}
+	_ = tree.Seed("se/internal/checks/module.yaml", []byte("template: manifest/1\n"))
+	_ = tree.Seed("se/internal/work/module.yaml", []byte("template: manifest/1\n"))
+	sent := map[string]bool{}
+	for _, c := range droppable(x) {
+		sent[c.Name] = c.Sent
+	}
+	if s, ok := sent["trace"]; !ok || s {
+		t.Errorf("se trace: %v %v; want a command that this process answers", s, ok)
+	}
+	if s, ok := sent["status"]; !ok || !s {
+		t.Errorf("se status: %v %v; want one that another part answers", s, ok)
+	}
+	if _, ok := sent["cfg get"]; ok {
+		t.Error("se cfg get: its module has no source here")
+	}
+}
+
+// serves: F22.g
+// The tool file of a project is its own to drop.
+func TestAProjectDropsItsToolFiles(t *testing.T) {
+	x, _ := withSample(t)
+	got := droppable(x)
+	if len(got) == 0 {
+		t.Fatal("no command of the tool file")
+	}
+	for _, c := range got {
+		if _, err := x.Files.Read(c.Source); err != nil || !strings.HasPrefix(c.Name, "tool greeter") || !c.Sent {
+			t.Errorf("%+v %v; want a command of the tool file, with its file", c, err)
+		}
 	}
 }

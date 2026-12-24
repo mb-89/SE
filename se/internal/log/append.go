@@ -38,11 +38,6 @@ func Records(workspace string) sio.RecordNames {
 	return sio.RecordNames{Bucket: NotesBucket(workspace), Stream: StreamName(workspace), Subjects: []string{"log.>"}, MaxBytes: StreamLimit}
 }
 
-// OpenStream opens the log stream of workspace on the connection conn, or makes it (LOG1.4 L1).
-func OpenStream(conn hub.Conn, workspace string) (hub.Stream, error) {
-	return conn.Stream(StreamName(workspace), []string{"log.>"}, hub.StreamLimits{MaxBytes: StreamLimit})
-}
-
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape (ported from
 // learn/oplog.go, op-log/1). A backslash is escaped too, so a read gives back the text it was given (LOG1.2).
 var flat = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)

@@ -3,7 +3,6 @@ package state
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
@@ -22,238 +20,11 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Config is `se config` (C04) for the caller the harness names (C39): `set` and `reset` from the agent's shell call
-// are refused with the command for the person; the chat is the caller's.
-func Config(x sio.IO, schema Schema, args []string) cli.Answer {
-	c := x.Harness.Caller(x.Env)
-	if len(args) > 0 && Changes(args[0]) && c.By == "agent" {
-		cause, remedy := PersonOnly(args)
-		return cli.Refuse(errid.SettingsPersonOnly, cause, remedy)
-	}
-	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
-}
-
-// Typed is the prompt-hook adapter (C33): it applies `/se-config` from a typed-command event, which only the
-// person's typed command sends. It splits the arguments into words; it never runs them as shell. A bad command
-// is a refusal in the C43 form, which the harness shows to the person (CR-5 D14).
-func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
-	switch {
-	case ev.Name != "se-config" && Mode(x) != "SE":
-		return cli.Result("") // the project's own command: outside an SE project SE has nothing to say (CR-9 K1)
-	case ev.Name != "se-config":
-		return cli.Stub()
-	}
-	return config(x, schema, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
-}
-
-// Changes says whether the verb of `se config` changes a setting: only the person does that (C04).
-func Changes(verb string) bool { return verb == "set" || verb == "reset" }
-
-// PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04 error 2): the remedy is the command
-// for the person to type. args start with the verb.
-func PersonOnly(args []string) (cause, remedy string) {
-	return "only the person changes settings: type /se-config " + cli.Join(args), "/se-config " + cli.Join(args)
-}
-
-// commandIn names the command for the place that asked: a chat knows /se-config, and a terminal knows se config. A
-// remedy names the one that runs there.
-func commandIn(source string) string {
-	if source == "prompt" {
-		return "/se-config"
-	}
-	return "se config"
-}
-
-// config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
-func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
-	verbs := "show, set <key> <value> or reset <key>"
-	if err := restore(x, schema, chat); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot restore the chat settings ("+err.Error()+")", "type the command again")
-	}
-	switch {
-	case len(args) == 0:
-		return cli.Refuse(errid.CliUsage, "no verb", verbs)
-	case args[0] == "set":
-		return set(x, schema, chat, source, op, args[1:])
-	case args[0] == "reset":
-		return reset(x, schema, chat, source, op, args[1:])
-	case args[0] != "show":
-		return cli.Refuse(errid.CliUsage, "unknown verb "+args[0], verbs)
-	case len(args) == 1:
-		return show(x, schema, chat, source)
-	case len(args) == 2 && !strings.HasPrefix(args[1], "-"):
-		return showKey(x, schema, chat, args[1])
-	case strings.HasPrefix(args[1], "-"):
-		return cli.Refuse(errid.CliUsage, "unknown option "+args[1]+" for show", "show, with nothing after it")
-	}
-	return cli.Refuse(errid.CliUsage, "unknown word "+args[1]+" after show", "show, with nothing after it")
-}
-
-// set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
-// file, or se.yaml and commits it with the reason, and logs the write with the file's hash (C04, C06).
-func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
-	if Mode(x) != "SE" {
-		return Foreign(x, "SE keeps no settings here", "")
-	}
-	words, project, reason := setArgs(args)
-	me := commandIn(source)
-	usage := me + " set <key> <value> [--project --reason \"why\"]"
-	if len(words) != 2 {
-		return cli.Refuse(errid.CliUsage, "set takes a key and a value", usage)
-	}
-	key, text := words[0], words[1]
-	v, err := schema.parse(key, text)
-	if err == nil {
-		text = fmt.Sprint(v)
-	}
-	toProject := me + " set " + key + " " + text + " --project --reason \"why\""
-	switch {
-	case err != nil && schema[key] == nil:
-		if r := settings.NoLevel(errid.Entries(), key, "se config"); r != nil {
-			return cli.Refuse(r.ID, r.Cause, r.Remedy)
-		}
-		return cli.Refuse(errid.SettingsKeyUnknown, err.Error(), schema.nearest(me, key, text))
-	case err != nil:
-		return cli.Refuse(errid.SettingsValue, err.Error(), usage)
-	case project && strings.TrimSpace(reason) == "":
-		return cli.Refuse(errid.SettingsNoReason, "a project setting needs a reason", toProject)
-	case settings.IsGuard(key) && strings.TrimSpace(reason) == "": // also for the default, as se cfg set has it
-		remedy := toProject // a terminal has no chat
-		if settings.ChatFile(chat) != "" {
-			remedy = me + " set " + key + " " + text + " --reason \"why\""
-		}
-		return cli.Refuse(errid.SettingsNoReason, "the guard "+key+" needs a reason", remedy)
-	case !project && settings.ChatFile(chat) == "":
-		return cli.Refuse(errid.SettingsNoChat, "no chat to set it for", toProject)
-	}
-	scope, p, done := "chat", settings.ChatFile(chat), "set for this chat"
-	write, trailers := schema.set, sio.Trailers(nil)
-	if project {
-		if cause, fix, ok := OnDefault(x.VCS); ok {
-			return cli.Refuse(errid.VcBranchDefault, cause, fix+", then type the command again")
-		}
-		scope, p, done = "project", projectFile, "set for the project; committed"
-		write = schema.setProject
-		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: trailerReason, Value: reason}}
-	}
-	l, refused := layerFor(x, scope, chat)
-	if refused != nil {
-		return *refused
-	}
-	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) && (!project || committed(x.VCS, p)) {
-		return cli.Result("already set; nothing changed")
-	}
-	data, err := write(l.data, key, text, reason)
-	return store(x, p, l.data, data, err, trailers, "settings: "+key+" = "+text, source, op, done)
-}
-
-// committed says whether HEAD holds the file as it is: a setting whose commit failed is not set for the project.
-func committed(g sio.VersionControl, p string) bool {
-	changed, err := g.Changed("HEAD")
-	return err == nil && !slices.Contains(changed, p)
-}
-
-// setArgs reads the arguments of `set`: its words, --project, and the reason after --reason.
-func setArgs(args []string) (words []string, project bool, reason string) {
-	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--project":
-			project = true
-		case args[i] == "--reason" && i+1 < len(args):
-			i++
-			reason = args[i]
-		default:
-			words = append(words, args[i])
-		}
-	}
-	return words, project, reason
-}
-
-// reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
-// project value or the default holds again, and logs the write with the file's hash (C04, C06).
-func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
-	if Mode(x) != "SE" {
-		return Foreign(x, "SE keeps no settings here", "")
-	}
-	if len(args) != 1 {
-		return cli.Refuse(errid.CliUsage, "reset takes a key", commandIn(source)+" reset <key>")
-	}
-	key, p := args[0], settings.ChatFile(chat)
-	switch {
-	case schema[key] == nil:
-		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
-	case p == "":
-		return cli.Refuse(errid.SettingsNoChat, "no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
-	}
-	l, refused := layerFor(x, "chat", chat)
-	if refused != nil {
-		return *refused
-	}
-	if _, ok := keysOf(l.data)[key]; !ok {
-		return cli.Result(key + " is not set for this chat; nothing changed")
-	}
-	data, err := settings.Unset(l.data, key)
-	return store(x, p, l.data, data, err, nil, "", source, op, "reset for this chat")
-}
-
-// keysOf gives the keys of a settings file as it is, a module's key at the top included; none for a file that is
-// no settings YAML.
-func keysOf(b []byte) map[string]string {
-	keys, _ := settingKeys(b)
-	return keys
-}
-
-// layerFor reads the layer of the scope for a change (the chat layer: of the chat). A layer SE cannot read gives
-// the answer to return: a refusal for a newer format or a file that is no settings YAML, else SE's failure.
-func layerFor(x sio.IO, scope, chat string) (layer, *cli.Answer) {
-	p := projectFile
-	if scope == "chat" {
-		p = settings.ChatFile(chat)
-	}
-	l, err := read(x, scope, p)
-	if err == nil {
-		return l, nil
-	}
-	a := unreadable(fmt.Errorf("cannot read %s (%w)", l.path, err), "type the command again")
-	return l, &a
-}
-
-// store writes the layer p, which was was, with data (err: why there is none) and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
-func store(x sio.IO, p string, was, data []byte, err error, trailers sio.Trailers, message, source, op, done string) cli.Answer {
-	if err == nil {
-		err = keep.Replace(x.Files, p, settings.ModuleName, was, data)
-	}
-	if errors.As(err, &keep.Lost{}) {
-		return cli.Refuse(errid.SettingsFileForm, p+": "+err.Error(), "change the setting in "+p+" by hand")
-	}
-	if err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "type the command again")
-	}
-	details := []string{learn.Hash(p, data)}
-	if trailers != nil {
-		id, err := x.VCS.Commit(message, trailers, []string{p})
-		if err != nil {
-			found, _ := learn.Log(x, source, op, "not committed", details...)
-			a := cli.Fail(errid.VcGit, "cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
-			a.Logged = true
-			return a
-		}
-		details = append(details, "commit="+id)
-	}
-	a := cli.Result(done + "; logged")
-	found, err := learn.Log(x, source, op, "ok", details...)
-	if err != nil {
-		a = cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
-	}
-	a.Logged = true
-	return a.Report(found...)
-}
-
 // entry is a setting of a layer that differs from its default, or a key the schema does not know.
-type entry struct{ key, text, scope, note string }
+type entry struct{ key, text, note string }
 
 // entries lists the settings in force that differ from their defaults, by key; each comes from the first layer
-// that holds it.
+// that holds it, with who set it and why, or else its default.
 func (s Schema) entries(ls []layer) []entry {
 	var out []entry
 	seen := map[string]bool{}
@@ -266,71 +37,18 @@ func (s Schema) entries(ls []layer) []entry {
 			v, err := s.value(k, text, l.whys[k])
 			switch {
 			case err != nil:
-				out = append(out, entry{k, text, l.scope, err.Error()})
+				out = append(out, entry{k, text, err.Error()})
 			case v != s[k]:
-				out = append(out, entry{k, fmt.Sprint(v), l.scope, fmt.Sprintf("default %v", s[k])})
+				note := fmt.Sprintf("default %v", s[k])
+				if l.whys[k] != "" {
+					note = "by the person: " + l.whys[k]
+				}
+				out = append(out, entry{k, fmt.Sprint(v), note})
 			}
 		}
 	}
 	slices.SortFunc(out, func(a, b entry) int { return strings.Compare(a.key, b.key) })
 	return out
-}
-
-// show is `show` (C33, F36): each setting that differs from its default, with its scope.
-func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
-	in := Read(x, schema, chat)
-	var nw Newer
-	if errors.As(errors.Join(in.errs...), &nw) {
-		id, cause, remedy := nw.Refusal()
-		return cli.Refuse(id, cause, remedy)
-	}
-	var lines []string
-	for _, e := range schema.entries(in.ls) {
-		lines = append(lines, fmt.Sprintf("%s = %s (%s; %s)", e.key, e.text, e.scope, e.note))
-	}
-	var keys, rules []string
-	for k := range schema {
-		id, ok := strings.CutPrefix(k, "rule.")
-		switch id, part, _ := strings.Cut(id, "."); {
-		case ok && part == "on" && id != "all":
-			rules = append(rules, id)
-		case ok && part == "level":
-		default:
-			keys = append(keys, k)
-		}
-	}
-	slices.Sort(keys)
-	slices.Sort(rules)
-	a := cli.Result("every setting is at its default; the keys: " + strings.Join(keys, ", ") +
-		"; rule.<id>.on and rule.<id>.level for the rules " + strings.Join(rules, ", "))
-	if len(lines) > 0 {
-		a = cli.Result(strings.Join(lines, "\n"))
-	}
-	for _, e := range in.errs {
-		remedy := commandIn(source) + " set <key> <value> sets the layer again"
-		if nt, ok := e.(notYAML); ok {
-			_, _, remedy = nt.Refusal()
-		}
-		a = a.Warn(e.Error(), remedy)
-	}
-	return in.Tell(a)
-}
-
-// showKey is `show <key>`: the value of the key in force and its scope.
-func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
-	if _, ok := schema[key]; !ok {
-		if r := settings.NoLevel(errid.Entries(), key, "se config"); r != nil {
-			return cli.Refuse(r.ID, r.Cause, r.Remedy)
-		}
-		near := schema.closest(key)
-		if len(near) > 3 { // nothing close: show lists the keys
-			return cli.Refuse(errid.SettingsKeyUnknown, "no setting "+key, "se config show, which lists the keys")
-		}
-		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
-	}
-	in := Read(x, schema, chat)
-	v, _ := in.Get(key)
-	return in.Tell(cli.Result(fmt.Sprintf("%s = %v (%s)", key, v.Value, v.Scope)))
 }
 
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
@@ -369,29 +87,24 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	lines, own := Machinery(x)
 	lines = append(lines, shell...)
-	if behind := Behind(x); behind != "" {
-		lines = append(lines, behind)
-	}
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status
-	var err, herr, serr error
+	var err, herr error
 	var handover string
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files, x.VCS)
-		if Source(ev) == "resume" { // the machine may have started again since the chat's last turn
-			serr = restore(x, schema, ev.Chat)
-		}
 	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
 		}
-		handover, herr = LastHandover(x.Files)
+		var note []byte
+		handover, note, herr = LastHandover(x.Files)
 		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
-			tellShown(x.Files)
+			tellShown(x.Files, note)
 		}
 	}
 	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
@@ -408,9 +121,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
-	}
-	if serr != nil {
-		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
@@ -512,30 +222,12 @@ func osSuiteKept(x sio.IO, name string) bool {
 	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
 }
 
-// OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the
-// commit that set it (C32, Q9: a release reads the project layer and the defaults only), with the findings of the
+// OffDefault lists the project settings that differ from their defaults, each with who set it and why (C32, Q9: a release reads the project layer and the defaults only), with the findings of the
 // read for the caller to report.
-func OffDefault(x sio.IO, schema Schema) ([]string, []api.Finding) {
-	in := Read(x, schema, "")
-	return changedSettings(x, schema.entries(in.ls)), in.Found()
-}
-
-// changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its
-// default when no commit of se config set it.
-func changedSettings(x sio.IO, es []entry) []string {
-	log, _ := x.VCS.Log("HEAD")
-	var items []string
-	for _, e := range es {
-		note := e.note
-		for _, c := range log {
-			if k, _, _ := strings.Cut(c.Trailers.Get("SE-Setting"), "="); k == e.key {
-				if c.Trailers.Get("SE-Setting") == e.key+"="+e.text {
-					note = "since " + c.Date.UTC().Format("2 Jan") + ", by the person: reason " + c.Trailers.Get(trailerReason)
-				}
-				break
-			}
-		}
-		items = append(items, fmt.Sprintf("%s = %s (%s)", e.key, e.text, note))
+func OffDefault(x sio.IO, schema Schema) []string {
+	var out []string
+	for _, e := range schema.entries(Read(x, schema, "").ls) {
+		out = append(out, fmt.Sprintf("%s = %s (%s)", e.key, e.text, e.note))
 	}
-	return items
+	return out
 }

@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/templates"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
@@ -109,7 +109,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
-	_ = tree.Seed("se.yaml", []byte("rule.chk-029.on: false\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.chk-029.level: info\n"))
 	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files); left as they are: git commits se.yaml") {
 		t.Fatalf("got %+v", a)
@@ -158,7 +158,7 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 // serves: F44.c
 func TestCheckpointTakesNoDerivedPage(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed("ch6/goals.md", templates.Stamp("a.md", "docs/a.md", "note@1", []byte("# Goals\n")))
+	_ = tree.Seed("ch6/goals.md", derived.Stamp("a.md", "docs/a.md", "note@1", []byte("# Goals\n")))
 	before, _ := g.Head("HEAD")
 	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "ch6/goals.md (from docs/a.md)") || !strings.Contains(a.Note.Remedy, "se kickoff") {

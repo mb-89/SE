@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
-	"se/internal/app"
+	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -35,6 +35,11 @@ func live(t *testing.T) (bridgehead.Bridge, *hub.Bus) {
 
 // liveOn is live with the owner of the settings, as the daemon starts it, on the files f; nil: no owner.
 func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
+	return liveIn(t, f, "project:\n  name: proj\n")
+}
+
+// liveIn is liveOn in a project with the text se of its se.yaml.
+func liveIn(t *testing.T, f sio.Files, se string) (bridgehead.Bridge, *hub.Bus) {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
@@ -47,14 +52,14 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stop, err := (&settings.Service{Port: p, Files: f, Elsewhere: app.OwnSettings()}).Serve(c)
+		stop, err := (&settings.Service{Port: p, Files: f}).Serve(c)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(stop)
 	}
 	top := t.TempDir()
-	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte(se), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
@@ -182,7 +187,7 @@ func TestNoSettingsIsSaid(t *testing.T) {
 // A key that SE itself writes in se.yaml is no unknown key: se id adds the prefix of a project there.
 func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.chk-028.on: false\nnope: 1\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.chk-028.level: info\nnope: 1\n")); err != nil {
 		t.Fatal(err)
 	}
 	_, b := liveOn(t, tree)
@@ -207,7 +212,7 @@ func TestHookJudgesWrites(t *testing.T) {
 		{toolCall("Write", map[string]any{"file_path": "se.yaml", "content": "x"}), "settings.files"},
 		{toolCall("Edit", map[string]any{"file_path": "/etc/hosts"}), "files.outside"},
 		{bash("echo x > ~/x"), "files.outside"},
-		{bash("se config set a b"), "settings.agent-change"},
+		{bash("se cfg set a b"), "settings.agent-change"},
 	} {
 		if d, reason, _ := decision(t, br.Route("claude", c.ev, noHeader)); d != "deny" || !strings.HasPrefix(reason, c.rule+": ") {
 			t.Errorf("%s: decision %q, reason %q; want a deny by %s", c.ev, d, reason, c.rule)
@@ -220,5 +225,47 @@ func TestHookJudgesWrites(t *testing.T) {
 	}
 	if got := string(br.Route("claude", bash("se state"), noHeader)); !strings.Contains(got, `"command":"se --chat s-1 state"`) {
 		t.Errorf("se state: %s; want the chat ID", got)
+	}
+}
+
+// A plain go test runs as se test, and the agent hears so. A call that is more than that is refused, with the line to run.
+// serves: F29.a
+func TestAPlainGoTestRunsAsSeTest(t *testing.T) {
+	br, _ := liveIn(t, nil, "components: {se: {config: {checks: {guard.tests.direct: block}}}}\n") // the rule holds with no Go here
+	for call, want := range map[string]string{
+		"go test ./...":                   "se --chat s-1 test",
+		"go test -v ./":                   "se --chat s-1 test . -v",
+		"go test -run TestNone ./...":     "se --chat s-1 test . -- -run TestNone",
+		"go test -race ./...":             "",
+		"go test ./... | tail -3":         "",
+		"cd a && go test ./...":           "",
+		"go test ./... > out.txt":         "",
+		"go vet ./... && go test ./...":   "",
+		"go test -run 'A|B' ./...":        "",
+		"go test -coverprofile=c ./...":   "",
+		"go test ./...; git push --force": "",
+	} {
+		answer := br.Route("claude", bash(call), noHeader)
+		d, _, context := decision(t, answer)
+		if want == "" && d != "deny" || want != "" && (d != "" || !strings.Contains(string(answer), `"command":"`+want+`"`) || !strings.Contains(context, "SE runs the tests here")) {
+			t.Errorf("%s: %s; want %q", call, answer, want)
+		}
+	}
+}
+
+// The line of se test for a run by hand is that of the folder in which the call stands.
+// serves: F29.a
+func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
+	f := files.NewFake(files.Rules{Repo: "/r"})
+	_ = f.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n"))
+	x := sio.IO{Files: f, Dir: "/r"}
+	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
+		at := guard.Place{IO: sio.IO{Files: f, Dir: dir}}
+		if got := instead(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
+			t.Errorf("%s in %s: %q", line, dir, got)
+		}
+		if got := instead(x, "git.push-dev", strings.Fields(line), at); got != "" {
+			t.Errorf("another rule: %q", got)
+		}
 	}
 }

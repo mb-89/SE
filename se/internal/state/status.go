@@ -14,6 +14,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -41,6 +42,7 @@ type Status struct {
 	Size      string            // the size of the installed process: small or full
 	Next      *Step             // the earliest out-of-date step; nil: the work is done
 	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Behind    string            // what the remote's default branch had more at the last fetch; "" for nothing
 	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
 	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
@@ -84,6 +86,11 @@ func ReadStatus(x sio.IO) (Status, error) {
 		}
 	}
 	st.Local = unpushed(x.VCS)
+	if !st.Flow { // a card's branch joins the newest state when it is handed in
+		if st.Behind, err = vc.Behind(x.VCS); err != nil {
+			return st, err
+		}
+	}
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
@@ -136,10 +143,8 @@ func unpushed(g sio.VersionControl) string {
 		return ""
 	}
 	to := "refs/remotes/" + remote + "/" + main
-	if _, err := g.Head(to); err == nil { // se push brings the commits of a work branch into the default branch
-		if more, err := g.Log(to + "..HEAD"); err == nil && len(more) == 0 {
-			return ""
-		}
+	if at, err := g.Meet(to, "HEAD"); err == nil && at == near.ID { // se push brings the commits of a work branch into the default branch
+		return ""
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
 }
@@ -209,8 +214,8 @@ func Grown(f sio.Files, st Status) string {
 	if why == "" {
 		return ""
 	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
+	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides in a terminal with se cfg set " +
+		process.SizeKey + " " + process.Full + ` --project --why "it grew"`
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
@@ -224,7 +229,7 @@ func (st Status) Lines() []string {
 	for _, p := range []struct {
 		name string
 		ids  []string
-	}{{"green", st.Green}, {"out of date", st.OutOfDate}, {"unknown", st.Unknown}} {
+	}{{"green", st.Green}, {map[bool]string{true: "to do", false: "out of date"}[len(st.Done) == 0], st.OutOfDate}, {"unknown", st.Unknown}} {
 		if len(p.ids) > 0 {
 			parts = append(parts, p.name+": "+st.ranges(p.ids))
 		}
@@ -247,6 +252,9 @@ func (st Status) Lines() []string {
 		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
+	}
+	if st.Behind != "" {
+		lines = append(lines, st.Behind)
 	}
 	if st.Local != "" {
 		lines = append(lines, st.Local)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"se/internal/testkit/cost"
+	processfiles "se/process"
 )
 
 // steps is a process written once: a gate, a kickoff, and a design review derived from the gate (SP2's probe).
@@ -219,6 +220,29 @@ func generated(n int) fstest.MapFS {
 		fmt.Fprintf(&b, "uses: \"b/%d\": #S%d & {with: {chapter: \"b\", n: 1}}\n", i, i)
 	}
 	return fstest.MapFS{"gen.cue": {Data: []byte(b.String())}}
+}
+
+// Q21: a program loads each process of SE once, and what a caller does with its steps reaches no other caller.
+func TestTheFullProcessIsLoadedOnce(t *testing.T) {
+	first, fs := Load(processfiles.Full)
+	if len(fs) > 0 {
+		t.Fatal(fs)
+	}
+	was := first.uses[0].Name
+	first.Uses()[0].Name = "mine"
+	if again, _ := Load(processfiles.Full); again != first || again.uses[0].Name != was {
+		t.Errorf("a second load, or the change of a caller: %s, want %s", again.uses[0].Name, was)
+	}
+	installed, _ := Installed(Full)
+	if installed == first || slices.Contains(first.uses[0].RenamedFrom, "notes") {
+		t.Error("the installed process and the loaded one are the same model")
+	}
+	for _, size := range []string{Full, Small} {
+		one, _ := Installed(size)
+		if two, _ := Installed(size); two != one {
+			t.Errorf("the installed process of the size %s is loaded twice", size)
+		}
+	}
 }
 
 // M-8: two loads of the same files give equal uses and hashes; files of a second workspace give their own (DEC-U46).

@@ -123,7 +123,7 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	ranNow(x, &runs, "--all")
 	fail["m/b.TestB"] = true
 	files, _ := x.VCS.Files("HEAD")
-	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
+	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil, extra{}); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
 	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {
@@ -165,6 +165,20 @@ func TestBrokenPackageFails(t *testing.T) {
 	files, _ := x.VCS.Files("HEAD")
 	if o, err := All(x, files, "t1"); err != nil || !slices.Equal(o.FailedIDs(), []string{"c/c.go::build"}) {
 		t.Errorf("release: %+v %v", o, err)
+	}
+}
+
+// Code that is named is at least built, also where its package has tests and none of them is named: SE never answers a name with nothing.
+//
+// serves: F29.a
+func TestNamedCodeIsBuilt(t *testing.T) {
+	for _, args := range [][]string{{"a/a.go"}, {"c/c.go"}} {
+		x, _, p, _ := goWorld(t)
+		pkg := "m/" + args[0][:1]
+		p.Teach(programs.Line("go", goBuildArgs([]string{pkg})), sio.Result{Stdout: `{"ImportPath": "` + pkg + `", "Error": {"Err": "# ` + pkg + `\n` + args[0] + `:3:9: undefined: gone\n"}}`})
+		if a := Test(x, args, nil); !strings.Contains(a.Result, args[0]+"::build: fail") || !strings.Contains(a.Result, "1 failed") {
+			t.Errorf("%q does not build: %+v", args, a)
+		}
 	}
 }
 

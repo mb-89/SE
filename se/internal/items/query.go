@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
+	"se/internal/sedoc"
 )
 
 // QueryName is the request that answers the items a filter matches.
@@ -58,9 +59,14 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	return out, nil
 }
 
-// ofTemplate tells whether template t is want or a version of want (IT3.2 Q7).
+// ofTemplate tells whether template t is want or a version of want (IT3.2 Q7), also by its full name, as se doc create writes it:
+// se-std/item/requirement@1.0.0 is a requirement.
 func ofTemplate(t, want string) bool {
-	return want == "" || t == want || strings.HasPrefix(t, want+"/")
+	if want == "" || t == want || strings.HasPrefix(t, want+"/") {
+		return true
+	}
+	name, ok := sedoc.ItemName(t)
+	return ok && name == want
 }
 
 // entryRecord is an entry as a record of the filter. Its reads run under the index's read lock.
@@ -71,9 +77,28 @@ type entryRecord struct {
 	linked map[string]map[string]bool // a path to the items that link to it, filled by HasLink
 }
 
+// Property gives a field of the front matter. The field traces holds what the facets name, too: an item serves what one of
+// its facets serves.
 func (r *entryRecord) Property(name string) (any, bool) {
 	v, ok := r.e.Fields[name]
-	return v, ok
+	if name != "traces" {
+		return v, ok
+	}
+	var more []any
+	facets, _ := r.e.Fields["facets"].([]any)
+	for _, f := range facets {
+		m, _ := f.(map[string]any)
+		l, _ := m[name].([]any)
+		more = append(more, l...)
+	}
+	if len(more) == 0 {
+		return v, ok
+	}
+	own, isList := v.([]any)
+	if ok && !isList {
+		own = []any{v}
+	}
+	return slices.Concat(own, more), true
 }
 
 func (r *entryRecord) File(name string) (any, bool) {
@@ -279,20 +304,26 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 		}
 		texts[i] = s
 	}
-	es, err := Query(s.x, texts[0], texts[1])
-	var fe *filter.Error
-	if errors.As(err, &fe) {
-		return nil, refuse(errid.ItemsFilter, "the filter "+quoted(texts[1])+" cannot be read: "+placeOf(fe)+fe.Cause,
-			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
-	}
+	es, err := s.matches(texts[0], texts[1])
 	if err != nil {
 		return nil, err
 	}
 	out := make([]msg.Message, 0, len(es))
 	for _, e := range es {
-		out = append(out, s.x.derived(e))
+		out = append(out, answer(e))
 	}
 	return out, nil
+}
+
+// matches is Query on the index of the server; a filter that cannot be read is refused.
+func (s *Server) matches(template, text string) ([]Entry, error) {
+	es, err := Query(s.x, template, text)
+	var fe *filter.Error
+	if errors.As(err, &fe) {
+		return nil, refuse(errid.ItemsFilter, "the filter "+quoted(text)+" cannot be read: "+placeOf(fe)+fe.Cause,
+			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
+	}
+	return es, err
 }
 
 func quoted(s string) string { return `"` + s + `"` }

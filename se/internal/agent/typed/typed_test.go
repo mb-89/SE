@@ -118,8 +118,12 @@ func TestTypedNoteIsNoted(t *testing.T) {
 			`"actor":"person","proof":"typed command","session":"s-41"}`),
 		Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
 	told := statedir.NewFake()
-	a, ok := Hook{Tools: tools(t), Hub: h.Hub(), Notes: told}.Typed(typedEvent(t, "se:note", "check the climate chamber"))
+	var used []string
+	a, ok := Hook{Tools: tools(t), Hub: h.Hub(), Notes: told, Used: func(name string) { used = append(used, name) }}.Typed(typedEvent(t, "se:note", "check the climate chamber"))
 	shown(t, a, ok, "noted")
+	if len(used) != 1 || used[0] != "note" { // F22.g: the op log hears the command, not its words
+		t.Errorf("used: %q; want note", used)
+	}
 	h.Done()
 	// F54.b: the agent is told that the person took a note, not its words
 	if b, err := told.Read(noteName("s-41")); err != nil || string(b) != "- the person typed /se:note: noted\n" {
@@ -215,8 +219,6 @@ func TestScheduledLineRefused(t *testing.T) {
 	if code, _, errs := (harness.Real{}).Answer(a); code != 2 || !strings.Contains(errs, "remedy:") {
 		t.Errorf("t11: the harness gives %d %q, want exit 2 with the remedy", code, errs)
 	}
-	a, ok = Sender(pre(t, "CronCreate", map[string]any{"prompt": "/se-config set rule.chk-031.on false"}))
-	refused(t, "/se-config", a, ok)
 	if a, ok := Sender(pre(t, "CronCreate", map[string]any{"cron": "0 9 * * *", "prompt": "run the tests"})); ok {
 		t.Errorf("a CronCreate with no /se: line: %+v", a)
 	}

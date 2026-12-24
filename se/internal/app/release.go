@@ -10,8 +10,8 @@ import (
 	"se/internal/release"
 )
 
-// releaseRun is `se release-run` (CK5.1 R2): the release merge that release/start starts in the background with
-// Programs.Detach. It writes its result into release/status on the machine's hub.
+// releaseRun is `se release-run` (CK5.1 R2): the release merge. It writes its result into
+// release/status on the machine's hub.
 func releaseRun(x sio.IO, args []string, _ cli.Term) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse(errid.CliUsage, "se release-run takes no arguments", "se release starts it")

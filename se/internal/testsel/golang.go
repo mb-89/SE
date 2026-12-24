@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"se/internal/atonce"
 	"se/internal/checks"
 	sio "se/internal/io"
 )
@@ -105,13 +106,18 @@ func moduleFiles(m string) []string {
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
-	x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
+	if s.kept == nil { // else it is the view of an edit already
+		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
+	}
 	if !s.dry {
-		s.loose, s.whole = treeHashes(x)
+		s.loose, s.whole, s.tree, s.differ = treeHashes(x)
 		defer func() {
+			if !out.started {
+				return // no program ran since: the tree of before is that of now
+			}
 			after := x
 			after.Files = sio.Still(x.Files)
-			loose, whole := treeHashes(after)
+			loose, whole, _, _ := treeHashes(after)
 			for i, r := range out.tests {
 				if r.Rest != loose && r.Rest != whole {
 					out.tests[i].Rest = ""
@@ -119,9 +125,29 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			}
 		}()
 	}
-	for _, m := range goModules(x, s.changed) {
-		r, err := goModuleTests(x, s, m)
-		x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
+	mods := goModules(x, s.changed)
+	lists := make([]func() (listing, error), len(mods))
+	if s.kept == nil { // go lists every module at the same time
+		atonce.Each(len(mods), func(i int) {
+			list := goPackages
+			if s.whole != "" {
+				list = s.listed
+			}
+			plain, mains, dirs, err := list(x, mods[i])
+			lists[i] = func() (listing, error) { return listing{plain: plain, mains: mains, dirs: dirs}, err }
+		})
+	}
+	for i, m := range mods {
+		if s.kept != nil {
+			lists[i] = func() (listing, error) {
+				plain, mains, dirs, err := s.kept.packages(x, m, s.changed)
+				return listing{plain: plain, mains: mains, dirs: dirs}, err
+			}
+		}
+		r, err := goModuleTests(x, s, m, lists[i])
+		if r.started {
+			x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
+		}
 		out.add(r)
 		if err != nil {
 			return out, err
@@ -237,17 +263,12 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
 // (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
-	list := goPackages
-	if s.kept != nil {
-		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
-			return s.kept.packages(x, m, s.changed)
-		}
-	}
-	plain, mains, dirs, err := list(x, m)
+func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)) (ran, error) {
+	l, err := list()
 	if err != nil {
 		return ran{}, err
 	}
+	plain, mains, dirs := l.plain, l.mains, l.dirs
 	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
@@ -267,10 +288,19 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	rest := map[string]string{}    // per package with tests: the hash of what its tests can read beside those files
 	leaving := map[string]bool{}   // per package that only a test builds from: whether its code leaves the folder
 	var build []string             // the packages to compile, because no test does
-	for _, ip := range slices.Sorted(maps.Keys(plain)) {
-		p := plain[ip]
-		tests, leaves, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
-		if err != nil {
+	ips := slices.Sorted(maps.Keys(plain))
+	names := make([]struct {
+		tests  []goTest
+		leaves bool
+		err    error
+	}, len(ips))
+	atonce.Each(len(ips), func(i int) {
+		p, n := plain[ips[i]], &names[i]
+		n.tests, n.leaves, n.err = goTestNames(x, ips[i], dirs[ips[i]], slices.Concat(p.TestGoFiles, p.XTestGoFiles), s.extra.kinds()...)
+	})
+	for i, ip := range ips {
+		p, tests, leaves := plain[ip], names[i].tests, names[i].leaves
+		if err := names[i].err; err != nil {
 			return ran{}, err
 		}
 		deps := goDeps(plain, mains, ip)
@@ -387,8 +417,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				}
 			}
 		}
+		out.started = out.started || len(sel) > 0 && !s.dry
 		report, err := goRun(x, s, m, sel, modules)
-		x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
+		if len(sel) > 0 && !s.dry {
+			x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
+		}
 		if err != nil {
 			return ran{}, err
 		}
@@ -401,6 +434,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		report.explain(sel)
+		out.printed += report.printed.String()
 		for ip, before := range inputs {
 			if now, _, err := goInputs(x, m, dirs[ip], built[ip], modules, suiteOK); !s.dry && (err != nil || now != before) {
 				inputs[ip] = ""
@@ -412,6 +446,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		for _, t := range sel {
 			res, text := report.of(t)
 			switch {
+			case !s.proves() && res == "skip" && report.result[t.key()] == "": // a flag left it out
+				continue
 			case res == "skip" && report.result[t.key()] == "":
 				out.skipped[t.id()] = "go gave no result for it"
 			case res == "pass" && inputs[t.pkg] == "":
@@ -440,6 +476,10 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 	}
+	if !s.proves() {
+		return out, nil
+	}
+	out.started = out.started || len(build) > 0
 	return out, goBuild(x, s, m, build, plain, dirs, &out)
 }
 
@@ -549,6 +589,7 @@ const maxPattern = 8000
 // again to find a flaky one: the kept results show it (markFlaky). In s.dry nothing runs: each test is "pending".
 func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
 	out := newGoReport()
+	out.shows = s.shows()
 	var reach, sealed []goTest
 	for _, t := range tests {
 		switch {
@@ -568,6 +609,9 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 			size, n := 0, 0
 			for ; n < len(part); n++ {
 				t := part[n]
+				if s.ask.Cases[t.name] != "" && n > 0 { // the pattern of a case is one for the whole command
+					break
+				}
 				if !slices.Contains(pkgs, t.pkg) {
 					if (s.work || both) && size > maxPattern {
 						break
@@ -577,16 +621,22 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 				if !slices.Contains(names, t.name) {
 					names, size = append(names, t.name), size+len(t.name)+1
 				}
+				if s.ask.Cases[t.name] != "" {
+					n++
+					break
+				}
 			}
 			part = part[n:]
 			args := []string{"test", "-json", "-count=1"}
-			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"], "-timeout") {
+			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"]+strings.Join(s.flags, " "), "-timeout") {
 				args = append(args, "-timeout="+realLimit)
 			}
-			if s.work || both {
+			if c := s.ask.Cases[names[0]]; c != "" {
+				args = append(args, "-run", c)
+			} else if s.work || both {
 				args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
 			}
-			args = append(args, pkgs...)
+			args = slices.Concat(args, pkgs, s.flags) // behind the packages: go gives a flag that it does not know, and all after it, to the test
 			if s.update {
 				args = append(args, "-args", "-update")
 			}
@@ -608,8 +658,8 @@ var leavesFolder = regexp.MustCompile("[\"`/\\\\]\\.\\.\\.?[\"`/\\\\]|\\b(Getwd|
 // goTestNames gives the functions that `go test` runs of a package's test files in the folder dir: `func TestXxx(t
 // *testing.T)`, `func FuzzXxx(f *testing.F)` with its seeds, and an Example with an output. A name is the prefix, or
 // the prefix and a name that does not start with a lower-case letter (the `go test` rule). A file with the line
-// `se: suite-only` holds suite-only tests (C6). leaves says whether a file reads outside the folder (leavesFolder).
-func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leaves bool, err error) {
+// `se: suite-only` holds suite-only tests (C6). kinds are more prefixes to take, such as Benchmark. leaves says whether a file reads outside the folder (leavesFolder).
+func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (out []goTest, leaves bool, err error) {
 	fset := token.NewFileSet()
 	for _, f := range files {
 		p := path.Join(dir, f)
@@ -637,6 +687,11 @@ func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leave
 			rest, test := strings.CutPrefix(fn.Name.Name, "Test")
 			if !test {
 				rest, test = strings.CutPrefix(fn.Name.Name, "Fuzz")
+			}
+			for _, k := range kinds {
+				if !test {
+					rest, test = strings.CutPrefix(fn.Name.Name, k)
+				}
 			}
 			if r, _ := utf8.DecodeRuneInString(rest); test && (rest == "" || !unicode.IsLower(r)) {
 				add(fn.Name.Name, fn.Pos())
@@ -707,17 +762,18 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 
 // treeHashes gives two hashes of the files of the tree, committed at HEAD or changed: of the loose ones, which are not
 // Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
-// settings of go. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
-func treeHashes(x sio.IO) (loose, whole string) {
+// settings of go; and the paths in them, and those that differ from HEAD. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
+func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []string) {
 	committed, _ := x.VCS.Files("HEAD")
-	changed, _ := x.VCS.Changed("HEAD")
+	differ, _ = x.VCS.Changed("HEAD")
 	var a, b strings.Builder
+	tree = map[string]bool{}
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
 		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
 			fmt.Fprintf(&a, "%s=%s\x00", k, x.Env[k])
 		}
 	}
-	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(committed, changed)))) {
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(committed, differ)))) {
 		if strings.HasPrefix(p, ".se/") {
 			continue
 		}
@@ -725,6 +781,7 @@ func treeHashes(x sio.IO) (loose, whole string) {
 		if errors.Is(err, sio.ErrNotFound) {
 			continue
 		}
+		tree[p] = true
 		sum := hash(data)
 		if err != nil {
 			sum = err.Error()
@@ -736,7 +793,7 @@ func treeHashes(x sio.IO) (loose, whole string) {
 		fmt.Fprintf(to, "%s\x00%s\x00", p, sum)
 	}
 	loose = hash([]byte(a.String()))
-	return loose, hash([]byte(loose + b.String()))
+	return loose, hash([]byte(loose + b.String())), tree, differ
 }
 
 // testdata gives per package the files of its testdata folder: committed at HEAD, changed, or in the folder though Git
@@ -797,16 +854,21 @@ type goReport struct {
 	running         map[string]string            // each test that ran then, by its key -> how long
 	cases           map[string]map[string]string // the key of a test -> the name of each case of it that ended -> its result
 	over            map[string][]string          // the budgets of cost that each test is over, by its key
+	shows           bool                         // whether printed is wanted
+	printed         *strings.Builder             // all that the tests printed, in its order
 }
 
 func newGoReport() goReport {
 	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{},
-		map[string]string{}, map[string]string{}, map[string]map[string]string{}, map[string][]string{}}
+		map[string]string{}, map[string]string{}, map[string]map[string]string{}, map[string][]string{}, false, &strings.Builder{}}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
 func (g *goReport) read(r sio.Result) {
 	g.stderr += r.Stderr
+	if g.shows {
+		g.printed.WriteString(r.Stderr)
+	}
 	builds := map[string][]string{} // what the build of a package printed
 	for _, l := range strings.Split(r.Stdout, "\n") {
 		var e struct {
@@ -815,6 +877,9 @@ func (g *goReport) read(r sio.Result) {
 		}
 		if json.Unmarshal([]byte(l), &e) != nil {
 			continue
+		}
+		if g.shows {
+			g.printed.WriteString(e.Output)
 		}
 		top, _, _ := strings.Cut(e.Test, "/")
 		id, key := e.Package+"."+e.Test, strings.TrimSuffix(e.Package+"."+top, ".")

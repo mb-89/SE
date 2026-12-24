@@ -136,7 +136,7 @@ func TestLostPlaceNamesTheNearest(t *testing.T) {
 	p.Nodes = []Node{{"n1", "First paragraph."}, {"n3", "Third paragraph."}}
 	c := comment("c-ana-1", "Ana Lima", "2026-12-14T09:00:00Z", "Lost", "n2", "second paragraph", "")
 	r := doImport(t, in, p, savedCopy(`"queue.md"`, snap, c))
-	want := []Placed{{ID: "c-ana-1", Author: "Ana Lima", Quote: "second paragraph", From: "n2", To: "n1", Gone: true}}
+	want := []Placed{{ID: "c-ana-1", Author: "Ana Lima", Quote: "second paragraph", From: "n2", To: "n1", Near: "First paragraph.", Gone: true}}
 	if !reflect.DeepEqual(r.Gone, want) || len(r.Moved) != 0 {
 		t.Errorf("gone %+v moved %+v; want %+v", r.Gone, r.Moved, want)
 	}
@@ -149,8 +149,23 @@ func TestLostPlaceNamesTheNearest(t *testing.T) {
 	if !strings.Contains(string(s.files["places.json"]), `"c-ana-1"`) || !strings.Contains(string(s.files["places.json"]), `"nearest":"n1"`) {
 		t.Errorf("places.json: %s", s.files["places.json"])
 	}
-	if f, _ := Feed(s); len(f) != 1 {
+	if f, _ := feed(s); len(f) != 1 {
 		t.Errorf("Feed gives %v; the place file must not go to obs", keys(f))
+	}
+}
+
+// A paragraph that was written anew keeps its comment: most of the words are there still. One with other words is gone.
+//
+// serves: F59.c
+func TestARewordedParagraphKeepsItsComment(t *testing.T) {
+	const quote = "The file stands in the home folder and has the name books.txt."
+	ns := []Node{{"n1", "First paragraph."}, {"n2", "A list. The file has the name lent.txt and stands in the home folder. More words of the list."},
+		{"n3", "The file has the name lent.txt and stands in the home folder."}, {"n4", "The folder of the reader."}}
+	if got := reworded(ns, quote); got != "n3" {
+		t.Errorf("%q; want the shorter one that has the words", got)
+	}
+	if got := reworded(ns[:1], quote) + reworded(ns[3:], quote) + reworded(ns, "the file stands"); got != "" {
+		t.Errorf("other words, or too few of them: %q", got)
 	}
 }
 
@@ -161,7 +176,7 @@ func TestMovedParagraphKeepsItsComment(t *testing.T) {
 	p.Nodes = []Node{{"n1", "First paragraph."}, {"n9", "A new line. The second paragraph says hello, again."}, {"n3", "Third paragraph."}}
 	c := comment("c-ana-1", "Ana Lima", "2026-12-14T09:00:00Z", "Moved", "n2", "second paragraph", "")
 	r := doImport(t, in, p, savedCopy(`"queue.md"`, snap, c))
-	want := []Placed{{ID: "c-ana-1", Author: "Ana Lima", Quote: "second paragraph", From: "n2", To: "n9"}}
+	want := []Placed{{ID: "c-ana-1", Author: "Ana Lima", Quote: "second paragraph", From: "n2", To: "n9", Near: "A new line. The second paragraph says hello, again."}}
 	if !reflect.DeepEqual(r.Moved, want) || len(r.Gone) != 0 {
 		t.Errorf("moved %+v gone %+v; want %+v", r.Moved, r.Gone, want)
 	}
@@ -258,7 +273,7 @@ func TestLaterVersionWins(t *testing.T) {
 func TestEachNewEntryIsOneNote(t *testing.T) {
 	in, _, n := rig()
 	doImport(t, in, today, savedCopy(`"queue.md"`, snap, ana("c-ana-1", "n2")))
-	want := []string{"Outside comment, not checked. Ana Lima on queue: Ana on n2"}
+	want := []string{"Outside comment, not checked. Ana Lima on queue, at \"The second paragraph says hello.\": Ana on n2"}
 	if !reflect.DeepEqual(n.texts, want) {
 		t.Errorf("notes %q; want %q", n.texts, want)
 	}

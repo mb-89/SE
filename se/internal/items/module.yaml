@@ -3,8 +3,27 @@ template: manifest/1
 element: items
 short: itm # the prefix of all that the module registers
 
+commands:
+  - name: requirements
+    purpose: list the requirements that a filter matches, by value, kind or phase
+    by-hand: {free: "it only reads"}
+    replaces: ["search the requirement files yourself"]
+    help: 'Reads the pages with the template requirement. The filter is the one of se status and the cockpit. The value stands in the field traces, the kind in kind, the phase in phases. An example is se requirements "kind: quality phases: 5a traces: Efficiency". Without a filter it lists all.'
+    places:
+      shell: prints the ID and the title of each, or every field with --json
+    request: items/requirements
+    inputs:
+      - name: filter
+        type: text
+        help: 'a filter over the fields of the page, such as "kind: quality"'
+        positional: true
+      - name: json
+        type: bool
+        help: every field of each requirement, as one JSON list
+
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [11, 12, 13, 14, 15]
 errors:
   - id: itm-001
     name: items.link-missing
@@ -55,31 +74,6 @@ errors:
     name: templates.frozen-edited
     description: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
     remedy: restore the folder from Git
-    level: error
-  - id: itm-011
-    name: values.missing
-    description: A text that shows a named value links to a value that exists.
-    remedy: correct the name, or define the value in the item
-    level: error
-  - id: itm-012
-    name: values.clash
-    description: A name stands for one value in an item.
-    remedy: give one of the two values another name
-    level: error
-  - id: itm-013
-    name: values.bad
-    description: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
-    remedy: write the value as the finding says
-    level: error
-  - id: itm-014
-    name: values.flow
-    description: A derived value only calculates with other values.
-    remedy: take out what the finding names
-    level: error
-  - id: itm-015
-    name: values.derive
-    description: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
-    remedy: correct what the finding names
     level: error
   - id: itm-016
     name: items.ask
@@ -146,18 +140,24 @@ errors:
     remedy: run the command again; it reads the document as it is now
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: itm-027
+    name: items.too-many
+    description: The documents of the project have more findings than SE can show at once. The first ones are shown.
+    remedy: repair those that you see; the others come then
+    level: warning
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"
 io: ["project-files", "state-folder"]
 outside:
-  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [toolfile]}
-  state-folder: {what: "the user's state folder: machine state, outside the repository"}
+  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [checks, toolfile]}
+  state-folder: {what: "the user's state folder: machine state, outside the repository", readers: [log]}
 ports:
   changed: {port: out item, name: items/changed}
   findings: {port: out finding, name: findings/items}
   get: {port: answer request item, name: items/get}
   query: {port: answer request item, name: items/query}
+  requirements: {port: answer request answer, name: items/requirements}
   put: {port: answer request item, name: items/put}
   ids: {port: answer request item, name: items/ids}
   files: {port: out state, name: files/changed}

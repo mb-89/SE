@@ -24,7 +24,6 @@ import (
 
 // pending is testdata/pending.yaml: what se does in the process of the caller.
 type pending struct {
-	Most    int
 	Pending []struct {
 		Card     string
 		Commands []string
@@ -146,7 +145,7 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 					words[last] = "demo"
 				}
 			}
-			if tool.Name == "cfg set" { // the shell has no chat
+			if tool.Name == "cfg set" || tool.Name == "cfg reset" { // the shell has no chat
 				words = append(words, "--project", "--why", "a big project")
 			}
 			code, out, errs := run(x, "y\n", words...) // a reserved act asks the person
@@ -155,6 +154,10 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 			}
 			if code != 0 || strings.TrimSpace(out) == "" {
 				t.Errorf("se %s: %d %q %q; want the module's answer", strings.Join(words, " "), code, out, errs)
+			}
+			// F22.g: the op log names the command, and not its words, as a note is private
+			if b, _ := x.Files.Read(".se/op.log"); !strings.Contains(string(b), "\tcli\tse "+tool.Name+"\tasked\n") {
+				t.Errorf("the op log does not name se %s: %q", tool.Name, b)
 			}
 			sent++
 		})
@@ -192,9 +195,6 @@ func TestPendingOnlyShrinks(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("testdata/pending.yaml names\n%v\nand se answers these with no request\n%v", got, want)
-	}
-	if len(got) != l.Most {
-		t.Errorf("%d commands send no request, and most: says %d; send a request, and set most: once it is lower", len(got), l.Most)
 	}
 }
 

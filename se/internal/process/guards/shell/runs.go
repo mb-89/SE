@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // Run is one simple command that a shell line runs, wherever the line holds it: its words with the variables of the
@@ -20,8 +22,9 @@ type Run struct {
 }
 
 const (
-	maxDepth = 8  // the shells within shells that the guard reads (sh -c "sh -c '...'")
-	maxTurns = 16 // the turns of a loop that the guard reads
+	maxDepth = 8    // the shells within shells that the guard reads (sh -c "sh -c '...'")
+	maxTurns = 16   // the turns of a loop that the guard reads
+	maxWork  = 2000 // about one for each command
 )
 
 // Runs gives each simple command that the line runs, also in a loop, a condition, a function, a subshell, a substitution,
@@ -29,13 +32,14 @@ const (
 // quotes its parts are words of their own. What the guard cannot read stays as it is written ($X). Subshells do not end
 // a variable here: the sentinel reads more, not less. An error: the line, or one inside it, cannot be read.
 func Runs(line string, k Kind, env map[string]string) ([]Run, error) {
-	rd := reader{env: env, turns: map[string][]word{}, named: map[string][]string{}}
+	rd := reader{left: maxWork, env: env, turns: map[string][]word{}, named: map[string][]string{}}
 	rd.line(line, k, map[string]string{}, 0)
 	return rd.out, rd.err
 }
 
 // reader reads a line into its runs.
 type reader struct {
+	left  int // the work that the guard still does for the line
 	ps    bool
 	env   map[string]string
 	turns map[string][]word   // the values of the variable of each loop
@@ -52,8 +56,8 @@ func (rd *reader) line(s string, k Kind, vars map[string]string, depth int) {
 	if k == Cmd {
 		s = fromCmd(s)
 	}
-	if depth > maxDepth {
-		rd.err = errUnparsed
+	if rd.left -= len(s) / 1000; depth > maxDepth || rd.left < 0 {
+		rd.err = errLong
 		return
 	}
 	l, err := lex(s, rd.ps)
@@ -92,6 +96,10 @@ func (rd *reader) line(s string, k Kind, vars map[string]string, depth int) {
 
 // command reads one simple command of the line s.
 func (rd *reader) command(c command, vars map[string]string, s string, depth int) {
+	if rd.left -= 1 + len(vars)/30 + len(c)/10; rd.left < 0 {
+		rd.err = errLong
+		return
+	}
 	if rd.ps && len(c) > 0 && !c[0].quoted && strings.HasPrefix(c[0].text, "$") { // $p = 'git', and $x = git push
 		if n, v, ok := strings.Cut(c[0].text, "="); ok && varName(n) != "" {
 			vars[strings.ToLower(varName(n))] = v
@@ -188,6 +196,10 @@ func wordsAs(ts []string) command {
 func (rd *reader) valued(c command, vars map[string]string) command {
 	var out command
 	for _, w := range c {
+		if len(out) > maxWords { // variables that hold variables
+			rd.left, rd.err = -1, errLong
+			return nil
+		}
 		v, ok := rd.lookup(varName(w.text), vars)
 		switch {
 		case !ok:
@@ -353,21 +365,13 @@ func executed(args []string) (string, bool) {
 		}
 		var ws []string
 		for i++; i < len(args) && args[i] != ";" && args[i] != "+"; i++ {
-			ws = append(ws, Quote(args[i]))
+			ws = append(ws, sio.Quote(args[i]))
 		}
 		if len(ws) > 0 {
 			lines = append(lines, strings.Join(ws, " "))
 		}
 	}
 	return strings.Join(lines, "; "), len(lines) > 0
-}
-
-// Quote gives s as one shell word: as it is when it has only safe characters, else in single quotes.
-func Quote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./{}") == "" {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // Opening gives how many words at the start of args run nothing: the words of the shell's grammar before a command
@@ -415,7 +419,7 @@ func (r Run) Unread() string {
 	case "git", "gh", "go", "npx", "se":
 		for i := 1; i < len(r.Words); i++ {
 			w := r.Words[i]
-			if slices.Contains([]string{"-C", "-c", "-R", "--repo", "--git-dir", "--work-tree", "--chat"}, w) {
+			if slices.Contains([]string{"-C", "-c", "-R", "--repo", "--git-dir", "--work-tree", "--chat", "--in"}, w) {
 				i++
 				continue
 			}

@@ -17,13 +17,13 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/settings"
-	"se/internal/templates"
 )
 
 // ownRecord is the record that a setup writes after it built the editable components of this clone: only then a change of
@@ -61,9 +61,12 @@ type Service struct {
 	Fetch Fetcher // fetches a module of se.yaml's components; GitFetch when nil (SET1.3)
 	// Changed gives the files that differ from the last commit, new ones too, as Git sees them; nil: there is no Git.
 	Changed func() ([]string, error)
+	// Permit asks the sentinel for an action, and gives its refusal; nil: nobody asks here.
+	Permit func(a *msg.Action) error
 
 	mu        sync.Mutex
 	templates map[string]*Template
+	own       *ownSet   // the project's own templates; nil: not read yet (SET1.5)
 	reg       *Registry // the registry of the se.yaml read last
 	regSrc    string
 }
@@ -77,7 +80,7 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		}
 	}
 	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
-		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust, MoveName: s.Move} {
+		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust} {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -105,8 +108,14 @@ func (s *Service) template(ref string) (*Template, error) {
 	mod, name, version := splitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if mod == ProjectSet {
+		s.readOwn()
+	}
 	if version != "" && version != s.now(mod, name) { // a document stays on the version it started with (PS2.3)
 		if t, _ := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
+			return t, nil
+		}
+		if t := older(name, version, s.Std); t != nil && mod == Module {
 			return t, nil
 		}
 	}
@@ -115,6 +124,13 @@ func (s *Service) template(ref string) (*Template, error) {
 		if err != nil {
 			return nil, refuse(errid.DocTemplate, "no template "+ref+": "+err.Error(),
 				"a template of "+Module+", such as pugh", "name the template pugh")
+		}
+		return t, check(t, ref)
+	}
+	if mod == ProjectSet {
+		t, err := s.ownTemplate(name)
+		if err != nil {
+			return nil, err
 		}
 		return t, check(t, ref)
 	}
@@ -170,6 +186,9 @@ func splitRef(ref string) (mod, name, version string) {
 // registry gives the registry of the components in se.yaml; a changed se.yaml makes a new one, and the company
 // templates are read again.
 func (s *Service) registry() (*Registry, error) {
+	if s.Files == nil { // SE's own templates alone
+		return &Registry{Std: s.Std}, nil
+	}
 	b, _ := s.Files.Read("se.yaml")
 	local, _ := s.Files.Read(settings.LocalFile) // the folders that stand for a component in this clone (ST1.7)
 	record, _ := s.Files.Read(ownRecord)
@@ -193,7 +212,7 @@ func (s *Service) registry() (*Registry, error) {
 		}
 	}
 	for k := range s.templates {
-		if !strings.HasPrefix(k, Module+"/") {
+		if !strings.HasPrefix(k, Module+"/") && !strings.HasPrefix(k, ProjectSet+"/") {
 			delete(s.templates, k)
 		}
 	}
@@ -211,18 +230,16 @@ func check(t *Template, ref string) error {
 
 // docArgs are the arguments of the four requests; each request reads the ones it takes.
 type docArgs struct {
-	Template string   `json:"template"`
-	Path     string   `json:"path"`
-	State    string   `json:"state"`
-	Instance any      `json:"instance"`
-	Patch    any      `json:"patch"`
-	From     string   `json:"from"`
-	Out      string   `json:"out"`
-	Adapter  string   `json:"adapter"`
-	Module   string   `json:"module"`
-	Version  string   `json:"version"`
-	Paths    []string `json:"paths"`
-	Write    bool     `json:"write"`
+	Template string `json:"template"`
+	Path     string `json:"path"`
+	State    string `json:"state"`
+	Instance any    `json:"instance"`
+	Patch    any    `json:"patch"`
+	From     string `json:"from"`
+	Out      string `json:"out"`
+	Adapter  string `json:"adapter"`
+	Module   string `json:"module"`
+	Version  string `json:"version"`
 }
 
 // args reads the request's arguments.
@@ -295,6 +312,9 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	t.seal(&d)
 	b, err := t.Home(d)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.backlog(r, p, nil, inst); err != nil {
 		return nil, err
 	}
 	h, err := s.write(t, p, nil, b, &d, "", r.Actor, "create")
@@ -386,6 +406,9 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := s.backlog(r, p, was.Instance, d.Instance); err != nil {
+		return nil, err
+	}
 	h, err := s.write(t, p, old, b, &d, base, r.Actor, "patch")
 	if err != nil {
 		return nil, err
@@ -456,7 +479,7 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	page = templates.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
+	page = derived.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
 	if err := s.Files.Write(out, page, Owner); err != nil {
 		return nil, refuse(errid.DocWrite, "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
 			"give another path with out")
@@ -573,6 +596,28 @@ func (s *Service) write(t *Template, p string, was, b []byte, d *Doc, parent, ac
 	}
 	h := Hash(d.Instance)
 	return h, s.snapshot(p, *d, h, parent, actor, cause)
+}
+
+// moveMark is the reserved act of putting an item into the backlog or taking it out (F53.a). The sentinel has it as guard.MoveMark.
+const moveMark = "item/backlog"
+
+// backlog asks the sentinel before a write moves the mark of the backlog: no hook sees the fields that a request writes.
+func (s *Service) backlog(r *msg.Request, p string, was, now any) error {
+	parked := func(instance any) (bool, any) {
+		m, _ := instance.(map[string]any)
+		in := m["state"] == "backlogged"
+		if !in {
+			return false, nil
+		}
+		return true, m["reason"]
+	}
+	in, why := parked(was)
+	is, said := parked(now)
+	if s.Permit == nil || r.Actor == "person" || in == is && fmt.Sprint(why) == fmt.Sprint(said) {
+		return nil
+	}
+	return s.Permit(&msg.Action{Type: "action", V: msg.Version("action"), Actor: r.Actor, Via: "shell", Tool: "se " + strings.ReplaceAll(r.Kind, "/", " "),
+		Args: []string{}, Paths: []string{p}, Act: moveMark, Session: r.Session})
 }
 
 // snapshot appends one line to the history of the home at p.

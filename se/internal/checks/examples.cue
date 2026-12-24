@@ -10,6 +10,14 @@ package msg
 	}
 }
 
+#values: "findings/*": {
+	examples: "the Go tool is missing": {
+		member: "findings/se"
+		outside: go: installed: false
+		then: [string]: {rule: "chk-037", severity: "warning"}
+	}
+}
+
 #values: "trace/current": {
 	actions:   ["open the trace"]
 	examples: "F12 has 2 suspects": {
@@ -19,7 +27,7 @@ package msg
 	examples: "the trace after CR-4": {
 		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: CR-4\""}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
-		then: links: "CR-4": [_, ...]
+		then: suspects: F3: [_, _]
 	}
 }
 
@@ -36,16 +44,8 @@ package msg
 		when: [{name: "release/start", ask: {args: {}, actor: "person", proof: "typed command"}}]
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
 		]
 		then: values: fails: [_, ...]
-	}
-}
-
-#values: "joins/compared": {
-	examples: "a push that brought one join": {
-		given: "items/changed": #Fixture & {fixture: "item/f12-with-two-suspects.yaml"}
-		then: {kind: "joins", values: whole: [_]}
 	}
 }
 
@@ -69,7 +69,6 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		writes: "release/status": values: fails: [_, ...]
@@ -79,7 +78,6 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "ok", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
 		writes: "release/status": values: {phase: "waiting for the person", fails: []}
@@ -89,36 +87,9 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/se-0.4.0-clean.yaml"}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "ok", needs_person: false}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
 		writes: "release/status": values: phase: "waiting for the person"
 	}
 }
 
-#requests: "release/confirm": {
-	actions:  ["press \"Release"]
-	examples: "press Release 1.2.0": {
-		from: {story: "story-05-deliver", line: "release confirmation: press \"Release 1.2.0\""}
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		calls: [
-			{name: "vc/write", ask: {args: {op: "push", branch: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "tag", name: "v1.2.0"}}, reply: answer: {text: "", needs_person: false}},
-		]
-		ask:  {args: version: "1.2.0", actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-		writes: "release/status": values: phase: "shipped"
-	}
-	examples: "y at the shell prompt": {
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		calls: [
-			{name: "vc/write", ask: {args: {op: "push", branch: "release"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "tag", name: "v1.2.0"}}, reply: answer: {text: "", needs_person: false}},
-		]
-		ask:  {args: version: "1.2.0", actor: "person", proof: "shell prompt"}
-		acts: true
-		answer: allow: true
-		writes: "release/status": values: phase: "shipped"
-	}
-}

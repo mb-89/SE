@@ -26,7 +26,7 @@ func lineTo(t *testing.T, x sio.IO, branch, far string) string {
 
 // asked is se pre-push with the lines of Git's hook.
 func asked(x sio.IO, lines string) cli.Answer {
-	return PrePush(x, Settings(), []string{"origin", "--refs", "-"}, strings.NewReader(lines))
+	return PrePush(x, schema(), []string{"origin", "--refs", "-"}, strings.NewReader(lines))
 }
 
 // F26.d: a push by hand to the default branch is refused while an error is open, with the counts.
@@ -38,14 +38,14 @@ func TestOpenErrorRefusedWithCounts(t *testing.T) {
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the push to main stops: 1 error;") || !strings.Contains(a.Note.Cause, "TestA failed") {
 		t.Errorf("%+v", a)
 	}
-	if b := PrePush(x, Settings(), nil, nil); b.Kind != cli.Refusal || !strings.Contains(b.Note.Cause, "1 error") { // by hand, with no lines
+	if b := PrePush(x, schema(), nil, nil); b.Kind != cli.Refusal || !strings.Contains(b.Note.Cause, "1 error") { // by hand, with no lines
 		t.Errorf("by hand: %+v", b)
 	}
 	given(t, x, api.Closed("chk-034", "a.md"))
 	if a := asked(x, lineTo(t, x, "main", none)); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Errorf("nothing open: %+v", a)
 	}
-	if b := PrePush(x, Settings(), nil, nil); b.Kind != cli.Done || b.Result != "a push of this commit to main may go" {
+	if b := PrePush(x, schema(), nil, nil); b.Kind != cli.Done || b.Result != "a push of this commit to main may go" {
 		t.Errorf("by hand, nothing open: %+v", b)
 	}
 }
@@ -163,23 +163,29 @@ func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
 	if folder, _, _ := g.Hooks(); folder != "" {
 		t.Fatalf("switched on by itself: %q", folder)
 	}
-	a := PrePush(x, Settings(), []string{"--on"}, nil)
+	a := PrePush(x, schema(), []string{"--on"}, nil)
 	b, _ := tree.Read(".githooks/pre-push")
 	attr, _ := tree.Read(".gitattributes")
 	if folder, _, _ := g.Hooks(); a.Kind != cli.Done || folder != ".githooks" || string(b) != hookScript || !strings.Contains(string(attr), ".githooks/* text eol=lf") ||
 		!strings.Contains(a.Result, "wrote .githooks/pre-push, .gitattributes") {
 		t.Errorf("%+v %q", a, folder)
 	}
-	if a := PrePush(x, Settings(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
+	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
 		t.Errorf("again: %+v", a)
 	}
-	x, tree, g = world(t)
-	g.SetOwnHook()
-	if a := PrePush(x, Settings(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se pre-push") {
-		t.Errorf("a hook of its own: %+v", a)
-	}
-	if _, err := tree.Read(".githooks/pre-push"); err == nil {
-		t.Error("the script was written beside the person's own hook")
+	for where, set := range map[string]func(){".git/hooks": func() { g.SetOwnHook() }, ".husky": func() { _ = g.SetHooks(".husky") }} {
+		x, tree, g = world(t)
+		set()
+		was, _, _ := g.Hooks()
+		if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, " in "+where+":") || !strings.Contains(a.Note.Remedy, "se pre-push") {
+			t.Errorf("a hook of its own: %+v", a)
+		}
+		if _, err := tree.Read(".githooks/pre-push"); err == nil {
+			t.Error("the script was written beside the person's own hook")
+		}
+		if now, _, _ := g.Hooks(); now != was {
+			t.Errorf("the folder of the hooks is %q now", now)
+		}
 	}
 }
 
@@ -193,7 +199,7 @@ func TestMachineryBeforeThePush(t *testing.T) {
 		t.Fatalf("as installed: %+v", a)
 	}
 	_ = tree.Seed("/se/bin/se", []byte("another\n"))
-	for name, a := range map[string]cli.Answer{"se pre-push": asked(x, lineTo(t, x, "main", none)), "se push": Push(x, Settings(), "")} {
+	for name, a := range map[string]cli.Answer{"se pre-push": asked(x, lineTo(t, x, "main", none)), "se push": Push(x, schema(), "")} {
 		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "bin/se") {
 			t.Errorf("%s: %+v", name, a)
 		}
@@ -253,9 +259,10 @@ func TestHookOfARealPush(t *testing.T) {
 	if out, _ := run(nil, "git", "ls-files", "-s", ".githooks"); !strings.HasPrefix(out, "100755 ") {
 		t.Errorf("Git does not know that the script can run: %s", out)
 	}
-	answers := func(help, code string) { // the exit codes of se pre-push -h, and of the question
+	said := filepath.ToSlash(filepath.Join(dir, "said")) // sh takes a backslash away
+	answers := func(help, code string) {                 // the exit codes of se pre-push -h, and of the question
 		text := "#!/bin/sh\nif [ \"$*\" = 'pre-push -h' ]; then exit " + help + "; fi\n" +
-			"echo \"$@\" > " + dir + "/said\ncat >> " + dir + "/said\necho 'se: refused' >&2\nexit " + code + "\n"
+			"echo \"$@\" > '" + said + "'\ncat >> '" + said + "'\necho 'se: refused' >&2\nexit " + code + "\n"
 		if err := os.WriteFile(filepath.Join(bin, "se"), []byte(text), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -273,9 +280,9 @@ func TestHookOfARealPush(t *testing.T) {
 	if out, err := run(path, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
 		t.Errorf("a refusal: %v %s", err, out)
 	}
-	said, _ := os.ReadFile(filepath.Join(dir, "said"))
-	if !strings.HasPrefix(string(said), "pre-push origin --refs -\nrefs/heads/main ") || !strings.Contains(string(said), " refs/heads/main "+none) {
-		t.Errorf("se got %q", said)
+	told, _ := os.ReadFile(said)
+	if !strings.HasPrefix(string(told), "pre-push origin --refs -\nrefs/heads/main ") || !strings.Contains(string(told), " refs/heads/main "+none) {
+		t.Errorf("se got %q", told)
 	}
 	if out, err := run(append(path, "SE_PUSH=1"), "git", "push", "-q", "origin", "main:own"); err != nil {
 		t.Errorf("SE's own push: %s", out)
@@ -296,5 +303,28 @@ func TestHookOfARealPush(t *testing.T) {
 	}
 	if out, err := run(path, "git", "push", "-q", "origin", "main:without"); err != nil || !strings.Contains(out, "goes unchecked") || !strings.Contains(out, "https://github.com/mb-89/SE") {
 		t.Errorf("without se: %v %s", err, out)
+	}
+}
+
+// A hook of the person in the folder of the project's hooks stays as it is, also one made from SE's. SE's own is written anew.
+func TestAHookOfThePersonStays(t *testing.T) {
+	for name, own := range map[string]string{"their own": "#!/bin/sh\nmake lint\n", "SE's with a line of theirs": hookScript + "make lint\n"} {
+		x, tree, g := world(t)
+		if err := tree.Seed(hookPath, []byte(own)); err != nil {
+			t.Fatal(err)
+		}
+		a := PrePush(x, schema(), []string{"--on"}, nil)
+		b, _ := tree.Read(hookPath)
+		if folder, _, _ := g.Hooks(); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, hookPath) || string(b) != own || folder != "" {
+			t.Errorf("%s: %+v, %q, the file is now %q", name, a, folder, b)
+		}
+	}
+	x, tree, _ := world(t)
+	if err := tree.Seed(hookPath, []byte(strings.ReplaceAll(hookScript, "\n", "\r\n"))); err != nil {
+		t.Fatal(err)
+	}
+	a := PrePush(x, schema(), []string{"--on"}, nil)
+	if b, _ := tree.Read(hookPath); a.Kind != cli.Done || string(b) != hookScript {
+		t.Errorf("SE's script with the line ends of Windows: %+v", a)
 	}
 }

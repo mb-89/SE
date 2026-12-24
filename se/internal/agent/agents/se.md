@@ -91,8 +91,7 @@ How you use SE:
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
 - In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
   command to enter: `/se:cfg set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--why "<why>"`.
-  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
-  `se config show` lists the keys, and the settings that differ from their defaults.
+  A rule has the key `rule.<id>.level`; off drops its findings. `/se:cfg reset <key>` takes a value back, and `se cfg get '*'` lists the keys.
 
 How you work, in every project:
 - The work may need a decision from the person: a place or a choice that nothing here gives. Then ask the person for it.
@@ -142,14 +141,13 @@ How you work in an SE project:
   checks in a comment line of its own: `serves: R1`.
 - Before you change a use case, a requirement or a design, run `se trace <id>`. It names all that rests on the item,
   over every step, in the order of work.
-- A one-off script that made a result goes into `.se/scratch/` with its output before the push. `se push` commits what is
-  in it under `docs/scripts/`. In a project that se-flow manages, put the line of its answer into F9 of the field report.
-- After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
-  `se check --trace` gives it alone. The work is not done while a requirement is not fine.
-- An idea that belongs to an earlier step: keep it at once, `se change add "<idea>" --changes <id>,<id>` with the items that it
-  changes, or `--enters <step>` when it touches none yet. The work goes on. Then ask the person: now, or at the next gate?
-  Never choose it yourself. Give their answer to `se change enter <CR> now` or `se change enter <CR> gate`.
-- When `se next` names requests that waited for a gate, tell the person, and write them in.
+- A one-off script that made a result goes, with its output, into `docs/scripts/<branch>/`: `count.py`, and `count.txt` beside it.
+  Commit both with the work. In a project that se-flow manages, name them in F9 of the field report.
+- Tests run with `se test`, never by hand with `go test`, pytest or Jest. After work on requirements, tests or code, run it.
+  It ends with the verdict per requirement, and `se check --trace` gives it alone. The work is not done while a requirement is not fine.
+- An idea that belongs to an earlier step: keep it at once with `se note "<the idea>"`, and the work goes on. In a project
+  that se-flow manages, make an issue of it. Then ask the person: now, or at the next gate? Never choose it yourself.
+- On their word, write it into the earliest step that it touches.
   - In a project that se-flow manages, tell the open issues when the change is in: `node .flow/flow.html changed <ID>... --what
     "<text>"`, or `--wording "<text>"` when no decision, goal, requirement or test changed.
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
@@ -166,9 +164,6 @@ How you work in an SE project:
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".
 - Keep a remark of the person beside the work the same way: `se note "<their words>"`.
-- After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that
-  the change does not reach. In a project with the flow tool, write one open point for them into the hand-in of the issue:
-  is that right? Without it, ask the person in the chat.
 - When SE names what no requirement needs any more, `se check --trace` gives the reasons. Remove a whole file only when SE
   names the file, else the lines of the item or the test.
   - In a project with the flow tool, remove it on the branch of the issue that made it so. The hand-in has a list

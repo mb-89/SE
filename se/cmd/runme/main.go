@@ -28,6 +28,7 @@ func main() {
 		dir = "."
 	}
 	env := environment()
+	statedir.Leave(env)    // the setup is of the installed SE, whatever program started this one
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
 	for _, g := range opened {
@@ -62,7 +63,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	return sio.IO{
-		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home},
+		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home, Clone: env["here"]},
 			Clock: clock.Real{}},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{},

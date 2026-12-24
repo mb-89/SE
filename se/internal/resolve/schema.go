@@ -36,13 +36,9 @@ func NewCompiler() *Compiler {
 // Schema is a compiled parameter schema.
 type Schema struct {
 	c   *Compiler
-	src string
 	v   cue.Value
 	def any
 }
-
-// CompileSchema compiles one schema expression with a compiler of its own.
-func CompileSchema(expr string) (*Schema, error) { return NewCompiler().Compile(expr) }
 
 // Compile compiles one schema expression. It refuses an expression that does not compile, and one with no default
 // (no * mark). The same expression compiles once.
@@ -80,7 +76,7 @@ func (c *Compiler) compile(expr string) (*Schema, error) {
 	if err := d.Decode(&def); err != nil {
 		return nil, &SchemaError{ID: errid.SettingsParamSchema, Msg: fmt.Sprintf("the default of the schema %q cannot be read: %s", expr, firstLine(err))}
 	}
-	return &Schema{c: c, src: expr, v: v, def: def}, nil
+	return &Schema{c: c, v: v, def: def}, nil
 }
 
 func firstLine(err error) string {
@@ -98,9 +94,6 @@ func (e *SchemaError) Error() string { return e.Msg }
 
 // Default gives the default value of the schema: the value that carries the * mark.
 func (s *Schema) Default() any { return s.def }
-
-// Source gives the expression as it was written.
-func (s *Schema) Source() string { return s.src }
 
 // ErrNotAllowed is what Check gives for a value that the schema does not take.
 var ErrNotAllowed = errors.New("the value is not allowed by the schema")

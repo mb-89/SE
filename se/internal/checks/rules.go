@@ -54,7 +54,7 @@ func Modules(f sio.Files) ([]Module, error) {
 	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
 		if otherModules(b) {
 			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
-				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se config set rule.<id>.on false --project --reason <why>)"}
+				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se cfg set rule.<id>.level off --project --why <why>)"}
 		}
 		return nil, not
 	}
@@ -87,7 +87,7 @@ func isCode(p string) bool {
 
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
 )
 
 // item is the front matter of a Markdown item (C30): id, kind, state, template, and what it traces to (`traces` or `serves`, D2).
@@ -145,11 +145,16 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		}
 		if doc != "" {
 			return []Finding{{Cause: p + " serves no requirement that a document names",
-				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it"}}
+				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it; a script for once goes into .se/scratch/"}}
 		}
 		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
-		if len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() {
-			remedy = noItem
+		if len(t.modules("")) == 0 && len(t.elements()) == 0 {
+			switch some, ok := t.anItem(string(errid.TraceNothing)); {
+			case !ok:
+				return nil
+			case !some:
+				remedy = noItem
+			}
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
 	}
@@ -282,6 +287,10 @@ func traceIDs(to []string) []string {
 // comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
 // messages use is serves; traces counts as well.
 func comments(b []byte, keys ...string) []string {
+	low := bytes.ToLower(b) // most files name none, and the pattern below is slow
+	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k)) }) {
+		return nil
+	}
 	var out []string
 	for _, m := range commentAt.FindAllSubmatch(b, -1) {
 		if slices.Contains(keys, strings.ToLower(string(m[1]))) {

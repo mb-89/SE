@@ -1,6 +1,8 @@
 package land
 
 import (
+	"fmt"
+	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"slices"
@@ -11,6 +13,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -18,12 +21,14 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/templates"
 )
 
-// schema is the key schema of a push: E6.s settings and E8.s.
-func schema() state.Schema { return state.NewSchema(checks.Settings(), Settings()) }
+// schema is the key schema of a push and a release.
+func schema() state.Schema {
+	return state.NewSchema(checks.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
+}
 
 // noUsers is a contracts file with one contract that no element uses: a chk-029 error finding.
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
@@ -92,7 +97,7 @@ func TestPushDevProse(t *testing.T) {
 	_ = g.Checkout("work")
 	seed := func(p, s string) { _ = tree.Seed(p, []byte(s)) }
 	seed("se.yaml", "rule.chk-011.level: \"error\"\n")
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-011.level=error"}}, []string{"se.yaml"}); err != nil {
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	seed("notes/a.md", "We leverage note two.\n")
@@ -347,7 +352,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 // serves: F44.c
 func TestPushDevRefusesADerivedPage(t *testing.T) {
 	x, tree, g := world(t)
-	_ = tree.Seed("docs/a.html", templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
+	_ = tree.Seed("docs/a.html", derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
 	if _, err := g.CommitAll("work: a page", false); err != nil {
 		t.Fatal(err)
 	}
@@ -376,13 +381,39 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	}
 }
 
+// DEC-U60: a push to dev that would add an archive or a file over 1 MB is refused, and main stays. A project that lowered the rule
+// pushes it.
+func TestPushDevRefusesABigFile(t *testing.T) {
+	for settings, stops := range map[string]bool{"": true, "components:\n  se:\n    config:\n      process:\n        guard.git.big-files: {value: warn, why: a test}\n": false} {
+		x, tree, g := world(t)
+		_ = tree.Seed("run.zip", []byte("PK"))
+		_ = tree.Seed("big.txt", []byte(strings.Repeat("a", 1<<20+1)))
+		if settings != "" {
+			_ = tree.Seed("se.yaml", []byte(settings))
+		}
+		if _, err := g.CommitAll("work: files", false); err != nil {
+			t.Fatal(err)
+		}
+		before, _ := g.Tip("main")
+		a := Push(x, schema(), "")
+		after, _ := g.Tip("main")
+		said := strings.Contains(a.Note.Cause, "big.txt (1 MB); run.zip (1 KB, an archive)")
+		if said != stops || stops && (a.Kind != cli.Refusal || after != before) {
+			t.Errorf("with %q: %+v; want it stopped: %v", settings, a, stops)
+		}
+	}
+}
+
 // Every open error stops a push, and the answer names all of them at once, each with its own remedy: a handover, a
 // use case whose requirement was not looked at, and a contract with no user.
 func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 15 euros\n"))
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: the fee stops at 15 euros (serves UC1)\n"))
-	if _, err := g.CommitAll("work: a use case", false); err != nil {
+	if _, err := g.CommitAll("a use case", false); err != nil {
+		t.Fatal(err)
+	}
+	if head, err := g.Tip("HEAD"); err != nil || g.FastForward("main", head) != nil { // pushed before: what is new in the same work opens nothing
 		t.Fatal(err)
 	}
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 20 euros\n"))
@@ -475,8 +506,9 @@ func TestPushComparesTheMergeOnce(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if c.n[at.ID] != 1 {
-		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
+	// Two commits are compared by their IDs, which Git answers once (vcs.Real): the working tree is not compared again.
+	if between := slices.ContainsFunc(slices.Collect(maps.Keys(c.n)), func(k string) bool { return strings.HasPrefix(k, at.ID+"..") }); c.n[at.ID] != 0 || !between {
+		t.Errorf("the working tree is compared %d times with the dev branch; want none, and the merge: %v", c.n[at.ID], c.n)
 	}
 }
 
@@ -565,5 +597,29 @@ func TestGreenPointStopsThePush(t *testing.T) {
 		"src/util/x.rb: src/util/x.rb belongs to no element of 5.5, at green point IT2; remedy: move it, or name it in the Files of an element in ch5/element-structure/ and run se 5.5"}
 	if got := green("refused"); !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// F11, Q9: a rule that the person switched off for the chat stops no push of that chat. The answer names the finding as off, with who
+// and why; a release would still see it. In another chat the same finding stops the push.
+func TestAChatThatSwitchedARuleOffPushes(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("se.yaml", []byte("rule.chk-030.level: \"error\"\n"))
+	_ = tree.Seed("notes/a.md", []byte("See [the plan](plan.md).\n"))
+	if _, err := g.Commit("work: a link", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-030.level=error"}}, []string{"se.yaml", "notes/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-030") {
+		t.Fatalf("another chat: %+v", a)
+	}
+	_ = g.Checkout("work")
+	x.Env = map[string]string{"SE_CHAT": "s-9"}
+	_ = tree.Seed(settings.ChatFile(x.Harness.Caller(x.Env).Chat), []byte("rule.chk-030.level: {value: \"off\", why: \"the plan comes later\", by: \"person\"}\n"))
+	if a := checks.Findings(x, nil); strings.Contains(a.Result, "chk-030 error") || !strings.Contains(a.Result, "off: chk-030 in notes/a.md:1 (rule.chk-030.level off for the chat, by the person: the plan comes later)") {
+		t.Errorf("se findings: %q", a.Result)
+	}
+	a := Push(x, schema(), "")
+	if a.Kind != cli.Done || !strings.Contains(fmt.Sprint(a.Warnings), "this push counted settings of the chat: rule.chk-030.level = off (person: the plan comes later)") {
+		t.Errorf("the chat of the person: %+v", a)
 	}
 }

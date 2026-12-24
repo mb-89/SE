@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -19,14 +20,13 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/state"
-	"se/internal/templates"
 	"se/internal/testkit/toolcall"
 )
 
 // Guard answers the tool call ev on the project x as the daemon does.
 func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
 	t.Helper()
-	a, _ := toolcall.Answer(t, x, ev)
+	a, _ := answer(t, x, ev)
 	return a
 }
 
@@ -116,6 +116,19 @@ func TestGuardFollowsFolders(t *testing.T) {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
 	}
+}
+
+// started gives the SE of the calls of the tests here, read once.
+var started = sync.OnceValues(toolcall.Read)
+
+// answer answers the tool call ev on the project x, with the lines of the log.
+func answer(t *testing.T, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+	t.Helper()
+	s, err := started()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s.Answer(t, x, ev)
 }
 
 // loaded gives the manifests built into SE, read once for all the tests here.
@@ -228,7 +241,7 @@ func TestGuardUnread(t *testing.T) {
 			{Kind: "pre-tool", Name: "Bash", Args: `{"command": "python tools/gen.py"}`},
 			{Kind: "pre-tool", Name: "Write", Args: `{"content": "no file"}`},
 		} {
-			if a, log := toolcall.Answer(t, x, ev); a.Kind != cli.Done || len(log) > 0 {
+			if a, log := answer(t, x, ev); a.Kind != cli.Done || len(log) > 0 {
 				t.Errorf("SE %v, %s %s: %+v, log %q", se, ev.Kind, ev.Name, a, log)
 			}
 		}
@@ -247,7 +260,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	var lines []string
 	for _, line := range []string{"cat < se.yaml", "wc -l < .se/sessions/c1.yaml", "cat <<'X'\nse.yaml\nX", "echo x > /etc/a", "cp x se.yaml"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
-		_, log := toolcall.Answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
+		_, log := answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
 		lines = append(lines, log...)
 	}
 	if want := []string{"finding files.outside bash echo x > /etc/a", "finding settings.files bash cp x se.yaml"}; !slices.Equal(lines, want) {
@@ -307,7 +320,7 @@ func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string 
 		Env: map[string]string{"HOME": "/home/p", "USER": "p"}, Dir: "/w/proj"}
 	for _, c := range cases {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a, l := toolcall.Answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		a, l := answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
@@ -580,8 +593,14 @@ func devLines() []devLine {
 		{"git commit -m x", "main", true},
 		{"git commit --no-verify -am x", "main", true},
 		{"git merge w2", "main", true},
-		{"git pull", "main", true},
-		{"git pull --rebase origin main", "main", true},
+		{"git pull", "main", false}, // it only catches up with the remote
+		{"git pull --rebase origin main", "main", false},
+		{"git -C /w/proj pull --ff-only", "main", false},
+		{"git pull origin work", "main", true},
+		{"git pull fork main", "main", true}, // main of another remote is work of another one
+		{"git pull https://host/x.git main", "main", true},
+		{"git pull fork", "work", false},
+		{"git pull origin work:main", "work", true},
 		{"git rebase work", "main", true},
 		{"git rebase work main", "work", true},
 		{"git rebase main work", "work", false},
@@ -606,7 +625,7 @@ func devLines() []devLine {
 		{"git checkout main", "work", false},
 		// after a switch to the default branch in the same line, and back
 		{"git checkout main && git merge w2", "work", true},
-		{"git switch main && git pull", "work", true},
+		{"git switch main && git pull origin work", "work", true},
 		{"git checkout -q main; git commit -m x", "work", true},
 		{"git checkout main && git reset --hard w2", "work", true},
 		{"cd sub && git switch main && git cherry-pick abc", "work", true},
@@ -632,6 +651,29 @@ func devLines() []devLine {
 		{"git fetch origin main:refs/remotes/origin/main", "work", false},
 		// git in another repository
 		{"git -C /tmp/se/other commit -m x", "main", false},
+	}
+}
+
+// A pull with no words takes in the upstream of the branch: main of origin only catches up, any other is work by hand.
+func TestAPullOfAnotherUpstream(t *testing.T) {
+	for _, c := range []struct {
+		line, remote, branch string
+		lands                bool
+	}{
+		{"git pull", "origin", "main", false},
+		{"git pull origin", "origin", "main", false},
+		{"git pull", "origin", "work", true},
+		{"git pull --ff-only origin", "origin", "work", true},
+		{"git pull", "fork", "main", true},
+		{"git pull", "", "", false},
+	} {
+		x := flowProject(t, "main", "", true)
+		g := x.VCS.(*vcs.Fake)
+		g.SetConfig("branch.main.remote", c.remote)
+		g.SetConfig("branch.main.merge", "refs/heads/"+c.branch)
+		if a := call(t, x, c.line); a.Kind != cli.Done || (len(a.Warnings) > 0) != c.lands {
+			t.Errorf("%s with the upstream %s %s: %+v; want a warning %v", c.line, c.remote, c.branch, a, c.lands)
+		}
 	}
 }
 
@@ -962,7 +1004,7 @@ func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 			t.Errorf("%s: %+v; want refused %v", line, a, want)
 		}
 	}
-	page := templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
+	page := derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
 	_ = tree.Seed("docs/a.md", []byte("---\nid: A1\n---\n"))
 	refused("git add -A && git commit -m wip", false)
 	_ = tree.Seed("docs/a page.html", page)
@@ -1026,7 +1068,7 @@ func TestChatIDAdded(t *testing.T) {
 		return in.Command, a
 	}
 	for line, want := range map[string]string{
-		"se config show":                           "se --chat c1 config show",
+		"se cfg get tests.quiet":                   "se --chat c1 cfg get tests.quiet",
 		"git status":                               "",
 		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
 		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
@@ -1043,7 +1085,7 @@ func TestChatIDAdded(t *testing.T) {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
 	x.Files.(*files.Fake).Delete("se.yaml")
-	if got, a := sent("se config show"); got != "" {
+	if got, a := sent("se cfg get tests.quiet"); got != "" {
 		t.Errorf("foreign: %+v", a)
 	}
 }
@@ -1057,5 +1099,75 @@ func TestNestedShellIsRefusedFirst(t *testing.T) {
 		if a := call(t, x, line); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, rule+": ") {
 			t.Errorf("%s: %+v; want a refusal of %s", line, a, rule)
 		}
+	}
+}
+
+// DEC-U60: a commit that adds a compiled program or a file over 1 MB is refused, with its name and the way out; it passes with a
+// warning where the project lowered the rule. The size is a setting.
+func TestACommitWithABigFile(t *testing.T) {
+	for _, c := range []struct {
+		settings, file string
+		kind           cli.Kind
+		warns          bool
+	}{
+		{"", "\x7fELF\x02", cli.Refusal, false},
+		{level("git.big-files", "warn"), "\x7fELF\x02", cli.Done, true},
+		{"", strings.Repeat("a", 1<<20+1), cli.Refusal, false},
+		{"", strings.Repeat("a", 5000), cli.Done, false},
+		{"components:\n  se:\n    config:\n      process:\n        process.file-limit-kb: {value: 4, why: a test}\n", strings.Repeat("a", 5000), cli.Refusal, false},
+	} {
+		x := flowProject(t, "work", c.settings, true)
+		_ = x.Files.(*files.Fake).Seed("bin/se", []byte(c.file))
+		a := call(t, x, "git add -A && git commit -m x")
+		warns := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
+			return strings.Contains(n.Cause, "git.big-files") && strings.Contains(n.Cause, "bin/se") && strings.Contains(n.Remedy, ".gitignore")
+		})
+		if a.Kind != c.kind || warns != c.warns || c.kind == cli.Refusal && !(strings.Contains(a.Note.Cause, "git.big-files") && strings.Contains(a.Note.Remedy, ".gitignore")) {
+			t.Errorf("%.8q with %q: %+v", c.file, c.settings, a)
+		}
+	}
+}
+
+// DEC-U60: a project gets the tool of se-flow, one file over 1 MB, at its setup and with each update. Any other large file needs an
+// entry in the settings of the project, and the refusal gives the command for it.
+func TestTheFlowToolIsNoBigFile(t *testing.T) {
+	x := flowProject(t, "work", "", false)
+	tree := x.Files.(*files.Fake)
+	for _, what := range []string{"first setup", "update"} {
+		_ = tree.Seed(sio.FlowTool, []byte(what+strings.Repeat("a", 1<<20)))
+		if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v", what, a)
+		}
+		if _, err := x.VCS.(*vcs.Fake).CommitAll(what, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = tree.Seed("box.png", []byte(strings.Repeat("a", 1<<20+1)))
+	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, `se cfg set process.large-files box.png --project --why "<why>"`) {
+		t.Errorf("a large picture: %+v", a)
+	}
+	_ = tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        process.large-files: {value: box.png, why: a test}\n"))
+	if a := call(t, x, "git add box.png && git commit -m x"); a.Kind != cli.Done {
+		t.Errorf("a picture that the project allows: %+v", a)
+	}
+}
+
+// The forms of git add that hid a large file, and the first commit of a project.
+func TestABigFileInEachForm(t *testing.T) {
+	for _, l := range []string{"git stage . && git commit -m x", "git add :/ && git commit -m x", `git add ":(top)bin" && git commit -m x`, "git add -f bin/se && git commit -m x"} {
+		x := flowProject(t, "work", "", true)
+		_ = x.Files.(*files.Fake).Seed("bin/se", []byte("\x7fELF"))
+		if a := call(t, x, l); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {
+			t.Errorf("%s: %+v", l, a)
+		}
+	}
+	x := door(t, nil)
+	tree := x.Files.(*files.Fake)
+	g := vcs.NewFake(tree)
+	_ = g.Init("main")
+	x.VCS = g
+	_ = tree.Seed("a.zip", []byte("PK"))
+	if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {
+		t.Errorf("the first commit: %+v", a)
 	}
 }

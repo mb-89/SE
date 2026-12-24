@@ -16,7 +16,7 @@ commands:
   - name: snapshot
     purpose: make a page of SE as one file
     replaces: ["write a form with its fields and rules by hand"]
-    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. A Markdown document of the project, for example docs/shape.md, becomes a review copy - whoever gets it writes a comment beside each paragraph, without SE, and se form puts the comments of the returned file at their places. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     by-hand: {free: "a page by hand is a file like any other, so the guard cannot tell it"}
     places:
       shell: writes the file and prints its path, or what it needs to know first
@@ -25,16 +25,16 @@ commands:
     inputs:
       - name: page
         type: text
-        help: the page, docs, process or form-<template>, for example form-requirement
+        help: the page, docs, process or form-<template>, for example form-requirement; or a Markdown document of the project, for example docs/shape.md
         positional: true
         required: true
       - name: choices
         type: text
         help: the answers to what it asks, for example item=new or item=F12
   - name: form
-    purpose: take the answers of a form that came back
+    purpose: take the answers of a form, or the comments of a review copy, that came back
     replaces: ["copy the answers of a form into the document"]
-    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, nothing is written. The same form can come back with its answers corrected.
+    help: Reads a review copy or a filled form page that came back. Each comment on a review copy becomes a note with the words that it is on, and stands at its place in the next copy. It names each comment whose place is gone, with the nearest one. No text of the document changes. Of a form, each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, each answer that they did not touch goes in; a value that both changed stays, and is named. A comment on the form is kept as a note. The same form can come back with its answers corrected.
     by-hand: {free: "an answer goes into a file that the agent may also write for another reason"}
     places:
       shell: saves the good answers and prints a line for each bad one
@@ -43,7 +43,7 @@ commands:
     inputs:
       - name: file
         type: text
-        help: the form page that came back
+        help: the form page or the review copy that came back
         path: true
         positional: true
         required: true
@@ -53,6 +53,7 @@ commands:
         path: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [5]
 errors:
   - id: pag-001
     name: pages.unknown
@@ -78,12 +79,6 @@ errors:
     remedy: make a copy of another page
     level: error
     fixed: what the command needs is not there
-  - id: pag-005
-    name: pages.snapshot.broken
-    description: The file is not the copy of the page that SE made.
-    remedy: give the file as you got it back, not a copy that the browser saved
-    level: error
-    fixed: SE cannot read what it needs
   - id: pag-006
     name: pages.snapshot.loads
     description: The copy of the page would load something from the network, and a copy must work without it.
@@ -145,6 +140,10 @@ errors:
     level: error
     fixed: what the command needs is not there
 help:
+  - topic: review copy
+    kind: term
+    text: "A review copy is a document of your project as one HTML file, for people without SE. Make it with se snapshot <document>, such as se snapshot docs/shape.md, and send the file. Each reader writes comments beside the paragraphs in a browser, saves, and sends the file back. Then se form <file> puts each comment at its place. In a session, ask the agent for it: export my design for a review."
+    see: [snapshot, form]
   - topic: cockpit
     kind: term
     text: The cockpit is the set of pages where you read and decide. Its pages are the queue, the trace, the plan, the progress map, the reviews and the settings view.
@@ -172,14 +171,12 @@ ports:
   status: {port: in state, name: work/state}
   release: {port: in state, name: release/status}
   notes: {port: in note, name: notes/open}
-  advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
   form: {port: answer request answer, name: pages/form}
   doc-get: {port: call request answer, name: doc/get}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
-  review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}
@@ -187,7 +184,6 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
-  confirm: {port: call request verdict, name: release/confirm}
   bless: {port: call request verdict, name: work/bless}
   send-back: {port: call request answer, name: work/send-back}
   plan-bless: {port: call request verdict, name: plan/bless}

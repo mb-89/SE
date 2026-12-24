@@ -15,9 +15,9 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
+	cuejson "cuelang.org/go/encoding/json"
 
 	"se/internal/errid"
-	"se/internal/templates"
 )
 
 // The states of an instance (D5).
@@ -44,6 +44,17 @@ type Error struct {
 	Allowed  string `json:"allowed"`
 	Example  string `json:"example,omitempty"`
 	Remedy   string `json:"remedy"`
+	// Constraint is what the template allows there as CUE writes it, for the finding on an item.
+	Constraint string `json:"-"`
+}
+
+// Field gives the place of the error with dots: facets.0.verification.
+func (e Error) Field() string {
+	var out []string
+	for _, p := range strings.Split(strings.TrimPrefix(e.Path, "/"), "/") {
+		out = append(out, strings.NewReplacer("~1", "/", "~0", "~").Replace(p))
+	}
+	return strings.Join(out, ".")
 }
 
 // rounds bounds the gate's passes.
@@ -81,11 +92,27 @@ func (t *Template) Check(inst any, state string) []Error {
 			}
 			seen[pointer(p)], found = true, true
 			bad = append(bad, p)
-			out = append(out, t.errorAt(root, clean, p, e.Error(), err))
+			v, _ := get(root, pointer(p))
+			in := t.inside(p, v)
+			for _, w := range in {
+				if at := pointer(w.at); !seen[at] {
+					seen[at] = true
+					out = append(out, t.errorAt(root, clean, w.at, w.msg, err))
+				}
+			}
+			if len(in) == 0 {
+				out = append(out, t.errorAt(root, clean, p, e.Error(), err))
+			}
 		}
 		if !found {
 			break
 		}
+	}
+	if len(bad) == 0 && state == Draft {
+		return out
+	}
+	if len(bad) == 0 { // the common case, and no field is unknown
+		return t.broken(root, root, nil)
 	}
 	// CUE leaves out a field whose place a wrong value took away (the marks of a wrong criterion key): the gate
 	// names each such field as unknown, read against the instance without every wrong field found.
@@ -196,6 +223,9 @@ func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
 					Remedy: "remove " + pointer(kp) + ", or use one of the fields " + t.Ref() + " has there: " + allowed})
 				continue
 			}
+			if f := t.at(kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
+				continue // an open place of the template (...): it says nothing about what is in there
+			}
 			t.unknown(x[k], clean, kp, add)
 		}
 	case []any:
@@ -207,7 +237,7 @@ func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
 
 // errorAt gives the error of the place p of root that CUE names with the message msg, found in clean: root
 // without the wrong fields found before.
-func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, all error) Error {
+func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, all error) (e Error) {
 	ptr := pointer(p)
 	if len(p) == 0 {
 		return Error{Rule: RuleValue, Observed: "the whole instance", Allowed: firstLine(all),
@@ -219,13 +249,16 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		b, _ := json.Marshal(v)
 		observed = string(b)
 	}
+	c := ""
+	defer func() { e.Constraint = c }()
 	switch {
 	case strings.HasSuffix(msg, "field not allowed"):
 		names := fieldNames(rest.LookupPath(selectors(p[:len(p)-1])))
 		allowed := strings.Join(t.order(names, p[:len(p)-1], without(clean, p)), ", ")
 		return Error{Path: ptr, Rule: RuleUnknown, Observed: observed, Allowed: allowed,
 			Remedy: "remove " + ptr + ", or use one of the fields " + t.Ref() + " has there: " + allowed}
-	case strings.HasSuffix(msg, "field is required but not present"):
+	case strings.HasSuffix(msg, "field is required but not present") || observed == "nothing": // a field with no mark and no value too
+		c = asCUE(t.at(p))
 		return Error{Path: ptr, Rule: RuleMissing, Observed: "nothing", Allowed: allowedOf(constraint(rest, selectors(p))),
 			Example: t.example(p), Remedy: "add " + ptr + ": a complete " + t.Ref() + " needs it; or keep the state draft"}
 	}
@@ -235,6 +268,7 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 		may = constraint(t.unify(without(clean, list)), selectors(list)).LookupPath(cue.MakePath(cue.AnyIndex))
 	}
 	allowed := allowedOf(may)
+	c = asCUE(t.at(p))
 	return Error{Path: ptr, Rule: RuleValue, Observed: observed, Allowed: allowed, Example: t.example(p),
 		Remedy: "set " + ptr + " to a value " + t.Ref() + " allows: " + allowed}
 }
@@ -247,6 +281,9 @@ func pathIn(root any, names []string) []any {
 	for _, n := range names {
 		if strings.HasPrefix(n, "#") && len(p) == 0 {
 			continue
+		}
+		if q, err := strconv.Unquote(n); err == nil { // CUE quotes a name that is no word
+			n = q
 		}
 		if l, ok := cur.([]any); ok {
 			if i, err := strconv.Atoi(n); err == nil {
@@ -272,6 +309,42 @@ func hidden(p []any) bool {
 	}
 	k, ok := p[0].(string)
 	return ok && strings.HasPrefix(k, "_")
+}
+
+// at gives what the template has at the path p, whatever the instance holds.
+func (t *Template) at(p []any) cue.Value {
+	v := t.schema
+	for _, s := range p {
+		if i, ok := s.(int); ok {
+			if e := v.LookupPath(cue.MakePath(cue.Index(i))); e.Exists() {
+				v = e
+				continue
+			}
+			v = v.LookupPath(cue.MakePath(cue.AnyIndex))
+			continue
+		}
+		v = constraint(v, cue.MakePath(cue.Str(s.(string))))
+	}
+	return v
+}
+
+// asCUE gives a constraint as CUE writes it, on one line and short.
+func asCUE(v cue.Value) string {
+	if !v.Exists() {
+		return ""
+	}
+	s := strings.Join(strings.Fields(fmt.Sprint(v)), " ")
+	// CUE prints string & !="" as !="": name the kind before a bare bound or pattern.
+	for _, op := range []string{"!=", "=~", "!~", "<", ">"} {
+		if strings.HasPrefix(s, op) {
+			s = v.IncompleteKind().String() + " & " + s
+			break
+		}
+	}
+	if len(s) > 160 {
+		s = s[:157] + "..."
+	}
+	return s
 }
 
 // order sorts the field names of the struct at the path p: first as the template declares them there, then the
@@ -325,13 +398,20 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 	return out
 }
 
-// unify gives the content definition unified with the instance v, read from JSON: a number stays an integer.
-func (t *Template) unify(v any) cue.Value {
+// unify gives the content definition unified with the instance v.
+func (t *Template) unify(v any) cue.Value { return t.schema.Unify(t.value(v)) }
+
+// value gives v, read from JSON, as a value of CUE: a number stays an integer.
+func (t *Template) value(v any) cue.Value {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return t.ctx.CompileString("_|_")
 	}
-	return t.schema.Unify(t.ctx.CompileBytes(b))
+	x, err := cuejson.Extract("", b) // not CompileBytes: a context keeps every source compiled in it
+	if err != nil {
+		return t.ctx.CompileString("_|_")
+	}
+	return t.ctx.BuildExpr(x)
 }
 
 // constraint gives what the template allows at the path p of u: a required or optional field included.
@@ -363,16 +443,29 @@ func allowedOf(f cue.Value) string {
 	case cue.StructKind:
 		return "an object with " + strings.Join(fieldNames(e), ", ")
 	case cue.ListKind:
-		if e.LookupPath(cue.MakePath(cue.Index(0))).Exists() {
+		n := 0
+		for e.LookupPath(cue.MakePath(cue.Index(n))).Exists() {
+			n++
+		}
+		switch n {
+		case 0:
+			return "a list"
+		case 1:
 			return "a list with at least one entry"
 		}
-		return "a list"
+		return fmt.Sprintf("a list with at least %d entries", n)
 	}
 	return oneLine(e)
 }
 
+// formText is what CUE prints for a text of a form (se-std/form, #Text).
+const formText = `!="" & !~"<[a-z][^<>]*>"`
+
 func oneLine(v cue.Value) string {
 	s := strings.Join(strings.Fields(fmt.Sprint(v)), " ")
+	if s == formText { // the #Text of the forms, in words
+		return "a text that is not empty and holds no <placeholder>"
+	}
 	if len(s) > 160 {
 		s = s[:157] + "..."
 	}
@@ -459,29 +552,4 @@ func pointer(p []any) string {
 		}
 	}
 	return b.String()
-}
-
-// CheckOnly gives the errors of the instance inst under the template reference ref in the state complete, and writes
-// nothing (SET1.4, W4): the readers of items use it, so a file edited by hand gets the errors that the write gate
-// gives. A template or version that SE does not have is an error of the call.
-func (s *Service) CheckOnly(ref string, inst any) ([]Error, error) {
-	t, err := s.template(ref)
-	if err != nil {
-		return nil, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
-	return t.Check(inst, Complete), nil
-}
-
-// Choices gives the values that the template reference ref lists for the field at the path (CK6.2); ok is false when it lists
-// none, or when SE does not have the template.
-func (s *Service) Choices(ref string, path []string) (templates.Choices, bool) {
-	t, err := s.template(ref)
-	if err != nil {
-		return templates.Choices{}, false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock() // as in CheckOnly
-	return templates.ChoicesOf(t.schema, path)
 }

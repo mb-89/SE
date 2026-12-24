@@ -9,7 +9,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/learn"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -22,45 +21,6 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
-	kept, notes := scripts(x)
-	a := pushWork(x, schema, bump)
-	if a.Kind == cli.Done && kept != "" {
-		a.Result = kept + "\n" + a.Result
-	}
-	for _, n := range notes {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
-	return a
-}
-
-// scripts commits the one-off scripts of the session before the push (F54.e), and gives the line for the answer; "" for
-// none. In a project that se-flow manages it does so only on the branch of a card. Scripts that it cannot commit stay
-// where they are and stop no push; a warning names each file that holds private data.
-func scripts(x sio.IO) (string, []cli.Note) {
-	if branch, err := x.VCS.Branch(); err != nil || state.Flow(x.VCS) && !state.CardBranch(branch) {
-		return "", nil
-	}
-	r, err := learn.RecordScripts(x)
-	if err != nil {
-		return "", []cli.Note{{Cause: "the one-off scripts of the session are not committed (" + vcs.Line(err) + ")", Remedy: "repair what the cause names, then se push"}}
-	}
-	var notes []cli.Note
-	for _, h := range r.Held {
-		switch {
-		case h.Link:
-			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is left alone: " + h.Why, Remedy: "put a copy there when it belongs to the scripts"})
-		case h.Private:
-			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is not committed: " + h.Why, Remedy: "take it out of the file, then se push; or delete the file"})
-		}
-	}
-	if r.Commit == "" {
-		return "", notes
-	}
-	return "committed first, for the field report: " + r.Line(), notes
-}
-
-// pushWork is PushWork for the commits that are there.
-func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
@@ -83,7 +43,7 @@ func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
-		return cli.Refuse(errid.LandNothing, "no commit to push", "end a step with se <step>, then se push")
+		return cli.Refuse(errid.LandNothing, "no commit to push ("+vcs.Line(err)+")", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {

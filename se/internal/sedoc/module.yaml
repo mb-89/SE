@@ -113,6 +113,11 @@ commands:
     reserved: # M7: only the person trusts code (PS3.5)
       - module: "*"
 
+help:
+  - topic: templates of the project
+    kind: topic
+    text: 'A project can have its own templates for items, in the folder templates/. Its module.yaml lists them (templates, with data and the names), and each has a folder with a content.cue. A template with extends "se-std/item/requirement" starts from the requirement of SE. "#Requirement: open & {owner!: string}" adds a field, and a field that SE has can only become stricter. An item names it as before (template requirement), and the version is the one in the header.'
+
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:
   - name: docs.by-hand
@@ -245,7 +250,7 @@ errors:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
-code: [internal/sedoc, internal/templates, std]
+code: [internal/sedoc, std]
 part: true
 note: "the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)"
 io: ["se-documents"]
@@ -257,8 +262,8 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
-  move: {port: answer request answer, name: doc/move}
   vc-read: {port: call request item, name: vc/read}
+  guard: {port: call action verdict, name: guard/check}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.
 owns:

@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/process"
+	"se/internal/vc"
 )
 
 // This file keeps the yes of the person that ends a step (F8.d). An agent brings the words, and SE writes who wrote them down and
@@ -25,7 +26,6 @@ type Decision struct {
 
 // Ending is what the end of a step takes along.
 type Ending struct {
-	Late []Late     // the reviews of the gates that the step prepares, for a late change
 	Said []Decision // what the person decided, as the agent brings it
 	Own  bool       // the person typed the command in a terminal of their own: that is their yes
 }
@@ -64,25 +64,22 @@ func Decided(x sio.IO, s Step) ([]Decision, error) {
 	return out, nil
 }
 
-// decidedThis says whether the person decided on the output of the step as it is committed now: no commit after the one with their
-// newest decision changed it.
+// decidedThis says whether the person decided on the output of the step as it is committed now: it is what it was when the step ended
+// with their yes.
 func decidedThis(x sio.IO, s Step) (bool, error) {
 	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
 		return false, err
 	}
-	log, err := x.VCS.Log("HEAD")
+	ends, err := sio.WithTrailer(x.VCS, "HEAD", vc.TrailerStep, 0)
 	if err != nil {
 		return false, err
 	}
-	for _, c := range log {
-		if slices.Contains(c.Files, decidedPath(s)) {
-			return true, nil
-		}
-		if slices.ContainsFunc(c.Files, s.owned) {
-			return false, nil
-		}
+	i := slices.IndexFunc(ends, func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == s.ID })
+	if i < 0 {
+		return false, nil
 	}
-	return false, nil
+	since, err := x.VCS.Changed(ends[i].ID + "..HEAD")
+	return err == nil && !slices.ContainsFunc(since, s.owned), err
 }
 
 // yes checks the end of the step against who ends it: a step with the person needs their yes, and any other takes none.

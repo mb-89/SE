@@ -1,10 +1,15 @@
 package items
 
 import (
+	"encoding/json"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/keep"
 )
 
 // texts gives "<id>@<line>=<text>" of each requirement of the page.
@@ -98,6 +103,63 @@ func TestAMatrixLeavesTheRequirements(t *testing.T) {
 		}
 		if strings.Join(got, " ") != "F1 F2" {
 			t.Errorf("%s: the requirements %q; want F1 and F2", p, got)
+		}
+	}
+}
+
+// Each page of this repository gives the same items, fields and headings with the line ends of Windows and with a mark of the byte order.
+func TestEveryPageReadsTheSameOnWindows(t *testing.T) {
+	n := 0
+	err := fs.WalkDir(os.DirFS("../../.."), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && slices.Contains([]string{".git", ".se", "node_modules"}, d.Name()) {
+			return fs.SkipDir
+		}
+		if d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return nil
+		}
+		b, err := os.ReadFile("../../../" + p)
+		if err != nil {
+			return err
+		}
+		n++
+		said := func(text string) string {
+			e := parse(p, []byte(text))
+			j, _ := json.Marshal([]any{e.Fields, e.Body, uncoded(e.Body), Definitions(p, []byte(text))})
+			return string(j)
+		}
+		page := keep.LF(string(b))
+		want := said(page)
+		if said(strings.ReplaceAll(page, "\n", "\r\n")) != want || said(keep.BOM+page) != want {
+			t.Errorf("%s reads as another page", p)
+		}
+		return nil
+	})
+	if err != nil || n < 100 {
+		t.Fatalf("%d pages, %v", n, err)
+	}
+}
+
+// The title of a page that has the ID of the page is no second item, which would take the text from the first.
+func TestATitleWithTheIDOfItsPageIsThePage(t *testing.T) {
+	b := []byte("---\nkind: use-case\nid: UC1\ntraces: [Story 1]\n---\n\n# UC1 Start\n\nMain path: it starts.\n\n## R7 A part\n\nIt is a part.\n")
+	ds := Definitions("use-cases/UC01.md", b)
+	if len(ds) != 2 || ds[0].ID != "UC1" || !ds[0].Own || ds[0].Title != "Start" || !strings.Contains(ds[0].Text, "it starts") || strings.Contains(ds[0].Text, "a part") {
+		t.Fatalf("%+v; want the use case with its text, and its part", ds)
+	}
+	if ds[1].ID != "R7" || ds[1].Under != "UC1" {
+		t.Errorf("%+v; want R7 under UC1", ds[1])
+	}
+}
+
+// An item can end with its front matter: it has no text below, and nothing breaks.
+func TestAnItemWithNoTextBelow(t *testing.T) {
+	for _, end := range []string{"---", "---\n", "---\n\n"} {
+		ds := Definitions("docs/F1.md", []byte("---\nid: F1\nkind: functional\nstatement: It pumps.\n"+end))
+		if len(ds) != 1 || ds[0].ID != "F1" || !ds[0].Own {
+			t.Errorf("%q: %+v", end, ds)
 		}
 	}
 }

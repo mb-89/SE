@@ -20,7 +20,7 @@ import (
 
 // The ops of each name and the args they take (contracts.cue, `assume`).
 func readOps() []string {
-	return []string{"log", "head", "trailed", "show", "files", "changed", "unmerged", "remotes"}
+	return []string{"log", "head", "trailed", "show", "files", "changed", "unmerged", "remotes", "behind"}
 }
 func writeOps() []string {
 	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
@@ -174,6 +174,12 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			return nil, failed(op, err)
 		}
 		fields[op] = orEmpty(fs)
+	case "behind": // what the remote's default branch had more at the last fetch, in words
+		says, err := Behind(v)
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		fields[op] = says
 	case "remotes":
 		rs, err := v.Remotes()
 		if err != nil {

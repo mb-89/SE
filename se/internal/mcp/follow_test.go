@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -77,7 +78,9 @@ func TestAnOpenSessionGetsTheServerOfTheNewSE(t *testing.T) {
 	send(call)
 	expect("new3 " + call)
 	_ = inW.Close()
-	if err := <-ended; err != nil || strings.Join([]string{<-stopped, <-stopped}, " ") != "new1 new3" {
-		t.Errorf("the session ended: %v", err)
+	err, last := <-ended, []string{<-stopped, <-stopped}
+	slices.Sort(last) // each server ends on its own, so they come in no order
+	if err != nil || strings.Join(last, " ") != "new1 new3" {
+		t.Errorf("the session ended: %v, and %q stopped; want new1 and new3", err, last)
 	}
 }

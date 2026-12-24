@@ -20,7 +20,6 @@ import (
 	"se/internal/hub"
 	"se/internal/install"
 	"se/internal/io/clock"
-	"se/internal/io/programs"
 	"se/internal/items"
 	"se/internal/learn"
 	selog "se/internal/log"
@@ -32,16 +31,7 @@ import (
 	"se/internal/toolfile"
 	"se/internal/vc"
 	"se/internal/work"
-	"se/tools/benchmark"
 )
-
-// hosts are the programs that open other modules' ports, each with the card that removes it (MOD1.8 P2). The list
-// only shrinks.
-func hosts() map[string]string {
-	return map[string]string{
-		"tools/benchmark/replay": "hosts the log module on purpose, for the replay",
-	}
-}
 
 // words are the constants that name a module and may, each with its reason: the word means something else, or the
 // package cannot import the module.
@@ -89,11 +79,6 @@ func namesIn(t *testing.T, root, dir string, modules map[string][]string) []name
 		}
 		rel, _ := filepath.Rel(root, p)
 		rel = filepath.ToSlash(rel)
-		for h := range hosts() {
-			if strings.HasPrefix(rel, h+"/") {
-				return nil
-			}
-		}
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, p, nil, 0)
 		if err != nil {
@@ -289,13 +274,12 @@ func TestNameIsDeclared(t *testing.T) {
 		"internal/agent/module.yaml": agent.ModuleName, "internal/checks/module.yaml": checks.ModuleName,
 		"internal/cli/module.yaml": cli.ModuleName, "internal/help/module.yaml": help.ModuleName,
 		"internal/hub/module.yaml": hub.ModuleName, "internal/install/module.yaml": install.ModuleName,
-		"internal/io/clock/module.yaml": clock.ModuleName, "internal/io/programs/module.yaml": programs.ModuleName,
-		"internal/items/module.yaml": items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
+		"internal/io/clock/module.yaml": clock.ModuleName,
+		"internal/items/module.yaml":    items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
 		"internal/log/module.yaml": selog.ModuleName, "internal/pages/module.yaml": pages.ModuleName,
 		"internal/process/module.yaml": process.ModuleName, "internal/settings/module.yaml": settings.ModuleName,
 		"internal/sedoc/module.yaml":    sedoc.ModuleName,
 		"internal/toolfile/module.yaml": toolfile.ModuleName, "internal/vc/module.yaml": vc.ModuleName, "internal/work/module.yaml": work.ModuleName,
-		"tools/benchmark/module.yaml": benchmark.ModuleName,
 	}
 	ms := builtinModules(t)
 	if len(ms) != len(got) {

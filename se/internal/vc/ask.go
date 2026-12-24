@@ -8,7 +8,7 @@ import (
 )
 
 // A question to the person is an issue like every other work: SE writes its text, an agent hands it in with the flow tool, and
-// the merge of its branch records the bless of the person (Marks). A gate is one, and so is a release and a benchmark run.
+// the merge of its branch records the bless of the person (Marks). A gate is one, and so is a release.
 
 // Ask is the text of such an issue, in the form "step" of the flow tool.
 type Ask struct {
@@ -71,11 +71,10 @@ func AskPath(id string) string { return ".se/issues/" + id + ".md" }
 
 // The steps of the questions that no process has: a version stands behind each.
 const (
-	AskRelease   = "release-"
-	AskBenchmark = "benchmark-"
+	AskRelease = "release-"
 )
 
-var askStep = regexp.MustCompile(`^(?:` + AskRelease + `|` + AskBenchmark + `)\d+\.\d+\.\d+$`)
+var askStep = regexp.MustCompile(`^` + AskRelease + `\d+\.\d+\.\d+$`)
 
 // IsAsk says whether the step of a trailer is such a question, and so no step of a process.
 func IsAsk(step string) bool { return askStep.MatchString(step) }

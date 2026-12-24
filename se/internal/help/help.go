@@ -10,11 +10,13 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/templates"
+	"se/internal/sedoc"
+	"se/std"
 )
 
 // The standard names of the instance help (the wiring).
@@ -86,20 +88,17 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	return Entries(items)
 }
 
-// Serve answers help/ask on the port of the instance help until stop. It takes the template set from the one
-// template loader once (Templates); the set is a cache of the loader's files, not a workspace's state (DEC-U46).
-func Serve(p sio.HubPort) (stop func(), err error) {
-	ts, err := Templates()
-	if err != nil {
-		return nil, err
-	}
-	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, ts, ask) })
+// Serve answers help/ask on the port of the instance help until stop. The templates are those of se-std and those of the
+// project, whose files f reaches; they load at the first ask, and the project's again when they change.
+func Serve(p sio.HubPort, f sio.Files) (stop func(), err error) {
+	docs := &sedoc.Service{Std: std.FS, Files: f}
+	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, docs.ItemTemplates(), ask) })
 }
 
 // Ask answers one ask of help/ask. It reads registry/manifests and settings/effective from p on each ask and keeps
 // neither (DEC-U46). A setting key or a field of a template of ts gets the resolve answer (EX1.2, EX1.3); each
 // template of ts has a help entry. It writes nothing.
-func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, error) {
+func Ask(p sio.HubPort, ts Templates, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
 		return nil, outside(fmt.Sprintf("the ask is a %s", msg.NameOf(ask)))
@@ -128,7 +127,7 @@ func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, erro
 	if err != nil {
 		return nil, err
 	}
-	ss, err := SettingsOf(sv)
+	ss, err := SettingsOf(sv, r.Session)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +164,9 @@ func Answer(es []Entry, question string) *msg.Answer {
 	}
 	if hit := named(guard + low); len(hit) > 0 { // a refusal of a guard names it without the word guard (ER1.2)
 		return one(hit)
+	}
+	if i := slices.IndexFunc(cli.Gone(), func(g cli.GoneCommand) bool { return g.Name == strings.TrimPrefix(low, "se ") }); i >= 0 {
+		return &msg.Answer{Text: "se " + cli.Gone()[i].Name + " is gone. In its place: " + cli.Gone()[i].Do}
 	}
 
 	qw := words(q)

@@ -121,22 +121,6 @@
     stdout_contains: [step need]
     stdout_not_contains: ['M ', '??']
   status: ready
-- id: S3.u4.e1
-  source: stories/story-03-continue-a-project.md
-  text: 'session: yes # expect: starts step 3.2; long work goes to its own agents, and the chat stays free'
-  serves: [S3.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S3.u4.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S3.u4.e2
   source: stories/story-03-continue-a-project.md
   text: 'session: no, first fix the glossary # expect: fixes the glossary first'
@@ -289,7 +273,7 @@
   want:
     exit: 2
     remedy: se push
-    stderr_contains: [push to dev by hand]
+    stderr_contains: [push to the default branch by hand]
     unchanged: [.se]
   status: ready
 - id: S3.u8

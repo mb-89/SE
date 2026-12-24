@@ -1,0 +1,42 @@
+{
+  "id": "PS2.6",
+  "title": "Work item template",
+  "status": "review",
+  "group": "PS2",
+  "serves": [
+    "F56.b"
+  ],
+  "in": [
+    "PS2.1"
+  ],
+  "where": [
+    "se/x/"
+  ],
+  "estimate_min": 120,
+  "body": {
+    "lead": "Outcome: a check names each wrong part.",
+    "outline": "For the person\nDecisions\nInterfaces\nTests",
+    "sections": {
+      "For the person": {
+        "lead": "Three templates.",
+        "outline": "",
+        "sections": {}
+      },
+      "Decisions": {
+        "lead": "One.",
+        "outline": "",
+        "sections": {}
+      },
+      "Interfaces": {
+        "lead": "The gate.",
+        "outline": "",
+        "sections": {}
+      },
+      "Tests": {
+        "lead": "T1.",
+        "outline": "",
+        "sections": {}
+      }
+    }
+  }
+}

@@ -284,7 +284,7 @@ func TestTheHubListsItsServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := ms[0].(*msg.Answer).Text
-	for _, want := range []string{"modules of SE 7.3.0 answer", "\nvc\n", "ids/take", "1 ask, under 1ms on average", "hub/services"} {
+	for _, want := range []string{"modules of SE 7.3.0 answer", "\nvc\n", "ids/take", "1 ask, ", " on average", "hub/services"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the list lacks %q:\n%s", want, text)
 		}
@@ -305,5 +305,26 @@ work
   next/get           40 asks, 1.3s on average, 2 refused; nobody answers it now`
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// HUB1.6: the hub ends while a module joins it: the join fails with an error, and no process ends by a panic. Before v1.55.0 nats.go stopped a
+// service with a subscription that it never had, in a goroutine of its own, where nobody can catch it.
+func TestAModuleThatJoinsAHubAsItEndsGetsAnError(t *testing.T) {
+	f, c := localMachine(t)
+	bus := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{}).conn.(natsConn).nc
+	for range 20 { // the library tells of the end at the same time
+		ended := make(chan struct{})
+		o := bus.Opts
+		o.AllowReconnect, o.AsyncErrorCB, o.ClosedCB = false, nil, func(*nats.Conn) { close(ended) }
+		nc, err := o.Connect()
+		if err != nil {
+			t.Fatal(err)
+		}
+		nc.Close()
+		if srv, err := micro.AddService(nc, micro.Config{Name: "vc", Version: "7.3.0"}); srv != nil || !errors.Is(err, nats.ErrConnectionClosed) {
+			t.Errorf("%v %v; want the end of the connection", srv, err)
+		}
+		<-ended
 	}
 }

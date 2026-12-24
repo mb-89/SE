@@ -21,12 +21,10 @@ func shellSmoke() map[string][]string {
 	return map[string][]string{
 		"bench":                     {},
 		"cfg get":                   {"process.size"},
-		"cfg renew":                 {},
+		"cfg reset":                 {"tests.quiet", "--project"},
 		"cfg set":                   {"tests.quiet", "6", "--project"},
-		"change":                    {"add", "a quieter pump", "--enters", "need"},
 		"check":                     {"--all"},
 		"cockpit":                   {},
-		"config":                    {"show", "process.size"},
 		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
 		"doc get":                   {"docs/pump.md"},
 		"doc patch":                 {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
@@ -41,9 +39,10 @@ func shellSmoke() map[string][]string {
 		"next":                      {},
 		"note":                      {"the pump is loud"},
 		"note list":                 {},
+		"note done":                 {"n-000000000000", "--why", "it is worked in"},
 		"pre-push":                  {},
 		"push":                      {},
-		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
+		"requirements":              {"kind: functional"},
 		"retro":                     {},
 		"release":                   {},
 		"showcase":                  {},
@@ -67,7 +66,7 @@ func shellSmoke() map[string][]string {
 }
 
 // person are the commands whose act a person proves at a terminal (F64.b): here, with none, the refusal is their answer.
-func person() []string { return []string{"cfg set", "cfg renew", "trust"} }
+func person() []string { return []string{"cfg set", "cfg reset", "trust"} }
 
 // toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
 func toolSmoke() map[string]map[string]any {
@@ -85,6 +84,7 @@ func toolSmoke() map[string]map[string]any {
 		"se_new":          {},
 		"se_next":         {},
 		"se_note":         {"text": "the pump is loud"},
+		"se_note_done":    {"ids": "n-000000000000", "why": "it is worked in"},
 		"se_push":         {},
 		"se_retro":        {},
 		"se_release":      {},
@@ -103,8 +103,9 @@ func refusals() map[string]string {
 		"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
 		"se_retro_answer": "this project has no se-flow",
-		"update":          "takes no arguments",
-		"fits":            "R1 has no open look", "step": "switch to a work branch"}
+		"note done":       "no open note has the number", "se_note_done": "no open note has the number",
+		"update": "takes no arguments",
+		"fits":   "R1 has no open look", "step": "switch to a work branch"}
 }
 
 // dead says that nobody answers.
@@ -126,7 +127,11 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		}
 	}
 
-	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n"} {
+	for name, text := range map[string]string{"items.json": `[{"id": "R1", "text": "The pump is quiet."}]`, "call.txt": "The pump should be quiet.\n",
+		"raid/R1.md": "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 3\n---\n\nThe pump is late\n"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}

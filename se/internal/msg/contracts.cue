@@ -1,8 +1,7 @@
 // 6.3 Contracts between elements, as CUE assume-guarantee contracts (contract-language-research.md, DEC-U34).
 // This package replaces names.yaml and types.yaml. It is the one source (MSG2): SE embeds this file, generates
 // its Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
-// every message it receives with it (MSG1.4). No JSON copy is kept; a script that needs JSON runs
-// `go run ./tests/contracts/write -view` in se/.
+// every message it receives with it (MSG1.4). No JSON copy is kept.
 // The source is in definitions (#types, #requests, #values); the regular fields at the end are the concrete
 // view that the export writes. `does` and `holds` are text for people; no test reads them.
 //
@@ -11,7 +10,7 @@
 // A request with `reserved: true` is a reserved act (F64) for each ask that meets `act`.
 // This file is the catalog (MOD1.4): each name's meaning and types. The examples, error cases and story lists of
 // a name are in examples.cue in the folder of the module that answers or writes it; examples.cue here holds their
-// shape. The page of chapter 6, ch6/i2/contracts.md, is written from them (go run ./tests/contracts/write).
+// shape. go run ./tests/contracts/write contracts.md makes a page from them.
 package msg
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -108,7 +107,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock" | "files" | "joins"
+	kind:   "status" | "release" | "clock" | "files"
 	values: {...}
 }
 
@@ -146,7 +145,6 @@ package msg
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
-	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
 }
@@ -243,16 +241,6 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
-// A question to the notes artifact that names no note: refresh asks for a new read of it (LN1.6). Go writes the id and
-// the session of such an ask empty.
-#NoteQuery: {
-	#Stamp...
-	type:     "note"
-	id?:      ""
-	session?: string
-	op:       "refresh"
-}
-
 #Note: {
 	#Stamp...
 	type:         "note"
@@ -291,7 +279,7 @@ package msg
 	result:  #Result
 	package: #Package
 	log:     #Log
-	note:    #Note | #NoteQuery
+	note:    #Note
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -375,7 +363,6 @@ package msg
 #Results:     {[string]~(K,_): #Result & {test: K}}
 #Packages:    {[string]~(K,_): #Package & {id: K}}
 #Notes:       {[string]~(K,_): #Note & {id: K}}
-#NoteAsk:     #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
@@ -489,16 +476,6 @@ package msg
 	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
 }
 
-#values: "joins/compared": {
-	type:  "state"
-	holds: "the joins that a push of this machine compared with what they join and found whole, the newest last, and the version of SE that did it"
-	invariant: #State & {kind: "joins", values: {
-		by?:    #Text
-		whole?: [...#Text]
-	}}
-	default: {type: "state", v: 1, kind: "joins", values: {}} // none: each join of a push is compared
-}
-
 #values: "work/packages": {
 	type:      "package"
 	many:      "set"
@@ -548,22 +525,6 @@ package msg
 	holds:     "the open notes the collectors can reach, with their count; never the text outside the private store"
 	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}} // never the text; an open note has no disposition
 	default:   #Unknown                                                       // shown as "N?"
-}
-
-#values: "notes/mirror": {
-	type:      "note"
-	many:      "set"
-	key:       "id"
-	holds:     "the notes the agent binding saw in the project's notes artifact, with their sessions; never the text (LN1.6)"
-	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}}
-	default:   #Unknown // shown as unknown until the binding has read the artifact
-}
-
-#values: "benchmark/advice": {
-	type:      "answer"
-	holds:     "the benchmark's recommendation at a release or before an overhaul: run or skip, with its reasons; only where the benchmark component is installed"
-	invariant: #Answer
-	default:   #Empty // no advice: the benchmark is not installed
 }
 
 #values: "install/record": {
@@ -637,14 +598,23 @@ package msg
 	guarantee: #SettingsSet
 }
 
-#requests: "cfg/renew": {
+#requests: "cfg/reset": {
 	asks:     "request"
-	answers:  "answer"
-	does:     "writes each old key of se.yaml as SE names it now, with its value and its reason; a key that SE cannot name stays, and the answer names it"
+	answers:  "settings"
+	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
 	reserved: true
-	act: args: scope: "project" // F64.a
-	assume: args: close({scope: "project"})
-	guarantee: #Answer & {text: =~"^renewed "}
+	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}]) // F64.a
+	assume: {
+		args: close({
+			key:    #Text
+			scope:  "session" | "project"
+			batch?: true
+			why?:   #Text
+			if key =~ "^guard\\." {why!: #Text...}
+		})
+		if args.scope == "session" {session!: #Text}
+	}
+	guarantee: #SettingsSet
 }
 
 #requests: "help/ask": {
@@ -663,14 +633,6 @@ package msg
 	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
 	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
-}
-
-#requests: "doc/move": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
-	assume: args: close({paths: [...#DocPath], write?: bool})
-	guarantee: #Answer & {text: =~" documents are on another template than SE has$", lines: [...string]}
 }
 
 #requests: "doc/patch": {
@@ -728,7 +690,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "records a note with its source in the notes store and returns at once"
-	assume: args: close({text: #Text})
+	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
 	guarantee: #Answer
 }
 
@@ -738,6 +700,14 @@ package msg
 	does:    "returns the open notes the person may read, from the private store"
 	assume: args: close({})
 	guarantee: #Note
+}
+
+#requests: "notes/done": {
+	asks:    "request"
+	answers: "answer"
+	does:    "closes the open notes that ids names, with what became of them; with one wrong number it closes none"
+	assume: args: close({ids: #Text, why: #Text})
+	guarantee: #Answer
 }
 
 #requests: "notes/collect": {
@@ -769,8 +739,8 @@ package msg
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
-	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
-	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true} | {trace: true})
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again, with more, which takes in no change that came after the first ask. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true, more?: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
@@ -779,32 +749,6 @@ package msg
 	answers:  "answer"
 	does:     "merges into the release branch, runs the release suite and every monitor at full strictness, in the background; the result comes as release/status"
 	assume: args: close({})
-	guarantee: #Answer
-}
-
-#requests: "release/confirm": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "pushes the release branch and tags it, when no warning, error or critical finding is open"
-	reserved: true
-	act:      {}
-	assume: args: close({version: #Text})
-	guarantee: #Verdict
-}
-
-#requests: "benchmark/run": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "runs the benchmark on the person's yes, in its own sessions; writes each result into the history"
-	assume: args: close({no_ask?: true})
-	guarantee: #Answer
-}
-
-#requests: "benchmark/history": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "lists and compares the benchmark history; takes the filter language"
-	assume: args: close({filter?: #Text, head?: int & >0})
 	guarantee: #Answer
 }
 
@@ -903,14 +847,6 @@ package msg
 	guarantee: #Answer & {text: =~"^Saved "}
 }
 
-#requests: "pages/import": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "brings the comments of saved copies of one page back onto today's page: split by author, merged by id, each placed at its node, by its quoted text, or at the nearest place left (PG3.3)"
-	assume: args: close({page?: #Text, files: #Text})
-	guarantee: #Answer
-}
-
 #requests: "items/get": {
 	asks:    "request"
 	answers: "item"
@@ -925,6 +861,13 @@ package msg
 	does:    "the items of a template that a filter matches (the filter language, DEC-U5)"
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
+}
+#requests: "items/requirements": {
+	asks:    "request"
+	answers: "answer"
+	does:    "lists the requirements that a filter matches, one line each with the ID and the title; with json, every field of them as one JSON list"
+	assume: args: close({filter?: #Text, json?: bool})
+	guarantee: #Answer
 }
 #requests: "items/ids": {
 	asks:    "request"
@@ -947,12 +890,11 @@ package msg
 	answers: "item"
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
-		source: "learn" | "pages" | "process" | "benchmark"
+		source: "learn" | "pages" | "process"
 		// was: the hash of the file that the caller read, "" for no file; a file that is another one now is refused
 		args: close({path: #Text, template: #Text, fields: {...}, body?: string, was?: string})
-		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
+		// the owners of the paths (packages.yaml `where`, LN1, PG2)
 		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
-		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
 		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: {was: string, body?: _|_}} // only the answer fields of a returned form
 	}
@@ -964,7 +906,7 @@ package msg
 	answers: "item"
 	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
-	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes" | "behind", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -1015,28 +957,12 @@ package msg
 	guarantee: [...#Log]
 }
 
-#requests: "notes/artifact": {
-	asks:      "note"
-	answers:   "note"
-	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter. refresh queues a read of the project's notes in the agent's next hint and answers nothing; the binding writes what it reads to the value notes/mirror"
-	assume:    #NoteAsk | #NoteQuery & {op: "refresh"}
-	guarantee: #Note
-}
-
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
 	does:      "keeps, returns, deletes and lists private notes in the store of the hub on this machine, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
 	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
-}
-
-#requests: "programs/run": {
-	asks:    "request"
-	answers: "answer"
-	does:    "runs an outside program that no other I/O module owns (go, vale, jj) and returns its output"
-	assume: args: close({program: "go" | "vale" | "jj", args: [...string]})
-	guarantee: #Answer
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1050,26 +976,25 @@ not_commands: {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Choices between code that the contracts make (DEC-U34: no person reviews them), and the points still open.
-// tests/contracts/write writes both into ch6/i2/contracts.md.
+// The page that tests/contracts/write makes has both.
 
 choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session \"*\", refresh has none. notes/open and notes/mirror never carry `text`.",
+	"note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session \"*\". notes/open never carries `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
+	"step: `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
 	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
-	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
 	"\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
 	"Test data: the session/events example names its harness; fixture files are written by the owning packages.",
 ]
@@ -1078,7 +1003,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
+// for the tests.
 
 types: {for t, _ in #types {(t): v: 1}}
 
@@ -1097,6 +1022,7 @@ requests: {for n, r in #requests {
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
 		if r.stuck != _|_ {stuck: r.stuck}
+		if r.each != _|_ {each: r.each}
 	}
 }}
 
@@ -1131,7 +1057,5 @@ values: {for n, v in #values {
 #Results:         _ @go(-)
 #Packages:        _ @go(-)
 #Notes:           _ @go(-)
-#NoteAsk:         _ @go(-)
-#NoteQuery:       _ @go(-)
 #Q5Finding:       _ @go(-)
 #Findings:        _ @go(-)

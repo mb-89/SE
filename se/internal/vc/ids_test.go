@@ -168,11 +168,6 @@ func TestRecordsTakeIDs(t *testing.T) {
 	if got := readFile(t, tree, r.Path); !strings.Contains(got, "id: D-7K3MQ") {
 		t.Errorf("the record reads:\n%s", got)
 	}
-	w.Rand = first(body("7K3MQ")...)
-	cr, err := Request(w, ChangeRequest{Title: "x"})
-	if err != nil || cr.ID != "CR-7K3MQ" {
-		t.Errorf("Request: %+v, %v; want CR-7K3MQ: each prefix has its own IDs", cr, err)
-	}
 }
 
 // U-T5: an ID on another local branch is known; a draw of it is drawn again.
@@ -205,25 +200,6 @@ func TestLengthGrows(t *testing.T) {
 		if got := bodyLength(c.count); got != c.want {
 			t.Errorf("bodyLength(%d) = %d; want %d", c.count, got, c.want)
 		}
-	}
-}
-
-// U-T7: of the files that hold one ID, the one with the oldest first commit comes first: it keeps the ID.
-func TestOldestFirst(t *testing.T) {
-	_, f, tree := idSpace(t)
-	for _, p := range []string{"docs/b.md", "docs/a.md"} {
-		seed(t, tree, p, "---\nid: REQ-AAAAA\n---\n")
-		if _, err := f.Commit(p, nil, []string{p}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ages, err := FirstCommits(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := Oldest(ages, []string{"docs/a.md", "docs/b.md", "docs/new.md"})
-	if strings.Join(got, " ") != "docs/b.md docs/a.md docs/new.md" {
-		t.Errorf("Oldest: %v; want the first commit first and the file of no commit last", got)
 	}
 }
 
@@ -346,5 +322,13 @@ func TestItemIDOfAPage(t *testing.T) {
 		if got := ItemID([]byte(strings.ReplaceAll("---\n"+front+"\n---\n# T\n", "\n", "\r\n"))); got != want {
 			t.Errorf("with the line ends of Windows: %q: %q; want %q", front, got, want)
 		}
+	}
+}
+
+// A checkout on Windows can have each line end as CR LF: an item stays an item.
+func TestAnItemWithWindowsLineEnds(t *testing.T) {
+	page := "---\nid: R1\nkind: requirement\n---\n# T\n"
+	if got := ItemID([]byte(strings.ReplaceAll(page, "\n", "\r\n"))); got != "R1" {
+		t.Errorf("the ID is %q; want R1", got)
 	}
 }

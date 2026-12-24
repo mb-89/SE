@@ -36,9 +36,9 @@ const reading = -1
 
 // scan reads what is new in the transcript, for an event of its session: at the first event the daemon gets of the
 // session, and at each event that is no tool call. The event does not wait for it: the transcript of a long session
-// is large, and an answer after the timeout of the hook would let the call pass. edit gets each file that was edited with
-// no answer of SE.
-func (m *Missed) scan(transcript, event string, edit func(file string)) {
+// is large, and an answer after the timeout of the hook would let the call pass. passed gets how many calls are new, if any, and
+// edit each file that was edited with no answer of SE.
+func (m *Missed) scan(transcript, event string, passed func(n int), edit func(file string)) {
 	if m == nil || m.Read == nil || transcript == "" {
 		return
 	}
@@ -62,6 +62,9 @@ func (m *Missed) scan(transcript, event string, edit func(file string)) {
 		m.reads.Unlock()
 		if err == nil {
 			m.add(n)
+			if n > 0 {
+				passed(n)
+			}
 			for _, f := range edited {
 				edit(f)
 			}

@@ -25,16 +25,18 @@ import (
 // they name, and the findings it keeps. It lives for one run only, so no run sees another's tree. It reads the files
 // of the run; what a rule needs of the rest of the project, it asks the item index (items/ids).
 type checkRun struct {
-	x     sio.IO
-	texts map[string][]byte   // the files that the run holds, read once
-	asked map[string]bool     // the IDs that the index was asked for
-	known map[string]bool     // those that the project holds
-	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
-	kinds map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
-	index error               // why the index did not answer; nil: it did
-	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
-	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
-	stale map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
+	differs map[string][]string // the files that differ now from a commit (since)
+	doubt   error               // why nobody knows the last push (past)
+	x       sio.IO
+	texts   map[string][]byte   // the files that the run holds, read once
+	asked   map[string]bool     // the IDs that the index was asked for
+	known   map[string]bool     // those that the project holds
+	twice   map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
+	kinds   map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
+	index   error               // why the index did not answer; nil: it did
+	ages    map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
+	kept    []keptFile          // the findings the run keeps, written once at its end (flush)
+	stale   map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
 	*project
 	rests rests // what the findings of the file in work rest on
 	// ledger and changed are the taken IDs and the changed files for chk-026, read once per run
@@ -227,13 +229,8 @@ func (t *checkRun) look(ids []string) {
 			return
 		}
 		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
-		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
-			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
-			return
-		}
 		if err != nil {
-			cause, _, _ := strings.Cut(err.Error(), "\n")
-			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
+			t.index = t.noIndex(err)
 			return
 		}
 		for _, id := range got.Known {
@@ -246,6 +243,15 @@ func (t *checkRun) look(ids []string) {
 			t.twice[id] = ps
 		}
 	}
+}
+
+// noIndex is the missing input of a rule that asked the item index and got err.
+func (t *checkRun) noIndex(err error) error {
+	if !t.se() { // no program keeps an index there: to run it again gives the same
+		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
+	}
+	cause, _, _ := strings.Cut(err.Error(), "\n")
+	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
 }
 
 // remedyOf gives the remedy of a refusal of the hub.
@@ -269,21 +275,31 @@ func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
 	return slices.ContainsFunc(ids, func(id string) bool { return t.known[id] }), true
 }
 
-// anItem says whether the project holds an item to trace to. An index that does not answer counts as one that has some.
-func (t *checkRun) anItem() bool {
+// anItem says whether the project holds an item to trace to, for rule. ok is false when the index does not say: the rule then
+// did not check. A folder that is no SE project has no index, and counts as one that has some.
+func (t *checkRun) anItem(rule string) (some, ok bool) {
 	t.rests.none = true
-	if t.some == nil {
-		n, err := items.AskItems(t.x.Hub, ModuleName)
-		some := err != nil || n > 0
-		if err != nil {
-			return true
-		}
-		t.some = &some
+	if !t.se() {
+		return true, true
 	}
-	return *t.some
+	if t.some == nil {
+		if t.index == nil {
+			n, err := items.AskItems(t.x.Hub, ModuleName)
+			if err == nil {
+				some = n > 0
+				t.some = &some
+				return some, true
+			}
+			t.index = t.noIndex(err)
+		}
+		t.miss(rule, t.index)
+		return false, false
+	}
+	return *t.some, true
 }
 
-// same gives the items that name id, the oldest first by their first commit, when they are two or more; for rule.
+// same gives the items that name id, when they are two or more, for rule. The one that
+// had it at the last push comes first: it keeps the ID.
 func (t *checkRun) same(rule, id string) []string {
 	t.rests.twice = vc.NormalID(id)
 	t.look([]string{id})
@@ -295,15 +311,36 @@ func (t *checkRun) same(rule, id string) []string {
 			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
 		})
 	}
-	if len(ps) > 1 {
-		t.rests.git = true
-		if t.ages == nil {
-			var err error
-			t.ages, err = vc.FirstCommits(t.x.VCS)
+	if len(ps) < 2 || t.before != nil {
+		return ps
+	}
+	t.rests.git = true
+	was, err := t.past()
+	if err == nil && was == nil {
+		err = t.doubt
+	}
+	t.miss(rule, err)
+	if was == nil {
+		return ps
+	}
+	ps = slices.Clone(ps)
+	old := func(p string) bool {
+		b, err := was.x.Files.Read(p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.miss(rule, err)
 		}
+		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
 	}
-	return vc.Oldest(t.ages, ps)
+	slices.SortStableFunc(ps, func(a, b string) int {
+		switch x, y := old(a), old(b); {
+		case x && !y:
+			return -1
+		case y && !x:
+			return 1
+		}
+		return 0
+	})
+	return ps
 }
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
@@ -437,4 +474,16 @@ func (t *checkRun) flush(whole bool) error {
 	ks := t.kept
 	t.kept = nil
 	return keepAll(t.x, ks, whole)
+}
+
+// since gives the files that differ now from the commit base: one question to Git in a run.
+func (t *checkRun) since(base string) ([]string, error) {
+	if ps, ok := t.differs[base]; ok {
+		return ps, nil
+	}
+	ps, err := t.x.VCS.Changed(base)
+	if err == nil {
+		t.differs = map[string][]string{base: ps}
+	}
+	return ps, err
 }

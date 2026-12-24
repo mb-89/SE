@@ -20,9 +20,9 @@ import (
 	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
+	"se/internal/pages/review"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/process/pages/form"
 	"se/std"
 )
@@ -43,7 +43,7 @@ func Run(h module.Host) (func(), error) {
 		fs := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 			Temp: sio.Temp(h.Env), Install: home + "/.se", Home: home}}
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Dir: top, Env: append(environ(h.Env), env...)} },
-			Files: fs, Clock: clock.Real{}, Style: styleOf(h.Env), Temp: sio.Temp(h.Env)},
+			Files: fs, Clock: clock.Real{}, Style: sio.ObsStyle(h.Env), Temp: sio.Temp(h.Env)},
 			func(program string) bool { return programs.Real{}.OnPath(program, h.Env) })
 		stop, err := (&Workspace{Port: p, Files: fs, Clock: clock.Real{}, Build: build}).Serve()
 		if err != nil {
@@ -70,9 +70,9 @@ type Workspace struct {
 	Clock sio.Clock
 	Build func(frame.Page) ([]byte, error) // makes the file of a page of notes
 
-	mu     sync.Mutex // one form at a time: a template of CUE is not for several goroutines at once
-	loaded bool
-	in     form.Input
+	mu    sync.Mutex     // one form at a time: a template of CUE is not for several goroutines at once
+	in    form.Input     // the templates of documents
+	items *sedoc.Service // the templates of items
 }
 
 // Serve answers pages/snapshot and pages/form until stop. The templates load at the first of them, so a workspace that
@@ -92,12 +92,8 @@ func (w *Workspace) Serve() (stop func(), err error) {
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
-			if !w.loaded {
-				in, err := Shipped()
-				if err != nil {
-					return nil, err
-				}
-				w.in, w.loaded = in, true
+			if err := w.load(); err != nil {
+				return nil, err
 			}
 			return answer(r)
 		})
@@ -110,13 +106,24 @@ func (w *Workspace) Serve() (stop func(), err error) {
 	return stopAll, nil
 }
 
-// Shipped gives the templates that SE ships: each folder of se-std with a content.cue, and the items of the process.
+// load reads the templates: those of SE at the first call, and those of the project as they are now.
+func (w *Workspace) load() error {
+	if w.items == nil {
+		in, err := Shipped()
+		if err != nil {
+			return err
+		}
+		w.in, w.items = in, &sedoc.Service{Std: std.FS, Files: w.Files}
+	}
+	w.in.Items = w.items.ItemTemplates()
+	return nil
+}
+
+// Shipped gives the templates that SE ships: each folder of se-std with a content.cue, and the ones of items.
 func Shipped() (form.Input, error) {
-	in := form.Input{}
-	set, _ := templates.Load(templates.Default()) // its own test reports a finding; what loads is there
-	in.Items = set
+	in := form.Input{Items: (&sedoc.Service{Std: std.FS}).ItemTemplates()}
 	err := fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
-		if err != nil || path.Base(p) != "content.cue" {
+		if _, item := sedoc.ItemName(sedoc.Module + "/" + path.Dir(p)); err != nil || path.Base(p) != "content.cue" || item {
 			return err
 		}
 		t, err := sedoc.Load(std.FS, path.Dir(p))
@@ -131,7 +138,7 @@ func Shipped() (form.Input, error) {
 
 // reader gives the reader of forms that asks the hub for whoever sent by.
 func (w *Workspace) reader(by *msg.Request) *Module {
-	return &Module{Std: std.FS, Items: w.in.Items, Call: func(name string, args map[string]any) (msg.Message, error) {
+	return &Module{Docs: w.items, Call: func(name string, args map[string]any) (msg.Message, error) {
 		ms, err := w.call(by, name, args)
 		if err != nil {
 			return nil, err
@@ -207,8 +214,16 @@ func (w *Workspace) snapshot(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	ps = append(ps, w.views()...)
+	if name, _ := r.Args["page"].(string); strings.HasSuffix(name, ".md") {
+		p, err := w.document(name)
+		if err != nil {
+			return nil, err
+		}
+		ps = append(ps, p)
+	}
 	list := &data.List{}
-	for _, p := range append(ps, w.views()...) {
+	for _, p := range ps {
 		if err := list.Register(p); err != nil {
 			return nil, err
 		}
@@ -235,6 +250,9 @@ func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 	b, err := w.Files.Read(file)
 	if err != nil {
 		return nil, msg.Refuse(errid.PagesFormNone, "the form cannot be read: "+err.Error(), "the file that came back", "check the path; it lies in the project, or in a folder of the person")
+	}
+	if p := review.CopyPage(b); strings.HasSuffix(p, ".md") {
+		return w.returned(r, p)
 	}
 	res, err := w.reader(r).Read(b, to)
 	if err != nil {

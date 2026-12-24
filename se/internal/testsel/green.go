@@ -306,13 +306,10 @@ func besides(steps []state.Step, p string) bool {
 	})
 }
 
-// madeBy is the line of a file that a program wrote.
-var madeBy = regexp.MustCompile(`Code generated .* DO NOT EDIT|@generated`)
-
 // generated says whether a program wrote the file p.
 func generated(x sio.IO, p string) bool {
 	b, err := x.Files.Read(p)
-	return err == nil && madeBy.Match(b[:min(len(b), 1000)])
+	return err == nil && checks.Made(b[:min(len(b), 1000)])
 }
 
 // goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the

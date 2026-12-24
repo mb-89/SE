@@ -3,33 +3,36 @@
   text: 'you: The colleague who develops SE gives you the flow cockpit as one file | SE: Nothing; the file is the whole tool: its page, its commands, its help, its agent roles and its setup'
   serves: [S16.r1]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u1
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 6
+      - ran: 1
+      - ran: 4
+      - ran: 3
+      - ran: 7
   want:
-    result:
-      written: true
+    stdout_starts: "flow.html\n\nse-flow"
+    stdout_contains: ['The settings and where each value comes from', 'Procedure agent:', 'Setup of se-flow in', 'The rig counts its strokes']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The folder holds this one file. Its help, a role, its setup and its page come from it.'
 - id: S16.u2.e1
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'page: flow: open the file, give a token and the repository of the side project # expect: the queues of the side project''s issues; nothing of SE is needed'
   serves: [S16.r2]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u2.e1
-    call: pending
+    story: story-16-use-a-tool-with-or-without-se
+    look:
+      - ran: 7
   want:
-    result:
-      written: true
+    stdout_contains: ['Waiting for you', 'The limit of the pressure', 'Buffer', 'The rig counts its strokes']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'A person opens the file in Chromium, and gives the token and the repository in its dialog. The stand-in for GitHub has the two issues.'
 - id: S16.u3.e1
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html help # expect: the tool''s commands, each with its help, from the manifest in the file'
@@ -75,22 +78,6 @@
     stdout_contains: ['The Claude sign-in for the runner', 'The labels', 'The workflows']
   status: ready
   note: 'The command is setup now, with no word after it.'
-- id: S16.u4.e2
-  source: stories/story-16-use-a-tool-with-or-without-se.md
-  text: 'shell: node flow.html setup claude # expect: writes the runner workflow into .github/workflows/, pinned to the file''s version'
-  serves: [S16.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S16.u4.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S16.u4.e3
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'shell: node flow.html setup check # expect: names each part that is missing, such as the secret ANTHROPIC_API_KEY'
@@ -136,51 +123,20 @@
     stdout_contains: ['default']
   status: ready
   note: 'The command is settings now.'
-- id: S16.u6.e2
-  source: stories/story-16-use-a-tool-with-or-without-se.md
-  text: 'shell: node flow.html config set references "serves in ch6/i2/trace65.json facets" # expect: the reference check now takes the project''s query; a card that serves an unknown id is refused'
-  serves: [S16.r6]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S16.u6.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S16.u7.e1
-  source: stories/story-16-use-a-tool-with-or-without-se.md
-  text: 'session: add the flow cockpit to this project''s dependencies # expect: se.yaml names the tool with its version and hash; the hub starts it with the others'
-  serves: [S16.r7]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S16.u7.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S16.u7.e2
   source: stories/story-16-use-a-tool-with-or-without-se.md
   text: 'session: show me what waits for me # expect: the agent answers with the flow tool''s agent tool; the same command is `se tool flow waiting` in the shell'
   serves: [S16.r7]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S16.u7.e2
-    call: pending
+    story: story-16-in-an-se-project
+    look:
+      - calls: 1
+      - answer: se tool flow waiting
+      - cmd: se tool flow waiting
   want:
-    result:
-      written: true
+    stdout_contains: ['"waiting":1', '"first":[{"ref":"mb-89/rig#9","title":"The limit of the pressure"}]', '1. #9 The limit of the pressure: review']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'se.yaml names the tool already. The agent gets the answer as data, and the shell gives it as text.'

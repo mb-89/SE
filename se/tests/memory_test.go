@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"se/internal/api"
@@ -31,6 +33,7 @@ import (
 	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
+	sestate "se/internal/state"
 	"se/tests/sandbox"
 )
 
@@ -91,7 +94,6 @@ func newMemory(t *testing.T) *memory {
 	}
 	m.settings, m.daemon = &settings.Service{Port: port, Files: m.files}, daemon
 	t.Cleanup(m.quiet)
-	m.settings = &settings.Service{Port: port, Files: m.files}
 	itemindex.Serve(t, daemon, m.files, m.git)
 	return m
 }
@@ -128,9 +130,23 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	}
 	_ = m.settings.Follow() // as the daemon does; what it cannot write, the command reads as missing
 	x := sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
-		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub}
+		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub, Modules: m.installed()}
 	m.answer(x)
 	return x
+}
+
+// installed gives the folder of the installed modules, {install}/modules, or nil where the case installs none.
+func (m *memory) installed() fs.FS {
+	out := fstest.MapFS{}
+	for p, b := range m.files.Snapshot() {
+		if in, ok := strings.CutPrefix(p, memInstall+"/"+resolve.ModulesFolder+"/"); ok {
+			out[in] = &fstest.MapFile{Data: b}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // answer runs the answers that the daemon runs in a workspace (app.Answerers), over the modules of x.
@@ -138,8 +154,9 @@ func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
 	for _, a := range append(app.Answerers(), // and those that the daemon adds
+		app.On(settings.ModuleName, func(_ sio.HubPort, x sio.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
 		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
+		app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}
@@ -173,7 +190,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			if err := m.files.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 				return err
 			}
-			_, err := m.git.CommitAll("se project", false)
+			_, err := m.git.Commit("se project", sio.Trailers{{Key: sestate.LookLine, Value: sestate.Here}}, []string{"."}) // as se new says it
 			return err
 		}
 	case "file":
@@ -212,11 +229,8 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 		c.Chat = id
 		if len(set) > 0 {
-			p, text, line := chatFiles(id, set, m.clock.Now())
-			if err := m.files.Seed(p, []byte(text)); err != nil {
-				return err
-			}
-			return m.appendFile(".se/op.log", line)
+			p, text := chatFile(id, set)
+			return m.files.Seed(p, []byte(text))
 		}
 	case "transcript":
 		chat, lines := transcriptStep(v)
@@ -385,14 +399,13 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 	case r.Cmd != "":
 		return m.cmd(t, c, r.Cmd, r.Stdin, nil)
 	case r.Prompt != "":
-		args, stdin := hookStdin(t, c, r, memRoot)
-		return m.se(c, nil, stdin, args)
+		return daemonHook(t, m.io(c, nil), hookStdin(t, c, r, memRoot))
 	case r.Hook != "":
-		args, stdin := hookStdin(t, c, r, memRoot)
+		stdin := hookStdin(t, c, r, memRoot)
 		if r.Hook == "PreToolUse" {
-			return toolCall(t, m.io(c, nil), stdin)
+			return daemonHook(t, m.io(c, nil), stdin)
 		}
-		return m.se(c, nil, stdin, args)
+		return m.se(c, nil, stdin, []string{"hook", r.Hook})
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, false)
 	case r.Call != "":
@@ -429,7 +442,9 @@ func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]
 	prog, args := program(t, line)
 	if prog == "RUNME" {
 		var o, e bytes.Buffer
-		code := runme.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
+		x := m.io(c, vars)
+		x.Dir = memRoot // the program gives the setup the folder that the person stands in
+		code := runme.Run(args, strings.NewReader(stdin), &o, &e, x)
 		return result{Exit: code, Stdout: o.String(), Stderr: e.String()}
 	}
 	return m.se(c, vars, stdin, args)
@@ -546,9 +561,6 @@ func TestMemoryWorld(t *testing.T) {
 	}
 	if s, ok := st.Files[".se/sessions/c1.yaml"]; !ok || s != "rule.chk-035.level: warning\n" {
 		t.Errorf("chat file %q", s)
-	}
-	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.chk-035.level warning") || !strings.Contains(s, "sha256=") {
-		t.Errorf("op log %q", s)
 	}
 	if c.Chat != "c1" || len(c.Extra) != 0 {
 		t.Errorf("chat %q, env %v", c.Chat, c.Extra)

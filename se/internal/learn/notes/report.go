@@ -440,15 +440,14 @@ func (rp Reporter) issue(number int, body string) error {
 // reportBody gives the report for the issue: the file without its front matter and title, with each note heading
 // one level down.
 func reportBody(file string) string {
-	_, body, _ := strings.Cut(strings.TrimPrefix(file, "---\n"), "\n---\n")
-	_, body, _ = strings.Cut(body, "\n# ")
+	f, _ := keep.Cut([]byte(file))
+	_, body, _ := strings.Cut("\n"+keep.LF(f.Body), "\n# ")
 	_, body, _ = strings.Cut(body, "\n")
 	body = strings.ReplaceAll(strings.TrimSpace(body), "\n## ", "\n### ")
 	return body + "\n"
 }
 
-// close deletes every reported note from the notes artifact and from notes/local, then from notes/open: no note
-// is left (LN1.4). A session with no artifact tools does not stop the local delete.
+// close deletes every reported note from notes/local, then from notes/open: no note is left (LN1.4).
 func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	session := map[string]string{}
 	for _, n := range notes {
@@ -456,13 +455,7 @@ func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	}
 	var done []string
 	for _, e := range r.Entries {
-		del := &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}
-		if _, err := rp.Port.Call(ArtifactName, del); err != nil {
-			if !msg.Is(err, errid.AgentArtifactNone) {
-				return err
-			}
-		}
-		if _, err := rp.Port.Call(LocalName, del); err != nil {
+		if _, err := rp.Port.Call(LocalName, &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}); err != nil {
 			return err
 		}
 		done = append(done, e.Note)

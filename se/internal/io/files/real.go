@@ -50,6 +50,11 @@ func (r Real) place(full string) (os.FileMode, error) {
 	if r.Private {
 		return 0o600, privateFolder(filepath.Dir(full))
 	}
+	// A daemon can write a moment after the person deleted the project: that brings no folder back. (A new project has no
+	// Memory yet, and its folder comes with the first file.)
+	if _, err := os.Stat(r.Root); r.Memory != nil && errors.Is(err, fs.ErrNotExist) && strings.HasPrefix(full, r.Root+string(filepath.Separator)) {
+		return 0, err
+	}
 	return 0o644, os.MkdirAll(filepath.Dir(full), 0o755)
 }
 
@@ -103,7 +108,7 @@ func (r Real) full(q string, a area) string {
 	return filepath.FromSlash(q)
 }
 
-// In is the module of the folder dir of the repository, with the same rules.
+// In is the module of the folder dir of the repository. All but the folder is as in r.
 func (r Real) In(dir string) (sio.Files, error) {
 	q, a, err := r.rules().where(dir)
 	if err == nil && (a != repo || q == ".") {
@@ -112,9 +117,8 @@ func (r Real) In(dir string) (sio.Files, error) {
 	if err != nil {
 		return nil, err
 	}
-	in := Real{Root: r.full(q, a), Rules: r.Rules, Clock: r.Clock}
-	in.Repo = ""
-	return in, nil
+	r.Root, r.Repo = r.full(q, a), ""
+	return r, nil
 }
 
 func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
@@ -144,16 +148,48 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	full := r.full(q, a)
 	var b []byte
-	if full := r.full(q, a); r.Memory == nil { // the hub's own files are no files of a project
+	switch {
+	case r.Memory == nil: // the hub's own files are no files of a project
 		b, err = ReadWhole(full)
-	} else {
+	case a == repo:
+		if b, err = r.Memory.readFile(full, r.patient); errors.Is(err, errNoFile) {
+			return nil, &sio.Refused{Msg: p + " is no regular file"}
+		}
+	default:
 		b, err = r.Memory.read(full, r.patient)
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}
 	return b, err
+}
+
+// Look: see sio.Files.
+func (r Real) Look(p string, most int) (int64, []byte, error) {
+	q, a, err := r.rules().where(p)
+	if err != nil {
+		return 0, nil, err
+	}
+	fi, err := os.Lstat(r.full(q, a))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return 0, nil, sio.ErrNotFound
+	case err != nil:
+		return 0, nil, err
+	case !fi.Mode().IsRegular():
+		return 0, nil, &sio.Refused{Msg: p + " is no regular file"}
+	case most == 0:
+		return fi.Size(), nil, nil
+	}
+	f, err := os.Open(r.full(q, a))
+	if err != nil {
+		return 0, nil, err
+	}
+	defer f.Close()
+	start, err := io.ReadAll(io.LimitReader(f, int64(most)))
+	return fi.Size(), start, err
 }
 
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that
@@ -426,16 +462,6 @@ func (r Real) List(dir string) ([]string, error) {
 		out = append(out, e.Name())
 	}
 	return out, nil
-}
-
-// Linked says whether p is a link: os.Lstat calls a junction of Windows irregular.
-func (r Real) Linked(p string) bool {
-	q := clean(p)
-	if !abs(q) {
-		q = r.full(q, repo)
-	}
-	fi, err := os.Lstat(filepath.FromSlash(q))
-	return err == nil && fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0
 }
 
 // Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such

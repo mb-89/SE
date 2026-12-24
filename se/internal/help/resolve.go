@@ -7,6 +7,7 @@ package help
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -18,8 +19,8 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/settings"
-	"se/internal/templates"
 )
 
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
@@ -38,8 +39,9 @@ func label(source string) string {
 
 // SettingsOf gives the settings of the project from a value of settings/effective. Help keeps no copy (DEC-U46), and an
 // ask names no chat, so a chat's own value is left out.
-func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
+func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 	var out []*msg.Settings
+	at := map[string]int{}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
@@ -47,7 +49,13 @@ func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
 				msg.NameOf(m)), SettingsName+" holds settings messages",
 				"check the writer of "+SettingsName)
 		}
-		if s.Session == "" {
+		i, twice := at[s.Key]
+		switch {
+		case s.Session != "" && s.Session != chat:
+		case twice: // the value of the chat comes after the one of the project
+			out[i] = s
+		default:
+			at[s.Key] = len(out)
 			out = append(out, s)
 		}
 	}
@@ -67,7 +75,7 @@ func ReadSettings(data []byte) (*msg.Settings, error) {
 // false for any other question; EX1.1's search answers that. The rule for a dotted word, in this order: a setting key
 // is a setting; a help entry's topic is that entry; a first part that names a template of ts is a field; a first part
 // of a setting key is a mistyped setting; else the near keys and fields, if any.
-func Resolve(ss []*msg.Settings, es []Entry, ts *templates.Set, question string) (*msg.Answer, bool) {
+func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*msg.Answer, bool) {
 	var ws []string
 	for _, w := range tokens(question) {
 		if dotted(w) {
@@ -89,7 +97,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts *templates.Set, question string)
 			if a := field(t, rest); a != nil {
 				return a, true
 			}
-			return closest("field "+rest+" in the template "+t.Name+" ("+w+")", settings.Closest(fieldsOf(t), w)), true
+			return closest("field "+rest+" in the template "+t.Def()+" ("+w+")", settings.Closest(fieldsOf(t), w)), true
 		}
 		if firsts[first] {
 			return closest("setting "+w, settings.Closest(keys, w)), true
@@ -102,7 +110,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts *templates.Set, question string)
 }
 
 // names gives every setting key and every <template>.<field> name, and the first parts of the setting keys.
-func names(ss []*msg.Settings, ts *templates.Set) ([]string, map[string]bool) {
+func names(ss []*msg.Settings, ts Templates) ([]string, map[string]bool) {
 	var keys []string
 	firsts := map[string]bool{}
 	for _, s := range ss {
@@ -144,9 +152,9 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 
 // field answers a field path of template t: its value in the merged template and the template that set its top
 // field, named in the link. It gives nil for no such field.
-func field(t *templates.Template, path string) *msg.Answer {
+func field(t *sedoc.Template, path string) *msg.Answer {
 	parts := strings.Split(path, ".")
-	v, ok := t.Value, true
+	v, ok := t.Schema(), true
 	for _, p := range parts {
 		if v, ok = child(v, p); !ok {
 			return nil
@@ -154,10 +162,10 @@ func field(t *templates.Template, path string) *msg.Answer {
 	}
 	src := t.Source(parts[0])
 	if src == "" {
-		src = t.Name
+		src = t.Def()
 	}
 	return &msg.Answer{
-		Text: fmt.Sprintf("%s.%s: %s, source: template", strings.ToLower(t.Name), path, oneLine(v)),
+		Text: fmt.Sprintf("%s.%s: %s, source: template", strings.ToLower(t.Def()), path, oneLine(v)),
 		Link: "se help " + strings.ToLower(src) + " template"}
 }
 
@@ -176,14 +184,10 @@ func child(v cue.Value, name string) (cue.Value, bool) {
 }
 
 // fieldsOf gives the <template>.<field> names of the top-level fields of t.
-func fieldsOf(t *templates.Template) []string {
+func fieldsOf(t *sedoc.Template) []string {
 	var out []string
-	it, err := t.Value.Fields(cue.Optional(true))
-	if err != nil {
-		return nil
-	}
-	for it.Next() {
-		out = append(out, strings.ToLower(t.Name)+"."+it.Selector().Unquoted())
+	for _, n := range t.Fields() {
+		out = append(out, strings.ToLower(t.Def())+"."+n)
 	}
 	return out
 }
@@ -204,81 +208,78 @@ func oneLine(v cue.Value) string {
 	return s
 }
 
-// Templates gives the template set of the one template loader (PS2.1's Load); help has no template path of its own.
-// A template with a finding is left out of the set, as Load does; a load with no set at all is refused.
-func Templates() (*templates.Set, error) {
-	ts, fs := templates.Load(templates.Default())
-	if ts == nil {
-		cause := "the template loader gave no set"
-		if len(fs) > 0 {
-			cause += ": " + fs[0].Cause
-		}
-		return nil, msg.Refuse(errid.HelpTemplates, cause, "a template set that loads",
-			"fix the template files the findings name")
-	}
-	return ts, nil
-}
+// Templates are the templates that an item can name, by the name in lower case (sedoc.Service.ItemTemplates): help has no
+// template path of its own.
+type Templates map[string]*sedoc.Template
+
+// Get gives the template name, or nil.
+func (ts Templates) Get(name string) *sedoc.Template { return ts[strings.ToLower(name)] }
+
+// Names gives the names of the templates, sorted.
+func (ts Templates) Names() []string { return slices.Sorted(maps.Keys(ts)) }
 
 // TemplateEntries gives one help entry per template of ts, kind template, topic "<name> template": its help text,
 // its parents, its version and its fields, each field set by a parent with that parent.
-func TemplateEntries(ts *templates.Set) []Entry {
+func TemplateEntries(ts Templates) []Entry {
 	var out []Entry
 	for _, n := range ts.Names() {
 		t := ts.Get(n)
-		var doc []string
-		for _, d := range t.Value.Doc() {
-			doc = append(doc, strings.TrimSpace(d.Text()))
-		}
-		text := strings.Join(doc, " ") + " A step, a command or a form of SE makes such an item; se doc create makes documents only."
-		if p := strings.TrimPrefix(text, "#"+t.Name+" "); p != text {
-			text = "The template " + t.Name + " " + p
+		text, name := t.Doc()+" A step, a command or a form of SE makes such an item; se doc create makes documents only.", strings.ToLower(t.Def())
+		for _, start := range []string{t.Def() + " ", "#" + t.Def() + " "} {
+			if p, ok := strings.CutPrefix(text, start); ok {
+				text = "The template " + t.Def() + " " + p
+			}
 		}
 		var fields []string
 		for _, f := range fieldsOf(t) {
-			f = strings.TrimPrefix(f, strings.ToLower(t.Name)+".")
-			if src := t.Source(f); src != "" && src != t.Name {
+			f = strings.TrimPrefix(f, name+".")
+			if src := t.Source(f); src != "" && src != t.Def() {
 				f += " (from " + src + ")"
 			}
 			fields = append(fields, f)
 		}
-		parts := []string{text}
+		var parts []string
+		if text != "" {
+			parts = append(parts, text)
+		}
 		if len(t.Parents) > 0 {
 			parts = append(parts, "Parents: "+strings.Join(t.Parents, ", ")+".")
 		}
-		parts = append(parts, "Version: "+t.Version+".", "Fields: "+strings.Join(fields, ", ")+".",
-			"se help "+strings.ToLower(t.Name)+".<field> resolves a field.")
-		out = append(out, Entry{Topic: strings.ToLower(t.Name) + " template", Kind: "template",
-			Text: strings.Join(parts, " ")})
+		parts = append(parts, "Version: "+t.Ref()+".", "Fields: "+strings.Join(fields, ", ")+".",
+			"se help "+name+".<field> resolves a field.")
+		out = append(out, Entry{Topic: name + " template", Kind: "template", Text: strings.Join(parts, " ")})
 	}
 	return out
 }
 
 // FieldEntries gives one help entry per top-level field of each template of ts, kind field, topic "<template>.<field>": its
 // help text, the values that it takes, whether an item must have it, and the template that set it.
-func FieldEntries(ts *templates.Set) []Entry {
+func FieldEntries(ts Templates) []Entry {
 	var out []Entry
 	for _, n := range ts.Names() {
 		t := ts.Get(n)
-		props, _ := t.Schema["properties"].(map[string]any)
-		must, _ := t.Schema["required"].([]any)
+		must := map[string]bool{}
+		for _, e := range t.Check(map[string]any{}, sedoc.Complete) {
+			must[e.Field()] = true // an empty item lacks what every item must have
+		}
 		for _, topic := range fieldsOf(t) {
 			f := topic[strings.Index(topic, ".")+1:]
 			var parts []string
-			p, _ := props[f].(map[string]any)
-			if d, _ := p["description"].(string); d != "" {
-				parts = append(parts, d)
+			c, listed := t.Choices(f)
+			if c.Doc != "" {
+				parts = append(parts, c.Doc)
 			}
-			if vs, _ := p["enum"].([]any); len(vs) > 0 {
-				one := make([]string, len(vs))
-				for i, v := range vs {
-					one[i] = fmt.Sprint(v)
+			if listed && !c.Bool {
+				of := "One of: "
+				if c.List {
+					of = "Each one of: "
 				}
-				parts = append(parts, "One of: "+strings.Join(one, ", ")+".")
+				parts = append(parts, of+strings.Join(c.Values, ", ")+".")
 			}
-			if slices.Contains(must, any(f)) {
+			if must[f] {
 				parts = append(parts, "Required.")
 			}
-			if src := t.Source(f); src != "" && src != t.Name {
+			if src := t.Source(f); src != "" && src != t.Def() {
 				parts = append(parts, "From the template "+src+".")
 			}
 			out = append(out, Entry{Topic: topic, Kind: "field", Text: strings.Join(parts, " "),
@@ -318,9 +319,9 @@ func dotted(w string) bool {
 // what its template says of itself, and the command that makes it.
 func DocumentEntries() []Entry {
 	var out []Entry
-	for _, d := range templates.Documents() {
+	for _, d := range documents() {
 		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(d.Name), "-", " ") + " document", Kind: "document",
-			Text: d.Says + " se doc create " + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
+			Text: d.Says + " se doc create se-std/" + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
 	}
 	return out
 }

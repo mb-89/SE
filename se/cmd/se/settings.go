@@ -1,7 +1,6 @@
 package main
 
 import (
-	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
@@ -23,7 +22,7 @@ func startSettings(f sio.Files, h sio.Hub, c sio.Clock) (stop func()) {
 	if err != nil {
 		return func() {}
 	}
-	if stop, err = (&settings.Service{Port: p, Files: f, Elsewhere: app.OwnSettings()}).Serve(c); err != nil {
+	if stop, err = (&settings.Service{Port: p, Files: f}).Serve(c); err != nil {
 		return func() {}
 	}
 	return stop

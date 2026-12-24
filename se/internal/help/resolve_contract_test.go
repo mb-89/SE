@@ -34,10 +34,10 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
 	}
-	if ss, err := SettingsOf(v); err != nil || len(ss) == 0 {
+	if ss, err := SettingsOf(v, ""); err != nil || len(ss) == 0 {
 		t.Fatalf("SettingsOf the default: %d settings, %v", len(ss), err)
 	}
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 func TestContractSettingsReadsTheExample(t *testing.T) {
 	h := hubkit.New(t, instance)
 	h.Given(SettingsName, sessionSetting)
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestContractSettingsReadsTheExample(t *testing.T) {
 		t.Errorf("on the example: %q", a.Text)
 	}
 	kit.Expects(t, func(m msg.Message) error {
-		_, err := SettingsOf(sio.Value{Name: SettingsName, Messages: []msg.Message{m}, Provided: true})
+		_, err := SettingsOf(sio.Value{Name: SettingsName, Messages: []msg.Message{m}, Provided: true}, "")
 		return err
 	}, sessionSetting, "key", "value", "source")
 	h.Done()

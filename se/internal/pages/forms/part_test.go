@@ -8,9 +8,13 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/errid"
+	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages/data"
 	"se/internal/pages/forms/widgets"
@@ -47,6 +51,20 @@ func TestSnapshotOfAnItem(t *testing.T) {
 	_, err = ask("F9")
 	if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.PagesFormGone {
 		t.Errorf("an ID that nothing has: %v", err)
+	}
+	// the project gets a template of its own, and the next form is of that one
+	_ = w.tree.Seed("templates/module.yaml", []byte("templates:\n  data: [requirement]\n"))
+	_ = w.tree.Seed("templates/requirement/content.cue", []byte("template: {name: \"requirement\", version: \"1.0.0\", extends: \"se-std/item/requirement\"}\n\n#Requirement: open & {\n\t// Who answers.\n\towner!: string\n}\n"))
+	ms, err := ask("new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := w.tree.Read(ms[0].(*msg.Answer).Link); !strings.Contains(string(b), "project/requirement@1.0.0") {
+		t.Error("the form is not of the template that the project has now")
+	}
+	stop()
+	if _, err := ask("new"); err == nil {
+		t.Error("a form is made after the stop")
 	}
 }
 
@@ -102,7 +120,7 @@ func TestAPageNeedsObs(t *testing.T) {
 			t.Errorf("%v; want %q", err, want)
 		}
 	}
-	if s := styleOf(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
+	if s := sio.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
 		t.Errorf("the style is %s", s)
 	}
 }
@@ -145,7 +163,7 @@ func TestAPersonReadsWords(t *testing.T) {
 		for _, x := range markup.Split(string(page), -1) {
 			say("the page", html.UnescapeString(x))
 		}
-		fields, err := widgets.Fields(k.schema, map[string]any{})
+		fields, err := widgets.Fields(k.Schema(), map[string]any{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,5 +202,38 @@ func TestAPersonReadsWords(t *testing.T) {
 	}
 	for _, n := range slices.Sorted(maps.Keys(doc)) {
 		broken("/"+n, doc[n])
+	}
+}
+
+// Two projects, or two tasks of one, can make a page at the same time: each has a file of its own in the temp folder.
+func TestTwoPagesAtOnceHaveAFileEach(t *testing.T) {
+	tree := files.NewFake(files.Rules{Temp: "/tmp"})
+	for _, name := range []string{"style.css", "assets.json"} {
+		if err := tree.Seed("/tmp/style/"+name, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	make := func(text string, meanwhile func()) (page string) {
+		run := programs.NewFake()
+		run.TeachProgram("obs-document", func([]string, string) sio.Result { return sio.Result{} })
+		run.TeachProgram("obs-html", func(args []string, _ string) sio.Result {
+			if err := tree.Seed(args[1], []byte(text)); err != nil {
+				t.Fatal(err)
+			}
+			meanwhile()
+			return sio.Result{}
+		})
+		f := frame.Frame{Files: tree, Clock: clock.NewFake(time.Unix(0, 0)), Style: "/tmp/style", Temp: "/tmp",
+			Programs: func([]string) frame.Runner { return run }}
+		b, err := builder(f, func(string) bool { return true })(frame.Page{Title: "T", Views: []frame.View{{Note: frame.Note{Slug: "n", Title: "N", Body: "b"}}}})
+		if err != nil {
+			t.Errorf("the page %q: %v", text, err)
+		}
+		return string(b)
+	}
+	other := ""
+	first := make("<html>one</html>", func() { other = make("<html>two</html>", func() {}) })
+	if first != "<html>one</html>" || other != "<html>two</html>" {
+		t.Errorf("the pages are %q and %q", first, other)
 	}
 }

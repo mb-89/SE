@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	sio "se/internal/io"
@@ -90,13 +91,21 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	}}
 	var worked []string
 	work := func(ev sio.Event, _ map[string]string) sio.Answer {
+		if ev.Kind == "prompt" { // it brings back the settings of the chat
+			return sio.Answer{Event: ev.Kind}
+		}
 		if ev.Kind != "post-tool" || ev.Name != "Edit" || ev.Chat != "s-1" || ev.Cwd != "/work/proj" {
 			t.Errorf("work on %+v; want that of an edit in the session", ev)
 		}
 		worked = append(worked, ev.Args)
 		return sio.Answer{Event: ev.Kind}
 	}
-	b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld(), Work: work}, true }}
+	var mu sync.Mutex
+	var logged []string // each time has its line in the log of the project, in no order
+	b := Bridge{Env: idEnv(""), Missed: m,
+		At: func(string) (Place, bool) {
+			return Place{Hub: failing{}, Files: barWorld(), Work: work, Passed: func(n int, _ string) { mu.Lock(); defer mu.Unlock(); logged = append(logged, fmt.Sprint(n)) }}, true
+		}}
 	route := func(event, more string) {
 		got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","transcript_path":"/t/s-1.jsonl","hook_event_name":"`+event+`"`+more+`}`),
 			barHeaders().Get)
@@ -121,6 +130,10 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	route("UserPromptSubmit", `,"prompt":"go on"`)
 	if want := []int{1, 4, 5, 7}; !slices.Equal(told, want) {
 		t.Errorf("told %v; want %v", told, want)
+	}
+	slices.Sort(logged)
+	if want := []string{"1", "1", "2", "3"}; !slices.Equal(logged, want) {
+		t.Errorf("in the log: %q; want %q", logged, want)
 	}
 	if want := []int64{0, 100, 180}; !slices.Equal(reads, want) {
 		t.Errorf("read from %v; want %v", reads, want)

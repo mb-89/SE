@@ -99,7 +99,7 @@ func New() (*Checker, error) {
 	c.forms = map[Form]cue.Value{
 		FormIsland:   def("#Island"),
 		FormReturned: def("#Returned"),
-		FormOverlay:  c.schema.Unify(def("#Authored")).Unify(c.setForm),
+		FormOverlay:  c.schema.Unify(def("#Authored")).Unify(def("#Own")),
 	}
 	for _, v := range c.forms {
 		if err := v.Err(); err != nil {
@@ -107,12 +107,6 @@ func New() (*Checker, error) {
 		}
 	}
 	return c, nil
-}
-
-// Defines tells whether CUE gave the definition def (for example "#comment") from obs's schema.
-func (c *Checker) Defines(def string) bool {
-	v := c.schema.LookupPath(cue.ParsePath(def))
-	return v.Exists() && v.Validate() == nil
 }
 
 func refuse(f Form, cause string) error {
@@ -203,8 +197,8 @@ func plain(errs []cueerrors.Error) string {
 	for _, e := range errs {
 		if r := ruleOf(e.Path()); r == "" {
 			return schemaCause(e)
-		} else if rule == "" {
-			rule = r
+		} else if rule == "" || strings.HasSuffix(r, " is used twice") && !strings.HasSuffix(rule, " is used twice") {
+			rule = r // an id that is there twice breaks the other rules too
 		}
 	}
 	return rule

@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -24,6 +25,7 @@ type memDoor struct {
 	f      *files.Fake
 	mods   fs.FS         // the folder of the installed modules
 	slow   chan struct{} // greet slow waits for it
+	came   chan struct{} // closes when greet slow runs
 	mu     sync.Mutex
 	starts []string // the session of each process
 	ends   int
@@ -69,10 +71,16 @@ func (l *memLines) Ask(line []byte, _ time.Duration) ([]byte, error) {
 	var r struct {
 		Cmd   string
 		Args  []string
-		Stdin string
+		Stdin *string
 	}
 	if err := json.Unmarshal(line, &r); err != nil {
 		return nil, err
+	}
+	said := ""
+	if r.Stdin != nil {
+		if said = *r.Stdin; !slices.Contains(r.Args, "-") { // as se-flow answers
+			return []byte(`{"id":1,"ok":false,"error":"the request has \"stdin\" but no argument \"-\" to take it; expected \"-\"; remedy: drop stdin"}`), nil
+		}
 	}
 	switch {
 	case r.Cmd == "greet" && len(r.Args) == 1 && r.Args[0] == "end":
@@ -81,9 +89,10 @@ func (l *memLines) Ask(line []byte, _ time.Duration) ([]byte, error) {
 		return nil, &sio.Late{Limit: callLimit}
 	case r.Cmd == "greet":
 		if len(r.Args) == 1 && r.Args[0] == "slow" {
+			close(l.d.came)
 			<-l.d.slow
 		}
-		return json.Marshal(map[string]any{"id": 1, "ok": true, "text": "hello", "answer": map[string]any{"hello": strings.Join(r.Args, " "), "session": l.session, "said": r.Stdin}})
+		return json.Marshal(map[string]any{"id": 1, "ok": true, "text": "hello", "answer": map[string]any{"hello": strings.Join(r.Args, " "), "session": l.session, "said": said}})
 	}
 	return []byte(`{"id":1,"ok":false,"error":"sample: fail refuses; expected another command; remedy: greet"}`), nil
 }
@@ -93,19 +102,21 @@ func (l *memLines) Kill() { l.End() }
 
 func started(t *testing.T, texts map[string]string) (*hubkit.Hub, *memDoor) {
 	t.Helper()
-	h, d := hubkit.New(t, ModuleName), &memDoor{f: tree(t, texts), slow: make(chan struct{})}
+	h, d := hubkit.New(t, ModuleName), &memDoor{f: tree(t, texts), slow: make(chan struct{}), came: make(chan struct{})}
 	t.Cleanup(Start(h.Hub(), d, nil))
 	return h, d
 }
 
 // call asks tool/run as an agent of the session.
 func call(h *hubkit.Hub, session, tool, command string, args ...string) (string, error) {
-	words := make([]any, len(args))
+	words, stdin := make([]any, len(args)), ""
 	for i, a := range args {
-		words[i] = a
+		if words[i] = a; a == "-" {
+			stdin = "a text"
+		}
 	}
 	ms, err := h.AskAs("agent", RunName, &msg.Request{Kind: RunName, Actor: "agent", Session: session,
-		Args: map[string]any{"tool": tool, "command": command, "args": words, "stdin": "a text"}})
+		Args: map[string]any{"tool": tool, "command": command, "args": words, "stdin": stdin}})
 	if err != nil {
 		return "", err
 	}
@@ -126,24 +137,39 @@ func refusal(t *testing.T, err error, id errid.ID, want ...string) {
 }
 
 // T1 (F66.a): a request on the hub reaches the command of the tool file, in the process of its session.
+// serves: F66.a
 func TestAHubRequestReachesTheTool(t *testing.T) {
 	h, d := started(t, map[string]string{"greeter": sample(t)})
 	for range 2 {
-		if got, err := call(h, "s-1", "greeter", "greet", "bob"); err != nil || got != `{"hello":"bob","said":"a text","session":"s-1"}` {
+		if got, err := call(h, "s-1", "greeter", "greet", "bob"); err != nil || got != `{"hello":"bob","said":"","session":"s-1"}` {
 			t.Fatalf("%q %v", got, err)
 		}
+	}
+	if got, err := call(h, "s-1", "greeter", "greet", "-"); err != nil || !strings.Contains(got, `"said":"a text"`) {
+		t.Fatalf("a text on the input: %q %v", got, err)
 	}
 	_, err := call(h, "s-1", "greeter", "fail")
 	refusal(t, err, errid.ToolfileSaid, "sample: fail refuses", "another command", "greet")
 	slow := make(chan error, 1)
 	go func() { _, err := call(h, "s-1", "greeter", "greet", "slow"); slow <- err }()
-	if got, err := call(h, "s-2", "greeter", "greet", "eve"); err != nil || !strings.Contains(got, `"session":"s-2"`) {
-		t.Errorf("another session beside a slow command: %q %v", got, err)
-	}
+	<-d.came // so the other session does not come first
+	beside := make(chan error, 1)
+	go func() {
+		got, err := call(h, "s-2", "greeter", "greet", "eve")
+		if err == nil && !strings.Contains(got, `"session":"s-2"`) {
+			err = errors.New(got)
+		}
+		beside <- err
+	}()
 	select {
+	case err := <-beside:
+		if err != nil {
+			t.Errorf("another session beside a slow command: %v", err)
+		}
 	case err := <-slow:
-		t.Errorf("the slow command came back: %v", err)
-	default:
+		t.Fatalf("the slow command came back: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Error("another session waits behind a slow command")
 	}
 	close(d.slow)
 	if err := <-slow; err != nil {
@@ -231,6 +257,7 @@ func TestAnInstalledModuleIsRegisteredToo(t *testing.T) {
 }
 
 // T4 (F66.c): the tool stands in registry/manifests when the hub opened the workspace, before any request.
+// serves: F66.b, F66.c
 func TestRegisteredWhenTheHubStarts(t *testing.T) {
 	h, d := started(t, map[string]string{"greeter": sample(t)})
 	elements := elements(h)

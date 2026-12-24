@@ -38,13 +38,16 @@ func inOwn(t *testing.T, has func(p string) bool, fn func(p string, b []byte)) {
 	}
 }
 
-// noTestYet are the requirements of SE that no test names, each with its reason. Take a line off once a test does.
+// noTestYet are the requirements of SE that no test names, each with its reason. Take a line off once a test does. ch6/i2/untestable-requirements.md
+// says for each what a test could check.
 func noTestYet() map[string]string {
 	return map[string]string{
-		"F58": "the plan is issues now, and SE makes no streams of them",
-		"F66": "not built: its design waits for the person",
-		"IF8": "a person shows it: speech that people understand, in a test call",
-		"Q1":  "an analysis of benchmark runs, which cost money",
+		"C11": "SE calculates no value of a document any more",
+		"F55": "SE has no benchmark any more",
+		"F58": "the flow tool makes the streams, and its tests are in the repository of se-flow",
+		"F63": "SE has no named values any more",
+		"IF7": "SE has no benchmark any more",
+		"Q1":  "an analysis of benchmark runs, and SE has no benchmark any more",
 		"Q22": "no rewrite target names a package now",
 	}
 }
@@ -90,6 +93,7 @@ func ownPaths() map[string]string {
 		"se/internal/resolve/module.go":           "the name of a built-in file in an error",
 		"se/internal/state/model.go":              "the name of a built-in file in an error",
 		"se/internal/testkit/real/build.go":       "a test tool, which builds the programs of SE",
+		"se/internal/testkit/real/named/named.go": "a test tool, which finds the tests of SE by the test kit that they use",
 		"se/internal/testsel/canrun.go":           "it asks whether the project is SE",
 	}
 }

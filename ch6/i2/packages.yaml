@@ -1,6 +1,6 @@
 # 6.4 Work packages, iteration 2: the cut. Draft; published when the cut is done (CR-19).
 # Each preliminary card of prelim/plan.yaml is a group here and keeps its ID; its work packages are GROUP.n, and a
-# group of one package keeps the group ID. New groups take new IDs. cut64.py checks this file and writes packages.md.
+# group of one package keeps the group ID. New groups take new IDs. packages.md shows them as tables.
 #
 # A card is prepared, not designed (DEC-U30): a worker writes the design input in the loop from it. Calibration: a
 # waiting card is about 40 words. Fields:
@@ -16,15 +16,9 @@
 #   names    the standard names of se/internal/msg/contracts.cue it writes or answers (6.3)
 #   refs     only where the inputs do not lead there: a source and what to look for in it
 #   open     inherited open points, each with where it came from
-#   trivial  true for boilerplate: it goes from the plan to the merge under the plan bless (F56.g)
 # A group sets element, review and phase for its packages; a package may override them.
 # review: person, or agent for enablers and spikes. A package id is unique in the whole file; verify65.py refuses a
 # duplicate.
-#
-# Trivial (F56.g, DEC-U32): the planner marks a work package trivial only where it is boilerplate (a port, an adapter
-# or a generator behind fixed contracts), meets the person nowhere and needs no decision. The person's plan bless
-# covers both its tabs; SE merges it when its own test run passes. cut64.py refuses a mark that breaks the rule below.
-person_facing: [IF4, IF5, IF8, F4.c, F15, F56, F60, F61, F62, F64, Q9, Q20]
 
 # Met by every package rather than one: each design input names how it keeps them.
 cross_cutting: [C5, C6, C10, C12, Q5, Q8, Q11, Q17]
@@ -117,8 +111,8 @@ groups:
     phase: enabler
     review: person
     packages:
-      PL1.1: {title: Plan read and checked, kind: tool, serves: [F57.a], in: [IS1.1], estimate_min: 120, do: "Read the plan from the issues and check it.", out: plan check, where: [se/internal/plan/read.go], test: "a cycle, a missing field, an uncovered requirement and a missing enabler phase each give one finding; same findings as cut64.py on this cut"}
-      PL1.2: {title: Schedule by count, kind: tool, serves: [F58.a], in: [PL1.1], estimate_min: 75, do: "Schedule the packages by count on N workers, enablers first.", out: schedule, where: [se/internal/plan/schedule.go], test: "same order as cut64.py; its own tests pass on Windows and Linux before a worker uses it", names: [plan/schedule]}
+      PL1.1: {title: Plan read and checked, kind: tool, serves: [F57.a], in: [IS1.1], estimate_min: 120, do: "Read the plan from the issues and check it.", out: plan check, where: [se/internal/plan/read.go], test: "a cycle, a missing field, an uncovered requirement and a missing enabler phase each give one finding; same findings as the cut had"}
+      PL1.2: {title: Schedule by count, kind: tool, serves: [F58.a], in: [PL1.1], estimate_min: 75, do: "Schedule the packages by count on N workers, enablers first.", out: schedule, where: [se/internal/plan/schedule.go], test: "same order as the rounds of packages.md; its own tests pass on Windows and Linux before a worker uses it", names: [plan/schedule]}
       PL1.3: {title: Card checks, kind: tool, serves: [F57.h], in: [PL1.1], estimate_min: 45, do: "Warn on long cards and on two unordered packages owning one file.", out: card checks, where: [se/internal/plan/cards.go], test: "a 120-word card and a shared file outside the registration points each give a warning"}
       PL1.4: {title: Projection, kind: feature, serves: [F58.b], in: [PL1.2, IS1.4], estimate_min: 90, do: "Project each stream's end from packages left and measured times.", out: projection, where: [se/internal/plan/projection.go], test: "projections with and without a deadline; no measured time in the repository"}
 
@@ -131,7 +125,7 @@ groups:
       IS1.1: {title: Issues from the cut, kind: tool, serves: [IF6.b, DEC-9d], in: [SP4], estimate_min: 90, do: "Write one issue per package with label and blocked-by links.", out: plan as issues, where: [se/internal/issues/write.go], test: "this cut round-trips through sandbox issues"}
       IS1.2: {title: Worker skill, kind: tool, serves: [F57.d, C1.a], in: [IS1.1, PC1], estimate_min: 120, do: "Take issue N, work, write output and field report back once.", out: worker skill, where: [se/process/skills/worker/], test: "a sandbox package goes from issue to dev; one read, conditional checks, one write; a planted private value removed"}
       IS1.3: {title: The brief, kind: tool, serves: [F54.c], in: [IS1.2, SH1.1, WE1.1], estimate_min: 45, do: "Give each worker its card, shell, worktree step and standing rules.", out: brief template, where: [se/process/skills/worker/brief.md], test: "a brief names the shell and the worktree step and carries the DEC-U29 rules", refs: ["ch5/i2/records.md DEC-U29: the brief rules"]}
-      IS1.4: {title: Measured time, kind: tool, serves: [F57.h], in: [IS1.2, LOG1.1], estimate_min: 40, do: "Log each worker's start and done in the local log.", out: measured times, where: [se/internal/issues/timing.go], test: "start and done reach the local log and no file of the repository or issue", trivial: true}
+      IS1.4: {title: Measured time, kind: tool, serves: [F57.h], in: [IS1.2, LOG1.1], estimate_min: 40, do: "Log each worker's start and done in the local log.", out: measured times, where: [se/internal/issues/timing.go], test: "start and done reach the local log and no file of the repository or issue"}
 
   MF1:
     title: Element manifests
@@ -235,9 +229,9 @@ groups:
     phase: enabler
     review: person
     packages:
-      RG1.1: {title: Registry, kind: port, serves: [C5, DEC-3a], in: [MF1.2], estimate_min: 75, do: "Register every tool once from the manifests, with its purpose.", out: registry, where: [se/internal/registry/], test: "each tool a story uses is registered once; each old tool not ported is listed as dropped", trivial: true}
+      RG1.1: {title: Registry, kind: port, serves: [C5, DEC-3a], in: [MF1.2], estimate_min: 75, do: "Register every tool once from the manifests, with its purpose.", out: registry, where: [se/internal/registry/], test: "each tool a story uses is registered once; each old tool not ported is listed as dropped"}
       RG1.2: {title: Command line, kind: port, element: Command line, serves: [IF4.b, Q20], in: [RG1.1], estimate_min: 90, do: "Generate the se commands from the registry, each with -h.", out: se command line, where: [se/internal/cli/], test: "every story command runs and prints its help with -h; a command appears only where it declares a place"}
-      RG1.3: {title: MCP tools, kind: port, element: Agent binding, serves: [IF1.a], in: [RG1.1], estimate_min: 75, do: "Generate the MCP tools from the registry.", out: MCP server, where: [se/internal/mcp/], test: "each registered tool is reachable over MCP with its schema", trivial: true}
+      RG1.3: {title: MCP tools, kind: port, element: Agent binding, serves: [IF1.a], in: [RG1.1], estimate_min: 75, do: "Generate the MCP tools from the registry.", out: MCP server, where: [se/internal/mcp/], test: "each registered tool is reachable over MCP with its schema"}
       RG1.4: {title: Corrected input, kind: feature, serves: [F33], in: [RG1.1], estimate_min: 60, do: "Correct input without doubt and report the correction.", out: input correction, where: [se/internal/registry/correct.go], test: "a near miss is corrected and reported; a two-way miss is refused"}
       RG1.5: {title: Progress, kind: feature, serves: [Q15], in: [RG1.1], estimate_min: 45, do: "Report progress for every operation over one second.", out: progress reports, where: [se/internal/registry/progress.go], test: "a two-second operation reports progress at least once"}
       RG1.6: {title: The shell's y/N prompt, kind: feature, element: Command line, serves: [F64.b], in: [RG1.2], estimate_min: 45, do: "Ask y/N in the shell as one proof of a person.", out: confirmation prompt, where: [se/internal/cli/confirm.go], test: "a reserved act from the shell needs the prompt; piped input is refused"}
@@ -334,9 +328,9 @@ groups:
     element: Version control
     review: person
     packages:
-      VC2.1: {title: Checkpoint commit, kind: port, serves: [F4.b, DEC-4b, Q19.a], in: [VC1.1], estimate_min: 75, do: "Commit a checkpoint with handover trailer and input hashes, own paths only.", out: checkpoints, where: [se/internal/vc/checkpoint.go], test: "other changes in the tree stay out of the checkpoint", trivial: true}
+      VC2.1: {title: Checkpoint commit, kind: port, serves: [F4.b, DEC-4b, Q19.a], in: [VC1.1], estimate_min: 75, do: "Commit a checkpoint with handover trailer and input hashes, own paths only.", out: checkpoints, where: [se/internal/vc/checkpoint.go], test: "other changes in the tree stay out of the checkpoint"}
       VC2.2: {title: Resume from the last checkpoint, kind: port, serves: [F4.c, DEC-4c], in: [VC2.1], estimate_min: 60, do: "Report the last checkpoint and what follows it at session start.", out: resume report, where: [se/internal/vc/resume.go], test: "after a crash, resume names the last checkpoint on another machine too"}
-      VC2.3: {title: Push at every gate, kind: feature, serves: [F4.b], in: [VC2.1, VC1.2], estimate_min: 40, do: "Push the state at every gate.", out: gate push, where: [se/internal/vc/gatepush.go], test: "a new machine gets the state of the last gate", trivial: true}
+      VC2.3: {title: Push at every gate, kind: feature, serves: [F4.b], in: [VC2.1, VC1.2], estimate_min: 40, do: "Push the state at every gate.", out: gate push, where: [se/internal/vc/gatepush.go], test: "a new machine gets the state of the last gate"}
       VC2.4: {title: Decision and change request records, kind: feature, serves: [F8.d, F37.a, F37.g], in: [VC1.1, IT1.3], estimate_min: 60, do: "Record decisions and change requests as files at once.", out: records, where: [se/internal/vc/records.go], test: "a decision keeps options and reason; a dropped idea's request is closed, not deleted"}
       VC2.5: {title: Unique IDs, kind: feature, serves: [F8.d, F37.a, DEC-U85], in: [VC2.4], estimate_min: 120, do: "Give out unique IDs for a known prefix, atomic and offline; records take their IDs from it.", out: id service, where: [se/internal/vc/ids.go], test: "two takers at once never get the same ID; it works with no hub and no network; an unknown prefix is refused unless it comes with a description; records no longer claim numbers"}
       VC2.6: {title: Agents take an ID, kind: feature, serves: [F8.d, F37.a, DEC-U85, DEC-U88], in: [VC2.5], estimate_min: 120, do: "Give agents and people new IDs through se id and the request ids/take; find an ID made by hand.", out: id command and request, where: [se/internal/vc/ids.go, se/cmd/se/], test: "se id REQ gives a new ID; a hand-made ID gives ids-002", names: [ids/take]}
@@ -372,11 +366,11 @@ groups:
     element: Settings
     review: person
     packages:
-      ST1.1: {title: Resolve with the source, kind: port, serves: [F11.e, DEC-7a, DEC-U13], in: [MF1.2], estimate_min: 75, do: "Resolve each parameter chat over project over default, with its source.", out: effective settings, where: [se/internal/settings/resolve.go], test: "one setting in three places resolves in order; a hand edit applies at the next read", names: [settings/effective], trivial: true}
+      ST1.1: {title: Resolve with the source, kind: port, serves: [F11.e, DEC-7a, DEC-U13], in: [MF1.2], estimate_min: 75, do: "Resolve each parameter chat over project over default, with its source.", out: effective settings, where: [se/internal/settings/resolve.go], test: "one setting in three places resolves in order; a hand edit applies at the next read", names: [settings/effective]}
       ST1.2: {title: cfg get and cfg set, kind: feature, serves: [F11.a, F11.f, F11.g], in: [ST1.1, IT3.2], estimate_min: 75, do: "Get and set settings by key or query, with --batch.", out: cfg commands, where: [se/internal/settings/cfg.go], test: "a two-match query changes nothing without --batch; cfg get * shows scope and setter", names: [cfg/get, cfg/set]}
       ST1.3: {title: Chat overrides that hold, kind: feature, serves: [F11.b, F8.e], in: [ST1.2], estimate_min: 60, do: "Keep a chat setting after compaction, resume and restart.", out: chat overrides, where: [se/internal/settings/chat.go], test: "it holds after a resume and is gone in a new chat"}
       ST1.4: {title: Record and reserve changes, kind: feature, serves: [F11.c, F11.d, F11.i, Q10], in: [ST1.2, PS3.1], estimate_min: 75, do: "Log every change; reserve project changes; require --why for guards.", out: change records, where: [se/internal/settings/record.go], test: "an agent's project change is refused; a guard change without a reason is refused"}
-      ST1.5: {title: se.toml migrated, kind: port, serves: [DEC-U13], in: [ST1.1], estimate_min: 30, do: "Migrate se.toml to se.yaml once.", out: migration, where: [se/internal/settings/migrate.go], test: "after one run se.toml is gone and every value is in se.yaml", trivial: true}
+      ST1.5: {title: se.toml migrated, kind: port, serves: [DEC-U13], in: [ST1.1], estimate_min: 30, do: "Migrate se.toml to se.yaml once.", out: migration, where: [se/internal/settings/migrate.go], test: "after one run se.toml is gone and every value is in se.yaml"}
       ST1.6: {title: Components in se.yaml, kind: feature, serves: [F11.h], in: [ST1.1, VC1.1], estimate_min: 90, do: "Find components on the remotes and pin them in se.yaml.", out: component list, where: [se/internal/settings/components.go], test: "a component on a remote is found and pinned; a development-only one only in its host's clone"}
       ST1.7: {title: Editable mode, kind: feature, serves: [F11.j], in: [ST1.6], estimate_min: 75, do: "Install a component from a local path in editable mode, per clone.", out: editable installs, where: [se/internal/settings/editable.go], test: "two clones on one machine, one editable, run different builds"}
       ST1.8: {title: Settings types from CUE, kind: port, serves: [DEC-U57, F11.e], in: [MSG1.4, ST1.5], estimate_min: 90, do: "Take the settings types and defaults from CUE; SE keeps only precedence and source; delete the hand-written types.", out: CUE settings types, where: [se/internal/settings/], test: "every setting resolves with the same value and source as today"}
@@ -536,8 +530,8 @@ groups:
     element: Agent binding
     review: person
     packages:
-      AB1.1: {title: Harness plugin, kind: port, serves: [IF1.g, DEC-3a, DEC-3d], in: [RG1.3], estimate_min: 75, do: "Generate the harness plugin from the registry and register it.", out: harness plugin, where: [se/internal/agent/plugin/], test: "the plugin installs in Claude Code with the MCP entry and is gone after uninstall", trivial: true}
-      AB1.2: {title: Hook client, kind: port, serves: [IF1.b, DEC-3b], in: [HUB1.2, MSG1.2], estimate_min: 75, do: "Turn each hook event into a hub message and a verdict into the answer.", out: se-hook client, where: [se/cmd/se-hook/], test: "a recorded session passes through; under 50 ms per call", names: [session/events], trivial: true}
+      AB1.1: {title: Harness plugin, kind: port, serves: [IF1.g, DEC-3a, DEC-3d], in: [RG1.3], estimate_min: 75, do: "Generate the harness plugin from the registry and register it.", out: harness plugin, where: [se/internal/agent/plugin/], test: "the plugin installs in Claude Code with the MCP entry and is gone after uninstall"}
+      AB1.2: {title: Hook client, kind: port, serves: [IF1.b, DEC-3b], in: [HUB1.2, MSG1.2], estimate_min: 75, do: "Turn each hook event into a hub message and a verdict into the answer.", out: se-hook client, where: [se/cmd/se-hook/], test: "a recorded session passes through; under 50 ms per call", names: [session/events]}
       AB1.3: {title: Identify at start, kind: feature, serves: [F1.b], in: [AB1.2], estimate_min: 30, do: "Name SE and its documentation in the first message where no status bar shows.", out: start identification, where: [se/internal/agent/start/identify.go], test: "the first message or the status bar shows both"}
       AB1.4: {title: Guidance to the agent, kind: feature, serves: [IF1.c], in: [AB1.2, PS1.2], estimate_min: 60, do: "Give the agent only the guidance its step needs, with the step's model in the step context (PS1.3 finding).", out: guidance delivery, where: [se/internal/agent/guidance.go], test: "a session's loaded guidance matches its step"}
       AB1.5: {title: Hook as a bridgehead, kind: port, serves: [DEC-U84, DEC-U86, IF1.b, DEC-3b], in: [AB1.2, SP13], estimate_min: 120, do: "Make the hook a bridgehead: HTTP hooks on Claude Code to a loopback TCP port that a door module on the hub owns, a thin forwarder for SessionStart and Copilot; the daemon answers pass unless a filter for the event type catches it; port, then delete the CUE and the rules in se-hook.", out: bridgehead hook, where: [se/cmd/se-hook/, se/internal/agent/plugin/, se/internal/hub/], test: "with no daemon every call passes; a recorded session passes through with the same verdicts; under 5 ms per call; one bad hook entry never drops the settings file", names: [findings/hub]}
@@ -549,15 +543,15 @@ groups:
     packages:
       AB2.1: {title: Start port, kind: feature, serves: [C1.e, IF1.d, DEC28], in: [HUB1.2, IS1.3], estimate_min: 75, do: "Start a session for a package with its brief, through adapters best first.", out: start port and fake, where: [se/internal/agent/start/port.go], test: "a refused start falls to the next adapter; never a sub-agent", names: [session/start]}
       AB2.2: {title: ACP adapter, kind: feature, serves: [DEC-3c, DEC19, DEC23], in: [AB2.1, SP12], estimate_min: 120, do: "Drive a session over ACP in default mode with its brief.", out: ACP adapter, where: [se/internal/agent/acp/], test: "a start gives a running ACP session in default mode"}
-      AB2.3: {title: Usage and notes from the stream, kind: feature, serves: [DEC-3e, DEC-10a], in: [AB2.2, LOG1.1], estimate_min: 60, do: "Take usage and notes out of the ACP stream into the log.", out: stream reader, where: [se/internal/agent/acp/stream.go], test: "a session's usage reaches the log", trivial: true, open: ["Gate 5 GN5-4: one effort unit per harness, or tokens only"]}
-      AB2.4: {title: Transcript reader, kind: feature, serves: [IF1.e], in: [AB1.2, LOG1.1], estimate_min: 60, do: "Read times, commands and tokens from the harness transcript.", out: transcript reader, where: [se/internal/agent/transcript.go], test: "a recorded transcript gives each step's time and tokens", trivial: true}
+      AB2.3: {title: Usage and notes from the stream, kind: feature, serves: [DEC-3e, DEC-10a], in: [AB2.2, LOG1.1], estimate_min: 60, do: "Take usage and notes out of the ACP stream into the log.", out: stream reader, where: [se/internal/agent/acp/stream.go], test: "a session's usage reaches the log", open: ["Gate 5 GN5-4: one effort unit per harness, or tokens only"]}
+      AB2.4: {title: Transcript reader, kind: feature, serves: [IF1.e], in: [AB1.2, LOG1.1], estimate_min: 60, do: "Read times, commands and tokens from the harness transcript.", out: transcript reader, where: [se/internal/agent/transcript.go], test: "a recorded transcript gives each step's time and tokens"}
 
   AB3:
     title: Fallback adapters
     element: Agent binding
     review: person
     packages:
-      AB3.1: {title: Headless adapter, kind: feature, serves: [C1.a], in: [AB2.1], estimate_min: 60, do: "Start a session through the harness's print mode.", out: headless adapter, where: [se/internal/agent/headless/], test: "with ACP unavailable a start runs headless", trivial: true}
+      AB3.1: {title: Headless adapter, kind: feature, serves: [C1.a], in: [AB2.1], estimate_min: 60, do: "Start a session through the harness's print mode.", out: headless adapter, where: [se/internal/agent/headless/], test: "with ACP unavailable a start runs headless"}
       AB3.2: {title: Person adapter, kind: feature, serves: [IF5.c], in: [AB2.1], estimate_min: 45, do: "Turn a start into a ticket for a person when no harness runs.", out: person adapter, where: [se/internal/agent/person/], test: "with no harness the package becomes a ticket with its brief", names: [person/ask]}
       AB3.3: {title: Second harness, kind: feature, serves: [Q13], in: [AB2.2], estimate_min: 90, do: "Drive a stand-in harness over ACP; Story 13's harness stays backlogged.", out: stand-in harness adapter, where: [se/internal/agent/acp/standin.go], test: "the same contract suite passes through both adapters; the guidance is unchanged (IT30)"}
 
@@ -566,8 +560,8 @@ groups:
     element: Agent binding
     review: person
     packages:
-      AB4.1: {title: Pre-tool hook asks, kind: feature, serves: [F51.a, DEC-7d], in: [AB1.2, PS3.1], estimate_min: 75, do: "Ask the hub for a verdict before each tool call; in plugin.Hooks, match all tools on PreToolUse (AB1.1) and add UserPromptExpansion and UserPromptSubmit for se-hook (AB6).", out: hook door, where: [se/internal/agent/doors/hook.go], test: "a blocked tool call is refused at the hook", trivial: true}
-      AB4.2: {title: Permission request asks, kind: feature, serves: [DEC-7d], in: [AB2.2, PS3.1], estimate_min: 60, do: "Ask the hub for a verdict on each ACP permission request.", out: ACP door, where: [se/internal/agent/doors/acp.go], test: "a blocked call is refused at the permission request", trivial: true}
+      AB4.1: {title: Pre-tool hook asks, kind: feature, serves: [F51.a, DEC-7d], in: [AB1.2, PS3.1], estimate_min: 75, do: "Ask the hub for a verdict before each tool call; in plugin.Hooks, match all tools on PreToolUse (AB1.1) and add UserPromptExpansion and UserPromptSubmit for se-hook (AB6).", out: hook door, where: [se/internal/agent/doors/hook.go], test: "a blocked tool call is refused at the hook"}
+      AB4.2: {title: Permission request asks, kind: feature, serves: [DEC-7d], in: [AB2.2, PS3.1], estimate_min: 60, do: "Ask the hub for a verdict on each ACP permission request.", out: ACP door, where: [se/internal/agent/doors/acp.go], test: "a blocked call is refused at the permission request"}
       AB4.3: {title: State after a compaction, kind: feature, serves: [F4.c, DEC-7b], in: [AB1.2, VC2.2], estimate_min: 45, do: "Restate the session's state after a compaction.", out: restated state, where: [se/internal/agent/doors/compact.go], test: "after a compaction the next turn starts with the state"}
 
   AB5:
@@ -672,7 +666,7 @@ groups:
     element: Pages
     review: person
     packages:
-      PG12: {title: Retro report page, kind: page, serves: [F22.b, F22.e], in: [PG1.5, LN2.4], estimate_min: 120, do: "Design and build the retro report page with Accept per proposal.", out: retro report page, where: [se/process/pages/retro/], test: "page test kit passes; Accept on a proposal starts its tool"}
+      PG12: {title: Retro report page, kind: page, serves: [F22.b, F22.e], in: [PG1.5, LN2.4], estimate_min: 120, do: "Design and build the retro report page. The person answers its proposals on the issue of the retro.", out: retro report page, where: [se/process/pages/retro/], test: "page test kit passes"}
 
   PG13:
     title: Benchmark ask page
@@ -712,9 +706,9 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], estimate_min: 60, do: "Read the packages, links and assignees of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips", trivial: true}
-      WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], estimate_min: 60, do: "Write design input and output into the issue body once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write", trivial: true}
-      WQ2.3: {title: Only SE closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], estimate_min: 45, do: "Close an issue only after its pull request merged.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; SE closes after the merge", trivial: true}
+      WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], estimate_min: 60, do: "Read the packages, links and assignees of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips"}
+      WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], estimate_min: 60, do: "Write design input and output into the issue body once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write"}
+      WQ2.3: {title: Only SE closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], estimate_min: 45, do: "Close an issue only after its pull request merged.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; SE closes after the merge"}
 
   WQ3:
     title: The dispatcher
@@ -732,9 +726,9 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ4.1: {title: Claim by branch, kind: feature, serves: [DEC-9c], in: [VC1.2], estimate_min: 60, do: "Claim a package by pushing its branch.", out: claims, where: [se/internal/work/push/claim.go], test: "the second claim of one package is refused", trivial: true}
+      WQ4.1: {title: Claim by branch, kind: feature, serves: [DEC-9c], in: [VC1.2], estimate_min: 60, do: "Claim a package by pushing its branch.", out: claims, where: [se/internal/work/push/claim.go], test: "the second claim of one package is refused"}
       WQ4.2: {title: "Merge, gate, push", kind: feature, serves: [C1.b, C13, DEC-9a, DEC26], in: [WQ4.1, CK1.2, CK3.1], estimate_min: 90, do: "Merge dev, gate the merged tree, push to push.Branch(id) with the remote's id as lease, or retry; squash or keep the empty claim commit (WQ4.1).", out: package push, where: [se/internal/work/push/push.go], test: "two workers push in turn without a lost change; no CI", names: [push/package]}
-      WQ4.3: {title: Pull request for the package, kind: feature, serves: [C1.b], in: [WQ4.2, VC3.2], estimate_min: 45, do: "Open a pull request naming the issue without a closing keyword.", out: package pull request, where: [se/internal/work/push/pr.go], test: "GitHub marks it merged; the issue stays open until SE closes it", trivial: true}
+      WQ4.3: {title: Pull request for the package, kind: feature, serves: [C1.b], in: [WQ4.2, VC3.2], estimate_min: 45, do: "Open a pull request naming the issue without a closing keyword.", out: package pull request, where: [se/internal/work/push/pr.go], test: "GitHub marks it merged; the issue stays open until SE closes it"}
 
   WQ5:
     title: Bless and the person's queue
@@ -772,7 +766,7 @@ groups:
       LN1.1: {title: Capture a note, kind: feature, serves: [F54.a, F8.e], in: [LOG1.3, MSG1.2], estimate_min: 45, do: "Record a note with its source and return to the work.", out: note capture, where: [se/internal/learn/notes/add.go], test: "a note mid-step is recorded with its source", names: [notes/add]}
       LN1.2: {title: Notes artifact or local files, kind: feature, serves: [F54.b, DEC20], in: [LN1.1, AB7, MSG1.2], estimate_min: 45, do: "Keep notes in the notes artifact, else in local files.", out: note store choice, where: [se/internal/learn/notes/store.go], test: "per harness: artifact where offered, else local"}
       LN1.3: {title: Field report, kind: feature, serves: [F54.c, DEC-10b], in: [LN1.2, PC1], estimate_min: 60, do: "Map each note of a done worker to a finding or close it.", out: field report, where: [se/internal/learn/notes/report.go], test: "every note accounted for; learnings in the DEC-U29 format; no report for an empty session"}
-      LN1.4: {title: Collectors, kind: feature, serves: [F54.c, IF1.f], in: [LN1.2, MSG1.2], estimate_min: 60, do: "Collect open notes at a gate and a retro; delete what was collected.", out: note collectors, where: [se/internal/learn/notes/collect.go], test: "an open main-session note is collected by the next gate and the next retro", names: [notes/collect, notes/open, notes/list]}
+      LN1.4: {title: Collectors, kind: feature, serves: [F54.c, IF1.f], in: [LN1.2, MSG1.2], estimate_min: 60, do: "Collect open notes at a gate and a retro; delete each note once it has its disposition.", out: note collectors, where: [se/internal/learn/notes/collect.go], test: "an open main-session note is collected by the next gate and the next retro", names: [notes/collect, notes/open, notes/list]}
       LN1.6: {title: Open notes after an idle stop, kind: feature, serves: [F54.c, DEC-U73], in: [LN1.2, HUB1.4], estimate_min: 45, do: "At Learn's start, rebuild notes/open from the local store and the artifact's mirror; the hub keeps no value over an idle stop (DEC-U73).", out: open notes at start, where: [se/internal/learn/notes/], test: "after an idle stop the open count equals the notes kept", names: [notes/mirror]}
       LN1.5: {title: Scripts committed, kind: feature, serves: [F54.e], in: [LN1.3], estimate_min: 40, do: "Commit each ad hoc script with its output and name it.", out: script record, where: [se/internal/learn/scripts.go], test: "a session that ran a script leaves it committed and named"}
 
@@ -781,7 +775,7 @@ groups:
     element: Learn
     review: person
     packages:
-      LN2.1: {title: Measure from the logs, kind: port, serves: [F22.a, DEC-10e], in: [LOG1.2, AB2.4, MSG1.2], estimate_min: 60, do: "Extract each step's time, commands and tokens from the logs.", out: step measures, where: [se/internal/learn/retro/measure.go], test: "a recorded session gives its measures", trivial: true}
+      LN2.1: {title: Measure from the logs, kind: port, serves: [F22.a, DEC-10e], in: [LOG1.2, AB2.4, MSG1.2], estimate_min: 60, do: "Extract each step's time, commands and tokens from the logs.", out: step measures, where: [se/internal/learn/retro/measure.go], test: "a recorded session gives its measures"}
       LN2.2: {title: Retro report, kind: feature, serves: [F22.b, F22.c, F22.h, F57.h], in: [LN2.1, LN1.4, MSG1.2], estimate_min: 75, do: "Report where time went, repeats, overrides and RAID that came true.", out: retro report, where: [se/internal/learn/retro/report.go], test: "one log missing is named; the slowest work packages listed", names: [retro/run]}
       LN2.3: {title: Proposals, kind: feature, serves: [F22.d], in: [LN2.2], estimate_min: 60, do: "Propose a tool or change for the costliest and repeated steps.", out: proposals, where: [se/internal/learn/retro/propose.go], test: "proposals name the top steps and the repeated ones"}
       LN2.4: {title: Accept and build, kind: feature, serves: [F22.e, DEC-10f], in: [LN2.3, WQ2.2], estimate_min: 45, do: "Turn an accepted proposal into a work item.", out: accepted proposals, where: [se/internal/learn/retro/accept.go], test: "the step runs through the tool after it is built", names: [retro/accept]}
@@ -866,8 +860,8 @@ groups:
     element: Items
     review: person
     packages:
-      BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3, PS2.2, PS2.7], estimate_min: 75, do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them", trivial: true}
-      BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3, PS2.2, PS2.8], estimate_min: 60, do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them", trivial: true}
+      BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3, PS2.2, PS2.7], estimate_min: 75, do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them"}
+      BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3, PS2.2, PS2.8], estimate_min: 60, do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them"}
       BD1.3: {title: Board views covered, kind: tool, serves: [Q20], in: [BD1.1, BD1.2, PG5], estimate_min: 45, do: "Check that every board view has a page, then hand the board over.", out: board coverage list, where: [ch7/board-retirement.md], test: "each board view maps to a page or a file; the person retires the board"}
 
   SET1:

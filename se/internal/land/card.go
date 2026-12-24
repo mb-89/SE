@@ -40,8 +40,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	if no != nil {
 		return *no
 	}
-	theirs, _, no := to.leave(x.VCS, work)
-	if no != nil {
+	if _, no := to.leave(x.VCS, work); no != nil {
 		return *no
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)
@@ -66,8 +65,8 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read what "+work+" does to the backlog ("+vcs.Line(err)+")", "se push again")
 	}
-	return saysVersion(number, aside(x, work, to.base, func(untracked []string) cli.Answer {
-		a, id := merged(x, schema, work, to, theirs, untracked)
+	return saysVersion(number, aside(x, work, to.main, to.base, func(untracked []string) cli.Answer {
+		a, id := merged(x, schema, work, to, untracked)
 		if a.Kind != cli.Done {
 			return a
 		}
@@ -78,6 +77,6 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 		if len(moves) > 0 { // the person sees it before the hand-in, also when the issue is about something else (F53.a)
 			a.Result += "\nthe backlog changes: " + strings.Join(moves, "; ") + "; say so in the hand-in, and ask the person there"
 		}
-		return shared(x, a, remote, head.ID, id, head.ID)
+		return a
 	}))
 }

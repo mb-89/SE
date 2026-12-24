@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -43,6 +44,8 @@ type Module struct {
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
 	Queue func() Waiting
+	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
+	Behind func() (string, error)
 	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
 	Merges Merges
 	// Base is the branch the push merges into the package; "" means main.
@@ -436,26 +439,25 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	a.Flow = a.Foreign == "" && m.flow()
 	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
+		if m.Behind != nil {
+			a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
+		}
 	}
 	if a.Foreign == "" {
 		a.Unneeded = m.unneededText(m.unneeded())
 	}
 	if a.Foreign == "" {
-		a.Due = m.due()
+		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
+		var open []*msg.Note
+		for _, x := range v.Messages {
+			if n, ok := x.(*msg.Note); ok {
+				open = append(open, n)
+			}
+		}
+		a.Comments = api.CommentsWait(open)
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
-}
-
-// due gives the line on the change requests whose gate came, from the states of the last derivation; "" before the first.
-func (m *Module) due() string {
-	m.mu.Lock()
-	defs, last := m.defs, m.last
-	m.mu.Unlock()
-	if last == nil || m.Files == nil {
-		return ""
-	}
-	return due(*last, state.OpenRequests(m.Files), defs)
 }
 
 // unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
@@ -534,22 +536,7 @@ func (m *Module) answer() (Answer, error) {
 // fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
 // It carries no reason. ok is false when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
-	if !v.Provided || len(v.Messages) != 1 {
-		return state.States{}, false
-	}
-	s, _ := v.Messages[0].(*msg.State)
-	if s == nil {
-		return state.States{}, false
-	}
-	of := map[string]string{}
-	switch m := s.Values["steps"].(type) {
-	case map[string]any:
-		for k, x := range m {
-			of[k], _ = x.(string)
-		}
-	case map[string]string:
-		of = m
-	}
+	of, _ := state.StepsOf(v)
 	if len(of) == 0 {
 		return state.States{}, false
 	}

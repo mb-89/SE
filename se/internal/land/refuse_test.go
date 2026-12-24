@@ -1,6 +1,7 @@
 package land
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -331,66 +332,49 @@ func TestReleaseStopsAtAFailedTest(t *testing.T) {
 	}
 }
 
-// With a remote, a release pushes the branch, then the tag. A remote that refuses the branch gets no tag, and none is
-// made here: a tag says that this release is out.
-func TestReleaseToARemote(t *testing.T) {
+// The remote gets one commit on the release branch and the tag on it, which hold the main of here and what the release branch of the
+// remote had from another machine. main at the remote stays. The record and the message of the tag say what the person read, and who said yes.
+//
+// serves: F15.e
+func TestWhatTheRemoteGetsOfARelease(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
+	result := "PASSED"
+	x = pyWorld(t, x, func(p, s string) { put(t, tree, g, p, s) }, &result)
+	put(t, tree, g, "raid/R7.md", "---\nid: R7\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 5\ntripwire: wet\nstate: open\n---\n\nIt rains\n")
+	b := far(t, g)
+	mustDo(t, g.Push("origin", "release"))
+	(&clone{x, tree, g, b}).elsewhere(t, "release", "hotfix.txt")
+	hotfix, main := b.Refs["release"], b.Refs["main"]
 	commit(t, tree, g, "notes/a.txt", "feat: a")
-	far := g.InitBare("/far")
-	if err := g.AddRemote("origin", "/far"); err != nil {
-		t.Fatal(err)
+	m := &messages{Fake: g}
+	x.VCS = m
+	a, out := release(x, "y\n")
+	tip := b.Refs["release"]
+	if a.Kind != cli.Done || len(a.Warnings) > 0 || a.Result != "pushed release "+tip[:6]+"; tagged v0.1.0 on release" {
+		t.Fatalf("%+v\n%s", a, out)
 	}
-	far.Refuse("denied by policy")
-	a, _ := release(x, "y\n")
-	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: release not pushed: ") || !strings.Contains(a.Note.Cause, "denied by policy") {
-		t.Errorf("refused by the remote: %+v", a)
+	if b.Tags["v0.1.0"] != tip || b.Refs["main"] != main || len(b.Refs) != 2 || len(b.Tags) != 1 || mustLog(t, g, "release") != tip || fmt.Sprint(g.Branch()) != "main<nil>" {
+		t.Errorf("the remote has %v and %v; release here is at %s", b.Refs, b.Tags, mustLog(t, g, "release"))
 	}
-	if tags, _ := g.Tags(); len(tags) != 0 {
-		t.Errorf("tags %v after a refused push", tags)
+	if in, err := holds(g, tip, hotfix); !in || err != nil {
+		t.Errorf("the release branch of the other machine is not in it: %v", err)
 	}
-
-	x, tree, g, _ = releaseWorld(t)
-	commit(t, tree, g, "notes/a.txt", "feat: a")
-	g.InitBare("/far")
-	if err := g.AddRemote("origin", "/far"); err != nil {
-		t.Fatal(err)
+	log, _ := g.Log(hotfix + ".." + tip)
+	if _, err := g.Show(tip, "notes/a.txt"); err != nil || log[0].Message != "release 0.1.0" || !slices.Equal(log[0].Files, []string{".se/releases/0.1.0.yaml"}) {
+		t.Errorf("%v; the last commit is %+v; want the record alone", err, log[0])
 	}
-	a, _ = release(x, "y\n")
-	tip := mustLog(t, g, "release")
-	if a.Kind != cli.Done || a.Result != "pushed release "+tip[:6]+"; tagged v0.1.0 on release" || len(a.Warnings) != 0 {
-		t.Errorf("got %+v", a)
-	}
-	if on, _ := g.Branch(); on != "main" {
-		t.Errorf("on %s after the release", on)
-	}
-}
-
-// A second release with no commit since the tag is refused; it makes no empty version.
-func TestReleaseTwice(t *testing.T) {
-	x, tree, g, _ := releaseWorld(t)
-	commit(t, tree, g, "notes/a.txt", "feat: a")
-	if a, _ := release(x, "y\n"); a.Kind != cli.Done {
-		t.Fatalf("first: %+v", a)
-	}
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "nothing to release: no commit since v0.1.0" {
-		t.Errorf("second: %+v", a)
-	}
-	tags, _ := g.Tags()
-	if names := slices.Collect(func(yield func(string) bool) {
-		for _, tag := range tags {
-			if !yield(tag.Name) {
-				return
-			}
+	rec, err := g.Show(tip, ".se/releases/0.1.0.yaml")
+	for _, want := range []string{"version: 0.1.0\nbranch: release", "tests: 1 run, 0 reused (passed on the same files)", "high risks: R7 It rains (P2 I5; tripwire: wet)", "yes: a person in a terminal"} {
+		if err != nil || !strings.Contains(string(rec), want) || !strings.Contains(m.tags[0], want+"\n") && !strings.HasPrefix(want, "version") {
+			t.Errorf("no %q in the record or the tag: %v\n%s\n%s", want, err, rec, m.tags[0])
 		}
-	}); !slices.Equal(names, []string{"v0.1.0"}) {
-		t.Errorf("tags %v", names)
 	}
 }
 
 // The report never says that all checks pass while a finding is open, and it names each push that ran under chat
 // settings: the person decides on the release by it.
 func TestReportSaysWhatIsOpen(t *testing.T) {
-	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.on=false"}}},
+	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.level=off"}}},
 		{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "3"}}}, {}}
 	f := func(rule, severity string) checks.Finding { return checks.Finding{Rule: rule, Severity: severity} }
 	for _, c := range []struct {
@@ -401,13 +385,19 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 		{[]checks.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
 		{[]checks.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
 	} {
-		got := report("1.2.0", "minor", "release", since, testsel.Outcome{}, nil, nil, c.open)
-		want := []string{"1.2.0 (minor) on release: 2 pushes to dev", c.want, "project settings off default: none",
+		got := report("1.2.0", "minor", "release", "main", since, testsel.Outcome{}, nil, nil, c.open)
+		want := []string{"1.2.0 (minor) on release: 2 pushes to main", c.want, "project settings off default: none",
 			"chat settings: ignored, checks run again with project settings",
-			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.chk-031.on=false)", "high risks: none"}
+			"pushes to main under chat settings since the last tag: 1 (push 4: rule.chk-031.level=off)", "high risks: none"}
 		if !slices.Equal(got, want) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
+	}
+	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestBig"}, Skips: "1 test skipped itself: real git"}
+	o.Tests = []testsel.Result{{ID: "m/a.TestBig", Result: "fail"}}
+	got := strings.Join(report("1.2.0", "minor", "release", "main", nil, o, nil, nil, nil), "\n")
+	if !strings.Contains(got, "\nsuite-only test failed: m/a.TestBig; overhaul due: run se retro\n1 test skipped itself: real git\n") {
+		t.Errorf("the suite: %s", got)
 	}
 }
 
@@ -492,5 +482,31 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 	}
 	if got, err := testsel.HoldsCall(x, []byte(`{"tests": ["tests/a_test.rs"]}`)); err != nil || got.(map[string]string)["tests/a_test.rs"] != "pass" {
 		t.Errorf("the pass of the test: %v %v", got, err)
+	}
+}
+
+// A push runs the checks of the project's own list that its change touches, those that se test leaves to it too, and stops for a red one.
+func TestPushRunsTheChecksOfTheList(t *testing.T) {
+	x, tree, g := world(t)
+	x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	p, exit := programs.NewFake(), 1
+	p.TeachProgram("sh", func(args []string, _ string) sio.Result {
+		if strings.HasSuffix(args[1], "\nmake lint") {
+			return sio.Result{Exit: exit, Stdout: "a.txt: a tab\n"}
+		}
+		return sio.Result{}
+	})
+	x.Programs = p
+	_ = tree.Seed(testsel.ListPath, []byte("format: checks/1\nchecks:\n  - {name: lint, run: make lint, touches: [src/], with: push}\n  - {name: walks, run: make walks, touches: [src/]}\n"))
+	_ = tree.Seed("src/a.txt", []byte("the\tcode\n"))
+	if _, err := g.CommitAll("work", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the check lint of "+testsel.ListPath+" is red: exit 1: a.txt: a tab") {
+		t.Errorf("a red check: %+v", a)
+	}
+	exit = 0
+	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "checks passed: lint; not run, and the job of the host runs them: walks") {
+		t.Errorf("a green one: %+v", a)
 	}
 }

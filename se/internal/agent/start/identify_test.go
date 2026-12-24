@@ -182,7 +182,7 @@ func TestARuleOfSEsProjectsIsForThemAlone(t *testing.T) {
 	}
 	_, body, _ := strings.Cut(string(b), "You are SE")
 	its := []string{"se push", "se test", "se trace", "se check", "se fits", "se note", "se step", "se <step>", "corrections.yaml", "serves:",
-		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config"}
+		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement "}
 	heading := ""
 	for _, part := range strings.Split(body, "\n- ") {
 		text, next, _ := strings.Cut(part, "\n\n") // the heading of the next section follows the last rule of this one

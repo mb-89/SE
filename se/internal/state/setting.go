@@ -5,17 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
-	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -81,13 +80,6 @@ func (s *Layers) add(l layer, err error) {
 	}
 }
 
-// Found gives the findings of the layers, to keep or to close: none since CR-11 K8 removed se-004 (a hand edit
-// applies at the next read).
-func (s Layers) Found() []api.Finding { return nil }
-
-// Tell adds to the answer of a command the findings of the read.
-func (s Layers) Tell(a cli.Answer) cli.Answer { return a.Report(s.Found()...) }
-
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
 // the unknown key.
 func (s Layers) Get(key string) (Value, error) {
@@ -108,23 +100,32 @@ func (s Layers) Get(key string) (Value, error) {
 	return Value{def, "default"}, errors.Join(errs...)
 }
 
-// SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's. It gives the findings of the
-// read for the caller to report.
-func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, []api.Finding, error) {
+// Who gives the layer that sets key in force, who set it there and why; "default" for none.
+func (s Layers) Who(key string) (scope, by, why string) {
+	for _, l := range s.ls {
+		if text, ok := l.keys[key]; ok {
+			if _, err := s.schema.value(key, text, l.whys[key]); err == nil {
+				return l.scope, l.bys[key], l.whys[key]
+			}
+		}
+	}
+	return "default", "", ""
+}
+
+// SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
+func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
 	var a struct {
 		Key     string `json:"key"`
 		Release bool   `json:"release"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if a.Release {
 		chat = ""
 	}
-	in := Read(x, schema, chat)
-	v, err := in.Get(a.Key)
-	return v, in.Found(), err
+	return Read(x, schema, chat).Get(a.Key)
 }
 
 // parse reads the text of a value of key as the schema types it.
@@ -168,18 +169,6 @@ func (s Schema) unknown(key string) error {
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
 
-// nearest is the remedy of an unknown key with the value text (C43, F33): the whole command when one reading is
-// certain (one closest key, which takes the value), else the closest keys.
-func (s Schema) nearest(command, key, text string) string {
-	near := s.closest(key)
-	if len(near) == 1 {
-		if _, err := s.parse(near[0], text); err == nil {
-			return command + " set " + near[0] + " " + text
-		}
-	}
-	return "use " + strings.Join(near, " or ")
-}
-
 // closest gives the keys nearest to name: the keys that start or end with name as dotted parts, else the keys
 // with a dotted start (the whole key included) at the smallest edit distance.
 func (s Schema) closest(name string) []string {
@@ -209,13 +198,14 @@ func (s Schema) closest(name string) []string {
 type layer struct {
 	scope, path string
 	keys, whys  map[string]string
+	bys         map[string]string // who set it, where the file says it
 	data        []byte
 }
 
 // read reads one layer as it is on disk (C04: a hand edit applies at the next read, with no finding: CR-11 K8). A
 // layer that is no settings YAML has no keys, and the error says why.
 func read(x sio.IO, scope, p string) (layer, error) {
-	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}}
+	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}, bys: map[string]string{}}
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
 		return l, nil
@@ -233,7 +223,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		mods = keyModules()
 	}
 	for k, e := range entries {
-		l.whys[k] = e.Why
+		l.whys[k], l.bys[k] = e.Why, e.By
 		if e.Module == "" && mods[k] != "" {
 			delete(keys, k)
 		}
@@ -242,82 +232,121 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	return l, nil
 }
 
-// restore writes a chat file that is gone (a restart of the machine) from the chat's own /se-config commands in its
-// transcript (C04 error 4, A14): the person's typed set and reset, in order; a command that was refused then changes
-// nothing now. A transcript is long, so a resumed session and se config restore; each other read takes the file alone.
-func restore(x sio.IO, schema Schema, chat string) error {
+// Restored writes the settings file of the chat when it is gone (a restart of the machine), from the commands that the person typed in
+// the chat, as its transcript has them (F11.b): /se:cfg set and reset, in order, each made as the owner of the settings makes it; a
+// command that was refused then changes nothing now. lost says in one line which of them do not come back, once: the file then is there.
+// With an error nothing is written, and the next call tries again.
+func Restored(x sio.IO, chat string) (lost string, err error) {
 	p := settings.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
-		return nil
+		return "", nil
 	}
-	l, err := read(x, "chat", p)
-	if l.data != nil || err != nil {
-		return nil // a file SE cannot read stays: its reader says so
+	if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) {
+		return "", nil // a file SE cannot read stays: its reader says so
 	}
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
+	var tools *resolve.Registry
+	var rs []*msg.Request
+	var lines []string
 	for _, e := range entries {
-		if !strings.Contains(e, "/se-config") { // most entries: to parse them all takes longer than a hook waits
+		if !strings.Contains(e, typedCfg) { // most entries: to parse them all takes longer than a hook waits
 			continue
 		}
-		args, ok := typedConfig(e)
-		switch {
-		case !ok || len(args) == 0:
-		case args[0] == "set":
-			words, project, why := setArgs(args[1:])
-			if len(words) != 2 || project {
-				continue
+		if tools == nil {
+			if tools, err = resolve.Default(); err != nil {
+				return "", err
 			}
-			if v, err := schema.value(words[0], words[1], why); err == nil {
-				l.keys[words[0]], l.whys[words[0]] = fmt.Sprint(v), why
-			}
-		case len(args) == 2 && args[0] == "reset":
-			delete(l.keys, args[1])
+		}
+		line := typedIn(e)
+		request, args, ok := typedChange(tools, line)
+		if !ok || args["scope"] != "session" { // the project's settings are in se.yaml
+			continue
+		}
+		lines = append(lines, strings.TrimSpace(line))
+		rs = append(rs, &msg.Request{Kind: request, Args: args, Actor: "person", Proof: "typed command", Session: chat})
+	}
+	if len(rs) == 0 {
+		return "", nil
+	}
+	if x.Hub == nil {
+		return "", errors.New("the hub does not answer")
+	}
+	port, err := x.Hub.Port(settings.ModuleName)
+	if err != nil {
+		return "", err
+	}
+	b, refused, err := settings.Replay(port, x.Files, rs)
+	if err != nil {
+		return "", err
+	}
+	var gone []string
+	for _, i := range slices.Sorted(maps.Keys(refused)) {
+		var r *msg.Refusal
+		why := refused[i].Error()
+		if errors.As(refused[i], &r) {
+			why = r.Cause
+		}
+		gone = append(gone, lines[i]+" ("+why+")")
+	}
+	if len(gone) > 0 {
+		lost = "not all settings of this chat came back after the restart; type again: " + strings.Join(gone, "; ")
+		if len(b) == 0 {
+			b = []byte("# no setting of this chat came back after a restart\n")
 		}
 	}
-	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		if l.data, err = schema.set(l.data, k, l.keys[k], l.whys[k]); err != nil {
-			return err
-		}
+	if len(b) == 0 {
+		return "", nil
 	}
-	if l.data == nil {
-		return nil
-	}
-	err = keep.Replace(x.Files, p, settings.ModuleName, nil, l.data)
+	err = keep.Replace(x.Files, p, settings.ModuleName, nil, b)
 	if errors.Is(err, keep.ErrChanged) {
-		return nil // another call made it meanwhile
+		return "", nil // another call made it meanwhile
 	}
-	return err
+	return lost, err
 }
 
-// TypedLine gives the arguments of the /se-config command that text is.
-func TypedLine(text string) (args string, ok bool) {
-	name, args, _ := strings.Cut(text, " ")
-	return args, name == "/se-config"
+// typedCfg is the typed command of the settings.
+const typedCfg = "/se:cfg"
+
+// typedChange reads a typed /se:cfg set or reset; false for any other line. It reads the words as the command itself does
+// (agent/typed), with the inputs of its manifest, so no form of the line counts there and not here.
+func typedChange(tools *resolve.Registry, line string) (request string, args map[string]any, ok bool) {
+	words := cli.Fields(line)
+	if tools == nil || len(words) < 2 || words[0] != typedCfg || slices.ContainsFunc(words, cli.HelpWord) {
+		return "", nil, false
+	}
+	words[0] = strings.TrimPrefix(words[0], "/se:")
+	name, _ := cli.Line{Tools: tools}.Find(words)
+	t, _ := tools.Get(name)
+	if t.Request != settings.SetName && t.Request != settings.ResetName {
+		return "", nil, false
+	}
+	args, _, err := cli.ParseCorrected(t, words[len(strings.Fields(name)):])
+	return t.Request, args, err == nil
 }
 
-// typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
-// user entry whose content is the command, or the command's name and args tags).
-func typedConfig(entry string) ([]string, bool) {
+// blockedLine is the head of the notice that Claude Code writes for a typed line that a hook answered, and lineAt stands before
+// the line. The answer of the hook is between them.
+var blockedLine = regexp.MustCompile(`^UserPrompt(?:Submit|Expansion) operation blocked by hook:\n`)
+
+const lineAt = "\n\nOriginal prompt: "
+
+// typedIn gives the command of SE that the person typed, from an entry of the transcript of Claude Code. The hook of SE answers
+// such a line, so it is a notice of the system: with the answer, and the line after it. "" for any other entry, and for a command
+// that SE refused. What the agent says, and what a tool gives, has another type.
+func typedIn(entry string) string {
 	var e struct {
 		Type    string `json:"type"`
-		Message struct {
-			Content any `json:"content"`
-		} `json:"message"`
+		Content string `json:"content"`
 	}
-	if json.Unmarshal([]byte(entry), &e) != nil || e.Type != "user" {
-		return nil, false
+	if json.Unmarshal([]byte(entry), &e) != nil || e.Type != "system" {
+		return ""
 	}
-	text, _ := e.Message.Content.(string)
-	if args, ok := TypedLine(text); ok {
-		return cli.Fields(args), true
+	head := blockedLine.FindString(e.Content)
+	answer, line, _ := strings.Cut(strings.TrimPrefix(e.Content, head), lineAt)
+	if head == "" || strings.HasPrefix(answer, "se: refused") || strings.Contains(line, lineAt) { // a second mark: one of the two is no word of the person
+		return ""
 	}
-	if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
-		if _, args, ok := strings.Cut(rest, "<command-args>"); ok {
-			args, _, _ = strings.Cut(args, "</command-args>")
-			return cli.Fields(args), true
-		}
-	}
-	return nil, false
+	return line
 }
 
 // notYAML is a layer that is no settings YAML: it has no keys.
@@ -366,38 +395,6 @@ func text(v any) string {
 	return fmt.Sprint(v)
 }
 
-// scalar gives the YAML node of the value text of key, typed as the schema types it.
-func (s Schema) scalar(key, text string) *yaml.Node {
-	n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: text}
-	switch v, _ := s.parse(key, text); v.(type) {
-	case bool:
-		n.Tag = "!!bool"
-	case int:
-		n.Tag = "!!int"
-	}
-	return n
-}
-
-// node gives the YAML node of the value text of key: a guard's in its long form, with the reason why.
-func (s Schema) node(key, text, why string) *yaml.Node {
-	n := s.scalar(key, text)
-	if settings.IsGuard(key) && why != "" {
-		n = settings.Long(n, why)
-	}
-	return n
-}
-
-// set gives the settings file b with key set to text, at the top of the file.
-func (s Schema) set(b []byte, key, text, why string) ([]byte, error) {
-	return settings.SetKey(b, "", key, s.node(key, text, why))
-}
-
-// setProject is set for se.yaml (MOD1.13): a module's key goes under its module; a key of the core, or one no module
-// declares, stays at the top.
-func (s Schema) setProject(b []byte, key, text, why string) ([]byte, error) {
-	return settings.SetKey(b, keyModules()[key], key, s.node(key, text, why))
-}
-
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
 // parameters, without the keys of the core, and guard.<name> for each sentinel rule.
 func keyModules() map[string]string {
@@ -417,18 +414,18 @@ func keyModules() map[string]string {
 }
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
-// names them in its merge commit (C18, F11). It gives the findings of the read for the push to report.
-func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, []api.Finding, error) {
+// names them in its merge commit (C18, F11).
+func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
 	if settings.ChatFile(chat) == "" {
-		return nil, nil, nil
+		return nil, nil
 	}
 	l, err := read(x, "chat", settings.ChatFile(chat))
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var out []string
 	for _, e := range schema.entries([]layer{l}) {
 		out = append(out, e.key+"="+e.text)
 	}
-	return out, nil, nil
+	return out, nil
 }

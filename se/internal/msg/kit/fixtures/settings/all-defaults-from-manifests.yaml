@@ -13,11 +13,11 @@
   v: 1
   value: ""
 - by: se
-  key: component.release-notes
+  key: guard.acts.flow
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.acts.reserved
   source: default
@@ -44,6 +44,12 @@
   value: block
 - by: se
   key: guard.files.outside
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.git.big-files
   source: default
   type: settings
   v: 1
@@ -84,6 +90,12 @@
   type: settings
   v: 1
   value: block
+- by: se
+  key: guard.git.many-binaries
+  source: default
+  type: settings
+  v: 1
+  value: warn
 - by: se
   key: guard.git.no-verify
   source: default
@@ -223,6 +235,48 @@
   v: 1
   value: block
 - by: se
+  key: learn.overhaul_cards
+  source: default
+  type: settings
+  v: 1
+  value: 5
+- by: se
+  key: learn.overhaul_copy_pct
+  source: default
+  type: settings
+  v: 1
+  value: 80
+- by: se
+  key: learn.overhaul_days
+  source: default
+  type: settings
+  v: 1
+  value: 30
+- by: se
+  key: learn.overhaul_ignore
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: learn.overhaul_old_words
+  source: default
+  type: settings
+  v: 1
+  value: old, legacy, v1
+- by: se
+  key: learn.overhaul_reach_pct
+  source: default
+  type: settings
+  v: 1
+  value: 50
+- by: se
+  key: learn.retro_every
+  source: default
+  type: settings
+  v: 1
+  value: 20
+- by: se
   key: plan.deadline
   source: default
   type: settings
@@ -234,6 +288,18 @@
   type: settings
   v: 1
   value: ~/.se/private.local
+- by: se
+  key: process.file-limit-kb
+  source: default
+  type: settings
+  v: 1
+  value: 1024
+- by: se
+  key: process.large-files
+  source: default
+  type: settings
+  v: 1
+  value: ""
 - by: se
   key: process.size
   source: default
@@ -703,12 +769,6 @@
   v: 1
   value: error
 - by: se
-  key: rule.chk-117.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -835,41 +895,17 @@
   v: 1
   value: error
 - by: se
-  key: rule.itm-011.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-012.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-013.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-014.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
-  key: rule.itm-015.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.itm-025.level
   source: default
   type: settings
   v: 1
   value: error
+- by: se
+  key: rule.itm-027.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
 - by: se
   key: rule.lrn-001.level
   source: default
@@ -973,12 +1009,6 @@
   v: 1
   value: "off"
 - by: se
-  key: tests.baseline
-  source: default
-  type: settings
-  v: 1
-  value: "off"
-- by: se
   key: tests.command
   source: default
   type: settings
@@ -996,3 +1026,9 @@
   type: settings
   v: 1
   value: 5
+- by: se
+  key: work.max_workers
+  source: default
+  type: settings
+  v: 1
+  value: 1

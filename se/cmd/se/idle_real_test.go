@@ -39,7 +39,7 @@ func TestRealTheIdleHubIsQuiet(t *testing.T) {
 				d.proj = t.TempDir()
 			}
 			d.run("", d.se, "status")
-			m := hub.Real{Dir: filepath.Join(filepath.Dir(d.bin), "xdg", "se"), Doors: hub.Doors{Files: files.Private,
+			m := hub.Real{Dir: filepath.Join(filepath.Dir(d.home), "xdg", "se"), Doors: hub.Doors{Files: files.Private,
 				Process: programs.Process{}, Clock: clock.Real{}}}
 			st, err := m.Standing()
 			if err != nil {
@@ -48,11 +48,11 @@ func TestRealTheIdleHubIsQuiet(t *testing.T) {
 			if x.other {
 				otherBuild(t, m, hub.Workspace(d.proj))
 			}
-			var took time.Duration
+			var took time.Duration // of the hub and of the program that runs the parts: the checks of a project can take far more than the hub
 			for range idleSoon {
-				before := real.CPU(t, st.Pid)
+				before := real.CPUWithStarted(t, st.Pid)
 				clock.Real{}.Sleep(idleFor)
-				if took = real.CPU(t, st.Pid) - before; took <= idleMost {
+				if took = real.CPUWithStarted(t, st.Pid) - before; took <= idleMost {
 					return
 				}
 			}

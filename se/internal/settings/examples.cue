@@ -10,6 +10,14 @@ package msg
 	}
 }
 
+#values: "findings/*": {
+	examples: "a value that SE cannot use": {
+		member: "findings/settings"
+		outside: "se-yaml": {"rule.chk-001.level": "loud"}
+		then: [string]: {rule: "cfg-001", severity: "warning", path: "se.yaml"}
+	}
+}
+
 #requests: "cfg/get": {
 	commands: ["cfg get"]
 	examples: "one key": {
@@ -47,6 +55,7 @@ package msg
 	examples: "a project setting from the shell": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set rule.chk-001.level warning --project --why \"the old requirements have no examples yet\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "rule.chk-001.level", value: "warning", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "rule.chk-001.level": {value: "warning", source: "project", by: "person", why: "the old requirements have no examples yet"}
@@ -73,6 +82,7 @@ package msg
 	examples: "a component off for the project": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set component.release-notes off --project --why \"we release no notes\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-component-release-notes.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "component.release-notes", value: "off", scope: "project", why: "we release no notes"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "component.release-notes": {value: "off", source: "project"}
@@ -81,6 +91,7 @@ package msg
 	examples: "the deadline": {
 		from: {story: "story-12-run-the-build-in-streams", line: "se cfg set plan.deadline 2027-03-01 --project --why \"first customer delivery\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-plan-deadline.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "plan.deadline", value: "2027-03-01", scope: "project", why: "first customer delivery"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "plan.deadline": {value: "2027-03-01", source: "project", why: "first customer delivery"}
@@ -91,7 +102,7 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask:            {args: {key: "rule.chk-001.level", value: "warning", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: "a project setting is set in the shell", expectation: "the person sets a project setting", remedy: "type se cfg set ... --project in the shell"}
+		reply: refused: {cause: "a project setting is set in the shell", expectation: "the person sets a project setting", remedy: "type the command in the shell, with --project"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set rule.*.level warning"}
@@ -108,11 +119,21 @@ package msg
 	}
 }
 
-#requests: "cfg/renew": {
-	commands: ["cfg renew"]
-	examples: "no old key": {
+#requests: "cfg/reset": {
+	commands: ["cfg reset"]
+	examples: "a chat setting taken back": {
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		before: [{name: "cfg/set", ask: {args: {key: "rule.chk-001.level", value: "warning", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}}]
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
+		ask:   {args: {key: "rule.chk-001.level", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}
+		answer: "rule.chk-001.level": {value: "error", was: "warning", source: "default"}
+		writes: "settings/effective": "rule.chk-001.level": {value: "error", source: "default"}
+	}
+	examples: "a project setting": {
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
+		ask:  {args: {key: "rule.chk-001.level", scope: "project", why: "the old requirements have their examples"}, actor: "person", proof: "typed command"}
 		acts: true
-		ask: {args: scope: "project", actor: "person", proof: "typed command"}
-		answer: text: "renewed 0 of 0 old keys in se.yaml"
+		answer: "rule.chk-001.level": {value: "error", source: "default"}
 	}
 }

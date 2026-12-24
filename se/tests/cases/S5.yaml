@@ -18,12 +18,8 @@
     - file:
         path: se.yaml
         text: |
-          rule.chk-031.on: false
-    - commit: |-
-        settings: rule.chk-031.on = false
-
-        SE-Setting: rule.chk-031.on=false
-        SE-Reason: half-built
+          rule.chk-031.level: {value: "off", why: half-built, by: person}
+    - commit: 'settings: rule.chk-031.level = off'
   run:
     cmd: se release
     stdin: |
@@ -33,7 +29,7 @@
     stdout_contains:
       - on release
       - 'passes: all checks'
-      - 'project settings off default: rule.chk-031.on = false'
+      - 'project settings off default: rule.chk-031.level = off'
       - Push and tag? [y/N]
     unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
     remote:
@@ -251,12 +247,8 @@
     - file:
         path: se.yaml
         text: |
-          rule.chk-031.on: false
-    - commit: |-
-        settings: rule.chk-031.on = false
-
-        SE-Setting: rule.chk-031.on=false
-        SE-Reason: half-built
+          rule.chk-031.level: {value: "off", why: half-built, by: person}
+    - commit: 'settings: rule.chk-031.level = off'
     - file:
         path: notes/a.md
         text: |
@@ -271,7 +263,7 @@
     stdout_contains: [tagged v0.1.0 on release]
     commit_files:
       v0.1.0:
-        .se/releases/0.1.0.yaml: [release/1, rule.chk-031.on = false]
+        .se/releases/0.1.0.yaml: [release/1, rule.chk-031.level = off]
     unchanged:
       - refs/heads/release
       - refs/tags/v0.1.0

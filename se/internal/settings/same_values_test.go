@@ -2,10 +2,13 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"se/internal/msg"
+	"se/internal/msg/kit"
 	"se/internal/testkit/golden"
 )
 
@@ -36,11 +39,12 @@ rule:
 
 const sameValuesGolden = "testdata/same-values.json"
 
-// snapshot resolves the built-in manifests with the sample se.yaml and one session setting.
+// snapshot resolves the built-in manifests with the sample se.yaml and one session setting. It gives what is not at its default; each
+// other value is held to the fixture of the defaults, which has them all.
 func snapshot(t *testing.T) []byte {
 	t.Helper()
 	given, probs := ParseProject([]byte(sampleProject))
-	ss, more := Resolve(builtinParams(t), nil, given, []Override{{Key: "release.branch", Value: "next", By: "person"}})
+	ss, more := Resolve(builtinParams(t), nil, given, []Override{{Key: "learn.retro_every", Value: 9, By: "person"}})
 	if probs = append(probs, more...); len(probs) > 0 {
 		t.Fatal(probs)
 	}
@@ -51,9 +55,18 @@ func snapshot(t *testing.T) []byte {
 		By     string
 		Why    string
 	}
+	of := map[string]any{}
+	for _, m := range kit.Load(t, defaultFixture) {
+		d := m.(*msg.Settings)
+		of[d.Key] = d.Value
+	}
 	var rows []row
 	for _, s := range ss {
-		rows = append(rows, row{s.Key, s.Value, s.Source, s.By, s.Why})
+		if s.Source != "default" {
+			rows = append(rows, row{s.Key, s.Value, s.Source, s.By, s.Why})
+		} else if d, ok := of[s.Key]; !ok || fmt.Sprint(s.Value) != fmt.Sprint(d) {
+			t.Errorf("%s is %v beside the settings of the project; its default is %v", s.Key, s.Value, d)
+		}
 	}
 	b, err := json.MarshalIndent(rows, "", " ")
 	if err != nil {

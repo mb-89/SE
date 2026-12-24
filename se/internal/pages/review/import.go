@@ -40,6 +40,7 @@ type CopyResult struct {
 // empty for the top of the page).
 type Placed struct {
 	ID, Author, Quote, From, To string
+	Near                        string // the words of To
 	Gone                        bool
 }
 
@@ -48,6 +49,7 @@ type Report struct {
 	Copies               []CopyResult
 	Added, Changed, Same int
 	Moved, Gone          []Placed
+	Said                 []string // each added or changed entry in words, with the number of its note
 }
 
 // place is the record of a lost place, as places.json keeps it.
@@ -200,7 +202,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 		return rep, err
 	}
 
-	var texts []string
+	var texts []told
 	for _, pr := range principals {
 		res, t := diffEntries(p, stored[pr], final[pr], all)
 		rep.Added += res.Added
@@ -215,9 +217,15 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 		}
 	}
 	for _, t := range texts {
-		if err := in.Notes.Add(t); err != nil {
-			return rep, fmt.Errorf("a comment on %s is not kept as a note, and the store is unchanged: %w", p.Name, err)
+		says := strings.TrimPrefix(t.text, notePrefix)
+		if t.note {
+			id, err := in.Notes.Add(t.text)
+			if err != nil {
+				return rep, fmt.Errorf("a comment on %s is not kept as a note, and the store is unchanged: %w", p.Name, err)
+			}
+			says = strings.TrimPrefix(id+": ", ": ") + says
 		}
+		rep.Said = append(rep.Said, says)
 	}
 	for _, pr := range principals {
 		if !touched[pr] || bytes.Equal(mustFile(final[pr]), mustFile(stored[pr])) {
@@ -353,9 +361,12 @@ func placeEntry(p Page, it *item) (entry, *Placed, error) {
 		}
 	}
 	if to == "" {
+		to = reworded(p.Nodes, quote)
+	}
+	if to == "" {
 		rec.Gone, to = true, nearest(p, it.snapshot, from)
 	}
-	rec.To = to
+	rec.To, rec.Near = to, shorten(textOf(p.Nodes, to))
 	var m map[string]any
 	if err := json.Unmarshal(e.raw, &m); err != nil {
 		return e, nil, err
@@ -379,6 +390,31 @@ func placeEntry(p Page, it *item) (entry, *Placed, error) {
 	}
 	moved.author = e.author
 	return moved, &rec, nil
+}
+
+// reworded gives the node that has most of the words of quote, where it has at least half of them: the paragraph was written anew.
+// Of a list and its item, the shorter one counts.
+func reworded(ns []Node, quote string) string {
+	words := map[string]bool{}
+	for _, w := range strings.Fields(strings.ToLower(quote)) {
+		words[strings.Trim(w, ".,;:!?()\"'")] = true
+	}
+	if len(words) < 4 { // too few to know it again
+		return ""
+	}
+	best, most, size := "", len(words)/2, 0
+	for _, n := range ns {
+		has := map[string]bool{}
+		for _, w := range strings.Fields(strings.ToLower(n.Text)) {
+			if w = strings.Trim(w, ".,;:!?()\"'"); words[w] {
+				has[w] = true
+			}
+		}
+		if len(has) > most || len(has) == most && best != "" && len(n.Text) < size {
+			best, most, size = n.ID, len(has), len(n.Text)
+		}
+	}
+	return best
 }
 
 // nearest is the closest earlier node of the snapshot that today's page still has, else the closest later one, else

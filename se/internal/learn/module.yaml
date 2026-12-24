@@ -23,14 +23,33 @@ commands:
     purpose: show the open notes with their text
     by-hand: {free: "it only reads"}
     replaces: ["open the files of the notes"]
-    help: Shows each open note with its number and its text. They are for the person alone, so an agent gets no text. The next retro takes them in.
+    help: Shows each open note with its number and its text. They are for the person alone, so an agent gets no text. A note stays open until a retro or a gate says what became of it.
     places:
       shell: prints a line for each open note
     request: notes/list
+  - name: note done
+    purpose: close a note, with what became of it
+    replaces: ["delete the file of a note"]
+    help: Closes one open note or several, once somebody says what became of them. Use it for a comment of a review copy that is worked in, and for a note that is done. The log keeps the words. The next review copy shows such a comment as resolved.
+    by-hand: {free: "the store of the notes is no file of the project"}
+    places:
+      shell: closes the notes and says how many stay open
+      tool: closes the notes and says how many stay open
+    request: notes/done
+    inputs:
+      - name: ids
+        type: text
+        help: the number of the note, such as n-1a2b3c4d5e6f; several with commas between them
+        positional: true
+        required: true
+      - name: why
+        type: text
+        help: what became of it, in one sentence
+        required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]
-    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It counts the files that were corrected twice or changed back and forth, with the commits, and asks you only about those that cost a further piece of work. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies and old names. It proposes to drop each command that nobody ran for 90 days. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     by-hand: {free: "it only reads the logs, and the report is new"}
     places:
       shell: writes the report and prints its bottom line and its place
@@ -43,7 +62,7 @@ commands:
         help: run an overhaul now, due or not
       - name: findings
         type: text
-        help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
+        help: "findings that an agent judged; they join the newest report, and no retro runs. A YAML list, each with class, what, evidence and action, such as - {class: Slow work, what: the tests take long, evidence: 31 % of the time, action: run the changed ones}. One that answers a note also has note: and its number. - {note: n-1a2b3c4d5e6f, what: it was a slip} closes a note that needs no finding"
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
   - name: bench
     purpose: time SE's overhead per use against its limits
@@ -53,17 +72,10 @@ commands:
     help: Times each use of SE. With --agent it times a fixed task of your agent. With --live your agent runs twice in a scratch project, as an overhaul does - a clean start, and a small change that lands. That costs the tokens of two small runs.
     words: '[--agent | --live]'
     replaces: ["time SE with a clock"]
-  - name: raid
-    purpose: add or close an entry of the RAID register docs/raid.md
-    by-hand: {free: "it adds and closes an entry, and only an edit changes the words of one"}
-    places:
-      shell: writes the entry
-    words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
-    replaces: ["edit the list of risks by hand"]
   - name: retro answer
     purpose: write the person's answers into the report of the retro
     replaces: ["copy the answers of the person into the report of the retro"]
-    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. A project without se-flow has no such issue. There it takes the words of the person from the chat, and the report says that they came through the session. It gives what the issue of each blessed decision must say.
+    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. A project without se-flow has no such issue. There it takes the words of the person from the chat, with the number of the decision or of the note that they answer, and the report says that they came through the session. A note with an answer is closed. It gives what the issue of each blessed decision must say.
     by-hand: {refused-by: [retro.report]}
     places:
       tool: writes the answers of the person into the report, names what is still open, and gives what each new issue must say
@@ -74,13 +86,35 @@ commands:
         help: the number of the issue in which the person decides
       - name: words
         type: text
-        help: only in a project without se-flow - the words of the person, a line for each decision, such as 1 yes
+        help: only in a project without se-flow - the words of the person, a line for each decision, such as 1 yes, and for each note, such as note 1 put it into the need
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
     help: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
+  - key: learn.retro_every
+    schema: int & >=0 | *20
+    help: after how many pushes the band says that a retro is due; 0 never says it (a project setting)
+  - key: learn.overhaul_reach_pct
+    schema: int & >=0 | *50
+    help: from which share of the packages that rebuild a file can be a central one in the overhaul, in percent
+  - key: learn.overhaul_cards
+    schema: int & >=0 | *5
+    help: from how many pieces of work that changed it a file can be a central one in the overhaul
+  - key: learn.overhaul_days
+    schema: int & >=0 | *30
+    help: how many days back the overhaul counts the changes of a file
+  - key: learn.overhaul_copy_pct
+    schema: int & >=0 | *80
+    help: from which share of equal lines two files are a copy of each other in the overhaul, in percent
+  - key: learn.overhaul_old_words
+    schema: 'string | *"old, legacy, v1"'
+    help: the words that make the name of a file an old one in the overhaul, with commas between them
+  - key: learn.overhaul_ignore
+    schema: 'string | *""'
+    help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [13, 14, 15, 22]
 errors:
   - id: lrn-001
     name: learn.report-incomplete
@@ -153,24 +187,6 @@ errors:
     remedy: check that the agent runs by itself, then run se bench --agent again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-013
-    name: learn.raid.entry
-    description: The entry for the list of risks lacks something, or has a wrong value.
-    remedy: add what the line names; the line shows the form
-    level: error
-    fixed: the request lacks what SE needs to do it
-  - id: lrn-014
-    name: learn.raid.unknown
-    description: The list of risks has no entry of this number.
-    remedy: use the number that the line proposes; docs/raid.md has the list
-    level: error
-    fixed: what the command needs is not there
-  - id: lrn-015
-    name: learn.raid.closed
-    description: This entry of the list of risks is closed already.
-    remedy: nothing to do
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: lrn-016
     name: learn.retro.failed
     description: The retro could not finish.
@@ -197,8 +213,8 @@ errors:
     fixed: the command stopped here, and nothing after it ran
   - id: lrn-020
     name: learn.retro.unanswered
-    description: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
-    remedy: answer on the issue, in the cockpit or with a comment of your own
+    description: The person did not answer the decisions of the retro yet. An answer that an agent writes is none.
+    remedy: answer on the issue, in the cockpit or with a comment of your own; in a project without se-flow, say it to the agent in the chat
     level: error
     fixed: what the command needs is not there
   - id: lrn-021
@@ -207,10 +223,16 @@ errors:
     remedy: repair each one that the line names, then hand all of them in again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-022
-    name: learn.raid.template
-    description: SE cannot read its own form of an entry for the list of risks.
-    remedy: run RUNME setup repair
+  - id: lrn-023
+    name: notes.unknown
+    description: No open note has the number that you gave, or nothing says what became of it.
+    remedy: give the number of an open note, and say in one sentence what became of it
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: lrn-024
+    name: learn.raid.unread
+    description: SE cannot read an entry of the register of risks, a file such as raid/R1.md. A release reads the high risks back to you, so it stops when it could miss one.
+    remedy: correct the entry that the line names
     level: error
     fixed: SE cannot read what it needs
 help:
@@ -224,7 +246,7 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It waits for your yes.
+    text: The scratch folder .se/scratch/ is the place for a script that you run once and need no more. Git ignores it. A script that made a result of a step goes with its output into docs/scripts/<branch>/ and is committed like each other file, so that you can find later what made the result. The next retro proposes for each of those whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
     see: [push]
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
@@ -248,31 +270,27 @@ title: "Learn"
 io: []
 ports:
   notes: {port: out note, name: notes/open}
-  mirror: {port: in note, name: notes/mirror}
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
   list: {port: answer request note, name: notes/list}
+  done: {port: answer request answer, name: notes/done}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   decide: {port: answer request answer, name: retro/decide}
-  store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
   issues: {port: call request item, name: host/issues}
   put: {port: call request item, name: items/put}
   ask: {port: call request answer, name: person/ask}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/bench/", format: bench/1, local: true}
   - {path: ".se/op.log", format: op-log/1, local: true}
-  - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/scratch/", local: true}
-  - {path: "docs/scripts/", format: scripts/1}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
 

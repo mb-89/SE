@@ -72,7 +72,7 @@ type Frame struct {
 const writer = "PG1 Pages"
 
 // StyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
-const StyleBranch = "claude/se-ui-provisional"
+const StyleBranch = sio.ObsStyleBranch
 
 // Snippet is the CSS snippet of the vault (F13): the band shows nothing technical. obs-html on its provisional
 // branch shows the live status in the band and has no option to move it into the menu; this rule hides it there.
@@ -82,6 +82,13 @@ const Snippet = "/* SE (PG1.1, F13): nothing technical in the band; the live sta
 const snippetName = "se-band"
 
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// Own gives a path in the temp folder that no other page has, also one that another project makes at the same time.
+func (f Frame) Own() string {
+	var name [8]byte
+	_, _ = rand.Read(name[:]) // it never fails (crypto/rand)
+	return filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
+}
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
@@ -238,11 +245,7 @@ func (f Frame) Build(p Page, out string) (err error) {
 	if err != nil {
 		return err
 	}
-	var name [8]byte
-	if _, err := rand.Read(name[:]); err != nil {
-		return err
-	}
-	tmp := filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
+	tmp := f.Own()
 	root := filepath.Join(tmp, "vault")
 	doc := filepath.Join(tmp, "document.json")
 	written := []string{doc}

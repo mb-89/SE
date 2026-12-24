@@ -13,7 +13,6 @@ import (
 	"path"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +21,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -48,7 +48,7 @@ const PrefixKeys = "ids.prefixes."
 func Prefixes() map[string]string {
 	return map[string]string{
 		"REQ": "requirement", "DI": "design input", "DO": "design output", "RSK": "risk", "D": "decision",
-		"CR": "change request", "N": "note",
+		"N": "note",
 	}
 }
 
@@ -449,14 +449,12 @@ func SitePage(b []byte) bool {
 // front matter.
 func FrontKeys(b []byte) iter.Seq2[string, string] {
 	return func(yield func(k, v string) bool) {
-		first, s, _ := strings.Cut(string(b), "\n")
-		if strings.TrimSuffix(first, "\r") != "---" { // an editor on Windows can write CRLF
+		f, ok := keep.Cut(b)
+		if !ok {
 			return
 		}
-		s, _, _ = strings.Cut(s, "\n---")
-		s = strings.ReplaceAll(s, "\r", "")
 		own := false // in se:
-		for _, l := range strings.Split(s, "\n") {
+		for _, l := range strings.Split(keep.LF(f.Head), "\n") {
 			if !strings.HasPrefix(l, " ") {
 				own = strings.TrimRight(l, " ") == "se:"
 			} else if own {
@@ -467,44 +465,6 @@ func FrontKeys(b []byte) iter.Seq2[string, string] {
 			}
 		}
 	}
-}
-
-// Oldest gives ps with the oldest file first, by its first commit in ages (FirstCommits); a file of no commit is the
-// newest. Of the files that hold one ID, the first keeps it (U5).
-func Oldest(ages map[string]int, ps []string) []string {
-	out := slices.Clone(ps)
-	sort.SliceStable(out, func(i, j int) bool {
-		ai, aj := rank(ages, out[i]), rank(ages, out[j])
-		return ai < aj || ai == aj && out[i] < out[j]
-	})
-	return out
-}
-
-// FirstCommits gives each path the index of the first commit that holds it, oldest first; none before the first commit.
-func FirstCommits(g sio.VersionControl) (map[string]int, error) {
-	out := map[string]int{}
-	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		return out, nil
-	}
-	l, err := g.Log("HEAD")
-	if err != nil {
-		return nil, err
-	}
-	for i := len(l) - 1; i >= 0; i-- {
-		for _, p := range l[i].Files {
-			if _, ok := out[p]; !ok {
-				out[p] = len(l) - 1 - i
-			}
-		}
-	}
-	return out, nil
-}
-
-func rank(age map[string]int, p string) int {
-	if a, ok := age[p]; ok {
-		return a
-	}
-	return int(^uint(0) >> 1) // not committed: the newest
 }
 
 // TakeAsk answers one ask of ids/take (VC2.6): {prefix, n (1 by default), for}. The answer lists the IDs, one per

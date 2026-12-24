@@ -7,12 +7,14 @@ import (
 	"math/rand"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/watch"
@@ -82,7 +84,7 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 			es = append(es, parse(p, []byte(t)))
 		}
 		fresh := fromEntries(es)
-		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}, {x.valued, fresh.valued}} {
+		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}} {
 			if !reflect.DeepEqual(l[0], l[1]) {
 				t.Fatalf("step %d, %s: %v; a fresh index has %v", step, p, l[0], l[1])
 			}
@@ -108,7 +110,6 @@ func TestAChangeCostsItsFile(t *testing.T) {
 		x := fromEntries(es)
 		return testing.AllocsPerRun(50, func() {
 			x.apply([]Entry{parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
-			x.views()
 			x.Known([]string{"R-7", "R-8"})
 		})
 	}
@@ -365,6 +366,134 @@ func TestKeepStartsAgain(t *testing.T) {
 	failing.err = nil
 	if err := ask(); err != nil {
 		t.Errorf("the ask after the cause is gone: %v", err)
+	}
+}
+
+// The part that asks Git can start after the index: on a busy machine it did, and the index of a clean clone was empty for
+// good. The index waits for the answer, and tells its findings with no ask.
+func TestTheIndexWaitsForGit(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", "---\nid: A\n---\n[[gone]]\n")
+	w.commit()
+	git := func(err error) {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.fail = err
+	}
+	git(msg.Refuse(errid.HubUnanswered, "no responder answers vc/read", "vc answers vc/read", "run the command again"))
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return watch.NewFake(), nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal(what)
+			}
+		}
+	}
+	reader, err := w.bus.Port("pages")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := func(want ...string) func() bool {
+		return func() bool {
+			v, err := reader.Read(FindingsName)
+			return err == nil && slices.Equal(findingIDs(v), want)
+		}
+	}
+	until("the index does not ask Git again", func() bool { return len(w.ops()) >= 2 })
+	if v, err := reader.Read(FindingsName); err != nil || !v.Unknown {
+		t.Errorf("Git does not answer, and the findings are %v (%v); want unknown", findingIDs(v), err)
+	}
+	git(nil)
+	until("the findings do not come once Git answers", found("itm-001@docs/a.md#gone"))
+}
+
+// An ask that comes before the part that asks Git waits for it too.
+func TestAnAskWaitsForGit(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", named("REQ-AAAAA", ""))
+	w.commit()
+	w.fail = msg.Refuse(errid.HubUnanswered, "no responder answers vc/read", "vc answers vc/read", "run the command again")
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	time.AfterFunc(200*time.Millisecond, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.fail = nil
+	})
+	reader, _ := w.bus.Port("checks")
+	if _, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s"}); err != nil {
+		t.Errorf("an ask before Git answers: %v; want the answer once it does", err)
+	}
+}
+
+// Findings that cannot be written cost no index, and the next change writes them, also a change of a file that is no item.
+func TestFindingsThatWereNotWrittenComeWithTheNextChange(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", "---\nid: A\n---\n[[gone]]\n")
+	w.commit()
+	x, _ := w.start()
+	port := &fullPort{HubPort: w.port, full: true}
+	r := watchWith(t, w, x, NewReporter(port))
+	if v, _ := r.findings(); len(v) != 0 || x.Len() != 1 {
+		t.Fatalf("a write that failed gives %v, with %d items", ids(v), x.Len())
+	}
+	port.full = false
+	r.edit("main.go", "package main\n")
+	r.burst()
+	if v, _ := r.findings(); !slices.Equal(ids(v), []string{"itm-001@docs/a.md#gone"}) {
+		t.Errorf("after the next change: %v; want the finding", ids(v))
+	}
+}
+
+// fullPort refuses each write of the findings while it is full.
+type fullPort struct {
+	sio.HubPort
+	full bool
+}
+
+func (p *fullPort) Write(name string, ms ...msg.Message) error {
+	if p.full && name == FindingsName {
+		return errors.New("the message is too large")
+	}
+	return p.HubPort.Write(name, ms...)
+}
+
+// More findings than one message of the hub takes: the index is there, the first ones are shown, and one says that there are more.
+func TestTooManyFindingsCostNoIndex(t *testing.T) {
+	w := newWorld(t)
+	var links strings.Builder
+	for i := range 400 {
+		fmt.Fprintf(&links, "[[nowhere-%d]] ", i)
+	}
+	for i := range 60 {
+		w.seed(fmt.Sprintf("docs/a%d.md", i), named(fmt.Sprintf("A-%d", i), links.String()))
+	}
+	w.commit()
+	x, _ := w.start()
+	r := watchWith(t, w, x, NewReporter(w.port))
+	v, _ := r.findings()
+	more := v[RuleTooMany+"@"]
+	if x.Len() != 60 || len(v) < 1000 || more == nil || more.Severity != "warning" || !strings.Contains(more.Cause, "24000 findings, and SE shows the first "+strconv.Itoa(len(v)-1)) {
+		t.Errorf("%d items, %d findings, and %+v", x.Len(), len(v), more)
+	}
+}
+
+// Git that fails is no repository without a commit: the start says it, in place of an index with no item.
+func TestAStartWithNoAnswerOfGitFails(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", named("A", ""))
+	w.commit()
+	w.fail = msg.Refuse(errid.VcAsk, "git hangs", "git answers", "look at git")
+	if x, _, err := Start(w.opts()); err == nil || !strings.Contains(err.Error(), "git hangs") {
+		t.Errorf("the start gives %v, %v; want the cause", x, err)
 	}
 }
 

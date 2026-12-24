@@ -23,6 +23,30 @@ func sample(t testing.TB) string {
 	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
+// Story 3.1: the help has a whole tool file, and SE takes it as it stands there.
+//
+// serves: F11.h
+func TestTheExampleOfTheHelpIsAToolFile(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(ms, func(m *resolve.Manifest) bool { return m.Element == "toolfile" })
+	var file []string
+	for _, l := range strings.Split(ms[at].Help[0].Text, "\n") {
+		if l = strings.TrimPrefix(l, "    "); l == "<!--" || len(file) > 0 {
+			file = append(file, l)
+		}
+		if l == "//-->" {
+			break
+		}
+	}
+	m, broken := manifestOf([]byte(strings.Join(file, "\n") + "\n"))
+	if broken != "" || m.Version != "1.0.0" || !m.Commands[0].ForAgent() {
+		t.Errorf("%s: %+v\n%s", broken, m, strings.Join(file, "\n"))
+	}
+}
+
 // entry is the entry of se.yaml for the file text at tools/<name>.html.
 func entry(name, text string) string {
 	return fmt.Sprintf("  %s:\n    source: tools/%s.html\n    version: 1.2.0\n    sha256: %s\n", name, name, hashOf([]byte(text)))
@@ -104,6 +128,7 @@ func TestAServedFileIsNoSecondTool(t *testing.T) {
 }
 
 // T3 (F66.d): a file with another hash is refused with both hashes, and the other tool stays.
+// serves: F66.d
 func TestAnotherHashIsRefused(t *testing.T) {
 	text := sample(t)
 	f := tree(t, map[string]string{"greeter": text, "other": text})
@@ -163,14 +188,14 @@ func TestABadEntryIsRefused(t *testing.T) {
 		{"a file outside", "greeter", "source: ../a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileEntry, "no path inside the project"},
 		{"no file", "greeter", "source: tools/none.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileMissing, "cannot be read"},
 		{"a command of SE", "note", "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileName, "the command se note"},
-		{"a tool of SE", "benchmark", "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileName, "a tool of SE's own"},
+		{"a tool of SE", "undo", "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileName, "a tool of SE's own"},
 		{"a name that leaves its folder", `"../x"`, "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileEntry, "is no command word"},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			f := files.NewFake(files.Rules{})
 			_ = f.Seed("tools/a.html", []byte(text))
 			_ = f.Seed("se.yaml", []byte("components:\n  "+c.name+":\n    "+c.yaml+"\n"))
-			l := Load(f, func(n string) bool { return n == "benchmark" })
+			l := Load(f, func(n string) bool { return n == "undo" })
 			if len(l.Tools) != 0 || len(l.Refused) != 1 {
 				t.Fatalf("%+v; want one refusal", l)
 			}

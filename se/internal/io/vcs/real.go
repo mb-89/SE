@@ -201,8 +201,8 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 		if msg == "" {
 			msg = strings.TrimSpace(o.String())
 		}
-		if msg == "" {
-			msg = err.Error()
+		if msg == "" { // the exit code alone is the answer, as of merge-base
+			return o.String(), err
 		}
 		return o.String(), errors.New(msg)
 	}
@@ -213,6 +213,12 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 func (r *Real) run(stdin string, args ...string) error {
 	_, err := r.git(stdin, args...)
 	return err
+}
+
+// saysNo says whether git ended with 1 and no word: there is none, as of merge-base and of grep.
+func saysNo(err error) bool {
+	e := (*exec.ExitError)(nil)
+	return errors.As(err, &e) && e.ExitCode() == 1
 }
 
 // Top gives the folder in which r works: for one of At, the top folder.
@@ -365,11 +371,19 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	args := []string{"log", "--format=%x1e" + format, "--name-only", "--no-renames", "-z"}
+	args := []string{"log", "--format=%x1e" + format, "--raw", "--no-abbrev", "--no-renames", "-z"}
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
-	return r.commits(ref, args...)
+	cs, err := r.commits(ref, args...)
+	if err != nil {
+		return nil, err
+	}
+	cuts, err := r.cuts()
+	for i := range cs {
+		cs[i].Cut = cuts[cs[i].ID]
+	}
+	return cs, err
 }
 
 // Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
@@ -401,13 +415,95 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, n := range names(f[5]) {
-			c.Files = append(c.Files, strings.TrimPrefix(n, "\n")) // a line break comes before the first name
+		ns := names(f[5])
+		for i := 0; i+1 < len(ns); i += 2 { // ":100644 100644 <was> <is> M", then the name; a line break comes before the first
+			m := strings.Fields(ns[i])
+			if len(m) != 5 {
+				return nil, fmt.Errorf("git log gave %q, no change of a file", ns[i])
+			}
+			c.Files = append(c.Files, ns[i+1])
+			if c.Texts == nil {
+				c.Texts = map[string]sio.Text{}
+			}
+			c.Texts[ns[i+1]] = sio.Text{Was: blob(m[2]), Is: blob(m[3])}
 		}
 		sort.Strings(c.Files)
 		cs = append(cs, c)
 	}
 	return cs, nil
+}
+
+// blob gives the ID of a text as git log --raw names it: zeros alone are no file.
+func blob(id string) string {
+	if strings.Trim(id, "0") == "" {
+		return ""
+	}
+	return id
+}
+
+// Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
+// A full ID is the one of a commit: Git is asked for it only when it has no answer.
+func (r *Real) Meet(a, b string) (string, error) {
+	named := func(ref string) (string, error) {
+		if isID(ref) {
+			return ref, nil
+		}
+		return r.Tip(ref)
+	}
+	x, err := named(a)
+	if err != nil {
+		return "", err
+	}
+	y, err := named(b)
+	if err != nil || x == y {
+		return x, err
+	}
+	ids, err := r.bases(x, y)
+	if err != nil {
+		for _, id := range []string{x, y} {
+			if _, gone := r.Tip(id); gone != nil {
+				return "", gone
+			}
+		}
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
+	}
+	return ids[0], nil
+}
+
+// childOf says whether the commit id has the parent up, as the commit itself says. Where it does not read, nobody knows.
+func (r *Real) childOf(id, up string) bool {
+	_, _, b, err := r.ask("contents", id)
+	head, _, _ := strings.Cut(string(b), "\n\n")
+	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
+}
+
+// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
+// that the next act of a day reads no commit again: it changes only with where the history is cut.
+func (r *Real) bases(ids ...string) ([]string, error) {
+	cut, err := r.Cut()
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 2 { // for two the order says nothing, and for more it does
+		ids = slices.Sorted(slices.Values(ids))
+	}
+	said, err := r.remembered(asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil), func() (string, error) {
+		switch {
+		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
+			return ids[0], nil
+		case len(ids) == 2 && r.childOf(ids[0], ids[1]):
+			return ids[1], nil
+		}
+		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
+		if saysNo(err) { // they share none
+			return "", nil
+		}
+		return said, err
+	})
+	return strings.Fields(said), err
 }
 
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
@@ -558,6 +654,16 @@ func (r *Real) Tip(ref string) (string, error) {
 
 // head asks git for the commit that at names, and keeps it for ref.
 func (r *Real) head(ref, at string) (sio.Commit, error) {
+	if isID(at) {
+		if o, err := r.object(at); err == nil && o.sure {
+			o.Trailers = slices.Clone(o.Trailers)
+			k := r.facts()
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			k.heads[ref] = o.Commit
+			return o.Commit, nil
+		}
+	}
 	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
@@ -663,7 +769,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
-	if strings.Contains(base, "..") {
+	if from, to, ok := strings.Cut(base, ".."); ok {
+		if r.sameTree(from, to) { // such as a merge and the work that it merged
+			return nil, nil
+		}
 		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
 		return names(d), err
 	}
@@ -725,6 +834,9 @@ func (r *Real) Changed(base string) ([]string, error) {
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
 func (r *Real) Tags() ([]sio.Tag, error) {
+	if h, err := r.where(); err == nil && h.common != "" && h.none("refs/tags", r.read) {
+		return nil, nil
+	}
 	out, err := r.git("", "for-each-ref", "refs/tags", "--format=%(refname:short)%09%(*objectname)%09%(objectname)")
 	if err != nil {
 		return nil, err
@@ -838,6 +950,15 @@ func (r *Real) Cut() (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
 }
 
+// Upstream: see sio.VersionControl.
+func (r *Real) Upstream(b string) (string, string, error) {
+	c, err := r.config()
+	if err != nil {
+		return "", "", err
+	}
+	return c.get("branch." + b + ".remote"), strings.TrimPrefix(c.get("branch."+b+".merge"), "refs/heads/"), nil
+}
+
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
 	h, err := r.where()
@@ -887,8 +1008,11 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
 		return nil, err
 	}
-	return &Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
+	return r.on(filepath.Join(r.Dir, filepath.FromSlash(dir))), nil
 }
+
+// on is the port of the working tree dir, with the settings of r: what git said, and its programs, are of one tree and stay behind.
+func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: r.Local} }
 
 // Init: see sio.VersionControl.
 func (r *Real) Init(branch string) error {
@@ -1005,6 +1129,13 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 
 // Fetch: see sio.VersionControl.
 func (r *Real) Fetch(remote, branch string) error {
+	// Most of the time nobody pushed meanwhile. One question tells, and a fetch starts one or two programs more.
+	if here, err := r.tip("refs/remotes/" + remote + "/" + branch); err == nil {
+		out, err := r.git("", "ls-remote", remote, "refs/heads/"+branch)
+		if id, name, _ := strings.Cut(strings.TrimSpace(out), "\t"); err == nil && id == here && name == "refs/heads/"+branch {
+			return nil
+		}
+	}
 	_, err := r.git("", "fetch", "-q", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/"+remote+"/"+branch)
 	if err != nil && strings.Contains(err.Error(), "couldn't find remote ref") {
 		return fmt.Errorf("%w: %w", err, sio.ErrNotFound)
@@ -1099,7 +1230,7 @@ func (r *Real) treeOn(branch string) (*Real, error) {
 		ls := lines(tree)
 		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
 			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
-			return &Real{Dir: filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree ")), Env: r.Env}, nil
+			return r.on(filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree "))), nil
 		}
 	}
 	return nil, nil

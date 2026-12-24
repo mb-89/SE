@@ -20,12 +20,33 @@ import (
 // judged is one finding as an agent gives it: with an action, or with a decision when two or more ways are good (F22.d).
 type judged struct {
 	Class, What, Evidence, Action string
+	Note                          string // the id of the open note that it answers; alone with what, no finding is needed for that note
 	Issue                         int
 	Decision                      *struct {
 		Today    string
 		Criteria []Criterion
 		Ways     []way
 	}
+}
+
+// dropped says whether it only tells why a note needs no finding.
+func (j judged) dropped() bool {
+	return j.Note != "" && j.Class == "" && j.Evidence == "" && j.Action == "" && j.Decision == nil && j.Issue == 0
+}
+
+// Became gives, by the id of a note, what became of it in findings that Judge took (F54.c).
+func Became(text string, clean func(string) string) map[string]string {
+	var in []judged
+	_ = yaml.Unmarshal([]byte(text), &in) // Judge named each fault
+	out := map[string]string{}
+	for _, j := range in {
+		if says := clean(strings.Join(strings.Fields(j.What), " ")); j.Note != "" && j.dropped() {
+			out[j.Note] = "no finding: " + says
+		} else if j.Note != "" {
+			out[j.Note] = "a finding of " + clean(j.Class) + ": " + says
+		}
+	}
+	return out
 }
 
 // filed says whether the finding only names the issue of what the report has already.
@@ -51,12 +72,12 @@ func (j judged) file(cs []Class) bool {
 func (f Finding) decision() bool { return strings.HasPrefix(f.Action, choiceMark) }
 
 // Unfiled counts the findings that go into an issue and have none: those with one good way (F22.d). The
-// ad hoc scripts wait for the person.
+// ad hoc scripts and what was done again wait for the person.
 func Unfiled(cs []Class) int {
 	n := 0
 	for _, c := range cs {
 		for _, f := range c.Findings {
-			if f.Issue == 0 && !f.decision() && !here(c.Name) && c.Name != scriptsClass {
+			if f.Issue == 0 && !f.decision() && !here(c.Name) && !waits(c.Name) {
 				n++
 			}
 		}
@@ -174,7 +195,8 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	refuse := func(cause string) error {
 		return msg.Refuse(errid.LearnRetroFinding, "the findings are not added: "+cause,
 			"a YAML list of findings, each with class, what, evidence, and an action or a decision (today, criteria, ways)",
-			"correct them, and give all of them again")
+			"correct them, and give all of them again, such as: "+
+				`- {class: Slow checks, what: the check takes long, evidence: 31 % of the time, action: check only what changed}, and for a note that needs none: - {note: n-1a2b3c, what: it is done}`)
 	}
 	var in []judged
 	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))
@@ -197,6 +219,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	open, end := slices.Clone(ds[:last]), ds[last:]
 	one := func(s *string) { *s = clean(strings.Join(strings.Fields(*s), " ")) }
 	var faults []string
+	none := 0
 	for i := range in {
 		j := &in[i]
 		for _, s := range []*string{&j.Class, &j.What, &j.Evidence, &j.Action} {
@@ -211,6 +234,12 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 				one(&d.Ways[k].Name)
 				one(&d.Ways[k].Action)
 			}
+		}
+		if j.dropped() {
+			if none++; j.What == "" {
+				faults = append(faults, fmt.Sprintf("finding %d: no what: why does the note %s need no finding?", i+1, j.Note))
+			}
+			continue
 		}
 		if j.filed() {
 			if !j.file(out) {
@@ -256,7 +285,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	if len(faults) > 0 {
 		return nil, nil, 0, refuse(strings.Join(faults, "; "))
 	}
-	return out, append(open, end...), len(in), nil
+	return out, append(open, end...), len(in) - none, nil
 }
 
 // next gives the number after the highest of the decisions ds.

@@ -1,7 +1,0 @@
-# SE.Paragraph (F32): a paragraph has at most 6 sentences.
-extends: occurrence
-message: "Write paragraphs of at most 6 sentences."
-level: warning
-scope: paragraph
-max: 6
-token: '[^.!?\s][^.!?]*[.!?]+(?=\s|$)'

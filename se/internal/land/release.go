@@ -25,11 +25,6 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any {
-	return map[string]any{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""}
-}
-
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
 
@@ -42,7 +37,7 @@ const releases = ".se/releases/"
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning chk-042), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
-// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
+// on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
@@ -54,9 +49,27 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
-	v, _ := state.Read(x, schema, "").Get("release.branch")
-	branch, _ := v.Value.(string)
+	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
+	if err != nil {
+		return *noSettings(err)
+	}
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+}
+
+// ofProject gives the text of the setting key, from the project or the default, never a chat's. An error says that the settings do not read:
+// on the defaults alone a release would go to another branch, get another number, or miss its places.
+func ofProject(ls state.Layers, schema state.Schema, key string) (string, error) {
+	if _, known := schema[key]; !known {
+		return "", nil
+	}
+	v, err := ls.Get(key)
+	s, _ := v.Value.(string)
+	return strings.TrimSpace(s), err
+}
+
+func noSettings(err error) *cli.Answer {
+	a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+	return &a
 }
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
@@ -83,18 +96,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
 	}
 	if start != main && start != branch && !wstate.HasFlow(x.Files) { // the branches of the cards are no work of the person's
-		mine, err := x.VCS.Log("HEAD")
+		mine, err := x.VCS.Log(main + "..HEAD")
 		if err != nil {
 			return cli.Fail(errid.VcGit, "cannot read "+start+" ("+vcs.Line(err)+")", "se release again")
 		}
-		onMain, err := x.VCS.Log(main)
-		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
-		}
-		if n := leaves(mine, onMain); n != 0 {
-			if n < 0 {
-				n = len(mine)
-			}
+		if n := len(mine); n > 0 {
 			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
 				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
 				"se push, then se release; to release without them: git checkout "+main+", then se release")
@@ -151,7 +157,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
-	file := versionFile(x, schema)
+	file, err := ofProject(state.Read(x, schema, ""), schema, VersionKey)
+	if err != nil {
+		return *noSettings(err)
+	}
 	var own [3]int // the project's own number, where a file holds it
 	if file != "" {
 		if own, err = versionAt(x.VCS, tip, file); err != nil {
@@ -173,7 +182,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
-	settings, found := state.OffDefault(x, schema)
+	settings := state.OffDefault(x, schema)
+	var found []api.Finding
 	o, err := checks.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")
@@ -204,14 +214,14 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			kind = bump(mustSemver(last), own)
 		}
 	}
-	items := report(version, kind, branch, since, suite, settings, risks, open)
+	items := report(version, kind, branch, main, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
 			items = append(items, "tested on: "+name)
 		}
 	}
 	if left := undone(x); len(left) > 0 {
-		items = append(items, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says")
+		items = slices.Insert(items, 1, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says") // before what passes
 	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
@@ -231,12 +241,35 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
-	out, places := declared(x, schema)
-	if t.In == nil { // an agent or a pipe: the yes is a person's. No commit stands for it, for an agent can write each word of one.
-		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
-		return a
+	out, places, err := declared(x, schema)
+	if err != nil {
+		return *noSettings(err)
+	}
+	by := ""         // who said yes, for the record: a release cannot be taken back
+	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
+		repo := repoOf(x, remote)
+		if !asks(x, repo) {
+			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
+			return a
+		}
+		lines := askedLines(items, nil)
+		if out != nil { // the bless is the yes for the places too
+			lines = askedLines(items, places)
+		}
+		yes, no := confirmed(x, version, branch, dev.ID, repo, lines)
+		if no != nil {
+			return *no
+		}
+		if yes == nil {
+			b := ask(x, version, branch, dev.ID, remote, lines, way)
+			b.Warnings = append(a.Warnings, b.Warnings...)
+			return b
+		}
+		by = "the owner, " + yes.At.UTC().Format("2006-01-02 15:04") + " UTC, " + yes.URL
+		fmt.Fprintln(t.Out, "the person blessed "+version+": "+yes.URL)
 	}
 	if out != nil {
+		out.agent = t.In == nil
 		defer out.close()
 		if no := out.open(places); no != nil {
 			return *no
@@ -246,9 +279,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		fmt.Fprintln(t.Out, out.line())
 	}
-	if !t.Confirm("Push and tag?") {
-		a.Result = "no push, no tag"
-		return a
+	if by == "" {
+		if !t.Confirm("Push and tag?") {
+			a.Result = "no push, no tag"
+			return a
+		}
+		by = "a person in a terminal"
+	}
+	items = append(items, "yes: "+by)
+	if p, rec, wrong = checkedRecord(version, branch, items); wrong != nil {
+		return *wrong
 	}
 	name := "v" + version
 	id := tip
@@ -287,11 +327,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			fix += ", then se release"
 		}
 		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
+	} else {
+		a.Result += notesAt(x, remote, name)
 	}
 	if out != nil {
 		a = out.page(out.send(a), remote)
 	}
 	return a
+}
+
+// notesAt gives the address of the notes of the release: GitHub shows the message of its tag there. "" for another host.
+func notesAt(x sio.IO, remote, tag string) string {
+	rs, _ := x.VCS.Remotes()
+	for _, r := range rs {
+		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
+			return "; its notes: https://github.com/" + repo + "/releases/tag/" + tag
+		}
+	}
+	return ""
 }
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
@@ -430,7 +483,7 @@ func bump(a, b [3]int) string {
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
 // whose tests did not run (chk-042 switched off), the tests that skipped themselves, the project settings off their
 // defaults, the pushes to dev under chat settings and the open high risks.
-func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
+func report(version, kind, branch, main string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
 	var chat []string
 	for _, c := range since {
@@ -465,7 +518,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 		}
 		passes += ": " + strings.Join(each, ", ")
 	}
-	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), passes}
+	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to %s", version, kind, branch, pushes, plural, main), passes}
 	if suite.Selected > 0 {
 		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
 	}
@@ -481,7 +534,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	items = append(items,
 		"project settings off default: "+orNone(settings, "; "),
 		"chat settings: ignored, checks run again with project settings",
-		fmt.Sprintf("pushes to dev under chat settings since the last tag: %d", len(chat)),
+		fmt.Sprintf("pushes to %s under chat settings since the last tag: %d", main, len(chat)),
 	)
 	if len(chat) > 0 {
 		items[len(items)-1] += " (" + strings.Join(chat, "; ") + ")"

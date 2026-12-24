@@ -15,18 +15,26 @@ import (
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/state"
+	"se/internal/testsel"
 )
 
-// Run is the part of the Process module: it writes steps/resolved (PS1.5) and then starts the sentinel (PS3.7).
+// Run is the part of the Process module: it writes steps/resolved (PS1.5).
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
 		steps := Steps(world.Disk(h.Memory, h.Env, top), g, hb)
+		return func() { steps(); _ = g.Close() }
+	})
+	return func() {}, nil
+}
+
+// Judge is the part of the Process module that runs in a program of its own (module.yaml apart): the sentinel (PS3.7).
+func Judge(h module.Host) (func(), error) {
+	h.Each(func(top string, hb sio.Hub) func() {
 		project, _ := world.Disk(h.Memory, h.Env, top).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
-		sentinel := Guard(h.Memory, h.Env, top, hb, ms)
-		return func() { sentinel(); steps(); _ = g.Close() }
+		return Guard(h.Memory, h.Env, top, hb, ms)
 	})
 	return func() {}, nil
 }
@@ -42,27 +50,41 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
-	e, err := Sentinel(p, func(cwd string) (sio.IO, func()) {
+	go state.Flow(g) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
+	o, quiet := besideOthers(p)
+	e, err := Sentinel(o, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
 	})
 	if err != nil {
+		quiet()
 		return func() {}
-	}
-	if ms != nil {
-		e.Of(ms)
 	}
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
-	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
+	stop, err := e.WithSettings(o.look).
 		Unless(func(s guard.Step, at guard.Place) string {
 			return HandWay(tests, s, at, func(request string) bool { return answered(p, request) })
-		}).Serve()
+		}).
+		Instead(func(rule string, words []string, at guard.Place) string { return instead(tests, rule, words, at) }).Serve()
 	if err != nil {
+		quiet()
 		return func() {}
 	}
-	return func() { stop(); _ = g.Close() }
+	return func() { stop(); quiet(); _ = g.Close() }
+}
+
+// instead gives the line of se test for a test command by hand, which the call at runs in its folder.
+func instead(x sio.IO, rule string, words []string, at guard.Place) string {
+	if rule != "tests.direct" || at.Files == nil {
+		return ""
+	}
+	dir, err := at.Files.Rel(at.Path("."))
+	if err != nil {
+		return "" // a folder outside the project
+	}
+	return testsel.Instead(x, dir, words)
 }
 
 // answered says whether a part of SE answers the request in this workspace now. true where the hub does not say it: a rule

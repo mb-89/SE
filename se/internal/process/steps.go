@@ -29,7 +29,7 @@ const (
 // SizeOf gives the size of the installed process: the one that se.yaml sets, else full for a project that GoesOn with it.
 // Any other project starts small.
 func SizeOf(f sio.Files, g wstate.Git) string {
-	if size, _ := sizeSet(f); size == Full || GoesOn(f, g) {
+	if size, _ := SizeSet(f); size == Full || GoesOn(f, g) {
 		return Full
 	}
 	return Small
@@ -42,7 +42,7 @@ const WithKey = "process.with-person"
 const withPerson = 4
 
 // WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it at the place of the module's
-// settings (sizeSet). A session cannot change it.
+// settings (SizeSet). A session cannot change it.
 func WithPerson(f sio.Files) int {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
@@ -84,9 +84,9 @@ func (u Use) End(with int, flow bool) string {
 	return EndGreen
 }
 
-// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
+// SizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
 // of the module's settings, or of another name, is not in force: the owner of the settings says so, and the size is then none.
-func sizeSet(f sio.Files) (size string, project bool) {
+func SizeSet(f sio.Files) (size string, project bool) {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
 		return "", false
@@ -102,15 +102,20 @@ func sizeSet(f sio.Files) (size string, project bool) {
 // step that only the full process has, with the output of that step: the id alone can be of a process before the sizes.
 // With no Git (g nil) SE knows of no such step.
 func GoesOn(f sio.Files, g wstate.Git) bool {
-	if size, project := sizeSet(f); size != "" || !project || g == nil {
+	if size, project := SizeSet(f); size != "" || !project || g == nil {
 		return false
 	}
 	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	full, _ := Load(processfiles.Full) // no id of it is one of the small process
-	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
+	steps := builtin().steps() // no id of it is one of the small process
+	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
+	if len(named) == 0 {
+		return false
+	}
+	full, _ := Load(processfiles.Full)
+	return slices.ContainsFunc(named, func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -120,23 +125,22 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	})
 }
 
-// Installed loads the process of the installation of the size, embedded in the binary (C42).
+// Installed gives the process of the installation of the size, embedded in the binary (C42). It never changes, so a program loads each
+// size once: every caller gets the same model, which nobody changes.
 func Installed(size string) (*Model, []msg.Finding) {
-	files, other := processfiles.Small, processfiles.Full
+	of := builtin().small
 	if size == Full {
-		files, other = other, files
+		of = builtin().installed
 	}
-	m, fs := Load(files)
-	if o, ofs := Load(other); !hasError(fs) && !hasError(ofs) {
-		knowsStepsOf(m, o)
-	}
-	return m, fs
+	m, fs := of()
+	return m, slices.Clone(fs)
 }
 
-// knowsStepsOf lets the first step of m take the checkpoints of the steps of the other size: a project that grew keeps
-// its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
-// is not in it.
-func knowsStepsOf(m, other *Model) {
+// knowsSteps gives m with a first step that takes the checkpoints of the steps others of the other size: a project that grew
+// keeps its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
+// is not in it. The model m stays as it is.
+func knowsSteps(m *Model, others []string) *Model {
+	m = &Model{uses: m.Uses()}
 	known := map[string]bool{}
 	for _, u := range m.uses {
 		known[u.ID] = true
@@ -145,51 +149,41 @@ func knowsStepsOf(m, other *Model) {
 		}
 	}
 	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes"} // the process before the sizes
-	for _, u := range other.uses {
-		add = append(add, u.ID)
-	}
-	for _, id := range add {
+	for _, id := range append(add, others...) {
 		if !known[id] {
 			known[id] = true
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)
 		}
 	}
+	return m
 }
 
 // ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in
 // process/*.cue, resolved, else the installed process with its guidance. A model that does not load gives its
-// findings and no steps.
-func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
+// findings and no steps. The uses are those of the model, in its order.
+func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []Use, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil {
-		return nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
+		return nil, nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
 			"the process model is readable", "check the folder "+ModelDir)}
 	}
 	if len(project) == 0 {
 		r, fs := InstalledGuidance(SizeOf(f, g))
 		if hasError(fs) {
-			return nil, fs
+			return nil, nil, fs
 		}
-		return withRequests(r.Steps(), f), nil
+		var uses []Use
+		for _, u := range r.Uses() {
+			uses = append(uses, u.Use)
+		}
+		return r.Steps(), uses, nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
-		return nil, fs
+		return nil, nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return withRequests(r.Steps(), f), nil
-}
-
-// withRequests puts the ID of each open change request at the step that it enters (F37.b). A request that enters at a step
-// the process does not have stands nowhere: se change says so.
-func withRequests(steps []msg.Step, f sio.Files) []msg.Step {
-	for _, r := range wstate.OpenRequests(f) {
-		i := slices.IndexFunc(steps, func(s msg.Step) bool { return s.ID == r.Enters || slices.Contains(s.RenamedFrom, r.Enters) })
-		if i >= 0 {
-			steps[i].Changes = append(steps[i].Changes, r.ID)
-		}
-	}
-	return steps
+	return r.Steps(), m.Uses(), nil
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -47,6 +48,7 @@ type Use struct {
 	RenamedFrom []string       `json:"renamed_from"`
 	Template    string         `json:"template"`
 	Holds       []msg.Hold     `json:"holds,omitempty"`   // what its output must say
+	Form        string         `json:"form,omitempty"`    // the form that it makes its file from (TPL1)
 	Chapter     int            `json:"chapter,omitempty"` // of its tag chapter-<n>; 0 for none
 	DefHash     string         `json:"def_hash"`          // the expanded definition: out of date follows it (F43)
 	ResHash     string         `json:"res_hash"`          // the use's concrete values: whether they changed
@@ -113,8 +115,40 @@ const (
 const schemaFile = "model/step.cue"
 
 // Load loads the process model from the .cue files of fsys, with the embedded schema (#StepDef). It gives every
-// use that resolves, and one finding per fault. It keeps no state (DEC-U46); a Cache keeps loads for a caller.
+// use that resolves, and one finding per fault. It keeps no state (DEC-U46); a Cache keeps loads for a caller. The full process
+// built into SE never changes, so a program loads it once: every caller gets the same model, which nobody changes.
 func Load(fsys fs.FS) (*Model, []msg.Finding) {
+	if fsys == processfiles.Full {
+		m, fs := builtin().full()
+		return m, slices.Clone(fs)
+	}
+	return loadAll(fsys)
+}
+
+// builtIn is what is worked out from the processes built into SE, each part once, when somebody asks for it.
+type builtIn struct {
+	full, installed, small func() (*Model, []msg.Finding) // the full process as it is written, and each size as it is installed
+	steps                  func() []string                // the ids of the full process
+}
+
+var builtin = sync.OnceValue(func() *builtIn {
+	b := &builtIn{steps: sync.OnceValue(func() []string { return ids(processfiles.Full) })}
+	b.full = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
+	knows := func(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
+		return sync.OnceValues(func() (*Model, []msg.Finding) {
+			m, found := load()
+			if !hasError(found) {
+				m = knowsSteps(m, others())
+			}
+			return m, found
+		})
+	}
+	b.installed = knows(b.full, func() []string { return ids(processfiles.Small) })
+	b.small = knows(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, b.steps)
+	return b
+})
+
+func loadAll(fsys fs.FS) (*Model, []msg.Finding) {
 	files, fs := read(fsys)
 	if fs != nil {
 		return &Model{}, fs
@@ -227,6 +261,7 @@ func load(files []file) (*Model, []msg.Finding) {
 		} else {
 			u.DefHash = u.ResHash // a use of no definition: its own values are its definition
 		}
+		u.Form, _ = root.LookupPath(cue.MakePath(cue.Str("forms"), cue.Str(s.id))).String() // none for most steps
 		m.uses = append(m.uses, u)
 	}
 	inChapters(m.uses)
@@ -244,6 +279,24 @@ func resolveAgain(f *ast.File) {
 		return true
 	}, nil)
 	astutil.Resolve(f, func(token.Pos, string, ...any) {})
+}
+
+// ids gives the ids of the uses that the .cue files of fsys write, in their order. It resolves none of them, which is most
+// of the work of a Load.
+func ids(fsys fs.FS) (out []string) {
+	files, _ := read(fsys)
+	for _, f := range files {
+		af, err := parser.ParseFile(f.name, f.src)
+		if err != nil {
+			continue
+		}
+		for _, s := range usesOf(af) {
+			if !slices.Contains(out, s.id) {
+				out = append(out, s.id)
+			}
+		}
+	}
+	return out
 }
 
 // usesOf gives the uses a file writes under `uses:`, in the file's order.

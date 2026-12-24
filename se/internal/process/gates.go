@@ -122,25 +122,43 @@ type Brief struct {
 	Paths  []string // the owned paths of the chapter's steps, the gate preparation included
 	Method []Note   // the notes of the gate, in the order of the resolution
 	Report string   // the folder that the gate owns
-	// Since and Changed are of a late change (F37.e): the commit of the last review, and each thing that
-	// changed since, with its two texts. Paths then holds only the files that changed and the last report.
-	Since   string
-	Changed []Changed
-	Part    string // the heading of the part of the report about the change
-	delta   []Note // the notes of the method for a change alone
+	// Gone and Copies are of the backlog (F53.b): what the reviewer does not read, and for each page that holds some of it
+	// the copy without it.
+	Gone   []string
+	Copies []Copy
 }
 
-// Changed is a thing whose text changed, or its file when the file has no item.
-type Changed struct{ Name, Was, Now string }
+// Copy is a page of the chapter, and the file that the reviewer reads in its place.
+type Copy struct{ Page, At string }
+
+// Without gives the brief without what is in the backlog: gone and copies are as Brief has them.
+func (b Brief) Without(gone []string, copies []Copy) Brief {
+	b.Gone, b.Copies = gone, copies
+	var paths []string
+	for _, p := range b.Paths {
+		if i := slices.IndexFunc(copies, func(c Copy) bool { return c.Page == p }); i >= 0 {
+			p = copies[i].At
+		}
+		if !slices.Contains(gone, p) {
+			paths = append(paths, p)
+		}
+	}
+	b.Paths = paths
+	return b
+}
 
 // Text gives the brief as the task of the reviewer.
 func (b Brief) Text() string {
 	lines := []string{"Review " + b.Gate + ". Read only these files of the chapter: " + strings.Join(b.Paths, ", ") + "."}
-	if b.Since != "" {
-		lines[0] = "Review the change of " + b.Gate + " since the last review, of the commit " + b.Since + ", and nothing else. Read only these files: " + strings.Join(b.Paths, ", ") + "."
-		for _, c := range b.Changed {
-			lines = append(lines, "", c.Name+" was:", quoted(c.Was), c.Name+" is now:", quoted(c.Now))
+	if len(b.Gone) > 0 {
+		lines = append(lines, "These are in the backlog. Do not read them: "+strings.Join(b.Gone, ", ")+".")
+	}
+	if len(b.Copies) > 0 {
+		var cs []string
+		for _, c := range b.Copies {
+			cs = append(cs, c.At+" for "+c.Page)
 		}
+		lines = append(lines, "A part of these pages is in the backlog. Read the copy without it, and name the page in the report: "+strings.Join(cs, ", ")+".")
 	}
 	for _, n := range b.Method {
 		if n.Text != "" {
@@ -148,29 +166,7 @@ func (b Brief) Text() string {
 		}
 	}
 	end := "Write the report into " + b.Report + ", and change nothing else."
-	if b.Since != "" {
-		end = "Keep the last report in " + b.Report + ", add the heading \"" + b.Part + "\" with your findings on the change alone, write the line \"Verdict:\" anew, and change nothing else."
-	}
 	return strings.Join(append(lines, "", end), "\n")
-}
-
-// quoted gives a text as a quotation of Markdown; "nothing" for none.
-func quoted(text string) string {
-	if strings.TrimSpace(text) == "" {
-		return "> nothing"
-	}
-	return "> " + strings.ReplaceAll(strings.TrimSpace(text), "\n", "\n> ")
-}
-
-// DeltaNote is the note of the method for the review of a change alone.
-const DeltaNote = "review of a change"
-
-// ForChange cuts the brief to a change since the commit since: the files paths, and the note of the method for it.
-func (b Brief) ForChange(since, part string, paths []string, changed []Changed) Brief {
-	b.Since, b.Part, b.Changed = since, part, changed
-	b.Paths = append(slices.Clone(paths), b.Report)
-	b.Method = b.delta
-	return b
 }
 
 // BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.
@@ -181,13 +177,7 @@ func BriefOf(r *Resolution, gate string) (Brief, error) {
 			"se state names the gates")
 	}
 	b := Brief{Gate: gate, Report: g.Owns[0]}
-	for _, n := range g.Notes {
-		if n.Name == DeltaNote {
-			b.delta = append(b.delta, n)
-		} else {
-			b.Method = append(b.Method, n)
-		}
-	}
+	b.Method = append(b.Method, g.Notes...)
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
 			for _, p := range u.Owns {

@@ -79,3 +79,13 @@ func TestAnswersComeFromTheIssue(t *testing.T) {
 		t.Errorf("an older text: %+v", got)
 	}
 }
+
+// F54, LN1.2: a note is private: what the agent gets names the open notes by number, and none of their words.
+//
+// serves: F54.d
+func TestTheAgentGetsNoTextOfANote(t *testing.T) {
+	got := NoteQuestions([]Noted{{ID: "n-1", Text: "the first secret"}, {ID: "n-2", Text: "x", Became: "done"}, {ID: "n-3", Text: "the third secret"}})
+	if strings.Contains(got, "secret") || !strings.Contains(got, "note 1 (n-1), note 3 (n-3)") || NoteQuestions(nil) != "" {
+		t.Errorf("%q", got)
+	}
+}

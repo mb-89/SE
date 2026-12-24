@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,6 +53,8 @@ type Param struct {
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
+	// Project marks a setting that counts for the project only: a chat has no value of it.
+	Project bool
 
 	compiled *resolve.Schema // the schema, compiled by Params or by Resolve
 }
@@ -98,8 +101,9 @@ type Entry struct {
 }
 
 // Params gives the registered parameters: those of the manifests (parameters, guard.<name> for each sentinel rule, and
-// rule.<id>.level for each rule of the register), then one component.<name> for each installed component that no manifest declares.
-func Params(manifests, install sio.Value) ([]Param, error) {
+// rule.<id>.level for each rule of the register), then one component.<name> for each installed component that no manifest declares, and
+// for each of own, the components that the project names. The switch of those counts for the project: the setup reads it (On).
+func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 	var out []Param
 	seen := map[string]bool{}
 	schemas := resolve.NewCompiler()
@@ -123,11 +127,12 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 				continue
 			}
 			core, _ := p["core"].(bool)
+			project, _ := p["project"].(bool)
 			if _, err := schemas.Compile(text(p["schema"])); err != nil {
 				return nil, schemaRefusal(key, err)
 			}
 			add(Param{Key: key, Schema: text(p["schema"]), Guard: IsGuard(key),
-				Module: text(it.Fields["element"]), Core: core})
+				Module: text(it.Fields["element"]), Core: core, Project: project})
 		}
 		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
 			r, _ := raw.(map[string]any)
@@ -158,6 +163,9 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 		for _, name := range slices.Sorted(maps.Keys(cs)) {
 			add(Param{Key: "component." + name, Schema: `*"on" | "off"`})
 		}
+	}
+	for _, name := range own {
+		add(Param{Key: "component." + name, Schema: `*"on" | "off"`, Project: true})
 	}
 	return out, nil
 }
@@ -331,7 +339,9 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 		if e, ok := project[k]; ok {
 			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
 		}
-		if o, ok := sess[k]; ok {
+		if o, ok := sess[k]; ok && p.Project {
+			probs = append(probs, projectOnly(k, "the session"))
+		} else if ok {
 			apply(o.Value, o.By, o.Why, "the session", FromSession)
 		}
 		out = append(out, s)
@@ -346,23 +356,26 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 		return nil
 	}
 	where := "components.se.config." + p.Module
+	there := "take it out there, and write " + p.Key + ": <value> under " + where + ", whole as it is here"
 	switch {
 	case e.Module == "" && !p.Core:
 		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
-			"a module's key sits under "+where, useRenew)
+			"a module's key sits under "+where, there)
 	case e.Module != "" && p.Core:
 		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
-			"a key of the core sits at the top of "+ProjectFile, useRenew)
+			"a key of the core sits at the top of "+ProjectFile, "move "+p.Key+" to the top of "+ProjectFile+" by hand")
 	case e.Module != "" && e.Module != p.Module:
 		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
 			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
-		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where,
-			useRenew)
+		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, there)
 	}
 	return nil
 }
+
+// ruleLevel is the key of the level of a rule by its ID.
+var ruleLevel = regexp.MustCompile(`^rule\.[a-z]{3}-[0-9]{3}\.level$`)
 
 // unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
 func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
@@ -370,6 +383,10 @@ func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
 		return r
 	}
 	remedy := "remove " + key + " from " + where
+	if ruleLevel.MatchString(key) { // the level of a rule that is gone: no other rule is what it meant
+		return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", the level of a rule that SE does not have",
+			"the ID of a rule of SE (se help <ID> says what a rule is)", remedy)
+	}
 	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}
@@ -394,6 +411,9 @@ func Closest(keys []string, name string) []string {
 	return cli.Near(name, keys)
 }
 
+// setCommand is where a value comes from that a person sets with the command.
+const setCommand = "se cfg set"
+
 // take checks a value of a layer against the parameter's schema and gives it in its type, or a refusal that names
 // what the schema allows. A guard away from its default needs a reason.
 func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
@@ -405,10 +425,11 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	got, err := sc.Check(v)
 	if err != nil {
 		want := sc.Allowed()
-		return nil, msg.Refuse(errid.SettingsValue,
-			fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
-			p.Key+" takes "+want,
-			"set "+p.Key+" to a value it takes ("+want+") in "+where+"; until then the layer below applies")
+		remedy := "set " + p.Key + " to a value it takes (" + want + ") in " + where + "; until then the layer below applies"
+		if where == setCommand { // nothing is in a file yet
+			remedy = "give " + want + "; what was set before stays"
+		}
+		return nil, msg.Refuse(errid.SettingsValue, fmt.Sprintf("%s sets %s to %v", where, p.Key, v), p.Key+" takes "+want, remedy)
 	}
 	if NeedsReason(p.Key, got, sc.Default(), why) {
 		return nil, msg.Refuse(errid.SettingsNoReason,

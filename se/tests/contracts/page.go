@@ -10,7 +10,7 @@ import (
 	"se/internal/msg"
 )
 
-// Page gives the page of the contracts, ch6/i2/contracts.md. faults are those of Check, and known the errors that stood
+// Page gives the page of the contracts. faults are those of Check, and known the errors that stood
 // there before the page read the source.
 func Page(s Source, cs []Case, faults []Fault, known []string) string {
 	names := s.names()
@@ -42,7 +42,7 @@ func Page(s Source, cs []Case, faults []Fault, known []string) string {
 	}
 	md := []string{"# 6.3 Contracts between elements", "",
 		"Generated from the contracts that SE runs: `" + ContractsSource + "`, and the `examples.cue` and `module.yaml` of each module. " +
-			"Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of " +
+			"Do not edit it: run `go run ./tests/contracts/write contracts.md` in `se/`. A value has one writer and any number of readers; a request has any number of " +
 			"callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in " +
 			"the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: " +
 			"each line below comes from a fixed rule per port direction (contract-language-research.md section 5).", "",

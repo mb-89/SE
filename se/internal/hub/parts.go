@@ -53,12 +53,12 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
-	hosted   func(ws, name string) string // gives the program of parts that answers name in ws, "" for this daemon
-	endHost  func(program string)         // ends the program, which then starts again
-	telling  sync.Mutex                   // held while tell runs: the last word is what is open now
-	tell     func(Left)                   // tells the module host what is open, for the hub after a crash; nil: nobody
-	ofHost   map[string][]string          // by program: the critical findings that end when it serves again
-	again    chan stuck                   // the parts of this daemon that are stuck: it starts again
+	hosted   func(ws, name string) string                       // gives the program of parts that answers name in ws, "" for this daemon
+	endHost  func(program string, held time.Time, first func()) // ends the program that runs since held or longer, after first; it then starts again
+	telling  sync.Mutex                                         // held while tell runs: the last word is what is open now
+	tell     func(Left)                                         // tells the module host what is open, for the hub after a crash; nil: nobody
+	ofHost   map[string][]string                                // by program: the critical findings that end when it serves again
+	again    chan stuck                                         // the parts of this daemon that are stuck: it starts again
 }
 
 // stuck is a part of the daemon that does not come back: the workspace it served, why, and a channel that closes when
@@ -92,8 +92,7 @@ func (p *partHost) fault(ws string) func(Fault) {
 		told := faultFinding(string(errid.HubPartStuck), id, "critical", why)
 		if p.hosted != nil {
 			if program := p.hosted(ws, f.Name); program != "" {
-				p.untilUp(program, told) // before the end of the process: the next one takes the finding back
-				p.endHost(program)
+				p.endHost(program, f.From, func() { p.untilUp(program, told) })
 				return
 			}
 		}

@@ -53,8 +53,8 @@ func unmeasured(skipped map[string]string) map[string]string {
 	return out
 }
 
-// measuring gives a finding chk-042 for each of the tests that measured nothing, with the reason in skipped (F10.a): a
-// release waits until it measured.
+// measuring gives a finding chk-042 for each of the tests that measured nothing, with the reason in skipped (F10.a). It is an
+// information: a check that could not run on this machine says nothing against the work.
 func measuring(tests []Result, skipped map[string]string) []api.Finding {
 	why := unmeasured(skipped)
 	var out []api.Finding
@@ -64,7 +64,7 @@ func measuring(tests []Result, skipped map[string]string) []api.Finding {
 		}
 		file, name, _ := strings.Cut(t.ID, "::")
 		cause, remedy, _ := strings.Cut(why[t.ID], "; remedy: ")
-		out = append(out, api.Finding{Rule: NotRunRule, Path: file, Line: t.line, Severity: "warning", Cause: name + " " + cause,
+		out = append(out, api.Finding{Rule: NotRunRule, Path: file, Line: t.line, Severity: "info", Cause: name + " " + cause,
 			Remedy: strings.TrimPrefix(remedy+", then se test "+t.ID, ", then ")})
 	}
 	return out

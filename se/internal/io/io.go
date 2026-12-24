@@ -58,10 +58,10 @@ type Files interface {
 	// in one step, so callers at the same time make it once and no line comes before it. It reads no more of the
 	// file than its first line.
 	Head(path, first, by string) (string, error)
+	// Look gives the size of the file and its first bytes, at most most of them; it reads no more of the file. With most 0 it does not open the
+	// file. A link, a folder, a pipe or a device is refused: only a file has a size, and a pipe would never answer.
+	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
-	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read
-	// follow it.
-	Linked(p string) bool
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
@@ -119,15 +119,27 @@ type Commit struct {
 	Message  string
 	Trailers Trailers
 	Files    []string
+	Texts    map[string]Text // of LogSince: what the commit did to the text of each file
+	Cut      bool            // of LogSince: a shallow clone cuts the history here, so what came before is not known
 }
 
-// Join is a commit that joins its parents. Bases are the newest commits that its parents have in common; none for histories that
-// never met. Cut are the commits at which this clone cuts the history between the parents and Bases (a shallow clone): with any,
-// Bases can be wrong.
+// Text names the text that a file had before a commit and has after it, by an ID that two equal texts share; "" is no file.
+type Text struct{ Was, Is string }
+
+// Join is a commit that joins its parents. Cut are the commits at which this clone cuts the history between them and where they went
+// apart (a shallow clone): with any, nobody compared the join. Lost are the definitions that it lost.
 type Join struct {
-	ID, Message         string
-	Parents, Bases, Cut []string
+	ID, Message string
+	Cut         []string
+	Lost        []Loss
 }
+
+// Loss is a definition that a join lost: its name, and the file and the parent that have it.
+type Loss struct{ Name, Path, Parent string }
+
+// Names gives the name of what the line of the file at the path defines, such as a test, and words that stand on each such line; "" for a
+// line that defines nothing.
+type Names func(path, line string) (name, words string)
 
 // Sent is a commit of a push with the lines that it adds. Its Files are not read.
 type Sent struct {
@@ -190,6 +202,13 @@ type VersionControl interface {
 	// where the commits begin: for a range the commits outside it that it builds on, and each commit of the range with
 	// no parent, so from is a alone when b goes on from a and no commit of the range is older; else the oldest commit.
 	Trailed(ref, key string) (cs []Commit, from []string, err error)
+	// Search gives the commits of ref and its ancestors with a line of the message that matches the extended regular expression,
+	// newest first, with no files: Git searches, and only what it finds comes back. ref may be a range. most is how many are
+	// wanted, 0 for all.
+	Search(ref, line string, most int) ([]Commit, error)
+	// Meet gives the newest commit that both a and b go on from, or ErrNotFound: they share none, also where a shallow clone
+	// is cut before it.
+	Meet(a, b string) (id string, err error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted. A ref "<commit>:<path>" gives
@@ -211,9 +230,10 @@ type VersionControl interface {
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)
 
-	// Joins gives the commits of ref with more than one parent, newest first, each with its parents and the commits from which
-	// they went apart. ref may be a range "a..b". With a remote, those that one of its branches has here are left out. No file is read.
-	Joins(ref, remote string) ([]Join, error)
+	// Joins gives the joins among the commits of to that from lacks, newest first, each with what it lost: a definition (names) that no file
+	// has in the join or in to, and that one parent added or every parent had. With a remote, the joins that one of its branches has here are
+	// left out.
+	Joins(from, to, remote string, names Names) ([]Join, error)
 	// Deepen brings up to by more commits of the history before each of the commits cut, at which this clone cuts it (Join.Cut).
 	Deepen(remote string, by int, cut []string) error
 
@@ -231,13 +251,13 @@ type VersionControl interface {
 	Branches() ([]string, error)
 	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
 	Tips() (map[string]string, error)
-	// RemoteTips gives the branches of the remote as this clone knows them, each with the id of its newest commit; none for a
-	// remote that it never read.
-	RemoteTips(remote string) (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Upstream gives what a pull with no words takes into the local branch b: the remote and the branch there; "" and "":
+	// b has none set.
+	Upstream(b string) (remote, branch string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
@@ -282,24 +302,10 @@ type VersionControl interface {
 	// When expect is not in the local branch, it answers ErrNotMerged and does not push. An empty expect: the
 	// remote has no such branch yet.
 	PushWithLease(remote, branch, expect string) error
-	// Annotations gives the notes name that the remote keeps beside the newest n commits of ref, newest first. A commit
-	// with none is left out, and so is a remote with none. No file and no branch changes.
-	Annotations(remote, name, ref string, n int) ([]string, error)
-	// Annotate adds text to the note name of the commit id on the remote. A note is no part of the commit: its id stays.
-	// Text of two machines for one commit is there twice, never lost.
-	Annotate(remote, name, id, text string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
-
-	// Worktree (WE1.1).
-
-	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
-	// folder or a branch that is there already is refused, and nothing changes.
-	AddWorktree(dir, branch, base string) error
-	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
-	RemoveWorktree(dir string) error
 
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
@@ -628,11 +634,28 @@ type IO struct {
 	// the tool cache .build/tools/. "" and nil where the caller hands none.
 	Copy      string
 	CopyFiles Files
+	// Forge reads the issue that holds a yes of the person (a release); nil where the caller hands none.
+	Forge Asker
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 	// Answers says whether something listens on a loopback port (the local door's port choice, AB1.5). nil: no
 	// port answers, as on a test machine.
 	Answers func(port int) bool
+}
+
+// Asker reads an issue as GitHub has it now, with no sign-in, no saved answer and no other program in between: what it gives is
+// what anybody sees there. A repository that is not public answers nothing.
+type Asker interface {
+	// Open gives nil where GitHub answers for the repository "owner/name".
+	Open(repo string) error
+	// Issue gives the issue with all its comments, oldest first.
+	Issue(repo string, number int) (AskedIssue, error)
+}
+
+// AskedIssue is such an issue: its text, and each comment as GitHub gives it (JSON).
+type AskedIssue struct {
+	Body     string
+	Comments []json.RawMessage
 }
 
 // Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29). Where Dir has a
@@ -764,4 +787,18 @@ type Value struct {
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
+}
+
+// Deepened brings the history that a shallow clone lacks (VersionControl.Deepen), few commits first, as what is missing is mostly of
+// today. cut names the commits at which it is still cut for the caller; it is asked again after each fetch. It ends when cut names
+// none, or when the remote ("" for none) does not give them: the caller then says what it could not read.
+func Deepened(g VersionControl, remote string, cut func() ([]string, error)) error {
+	for _, by := range []int{100, 400, 1600} {
+		ids, err := cut()
+		if err != nil || len(ids) == 0 || remote == "" || g.Deepen(remote, by, ids) != nil {
+			return err
+		}
+	}
+	_, err := cut()
+	return err
 }

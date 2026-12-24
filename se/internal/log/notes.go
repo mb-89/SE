@@ -20,8 +20,7 @@ func noteKey(id string) string { return id }
 // NoNote stands for the id and the session of an ask that names no note: a list.
 const NoNote = "*"
 
-// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: Learn's fallback where the harness has
-// no artifact tools.
+// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: the one store of Learn's notes.
 type Notes struct {
 	bucket sio.Bucket
 	told   func(n int) // learns how many notes are kept; nil: nobody asks
@@ -40,9 +39,6 @@ func (n *Notes) count() {
 		n.told(len(ids))
 	}
 }
-
-// Serve answers notes/local on the port of the instance log until stop.
-func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(NotesName, n.Local) }
 
 // Local answers one ask of notes/local. keep stores the note and answers it without its text; the same note again
 // is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it

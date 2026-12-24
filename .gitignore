@@ -13,5 +13,3 @@ __pycache__/
 # files SE keeps on this machine only; do not commit them
 se.local.yaml
 
-# written by ch6/i2/verify65.py from the plan and the contracts
-/ch6/i2/verification.md

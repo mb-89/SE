@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	pub "se/internal/release"
 	"se/internal/resolve"
@@ -18,14 +19,15 @@ import (
 // shop is a project that releases files and pages: its build writes them from src.txt. Its places are the folder ../down,
 // and the branch pages of the remote origin.
 type shop struct {
-	x      sio.IO
-	tree   *files.Fake
-	git    *vcs.Fake
-	bare   *vcs.Bare
-	down   *files.Fake // the folder ../down
-	builds int
-	broken bool // the build ends with 1
-	litter bool // the build writes a file that Git takes
+	x        sio.IO
+	tree     *files.Fake
+	git      *vcs.Fake
+	bare     *vcs.Bare
+	programs *programs.Fake
+	down     *files.Fake // the folder ../down
+	builds   int
+	broken   bool // the build ends with 1
+	litter   bool // the build writes a file that Git takes
 }
 
 const shopURL = "git@github.com:o/r.git"
@@ -35,7 +37,7 @@ const shopSettings = "components: {se: {config: {checks: {release.build: npm run
 func newShop(t *testing.T, places string) *shop {
 	t.Helper()
 	x, tree, g, p := releaseWorld(t)
-	s := &shop{x: x, tree: tree, git: g, down: files.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
+	s := &shop{x: x, tree: tree, git: g, programs: p, down: files.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
 	tree.Rules.Local, tree.Rules.Temp = append(slices.Clone(tree.Rules.Local), "dist/", "site/", ".se/private.local"), "/tmp" // .gitignore names them
 	s.x.Dir, s.x.Temp = "/w/proj", "/tmp"
 	s.x.Folder = func(dir string) sio.Files {
@@ -122,7 +124,7 @@ func TestReleasePublishes(t *testing.T) {
 		t.Fatal("a no sent something")
 	}
 	a, _ = s.release("y\n")
-	if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release; published to origin#pages, ../down; "+
+	if a.Kind != cli.Done || len(a.Warnings) > 0 || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release; its notes: https://github.com/o/r/releases/tag/v0.1.0; published to origin#pages, ../down; "+
 		"for a page of the release on GitHub a person runs gh release create v0.1.0 dist/* --verify-tag --notes-from-tag") {
 		t.Fatalf("a yes: %+v", a)
 	}
@@ -136,6 +138,22 @@ func TestReleasePublishes(t *testing.T) {
 	}
 	if b, _ := s.git.Branch(); b != "main" {
 		t.Errorf("the branch %s is checked out", b)
+	}
+}
+
+// F15.f: the question names the folder at a place that somebody changed, before the release writes over it.
+func TestTheQuestionNamesAChangedPage(t *testing.T) {
+	s := newShop(t, "../down")
+	if a, _ := s.release("y\n"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	s.commit(t, "src.txt", "two", "feat: two")
+	_ = s.down.Seed("dev/index.html", []byte("a note"))
+	if a, said := s.release("n\n"); a.Kind != cli.Done || !strings.Contains(said, "the release writes over it: dev/ of ../down\n") || s.at("dev/index.html") != "a note" {
+		t.Errorf("a no: %+v %q", a, said)
+	}
+	if a, _ := s.release("y\n"); a.Kind != cli.Done || s.at("dev/index.html") != "page of two" {
+		t.Errorf("a yes: %+v, dev %q", a, s.at("dev/index.html"))
 	}
 }
 
@@ -179,7 +197,7 @@ func TestReleaseStopsBeforeTheQuestion(t *testing.T) {
 		"the build leaves a file":     {"../down", "changed files that Git takes: made.txt", func(s *shop) { s.litter = true }},
 		"a place in the project":      {"down", "the place down: the folder is in the project", nil},
 		"a parent of the project":     {"..", "the place ..: the folder holds the project itself", func(s *shop) { s.down.Rules.Repo = "/w" }},
-		"a folder dev/ of a person":   {"../down", "the folder dev/ there is not one that SE wrote (it holds thesis.md)", func(s *shop) { _ = s.down.Seed("dev/thesis.md", []byte("x")) }},
+		"a folder dev/ of a person":   {"../down", "the place ../down: it holds dev, and no mark of SE", func(s *shop) { _ = s.down.Seed("dev/thesis.md", []byte("x")) }},
 		"a remote that is not there":  {"far#pages", "the project has no such remote", nil},
 		"the default branch":          {"origin#main", "the branch main holds the work of the project", nil},
 		"the release branch":          {"../down, origin#release", "the branch release holds the work of the project", nil},
@@ -205,7 +223,7 @@ func TestReleaseStopsBeforeTheQuestion(t *testing.T) {
 func TestReleaseWithoutPlaces(t *testing.T) {
 	s := newShop(t, "")
 	a, out := s.release("y\n")
-	if a.Kind != cli.Done || s.builds > 0 || strings.Contains(a.Result+out, "publish") || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release") {
+	if a.Kind != cli.Done || s.builds > 0 || strings.Contains(a.Result+out, "publish") || !strings.HasSuffix(a.Result, "; tagged v0.1.0 on release; its notes: https://github.com/o/r/releases/tag/v0.1.0") {
 		t.Errorf("%+v %q, %d builds", a, out, s.builds)
 	}
 }
@@ -216,7 +234,7 @@ func TestReleasePublishesTheLastTagAgain(t *testing.T) {
 	s := newShop(t, "origin#pages, ../down")
 	s.down.Rules.Owners = files.Owners{} // nobody can write there
 	a, _ := s.release("y\n")
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "v0.1.0 is tagged; publish ../down, the files: ") || a.Warnings[0].Remedy != "se release again" ||
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "v0.1.0 is tagged; publish ../down: ") || a.Warnings[0].Remedy != "se release again" ||
 		!strings.Contains(a.Result, "; published to origin#pages") {
 		t.Fatalf("%+v", a)
 	}

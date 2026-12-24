@@ -80,7 +80,7 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	}
 	if _, dirty, err := local(x.VCS); err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again"))
-	} else if slices.Contains(dirty, p) { // the raise would write over it
+	} else if b, _ := x.Files.Read(p); slices.Contains(dirty, p) && string(b) != format(next)+"\n" { // the raise would write over it; its own number is of a push that was ended
 		return stop(cli.Refuse(errid.LandUncommitted, p+" has a change that is not committed", "commit it, or take it back, then se push --bump "+word))
 	}
 	// by "": it is a file of the project, and the door refuses one that belongs to a module of SE
@@ -120,25 +120,11 @@ func versionStart(g sio.VersionControl, work, base, p string) (string, error) {
 			return c.ID, nil
 		}
 	}
-	onMain, err := g.Log(base)
-	if err != nil {
-		return "", err
+	at, err := g.Meet(base, work)
+	if errors.Is(err, sio.ErrNotFound) { // a clone that holds only the newest commits
+		return base, nil
 	}
-	mine, err := g.Log(work)
-	if err != nil {
-		return "", err
-	}
-	if i := leaves(mine, onMain); i >= 0 {
-		return mine[i].ID, nil
-	}
-	return base, nil // a clone that holds only the newest commits
-}
-
-// leaves gives the place in mine of the newest commit that onMain holds too, -1 for none.
-func leaves(mine, onMain []sio.Commit) int {
-	return slices.IndexFunc(mine, func(c sio.Commit) bool {
-		return slices.ContainsFunc(onMain, func(m sio.Commit) bool { return m.ID == c.ID })
-	})
+	return at, err
 }
 
 // unreadable refuses a version file with no number at the commit ref.

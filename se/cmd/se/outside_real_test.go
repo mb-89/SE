@@ -124,7 +124,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	if _, kept := after["work/proj/.se/status.json"]; !kept {
 		t.Error("se kept no state in the project: the commands did not run there")
 	}
-	if out, _ := sh("git", "--git-dir", far, "log", "--format=%s", "main"); !strings.HasPrefix(out, "push work to dev\n") || !strings.Contains(out, "the work\n") {
+	if out, _ := sh("git", "--git-dir", far, "log", "--format=%s", "main"); !strings.HasPrefix(out, "push work to main\n") || !strings.Contains(out, "the work\n") {
 		t.Errorf("the remote's main holds %q; want the push of the work", out)
 	}
 	if log := after["work/proj/.se/op.log"]; !strings.Contains(log, "se check --all\tok") || !strings.Contains(log, "se push\tok") {

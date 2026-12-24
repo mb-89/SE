@@ -126,6 +126,17 @@ func Patient(f sio.Files) sio.Files {
 	return r
 }
 
+// Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
+// changed just now, and the next reader opens it once more.
+func Hurried(f sio.Files) sio.Files {
+	r, ok := f.(Real)
+	if !ok {
+		return f
+	}
+	r.patient = false
+	return r
+}
+
 // place is where the memory of one project is kept.
 type place struct {
 	box            sio.Files
@@ -155,8 +166,21 @@ func stamp(full string) (s Stamp, ok bool, err error) {
 	return s, true, nil
 }
 
-// read gives the bytes of the file at full: from the memory while its stamp is the same, else from the disk.
+// errNoFile says that a pipe or a device stands there, or a link to one: a read of it can wait for ever.
+var errNoFile = errors.New("no regular file")
+
+// read is readFile, and reads a pipe or a device too.
 func (m *Memory) read(full string, patient bool) ([]byte, error) {
+	b, err := m.readFile(full, patient)
+	if errors.Is(err, errNoFile) {
+		return ReadWhole(full)
+	}
+	return b, err
+}
+
+// readFile gives the bytes of the file at full: from the memory while its stamp is the same, else from the disk. A pipe or a device is
+// errNoFile.
+func (m *Memory) readFile(full string, patient bool) ([]byte, error) {
 	at := time.Now().UnixNano() // before the stamp and the bytes: a change after it gives a new stamp
 	s, ok, err := stamp(full)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -166,6 +190,9 @@ func (m *Memory) read(full string, patient bool) ([]byte, error) {
 		return nil, err
 	}
 	if !ok {
+		if fi, err := os.Stat(full); err == nil && !fi.Mode().IsRegular() && !fi.IsDir() { // else it is too large to keep, or the open says what is wrong
+			return nil, errNoFile
+		}
 		return ReadWhole(full)
 	}
 	k, was := m.get(full)
@@ -180,7 +207,7 @@ func (m *Memory) read(full string, patient bool) ([]byte, error) {
 	}
 	if rest := s.young(at); patient && rest >= 0 && rest <= tick {
 		time.Sleep(rest + time.Millisecond)
-		return m.read(full, false)
+		return m.readFile(full, false)
 	}
 	b, err := ReadWhole(full)
 	if err == nil && int64(len(b)) == s.Size {
@@ -362,9 +389,9 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 
 // save writes what the memory holds of the project of p to its place, with what another process kept there. It writes
 // nothing when that is there already, or when end closed. It holds the lock of the file for the write only: the look at
-// each file can take long.
+// each file can take long. Where others write all the time it gives up after a few tries: the memory only spares reads.
 func (m *Memory) save(p place, end <-chan struct{}) error {
-	for again := true; again; {
+	for again, tries := true, 3; again && tries > 0; tries-- {
 		b, err := p.box.Read(p.name)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return err

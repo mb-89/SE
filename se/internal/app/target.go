@@ -1,7 +1,10 @@
 package app
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -9,10 +12,12 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
@@ -47,15 +52,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if a := unsettled(x, s); a != nil {
 			return *a
 		}
-		late, refused := reviewed(x, s, model)
-		if refused != nil {
-			return *refused
-		}
 		code, err := codeOf(x, s)
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: ownTerminal(x, t)}))))
+		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)}))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -70,11 +71,6 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return a
 	case st.Waits[s.ID] != "" && st.Gate[s.ID] != "open": // an open gate with an old report gets its brief below
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+st.Waits[s.ID], "se state names what comes next")
-	}
-	if st.Gate[s.ID] == "open" { // a gate that was passed before, after a preparation that did not say its review
-		if a := onlyChecks(x, s, model); a != nil {
-			return *a
-		}
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -102,29 +98,115 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + brief(x, s, len(waiting) > 0))
+	reviewer, err := brief(x, s, len(waiting) > 0)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot leave out of the brief what is in the backlog ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	a := cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
+		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + reviewer)
+	if first != "" || len(waiting) > 0 || !state.ToForm(x.Files, s) {
+		return a
+	}
+	file, asks, err := state.MakeForm(x, s)
+	if err != nil { // the step takes a file of any form
+		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+err.Error()+")", "write the file by hand, or run se "+s.ID+" again")
+	}
+	return cli.Result(s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; answer its questions, then se " + s.ID +
+		state.WithYou(s) + done + "\n" + strings.Join(append(asks, state.Traces(s)...), "\n"))
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
-// of a chapter, and for a gate whose preparation is not done.
-func brief(x sio.IO, s state.Step, early bool) string {
+// of a chapter, and for a gate whose preparation is not done. What is in the backlog is not in it (F53.b).
+func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	if !s.Gate || early {
-		return ""
+		return "", nil
 	}
 	r, _ := process.ProjectGuidance(x.Files, x.VCS) // a process that does not load gives no brief, and se state says why
 	b, err := process.BriefOf(r, s.ID)
 	if err != nil {
-		return ""
+		return "", nil
 	}
-	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == state.SizeDelta {
-		var changed []process.Changed
-		for _, e := range r.Edits {
-			changed = append(changed, process.Changed{Name: e.ID, Was: e.Was, Now: e.Now})
+	clipped, cut, err := checks.Clipped(x)
+	if err != nil {
+		return "", err
+	}
+	if len(clipped) > 0 {
+		gone, copies, err := withoutBacklog(x, b, clipped, cut)
+		if err != nil {
+			return "", err
 		}
-		b = b.ForChange(r.Base, r.Part(), r.Paths, changed)
+		b = b.Without(gone, copies)
 	}
-	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text()
+	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text(), nil
+}
+
+// cutPages is the folder with the pages of a gate without what is in the backlog. Each brief makes those of its gate anew.
+const cutPages = ".se/review/"
+
+// withoutBacklog gives what of the files of the brief is in the backlog, and writes a copy of each page that holds some of it.
+// The report of the gate stays whole: the reviewer writes in it.
+func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string, []byte) ([]byte, bool)) (gone []string, copies []process.Copy, err error) {
+	files, err := checks.Tree(x.VCS)
+	if err != nil {
+		return nil, nil, err
+	}
+	dir := cutPages + b.Gate
+	if err := emptied(x.Files, dir); err != nil {
+		return nil, nil, err
+	}
+	reads := func(p string) bool {
+		return wstate.OwnerOf(b.Paths, p) != "" && !strings.HasPrefix(p, b.Report)
+	}
+	for _, id := range clipped { // a file of code, or one test of it
+		if p, _, test := strings.Cut(id, "::"); reads(p) && (!test || !slices.Contains(clipped, p)) {
+			gone = append(gone, id)
+		}
+	}
+	for _, p := range files {
+		if path.Ext(p) != ".md" || !reads(p) {
+			continue
+		}
+		page, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			continue // a file that is gone, but not committed yet
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		switch out, keep := cut(p, page); {
+		case !keep:
+			gone = append(gone, p)
+		case !bytes.Equal(out, page):
+			c := process.Copy{Page: p, At: dir + "/" + p}
+			if err := x.Files.Write(c.At, out, process.ModuleName); err != nil {
+				return nil, nil, err
+			}
+			copies = append(copies, c)
+		}
+	}
+	slices.Sort(gone)
+	return gone, copies, nil
+}
+
+// emptied removes all that is below the folder dir; a missing one is no error.
+func emptied(f sio.Files, dir string) error {
+	names, err := f.List(dir)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil
+	}
+	for _, n := range names {
+		p := dir + "/" + n
+		if f.Remove(p, process.ModuleName) == nil {
+			continue
+		}
+		if err := emptied(f, p); err != nil { // a folder with files in it
+			return err
+		}
+		if err := f.Remove(p, process.ModuleName); err != nil {
+			return err
+		}
+	}
+	return err
 }
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
@@ -167,16 +249,21 @@ func codeOf(x sio.IO, s state.Step) (string, error) {
 const namedFindings = 3
 
 // checked checks the files that the end of a step committed, and names what it found: an agent writes files with shell
-// commands too, and no hook sees those.
+// commands too, and no hook sees those. It names the comments of a review that still wait on them too.
 func checked(x sio.IO, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}
-	head, err := x.VCS.Log("HEAD")
-	if err != nil || len(head) == 0 {
-		return a
+	files, err := x.VCS.Changed("HEAD~1..HEAD")
+	if err != nil { // the first commit: all that it has
+		if files, err = x.VCS.Files("HEAD"); err != nil {
+			return a
+		}
 	}
-	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, head[0].Files)
+	if says := learn.CommentsOn(x, files); says != "" {
+		a.Result += "\n" + says
+	}
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, files)
 	if err != nil {
 		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
 	}

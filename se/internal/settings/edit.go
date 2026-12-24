@@ -39,11 +39,13 @@ func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 	return keep.YAML(b, doc)
 }
 
-// Unset gives the settings file b without key; the rest of the file stays as it is.
-func Unset(b []byte, key string) ([]byte, error) {
+// Unset gives the settings file b without key, at the top and in the entry of its module, and without a map that then holds
+// nothing; the rest of the file stays as it is.
+func Unset(b []byte, module, key string) ([]byte, error) {
 	doc, top := tree(b)
-	if m, _, i := lookup(top, key); i >= 0 {
-		m.Content = slices.Delete(m.Content, i, i+2)
+	take(top, key)
+	if module != "" {
+		take(top, "components.se.config."+module+"."+key)
 	}
 	return keep.YAML(b, doc)
 }
@@ -111,4 +113,22 @@ func lookup(m *yaml.Node, key string) (*yaml.Node, string, int) {
 		}
 	}
 	return deepest, rest, -1
+}
+
+// take takes key out of the map m, and each map that holds nothing more with it.
+func take(m *yaml.Node, key string) bool {
+	if i := index(m, key); i >= 0 {
+		m.Content = slices.Delete(m.Content, i, i+2)
+		return true
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		rest, ok := strings.CutPrefix(key, m.Content[i].Value+".")
+		if v := m.Content[i+1]; ok && v.Kind == yaml.MappingNode && index(v, "value") < 0 && take(v, rest) {
+			if len(v.Content) == 0 {
+				m.Content = slices.Delete(m.Content, i, i+2)
+			}
+			return true
+		}
+	}
+	return false
 }

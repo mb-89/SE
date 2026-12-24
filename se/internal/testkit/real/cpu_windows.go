@@ -22,3 +22,9 @@ func CPU(t *testing.T, pid int) time.Duration {
 	ticks := func(f syscall.Filetime) int64 { return int64(f.HighDateTime)<<32 | int64(f.LowDateTime) }
 	return time.Duration(ticks(kernel)+ticks(user)) * 100 * time.Nanosecond
 }
+
+// CPUWithStarted is CPU: only on Linux it tells the processes that pid started, too.
+func CPUWithStarted(t *testing.T, pid int) time.Duration {
+	t.Helper()
+	return CPU(t, pid)
+}

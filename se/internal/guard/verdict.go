@@ -49,7 +49,15 @@ type Element struct {
 	follow   func() error
 	does     map[string][]resolve.Command // the commands that do the act which the rule refuses by hand (ByHand), or its step of tools.replaced
 	unless   func(s Step, at Place) string
+	instead  func(rule string, words []string, at Place) string
 	place    func(a *msg.Action) (Place, func())
+}
+
+// Instead gives the element the line of SE that does what a refused command does, ready to copy, or "". It stands in the remedy of the
+// refusal. words are the simple command.
+func (e *Element) Instead(f func(rule string, words []string, at Place) string) *Element {
+	e.instead = f
+	return e
 }
 
 // Step is an act by hand that a rule is about to refuse: the entry that it meets, and the commands that do the act,
@@ -144,11 +152,16 @@ const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
 	home     = "templates.home"
+	flowActs = "acts.flow"
 	record   = "git.record"
 	document = "docs.by-hand"
+	unparsed = "shell.unparsed"
 	replaced = "tools.replaced"
 	flowNew  = "git.flow-new"
 )
+
+// plainer is the remedy for a line that the guard cannot read.
+const plainer = "make several calls of it, or write it to a script file and run that by its path"
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
 // order of the manifests. The registry has checked each rule already (a name once, a level, a cause for each
@@ -209,12 +222,6 @@ func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element 
 	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules, does: does}
 }
 
-// Of gives the element the sentinel rules of the manifests ms: those of the project.
-func (e *Element) Of(ms []*resolve.Manifest) *Element {
-	e.rules, e.commands, e.writes = Join(ms)
-	return e
-}
-
 // Serve makes the element the responder of guard/check.
 func (e *Element) Serve() (stop func(), err error) {
 	return e.port.Answer(Name, e.Check)
@@ -223,7 +230,8 @@ func (e *Element) Serve() (stop func(), err error) {
 // Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The rung of a reserved act comes first
 // (F64), then the shell rules, then each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
 // action through and tells why. A rule that is off lets the action through. Each is logged.
-func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
+// A shell line at which the guard breaks is refused: silence would let it through.
+func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	a, ok := ask.(*msg.Action)
 	if !ok {
 		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
@@ -231,6 +239,14 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	}
 	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.
 	var at Place
+	defer func() {
+		if !shell.Shell(a.Tool) {
+			return
+		}
+		if broke := recover(); broke != nil {
+			out, err = []msg.Message{e.refusal(line.Entry{Rule: unparsed, Cause: fmt.Sprintf("the guard broke at this line (%v)", broke), Remedy: plainer}, at)}, nil
+		}
+	}()
 	if e.place != nil {
 		p, done := e.place(a)
 		defer done()
@@ -362,23 +378,35 @@ func simple(a *msg.Action, env map[string]string) []shell.Run {
 // then each pattern that a simple command matches, then what the line reader finds: one per rule.
 func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
-	seen := map[string]bool{}
+	seen, free := map[string]bool{}, map[string]bool{} // a rule refuses once, and an act that is free is asked about once
 	add := func(x line.Entry) {
-		if !seen[x.Rule] && !e.free(x, a, at) {
-			seen[x.Rule] = true
-			out = append(out, e.refusal(x, at))
+		if act := x.Rule + "\n" + x.Match + "\n" + x.Line; !seen[x.Rule] && !free[act] {
+			free[act] = e.free(x, a, at)
+			if !free[act] {
+				seen[x.Rule] = true
+				out = append(out, e.refusal(x, at))
+			}
 		}
+	}
+	if x := personAct(a, runs, at); x != nil { // first: the agent hears why, and no other rule sends it to another way
+		add(*x)
 	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
+			seen[v.Guard] = true
 			out = append(out, v)
 		}
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {
-			if x, ok := c.Meets(r.Words, r.Vars); ok {
+			if x, ok := c.Meets(r.Words, r.Vars); ok && !seen[c.Rule] {
+				if e.instead != nil {
+					if l := e.instead(c.Rule, r.Words, at); l != "" {
+						x.Remedy = l
+					}
+				}
 				add(x)
 			}
 		}
@@ -410,6 +438,24 @@ func (e *Element) free(x line.Entry, a *msg.Action, at Place) bool {
 		e.log("override", x.Rule, " ("+x.Match+": "+why+")", a)
 	}
 	return why != ""
+}
+
+// personAct gives the entry for an act that only the person does with the flow tool, or whose mark on GitHub is written by
+// hand; nil: none of runs does one.
+func personAct(a *msg.Action, runs []shell.Run, at Place) *line.Entry {
+	rules := shell.Rules{Read: at.file}
+	if !shell.Shell(a.Tool) { // a tool's own words hold its texts, which runs lacks (quietly)
+		runs = []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+	}
+	for _, r := range runs {
+		if act := line.PersonAct(r.Words); act != "" {
+			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
+		}
+		if mark := rules.Blessing(r.Words, r.Line); mark != "" {
+			return &line.Entry{Rule: flowActs, Cause: "the command writes " + mark + " on GitHub by hand; it is the yes of the person"}
+		}
+	}
+	return nil
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the

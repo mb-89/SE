@@ -3,158 +3,24 @@
   text: 'shell: git clone https://github.com/<owner>/<repository> se && cd se / se/RUNME setup install --editable . # expect: SE is built from this working tree; `se/RUNME setup list` shows SE as "editable, from ."'
   serves: [S9.r1]
   level: system
-  kind: api
-  setup: []
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - terminal: false
+    - se_project: {}
+    - file: {path: component.yaml, text: "name: se\n"}
   run:
-    args:
-      case: S9.u1.e1
-    call: pending
+    steps:
+      - cmd: RUNME setup install --editable .
+      - cmd: RUNME setup list
   want:
-    result:
-      written: true
+    exit: 0
+    stdout_contains:
+      - 'se {version} ('
+      - 'se editable, from . (for every project of this machine)'
+    files:
+      se.local.yaml: 'editable: .'
+      '{install}/apm.lock': '"se": "{version}"'
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u1.e2
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: claude # expect: SE starts as in any SE project; the status bar shows the project "se" and the step in work'
-  serves: [S9.r1]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u1.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u2.e1
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: se release # expect: runs the release suite, then asks "Run the benchmark on 0.4.0? [y/N]"'
-  serves: [S9.r2]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u2.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u3.e1
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: se benchmark run # expect: warns that a run is expensive and asks "Run the benchmark on 0.4.0? [y/N]"; runs only after a yes'
-  serves: [S9.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u3.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u3.e2
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: se benchmark run --no-ask # expect: runs at once'
-  serves: [S9.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u3.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u3.e3
-  source: stories/story-09-develop-and-release-se.md
-  text: 'session: /se:benchmark # expect: the agent compares the last run with the changes since, and recommends to run or to skip, with its reasons'
-  serves: [S9.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u3.e3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u3.e4
-  source: stories/story-09-develop-and-release-se.md
-  text: 'session: /se:benchmark # expect: after your yes, runs `se benchmark run --no-ask`'
-  serves: [S9.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u3.e4
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u4.e1
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: se benchmark history # expect: one row per run, newest first: SE version, released or not, model, exact cost'
-  serves: [S9.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u4.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u4.e2
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: se benchmark history --head 3 # expect: the last three runs'
-  serves: [S9.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u4.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S9.u4.e3
-  source: stories/story-09-develop-and-release-se.md
-  text: 'shell: se benchmark history status: released and model: opus* # expect: only the runs that match the filter'
-  serves: [S9.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S9.u4.e3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The clone is the project of the case, with the mark of SE. RUNME.cmd builds the SE of its own folder before it installs: TestTheSectionStartsSE in internal/runme does that on a copy of SE.'

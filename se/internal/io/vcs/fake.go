@@ -82,7 +82,8 @@ type Fake struct {
 	mu        *sync.Mutex // held by each call of the port and of the test, shared by the machines of one graph
 	identity  *[2]string
 	graph     *graph
-	cut       string // SetCut
+	cut       string            // SetCut
+	solved    map[string]string // SolveJoin
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit
@@ -92,7 +93,6 @@ type Fake struct {
 	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	worktrees map[string]string   // the working trees: folder -> branch
-	occupied  map[string]bool     // folders that are there (Occupy)
 	index     []string            // the paths Stage named
 	tagged    map[string]string   // tag -> its message
 }
@@ -102,7 +102,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, mu: &sync.Mutex{}, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		worktrees: map[string]string{}, occupied: map[string]bool{}, tagged: map[string]string{}}
+		worktrees: map[string]string{}, tagged: map[string]string{}}
 }
 
 // lock holds the fake until the function it gives is called: defer f.lock()(). A call that holds it calls no exported
@@ -502,7 +502,33 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 // LogSince gives the commits of Log made at since or later.
 func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	l, err := f.Log(ref)
-	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
+	l = slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) })
+	defer f.lock()()
+	for i, c := range l {
+		l[i].Cut = c.ID == f.cut
+		if len(c.Files) == 0 {
+			continue
+		}
+		var was map[string][]byte
+		if ps := f.parents(c.ID); len(ps) > 0 && ps[0] != "" {
+			was = f.treeOf(ps[0])
+		}
+		is := f.treeOf(c.ID)
+		l[i].Texts = map[string]sio.Text{}
+		for _, p := range c.Files {
+			l[i].Texts[p] = sio.Text{Was: textID(was, p), Is: textID(is, p)}
+		}
+	}
+	return l, err
+}
+
+// textID names the text of the file p in the tree; "" for no file.
+func textID(tree map[string][]byte, p string) string {
+	b, ok := tree[p]
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha1.Sum(b))
 }
 
 // Newest gives the newest n commits of Log, with no files.
@@ -640,6 +666,9 @@ func (f *Fake) Tip(ref string) (string, error) {
 func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 	if untracked, err = f.Untracked(); err != nil {
 		return nil, nil, err
+	}
+	if _, no := f.Tip("HEAD"); no != nil { // no commit yet
+		return untracked, nil, nil
 	}
 	changed, err = f.Changed("HEAD")
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
@@ -811,6 +840,15 @@ func (f *Fake) parents(id string) []string {
 		return nil
 	}
 	return f.graph.commits[id].parents
+}
+
+// Upstream: see sio.VersionControl.
+func (f *Fake) Upstream(b string) (string, string, error) {
+	defer f.lock()()
+	if !f.repo {
+		return "", "", ErrNoRepo
+	}
+	return f.config["branch."+b+".remote"], strings.TrimPrefix(f.config["branch."+b+".merge"], "refs/heads/"), nil
 }
 
 // DefaultBranch: see sio.VersionControl.
@@ -1176,7 +1214,7 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 		c.refs["refs/remotes/origin/"+branch] = at
 	}
 	c.refs["refs/heads/main"] = id
-	c.config["branch.main.remote"] = "origin"
+	c.config["branch.main.remote"], c.config["branch.main.merge"] = "origin", "refs/heads/main"
 	for p, data := range c.treeOf(id) {
 		if err := tree.Seed(p, data); err != nil {
 			return nil, err
@@ -1245,14 +1283,14 @@ func (f *Fake) Release(url, tag string, tree map[string]string) string {
 	return id
 }
 
-// AddWorktree: see sio.VersionControl.
+// AddWorktree makes a new branch at base with a working tree in dir, as another program does.
 func (f *Fake) AddWorktree(dir, branch, base string) error {
 	defer f.lock()()
 	if !f.repo {
 		return ErrNoRepo
 	}
 	dir = filepath.Clean(dir)
-	if _, ok := f.worktrees[dir]; ok || f.occupied[dir] {
+	if _, ok := f.worktrees[dir]; ok {
 		return fmt.Errorf("fatal: '%s' already exists", dir)
 	}
 	if _, ok := f.refs["refs/heads/"+branch]; ok || branch == "" || branch == "HEAD" || strings.ContainsAny(branch, " ~^:") {
@@ -1267,28 +1305,11 @@ func (f *Fake) AddWorktree(dir, branch, base string) error {
 	return nil
 }
 
-// RemoveWorktree: see sio.VersionControl.
-func (f *Fake) RemoveWorktree(dir string) error {
-	defer f.lock()()
-	dir = filepath.Clean(dir)
-	if _, ok := f.worktrees[dir]; !ok {
-		return fmt.Errorf("fatal: '%s' is not a working tree", dir)
-	}
-	delete(f.worktrees, dir)
-	return nil
-}
-
 // Worktree gives the branch of the working tree in dir. For the test that reads the world.
 func (f *Fake) Worktree(dir string) (branch string, ok bool) {
 	defer f.lock()()
 	b, ok := f.worktrees[filepath.Clean(dir)]
 	return b, ok
-}
-
-// Occupy makes the folder dir one that is there already, as a folder another program made.
-func (f *Fake) Occupy(dir string) {
-	defer f.lock()()
-	f.occupied[filepath.Clean(dir)] = true
 }
 
 // inWorktree says whether a working tree is on the branch.

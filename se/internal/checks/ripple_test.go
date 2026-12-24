@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -238,18 +239,16 @@ func TestTheRippleGoesStepByStep(t *testing.T) {
 	commit("the use case")
 	wantOpen(t, x, "and is committed", "R1<UC1 R2<UC1")
 	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
-	wantOpen(t, x, "R1 follows", "R2<UC1 D1<R1 test_max<R1")
+	wantOpen(t, x, "R1 follows", "R2<UC1 test_max<R1")
 	if a := Fits(x, []string{"R2", "--why", "the first hour is another matter"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	wantOpen(t, x, "R2 fits as it is", "D1<R1 test_max<R1")
+	wantOpen(t, x, "R2 fits as it is", "test_max<R1")
 	commit("the requirement")
 	write("tests/test_fee.py", strings.Replace(chainTst, "== 15", "== 20", 1))
-	wantOpen(t, x, "the test follows", "D1<R1")
+	wantOpen(t, x, "the test follows", "")
 	write("docs/design/D1.md", strings.Replace(chainDes, "a cap", "a cap for a day", 1))
-	wantOpen(t, x, "the design follows", "fee.py<D1")
-	write("fee.py", strings.Replace(chainSrc, "15", "20", 1))
-	wantOpen(t, x, "the code follows", "")
+	wantOpen(t, x, "a design opens nothing", "")
 	commit("the rest")
 	wantOpen(t, x, "all is committed", "")
 }
@@ -312,51 +311,74 @@ func TestARepositoryWhoseFileCameBeforeSE(t *testing.T) {
 	commit("se.yaml", "runme:\n  run: x\n")
 	commit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	commit("se.yaml", "runme:\n  run: x\nproject:\n  name: demo\n")
+	_ = x.Files.Remove(lineFile, owner) // SE looks at an SE project only
 	wantOpen(t, x, "changed before SE came", "")
 	commit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 25 euros", 1))
 	wantOpen(t, x, "changed since", "R1<UC1 R2<UC1")
 }
 
-// What changed before SE first looked opens nothing. The line stands in the history once a push recorded it. Nobody moves
-// it without a word: a later record, and a change of the file of this machine, do nothing.
+// What changed before SE first looked opens nothing. A project that SE did not make has this line on this machine until a push
+// settles it, and nobody moves the one that the history has with a later commit.
 func TestWhereTheLooksBegin(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq, "docs/design/D1.md": chainDes})
-	change := func(from, to string) {
+	change := func(m, from, to string, tr sio.Trailers) {
+		t.Helper()
 		b, _ := x.Files.Read("docs/use-cases.md")
 		if err := x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(string(b), from, to, 1))); err != nil {
 			t.Fatal(err)
 		}
-	}
-	commit := func(m string, tr sio.Trailers) string {
-		id, err := x.VCS.CommitEmpty(m, tr)
-		if err != nil {
+		if _, err := x.VCS.Commit(m, tr, []string{"."}); err != nil {
 			t.Fatal(err)
 		}
-		return id
 	}
-	change("at most 15 euros", "at most 20 euros")
-	if _, err := x.VCS.Commit("before SE looked", nil, []string{"."}); err != nil {
-		t.Fatal(err)
-	}
+	change("before SE looked", "at most 15 euros", "at most 20 euros", nil)
 	wantOpen(t, x, "old", "")
-	head, _ := x.VCS.Head("HEAD")
-	if id, recorded, err := Line(x); err != nil || recorded || id != head.ID {
-		t.Fatalf("the first look: %s %v %v; want %s", id, recorded, err, head.ID)
-	}
-	change("a flat fee", "a fee of 30 euros")
-	if _, err := x.VCS.Commit("after it", nil, []string{"."}); err != nil {
-		t.Fatal(err)
-	}
+	change("after it", "a flat fee", "a fee of 30 euros", nil)
 	wantOpen(t, x, "new", "R3<UC2")
-	commit("the record", sio.Trailers{{Key: state.LookLine, Value: head.ID}})
-	commit("a second one", sio.Trailers{{Key: state.LookLine, Value: state.Here}})
-	if err := x.Files.(*files.Fake).Seed(lineFile, []byte("elsewhere\n")); err != nil {
-		t.Fatal(err)
+	change("the line of se new", "a fee of 30 euros", "a fee of 40 euros", sio.Trailers{{Key: state.LookLine, Value: state.Here}})
+	wantOpen(t, x, "the history has a line", "")
+	change("after the line", "at most 20 euros", "at most 25 euros", sio.Trailers{{Key: state.LookLine, Value: state.Here}})
+	wantOpen(t, x, "a second line moves nothing", "R1<UC1 R2<UC1")
+	change("a push", "a fee of 40 euros", "a fee of 50 euros", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}})
+	wantOpen(t, x, "a push settles it", "")
+}
+
+// A commit from which SE looks can go from Git: the person rewrites the history, and Git tidies up. No check stops for it: SE looks from
+// now on, and notes that commit.
+func TestTheLineIsGoneFromGit(t *testing.T) {
+	const gone = "9d0c98d5000000000000000000000000000000aa"
+	for name, tr := range map[string]sio.Trailers{"the file of this machine": nil, "an old push": {{Key: state.LookLine, Value: gone}}, "a word that is no commit": {{Key: state.LookLine, Value: "soon"}}} {
+		x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
+		if _, err := x.VCS.CommitEmpty("a commit", tr); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.Files.(*files.Fake).Seed(lineFile, []byte(gone+"\n")); err != nil {
+			t.Fatal(err)
+		}
+		wantOpen(t, x, name+": now", "")
+		head, _ := x.VCS.Tip("HEAD")
+		if b, err := x.Files.Read(lineFile); err != nil || string(b) != head+"\n" {
+			t.Errorf("%s: the file says %q %v; want %s", name, b, err, head)
+		}
+		_ = x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1)))
+		wantOpen(t, x, name+": a change after it", "R1<UC1 R2<UC1")
 	}
-	if id, recorded, err := Line(x); err != nil || !recorded || id != head.ID {
-		t.Errorf("the line moved: %s %v %v; want %s", id, recorded, err, head.ID)
-	}
-	wantOpen(t, x, "the line holds", "R3<UC2")
+}
+
+// A project that becomes an SE project on a branch looks from there, and not from what the dev branch has.
+func TestAProjectThatIsNewOnItsBranch(t *testing.T) {
+	x, write, commit := chain(t)
+	b, _ := x.Files.Read("se.yaml")
+	write("se.yaml", "runme:\n  run: x\n")
+	commit("no SE project")
+	pushed(t, x)
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	write("se.yaml", string(b))
+	commit("SE comes")
+	_ = x.Files.Remove(lineFile, owner)
+	wantOpen(t, x, "changed before SE looked", "")
+	write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "30 euros", 1))
+	wantOpen(t, x, "changed since", "R1<UC1 R2<UC1 R3<UC2")
 }
 
 // waitsOf gives the lines of the looks that wait for the yes of the person.
@@ -502,7 +524,7 @@ func TestAMisfitNamesItsIssue(t *testing.T) {
 	wantOpen(t, x, "the text changed again", "R1<UC1 R2<UC1")
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
-	wantOpen(t, x, "the new sentence is in", "R2<UC1? D1<R1 test_max<R1")
+	wantOpen(t, x, "the new sentence is in", "R2<UC1? test_max<R1")
 }
 
 // A use case that still fits opens what rests on it; one that waits in an issue does not.
@@ -605,28 +627,20 @@ func TestFits(t *testing.T) {
 	wantOpen(t, x, "changed again", "R1<UC1 R2<UC1")
 }
 
-// A use case that still fits its changed story opens what rests on it: the story can name a value that a requirement
-// copies and the use case does not. A requirement that still fits ends the ripple: its own text is what the work rests on.
-func TestAUseCaseThatFitsOpensItsRequirements(t *testing.T) {
+// A use case that still fits its changed story ends the ripple: what rests on the use case rests on a text that did not change.
+func TestAUseCaseThatFitsEndsTheRipple(t *testing.T) {
 	x, write, commit := chain(t)
 	write("docs/story.md", "- S1: a late driver pays at most 5 euros\n")
-	write("docs/requirements.md", chainReq+"- R7: a late fee is at most 5 euros (serves UC3)\n- R8: the fee is on the ticket (serves UC3)\n")
+	write("docs/requirements.md", chainReq+"- R7: a late fee is at most 5 euros (serves UC3)\n")
 	write("docs/use-cases.md", useCases+"\n## UC3 Come late (serves S1)\n\nThe exit names the late fee.\n")
-	write("tests/test_late.py", "# serves: R7\ndef test_late():\n    assert late(99) == 5\n\n\n# serves: R8\ndef test_ticket():\n    pass\n")
 	commit("late")
 	pushed(t, x)
 	write("docs/story.md", "- S1: a late driver pays at most 8 euros\n")
 	wantOpen(t, x, "the story changed", "UC3<S1")
-	if a := Fits(x, []string{"UC3", "--why", "it names no price"}); !strings.Contains(a.Result, "2 open, next: look again at R7: it serves UC3, which rests on S1, whose text changed") {
+	if a := Fits(x, []string{"UC3", "--why", "it names no price"}); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
 	}
-	wantOpen(t, x, "the use case fits", "R7<S1 R8<S1")
-	if a := Fits(x, []string{"R8", "--why", "no price"}); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	wantOpen(t, x, "R8 fits, and nothing below it opens", "R7<S1")
-	write("docs/requirements.md", chainReq+"- R7: a late fee is at most 8 euros (serves UC3)\n- R8: the fee is on the ticket (serves UC3)\n")
-	wantOpen(t, x, "R7 follows", "test_late<R7")
+	wantOpen(t, x, "the use case fits", "")
 }
 
 // A corrected word: the person says so once, for the changed item itself, and nothing that rests on it is open. A later
@@ -688,31 +702,113 @@ func TestAMergeOfTheDevBranchOpensNothing(t *testing.T) {
 	}
 	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
 	commit("the price of a day")
-	wantOpen(t, x, "my work", "D1<R1 test_max<R1")
+	wantOpen(t, x, "my work", "test_max<R1")
 	merge(30)
-	wantOpen(t, x, "after the merge", "D1<R1 test_max<R1")
+	wantOpen(t, x, "after the merge", "test_max<R1")
 	write("tests/test_fee.py", strings.Replace(chainTst, "== 15", "== 20", 1))
 	commit("the test")
 	merge(40)
-	wantOpen(t, x, "after one more", "D1<R1")
+	wantOpen(t, x, "after one more", "")
 }
 
-// A requirement and its test that came after the last push open like the others.
-func TestLooksAtNewWork(t *testing.T) {
+// Two states count: the last push, and now. What changed as well since then counts as looked at, also when it changed before the text
+// that it rests on, and so does what came new in the same work. The next push settles it, and then a change opens it.
+func TestAPlaceThatChangedInTheSameWorkIsClosed(t *testing.T) {
 	x, write, commit := chain(t)
 	write("docs/requirements.md", chainReq+"- R5: Sunday is free\n")
 	write("tests/test_day.py", "# serves: R5\ndef test_sunday():\n    assert sunday() == 0\n")
 	commit("Sunday")
 	wantOpen(t, x, "new work", "")
-	write("docs/requirements.md", chainReq+"- R5: Sunday costs 1 euro\n")
-	wantOpen(t, x, "a new requirement changed", "test_sunday<R5")
-	commit("one euro")
-	wantOpen(t, x, "committed", "test_sunday<R5")
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1)+"- R5: Sunday costs 1 euro\n")
+	commit("two prices, after the test of Sunday")
+	wantOpen(t, x, "the texts changed last", "test_max<R1")
+	pushed(t, x)
+	wantOpen(t, x, "a push settles it", "")
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1)+"- R5: Sunday costs 2 euros\n")
+	wantOpen(t, x, "a change after it", "test_sunday<R5")
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1)+"- R5: Sunday costs 1 euro\n")
+	wantOpen(t, x, "and back again", "")
+}
+
+// A shallow clone can be cut after the last push: then the oldest commit that it has of the work stands for it. What came after still
+// opens, and SE does not take the newest commit for the last push.
+func TestTheLastPushIsNotInTheClone(t *testing.T) {
+	x, write, commit := chain(t)
+	if err := x.VCS.(*vcs.Fake).Init("cut"); err != nil { // a history that shares nothing with main
+		t.Fatal(err)
+	}
+	commit("the oldest commit here")
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	commit("the price")
+	wantOpen(t, x, "after it", "R1<UC1 R2<UC1")
+	if _, doubt, err := lastPush(x); err != nil || !errors.Is(doubt, sio.ErrNotFound) {
+		t.Errorf("SE is sure of the last push: %v %v", doubt, err)
+	}
+}
+
+// Nobody asks Git for a word about a look while none is open, and once for all of them when one is.
+func TestTheWordsAreAskedForOnce(t *testing.T) {
+	x, write, commit := chain(t)
+	d := &askedGit{VersionControl: x.VCS}
+	x.VCS = d
+	write("docs/requirements.md", strings.Replace(strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1), "first hour", "first two hours", 1))
+	write("docs/design/D1.md", strings.Replace(chainDes, "a cap", "a cap for a day", 1))
+	write("tests/test_fee.py", strings.NewReplacer("== 15", "== 20", "fee(1)", "fee(2)").Replace(chainTst))
+	write("fee.py", strings.Replace(chainSrc, "15", "20", 1))
+	commit("all of it")
+	wantOpen(t, x, "all followed", "")
+	if len(d.asked) > 0 {
+		t.Errorf("nothing is open, and Git was asked %q", d.asked)
+	}
+	write("docs/use-cases.md", strings.NewReplacer("at most 15 euros", "at most 20 euros", "a flat fee", "30 euros").Replace(useCases))
+	wantOpen(t, x, "two texts more", "R3<UC2")
+	if len(d.asked) != 1 || !strings.HasSuffix(d.asked[0], "..HEAD ^SE-Fits") {
+		t.Errorf("Git was asked %q; want one search of the commits that are not pushed", d.asked)
+	}
+}
+
+// What did not change is not opened: with no text changed since the last push, a look at the project reads no file of it, neither now
+// nor of then. Only the mark of an SE project is read.
+func TestNoChangeOpensNoFile(t *testing.T) {
+	x, write, commit := chain(t)
 	write("fee.py", chainSrc+"\n# more\n")
-	commit("more")
-	write("tests/test_day.py", "# serves: R5\ndef test_sunday():\n    assert sunday() == 1\n")
-	commit("the test follows")
-	wantOpen(t, x, "the test followed", "")
+	commit("code alone")
+	d := &openedFiles{Files: x.Files}
+	x.Files = d
+	wantOpen(t, x, "no text changed", "")
+	if got := slices.DeleteFunc(d.opened, func(p string) bool { return p == "se.yaml" }); len(got) > 0 {
+		t.Errorf("no text changed, and SE opened %q", got)
+	}
+	write = func(p, text string) { _ = d.Files.(*files.Fake).Seed(p, []byte(text)) }
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	wantOpen(t, x, "a text changed", "R1<UC1 R2<UC1")
+}
+
+// openedFiles notes the files that are read.
+type openedFiles struct {
+	sio.Files
+	opened []string
+}
+
+func (f *openedFiles) Read(p string) ([]byte, error) {
+	f.opened = append(f.opened, p)
+	return f.Files.Read(p)
+}
+
+// askedGit notes the searches and the logs. The steps of the process ask in another way (state.Read).
+type askedGit struct {
+	sio.VersionControl
+	asked []string
+}
+
+func (g *askedGit) Search(ref, line string, most int) ([]sio.Commit, error) {
+	g.asked = append(g.asked, ref+" "+line)
+	return g.VersionControl.Search(ref, line, most)
+}
+
+func (g *askedGit) Log(ref string) ([]sio.Commit, error) {
+	g.asked = append(g.asked, "log "+ref)
+	return g.VersionControl.Log(ref)
 }
 
 // se check --all and the check of one page keep the looks as findings, and close them when nothing is open.
@@ -814,10 +910,10 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 		t.Errorf("a changed use case: %v, %d", got, suspects())
 	}
 	w.edit("docs/requirements.md", strings.NewReplacer("at most 15", "at most 20", "first hour", "first half hour").Replace(chainReq))
-	if got := looks(); len(got) != 4 || slices.Contains(got, "docs/requirements.md") || suspects() != 4 { // D1 twice, test_max, test_free
+	if got := looks(); len(got) != 2 || slices.Contains(got, "docs/requirements.md") || suspects() != 2 { // test_max, test_free
 		t.Errorf("the next step: %v, %d", got, suspects())
 	}
-	if a := Fits(w.x, []string{"D1", "test_max", "test_free", "--why", "they hold"}); a.Kind != cli.Done {
+	if a := Fits(w.x, []string{"test_max", "test_free", "--why", "they hold"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if suspects() != 0 {
@@ -888,16 +984,19 @@ func TestALinkToAFacet(t *testing.T) {
 	page := "| ID | Requirement |\n|---|---|\n| F1 | The gate, e. g. at night:<br>a. Open: it opens in 2 s.<br>b. Close: it closes in 5 s. |\n"
 	write("docs/requirements.md", page)
 	write("docs/design/D1.md", "---\nid: D1\nkind: element\nserves: [F1.a]\n---\n\nA motor.\n")
+	write("tests/test_f1.py", "# serves: F1.a\ndef test_f1():\n    pass\n")
 	write("docs/design/D2.md", "---\nid: D2\nkind: element\nserves: [F1.b]\n---\n\nA spring.\n")
+	write("tests/test_f2.py", "# serves: F1.b\ndef test_f2():\n    pass\n")
 	write("docs/design/D3.md", "---\nid: D3\nkind: element\nserves: [F1]\n---\n\nA frame.\n")
+	write("tests/test_f3.py", "# serves: F1\ndef test_f3():\n    pass\n")
 	if _, err := x.VCS.Commit("the gate", nil, []string{"."}); err != nil {
 		t.Fatal(err)
 	}
 	pushed(t, x)
 	write("docs/requirements.md", strings.Replace(page, "in 5 s", "in 9 s", 1))
-	wantOpen(t, x, "facet b changed", "D2<F1 D3<F1")
+	wantOpen(t, x, "facet b changed", "test_f2<F1 test_f3<F1")
 	write("docs/requirements.md", strings.Replace(page, "The gate", "The door", 1))
-	wantOpen(t, x, "what stands before the facets changed", "D1<F1 D2<F1 D3<F1")
+	wantOpen(t, x, "what stands before the facets changed", "test_f1<F1 test_f2<F1 test_f3<F1")
 	if a := Trace(x, []string{"D2"}); !strings.Contains(a.Result, "rests on 1") {
 		t.Errorf("%s", a.Result)
 	}
@@ -934,34 +1033,14 @@ func TestADecoratorOverSeveralLines(t *testing.T) {
 	}
 }
 
-// The tests stand for the code only when one of them changed. When all of them still fit, none checks what changed, so the
-// code is the next one to look at.
-func TestTestsThatStillFitOpenTheCode(t *testing.T) {
-	x, write, commit := chain(t)
-	write("lost.py", "# serves: R3\ndef lost(): return 30\n")
-	commit("the code")
-	pushed(t, x)
-	write("docs/requirements.md", strings.Replace(chainReq, "30 euros", "30 euros, paid in cash", 1))
-	wantOpen(t, x, "changed", "test_lost<R3")
-	if a := Fits(x, []string{"test_lost", "--why", "it checks the price"}); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	wantOpen(t, x, "the test fits", "lost.py<R3")
-	write("lost.py", "# serves: R3\ndef lost(): return cash(30)\n")
-	wantOpen(t, x, "the code follows", "")
-	write("lost.py", "# serves: R3\ndef lost(): return 30\n")
-	write("tests/test_fee.py", strings.Replace(chainTst, "lost() == 30", "lost() == cash(30)", 1))
-	wantOpen(t, x, "a test follows", "")
-}
-
 // The word of an agent prepares the answer, and the look stays open: as an information that stops no card, and no agent is
-// asked again for it. What rests on a use case that fits opens at once, so that it is prepared too. Only the person says yes,
+// asked again for it. Only the person says yes,
 // to one place or to all.
 // serves: F37.c, F64.c
 func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	x, write, commit := chain(t)
 	write("docs/story.md", "- S1: a driver pays at most 5 euros\n")
-	write("docs/use-cases.md", strings.Replace(useCases, "Park for a day", "Park for a day (serves S1)", 1))
+	write("docs/use-cases.md", strings.Replace(useCases, "## UC1 Park for a day", "## UC1 Park for a day (serves S1)", 1)+"\n## UC3 Come late (serves S1)\n\nThe exit names the fee.\n\n## UC4 Pay (serves S1)\n\nThe machine names the fee.\n")
 	commit("a story")
 	pushed(t, x)
 	write("docs/story.md", "- S1: a driver pays at most 8 euros\n")
@@ -982,14 +1061,14 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	if a := Fits(x, []string{"UC1", "--why", "the cap is of the story alone"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	wantOpen(t, x, "the use case is prepared", "UC1<S1? R1<S1 R2<S1")
+	wantOpen(t, x, "the use case is prepared", "UC1<S1? UC3<S1 UC4<S1")
 	if got := severities(); got != "info error error" {
 		t.Errorf("the levels: %s", got)
 	}
-	if a := Fits(x, []string{"R1", "--issue", "7", "R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
+	if a := Fits(x, []string{"UC3", "--issue", "7", "UC4", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	wantOpen(t, x, "all is prepared", "UC1<S1? R1<S1? R2<S1?")
+	wantOpen(t, x, "all is prepared", "UC1<S1? UC3<S1? UC4<S1?")
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	res := Check(x, []string{"--all"})
 	if res.Kind != cli.Done || strings.Contains(res.Result, "chk-027 error") || !strings.Contains(res.Result, "chk-027 info") {
@@ -998,28 +1077,28 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the person says yes") {
 		t.Errorf("an agent says yes: %+v", a)
 	}
-	wantOpen(t, x, "nothing changed", "UC1<S1? R1<S1? R2<S1?")
+	wantOpen(t, x, "nothing changed", "UC1<S1? UC3<S1? UC4<S1?")
 	x.Env = nil
 	if a := Fits(x, []string{"--yes", "D1"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing is prepared for D1" {
 		t.Errorf("a place with nothing prepared: %+v", a)
 	}
-	if a := Fits(x, []string{"--yes", "R2"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open; 2 looks wait for the yes of the person" {
+	if a := Fits(x, []string{"--yes", "UC4"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open; 2 looks wait for the yes of the person" {
 		t.Errorf("one place: %+v", a)
 	}
-	wantOpen(t, x, "R2 has its yes", "UC1<S1? R1<S1?")
+	wantOpen(t, x, "UC4 has its yes", "UC1<S1? UC3<S1?")
 	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Done || a.Result != "the person says yes to 2 looks: 2 looks closed; nothing is open" {
 		t.Errorf("all: %+v", a)
 	}
 	wantOpen(t, x, "all have their yes", "")
 	log, _ := x.VCS.Log("HEAD")
-	if c := log[0]; c.Trailers.Get(SaidBy) != "person" || !strings.Contains(c.Message, "- UC1 still fits S1: the cap is of the story alone") || !strings.Contains(c.Message, "- R1 does not fit S1, see issue #7") {
+	if c := log[0]; c.Trailers.Get(SaidBy) != "person" || !strings.Contains(c.Message, "- UC1 still fits S1: the cap is of the story alone") || !strings.Contains(c.Message, "- UC3 does not fit S1, see issue #7") {
 		t.Errorf("the record: %q %v", c.Message, c.Trailers)
 	}
 	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing waits for your yes" {
 		t.Errorf("nothing left: %+v", a)
 	}
 	write("docs/story.md", "- S1: a driver pays at most 9 euros\n") // the yes was for another text
-	wantOpen(t, x, "the text changed again", "UC1<S1")
+	wantOpen(t, x, "the text changed again", "UC1<S1 UC3<S1 UC4<S1")
 }
 
 // A record of before, in which an agent said that a changed text means what it did, prepares each place that rests on it.
@@ -1087,4 +1166,40 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A use case with a page of its own, whose title names its ID again: its text opens what rests on it, and a change of its text closes
+// the look at it.
+func TestAUseCaseWithAPageOfItsOwnRipples(t *testing.T) {
+	x, write, commit := chain(t)
+	uc := func(text string) string {
+		return "---\nkind: use-case\nid: UC9\ntraces: [Story 9]\n---\n\n# UC9 Pay by card\n\n" + text + "\n"
+	}
+	write("stories/story-9.md", "---\nkind: story\nid: Story 9\n---\n\n# Story 9: pay\n\nThe driver pays with coins.\n")
+	write("use-cases/UC09.md", uc("The machine takes coins."))
+	write("docs/card/requirements.md", "# Requirements\n\n- R90: the machine takes coins\n  serves: UC9\n")
+	commit("cards")
+	pushed(t, x)
+	write("stories/story-9.md", "---\nkind: story\nid: Story 9\n---\n\n# Story 9: pay\n\nThe driver pays with a card.\n")
+	commit("the story")
+	wantOpen(t, x, "the story changed", "UC9<Story 9")
+	write("use-cases/UC09.md", uc("The machine takes cards."))
+	commit("the use case")
+	wantOpen(t, x, "the use case followed", "R90<UC9")
+}
+
+// Only the form of a requirement changed: the row of a table is a page now, with its title apart. That opens nothing; a new word does.
+func TestAChangeOfFormAloneOpensNothing(t *testing.T) {
+	x, write, commit := chain(t)
+	write("docs/requirements.md", "# Requirements\n\n| ID | Requirement | Serves |\n|---|---|---|\n| F9 | Gate. The gate shall:<br>a. Open: open in 2 s.<br>b. Close: close in 5 s. | UC1 |\n")
+	write("tests/test_gate.py", "# serves: F9.a\ndef test_open():\n    pass\n\n\n# serves: F9\ndef test_gate():\n    pass\n")
+	commit("the gate")
+	pushed(t, x)
+	page := "---\nid: F9\ntitle: Gate\ntemplate: requirement\nkind: functional\nstatement: 'The gate shall:'\nfacets:\n  - letter: a\n    name: Open\n    text: open in 2 s.\n  - letter: b\n    name: Close\n    text: close in 5 s.\ntraces: [UC1]\n---\n"
+	write("docs/requirements.md", "# Requirements\n")
+	write("requirements/F9.md", page)
+	commit("a page")
+	wantOpen(t, x, "the form", "")
+	write("requirements/F9.md", strings.Replace(page, "in 2 s", "in 3 s", 1))
+	wantOpen(t, x, "a word", "test_open<F9 test_gate<F9")
 }

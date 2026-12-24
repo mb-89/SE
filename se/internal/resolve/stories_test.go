@@ -15,7 +15,7 @@ import (
 )
 
 // The tests of MF1.2: each command and parameter of the stories is in one manifest. The stories are read as
-// ch6/i2/usage61.py reads them: the "## Usage" section of each stories/story-*.md that is not backlogged, and in it
+// the generator of the cases reads them (se/tests/cases/casegen): the "## Usage" section of each stories/story-*.md that is not backlogged, and in it
 // the fenced blocks. A `shell` block line `se ...` and a `session` block line `/se:...` are commands of SE.
 
 const storiesDir = "../../../stories/"
@@ -35,7 +35,7 @@ var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 // removed names the story commands that SE does not offer; the stories are not this package's to change. Remove an
 // entry once the story follows (UN1 Open), or once the command works.
 var removed = map[string]string{"se tool undo": "DEC-U83",
-	"se benchmark": "nothing answers session/start", "/se:benchmark": "nothing answers session/start"}
+	"se benchmark": "cli.Gone says what to do in its place", "/se:benchmark": "cli.Gone says what to do in its place"}
 
 // isRemoved says whether the line calls a removed command.
 func isRemoved(line string) bool {
@@ -238,6 +238,9 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 				t.Errorf("%s: the pattern %q matches no parameter or guard of a manifest", l, key)
 			}
 			continue
+		}
+		if strings.HasPrefix(key, "component.") {
+			continue // the installation gives the key of each installed component (settings.Params)
 		}
 		if got := owners[key]; len(got) != 1 {
 			t.Errorf("%s: the key %q is declared by %v, want one manifest", l, key, got)

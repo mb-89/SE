@@ -483,7 +483,7 @@
     cmd: se state
   want:
     exit: 0
-    stdout_contains: ['out of date: a', 'next: a']
+    stdout_contains: ['to do: a', 'next: a']
     unchanged: [.se]
   status: ready
   wave: 3
@@ -1103,7 +1103,7 @@
   text: 'Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists'
   serves: [F11.v, C04.e4]
   claims:
-    - 'F11: a chat setting is kept after a restart of its machine: the chat file is gone and is rebuilt from the chat''s own /se-config commands'
+    - 'F11: a chat setting is kept after a restart of its machine: the chat file is gone and is rebuilt from the chat''s own /se:cfg commands'
   level: system
   reqs: [F11]
   needs: [E2]
@@ -1114,12 +1114,18 @@
     - transcript:
         chat: c1
         lines:
-          - '{"type":"user","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"user","content":"/se-config set rule.chk-035.level warning"}}'
+          - '{"type":"system","subtype":"informational","content":"UserPromptExpansion operation blocked by hook:\nrule.chk-035.level = warning (session, person)\n\nOriginal prompt: /se:cfg set rule.chk-035.level warning","promptHookNotice":{"kind":"blocked","event":"UserPromptExpansion"},"sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.357"}'
   run:
-    prompt: /se-config show
+    steps:
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: resume
+      - prompt: /se:cfg get rule.chk-035.level
   want:
     exit: 0
-    stdout_contains: [rule.chk-035.level = warning (chat]
+    stdout_contains: [rule.chk-035.level = warning (session]
   status: ready
   note: The chat step starts the chat without the chat file; the transcript holds the typed command, as after a restart (A14, C04.e4).
   wave: 3
@@ -1768,14 +1774,14 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
-          rule.chk-031.on: false
-    - commit: 'settings: rule.chk-031.on = false'
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
+          rule.chk-031.level: "off"
+    - commit: 'settings: rule.chk-031.level = off'
     - commit: |-
         Push to dev 1
 
@@ -1794,7 +1800,7 @@
   want:
     exit: 0
     files:
-      .se/retros/retro-1/what-we-change.md: [Rules that are switched off, rule.chk-031.on (project)]
+      .se/retros/retro-1/what-we-change.md: [Rules that are switched off, rule.chk-031.level (project)]
   status: ready
   note: 'C31.u5 is CR-13 part 2 #36.'
   wave: 3
@@ -1813,7 +1819,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -1859,7 +1865,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - commit: |-
         Push to dev 1
@@ -1878,10 +1884,34 @@
         path: trip.txt
         text: |
           the tripwire fired
+    - file:
+        path: raid/R1.md
+        text: |
+          ---
+          template: se-std/item/raid
+          type: risk
+          probability: 3
+          impact: 3
+          tripwire: trip.txt exists
+          check: test -f trip.txt
+          ---
+
+          APM changes its manifest
+    - file:
+        path: raid/R2.md
+        text: |
+          ---
+          template: se-std/item/raid
+          type: risk
+          probability: 2
+          impact: 2
+          tripwire: never
+          check: test -f none.txt
+          ---
+
+          Git drops a flag
   run:
     steps:
-      - cmd: se raid add risk "APM changes its manifest" --p 3 --i 3 --tripwire "trip.txt exists" --check "test -f trip.txt"
-      - cmd: se raid add risk "Git drops a flag" --p 2 --i 2 --tripwire "never" --check "test -f none.txt"
       - cmd: se retro
         stdin: |
           n
@@ -1892,7 +1922,7 @@
     files_not_contains:
       .se/retros/retro-1/what-we-change.md: R2
   status: ready
-  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.'
+  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836).'
   wave: 3
 - id: F22.ve
   source: F22.v
@@ -1909,7 +1939,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - sh: git checkout -q -b w1
     - file:
@@ -1969,7 +1999,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 2
+          components: {se: {config: {learn: {learn.retro_every: 2}}}}
     - commit: 'settings: learn.retro_every = 2'
     - sh: git checkout -q -b w1
     - file:
@@ -2031,7 +2061,7 @@
     - file:
         path: se.yaml
         text: |
-          learn.retro_every: 1
+          components: {se: {config: {learn: {learn.retro_every: 1}}}}
     - commit: 'settings: learn.retro_every = 1'
     - commit: |-
         Push to dev 1
@@ -2428,7 +2458,7 @@
       tool_use_id: toolu_test
   want:
     exit: 2
-    stderr_contains: [push to dev by hand]
+    stderr_contains: [push to the default branch by hand]
     remedy: se push
     unchanged: [.se]
   status: ready
@@ -2457,7 +2487,7 @@
       tool_use_id: toolu_test
   want:
     exit: 2
-    stderr_contains: [push to dev by hand]
+    stderr_contains: [push to the default branch by hand]
     remedy: se push
     unchanged: [.se]
   status: ready
@@ -2549,21 +2579,21 @@
       hook_event_name: PreToolUse
       tool_name: Bash
       tool_input:
-        command: go test ./...
+        command: go test -race ./...
       tool_use_id: toolu_test
   want:
     exit: 2
     remedy: se test
     unchanged: [.se]
   status: ready
-  note: 'Block is the default too: F29.vb.'
+  note: 'Block is the default too. A plain go test runs as se test: F29.vb.'
   wave: 3
 - id: F29.vb
   source: F29.v
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
-    - 'F29.a: a direct test command is refused and names se test (CK3.1)'
+    - 'F29.a: a plain go test of an agent runs as se test, which runs the affected tests only (CK3.1)'
   level: system
   reqs: [F29]
   needs: [E6]
@@ -2595,8 +2625,8 @@
         command: go test ./...
       tool_use_id: toolu_test
   want:
-    exit: 2
-    stderr_contains: [se test]
+    exit: 0
+    stdout_contains: ['"updatedInput"', 'se --chat c1 test', 'SE runs the tests here']
     unchanged: [.se]
   status: ready
   wave: 3
@@ -2926,7 +2956,7 @@
     exit: 0
     stdout_contains: [TestAdd has no pass since a change]
     stdout_not_contains: ['tests: ']
-    unchanged: [.se/op.log, '{hub}/findings/checks']
+    unchanged: [.se/op.log, .se/results/go-list--.txt, '{hub}/findings/checks']
   status: ready
   note: 'The programs fake answers as go does (the go step, CR-13 #836). C19.u7 is CR-13 part 2 #41. The hook still reports the open test (F27), so the want can fail when SE does nothing (CR-13 #836: SE_WRONG had not run it in memory before).'
   wave: 3
@@ -3398,7 +3428,7 @@
   text: 'Test: one setting in all three places resolves to the session value; removed, to the project value; removed, to the default; a hand edit of the project file applies at the next read'
   serves: [F35.v, C04.u3]
   claims:
-    - 'F35.v: one setting in all three places resolves to the session (chat) value, and se config show names that layer'
+    - 'F35.v: one setting in all three places resolves to the session (chat) value, and se cfg get names that layer'
   level: system
   reqs: [F35]
   needs: [E2]
@@ -3409,19 +3439,19 @@
         path: se.yaml
         text: |
           rule.chk-035.level: warning
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
     - chat:
         id: c1
         set:
           rule.chk-035.level: info
   run:
-    cmd: se config show
+    cmd: se cfg get 'source != "default"'
     by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = info (chat; default error)
+      - rule.chk-035.level = info (session
     unchanged: [.se]
   status: ready
   note: Run by the agent in chat c1, so the chat layer is read (C39.u5). C04.u3 gives the form.
@@ -3442,16 +3472,16 @@
         path: se.yaml
         text: |
           rule.chk-035.level: warning
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
     - chat: c1
   run:
-    cmd: se config show
+    cmd: se cfg get 'source != "default"'
     by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = warning (project; default error)
+      - rule.chk-035.level = warning (project
     unchanged: [.se]
   status: ready
   wave: 3
@@ -3470,20 +3500,20 @@
     - file:
         path: se.yaml
         text: |
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: work.max_workers = 2'
     - chat: c1
   run:
-    cmd: se config show
+    cmd: se cfg get 'source != "default"'
     by: agent
   want:
     exit: 0
     stdout_contains:
-      - work.max_workers = 2 (project; default 1)
+      - work.max_workers = 2 (project
     stdout_not_contains: [rule.chk-035.level]
     unchanged: [.se]
   status: ready
-  note: se config show lists each setting that differs from its default (F36); work.max_workers shows that the answer is there.
+  note: the filter gives each setting that differs from its default (F36); work.max_workers shows that the answer is there.
   wave: 3
 - id: F35.vd
   source: F35.v
@@ -3502,24 +3532,24 @@
         path: se.yaml
         text: |
           rule.chk-035.level: warning
-          work.max_workers: 2
+          components: {se: {config: {work: {work.max_workers: 2}}}}
     - commit: 'settings: rule.chk-035.level = warning, work.max_workers = 2'
     - chat: c1
   run:
     steps:
-      - cmd: se config show
+      - cmd: se cfg get 'source != "default"'
         by: agent
       - file:
           path: se.yaml
           text: |
             rule.chk-035.level: info
-            work.max_workers: 2
-      - cmd: se config show
+            components: {se: {config: {work: {work.max_workers: 2}}}}
+      - cmd: se cfg get 'source != "default"'
         by: agent
   want:
     exit: 0
     stdout_contains:
-      - rule.chk-035.level = info (project; default error)
+      - rule.chk-035.level = info (project
     unchanged: [se.yaml, .se]
   status: ready
   wave: 3

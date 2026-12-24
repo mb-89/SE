@@ -59,35 +59,3 @@
     stdout_contains: ['tagged v0.1.0 on release', 'steps not done: red, build, acceptance', 'docs/need.md']
   status: ready
   note: 'The tag promises nothing that is not built, and the branch release holds the work.'
-- id: S5.u3.e2
-  source: stories/story-05-deliver.md
-  text: 'page: release confirmation: press "Release 1.2.0" # expect: the same, from a cloud session'
-  serves: [S5.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S5.u3.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S5.u4.e1
-  source: stories/story-05-deliver.md
-  text: 'session:  # expect: the status bar''s "?" links the documentation; it links the release and the development version beside it'
-  serves: [S5.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S5.u4.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'

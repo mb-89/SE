@@ -35,14 +35,63 @@ type Server struct {
 	Tools *resolve.Registry
 	// Here gives the requests that this process answers itself, by name: they need the session's folder or chat.
 	Here map[string]cli.Here
+	// Used hears the name of each tool that another part answers, for the op log; Here logs its own. nil: nobody.
+	Used func(name string)
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
 	Clock resolve.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
 	Session string
+	// Project gives the project that a call of the command words is for, in a folder above several (cli.ActOf). name is the one
+	// that the call names, "" for none. A project with no name: the call works where the server stands. nil: the session
+	// stands in a project.
+	Project func(name string, words []string) (Project, error)
+	// Stands is the folder name of the project in which the session stands: a call may name it too, since the hook names the
+	// project where the shell is above it. Another project is refused: its guard judged the call, and this server works here.
+	Stands string
 	// Version is SE's version, for serverInfo.
 	Version string
+}
+
+// Project is a project below the folder of the session, for one call.
+type Project struct {
+	Name, Why string // Why says why this one, when the call named none
+	Here      map[string]cli.Here
+	Hub       sio.Hub
+}
+
+// projectKey is the argument of each tool that names the project, in a folder above several.
+const projectKey = "project"
+
+// of says whether a call of the tool can be for a project.
+func of(t resolve.Tool) bool { return cli.OfProject(strings.Fields(t.Name)) }
+
+// above gives the server for one call of t in a folder above several projects, the args without the project, and the line
+// that says which project it is.
+func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]any, string, error) {
+	if !of(t) {
+		return s, given, "", nil
+	}
+	name, _ := given[projectKey].(string)
+	if s.Project == nil && (name == "" || name != s.Stands) {
+		return s, given, "", nil // Args refuses the word
+	}
+	given = maps.Clone(given)
+	delete(given, projectKey)
+	if s.Project == nil {
+		return s, given, "", nil
+	}
+	p, err := s.Project(name, strings.Fields(t.Name))
+	if err != nil || p.Name == "" {
+		return s, given, "", err
+	}
+	s.Here, s.Hub, s.Project = p.Here, p.Hub, nil
+	line := "in " + p.Name
+	if p.Why != "" {
+		line += ": " + p.Why
+	}
+	return s, given, line, nil
 }
 
 // Serve reads the client's messages from in, one per line (MCP stdio transport), and writes the answers to out,
@@ -98,7 +147,12 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 	case "tools/list":
 		list := []map[string]any{}
 		for _, t := range s.Tools.In(resolve.PlaceTool) {
-			list = append(list, map[string]any{"name": t.AgentName(), "description": Description(t), "inputSchema": Schema(t)})
+			schema := Schema(t)
+			if s.Project != nil && of(t) {
+				schema["properties"].(map[string]any)[projectKey] = map[string]any{"type": "string",
+					"description": "the folder of the project that this is for; without it, the project in which this session worked last"}
+			}
+			list = append(list, map[string]any{"name": t.AgentName(), "description": Description(t), "inputSchema": schema})
 		}
 		return map[string]any{"tools": list}, nil
 	case "tools/call":
@@ -143,11 +197,18 @@ func (s Server) names() []string {
 
 // call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
 func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) map[string]any {
+	s, given, in, err := s.above(t, given)
+	if err != nil {
+		return result(cli.RefusedLine(err), true)
+	}
 	args, fixes, err := Args(t, given)
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}
 	var lines []string
+	if in != "" {
+		lines = append(lines, in)
+	}
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
 		lines = append(lines, f.Line())
 	}
@@ -161,6 +222,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	}
 	if t.Request == "" {
 		return result(cli.NotBuiltLine(t), true)
+	}
+	if s.Used != nil {
+		s.Used(t.Name)
 	}
 	if s.Hub == nil {
 		return result(cli.RefusedLine(msg.Refuse(errid.HubNone, "no hub in this run",
@@ -180,6 +244,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return result(cli.RefusedLine(err), true)
 	}
 	refused := false
+	ms, more := cli.Fold(ms)
 	for _, m := range ms {
 		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" { // the call went through: the text says why to take care (PS3.6 V2)
 			lines = append(lines, cli.Warning(v))
@@ -193,6 +258,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		if txt := cli.Show(m); txt != "" {
 			lines = append(lines, txt)
 		}
+	}
+	if more != "" {
+		lines = append(lines, more)
 	}
 	return result(strings.Join(lines, "\n"), refused)
 }

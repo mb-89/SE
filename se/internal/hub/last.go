@@ -11,10 +11,13 @@ package hub
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/nats-io/nats.go"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -82,6 +85,10 @@ func (b *Bus) end() { b.mu.Lock(); b.working--; b.mu.Unlock() }
 // are, and that host starts again after a fault.
 const startsWait = 2 * time.Second
 
+// lostRest is how long a client asks without a wait, after it waited for a hub or for a part of it in vain. A command can ask
+// for each file that it reads: without the rest, each of them would wait. In the rest it takes a hub and a part that are there.
+const lostRest = 10 * time.Second
+
 // lastTries is how often one operation goes to another hub.
 const lastTries = 3
 
@@ -89,7 +96,7 @@ const lastTries = 3
 type lasting struct {
 	m     Machine
 	clock sio.Clock
-	dial  func() (Conn, error) // joins the hub that runs, or starts one
+	dial  func(until time.Time) (Conn, error) // joins the hub that runs, or starts one and waits for it, at most until then; zero: as long as a start may take
 
 	mu     sync.Mutex // held while the connection changes
 	conn   Conn
@@ -102,7 +109,42 @@ type lasting struct {
 	values string             // the bucket of the values, which ends with its hub; "": not opened yet
 	fill   func(Bucket) error // fills the bucket of the values with the defaults (seed)
 	after  []func()           // what onReconnect gave
+
+	resting sync.Mutex           // guards vain
+	vain    map[string]time.Time // what was waited for in vain, and until when a client does not wait for it again
 }
+
+// The keys of vain, beside the subjects of the requests that were not answered in time.
+const (
+	noHubCame = "a hub"
+	noPart    = "a part"
+	hubStuck  = "the values of the hub"
+)
+
+// rests says whether a wait for what was in vain just now.
+func (l *lasting) rests(what string) bool {
+	l.resting.Lock()
+	defer l.resting.Unlock()
+	return l.clock.Now().Before(l.vain[what])
+}
+
+// inVain notes that a wait for what was in vain.
+func (l *lasting) inVain(what string) {
+	l.resting.Lock()
+	defer l.resting.Unlock()
+	if l.vain == nil {
+		l.vain = map[string]time.Time{}
+	}
+	l.vain[what] = l.clock.Now().Add(lostRest)
+}
+
+// late says whether err is the end of a wait for an answer.
+func late(err error) bool {
+	return errors.Is(err, nats.ErrTimeout) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// errSilent: the hub did not answer in time a moment ago, and was not asked again.
+var errSilent = errors.New("the hub did not answer in time a moment ago")
 
 // lastSub is a subscription, a responder or a watch: how it starts on a connection, and its stop there.
 type lastSub struct {
@@ -111,7 +153,7 @@ type lastSub struct {
 }
 
 // lastingOver gives the lasting connection that dial makes.
-func lastingOver(m Machine, c sio.Clock, dial func() (Conn, error)) (*lasting, error) {
+func lastingOver(m Machine, c sio.Clock, dial func(until time.Time) (Conn, error)) (*lasting, error) {
 	l := &lasting{m: m, clock: c, dial: dial, subs: map[int]*lastSub{}}
 	return l, l.join()
 }
@@ -119,16 +161,23 @@ func lastingOver(m Machine, c sio.Clock, dial func() (Conn, error)) (*lasting, e
 // join dials, again when the hub it found left in that moment (l.mu held, or l not yet given out). With no hub, l
 // keeps its ended connection, which refuses each operation: the next one dials again.
 func (l *lasting) join() (err error) {
+	var until time.Time
+	if l.rests(noHubCame) {
+		until = l.clock.Now()
+	}
 	for range lastTries {
 		was := l.at()
 		var conn Conn
-		if conn, err = l.dial(); err == nil {
+		if conn, err = l.dial(until); err == nil {
 			l.conn, l.url = conn, l.at()
 			return nil
 		}
 		if was == "" || l.at() == was {
-			return err
+			break
 		}
+	}
+	if until.IsZero() {
+		l.inVain(noHubCame)
 	}
 	return err
 }
@@ -286,12 +335,28 @@ func (l *lasting) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 func (l *lasting) Answer(Endpoint, func([]byte) []byte) (func(), error) { return nil, errNoServer }
 
 func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (raw []byte, err error) {
+	if l.rests(subject) {
+		return nil, ErrNoResponders
+	}
 	err = l.do(func(c Conn, _ int) (err error) {
-		for end := l.clock.Now().Add(min(timeout, startsWait)); ; l.clock.Sleep(10 * poll) {
+		most := min(timeout, startsWait)
+		if l.rests(noPart) {
+			most = 0
+		}
+		for end := l.clock.Now().Add(most); ; l.clock.Sleep(10 * poll) {
 			raw, err = c.Request(subject, data, timeout)
-			if !errors.Is(err, ErrNoResponders) || l.moved() || !l.clock.Now().Before(end) {
+			if !errors.Is(err, ErrNoResponders) || l.moved() {
 				break
 			}
+			if !l.clock.Now().Before(end) {
+				if most > 0 {
+					l.inVain(noPart)
+				}
+				break
+			}
+		}
+		if late(err) {
+			l.inVain(subject)
 		}
 		if err == nil && leaves(raw) {
 			return errLeaves
@@ -339,7 +404,10 @@ type lastBucket struct {
 }
 
 func (b *lastBucket) do(op func(bk Bucket, epoch int) error) error {
-	return b.l.do(func(Conn, int) error {
+	if b.l.rests(hubStuck) {
+		return errSilent
+	}
+	err := b.l.do(func(Conn, int) error {
 		b.l.mu.Lock()
 		bk, err := b.l.raw(b.name, b.st)
 		epoch := b.l.epoch
@@ -349,6 +417,10 @@ func (b *lastBucket) do(op func(bk Bucket, epoch int) error) error {
 		}
 		return op(bk, epoch)
 	}, b.l.again)
+	if late(err) {
+		b.l.inVain(hubStuck)
+	}
+	return err
 }
 
 // saw notes that a caller got a revision of key from the hub of epoch.

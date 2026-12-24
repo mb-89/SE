@@ -33,6 +33,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	sestate "se/internal/state"
 	"se/internal/testkit/cost"
 	"se/tests/sandbox"
 )
@@ -129,7 +130,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if err == nil && step == "se_project" {
 			if err = w.write("se.yaml", "project: {se: "+releases.This()+"}\n"); err == nil {
 				if err = w.git("add", "se.yaml"); err == nil {
-					err = w.git("commit", "-q", "-m", "se project")
+					err = w.git("commit", "-q", "-m", "se project", "-m", sestate.LookLine+": "+sestate.Here) // as se new says it
 				}
 			}
 		}
@@ -175,11 +176,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		}
 		c.Chat = id
 		if len(set) > 0 {
-			p, text, line := chatFiles(id, set, clock.Real{}.Now())
-			if err = w.write(p, text); err == nil {
-				old, _ := os.ReadFile(filepath.Join(w.dir, ".se", "op.log"))
-				err = w.write(".se/op.log", string(old)+line)
-			}
+			err = w.write(chatFile(id, set))
 		}
 	case "transcript":
 		chat, lines := transcriptStep(v)
@@ -357,14 +354,13 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	case r.Cmd != "":
 		return w.cmd(t, c, r.Cmd, r.Stdin, nil)
 	case r.Prompt != "":
-		args, stdin := hookStdin(t, c, r, w.dir)
-		return w.se(c, nil, stdin, args)
+		return daemonHook(t, w.io(c, nil), hookStdin(t, c, r, w.dir))
 	case r.Hook != "":
-		args, stdin := hookStdin(t, c, r, w.dir)
+		stdin := hookStdin(t, c, r, w.dir)
 		if r.Hook == "PreToolUse" {
-			return toolCall(t, w.io(c, nil), stdin)
+			return daemonHook(t, w.io(c, nil), stdin)
 		}
-		return w.se(c, nil, stdin, args)
+		return w.se(c, nil, stdin, []string{"hook", r.Hook})
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, true)
 	case r.Call != "":

@@ -44,6 +44,7 @@ type Hook struct {
 	Tools *resolve.Registry
 	Hub   sio.Hub
 	Notes Notes
+	Used  func(name string) // hears the name of each command that it sends, for the op log; nil: nobody
 }
 
 // Typed answers a typed-command event. false: the command goes to the agent unchanged (it needs the agent, or it is
@@ -75,6 +76,9 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	if err != nil {
 		return block(ev, cli.RefusedLine(err)), true
 	}
+	if h.Used != nil {
+		h.Used(t.Name)
+	}
 	text, warnings, err := h.call(t, args, ev.Chat)
 	if err != nil {
 		return block(ev, cli.RefusedLine(err)), true
@@ -94,6 +98,24 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	a := block(ev, strings.Join(lines, "\n"))
 	a.Context = strings.Join(warnings, "\n") // the warning reaches the agent as the hook's does (PS3.6 V4)
 	return a, true
+}
+
+// Asks says whether the typed command name asks SE for something of a project: it is one of the session commands of tools
+// (nil: SE's own) that SE answers itself.
+func Asks(name string, tools func() (*resolve.Registry, error)) bool {
+	name, ok := strings.CutPrefix(name, prefix)
+	if !ok || name == "" {
+		return false
+	}
+	if tools == nil {
+		tools = resolve.Default
+	}
+	reg, err := tools()
+	if err != nil {
+		return false
+	}
+	t, ok := reg.Get(name)
+	return !ok || t.In(resolve.PlaceSession) && !t.NeedsAgent
 }
 
 // group answers a typed name that starts the names of session commands, like /se:cfg alone; any other name goes to
@@ -129,7 +151,8 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 		return "", nil, err
 	}
 	var out, warnings []string
-	for _, m := range ms {
+	shown, more := cli.Fold(ms)
+	for _, m := range shown {
 		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" {
 			warnings = append(warnings, cli.Warning(v))
 			continue
@@ -138,8 +161,14 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 			out = append(out, s)
 		}
 	}
+	if len(ms) == 0 { // a list with nothing in it, as in the shell
+		return "none", warnings, nil
+	}
 	if len(out) == 0 {
 		return "done", warnings, nil
+	}
+	if more != "" {
+		out = append(out, more)
 	}
 	return strings.Join(out, "\n"), warnings, nil
 }

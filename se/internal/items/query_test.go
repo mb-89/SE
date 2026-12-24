@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
@@ -55,7 +54,7 @@ func ask(args map[string]any) *msg.Request {
 
 // Q-1: the contract example "the interface requirements": the answer meets #Items and the example.
 func TestContractItemsQueryInterfaceRequirements(t *testing.T) {
-	s := newServer(t, requirements(), nil)
+	s := newServer(t, requirements(), false)
 	got := answerPaths(t)(s.hub.AskAs("checks", QueryName, contract(t, QueryName, "examples", "the interface requirements")))
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md"}
 	if !slices.Equal(got, want) {
@@ -72,7 +71,7 @@ func TestContractItemsQueryInterfaceRequirements(t *testing.T) {
 
 // Q-2: the example's ask with v: 2 is refused with Q5.
 func TestContractItemsQueryRefusesNewer(t *testing.T) {
-	s := newServer(t, requirements(), nil)
+	s := newServer(t, requirements(), false)
 	data, err := msg.Encode(contract(t, QueryName, "examples", "the interface requirements"))
 	if err != nil {
 		t.Fatal(err)
@@ -88,25 +87,14 @@ func TestContractItemsQueryRefusesNewer(t *testing.T) {
 	s.noCalls()
 }
 
-// Q-3 (the card): one filter gives the same items whoever asks, in the short form, in its stored Bases form and
-// as a .base YAML filter.
+// Q-3 (the card): one filter gives the same items whoever asks, in the short form and in Bases.
 func TestOneFilterSameItems(t *testing.T) {
-	s := newServer(t, requirements(), nil)
+	s := newServer(t, requirements(), false)
 	short := "kind: interface or doors"
-	n, err := filter.Box(short)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stored := filter.String(n)
-	yamlForm := "or:\n  - 'file.hasProperty(\"kind\") && kind.toString().lower().contains(\"interface\")'\n" +
-		"  - 'se.text.contains(\"doors\")'\n"
-	yn, err := filter.ParseYAML([]byte(yamlForm))
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := `file.hasProperty("kind") && kind.toString().lower().contains("interface") || se.text.contains("doors")`
 	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
 	for _, caller := range []string{"pages", "work", "checks"} {
-		for _, f := range []string{short, stored, filter.String(yn)} {
+		for _, f := range []string{short, stored} {
 			got := answerPaths(t)(s.hub.AskAs(caller, QueryName, ask(map[string]any{"filter": f})))
 			if !slices.Equal(got, want) {
 				t.Errorf("%s asks %q: %v; want %v", caller, f, got, want)
@@ -119,7 +107,7 @@ func TestOneFilterSameItems(t *testing.T) {
 // Q-9: a file with no front matter is an item like any other: an empty filter and a file.name filter find it through
 // the hub; a filter on file.* and se.* fields matches it; a template in the ask still leaves it out.
 func TestPlainNoteFound(t *testing.T) {
-	s := newServer(t, requirements(), nil)
+	s := newServer(t, requirements(), false)
 	for _, c := range []struct {
 		args map[string]any
 		want []string
@@ -176,7 +164,7 @@ func TestTemplateMatchesVersions(t *testing.T) {
 
 // Q-5: a bad filter is refused with its column; an arg the contract does not name is refused.
 func TestBadFilterRefused(t *testing.T) {
-	s := newServer(t, requirements(), nil)
+	s := newServer(t, requirements(), false)
 	_, err := s.hub.AskAs("pages", QueryName, ask(map[string]any{"filter": "(kind: x"}))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "column 1") {
 		t.Errorf("a bad filter: %+v", r)

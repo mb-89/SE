@@ -23,7 +23,9 @@ type Answer struct {
 	Reason string   // why Next is out of date; "" when the reason is not known
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
-	Broken []Fault
+	// Comments says how many comments of a review wait, and on which documents; "" for none.
+	Comments string
+	Broken   []Fault
 	// Flow says that se-flow manages the project. It has the next step, so the text names none of SE: only what is broken.
 	Flow bool
 	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
@@ -32,8 +34,8 @@ type Answer struct {
 	Below string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
-	// Due is the line on the change requests that waited for a gate that is open now, or passed; "" for none (F37.b).
-	Due string
+	// Behind is the line on the commits that the remote had more at the last fetch; "" for none.
+	Behind string
 	// Need is the one decision that waits for the person: the last line of each answer (F7.e).
 	Need Need
 	// Unneeded is the line on what no requirement needs any more, once no look at a changed text is open (story 3.2); "" when
@@ -106,32 +108,6 @@ func reason(st state.States, id string) string {
 	return "its inputs or its definition changed"
 }
 
-// due names the change requests that waited for their gate, in the order of the process: "waits for gate-6: CR-4 (enters at
-// 3.1), CR-5 (enters at 4.2); write them in now, from 3.1 on". "" for none.
-func due(st state.States, rs []state.Request, steps []state.Step) string {
-	rs = st.Due(rs, steps)
-	if len(rs) == 0 {
-		return ""
-	}
-	var gates []string
-	of := map[string][]string{}
-	for _, r := range rs {
-		if of[r.When] == nil {
-			gates = append(gates, r.When)
-		}
-		of[r.When] = append(of[r.When], r.ID+" (enters at "+r.Enters+")")
-	}
-	var parts []string
-	for _, g := range gates {
-		parts = append(parts, "waits for "+g+": "+strings.Join(of[g], ", "))
-	}
-	them := "it"
-	if len(rs) > 1 {
-		them = "them"
-	}
-	return fmt.Sprintf("%s; write %s in now, from %s on: se change enter %s now", strings.Join(parts, "; "), them, rs[0].Enters, rs[0].ID)
-}
-
 // readersOf gives the steps that read from id, directly or through other steps.
 func readersOf(steps []state.Step, id string) map[string]bool {
 	out := map[string]bool{}
@@ -199,6 +175,9 @@ func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Lin
 
 func (a Answer) lines() []string {
 	var lines []string
+	if a.Comments != "" && a.Foreign == "" {
+		lines = append(lines, a.Comments)
+	}
 	if a.Flow {
 		lines = append(lines, state.FlowNext, state.FlowRole)
 		for _, f := range a.Broken {
@@ -206,10 +185,10 @@ func (a Answer) lines() []string {
 				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
 			}
 		}
-		if a.Due != "" {
-			lines = append(lines, a.Due)
-		}
 		return lines
+	}
+	if a.Behind != "" && a.Foreign == "" { // first: what is next may be done there already
+		lines = append(lines, a.Behind)
 	}
 	switch {
 	case a.Foreign != "" && a.Below != "":
@@ -232,9 +211,6 @@ func (a Answer) lines() []string {
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
-	}
-	if a.Due != "" && a.Foreign == "" {
-		lines = append(lines, a.Due)
 	}
 	if a.Unneeded != "" && a.Foreign == "" {
 		lines = append(lines, a.Unneeded)

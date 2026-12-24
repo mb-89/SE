@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -38,7 +39,7 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 func TestNewAsksForTheIdentityFirst(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs), Identity: nobody{}}
-	a := New(x, cli.Term{}, false, []string{"p"})
+	a := New(x, []string{"p"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
 		t.Fatalf("%+v; want a refusal with the commands that set the identity", a)
 	}
@@ -56,7 +57,7 @@ func (nobody) SetIdentity(string, string) error  { return nil }
 func TestNewWithNoGitIdentity(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
-	a := New(x, cli.Term{}, false, []string{"p"})
+	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)
 	want := "se: critical: vc-007: cannot commit the files of p (Author identity unknown); remedy: " + cli.IdentityRemedy + "; then commit se.yaml, .gitignore\n"
@@ -65,11 +66,35 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 	}
 }
 
+// F4: a sentence after se new says what the person wants, and is no name. In an empty folder the project has the name of the folder, and
+// the sentence is kept as its goal; elsewhere SE asks for a short name and keeps nothing.
+//
+// serves: F4
+func TestASentenceIsTheGoalAndNoName(t *testing.T) {
+	const goal = "I want a small tool that prints how long my tea needs"
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/tide"})
+	g := vcs.NewFake(fs)
+	x := sio.IO{Files: fs, VCS: g, Dir: "/w/tide"}
+	a := New(x, []string{goal})
+	if b, _ := fs.Read("se.yaml"); a.Kind != cli.Done || !strings.Contains(string(b), "name: tide") || !strings.Contains(a.Result, "The goal: "+goal) {
+		t.Errorf("%+v\n%s", a, b)
+	}
+	if c, err := g.Head("HEAD"); err != nil || !strings.Contains(c.Message, goal) {
+		t.Errorf("the first commit does not keep the goal: %+v %v", c, err)
+	}
+	y, tree, _ := project(t, "work")
+	tree.Delete("se.yaml")
+	before := len(tree.Snapshot())
+	if a := New(y, []string{goal}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "short name") || len(tree.Snapshot()) != before {
+		t.Errorf("a sentence as the name of a folder: %+v", a)
+	}
+}
+
 // se new in a repository makes a repository inside it: the answer says that this one does not hold its files.
 func TestNewInsideARepository(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete("se.yaml") // a repository that is no SE project
-	if a := New(x, cli.Term{}, false, []string{"demo"}); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "demo is a repository inside this one") {
+	if a := New(x, []string{"demo"}); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "demo is a repository inside this one") {
 		t.Errorf("%+v", a)
 	}
 }
@@ -77,10 +102,10 @@ func TestNewInsideARepository(t *testing.T) {
 // A .gitignore with Windows line ends has the lines of SE too: a second se new adds nothing.
 func TestNewReadsWindowsLineEnds(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = New(x, cli.Term{}, false, nil)
+	_ = New(x, nil)
 	b, _ := tree.Read(".gitignore")
 	_ = tree.Seed(".gitignore", []byte(strings.ReplaceAll(string(b), "\n", "\r\n")))
-	if a := New(x, cli.Term{}, false, nil); strings.Contains(a.Result, "wrote") {
+	if a := New(x, nil); strings.Contains(a.Result, "wrote") {
 		t.Errorf("%+v; want nothing written", a)
 	}
 }
@@ -98,5 +123,17 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 	g.Init("main")
 	if a := State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
 		t.Errorf("an empty folder: %+v", a)
+	}
+}
+
+// F4.d: a new project names the SE that made it.
+func TestANewProjectNamesItsSE(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: owner, "se.yaml": "settings", ".gitignore": owner}})
+	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
+	if a := New(x, []string{"p"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if b, _ := tree.Read("se.yaml"); string(b) != "project:\n  name: p\n  se: "+releases.This()+"\n" {
+		t.Errorf("se.yaml %q", b)
 	}
 }

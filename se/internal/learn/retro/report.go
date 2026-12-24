@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
 	"se/internal/learn/live"
-	"se/internal/learn/principles"
 )
 
 // IsFile says whether p is a report of a retro, which no commit adds (F57.h): a file in docs/retros/ or docs/retro/, or one
@@ -25,16 +23,19 @@ var reportName = regexp.MustCompile(`^retro(-\d+)?\.md$`)
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
 type Report struct {
-	Number  int
-	Since   time.Time // the last retro; zero: none
-	Window  int       // the days of history read when there is no last retro
-	Chats   []Chat
-	Ops     []OpLine
-	OpLog   bool // the operation log was there
-	Steps   []StepMeasure
-	Commits int
-	Notes   int     // the open notes; -1: not known
-	Noted   []Noted // the open notes that this report takes
+	Number int
+	Since  time.Time // the last retro; zero: none
+	// NoIssues says that the project has no issues that SE knows of: no finding waits for one.
+	NoIssues bool
+	Window   int // the days of history read when there is no last retro
+	Chats    []Chat
+	Ops      []OpLine
+	OpLog    bool // the operation log was there
+	Steps    []StepMeasure
+	Commits  int
+	Repo     Repo
+	Notes    int     // the open notes; -1: not known
+	Noted    []Noted // the open notes that this report takes
 
 	Missing     []Missing
 	NotChecked  []Missing
@@ -42,24 +43,38 @@ type Report struct {
 	MissedTests []string
 	SwitchedOff []string
 	Corrections []string    // the person's corrections that no check holds
+	Redone      []Redone    // what was corrected twice, or changed back and forth
 	Leftover    []string    // the branches whose every commit the default branch holds
 	Squashed    []string    // the branches whose content it holds without their commits, as after a merge by squash
 	Scripts     []Script    // the ad hoc scripts that came since the last retro
+	Unused      []Unused    // of an overhaul: the commands that nobody ran for a long time
 	Overhaul    *Overhaul   // nil: this retro is no overhaul
 	Live        []live.Test // the live tests of an overhaul
+}
+
+// Repo is the size of the repository: what Git holds packed (0: not known), the bytes of the files that came since the last
+// retro, and the largest of them.
+type Repo struct {
+	Packed, Grown int64
+	Largest       string
+	Size          int64 // of Largest
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
 type Missing struct{ What, Why, Remedy string }
 
-// Noted is an open note: where it came from and its words, without private data.
-type Noted struct{ ID, Session, Text string }
+// Noted is an open note: where it came from and its words, without private data. It is open until Became says what became of it.
+type Noted struct {
+	ID      string `yaml:"id"`
+	Session string `yaml:"session"`
+	Text    string `yaml:"text"`
+	Became  string `yaml:"became,omitempty"`
+}
 
 // Overhaul is what the overhaul adds.
 type Overhaul struct {
 	Why        string // why this retro is an overhaul
 	Hotspots   []Hotspot
-	Principles []principles.Table
 	NeverFired []string
 	OverBudget []string // the tests that pass over their budget of cost, each with what it counted
 	Limits     Limits
@@ -99,7 +114,7 @@ func (n note) file() string {
 // with the actions first and the record last, and the whole of each cut table as a file in rows/.
 func Vault(r Report) map[string]string {
 	files := map[string]string{}
-	b := &book{files: files}
+	b := &book{files: files, issues: !r.NoIssues}
 	notes := []note{b.actions(Facts(r), Classes(r))}
 	if r.Overhaul != nil {
 		notes = append(notes, b.overhaul(*r.Overhaul)...)
@@ -108,7 +123,7 @@ func Vault(r Report) map[string]string {
 		notes = append(notes, b.live(r.Live))
 	}
 	if len(r.Noted) > 0 {
-		notes = append(notes, b.noted(r))
+		notes = append(notes, b.noted(r.Noted))
 	}
 	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
 	notes = append(notes, decide(r.Number, Decisions(r))...)
@@ -121,10 +136,18 @@ func Vault(r Report) map[string]string {
 	return files
 }
 
+// Settled gives the file of the chapter of the notes, with what became of each.
+func Settled(ns []Noted) map[string]string {
+	b := &book{files: map[string]string{}}
+	n := b.noted(ns)
+	b.files[n.slug+".md"] = n.file()
+	return b.files
+}
+
 // Renewed gives the files of a vault that change with judged findings: the first chapter, the last ones, and the manifest.
-func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision) map[string]string {
+func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision, issues bool) map[string]string {
 	files := Answered(retro, ds)
-	first := (&book{files: files}).actions(facts, cs)
+	first := (&book{files: files, issues: issues}).actions(facts, cs)
 	files[first.slug+".md"] = first.file()
 	head, _, _ := strings.Cut(manifest, "- [["+decideSlug+"|")
 	for _, n := range decide(retro, ds) {
@@ -135,7 +158,10 @@ func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision) map[s
 }
 
 // book writes the chapters; files takes the whole of each cut table.
-type book struct{ files map[string]string }
+type book struct {
+	files  map[string]string
+	issues bool // the project has issues, so a finding without one says so
+}
 
 func bluf(first string, more ...string) string {
 	out := "> [!bluf]\n> " + first + "\n"
@@ -146,13 +172,15 @@ func bluf(first string, more ...string) string {
 }
 
 // BottomLine gives the sentences that open the report: what went badly, and what changes.
-func BottomLine(r Report) string { return withCount(Facts(r), Classes(r)) }
+func BottomLine(r Report) string { return withCount(Facts(r), Classes(r), !r.NoIssues) }
 
 // withCount gives the facts and how many findings the classes hold.
-func withCount(facts string, cs []Class) string { return strings.TrimSpace(facts + " " + Count(cs)) }
+func withCount(facts string, cs []Class, issues bool) string {
+	return strings.TrimSpace(facts + " " + Count(cs, issues))
+}
 
-// Count says how many findings the classes hold; "" for none.
-func Count(cs []Class) string {
+// Count says how many findings the classes hold, and with issues how many of them wait for one; "" for none.
+func Count(cs []Class, issues bool) string {
 	n, open := 0, 0
 	for _, c := range cs {
 		n += len(c.Findings)
@@ -161,7 +189,7 @@ func Count(cs []Class) string {
 				open++
 			}
 		}
-		if c.Name == scriptsClass && slices.ContainsFunc(c.Findings, func(f Finding) bool { return !strings.HasPrefix(f.Action, onYes+string(Freeze)) }) {
+		if asks(c) {
 			open++ // one decision for all of them
 		}
 	}
@@ -174,7 +202,7 @@ func Count(cs []Class) string {
 	default:
 		of += ". " + sentenceStart(count(open, "is a decision", "are decisions")) + " of yours."
 	}
-	if left := Unfiled(cs); left > 0 {
+	if left := Unfiled(cs); left > 0 && issues {
 		of += " " + count(left, "has", "have") + " no issue yet."
 	}
 	return of
@@ -198,15 +226,6 @@ func Facts(r Report) string {
 		if len(central) > 0 {
 			out = append(out, fmt.Sprintf("A change reaches too far from %s, first of all %s.", count(len(central), "file", "files"), central[0]))
 		}
-		n := 0
-		for _, t := range o.Principles {
-			if !strings.EqualFold(t.Name, "locality") {
-				n += t.Open()
-			}
-		}
-		if n > 0 {
-			out = append(out, fmt.Sprintf("The code leaves the design principles in %s without a written reason.", count(n, "place", "places")))
-		}
 	}
 	shares, _ := Shares(r.Chats)
 	for _, s := range shares {
@@ -222,6 +241,9 @@ func Facts(r Report) string {
 		} else {
 			out = append(out, fmt.Sprintf("%d guards refused %s, first of all %s.", len(refusals), calls, code(refusals[0].Name)))
 		}
+	}
+	if times, calls := Passed(r.Ops); calls > 0 {
+		out = append(out, fmt.Sprintf("%s passed with no check of the guard, at %s.", sentenceStart(count(calls, "tool call", "tool calls")), count(len(times), "time", "times")))
 	}
 	switch {
 	case len(r.Chats) == 0:
@@ -265,20 +287,29 @@ func (b *book) live(ts []live.Test) note {
 		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
 }
 
-// noted is the chapter of the open notes. They are closed once the report is stored, so it holds each one whole.
-func (b *book) noted(r Report) note {
+// noted is the chapter of the notes. A note closes when a finding or a line says what became of it (F54.c), so the chapter holds
+// each one whole.
+func (b *book) noted(ns []Noted) note {
 	var rows [][]string
-	for _, n := range r.Noted {
-		text := strings.NewReplacer("|", "\\|", "\n", "<br>").Replace(strings.TrimSpace(n.Text))
-		rows = append(rows, []string{text, code(n.Session), n.ID})
+	open := 0
+	for i, n := range ns {
+		if n.Became == "" {
+			open++
+		}
+		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
+		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
 	}
-	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "open note is", "open notes are"))+
-		" here. This report takes them: they are not open any more.") + b.table("", []string{"Note", "Session", "ID"}, rows)}
+	says := " here, and each has its answer."
+	if open > 0 {
+		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
+	}
+	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
+		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}
 }
 
 func (b *book) actions(facts string, cs []Class) note {
 	var s strings.Builder
-	s.WriteString(bluf(withCount(facts, cs)))
+	s.WriteString(bluf(withCount(facts, cs, b.issues)))
 	if len(cs) == 0 {
 		s.WriteString("There is nothing to change.\n")
 		return note{slug: "what-we-change", title: "What we change", body: s.String()}
@@ -351,84 +382,16 @@ func (b *book) overhaul(o Overhaul) []note {
 		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}
 	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
-	if len(o.Principles) == 0 {
-		return out
-	}
-	var sum [][]string
-	most := o.Principles[0]
-	var under []note
-	for _, t := range o.Principles {
-		if t.Open() > most.Open() {
-			most = t
-		}
-		sum = append(sum, []string{"[[" + slug(t.Name) + "\\|" + t.Name + "]]", fmt.Sprint(len(t.Rows)), fmt.Sprint(len(t.Rows) - t.Open())})
-		under = append(under, b.principle(t))
-	}
-	line := "The code keeps every principle that this report can measure."
-	if most.Open() > 0 {
-		line = fmt.Sprintf("%s is broken most: %s without a written reason.", most.Name, count(most.Open(), "place", "places"))
-	}
-	out = append(out, note{slug: "principles", title: "Design principles", body: bluf(line) +
-		"The principles are those of `PRINCIPLES.md`, in its order; a project that has none is measured by those of SE. Each one has its own table. A place may be right as it is: then " +
-		"the code states the reason, and the table shows it.\n\n" +
-		b.table("", []string{"Principle", "Places", "With a written reason"}, sum)})
-	return append(out, under...)
-}
-
-// marker gives the comment that states the reason for a principle.
-func marker(principle string) string {
-	return map[string]string{"many by default": "one", "batch by default": "unbatched", "read once, share the answer": "uncached",
-		"pure functions": "impure"}[strings.ToLower(principle)]
-}
-
-// broken says in words how n places do not keep the principle.
-func broken(principle string, n int) string {
-	switch strings.ToLower(principle) {
-	case "many by default":
-		return count(n, "place fixes a count of one", "places fix a count of one")
-	case "batch by default":
-		return count(n, "loop calls an outside service once per item", "loops call an outside service once per item")
-	case "read once, share the answer":
-		return count(n, "read is made again or apart", "reads are made again or apart")
-	case "pure functions":
-		return count(n, "function outside a door computes and does I/O", "functions outside a door compute and do I/O")
-	case "locality":
-		return count(n, "file reaches too far or is a copy", "files reach too far or are copies")
-	}
-	return count(n, "place does not keep it", "places do not keep it")
-}
-
-func (b *book) principle(t principles.Table) note {
-	var s strings.Builder
-	line := "No place was found."
-	if n := len(t.Rows); n > 0 {
-		line = broken(t.Name, n) + "."
-		if with := n - t.Open(); with > 0 {
-			line += " " + sentenceStart(count(with, "of them states its reason", "of them state their reason")) + "."
-		}
-	}
-	s.WriteString(bluf(line))
-	if t.Share != "" {
-		s.WriteString(t.Share + "\n\n")
-	}
-	if len(t.Rows) > 0 {
-		head := []string{"Place", "Finding", "Reason"}
-		if t.Open() == len(t.Rows) { // no place has a reason: no column for it
-			head = head[:2]
-		}
+	if len(o.NeverFired) > 0 {
 		var rows [][]string
-		for _, r := range t.Rows {
-			rows = append(rows, []string{code(r.Place), strings.ReplaceAll(r.Finding, "|", "\\|"), strings.ReplaceAll(r.Reason, "|", "\\|")}[:len(head)])
+		for _, id := range o.NeverFired {
+			rows = append(rows, []string{cell(ruleWords(id)), code(id)})
 		}
-		s.WriteString(b.table(slug(t.Name), head, rows))
+		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
+			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
+			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
 	}
-	if m := marker(t.Name); m != "" && t.Open() > 0 {
-		s.WriteString("\nTo keep a place as it is, write the reason there: " + code("// "+m+": <reason>") + ".\n")
-	}
-	if t.Unchecked != "" {
-		s.WriteString("\nNot checked: " + t.Unchecked + ".\n")
-	}
-	return note{slug: slug(t.Name), title: t.Name, body: s.String(), under: true}
+	return out
 }
 
 func (b *book) time(r Report) note {
@@ -563,6 +526,14 @@ func (b *book) guards(r Report) note {
 		s.WriteString(b.table("refusal-cost", []string{"Guard", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
 	}
 	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
+	if times, calls := Passed(r.Ops); calls > 0 {
+		s.WriteString("## Calls that passed with no check\n\nThe guard was down, or gave no verdict in time. Read what these calls did.\n\n")
+		var rows [][]string
+		for _, l := range times {
+			rows = append(rows, []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]})
+		}
+		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows) + "\n")
+	}
 	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)
 	n.body = s.String()
 	return n
@@ -592,9 +563,26 @@ func (b *book) sessions(r Report) note {
 		}
 		s.WriteString("## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, rows) + "\n")
 	}
+	s.WriteString(repository(r.Repo))
 	s.WriteString("## Missing\n\n" + b.missing(r.Missing, "No log is missing."))
 	n.body = s.String()
 	return n
+}
+
+// repository says how large the repository is, and what made it grow most.
+func repository(r Repo) string {
+	mb := func(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/(1<<20)) }
+	var says []string
+	if r.Packed > 0 {
+		says = append(says, "Git holds "+mb(r.Packed)+" packed.")
+	}
+	if r.Grown > 0 {
+		says = append(says, "The files that came since then have "+mb(r.Grown)+", the largest "+code(r.Largest)+" with "+mb(r.Size)+".")
+	}
+	if len(says) == 0 {
+		return ""
+	}
+	return "## The size of the repository\n\n" + strings.Join(says, " ") + "\n\n"
 }
 
 func (b *book) missing(ms []Missing, none string) string {

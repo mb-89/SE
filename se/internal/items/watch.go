@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/msg"
 )
 
@@ -42,7 +43,7 @@ type WatchOptions struct {
 	Clock  sio.Clock // the clock port: the timer of a burst
 	Window time.Duration
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5), or that
-	// changed what they rest on (versionsRestOn).
+	// changed what they rest on (templatesRestOn).
 	Reporter *Reporter
 	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
 	// follows it.
@@ -60,7 +61,6 @@ type Burst struct {
 	Read    int      // files read from the working tree
 	Changed []string // paths whose bytes changed since the watcher last saw them, sorted
 	Gone    []string // paths that left the index, sorted
-	Shown   []string // items whose file did not change but whose shown values did (IT2.2), sorted
 	Rescan  bool     // events were lost: the burst read every path that differs from the base
 	Err     error    // a vc/read, read or write that failed; the burst did what it could
 }
@@ -76,6 +76,7 @@ type Watcher struct {
 	done chan struct{}
 	once sync.Once
 
+	untold   bool        // the last write of the findings failed; flushing holds it
 	moved    atomic.Bool // the folder is another one: what the index holds is not of it
 	flushing sync.Mutex  // one flush at a time: the watcher's, or a rescan of Fresh
 	marks    sync.Mutex
@@ -112,8 +113,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		return nil, fmt.Errorf("items: write %s: %w", ChangedName, err)
 	}
 	if o.Reporter != nil {
-		// A failed write is written again after the next burst.
-		_ = o.Reporter.Index(x)
+		w.untold = o.Reporter.Index(x) != nil // the index is there without them, and the next burst tells them
 	}
 	if err := w.tell(); err != nil {
 		return nil, err
@@ -153,7 +153,7 @@ func (w *Watcher) Fresh() error {
 			w.moved.Store(true)
 		}
 	}
-	return w.flush(nil, true).Err
+	return w.flush(nil, true, false).Err
 }
 
 // reached ends the wait of the Fresh that asked for the mark n.
@@ -200,7 +200,7 @@ func (w *Watcher) run() {
 		}
 		src = opened(w.o.Open)
 		w.use(src)
-		if b := w.flush(nil, true); w.o.OnBurst != nil {
+		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
 	}
@@ -241,11 +241,11 @@ func (w *Watcher) follow(source sio.Watcher) {
 			w.o.armed <- struct{}{}
 		}
 	}
-	flush := func() error {
+	flush := func(waited bool) error {
 		if timer == nil { // nothing came since the last burst
 			return nil
 		}
-		b := w.flush(pending, lost)
+		b := w.flush(pending, lost, waited)
 		// No later event tells what a burst with an error missed: the next one reads all that differs. It comes in a minute at
 		// the latest, once; a door that keeps failing gets no more asks than the files change.
 		again := b.Err != nil && !failed
@@ -278,7 +278,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 				return
 			}
 			if c.Mark > 0 { // a Fresh waits: the burst ends now
-				w.reached(c.Mark, flush())
+				w.reached(c.Mark, flush(true))
 				continue
 			}
 			add(c)
@@ -300,7 +300,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 					break drain
 				}
 			}
-			err := flush()
+			err := flush(len(marks) > 0)
 			for _, n := range marks {
 				w.reached(n, err)
 			}
@@ -309,8 +309,13 @@ func (w *Watcher) follow(source sio.Watcher) {
 	}
 }
 
-// flush reads the paths of a burst, puts them in the index with one derive and writes items/changed.
-func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
+// flush reads the paths of a burst, puts them in the index with one derive and writes items/changed. waited says that
+// somebody waits for it.
+func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
+	tree := w.o.Tree
+	if waited {
+		tree = files.Hurried(tree)
+	}
 	w.flushing.Lock()
 	defer w.flushing.Unlock()
 	var b Burst
@@ -372,7 +377,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	var put []Entry
 	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
-		data, err := w.o.Tree.Read(p)
+		data, err := tree.Read(p)
 		_, known := w.x.Get(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			if known {
@@ -427,7 +432,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	for _, p := range slices.Sorted(maps.Keys(also)) {
-		data, err := w.o.Tree.Read(p) // a file that is gone has the hash of no bytes
+		data, err := tree.Read(p) // a file that is gone has the hash of no bytes
 		h := sha256.Sum256(data)
 		at := hex.EncodeToString(h[:])
 		if err == nil && w.seen[p] == at {
@@ -437,10 +442,6 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 			delete(w.seen, p) // its next text is a change, an empty one too
 		}
 		items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
-	}
-	var was map[string]string // what the items with a value link show, before the burst (IT2.2)
-	if len(apply) > 0 || len(b.Gone) > 0 {
-		was = w.x.views()
 	}
 	w.x.apply(apply, b.Gone)
 	w.x.mu.Lock()
@@ -453,11 +454,9 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	if err := w.tell(); err != nil {
 		fail(err)
 	}
-	if was != nil {
-		items = append(items, w.shown(&b, was)...)
-	}
-	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, versionsRestOn)) {
-		if err := w.o.Reporter.Index(w.x); err != nil {
+	if w.o.Reporter != nil && (w.untold || len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, templatesRestOn)) {
+		err := w.o.Reporter.Index(w.x)
+		if w.untold = err != nil; w.untold {
 			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
 		}
 	}
@@ -537,33 +536,6 @@ func (x *Index) State(key string, compute func() any) any {
 	}
 	x.mu.Unlock()
 	return v
-}
-
-// generation gives the number of derives so far.
-func (x *Index) generation() uint64 {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return x.gen
-}
-
-// shown gives the items whose file the burst did not change but whose shown values it did: a value they use, its
-// guess mark, or an input of a derived value they use (IT2.2, F63.c). Each goes to items/changed again with its
-// derived fields, so that an open page shows the new value. It adds their paths to b.Shown.
-func (w *Watcher) shown(b *Burst, was map[string]string) []msg.Message {
-	var out []msg.Message
-	now := w.x.views()
-	for _, p := range slices.Sorted(maps.Keys(now)) {
-		if v, ok := was[p]; !ok || v == now[p] || slices.Contains(b.Changed, p) {
-			continue
-		}
-		e, ok := w.x.Get(p)
-		if !ok {
-			continue
-		}
-		b.Shown = append(b.Shown, p)
-		out = append(out, w.x.derived(e))
-	}
-	return out
 }
 
 // pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.

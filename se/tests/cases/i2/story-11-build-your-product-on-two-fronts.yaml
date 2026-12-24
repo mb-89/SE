@@ -1,160 +1,76 @@
-- id: S11.u1.e1
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'page: cockpit: on the architecture, press "Bless" # expect: the work packages appear, each with inputs, outputs, files, tests and a reviewer, and no time estimate'
-  serves: [S11.r1]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u1.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S11.u1.e2
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'page: cockpit: on the architecture, press "Bless" # expect: scheduled with risky packages and the longest chain first'
-  serves: [S11.r1]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u1.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S11.u2.e1
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'page: cockpit: on the plan, press "Bless" # expect: the baseline is fixed; every acceptance test is listed red'
-  serves: [S11.r2]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u2.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: S11.u3.e1
   source: stories/story-11-build-your-product-on-two-fronts.md
   text: 'session:  # expect: the status bar shows Q5: about 5 items, design inputs of the next packages and outputs of finished ones'
   serves: [S11.r3]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S11.u3.e1
-    call: pending
+    story: story-11-build-your-product-on-two-fronts
+    at: "2"
+    look:
+      - cmd: se status
+        until: 'Q 5 '
+      - cmd: se status Q
+      - ran: 2
   want:
-    result:
-      written: true
+    stdout_contains:
+      - 'Q 5 N '
+      - 'Q05  items wait for you; more: /se:cockpit (the queue)'
+      - '#7 Part 7 of the rig: review wait-output'
+      - '#8 Part 8 of the rig: review wait-output'
+      - '#12 Part 12 of the rig: review wait-input'
+      - '#13 Part 13 of the rig: review wait-input'
+      - '#14 Part 14 of the rig: review wait-input'
+    stdout_not_contains: ['  6. #']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S11.u3.e2
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'session:  # expect: a click on Q5 opens the queue in the cockpit'
-  serves: [S11.r3]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u3.e2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S11.u4.e1
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'page: cockpit: open the progress map # expect: SE starts workers when 5 or fewer items wait for you, and lets them stop above 10 (F57.c); there is no fixed cap'
-  serves: [S11.r4]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u4.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The status bar is drawn by the harness; se status has its words. The flow tool wrote the queue when it read the issues, and SE counts it. That SE keeps about 5 items there is the case S11.u4.e1.'
 - id: S11.u5.e1
   source: stories/story-11-build-your-product-on-two-fronts.md
   text: 'page: cockpit: in the queue, open WP-14 # expect: the finding from WP-9 is in its design input; the plan is unchanged'
   serves: [S11.r5]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S11.u5.e1
-    call: pending
+    story: story-11-build-your-product-on-two-fronts
+    at: "4"
+    look:
+      - ran: 3
+      - ran: 4
   want:
-    result:
-      written: true
+    stdout_contains:
+      - '#14 Part 14 of the rig (wait-input, WP-9): an open point of its Design'
+      - '| OP1 | Align with WP-9: the sensor needs 24 V | WP-9 changed after this text was written. |'
+      - the plan is as before
+    stdout_not_contains: ['#13 ']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S11.u6.e1
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'page: cockpit: open the progress map # expect: the acceptance tests, green and red, as a burn-up'
-  serves: [S11.r6]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u6.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: S11.u7.e1
-  source: stories/story-11-build-your-product-on-two-fronts.md
-  text: 'page: cockpit: open the progress map # expect: at a green point, the integration test is green and the check of the whole has run'
-  serves: [S11.r7]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: S11.u7.e1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'WP-9 is the issue 9 of the stand-in for GitHub, and WP-14 rests on it. The worker of WP-9 tells its find with the command changed of the flow tool. The plan is each issue with its state and what it waits for. A fix that the person forwards at a bless is another way, which no test here presses (F57.e, #2597).'
 - id: S11.u8.e1
   source: stories/story-11-build-your-product-on-two-fronts.md
   text: 'page: cockpit: on WP-15 to WP-19, press "Bless input" # expect: queued for the cloud workers; their output waits in the queue the next morning'
   serves: [S11.r8]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S11.u8.e1
-    call: pending
+    story: story-11-build-your-product-on-two-fronts
+    look:
+      - ran: 6
+      - ran: 7
+      - ran: 9
   want:
-    result:
-      written: true
+    stdout_contains:
+      - in the evening none of the five waits for me
+      - 'Start a session: worker mb-89/rig#15, '
+      - '#15 Part 15 of the rig: review wait-output'
+      - 'Start a session: worker mb-89/rig#16, '
+      - '#16 Part 16 of the rig: review wait-output'
+      - 'Start a session: worker mb-89/rig#17, '
+      - '#17 Part 17 of the rig: review wait-output'
+      - 'Start a session: worker mb-89/rig#18, '
+      - '#18 Part 18 of the rig: review wait-output'
+      - 'Start a session: worker mb-89/rig#19, '
+      - '#19 Part 19 of the rig: review wait-output'
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'The bless is the record that the page writes, in the state of the stand-in for GitHub: no test presses the button. The round of the flow tool names a worker for each of the five. Each claims its issue and hands in its output, with the commands of the tool. No cloud session starts.'

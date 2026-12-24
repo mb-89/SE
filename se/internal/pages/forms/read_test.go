@@ -33,6 +33,7 @@ type world struct {
 	tree  *files.Fake
 	pages *Workspace
 	agent sio.HubPort // that of somebody who asks the pages
+	learn sio.HubPort // that of the notes
 }
 
 func newWorld(t *testing.T, project map[string]string) *world {
@@ -74,11 +75,10 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	in, err := Shipped()
-	if err != nil {
+	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}}
+	if err := w.pages.load(); err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, tree: tree, agent: port("agent"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now, in: in, loaded: true}}
 	w.Module = w.pages.reader(&msg.Request{Actor: "person", Proof: "typed command"})
 	return w
 }
@@ -90,7 +90,7 @@ func (w *world) filled(ref, home string, was, answers any) []byte {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	d, err := widgets.Form(k.schema, was, nil)
+	d, err := widgets.Form(k.Schema(), was, nil)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -100,6 +100,9 @@ func (w *world) filled(ref, home string, was, answers any) []byte {
 	return fmt.Appendf(nil, "<!doctype html>\n<html><head>\n<meta name=\"se-template\" content=\"%s\">\n<meta name=\"se-hash\" content=\"%s\">\n<meta name=\"se-home\" content=\"%s\">\n</head><body>\n%sid=\"se-answers\">%s</script>\n<script type=\"application/json\" id=\"se-instance\">%s</script></body></html>",
 		ref, sedoc.Hash(was), home, before, b, inst)
 }
+
+// refOf gives the template of an item as a form names it.
+func (w *world) refOf(name string) string { return w.pages.in.Items[name].Ref() }
 
 func (w *world) read(page []byte, to string) Result {
 	w.t.Helper()
@@ -240,7 +243,7 @@ func TestEachBadAnswerIsNamed(t *testing.T) {
 		} else {
 			it[c.field] = c.v
 		}
-		r := w.read(w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, it), "docs/req/f1.md")
+		r := w.read(w.filled(w.refOf("requirement"), "", map[string]any{}, it), "docs/req/f1.md")
 		if got := places(r); !slices.Equal(got, []string{"/" + c.field}) {
 			t.Errorf("an item with %s: %v", name, r.Problems)
 		}
@@ -299,7 +302,7 @@ func TestAnItemTakesItsAnswers(t *testing.T) {
 	now := maps.Clone(was)
 	now["title"], now["status"] = "New", "old"
 	delete(now, "adds")
-	r := w.read(w.filled(w.Items.Get("requirement").Version, "docs/req/f1.md", was, now), "")
+	r := w.read(w.filled(w.refOf("requirement"), "docs/req/f1.md", was, now), "")
 	b, _ := w.tree.Read("docs/req/f1.md")
 	s := string(b)
 	if !slices.Equal(places(r), []string{"/status"}) || r.Saved != 2 || !strings.Contains(s, "title: New") || !strings.Contains(s, "status: review") ||
@@ -307,10 +310,10 @@ func TestAnItemTakesItsAnswers(t *testing.T) {
 		t.Errorf("%+v\n%s", r, s)
 	}
 	now["title"] = "Another" // neither what the page showed nor what the file holds: somebody else could have written it
-	if r := w.read(w.filled(w.Items.Get("requirement").Version, "docs/req/f1.md", was, now), ""); r.Saved != 0 || !slices.Contains(places(r), "/title") || w.fields()["title"] != "New" {
+	if r := w.read(w.filled(w.refOf("requirement"), "docs/req/f1.md", was, now), ""); r.Saved != 0 || !slices.Contains(places(r), "/title") || w.fields()["title"] != "New" {
 		t.Errorf("%+v: %v", r, w.fields())
 	}
-	w.read(w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, aRequirement("F2")), "docs/new.md")
+	w.read(w.filled(w.refOf("requirement"), "", map[string]any{}, aRequirement("F2")), "docs/new.md")
 	if b, _ := w.tree.Read("docs/new.md"); !strings.Contains(string(b), "id: F2") {
 		t.Errorf("no new item: %s", b)
 	}
@@ -352,8 +355,21 @@ func TestTheSecondCopyComesInToo(t *testing.T) {
 		return call(name, args)
 	}
 	r := w.read([]byte(page), "")
-	if want := store + `: Comment of Ben: "Too slow & too dear. Ben".`; kept != want {
+	if want := store + `: comment of Ben: Too slow & too dear. Ben`; kept != want {
 		t.Errorf("the note %q, want %q", kept, want)
+	}
+	long := strings.Repeat("The pump is loud. ", 200) + "The last words."
+	w.read([]byte(strings.Replace(page, "Too slow &amp; too dear.\nBen", long, 1)), "")
+	if !strings.HasSuffix(kept, "The last words.") {
+		t.Errorf("a long comment is cut: %d signs", len(kept))
+	}
+	kept = ""
+	if _, err := w.Read([]byte(page), "docs/other.md"); err == nil || !strings.Contains(err.Error(), "a comment of Ben, which is not kept yet") || kept != "" {
+		t.Errorf("a refused form: %v; kept %q", err, kept)
+	}
+	r.Comment, _, _ = strings.Cut(r.Comment, " It is kept")
+	if r.Comment != "" {
+		r.Comment += " It is kept as a note."
 	}
 	d, _ := w.doc(store).Instance.(map[string]any)
 	if want := set(t, set(t, set(t, good, "/title", "From Ann"), "/criteria/0/weight", 5.0), last, "Bens label"); sedoc.Hash(d) != sedoc.Hash(want) {
@@ -398,7 +414,7 @@ func TestNewItemNeedsItsFile(t *testing.T) {
 	doc := w.filled(ref(t, "pugh"), "", map[string]any{}, pugh(t))
 	w.refused(doc, "", errid.PagesFormFile)
 	w.refused(doc, "decisions/store.txt", errid.DocPath)
-	it := w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, aRequirement("F2"))
+	it := w.filled(w.refOf("requirement"), "", map[string]any{}, aRequirement("F2"))
 	w.refused(it, "", errid.PagesFormFile)
 	if _, err := w.Read(it, "src/f2.md"); err == nil {
 		t.Error("an item in a path that no element owns")

@@ -51,8 +51,8 @@ type rig struct {
 	// worktree gives the branch and the commit the working tree in dir is on; ok is false when dir holds no
 	// working tree of the repository
 	worktree func(dir string) (branch, head string, ok bool)
-	// occupy makes the folder dir, with one file in it, not through the module
-	occupy func(dir string)
+	// beside makes the branch at main with a working tree in the folder dir, not through the module
+	beside func(dir, branch string)
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
 	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
@@ -286,50 +286,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("a branch moved: %v; want %v", after, before)
 		}
 	})
-	t.Run("worktree: add, remove (WE1.1 D-1)", func(t *testing.T) {
-		r := make(t)
-		base, err := r.g.Log("HEAD")
-		if err != nil {
-			t.Fatal(err)
-		}
-		dir := r.spare()
-		if err := r.g.AddWorktree(dir, "work/one", "main"); err != nil {
-			t.Fatalf("AddWorktree: %v", err)
-		}
-		branch, head, ok := r.worktree(dir)
-		if !ok || branch != "work/one" || head != base[0].ID {
-			t.Fatalf("worktree %q at %q (there %v); want work/one at %s", branch, head, ok, base[0].ID)
-		}
-		if bs, _ := r.g.Branches(); !slices.Contains(bs, "work/one") {
-			t.Fatalf("branches %v", bs)
-		}
-		if b, _ := r.g.Branch(); b != "main" {
-			t.Fatalf("the main checkout moved to %q", b)
-		}
-		if err := r.g.AddWorktree(r.spare(), "work/one", "main"); err == nil {
-			t.Fatal("a branch that is there already: no error")
-		}
-		taken := r.spare()
-		r.occupy(taken)
-		if err := r.g.AddWorktree(taken, "work/two", "main"); err == nil {
-			t.Fatal("a folder that is there already: no error")
-		}
-		if bs, _ := r.g.Branches(); slices.Contains(bs, "work/two") {
-			t.Fatalf("a refused worktree left its branch: %v", bs)
-		}
-		if err := r.g.RemoveWorktree(dir); err != nil {
-			t.Fatalf("RemoveWorktree: %v", err)
-		}
-		if _, _, ok := r.worktree(dir); ok {
-			t.Fatal("the working tree is still there")
-		}
-		if err := r.g.BranchDelete("work/one"); err != nil {
-			t.Fatalf("the branch after removal: %v", err)
-		}
-		if err := r.g.RemoveWorktree(dir); err == nil {
-			t.Fatal("a second removal: no error")
-		}
-	})
 	t.Run("commit with trailers, then log", func(t *testing.T) {
 		r := make(t)
 		r.write("ch6/contracts.py", "x = 1\n")
@@ -362,6 +318,20 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		l, err := r.g.LogSince("HEAD", date.Add(-time.Hour))
 		if err != nil || len(l) == 0 || l[0].ID != id || !slices.Equal(l[0].Files, []string{"a.md"}) {
 			t.Fatalf("since an hour before: %+v %v", l, err)
+		}
+		r.write("a.md", "b\n")
+		_, _ = r.g.Commit("three", nil, []string{"a.md"})
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("back", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		l, err = r.g.LogSince("HEAD", date.Add(-time.Hour))
+		if err != nil || len(l) < 3 {
+			t.Fatalf("after two more commits: %+v %v", l, err)
+		}
+		two, three, back := l[2].Texts["a.md"], l[1].Texts["a.md"], l[0].Texts["a.md"]
+		if two.Was != "" || two.Is == "" || three.Was != two.Is || three.Is == two.Is || back.Was != three.Is || back.Is != two.Is {
+			t.Fatalf("the texts of a.md: %v, %v, %v; want one ID for each text", two, three, back)
 		}
 		if l, err = r.g.LogSince("HEAD", date.Add(time.Hour)); err != nil || len(l) != 0 {
 			t.Fatalf("since an hour after: %+v %v; want none", l, err)
@@ -452,6 +422,78 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		want(m+".."+n, []string{m, o}, o) // the history of o begins in the range
 		if _, _, err := r.g.Trailed("nowhere", "SE-Step"); err == nil {
 			t.Error("a ref that is not there: no error")
+		}
+	})
+	t.Run("the commits that Git finds by a trailer, and where two of them meet", func(t *testing.T) {
+		r := make(t)
+		commit := func(message string, ts sio.Trailers) string {
+			t.Helper()
+			id, err := r.g.CommitEmpty(message, ts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("a file", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		first, _ := r.g.Tip("HEAD")
+		a := commit("a", sio.Trailers{{Key: "SE-Fits", Value: "R1 UC1 h"}, {Key: "SE-Fits-By", Value: "agent"}})
+		b := commit("b", sio.Trailers{{Key: "SE-Fits-Issue", Value: "R1 UC1 h 7"}})
+		commit("quoted\n\nSE-Fits: R1 is what a trailer looks like\n\nand more text", nil)
+		for _, c := range []struct {
+			ref, key string
+			most     int
+			want     []string
+		}{{"HEAD", "SE-Fits", 0, []string{b, a}}, {"HEAD", "SE-Fits", 1, []string{b}}, {a + "..HEAD", "SE-Fits", 0, []string{b}},
+			{"HEAD", "SE-Fits-By", 1, []string{a}}, {"HEAD", "SE-Step", 1, nil}, {"HEAD..HEAD", "SE-Fits", 0, nil}} {
+			cs, err := sio.WithTrailer(r.g, c.ref, c.key, c.most)
+			var ids []string
+			for _, m := range cs {
+				if ids = append(ids, m.ID); m.Message == "" || len(m.Trailers) == 0 || len(m.Files) > 0 {
+					t.Errorf("%+v; want its message, its trailers and no file", m)
+				}
+			}
+			if err != nil || !slices.Equal(ids, c.want) {
+				t.Errorf("%s %s %d: %v %v; want %v", c.ref, c.key, c.most, ids, err, c.want)
+			}
+		}
+		if cs, err := r.g.Search("HEAD", "^(b|quoted)$", 0); err != nil || len(cs) != 2 || cs[1].ID != b {
+			t.Errorf("a search of a line: %+v %v", cs, err)
+		}
+		meet := func(x, y, want string) {
+			t.Helper()
+			if got, err := r.g.Meet(x, y); err != nil || got != want {
+				t.Errorf("%s and %s meet at %s %v; want %s", x, y, got, err, want)
+			}
+		}
+		meet("HEAD", a, a)
+		meet(first, "HEAD", first)
+		meet("HEAD", "HEAD", commit("c", nil))
+		if err := r.g.Checkout(a); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.CheckoutNew("side"); err != nil {
+			t.Fatal(err)
+		}
+		commit("d", nil)
+		meet("main", "side", a)
+		if _, _, err := r.g.Merge("main", "merge", nil); err != nil {
+			t.Fatal(err)
+		}
+		tip, _ := r.g.Tip("main")
+		meet("main", "side", tip) // what the branch merged since counts
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.orphan("apart")
+		commit("e", nil)
+		if _, err := r.g.Meet("main", "apart"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("nothing in common: %v", err)
+		}
+		if _, err := r.g.Meet("main", strings.Repeat("12", 20)); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a commit that is not there: %v", err)
 		}
 	})
 	t.Run("a commit some steps back, and none before the first", func(t *testing.T) {
@@ -676,6 +718,22 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
+	t.Run("the upstream of a branch", func(t *testing.T) {
+		r := make(t)
+		want := func(remote, branch string) {
+			t.Helper()
+			if rm, b, err := r.g.Upstream("main"); err != nil || rm != remote || b != branch {
+				t.Fatalf("(%q, %q) %v, want (%q, %q)", rm, b, err, remote, branch)
+			}
+		}
+		want("", "")
+		r.config("branch.main.remote", "backup")
+		r.config("branch.main.merge", "refs/heads/work/one")
+		want("backup", "work/one")
+		if _, _, err := make(t).norepo(t).Upstream("main"); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
 	t.Run("a whole repository is not shallow", func(t *testing.T) {
 		r := make(t)
 		if on, err := r.g.Shallow(); on || err != nil {
@@ -793,6 +851,17 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r.stage("a b.md")
 		if s, err := r.g.Staged(); err != nil || strings.Join(s, "|") != "a b.md|new.md" {
 			t.Fatalf("both are staged: %q %v", s, err)
+		}
+	})
+	t.Run("uncommitted before the first commit: each file, and no error", func(t *testing.T) {
+		r := make(t)
+		g, err := r.g.New("fresh")
+		if err != nil || g.Init("main") != nil {
+			t.Fatal(err)
+		}
+		r.write("fresh/a.md", "a\n")
+		if u, ch, err := g.Uncommitted(); err != nil || strings.Join(u, " ") != "a.md" || len(ch) != 0 {
+			t.Errorf("%v %v %v; want a.md alone", u, ch, err)
 		}
 	})
 	t.Run("untracked files; the local paths of C41 count as ignored with no .gitignore", func(t *testing.T) {
@@ -998,51 +1067,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if err := r.g.Fetch("origin", "no-such-branch"); !errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("a branch the remote lacks: %v, want ErrNotFound", err)
-		}
-	})
-	t.Run("a note goes to the remote and stays beside its commit (CK3.5)", func(t *testing.T) {
-		r := make(t)
-		r.remote("origin")
-		if err := r.g.Push("origin", "main"); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := r.g.Annotations("origin", "se-t", "HEAD", 10); err != nil || len(got) != 0 {
-			t.Fatalf("with no note yet: %q %v", got, err)
-		}
-		first, _ := r.g.Tip("HEAD")
-		if err := r.g.Annotate("origin", "se-t", first, "one"); err != nil {
-			t.Fatal(err)
-		}
-		r.write("b.md", "b\n")
-		second, err := r.g.Commit("second", nil, []string{"b.md"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		other := r.clone("origin") // another machine adds to the same commit
-		if err := other.Annotate("origin", "se-t", first, "two"); err != nil {
-			t.Fatal(err)
-		}
-		if err := r.g.Annotate("origin", "se-t", second, "three"); err != nil {
-			t.Fatal(err)
-		}
-		got, err := r.g.Annotations("origin", "se-t", "HEAD", 10)
-		if err != nil || len(got) != 2 || got[0] != "three" || !slices.Equal(strings.Fields(got[1]), []string{"one", "two"}) {
-			t.Errorf("the notes, newest commit first: %q %v", got, err)
-		}
-		if got, _ := r.g.Annotations("origin", "se-t", "HEAD", 1); !slices.Equal(got, []string{"three"}) {
-			t.Errorf("of the newest commit alone: %q", got)
-		}
-		if got, err := other.Annotations("origin", "se-t", "HEAD", 10); err != nil || len(got) != 1 {
-			t.Errorf("a clone without the second commit: %q %v", got, err)
-		}
-		if got, _ := r.g.Annotations("origin", "se-u", "HEAD", 10); len(got) != 0 {
-			t.Errorf("another name: %q", got)
-		}
-		if now, _ := r.g.Tip("HEAD"); now != second {
-			t.Errorf("a note moved HEAD to %s", now)
-		}
-		if err := r.g.Annotate("nowhere", "se-t", first, "x"); err == nil {
-			t.Error("a note for a remote that does not exist passed")
 		}
 	})
 	// VC1.2: push with a lease. elsewhere is another worker's push to the remote's branch.
@@ -1316,9 +1340,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("fast-forward of a branch that another working tree has checked out moves that tree too", func(t *testing.T) {
 		r := make(t)
 		dir := r.spare()
-		if err := r.g.AddWorktree(dir, "dev", "main"); err != nil {
-			t.Fatal(err)
-		}
+		r.beside(dir, "dev")
 		r.write("a.md", "a\n")
 		id, err := r.g.Commit("two", nil, []string{"a.md"})
 		if err != nil {
@@ -1368,6 +1390,10 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			l, err := g.Log("HEAD")
 			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.yaml" {
 				t.Fatalf("%s: %+v %v %s", dir, l, err, b)
+			}
+			r.write(dir+"/.se/op.log", "1\n") // a path of this machine is none for Git there too (C41)
+			if ch, err := g.Changed("HEAD"); err != nil || len(ch) != 0 {
+				t.Errorf("%s: Git sees %v %v", dir, ch, err)
 			}
 		}
 		if _, err := r.g.New("../out"); err == nil {
@@ -1496,7 +1522,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Errorf("the reads changed the refs: %v, was %v", after, before)
 		}
 	})
-	t.Run("the joins of a range, each with its parents and where they went apart", func(t *testing.T) {
+	t.Run("the joins of a range: one that Git made alone lost nothing", func(t *testing.T) {
 		r := make(t)
 		commit := func(p string) string {
 			t.Helper()
@@ -1509,25 +1535,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		base := commit("base.md")
 		r.branch("side")
-		side := commit("side.md")
+		commit("side.md")
 		if err := r.g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
-		ours := commit("ours.md")
+		commit("ours.md")
 		id, _, err := r.g.Merge("side", "join side\n\nIt takes both.", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		last := commit("last.md")
-		js, err := r.g.Joins(base+".."+last, "")
-		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." ||
-			!slices.Equal(js[0].Parents, []string{ours, side}) || !slices.Equal(js[0].Bases, []string{base}) {
-			t.Errorf("%+v %v; want one join of %s and %s, from %s", js, err, ours, side, base)
+		each := func(p, line string) (string, string) { return line, line }
+		js, err := r.g.Joins(base, last, "", each)
+		if err != nil || len(js) != 1 || js[0].ID != id || js[0].Message != "join side\n\nIt takes both." || len(js[0].Lost) != 0 {
+			t.Errorf("%+v %v; want one join that lost nothing", js, err)
 		}
-		if js, err := r.g.Joins(id+".."+last, ""); err != nil || len(js) != 0 {
+		if js, err := r.g.Joins(id, last, "", each); err != nil || len(js) != 0 {
 			t.Errorf("a range with no join: %+v %v", js, err)
 		}
-		if _, err := r.g.Joins("nosuch", ""); err == nil {
+		if _, err := r.g.Joins("nosuch", last, "", each); err == nil {
 			t.Error("a commit that is not there: no error")
 		}
 	})
@@ -1646,7 +1672,11 @@ func TestFake(t *testing.T) {
 				branch, ok := f.Worktree(dir)
 				return branch, f.refs["refs/heads/"+branch], ok
 			},
-			occupy: f.Occupy,
+			beside: func(dir, branch string) {
+				if err := f.AddWorktree(dir, branch, "main"); err != nil {
+					t.Fatal(err)
+				}
+			},
 			tagElsewhere: func(remote, name string) {
 				url, _ := f.RemoteURL(remote)
 				b := f.Bare(url)
@@ -1804,14 +1834,7 @@ func realSuite(t *testing.T, env []string) {
 				head := strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))
 				return branch, head, true
 			},
-			occupy: func(dir string) {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(dir, "mine.txt"), []byte("mine\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			},
+			beside: func(at, branch string) { sh(dir, "worktree", "add", "-q", "-b", branch, at, "main") },
 			tagElsewhere: func(remote, name string) {
 				w := filepath.Join(t.TempDir(), "w")
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)

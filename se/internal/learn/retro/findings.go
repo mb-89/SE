@@ -1,10 +1,12 @@
 package retro
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/learn/live"
 )
 
@@ -40,6 +42,18 @@ const stepsRepeat = "Steps that repeat"
 
 // scriptsClass is the class of the ad hoc scripts. Nothing happens to one before the person says yes.
 const scriptsClass = "Ad hoc scripts"
+
+// waits says whether the findings of the class wait for one yes of the person, so that none goes into an issue before.
+func waits(class string) bool {
+	return class == scriptsClass || class == redoneClass || class == unusedClass
+}
+
+// asks says whether the class holds a finding that a yes changes something for.
+func asks(c Class) bool {
+	return waits(c.Name) && slices.ContainsFunc(c.Findings, func(f Finding) bool {
+		return strings.HasPrefix(f.Action, onYes) && !strings.HasPrefix(f.Action, onYes+string(Freeze))
+	})
+}
 
 // The limits of the proposals (LN2.3).
 const (
@@ -161,6 +175,13 @@ func Classes(r Report) []Class {
 	add("Corrections without a rule", fs)
 
 	fs = nil
+	for _, d := range told(r.Redone) {
+		fs = append(fs, d.finding())
+	}
+	add(redoneClass, fs)
+	add(unusedClass, dropping(r.Unused))
+
+	fs = nil
 	for _, b := range r.Leftover {
 		fs = append(fs, plan(code(b), "every commit of it is on the default branch", code("git branch -d "+b)))
 	}
@@ -197,30 +218,30 @@ func overhaulClasses(o Overhaul) []Class {
 	if n := kinds[Old]; n > 0 {
 		out = append(out, Class{"Old names", []Finding{plan(count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old")}})
 	}
-	var fs []Finding
-	for _, t := range o.Principles {
-		if n := t.Open(); n > 0 && !strings.EqualFold(t.Name, "locality") {
-			fs = append(fs, plan(t.Name, count(n, "place without a written reason", "places without a written reason"), "fix the first rows of its table; write the reason where one holds"))
-		}
-	}
-	if len(fs) > 0 {
-		out = append(out, Class{"Design principles", fs})
-	}
 	if len(o.OverBudget) > 0 {
-		fs = nil
+		var fs []Finding
 		for _, w := range o.OverBudget {
 			fs = append(fs, plan(w, "the note of its test", "one work item: make it cheaper, or change the budget and say why"))
 		}
 		out = append(out, Class{"Budgets that are exceeded", fs})
 	}
 	if len(o.NeverFired) > 0 {
-		var ids []string
-		for _, r := range o.NeverFired {
-			ids = append(ids, code(r))
-		}
-		out = append(out, Class{"Rules that never fired", []Finding{plan(strings.Join(ids, ", "), "no refusal and no open finding", "switch off each one that guards nothing")}})
+		out = append(out, Class{neverClass, []Finding{plan(count(len(o.NeverFired), "rule", "rules")+": [["+slug(neverClass)+"\\|the list]]", "no refusal and no open finding",
+			"nothing by itself; a rule of the list that has nothing to guard in this project can go off")}})
 	}
 	return out
+}
+
+const neverClass = "Rules that never fired"
+
+// ruleWords says in words what the rule id expects, or what it is about.
+func ruleWords(id string) string {
+	for _, e := range errid.Rules() {
+		if e.ID.String() == id {
+			return cmp.Or(e.Expects, strings.NewReplacer(".", " ", "-", " ").Replace(e.Name))
+		}
+	}
+	return "a rule of this project"
 }
 
 // toolable says whether one tool could do the sequence: at least two of its steps run a program. The agent's own
