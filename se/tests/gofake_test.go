@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // goSpec is the setup step {"go": {...}}: the programs fake answers `go list` and `go test -json` from the Go files

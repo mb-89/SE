@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // T10 (TL1.1 L7): Tool runs only a program inside the door's tool cache. A path outside it, one that climbs out with

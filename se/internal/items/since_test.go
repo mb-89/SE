@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/io/watch"
 	"se/internal/msg"
 )

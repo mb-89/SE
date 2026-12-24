@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/testkit/cost"

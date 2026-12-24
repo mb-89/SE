@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // newLocal gives a machine in this process with no hub, and ends it with the test.

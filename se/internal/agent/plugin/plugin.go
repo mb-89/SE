@@ -16,8 +16,8 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/localdoor"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )

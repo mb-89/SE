@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The records of a workspace (sio.Recorder) through the forwarded subjects: the module host reaches no workspace account,

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	wstate "se/internal/work/state"
 )

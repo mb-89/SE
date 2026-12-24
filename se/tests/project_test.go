@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"

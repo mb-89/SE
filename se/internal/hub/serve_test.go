@@ -14,8 +14,8 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 

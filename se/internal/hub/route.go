@@ -22,8 +22,8 @@ import (
 	"time"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/resolve"

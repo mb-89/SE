@@ -12,9 +12,9 @@ import (
 
 	"se/internal/agent/start"
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/harness"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"

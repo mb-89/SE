@@ -1,11 +1,11 @@
-package io_test
+package port_test
 
 import (
 	"errors"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 )
 
 // asked counts the asks of a files port.

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 )
 
 // started is a program that the fake starter runs: the socket it got, and its end.

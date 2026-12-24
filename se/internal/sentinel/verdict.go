@@ -560,7 +560,7 @@ func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 	if err != nil {
 		return nil, sio.NotChecked{Input: SettingsName, Err: err}
 	}
-	if err := v.Need("restart SE: its daemon writes " + SettingsName); err != nil {
+	if err := sio.Need(v, "restart SE: its daemon writes "+SettingsName); err != nil {
 		return nil, err
 	}
 	return settings.InForce(v, chat)

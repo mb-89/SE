@@ -10,7 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // buffer is the room of the channel of changes. A full channel blocks the watcher; the system then reports an

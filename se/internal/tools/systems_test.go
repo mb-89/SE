@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 

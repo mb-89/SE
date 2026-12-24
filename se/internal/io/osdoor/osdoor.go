@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // sys is what an operating system decides: its name, separator, line ending and package manager.

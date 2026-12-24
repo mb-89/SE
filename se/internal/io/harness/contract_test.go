@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 )
 
 // recorded reads the events recorded from the real harness (wave 0).

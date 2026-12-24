@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The fixtures of PG3.3 are made-up saved copies: a page with nodes, and obs-html's comment island.

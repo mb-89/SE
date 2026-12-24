@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // SuitePackage is the package the suite installs: a tool SE installs anyway, so the install changes nothing. Git is

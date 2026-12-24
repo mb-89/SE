@@ -206,7 +206,7 @@ func osSuite(x sio.IO) []api.Finding {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
-	if f, err := api.Call(x, "E7.os_suite", args); err == nil {
+	if f, err := x.Call("E7.os_suite", args); err == nil {
 		if f, ok := f.(api.Finding); ok {
 			return []api.Finding{f}
 		}
@@ -217,7 +217,7 @@ func osSuite(x sio.IO) []api.Finding {
 // osSuiteKept tells whether the result of the OS door's suite on that system is kept: its chk-044 (E6). The next
 // start does not run the suite again.
 func osSuiteKept(x sio.IO, name string) bool {
-	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
+	r, err := x.Call("E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
 	kept, _ := r.([]api.Finding)
 	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
 }

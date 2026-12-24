@@ -15,6 +15,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/shellword"
 	"se/internal/msg"
 	"se/internal/sentinel/shell"
 )
@@ -464,7 +465,7 @@ func with(line string, at map[int][]string, option string) string {
 	rs := []rune(line)
 	for _, i := range slices.Backward(slices.Sorted(maps.Keys(at))) {
 		if vs := slices.Compact(at[i]); len(vs) == 1 && vs[0] != "" {
-			rs = slices.Insert(rs, i, []rune(option+sio.Quote(vs[0]))...)
+			rs = slices.Insert(rs, i, []rune(option+shellword.Quote(vs[0]))...)
 		}
 	}
 	return string(rs)

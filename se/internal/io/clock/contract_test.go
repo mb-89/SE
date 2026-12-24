@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The contract suite of C40, run against the fake always and against the real clock when SE_REAL=1.

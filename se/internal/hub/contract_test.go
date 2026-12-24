@@ -13,10 +13,10 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
+	sio "se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/msg"
 )

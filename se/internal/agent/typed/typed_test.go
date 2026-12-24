@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/harness"
+	sio "se/internal/io/port"
 	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/resolve"

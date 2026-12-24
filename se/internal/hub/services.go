@@ -18,7 +18,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/micro"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
 )

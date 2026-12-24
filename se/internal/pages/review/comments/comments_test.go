@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // fixture reads one of PG3.1's fixtures: obs's returned form, one author each.

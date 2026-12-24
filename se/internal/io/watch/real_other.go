@@ -15,7 +15,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Real is the watcher on the real file system.

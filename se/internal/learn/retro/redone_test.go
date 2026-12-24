@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // did is a commit that gives the file f the text is, from the text was.

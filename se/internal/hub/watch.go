@@ -12,7 +12,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // watches are the watches of a bucket on one connection, by the pattern of their consumer.

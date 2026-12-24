@@ -1,9 +1,9 @@
-package io_test
+package port_test
 
 import (
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The SSH and HTTPS forms of a GitHub remote give owner/name, and so does the Git proxy of a cloud session; another remote

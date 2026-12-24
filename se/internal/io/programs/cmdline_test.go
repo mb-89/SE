@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // argv splits a Windows command line as CommandLineToArgvW and the C runtime (since 2008) do. The first word is

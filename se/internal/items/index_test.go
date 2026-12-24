@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
+	sio "se/internal/io/port"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"

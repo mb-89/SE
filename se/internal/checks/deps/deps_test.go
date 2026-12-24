@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/io/programs"
 )
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/osdoor"
+	sio "se/internal/io/port"
 )
 
 // door is what the suite drives.

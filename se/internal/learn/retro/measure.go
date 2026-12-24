@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 

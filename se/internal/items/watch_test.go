@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/io/watch"
 	"se/internal/msg"
 	"se/internal/msg/kit"

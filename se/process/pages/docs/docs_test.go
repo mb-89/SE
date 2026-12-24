@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"se/internal/help"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // SE runs programs in the background too: the fake takes calls at the same time, and keeps each of them. A taught program

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // ErrStuck is the end of a daemon with a part that is stuck: Go cannot end a goroutine, so the daemon ends, and a

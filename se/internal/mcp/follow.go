@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Follow keeps the MCP server of an open session the one of the installed SE. The harness starts `se mcp` once and keeps

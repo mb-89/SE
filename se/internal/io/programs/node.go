@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The door to Node for the tool files of a project (TF2): Script runs one as a person does, Lines keeps one running and

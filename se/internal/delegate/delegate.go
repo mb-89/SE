@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"se/internal/api"
 	sio "se/internal/io"
 )
 
@@ -34,7 +33,7 @@ func Delegate(x sio.IO, o Order) (any, error) {
 	if err := Depth(x); err != nil {
 		return nil, err
 	}
-	return nil, fmt.Errorf("E5.delegate: %w", api.ErrNotImplemented)
+	return nil, fmt.Errorf("E5.delegate: %w", sio.ErrNoCall)
 }
 
 // DelegateCall is the call E5.delegate {order} (C20).

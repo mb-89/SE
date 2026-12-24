@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"se/internal/agent"
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )

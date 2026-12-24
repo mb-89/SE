@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // rig is one OS door and the ways a test prepares it. For the real door, teach does nothing (the real programs

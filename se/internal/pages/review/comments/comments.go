@@ -22,7 +22,7 @@ import (
 	cuejson "cuelang.org/go/encoding/json"
 	"cuelang.org/go/encoding/jsonschema"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 //go:embed obs.schema.json

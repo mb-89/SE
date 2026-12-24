@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // List gives the programs SE may run (C38): one adapter each. A new program is a new adapter here.

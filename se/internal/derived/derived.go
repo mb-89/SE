@@ -18,7 +18,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The marks: a meta element of a page, a key of the front matter of a text, a top-level key of a JSON object.

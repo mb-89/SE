@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 )
 
 // The forwarder of the language server (CK6.1): `se lsp`, which an editor starts. It gives the editor's messages to the

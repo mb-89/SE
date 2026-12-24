@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // disk is what the suite does to the tree: the real file system, or the fake's report of it.

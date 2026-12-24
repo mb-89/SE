@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/shellword"
 	"se/internal/keep"
 )
 
@@ -37,8 +38,8 @@ func script(x sio.IO, release string) string {
 	if err != nil {
 		dev = "main"
 	}
-	return strings.NewReplacer("@se@", sio.Quote(x.Install+"/bin/se"), "@dev@", sio.Quote(dev),
-		"@release@", sio.Quote(cmp.Or(release, "release"))).Replace(hookText)
+	return strings.NewReplacer("@se@", shellword.Quote(x.Install+"/bin/se"), "@dev@", shellword.Quote(dev),
+		"@release@", shellword.Quote(cmp.Or(release, "release"))).Replace(hookText)
 }
 
 // olderDir is the folder of hooks that se pre-push --on of an older SE named to Git.

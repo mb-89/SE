@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Two parts of SE use the system at the same time: the fake takes that, and one of them gets a lock. The race detector

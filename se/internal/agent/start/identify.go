@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Reader reads a file through the files port (sio.Files).
