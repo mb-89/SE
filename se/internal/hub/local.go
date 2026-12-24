@@ -96,8 +96,10 @@ func (m *Local) tryLock(path string) (func(), bool, error) {
 		return nil, true, nil
 	}
 	m.locks[path] = true
-	return func() { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }, false, nil
+	return func() { m.free(path) }, false, nil
 }
+
+func (m *Local) free(path string) { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }
 
 func (m *Local) Standing() (Standing, error) {
 	if m.Other != nil {
@@ -342,10 +344,8 @@ func watching(bk Bucket) map[string][]*watcher {
 	out := map[string][]*watcher{}
 	for _, c := range b.watches.on {
 		c.mu.Lock()
-		for key, ws := range c.watchers {
-			for w := range ws {
-				out[key] = append(out[key], w)
-			}
+		for w, key := range c.watchers {
+			out[key] = append(out[key], w)
 		}
 		c.mu.Unlock()
 	}

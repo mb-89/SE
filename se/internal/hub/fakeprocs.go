@@ -18,13 +18,12 @@ type FakeProcs struct {
 	mu       sync.Mutex
 	machine  *Local
 	programs map[string]FakeProgram
-	locks    map[string]bool
 	procs    []*FakeProc
 }
 
 // NewFakeProcs gives the processes of the machine m, with no programs.
 func NewFakeProcs(m *Local) *FakeProcs {
-	return &FakeProcs{machine: m, programs: map[string]FakeProgram{}, locks: map[string]bool{}}
+	return &FakeProcs{machine: m, programs: map[string]FakeProgram{}}
 }
 
 // Program installs the program path.
@@ -35,10 +34,10 @@ func (f *FakeProcs) Program(path string, main FakeProgram) {
 }
 
 // Hold holds the lock at path, as another copy would; Free frees it.
-func (f *FakeProcs) Hold(path string) { f.mu.Lock(); f.locks[path] = true; f.mu.Unlock() }
+func (f *FakeProcs) Hold(path string) { _, _, _ = f.machine.tryLock(path) }
 
 // Free frees the lock at path.
-func (f *FakeProcs) Free(path string) { f.mu.Lock(); delete(f.locks, path); f.mu.Unlock() }
+func (f *FakeProcs) Free(path string) { f.machine.free(path) }
 
 func (f *FakeProcs) Start(program string, args []string, env map[string]string, exited func(code int, text string)) (Proc, error) {
 	f.mu.Lock()
@@ -111,15 +110,13 @@ type FakeProc struct {
 func (p *FakeProc) Sys() module.Sys {
 	return module.Sys{Env: p.Env, Pid: p.Pid,
 		TryLock: func(path string) (func(), bool, error) {
-			f := p.procs
-			f.mu.Lock()
-			defer f.mu.Unlock()
-			if f.locks[path] {
-				return nil, true, nil
+			_, held, err := p.procs.machine.tryLock(path)
+			if !held {
+				p.procs.mu.Lock()
+				p.locks = append(p.locks, path)
+				p.procs.mu.Unlock()
 			}
-			f.locks[path] = true
-			p.locks = append(p.locks, path)
-			return func() {}, false, nil // the lock goes with the process (end)
+			return func() {}, held, err // the lock goes with the process (end)
 		},
 		Dial: func(url, token, service, version string) (module.Endpoints, error) {
 			o, err := p.procs.machine.inProcess(url)
@@ -167,11 +164,11 @@ func (p *FakeProc) end(code int, text string) {
 		f := p.procs
 		f.mu.Lock()
 		p.ended, p.code = true, code
-		conns, left := p.conns, p.left
-		for _, l := range p.locks {
-			delete(f.locks, l)
-		}
+		conns, left, locks := p.conns, p.left, p.locks
 		f.mu.Unlock()
+		for _, l := range locks {
+			f.machine.free(l)
+		}
 		for _, c := range conns {
 			c.Close()
 		}

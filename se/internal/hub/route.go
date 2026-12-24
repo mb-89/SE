@@ -8,6 +8,7 @@ package hub
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -202,14 +203,19 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 
 // open is Open that names the top folder of the workspace to the hub ("" when it is not known).
 func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Options) (*Bus, error) {
+	return follow(m, clock, workspace, c, o, func(b *Bus, until time.Time) (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top, until)
+		return conn, err
+	})
+}
+
+// follow gives the bus of workspace on the hub that dial joins or starts, and on each one after it.
+func follow(m Machine, clock sio.Clock, workspace string, c Contracts, o Options, dial func(b *Bus, until time.Time) (Conn, error)) (*Bus, error) {
 	b, err := prepare(clock, workspace, c, o)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := lastingOver(m, clock, func(until time.Time) (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top, sooner(o.Until, until))
-		return conn, err
-	})
+	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return dial(b, sooner(o.Until, until)) })
 	if err != nil {
 		return nil, err
 	}
@@ -265,9 +271,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, badWorkspace{err}
 	}
-	if o.Wait == 0 {
-		o.Wait = wait
-	}
+	o.Wait = cmp.Or(o.Wait, wait)
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
 		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
 }
@@ -357,23 +361,20 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		return n, "", refused(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
 			"use the operation of a "+n.Kind)
 	}
-	if msg.IsFamily(name) {
-		if lead {
-			return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
-				"write the member of "+name+" that its module.yaml binds to "+p.instance)
-		}
-		if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-			return n, "", refused(errid.HubNameUnbound, p.instance+" reads "+name+", but no port of "+p.instance+" is bound to it",
-				"an instance reads only the names its ports are bound to in its module.yaml",
-				"bind a port of "+p.instance+" to "+name+" in its module.yaml")
-		}
-		return n, "", nil // a family has no subject: its members have
+	family := msg.IsFamily(name)
+	if family && lead {
+		return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
+			"write the member of "+name+" that its module.yaml binds to "+p.instance)
 	}
-	subject, err := Subject(p.b.workspace, name)
-	if err != nil {
-		return n, "", err
+	subject, l, bound := "", msg.PortRef{}, p.b.wiring.Followers // a family has no subject: its members have
+	if !family {
+		var err error
+		if subject, err = Subject(p.b.workspace, name); err != nil {
+			return n, "", err
+		}
+		l, _ = p.b.wiring.Lead(name)
+		bound = p.b.wiring.Readers
 	}
-	l, _ := p.b.wiring.Lead(name)
 	if lead {
 		if l.Instance != p.instance {
 			what := map[string]string{msg.KindValue: "writes", msg.KindRequest: "answers"}[kind]
@@ -383,10 +384,10 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		}
 		return n, subject, nil
 	}
-	if kind == msg.KindValue && l.Instance == p.instance {
+	if !family && kind == msg.KindValue && l.Instance == p.instance {
 		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
 	}
-	if !slices.ContainsFunc(p.b.wiring.Readers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
+	if !slices.ContainsFunc(bound(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
 		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
 		return n, "", refused(errid.HubNameUnbound, p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
 			"an instance "+what+" only the names its ports are bound to in its module.yaml",
@@ -993,31 +994,20 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if !Off(env) && env[TokenEnv] == "" {
 		return open(m, clock, Workspace(top), top, c, o)
 	}
-	ws := env[WorkspaceEnv]
-	if ws == "" {
-		ws = Workspace(top)
+	var b *Bus
+	var err error
+	ws := cmp.Or(env[WorkspaceEnv], Workspace(top))
+	if Off(env) {
+		b, err = OpenStatic(cmp.Or(o.Static, NewStatic(clock)), clock, ws, c, o)
+	} else {
+		b, err = follow(m, clock, ws, c, o, func(b *Bus, until time.Time) (Conn, error) {
+			b.token = env[TokenEnv]
+			return Join(m, clock, env, until)
+		})
 	}
-	b, err := prepare(clock, ws, c, o)
 	if bad := (badWorkspace{}); errors.As(err, &bad) {
 		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
 			"se gives its programs the workspace name and its token", "start this program from se")
 	}
-	if err != nil {
-		return nil, err
-	}
-	if Off(env) {
-		r := o.Static
-		if r == nil {
-			r = NewStatic(clock)
-		}
-		b.off = true
-		return b.connect(r.Conn())
-	}
-	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
-	if err != nil {
-		return nil, err
-	}
-	conn.fill = b.fill
-	b.token = env[TokenEnv]
-	return b.connect(conn)
+	return b, err
 }

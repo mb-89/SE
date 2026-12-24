@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -244,7 +245,7 @@ func (l *lasting) follow(epoch int) error {
 		return err
 	}
 	l.epoch++
-	after := append([]func(){}, l.after...)
+	after := slices.Clone(l.after)
 	l.mu.Unlock()
 	for _, fn := range after {
 		fn()
@@ -466,19 +467,18 @@ func (b *lastBucket) Delete(key string) error {
 	return b.do(func(bk Bucket, _ int) error { return bk.Delete(key) })
 }
 
-func (b *lastBucket) Keys() (ks []string, err error) {
-	err = b.do(func(bk Bucket, _ int) (err error) { ks, err = bk.Keys(); return err })
-	return ks, err
+func (b *lastBucket) Keys() ([]string, error) { return got(b, Bucket.Keys) }
+
+func (b *lastBucket) Under(key string) (map[string][]byte, error) {
+	return got(b, func(bk Bucket) (map[string][]byte, error) { return bk.Under(key) })
 }
 
-func (b *lastBucket) Under(key string) (es map[string][]byte, err error) {
-	err = b.do(func(bk Bucket, _ int) (err error) { es, err = bk.Under(key); return err })
-	return es, err
-}
+func (b *lastBucket) All() (map[string][]byte, error) { return got(b, Bucket.All) }
 
-func (b *lastBucket) All() (es map[string][]byte, err error) {
-	err = b.do(func(bk Bucket, _ int) (err error) { es, err = bk.All(); return err })
-	return es, err
+// got gives what read gives of the bucket b on the hub of now.
+func got[T any](b *lastBucket, read func(Bucket) (T, error)) (out T, err error) {
+	err = b.do(func(bk Bucket, _ int) (err error) { out, err = read(bk); return err })
+	return out, err
 }
 
 func (b *lastBucket) Watch(key string, fn func([]byte)) (func(), error) {
