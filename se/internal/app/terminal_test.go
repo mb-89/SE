@@ -21,7 +21,6 @@ func atTerminalOnly() map[string]string {
 		"nobody is at a terminal to say yes":     "the setup",
 		// the bless on the page is the other place, and these texts stand where the project has none, or name it
 		"or in a terminal, and commit that":                              "it names the page on GitHub first",
-		"they do it in the cockpit, or in their own":                     "it names the cockpit first",
 		"it asks for your yes in a terminal, then pushes":                "it goes on with the issue that asks an agent's person",
 		"or runs se release in a terminal":                               "it names the bless first",
 		"a person runs se release in a terminal":                         "the release has no issue there",

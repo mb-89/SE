@@ -172,7 +172,7 @@ rules:
     description: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
     level: block
     expects: only the person blesses, sends back, parks and marks urgent (F64)
-    remedy: "tell the person what waits: they do it in the cockpit, or in their own terminal"
+    remedy: "tell the person what waits: they do it in the cockpit"
   - id: prc-021
     name: git.flow-merge
     doors: [command]
