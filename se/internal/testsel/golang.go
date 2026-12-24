@@ -107,13 +107,11 @@ func moduleFiles(m string) []string {
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
-func goTests(x sio.IO, s selection) (ran, error) {
-	var out ran
+func goTests(x sio.IO, s selection) (out ran, err error) {
 	if s.kept == nil { // else it is the view of an edit already
 		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	}
 	if !s.dry {
-		var err error
 		if s.loose, s.whole, s.tree, s.differ, err = treeHashes(x); err != nil {
 			return out, err
 		}
@@ -123,6 +121,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			}
 			after := x
 			after.Files, after.VCS = sio.Still(x.Files), sio.OneLook(x.VCS) // a test can write a file that is new
+			out.after = after.VCS
 			loose, whole, _, _, err := treeHashes(after)
 			for i, r := range out.tests {
 				if err != nil || r.Rest != loose && r.Rest != whole {

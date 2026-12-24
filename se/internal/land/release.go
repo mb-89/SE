@@ -206,7 +206,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
-	run, err := checks.Release(x, files)
+	run, err := checks.Release(x)
 	if err != nil {
 		return stopped(err, "check the release tree")
 	}

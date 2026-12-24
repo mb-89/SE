@@ -182,3 +182,24 @@ func TestAPushByHandIsJudgedByItsCommit(t *testing.T) {
 		t.Errorf("a place that nobody here knows: %+v", a)
 	}
 }
+
+// A push by hand to the release branch is judged by the whole tree: a file that the push does not change can break by one that it takes away.
+func TestAPushByHandToTheReleaseChecksTheWholeTree(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/a.md", []byte("See [it](gone.md).\n"))
+	_ = tree.Seed("docs/gone.md", []byte("It.\n"))
+	old, err := g.CommitAll("both", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := asked(x, lineTo(t, x, "release", old)); a.Kind != cli.Done {
+		t.Fatalf("both are there: %+v", a)
+	}
+	tree.Delete("docs/gone.md")
+	if _, err := g.CommitAll("it goes", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := asked(x, lineTo(t, x, "release", old)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "docs/a.md") {
+		t.Errorf("docs/a.md names a file that is gone: %+v; want a refusal", a)
+	}
+}

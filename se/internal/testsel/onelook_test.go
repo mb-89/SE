@@ -3,8 +3,12 @@ package testsel
 import (
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/programs"
 )
 
 // lookedAt counts the looks at the working tree.
@@ -79,6 +83,82 @@ func TestAFileThatComesWhileGoLooks(t *testing.T) {
 		}
 		if *starts != 2 {
 			t.Errorf("%s: %d starts of go list; want 2: the first answer names a file that is gone", file, *starts)
+		}
+	}
+}
+
+// A file as in HEAD changes while go looks, and is then put back. Git names it in no look of before, so the answer of go is of no tree that
+// is known, and the next command asks go again: else a test that must run is left out.
+func TestAFileThatChangesWhileGoLooksAndIsPutBack(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc G() {}\n"))
+	starts := listsNaming(&x, func(first bool) string {
+		if !first {
+			return namedList()
+		}
+		_ = tree.Seed("b/b.go", []byte("package b\n\nimport \"os\"\n\nfunc B() { os.Exit(1) }\n"))
+		return strings.Replace(namedList(), `"Name": "b", `, `"Name": "b", "Imports": ["os"], `, 1)
+	})
+	Test(x, nil, nil)
+	_ = tree.Seed("b/b.go", []byte("package b\n"))
+	if Test(x, nil, nil); *starts != 2 {
+		t.Errorf("%d starts of go list; want 2: the first answer holds an import that is gone", *starts)
+	}
+}
+
+// The same for a Go file that Git ignores: no look of Git names it.
+func TestAnIgnoredFileThatChangesWhileGoLooksAndIsPutBack(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	x.VCS = ignoring{x.VCS, "a/gen.go"}
+	_ = tree.Seed("a/gen.go", []byte("package a\n"))
+	starts := listsNaming(&x, func(first bool) string {
+		if first {
+			_ = tree.Seed("a/gen.go", []byte("package a\n\nimport \"os\"\n"))
+		}
+		return namedList()
+	})
+	b, _ := x.Files.Read("a/gen.go")
+	once(x) // no list is kept yet, so nobody read the file before go
+	_ = tree.Seed("a/gen.go", b)
+	if once(x); *starts != 2 {
+		t.Errorf("%d starts of go list; want 2", *starts)
+	}
+}
+
+// A new file comes while the tests of Python run, and goes after them: they ran on code that is not there any more, so they hold for none.
+func TestAFileThatComesWhilePythonTestsRun(t *testing.T) {
+	x, write, _ := feeWorld(t)
+	x.Programs.(*programs.Fake).TeachProgram("pytest", func([]string, string) sio.Result {
+		write("conftest.py", "fee = 15\n")
+		return sio.Result{Stdout: feeRun}
+	})
+	Test(x, []string{"--all"}, nil)
+	x.Files.(*files.Fake).Delete("conftest.py")
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("%s; want not run: nobody tested this code", got)
+	}
+}
+
+// A test can write a new file that another test reads. What such a run gives holds for no tree (Results.Rest).
+func TestAFileThatComesWhileGoTestsRun(t *testing.T) {
+	for _, writes := range []bool{false, true} {
+		x, tree, p, _ := goWorld(t)
+		p.TeachProgram("go", func(args []string, _ string) sio.Result {
+			if args[0] == "test" && writes {
+				_ = tree.Seed("a/new.txt", []byte("new\n"))
+			}
+			return sio.Result{Stdout: `{"Action":"pass","Package":"m/b","Test":"TestB"}
+{"Action":"pass","Package":"m/b"}
+`}
+		})
+		_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+		o, err := Select(x, "HEAD", []string{"c/c.go"}, "t1")
+		if err != nil || len(o.Tests) != 1 || o.Tests[0].Result != "pass" {
+			t.Fatalf("%+v, %v", o.Tests, err)
+		}
+		if holds := o.Tests[0].Rest != ""; holds == writes {
+			t.Errorf("a test writes a new file: %v; the pass holds for the tree: %v", writes, holds)
 		}
 	}
 }

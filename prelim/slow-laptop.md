@@ -33,7 +33,10 @@ Without that, each act takes less than 0.4 s here.
 ## Open points
 
 - `se push` is slow on purpose. To make it fast again, the kept answer of Go must be proved right for each case, or the owner takes the risk.
-- `se push` takes the findings of the changed files from the hub, which rests on the watcher of the files. A release reads each file itself.
+- `se push` takes the findings of the changed files from the hub, which rests on the watcher of the files. That one misses an edit through a
+  hard link outside the project, and then a red file goes out. The push could read these files itself, for they are few.
+- A release reads each file itself. Yet it still asks the hub which IDs the project has, and for the trace. Where the watcher missed that an item
+  went, a release does not find what names it.
 - In a push the checks and the tests each look at the tree with Git, for they are two processes. One look there takes 0.7 to 2.9 s.
 - No measurement on a real laptop with a virus scanner exists. It would show whether the simulated times are right.
 - Nobody tested whether SE takes a commit that a person types in the chat as one of the agent.

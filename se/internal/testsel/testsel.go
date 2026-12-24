@@ -74,7 +74,8 @@ type selection struct {
 // number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
 // holds the reason of each selected test, or case of one, that skipped itself.
 type ran struct {
-	started       bool // a test or a build ran
+	started       bool               // a test or a build ran
+	after         sio.VersionControl // the look of goTests after its tests, for who needs one of then too; nil: none
 	total, reused int
 	tests         []Result
 	suiteOnly     []string
@@ -97,6 +98,9 @@ func (r *ran) add(o ran) {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
 	r.started = r.started || o.started
+	if o.after != nil {
+		r.after = o.after
+	}
 	maps.Copy(r.left, o.left)
 	maps.Copy(r.skipped, o.skipped)
 }
@@ -275,7 +279,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if s.fresh || s.reuse {
 		s.passed = passedIn(before)
 	}
-	start := x.Clock.Now()
+	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
 	var all ran
 	for _, l := range langs {
 		var r ran
@@ -288,6 +292,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			return r.again(x, s, l)
 		})
+		switch {
+		case r.after != nil:
+			now = r.after
+		case l != "go" && !errors.Is(err, sio.ErrNotInstalled): // its tests can have written files. One look serves them all
+			now = sio.OneLook(x.VCS)
+		}
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
@@ -331,7 +341,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			o.Failed++
 		}
 	}
-	o.Took = x.Clock.Now().Sub(start)
+	o.Took, x.VCS = x.Clock.Now().Sub(start), now
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
 	if o.Skips = skipLine(all.skipped); o.Skips != "" {
 		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
