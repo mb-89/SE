@@ -1132,7 +1132,7 @@ func Blessed(x sio.IO) []string {
 func PrivateList(x sio.IO) (*private.List, error) {
 	at, _ := setting(x, private.KeyList)
 	where, _ := at.(string)
-	return private.LoadFrom(x, private.Config{List: where})
+	return private.LoadFrom(x.Files, x.Home, x.Env, private.Config{List: where})
 }
 
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private

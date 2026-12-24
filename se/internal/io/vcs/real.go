@@ -23,6 +23,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -1095,7 +1096,7 @@ func Beside(top, dir string) *Real {
 func (r RealIdentity) Identity() (string, string, error) {
 	out, err := (&Real{Dir: cmp.Or(r.Dir, "."), Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
 	if err != nil {
-		if sio.NoIdentity(err.Error()) {
+		if port.NoIdentity(err.Error()) {
 			return "", "", nil
 		}
 		return "", "", err

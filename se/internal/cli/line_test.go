@@ -14,8 +14,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"

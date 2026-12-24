@@ -14,8 +14,7 @@ import (
 	"sync"
 
 	"se/internal/cli"
-	sio "se/internal/io"
-	"se/internal/io/port"
+	sio "se/internal/io/port"
 	"se/internal/io/port/shellword"
 	"se/internal/msg"
 	"se/internal/sentinel/shell"
@@ -78,7 +77,9 @@ func Of(a *msg.Action) (Line, bool) {
 // Standing gives the hits that stand. One of {dev} or {release} stands when the push names the default branch, or the release branch
 // rel, as its target. In a project that se-flow manages (flow) each usual name of a default branch stands for it. A push that names no branch, and a commit, are judged where they
 // happen, by the hooks of Git.
-func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
+func (rd Reading) Standing(g interface {
+	DefaultBranch() (branch, remote string, err error)
+}, rel string, flow func() bool) []Hit {
 	var out []Hit
 	devs := sync.OnceValue(func() []string { // asked once for all the pushes of the line
 		if d, _, err := g.DefaultBranch(); err == nil {
@@ -129,7 +130,7 @@ func Read(l Line, env map[string]string, rel func(string) (string, bool), paths,
 	if vars == nil {
 		vars = map[string]string{}
 	}
-	if h := port.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
+	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
 		vars["HOME"] = h
 	}
 	if delete(vars, "PWD"); isAbs(l.Dir) { // not that of the daemon
@@ -635,7 +636,7 @@ func enter(dir string, left, args []string, home string) (string, []string) {
 }
 
 // isAbs says whether the path p of a command is absolute, on any system.
-func isAbs(p string) bool { return path.IsAbs(p) || port.Drive(p) }
+func isAbs(p string) bool { return path.IsAbs(p) || sio.Drive(p) }
 
 // clean cleans a path of a command; Windows takes both slashes.
 func clean(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }

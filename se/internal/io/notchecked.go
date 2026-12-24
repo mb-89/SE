@@ -1,6 +1,10 @@
 package io
 
-import "errors"
+import (
+	"errors"
+
+	"se/internal/io/port"
+)
 
 // NotChecked is the one answer of a step whose input is not there (a file, or a value with no writer): the step did not
 // do its work. It is no empty result: a gate refuses on it, a count shows "?", and a check reports it once.
@@ -16,7 +20,7 @@ func (n NotChecked) Error() string {
 		return "not checked: " + n.Input + " gave no answer in time"
 	}
 	if n.Missing() {
-		return "not checked: " + n.Input + " is missing"
+		return port.Missing(n.Input)
 	}
 	return "not checked: " + n.Input + " cannot be read (" + n.Err.Error() + ")"
 }

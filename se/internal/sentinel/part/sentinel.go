@@ -173,7 +173,7 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
 		return e.Foreign(a, sentinel.Place{IO: y, Repo: repo(y), Document: documents(y), Private: func() (*private.List, error) {
-			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
+			return private.LoadFrom(y.Files, y.Home, y.Env, private.Config{}) // the person's own list: a project that is not SE's names none
 		}})
 	}
 }

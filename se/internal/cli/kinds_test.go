@@ -10,8 +10,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/harness"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )

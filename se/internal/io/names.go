@@ -4,6 +4,7 @@ import "se/internal/io/port"
 
 // Who takes IO finds the names of the other contracts here too: one import, and one name for each door.
 type (
+	Added      = port.Added
 	Answer     = port.Answer
 	AskedIssue = port.AskedIssue
 	Asker      = port.Asker
@@ -27,6 +28,7 @@ type (
 	Releases   = port.Releases
 	Remote     = port.Remote
 	Result     = port.Result
+	Sent       = port.Sent
 	Tag        = port.Tag
 	Text       = port.Text
 	Trailer    = port.Trailer

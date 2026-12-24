@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	stdio "io"
+	"path"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"se/internal/msg"
@@ -399,6 +402,18 @@ type AskedIssue struct {
 	Comments []json.RawMessage
 }
 
+// PathIn gives a path as the call names it: a relative path is taken from the working folder dir (C17, C29). Where dir has a
+// drive, /c/a is the name that Git Bash has for C:/a.
+func PathIn(dir, p string) string {
+	if len(p) > 1 && p[0] == '/' && Drive(p[1:2]+":/") && (len(p) == 2 || p[2] == '/') && Drive(dir) {
+		return strings.ToUpper(p[1:2]) + ":" + p[2:] + strings.Repeat("/", 3-min(3, len(p)))
+	}
+	if dir == "" || p == "" || path.IsAbs(p) || Drive(p) || filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.ToSlash(filepath.Join(dir, p))
+}
+
 // Drive says whether p starts with the drive of a Windows path and a slash of either kind, on any system: SE's paths come
 // from the person's machine (CI1.1: a Windows install path read as a project path).
 func Drive(p string) bool {
@@ -514,3 +529,24 @@ type Value struct {
 	// hub could load it.
 	Fixture string
 }
+
+// Sent is a commit of a push with the lines that it adds. Its Files are not read.
+type Sent struct {
+	Commit
+	Adds []Added
+}
+
+// Added are lines that stand together in the file at the path, the first at Line.
+type Added struct {
+	Path string
+	Line int
+	Text string
+}
+
+// NoIdentity says whether the text of Git says that it knows no author or committer.
+func NoIdentity(text string) bool {
+	return strings.Contains(text, "identity unknown") || strings.Contains(text, "auto-detect email") || strings.Contains(text, "empty ident")
+}
+
+// Missing says that a step could not do its work, for the file or the value input is not there.
+func Missing(input string) string { return "not checked: " + input + " is missing" }

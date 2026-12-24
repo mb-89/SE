@@ -9,9 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"se/internal/io/port"
@@ -32,19 +29,6 @@ type Loss struct{ Name, Path, Parent string }
 // Names gives the name of what the line of the file at the path defines, such as a test, and words that stand on each such line; "" for a
 // line that defines nothing.
 type Names func(path, line string) (name, words string)
-
-// Sent is a commit of a push with the lines that it adds. Its Files are not read.
-type Sent struct {
-	Commit
-	Adds []Added
-}
-
-// Added are lines that stand together in the file at the path, the first at Line.
-type Added struct {
-	Path string
-	Line int
-	Text string
-}
 
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
@@ -228,11 +212,6 @@ type VersionControl interface {
 	Tracked(path string) (bool, error)
 }
 
-// NoIdentity says whether the text of Git says that it knows no author or committer.
-func NoIdentity(text string) bool {
-	return strings.Contains(text, "identity unknown") || strings.Contains(text, "auto-detect email") || strings.Contains(text, "empty ident")
-}
-
 // Identity is the identity Git commits with (CR-13 #846). Only Installation uses it (VC1 D4).
 type Identity interface {
 	// Identity gives the name and email Git commits with (its settings, or its variables); "" for both when Git has
@@ -290,17 +269,8 @@ type IO struct {
 	Answers func(port int) bool
 }
 
-// Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29). Where Dir has a
-// drive, /c/a is the name that Git Bash has for C:/a.
-func (x IO) Path(p string) string {
-	if len(p) > 1 && p[0] == '/' && port.Drive(p[1:2]+":/") && (len(p) == 2 || p[2] == '/') && port.Drive(x.Dir) {
-		return strings.ToUpper(p[1:2]) + ":" + p[2:] + strings.Repeat("/", 3-min(3, len(p)))
-	}
-	if x.Dir == "" || p == "" || path.IsAbs(p) || port.Drive(p) || filepath.IsAbs(p) {
-		return p
-	}
-	return filepath.ToSlash(filepath.Join(x.Dir, p))
-}
+// Path gives a path as the call names it: a relative path is taken from the working folder Dir (port.PathIn).
+func (x IO) Path(p string) string { return port.PathIn(x.Dir, p) }
 
 // Calls maps the name of a call that one element offers another ("E2.setting", the contracts that are not commands) to its function.
 type Calls map[string]func(x IO, args json.RawMessage) (any, error)
