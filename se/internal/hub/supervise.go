@@ -424,7 +424,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 				"an install record as the installer writes it", "RUNME setup install in the project builds its modules again")
 		}
 		for _, c := range own.Components {
-			ours[c.key()] = true
+			ours[c.key()] = c.Enabled // one that is off keeps no program alive
 			add(c)
 		}
 	}

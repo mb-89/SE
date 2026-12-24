@@ -248,6 +248,8 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 				a.count(c.Stats, file)
 			case strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH") || folder(file):
 				a.count(c.Lists, file)
+			case guards(file):
+				a.count(c.Stats, file)
 			case strings.Contains(rest, "O_WRONLY") || strings.Contains(rest, "O_RDWR"):
 				a.count(c.Writes, file)
 			default:

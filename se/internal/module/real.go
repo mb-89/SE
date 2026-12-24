@@ -1,6 +1,7 @@
 package module
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
@@ -42,13 +43,28 @@ func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, err
 	if err != nil {
 		return nil, err
 	}
-	srv, err := micro.AddService(nc, micro.Config{Name: service, Version: version})
+	srv, err := micro.AddService(nc, micro.Config{Name: service, Version: Semantic(version)})
 	if err != nil {
 		nc.Close()
 		return nil, err
 	}
 	return &natsEnds{nc: nc, srv: srv, closed: closed}, nil
 }
+
+// Semantic gives version as NATS takes it for a service, as in 1.2.3-word+build: it refuses any other, and the program could then not
+// join. A version with no such beginning, as editable+5c7b7d8b of a component from a folder, goes behind 0.0.0.
+func Semantic(version string) string {
+	if semantic.MatchString(version) {
+		return version
+	}
+	if v := "0.0.0-" + version; semantic.MatchString(v) {
+		return v
+	}
+	return "0.0.0"
+}
+
+// semantic is the form of semver.org, by which NATS checks a version.
+var semantic = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$`)
 
 // natsEnds is Endpoints over a NATS connection and its micro service.
 type natsEnds struct {

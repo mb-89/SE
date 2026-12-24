@@ -98,8 +98,10 @@ type Entry struct {
 	Module string
 }
 
-// Params gives the registered parameters: those of the manifests (parameters, and rule.<id>.level for each rule of the register), then one component.<name> for each installed component that no manifest declares.
-func Params(manifests, install sio.Value) ([]Param, error) {
+// Params gives the registered parameters: those of the manifests (parameters, and rule.<id>.level for each rule of the register), then
+// one component.<name> for each installed component that no manifest declares, and for each of own, the components that the project
+// names. The switch of those counts for the project: the setup reads it (On).
+func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 	var out []Param
 	seen := map[string]bool{}
 	schemas := resolve.NewCompiler()
@@ -146,6 +148,9 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 		for _, name := range slices.Sorted(maps.Keys(cs)) {
 			add(Param{Key: "component." + name, Schema: `*"on" | "off"`})
 		}
+	}
+	for _, name := range own {
+		add(Param{Key: "component." + name, Schema: `*"on" | "off"`, Project: true})
 	}
 	return out, nil
 }

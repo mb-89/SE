@@ -8,6 +8,7 @@ package bridgehead
 import (
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -141,6 +142,12 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
+		if l, ok := seTest(a, v); ok {
+			if in, err := ad.Door(ev, line.WithChat(l, env, ev.Chat)); err == nil && in != "" {
+				out.Input, out.Context = in, "SE runs the tests here, so this call is now: "+l.Text+". It runs what the change touches; se test --all runs every test"
+				return ad.Answer(out)
+			}
+		}
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
@@ -152,6 +159,23 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
+}
+
+// plainTest is a call that is one go test with packages, -run, -v and -count=1, and nothing that a shell reads.
+var plainTest = regexp.MustCompile(`^go test( +(-v|-count=1|-run[= ][\w/]+|\.[\w./-]*))*$`)
+
+// seTest gives the line of se test that runs in place of the call which v refuses, false where the refusal stands: v is of another rule,
+// the call is more than one plain go test, or SE knows no line that does the same.
+func seTest(a *msg.Action, v *msg.Verdict) (line.Line, bool) {
+	l, ok := line.Of(a)
+	if !ok || !l.Bash() || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
+		return line.Line{}, false
+	}
+	if v.Remedy != "se test" && !strings.HasPrefix(v.Remedy, "se test ") || strings.Contains(v.Remedy, ";") {
+		return line.Line{}, false
+	}
+	l.Text = v.Remedy
+	return l, true
 }
 
 // work gives the answer of the elements to the event (Place.Work).
