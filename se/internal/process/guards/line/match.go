@@ -42,7 +42,8 @@ const (
 // Match says whether the simple command args, with the variables vars in force, is the command m names: the program,
 // then the first word as the first argument that is no option (git's subcommand after git's own options), then each
 // later word in order anywhere after it. A program * is each one that does more than show its words (shows). `-c <key>` after git is a
-// setting git gets for the command, and `NAME=` after git a variable that the line empties for it. target is the {dev} or {release} of m; whether the command writes that is for Standing to find. rest are the arguments
+// setting git gets for the command, and `NAME=` after git a variable that the line empties for it; both do nothing to a command
+// that runs no hook (hookless). target is the {dev} or {release} of m; whether the command writes that is for Standing to find. rest are the arguments
 // after the last word of m: {args} in a cause or a remedy.
 func Match(m string, args []string, vars map[string]string) (ok bool, target string, rest []string) {
 	words := strings.Fields(m)
@@ -55,6 +56,9 @@ func Match(m string, args []string, vars map[string]string) (ok bool, target str
 	}
 	if shell.Program(args[0]) == "git" {
 		sub, after, configs := gitSub(rest)
+		if len(words) > 0 && (words[0] == "-c" || strings.HasSuffix(words[0], "=")) && hookless(sub) {
+			return false, "", nil
+		}
 		for len(words) > 1 && words[0] == "-c" {
 			if !configured(words[1], configs, vars) {
 				return false, "", nil
@@ -105,6 +109,11 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 	r := strings.NewReplacer("{args}", cli.Join(rest))
 	e.Cause, e.Remedy = r.Replace(e.Cause), r.Replace(e.Remedy)
 	return e, true
+}
+
+// hookless says whether the command sub of git runs none of SE's hooks. One that the guard does not know can be an alias of a push.
+func hookless(sub string) bool {
+	return oneOf("add blame branch cat-file check-ignore checkout describe diff fetch for-each-ref grep log ls-files ls-remote ls-tree merge-base remote reset restore rev-list rev-parse shortlog show status switch version", sub)
 }
 
 // shows says whether the program of args only shows or searches the words it gets, so that a word there does nothing.

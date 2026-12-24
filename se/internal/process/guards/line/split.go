@@ -10,9 +10,9 @@ import (
 // unknown stands in the value of a word for a part that the guard cannot read: an unknown variable, a substitution.
 const unknown = "\x00"
 
-// tooLong stands for the value of a word over maxWord: no path is so long.
+// tooLong stands for the value of a word over maxWord. No other word has this value: it is not two unknown parts.
 const (
-	tooLong = unknown + unknown
+	tooLong = unknown + "\x01" + unknown
 	maxWord = 1 << 20
 )
 
