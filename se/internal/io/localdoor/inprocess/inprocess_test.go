@@ -1,4 +1,4 @@
-package localdoor
+package inprocess
 
 import (
 	"io"
@@ -14,7 +14,7 @@ func (s side) InProcessConn() (net.Conn, error) { return s.Conn, nil }
 // A write comes back before the other side reads it, and a close sends it first.
 func TestAWriteWaitsForNoReader(t *testing.T) {
 	near, far := net.Pipe()
-	c, err := InProcess{Of: side{near}}.InProcessConn()
+	c, err := Server{Of: side{near}}.InProcessConn()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestAWriteWaitsForNoReader(t *testing.T) {
 // Once the other side is gone, a write says so.
 func TestAWriteToAnEndedSide(t *testing.T) {
 	near, far := net.Pipe()
-	c, _ := InProcess{Of: side{near}}.InProcessConn()
+	c, _ := Server{Of: side{near}}.InProcessConn()
 	_ = far.Close()
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); { // a hang guard only
 		if _, err := c.Write([]byte("x")); err != nil {

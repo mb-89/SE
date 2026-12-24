@@ -13,7 +13,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/harness/chatwords"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -260,7 +259,7 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 		return "", nil // a file SE cannot read stays: its reader says so
 	}
 	entries, err := x.Harness.Transcript(chat)
-	if err != nil && !errors.Is(err, chatwords.ErrNoTranscript) { // none: nothing to rebuild
+	if err != nil && !errors.Is(err, sio.ErrNoTranscript) { // none: nothing to rebuild
 		return "", err
 	}
 	var tools *resolve.Registry

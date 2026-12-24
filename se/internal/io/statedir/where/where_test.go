@@ -1,11 +1,11 @@
-package statedir
+package where
 
 import (
 	"errors"
 	"path/filepath"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 func TestRun(t *testing.T) {

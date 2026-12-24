@@ -13,13 +13,13 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"se/internal/io/harness/chatwords"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"se/internal/io/harness/chatwords"
 	sio "se/internal/io/port"
 )
 
@@ -98,11 +98,11 @@ func (dialect) Event(stdin []byte) (sio.Event, error) {
 	return ev, nil
 }
 
-// Answer gives the Claude Code form: a block is exit 0 with {"decision":"block","reason":…} on stdout; a refusal is
+// answer gives the Claude Code form: a block is exit 0 with {"decision":"block","reason":…} on stdout; a refusal is
 // exit 2 with the reason on stderr; otherwise exit 0 and the
 // context on stdout. Claude Code passes plain stdout of a tool event only to the transcript view, so the context
 // of a tool event goes to the agent as JSON `hookSpecificOutput.additionalContext` (C43).
-func (dialect) Answer(a sio.Answer) (int, string, string) {
+func answer(a sio.Answer) (int, string, string) {
 	if a.Block { // a typed command's answer: shown to the person, no model turn (AB6 T4, SP7 t7 and t12)
 		return 0, encode(map[string]any{"decision": "block", "reason": a.Reason}), ""
 	}
@@ -170,21 +170,21 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // AgentEnv gives env as a program has it that an agent of the session starts: it asks its environment who acts, and never
 // takes the agent for the person (TF2).
 func AgentEnv(env map[string]string, session string) map[string]string {
-	out := WithChat(env, session)
-	out[SessionVar], out[withinVar] = session, "1"
+	out := chatwords.WithChat(env, session)
+	out[chatwords.SessionVar], out[withinVar] = session, "1"
 	return out
 }
 
 // withinVar is set in each program that a Claude Code session starts.
 const withinVar = "CLAUDECODE"
 
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
+// Caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
 // session started with no chat says so (Within).
-func caller(env map[string]string) sio.Caller {
-	if c := env[chatVar]; c != "" {
+func (dialect) Caller(env map[string]string) sio.Caller {
+	if c := env[chatwords.ChatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: env[SessionVar] != "" || env[withinVar] != ""}
+	return sio.Caller{By: "person", Within: env[chatwords.SessionVar] != "" || env[withinVar] != ""}
 }
 
 // SpawnDepth gives the spawn depth: the setting's whole number, else 1.
@@ -223,24 +223,12 @@ func (dialect) Folders(env map[string]string) []string {
 	return out
 }
 
-// The words of package chatwords, for who reads this package too.
-const (
-	SessionVar      = chatwords.SessionVar
-	chatVar         = chatwords.ChatVar
-	ErrNoTranscript = chatwords.ErrNoTranscript
-)
-
-func WithChat(env map[string]string, chat string) map[string]string {
-	return chatwords.WithChat(env, chat)
-}
-func ProjectFolder(root string) string { return chatwords.ProjectFolder(root) }
-
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
-func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
+// Starter: see sio.Harness.
 func (dialect) Starter(env map[string]string) string {
-	return cmp.Or(env[chatVar], env[SessionVar])
+	return cmp.Or(env[chatwords.ChatVar], env[chatwords.SessionVar])
 }
 
 // Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
@@ -261,16 +249,24 @@ func NewReal(root string, env map[string]string) Real {
 
 // folders are the folders that hold the project's transcripts: the folder of the transcript a hook event named,
 // and the project's folder under Config.
-func (r Real) folders(at string) []string {
-	var out []string
-	if at != "" {
-		out = append(out, filepath.Dir(at))
-	}
-	if r.Config != "" && r.Root != "" {
-		out = append(out, filepath.Join(r.Config, "projects", ProjectFolder(r.Root)))
+func (r Real) folders(at string) (out []string) {
+	for _, file := range []string{at, r.chat("any")} {
+		if file != "" {
+			out = append(out, filepath.Dir(file))
+		}
 	}
 	return out
 }
+
+// chat gives the file with the transcript of the chat; "" where the adapter knows no folder or chat.
+func (r Real) chat(chat string) string {
+	if chat == "" || r.Config == "" || r.Root == "" {
+		return ""
+	}
+	return filepath.Join(r.Config, "projects", chatwords.ProjectFolder(r.Root), chat+".jsonl")
+}
+
+func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
 
 func (Real) Export(env map[string]string) (string, error) {
 	p := env[exportVar]
@@ -298,10 +294,7 @@ func (Real) Path(env map[string]string, dir string) error {
 		return err
 	}
 	_, err = f.WriteString(pathLine(dir) + "\n")
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	return err
+	return errors.Join(err, f.Close())
 }
 
 // WorkFolders reads permissions.additionalDirectories of Claude Code's settings files: the project's
@@ -318,10 +311,7 @@ func (r Real) WorkFolders(env map[string]string) []string {
 	}
 	var out []string
 	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
+		b, _ := os.ReadFile(f)
 		out = append(out, workFolders(b, r.Root, sio.Home(env))...)
 	}
 	return out
@@ -373,10 +363,8 @@ func (r Real) Version(env map[string]string, chat, at string) string {
 	if v, err := newest(at); err == nil {
 		return v
 	}
-	for _, d := range r.folders("") {
-		if v, err := newest(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return v
-		}
+	if v, err := newest(r.chat(chat)); err == nil {
+		return v
 	}
 	return named(env)
 }
@@ -412,12 +400,11 @@ func newest(p string) (string, error) {
 }
 
 func (r Real) Transcript(chat string) ([]string, error) {
-	for _, d := range r.folders("") {
-		if b, err := os.ReadFile(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return lines(string(b)), nil
-		}
+	b, err := os.ReadFile(r.chat(chat))
+	if err != nil {
+		return nil, sio.ErrNoTranscript
 	}
-	return nil, ErrNoTranscript
+	return lines(string(b)), nil
 }
 
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
@@ -482,19 +469,13 @@ func after(all map[string][]string, since time.Time) (map[string][]string, error
 		}
 	}
 	if len(out) == 0 {
-		return nil, ErrNoTranscript
+		return nil, sio.ErrNoTranscript
 	}
 	return out, nil
 }
 
 func lines(s string) []string {
-	var out []string
-	for _, l := range strings.Split(s, "\n") {
-		if strings.TrimSpace(l) != "" {
-			out = append(out, l)
-		}
-	}
-	return out
+	return slices.DeleteFunc(strings.Split(s, "\n"), func(l string) bool { return strings.TrimSpace(l) == "" })
 }
 
 // Fake is the harness of a test. Recorded holds the recorded events by file name without ".json"
@@ -592,7 +573,7 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Answers = append(f.Answers, a)
-	return f.dialect.Answer(a)
+	return answer(a)
 }
 
 func (f *Fake) Version(env map[string]string, chat, _ string) string {
@@ -602,7 +583,7 @@ func (f *Fake) Version(env map[string]string, chat, _ string) string {
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Chats[chat]
 	if !ok {
-		return nil, ErrNoTranscript
+		return nil, sio.ErrNoTranscript
 	}
 	return t, nil
 }

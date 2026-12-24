@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/io/files/owns"
 	sio "se/internal/io/port"
 )
 
@@ -115,14 +116,20 @@ func (m *Memory) Beside(name string, make func() any) any {
 	return m.other[name]
 }
 
-// The questions to a door that remembers, whatever door it is (package port).
-func Patient(f sio.Files) sio.Files   { return sio.Patient(f) }
-func Hurried(f sio.Files) sio.Files   { return sio.Hurried(f) }
-func Learn(f sio.Files, share []byte) { sio.Learn(f, share) }
-
 // Pace gives r for a reader that waits a moment rather than open a file for nothing: for the kept memory at a start, and for a
 // file that changed just now. Or for one that does not.
 func (r Real) Pace(patient bool) sio.Files { r.patient = patient; return r }
+
+// Of gives the memory that a part of SE got as something it only hands on (module.Memory); nil: none.
+func Of(kept interface {
+	Beside(name string, make func() any) any
+}) *Memory {
+	m, _ := kept.(*Memory)
+	return m
+}
+
+// IsProject says whether the folder top holds an SE project (sio.IsProject).
+func (m *Memory) IsProject(top string) bool { return sio.IsProject(Real{Root: top, Memory: m}) }
 
 // place is where the memory of one project is kept.
 type place struct {
@@ -156,8 +163,11 @@ func stamp(full string) (s Stamp, ok bool, err error) {
 // errNoFile says that a pipe or a device stands there, or a link to one: a read of it can wait for ever.
 var errNoFile = errors.New("no regular file")
 
-// read is readFile, and reads a pipe or a device too.
+// read is readFile, and reads a pipe or a device too. With no memory it opens the file.
 func (m *Memory) read(full string, patient bool) ([]byte, error) {
+	if m == nil {
+		return ReadWhole(full)
+	}
 	b, err := m.readFile(full, patient)
 	if errors.Is(err, errNoFile) {
 		return ReadWhole(full)
@@ -251,11 +261,10 @@ func (m *Memory) again(full string) bool {
 
 // stamp gives the stamp of the kept memory; the zero one when there is none.
 func (p place) stamp() Stamp {
-	fi, err := os.Stat(filepath.Join(p.dir, p.name))
-	if err != nil {
-		return Stamp{}
+	if fi, err := os.Stat(filepath.Join(p.dir, p.name)); err == nil {
+		return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
 	}
-	return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
+	return Stamp{}
 }
 
 // shareMost is the most bytes of one share: it goes in a message of the hub, which holds 8 MB, as text.
@@ -283,7 +292,7 @@ func (r Real) Share(ps []string) []byte {
 	}
 	out, size := map[string]Known{}, 0
 	for _, p := range ps {
-		if k, ok := r.Memory.get(r.full(p, repo)); ok && k.holds() {
+		if k, ok := r.Memory.get(r.full(p, true)); ok && k.holds() {
 			if size+len(k.Data) <= shareMost {
 				out[p] = k
 				size += len(k.Data)
@@ -309,7 +318,7 @@ func (r Real) Learn(share []byte) {
 	r.Memory.mu.Lock()
 	defer r.Memory.mu.Unlock()
 	for p, k := range in {
-		if full := r.full(p, repo); k.At > r.Memory.files[full].At {
+		if full := r.full(p, true); k.At > r.Memory.files[full].At {
 			r.Memory.files[full] = k
 			r.Memory.grow()
 		}
@@ -358,7 +367,7 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 		default:
 		}
 		rel, in := strings.CutPrefix(full, p.top+string(filepath.Separator))
-		if rel = filepath.ToSlash(rel); !in || !k.holds() || IsLocal(p.local, rel) || IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
+		if rel = filepath.ToSlash(rel); !in || !k.holds() || owns.IsLocal(p.local, rel) || owns.IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
 			continue
 		}
 		if s, ok, _ := stamp(full); ok && s == k.Stamp {
@@ -405,7 +414,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+TempMark) {
+		if owns.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+tempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}
@@ -442,13 +451,8 @@ func (m *Memory) End() {
 // recall counts an open, and takes in the kept memory when it is time.
 func (m *Memory) recall() bool {
 	m.mu.Lock()
-	p := m.place
-	if m.left > 0 {
-		m.left--
-	} else {
-		p = nil
-	}
-	now := p != nil && m.left == 0
+	p, now := m.place, m.place != nil && m.left == 1
+	m.left = max(m.left-1, 0)
 	m.mu.Unlock()
 	if !now {
 		return false

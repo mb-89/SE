@@ -1,10 +1,10 @@
 package programs
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -75,23 +75,32 @@ type tailBuffer struct {
 func (t *tailBuffer) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.b = append(t.b, p...)
-	if len(t.b) > 1<<14 {
-		t.b = append([]byte(nil), t.b[len(t.b)-1<<13:]...)
+	if t.b = append(t.b, p...); len(t.b) > 1<<14 {
+		t.b = slices.Clone(t.b[len(t.b)-1<<13:])
 	}
 	return len(p), nil
+}
+
+func (t *tailBuffer) lines() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.Split(strings.TrimSpace(string(t.b)), "\n")
+}
+
+// String gives the last five lines.
+func (t *tailBuffer) String() string {
+	ls := t.lines()
+	return strings.TrimSpace(strings.Join(ls[max(len(ls)-5, 0):], "\n"))
 }
 
 // last gives what the program said at its end: the line of a panic or a fatal error, else the last line that is not
 // empty.
 func (t *tailBuffer) last() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	lines := bytes.Split(bytes.TrimSpace(t.b), []byte("\n"))
-	for _, l := range lines {
-		if bytes.HasPrefix(l, []byte("panic: ")) || bytes.HasPrefix(l, []byte("fatal error: ")) {
-			return strings.TrimSpace(string(l))
+	ls := t.lines()
+	for _, l := range ls {
+		if strings.HasPrefix(l, "panic: ") || strings.HasPrefix(l, "fatal error: ") {
+			return strings.TrimSpace(l)
 		}
 	}
-	return strings.TrimSpace(string(lines[len(lines)-1]))
+	return strings.TrimSpace(ls[len(ls)-1])
 }

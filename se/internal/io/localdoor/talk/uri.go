@@ -40,3 +40,6 @@ func URIOf(top, p string) string {
 	}
 	return "file://" + host + "/" + strings.Join(parts, "/")
 }
+
+// LSPCapabilities are what SE's language server can do: it takes the whole text at each change, and offers values.
+const LSPCapabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}}`

@@ -48,20 +48,15 @@ const what = windows.FILE_NOTIFY_CHANGE_FILE_NAME | windows.FILE_NOTIFY_CHANGE_D
 
 // Open starts a watcher on the tree under root, except .git.
 func Open(root string) (*Real, error) {
-	abs, err := filepath.Abs(root)
-	if err != nil {
+	r := &Real{dirs: map[string]bool{}}
+	if err := r.open(root); err != nil {
 		return nil, err
 	}
-	was, err := os.Stat(abs)
-	if err != nil || !was.IsDir() {
-		return nil, fmt.Errorf("watch: %s is not a folder", root)
-	}
-	os.SameFile(was, was) // Windows reads which folder it is now, not at the first comparison
-	name, err := windows.UTF16PtrFromString(abs)
+	os.SameFile(r.was, r.was) // Windows reads which folder it is now, not at the first comparison
+	name, err := windows.UTF16PtrFromString(r.root)
 	if err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
-	r := &Real{tree: tree{root: abs, was: was, out: make(chan sio.Change, buffer), done: make(chan struct{})}, dirs: map[string]bool{}}
 	r.h, err = windows.CreateFile(name, windows.FILE_LIST_DIRECTORY,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OVERLAPPED, 0)
@@ -79,7 +74,7 @@ func Open(root string) (*Real, error) {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
 	for _, d := range []string{".git", ".se"} {
-		if fi, err := os.Stat(filepath.Join(abs, d)); err == nil && fi.IsDir() {
+		if fi, err := os.Stat(filepath.Join(r.root, d)); err == nil && fi.IsDir() {
 			r.mark = fmt.Sprintf("%s/%s%d-%d"+owns.TempMark, d, marks, os.Getpid(), uintptr(r.h))
 			break
 		}
@@ -206,10 +201,8 @@ func (r *Real) change(action uint32, rel string) {
 
 // Mark makes the file of the mark n; its event becomes the mark. In another folder at the root its event never comes.
 func (r *Real) Mark(n uint64) error {
-	select {
-	case <-r.done:
+	if r.closed() {
 		return os.ErrClosed
-	default:
 	}
 	if r.mark == "" {
 		return errors.New("watch: no place for a mark") // only run sends: it closes the channel at its end

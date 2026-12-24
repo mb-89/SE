@@ -14,7 +14,7 @@ import (
 	"se/internal/agent/plugin"
 	"se/internal/agent/statusbar"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/localdoor/talk"
 	"se/internal/resolve"
 )
@@ -115,7 +115,7 @@ func ensureDoor(x sio.IO, renew bool) error {
 		return err
 	}
 	p := doorPath(x)
-	if err := x.Files.Write(p, talk.Config{Port: port, Token: token}.Bytes(), files.Installer); err != nil {
+	if err := x.Files.Write(p, talk.Config{Port: port, Token: token}.Bytes(), owns.Installer); err != nil {
 		return err
 	}
 	if x.OS != nil {
@@ -132,7 +132,7 @@ func isolated(x sio.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 func register(x sio.IO, h string, l lock) error {
 	if h != "claude" {
 		for name, b := range agents() {
-			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
+			if err := x.Files.Write(x.Home+agentDir(h)+name, b, owns.Installer); err != nil {
 				return err
 			}
 		}
@@ -150,7 +150,7 @@ func register(x sio.IO, h string, l lock) error {
 	var gone []string
 	for _, p := range there {
 		if _, keep := want[p]; !keep && !toolSkill(x, p) {
-			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
+			if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
 				return err
 			}
 			gone = append(gone, p)
@@ -160,7 +160,7 @@ func register(x sio.IO, h string, l lock) error {
 		return err
 	}
 	for p, b := range want {
-		if err := x.Files.Write(dir+p, b, files.Installer); err != nil {
+		if err := x.Files.Write(dir+p, b, owns.Installer); err != nil {
 			return err
 		}
 	}
@@ -174,16 +174,16 @@ func register(x sio.IO, h string, l lock) error {
 func unregister(x sio.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
-			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err := x.Files.Remove(x.Home+agentDir(h)+name, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err := x.Files.Remove(doorPath(x), owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
-	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), files.Installer)
+	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), owns.Installer)
 }
 
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
@@ -262,5 +262,5 @@ func ToolSkill(x sio.IO, name string) error {
 	if b, err := x.Files.Read(pluginDir(x) + p); err == nil && bytes.Equal(b, text) {
 		return nil
 	}
-	return x.Files.Write(pluginDir(x)+p, text, files.Installer)
+	return x.Files.Write(pluginDir(x)+p, text, owns.Installer)
 }

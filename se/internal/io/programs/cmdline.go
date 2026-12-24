@@ -104,3 +104,11 @@ func ChildEnv(base []string, hub map[string]string) []string {
 	}
 	return out
 }
+
+// without gives a copy of the environment env with no variable whose name drop says yes to.
+func without(env []string, drop func(name string) bool) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return drop(k)
+	})
+}

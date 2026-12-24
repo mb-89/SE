@@ -55,7 +55,7 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}
 		h.Last(func() (func(), error) {
-			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port, h.Refused)
+			notes := c.bandNotes(files.Of(h.Memory), h.Env, clock.Real{}, socket.Port, h.Refused)
 			stop, err := c.openDoor(h, socket, above, notes)
 			band(h, notes, above) // after the door: the feed names the one that opened
 			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)

@@ -1,4 +1,5 @@
-// Package owns says who owns which path, and reads a folder as a whole: what a module needs of files that opens none itself.
+// Package owns says who owns which path, and what a write may touch: the rules that the files on the disk and the fake check alike
+// (package files). It also reads a folder as a whole. A module that opens no file itself needs no more.
 package owns
 
 import (
@@ -12,6 +13,9 @@ import (
 
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
 type Owners map[string]string
+
+// Installer is the one module that writes the installation (C01).
+const Installer = "install"
 
 // Root is the key of the owner of every path that no other key names: the shortest prefix (SET1.1, documents).
 const Root = "/"

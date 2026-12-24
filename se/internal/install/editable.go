@@ -17,7 +17,6 @@ import (
 	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/owns"
 	"se/internal/io/port"
 	"se/internal/msg"
@@ -338,13 +337,13 @@ func writeRecord(x sio.IO, r hub.Record) error {
 		if errors.Is(err, sio.ErrNotFound) {
 			return nil
 		}
-		return x.Files.Remove(recordPath, files.Installer)
+		return x.Files.Remove(recordPath, owns.Installer)
 	}
 	b, _ := json.MarshalIndent(r, "", " ")
 	if b = append(b, '\n'); err == nil && bytes.Equal(old, b) {
 		return nil
 	}
-	return x.Files.Write(recordPath, b, files.Installer)
+	return x.Files.Write(recordPath, b, owns.Installer)
 }
 
 // editable is `RUNME setup install --editable <folder>`: it tags the component of the folder and gets it ready.

@@ -23,6 +23,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -281,7 +282,7 @@ func (r *Real) all() []string { return r.pathspec([]string{"."}) }
 func (r *Real) pathspec(paths []string) []string {
 	out := []string{"--"}
 	for _, p := range paths {
-		if !files.IsLocal(r.Local, p) {
+		if !owns.IsLocal(r.Local, p) {
 			out = append(out, p)
 		}
 	}

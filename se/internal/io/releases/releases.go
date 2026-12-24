@@ -83,15 +83,12 @@ func (f *Fake) Package(name string) (string, error) {
 
 // Compare compares two versions part by part as numbers ("3.9" < "3.10").
 func Compare(a, b string) int {
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < len(pa) || i < len(pb); i++ {
-		var x, y int
-		if i < len(pa) {
-			x, _ = strconv.Atoi(pa[i])
-		}
-		if i < len(pb) {
-			y, _ = strconv.Atoi(pb[i])
-		}
+	for a != "" || b != "" {
+		var pa, pb string
+		pa, a, _ = strings.Cut(a, ".")
+		pb, b, _ = strings.Cut(b, ".")
+		x, _ := strconv.Atoi(pa)
+		y, _ := strconv.Atoi(pb)
 		if x != y {
 			return x - y
 		}

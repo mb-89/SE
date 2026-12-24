@@ -4,12 +4,12 @@
 package osdoor
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -105,7 +105,7 @@ func run(m string, args []string, start func(string, []string) (sio.Result, erro
 	if r.Exit == 0 {
 		return nil
 	}
-	return fmt.Errorf("%s", firstLine(r.Stderr+"\n"+r.Stdout, r.Exit))
+	return errors.New(firstLine(r.Stderr+"\n"+r.Stdout, r.Exit))
 }
 
 // firstLine gives the first line of the output that says something: not empty, not apt's CLI warning.
@@ -138,30 +138,25 @@ type Fake struct {
 	mu     sync.Mutex // guards the maps below and Installed: two parts of SE use the system at the same time
 	taught map[string]sio.Result
 	env    map[string]string
-	locked map[string]bool
+	held   map[string]bool
 }
 
 // NewFake gives the fake of the operating system name.
 func NewFake(name string) *Fake {
 	v := map[string]string{"linux": "Ubuntu 24.04", "windows": "11 24H2"}[name]
 	return &Fake{OS: name, Version: v, Installed: map[string]string{}, Takes: map[string]int{}, FailOut: map[string]string{},
-		taught: map[string]sio.Result{}, env: map[string]string{}, locked: map[string]bool{}}
+		taught: map[string]sio.Result{}, env: map[string]string{}, held: map[string]bool{}}
 }
 
 // Teach makes the fake answer a program run: line is the program and its arguments, joined with spaces. A run
 // answers from the longest taught line that is the run's line or its first words.
-func (f *Fake) Teach(line string, r sio.Result) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.taught[line] = r
-}
+func (f *Fake) Teach(line string, r sio.Result) { f.locked(func() { f.taught[line] = r }) }
+
+// locked does do with the lock held.
+func (f *Fake) locked(do func()) { f.mu.Lock(); defer f.mu.Unlock(); do() }
 
 // SetEnv sets a variable of the fake's process environment.
-func (f *Fake) SetEnv(key, value string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.env[key] = value
-}
+func (f *Fake) SetEnv(key, value string) { f.locked(func() { f.env[key] = value }) }
 
 func (f *Fake) Name() (string, string, error) { return f.OS, f.Version, nil }
 
@@ -172,36 +167,23 @@ func (f *Fake) Abs(p string) (string, error) {
 	if strings.HasPrefix(p, "/") || (len(p) > 2 && p[1] == ':') {
 		return p, nil
 	}
-	root := map[string]string{"windows": `C:\work`}[f.OS]
-	if root == "" {
-		root = "/work"
-	}
-	return sys(f.OS).join(root, p), nil
+	return sys(f.OS).join(cmp.Or(map[string]string{"windows": `C:\work`}[f.OS], "/work"), p), nil
 }
 
 func (f *Fake) Start(program string, args []string, _ map[string]string, _ string) (sio.Result, error) {
 	line := strings.TrimSpace(program + " " + strings.Join(args, " "))
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var keys []string
-	for k := range f.taught {
-		if line == k || strings.HasPrefix(line, k+" ") {
-			keys = append(keys, k)
+	for k := line; k != ""; k = k[:max(strings.LastIndex(k, " "), 0)] { // the line, then its first words
+		if r, ok := f.taught[k]; ok {
+			return r, nil
 		}
 	}
-	if len(keys) == 0 {
-		// The fake's own shell answers echo.
-		if sh, flag := sys(f.OS).shell(); program == sh && len(args) == 2 && args[0] == flag && strings.HasPrefix(args[1], "echo ") {
-			end := map[string]string{"windows": "\r\n"}[f.OS]
-			if end == "" {
-				end = "\n"
-			}
-			return sio.Result{Stdout: strings.TrimPrefix(args[1], "echo ") + end}, nil
-		}
-		return sio.Result{}, fmt.Errorf("not taught: %s", line)
+	// The fake's own shell answers echo.
+	if sh, flag := sys(f.OS).shell(); program == sh && len(args) == 2 && args[0] == flag && strings.HasPrefix(args[1], "echo ") {
+		return sio.Result{Stdout: strings.TrimPrefix(args[1], "echo ") + map[bool]string{true: "\r\n", false: "\n"}[f.OS == "windows"]}, nil
 	}
-	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
-	return f.taught[keys[0]], nil
+	return sio.Result{}, fmt.Errorf("not taught: %s", line)
 }
 
 func (f *Fake) Env(key string) (string, bool, error) {
@@ -224,15 +206,11 @@ func (f *Fake) Lock(path string) (func(), error) {
 func (f *Fake) TryLock(path string) (func(), bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.locked[path] {
+	if f.held[path] {
 		return nil, true, nil
 	}
-	f.locked[path] = true
-	return func() {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		delete(f.locked, path)
-	}, false, nil
+	f.held[path] = true
+	return func() { f.locked(func() { delete(f.held, path) }) }, false, nil
 }
 
 // Mode sets the mode of a file on disk; a path that is not on disk is a file of the files fake: nothing to set.
@@ -270,9 +248,7 @@ func (f *Fake) Remove(pkg string) error {
 	if err := f.op("remove", pkg, m, args); err != nil {
 		return err
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.Installed, pkg)
+	f.locked(func() { delete(f.Installed, pkg) })
 	return nil
 }
 

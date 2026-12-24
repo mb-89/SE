@@ -22,6 +22,8 @@ const (
 	ErrNotFound       = Err("not found")
 	ErrNotImplemented = Err("not implemented")
 	ErrNotInstalled   = Err("is not installed")
+	// ErrNoTranscript: the chat has no transcript (C31).
+	ErrNoTranscript = Err("no session log; check the harness log setting")
 	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
 	// and runs SE's commands through the tools of `se mcp` (C29).
 	ErrNoRewrite = Err("this harness cannot rewrite a shell call")
@@ -426,7 +428,9 @@ func WingetID(pkg string) string {
 const (
 	HubTokenEnv     = "SE_WORKSPACE_TOKEN" // the token of the workspace
 	HubWorkspaceEnv = "SE_WORKSPACE"       // its name
-	HubDirEnv       = "SE_HUB_DIR"         // the runtime folder of the hub
+	// The runtime folder of the hub of a test or development SE (hub.DirEnv): the local door then takes a random port and keeps its
+	// config in that folder (H4).
+	HubDirEnv = "SE_HUB_DIR"
 )
 
 // Hub is the machine's hub door (HUB1 D4). It opens the port of an element instance, by the instance's name in

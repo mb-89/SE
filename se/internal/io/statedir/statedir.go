@@ -19,36 +19,14 @@ import (
 
 	"se/internal/io/files"
 	sio "se/internal/io/port"
-	"se/internal/io/statedir/where"
 )
-
-// Root is where.Root.
-func Root(o sio.OS, workspace string) (string, error) { return where.Root(o, workspace) }
 
 // Outside refuses dir when it is repo or lies below it, also through a link. what names the folder in the refusal.
 func Outside(dir, repo, what string) error {
 	if err := outside(filepath.Clean(dir), filepath.Clean(repo), what); err != nil {
 		return err
 	}
-	return outside(resolved(dir), resolved(repo), what)
-}
-
-// resolved gives p with the links of its deepest existing folder resolved, so a link into the repository is seen
-// before any folder is made.
-func resolved(p string) string {
-	p = filepath.Clean(p)
-	var rest []string
-	for {
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			return filepath.Join(append([]string{r}, rest...)...)
-		}
-		parent := filepath.Dir(p)
-		if parent == p {
-			return filepath.Join(append([]string{p}, rest...)...)
-		}
-		rest = append([]string{filepath.Base(p)}, rest...)
-		p = parent
-	}
+	return outside(files.RealPath(filepath.Clean(dir)), files.RealPath(filepath.Clean(repo)), what) // before any folder is made
 }
 
 func outside(dir, repo, what string) error {
@@ -62,14 +40,10 @@ func outside(dir, repo, what string) error {
 	return nil
 }
 
-// name refuses a file name that is not one plain name.
-func name(n string) error { return FileName("the state file", n) }
-
-// FileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator. what names the
-// name in the refusal.
-func FileName(what, n string) error {
+// name refuses a file name that is not one plain name: empty, ".", "..", or with a path separator.
+func name(n string) error {
 	if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\:`) {
-		return fmt.Errorf("%s %q is no file name", what, n)
+		return fmt.Errorf("the state file %q is no file name", n)
 	}
 	return nil
 }

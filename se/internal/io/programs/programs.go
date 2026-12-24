@@ -35,6 +35,7 @@ func List() []string {
 // into the person's workspace.
 func joins(name string) bool { return slices.Contains([]string{"claude", "copilot", "sh"}, name) }
 
+// onList refuses a program that is not on the list; nil: the default List.
 func onList(list []string, name string) error {
 	if list == nil {
 		list = List()
@@ -79,19 +80,15 @@ func (r Real) On(path string) Real {
 	if r.Env == nil {
 		r.Env = os.Environ()
 	}
-	r.Env = append(without(r.Env, isPath), "PATH="+path)
+	r.Env = append(slices.DeleteFunc(slices.Clone(r.Env), isPath), "PATH="+path)
 	return r
 }
 
-// isPath says whether k is the name of the PATH: Windows writes it as Path too.
-func isPath(k string) bool { return strings.EqualFold(k, "PATH") }
-
-// without gives the environment env with no variable whose name drop says yes to.
-func without(env []string, drop func(name string) bool) []string {
-	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return drop(nameOf(kv)) })
+// isPath says whether kv is the PATH of an environment: Windows writes the name as Path too.
+func isPath(kv string) bool {
+	k, _, _ := strings.Cut(kv, "=")
+	return strings.EqualFold(k, "PATH")
 }
-
-func nameOf(kv string) string { k, _, _ := strings.Cut(kv, "="); return k }
 
 // look finds the program name on the PATH of Env, else on that of this process; a name with a folder is its path. On
 // Windows, Git brings sh and leaves it off the PATH.
@@ -101,7 +98,7 @@ func (r Real) look(name string) (string, error) {
 	}
 	path := os.Getenv("PATH")
 	find := exec.LookPath
-	if i := slices.IndexFunc(r.Env, func(kv string) bool { return isPath(nameOf(kv)) }); i >= 0 {
+	if i := slices.IndexFunc(r.Env, isPath); i >= 0 {
 		_, path, _ = strings.Cut(r.Env[i], "=")
 		find = func(name string) (string, error) { return on(path, name) }
 	}
@@ -134,14 +131,7 @@ func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) 
 // Interactive: see sio.Programs. The streams are the caller's: a terminal the caller hands over (os.Stdin and
 // os.Stdout) reaches the program as it is.
 func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	if err := onList(r.List, name); err != nil {
-		return 0, err
-	}
-	p, err := r.look(name)
-	if err != nil {
-		return 0, missing(name)
-	}
-	c, err := r.command(name, p, args, nil, joins(name))
+	c, err := r.listed(name, args, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -168,11 +158,11 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	if err != nil {
 		return 0, err
 	}
-	return asCaller(c, stdin, stdout, stderr) // a side tool runs where the person called it (F62.a)
+	return handOver(c, stdin, stdout, stderr) // a side tool runs where the person called it (F62.a)
 }
 
-// asCaller runs c in the caller's own folder, with the caller's streams.
-func asCaller(c *exec.Cmd, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+// handOver runs c in the caller's own folder with the caller's streams.
+func handOver(c *exec.Cmd, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	c.Dir, c.Stdin, c.Stdout, c.Stderr = "", stdin, stdout, stderr
 	c.WaitDelay = time.Second // a reader that is no file may give nothing more, and hold the end of the program
 	return exitOf(c.Run())
@@ -330,16 +320,21 @@ func (r Real) command(name, path string, args []string, env []string, joins bool
 	return c, nil
 }
 
-// run runs the program; env, if set, is its whole environment.
-func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
+// listed builds the process of a program of the list, found on the PATH.
+func (r Real) listed(name string, args []string, env []string) (*exec.Cmd, error) {
 	if err := onList(r.List, name); err != nil {
-		return sio.Result{}, err
+		return nil, err
 	}
 	p, err := r.look(name)
 	if err != nil {
-		return sio.Result{}, missing(name)
+		return nil, missing(name)
 	}
-	c, err := r.command(name, p, args, env, joins(name))
+	return r.command(name, p, args, env, joins(name))
+}
+
+// run runs the program; env, if set, is its whole environment.
+func (r Real) run(name string, args []string, stdin string, env []string) (sio.Result, error) {
+	c, err := r.listed(name, args, env)
 	if err != nil {
 		return sio.Result{}, err
 	}
@@ -378,6 +373,9 @@ type Fake struct {
 	GOOS string
 }
 
+// locked does do with the lock held.
+func (f *Fake) locked(do func()) { f.mu.Lock(); defer f.mu.Unlock(); do() }
+
 func NewFake() *Fake {
 	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{},
 		tools: map[string]Program{}, mu: &sync.Mutex{}}
@@ -389,46 +387,27 @@ func Line(name string, args []string) string {
 }
 
 // Teach gives the answer to one command line ("go version").
-func (f *Fake) Teach(line string, r sio.Result) { set(f, f.lines, line, r) }
-
-func set[V any](f *Fake, in map[string]V, key string, v V) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	in[key] = v
-}
+func (f *Fake) Teach(line string, r sio.Result) { f.locked(func() { f.lines[line] = r }) }
 
 // TeachProgram gives a program that answers every command line of that name.
-func (f *Fake) TeachProgram(name string, p Program) { set(f, f.programs, name, p) }
+func (f *Fake) TeachProgram(name string, p Program) { f.locked(func() { f.programs[name] = p }) }
 
 // Missing marks a program as not installed.
-func (f *Fake) Missing(name string) { set(f, f.missing, name, true) }
+func (f *Fake) Missing(name string) { f.locked(func() { f.missing[name] = true }) }
 
 func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	seal := func(n int) {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		f.sealing += n
-	}
 	f.keep(&f.SealedLines, Line(name, args))
-	seal(1)
-	defer seal(-1)
+	f.locked(func() { f.sealing++ })
+	defer f.locked(func() { f.sealing-- })
 	return f.Run(name, args, stdin)
 }
 
 // InSealed says whether the running call came through Sealed: a taught program that reaches git or the network
 // fails there, as the real one would (C9).
-func (f *Fake) InSealed() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.sealing > 0
-}
+func (f *Fake) InSealed() (in bool) { f.locked(func() { in = f.sealing > 0 }); return in }
 
 // keep adds the line to the lines that the fake keeps.
-func (f *Fake) keep(lines *[]string, line string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	*lines = append(*lines, line)
-}
+func (f *Fake) keep(lines *[]string, line string) { f.locked(func() { *lines = append(*lines, line) }) }
 
 // Terminal is the stdin a taught program sees in an interactive run: the terminal was handed over (CR-13 #845).
 const Terminal = "<terminal>"
@@ -461,7 +440,7 @@ func write(r sio.Result, stdout, stderr io.Writer) {
 }
 
 // TeachTool gives the program that answers Tool for every built program of that file name (a path ends in /name).
-func (f *Fake) TeachTool(name string, p Program) { set(f, f.tools, name, p) }
+func (f *Fake) TeachTool(name string, p Program) { f.locked(func() { f.tools[name] = p }) }
 
 // Tool answers as the taught tool does, with the stdin Terminal, and keeps the command line in ToolLines. It
 // refuses a path outside Tools as Real does. Calls at the same time are safe.
@@ -469,10 +448,8 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 	if err := inCache(f.Tools, path); err != nil {
 		return 0, err
 	}
-	f.mu.Lock()
-	p, ok := f.tools[filepath.Base(path)]
-	f.mu.Unlock()
-	if !ok {
+	var p Program
+	if f.locked(func() { p = f.tools[filepath.Base(path)] }); p == nil {
 		return 0, notTaught(Line(path, args))
 	}
 	r := p(args, Terminal)
@@ -485,10 +462,9 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 func (f *Fake) Terminal(io.Reader) bool { return !f.Headless }
 
 // OnPath answers true for every program not marked missing: the fake machine has the programs a test needs.
-func (f *Fake) OnPath(name string, _ map[string]string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return !f.missing[name]
+func (f *Fake) OnPath(name string, _ map[string]string) (is bool) {
+	f.locked(func() { is = !f.missing[name] })
+	return is
 }
 
 // Where: see sio.Programs; each program that is not missing is in /bin.
@@ -503,9 +479,7 @@ func (f *Fake) Where(name string) (string, bool) {
 func (f *Fake) File(name string) string { return name + Exe(f.GOOS) }
 
 func (f *Fake) Detach(args []string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.Detached = append(f.Detached, args)
+	f.locked(func() { f.Detached = append(f.Detached, args) })
 	return nil
 }
 

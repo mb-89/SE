@@ -1,4 +1,4 @@
-package files
+package owns
 
 import "testing"
 
@@ -19,7 +19,7 @@ func TestDrivePathIsAbsolute(t *testing.T) {
 	if q, a, _ := r.where("docs/x.md"); a != repo || q != "docs/x.md" {
 		t.Errorf("a relative path: %s %v", q, a)
 	}
-	if !abs("c:/x") || abs("x:") || abs("ab/c") {
+	if !Abs("c:/x") || Abs("x:") || Abs("ab/c") {
 		t.Error("abs")
 	}
 }

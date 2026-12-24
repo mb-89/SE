@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"se/internal/io/files/owns"
 )
 
 // This file keeps Git away from what SE writes in a project for this machine only: the temp file of each write, and the
@@ -26,7 +28,10 @@ func (r Real) exclude(full string) {
 		return
 	}
 	list := excludes(r.Root)
-	if list == "" || r.lacks(r.read(list)) == "" {
+	if list == "" {
+		return
+	}
+	if now, _ := r.Memory.read(list, false); r.lacks(now) == "" {
 		return
 	}
 	unlock, err := r.lock(list)
@@ -47,22 +52,12 @@ func (r Real) exclude(full string) {
 	}
 }
 
-// read gives the bytes of the file full, from the memory while the file is the same; none for a file that does not read.
-func (r Real) read(full string) (b []byte) {
-	if r.Memory == nil {
-		b, _ = ReadWhole(full)
-	} else {
-		b, _ = r.Memory.read(full, false)
-	}
-	return b
-}
-
 // lacks gives the lines that the list does not have, with their head; "" for none.
 func (r Real) lacks(list []byte) string {
 	have := strings.Split(strings.ReplaceAll(string(list), "\r\n", "\n"), "\n")
 	out := []string{excludeHead}
-	if !slices.Contains(have, tempNames) {
-		out = append(out, tempNames)
+	if !slices.Contains(have, owns.TempNames) {
+		out = append(out, owns.TempNames)
 	}
 	for _, l := range r.Local {
 		if l = "/" + l; !slices.Contains(have, l) {

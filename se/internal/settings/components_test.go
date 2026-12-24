@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -381,7 +382,7 @@ func TestEditablePathMissingRefused(t *testing.T) {
 // C-12: the tag lives only in se.local.yaml, which holds nothing else, is never committed, and names only
 // components of the tree.
 func TestEditableOnlyInLocalFile(t *testing.T) {
-	if !files.IsLocal(resolve.BuiltinTable().Local, LocalFile) {
+	if !owns.IsLocal(resolve.BuiltinTable().Local, LocalFile) {
 		t.Errorf("%s is not a machine-local path: Git could take it", LocalFile)
 	}
 	for _, c := range []struct {

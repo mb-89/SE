@@ -22,9 +22,9 @@ import (
 // Judge is the part that runs in a program of its own (module.yaml apart), so that no fault of another part holds it (PS3.7).
 func Judge(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
+		project, _ := gate.Files(sentinel.ModuleName, h.Env, world.Disk(files.Of(h.Memory), h.Env, top), h.Refused).Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)
-		return Start(h.Memory, h.Env, top, hb, ms, h.Refused)
+		return Start(files.Of(h.Memory), h.Env, top, hb, ms, h.Refused)
 	})
 	return func() {}, nil
 }

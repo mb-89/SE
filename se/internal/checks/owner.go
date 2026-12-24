@@ -20,7 +20,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
@@ -427,7 +426,7 @@ func (o *Owner) pull() error {
 	if err != nil {
 		return err
 	}
-	files.Learn(o.x.Files, ch.Files)
+	sio.Learn(o.x.Files, ch.Files)
 	var tree map[string]bool // the files of the tree, asked at the first need
 	inTree := func() (map[string]bool, error) {
 		if tree != nil {
@@ -741,7 +740,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	defer o.mu.Unlock()
 	if !all && !trace { // a hook waits, after an edit or with a prompt
 		fs := o.x.Files
-		o.x.Files = files.Hurried(fs)
+		o.x.Files = sio.Hurried(fs)
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()

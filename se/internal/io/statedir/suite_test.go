@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/osdoor"
+	sio "se/internal/io/port"
+	"se/internal/io/statedir/where"
 )
 
 // door is what the suite drives.
@@ -183,7 +184,7 @@ func TestRoot(t *testing.T) {
 		for k, v := range c.env {
 			o.SetEnv(k, v)
 		}
-		if got, err := Root(o, "ws-1"); err != nil || got != c.want {
+		if got, err := where.Root(o, "ws-1"); err != nil || got != c.want {
 			t.Errorf("%s %v: %q %v; want %q", c.os, c.env, got, err, c.want)
 		}
 	}
@@ -192,7 +193,7 @@ func TestRoot(t *testing.T) {
 		if c.ws != "ws-1" {
 			o.SetEnv("HOME", "/home/p")
 		}
-		if got, err := Root(o, c.ws); err == nil {
+		if got, err := where.Root(o, c.ws); err == nil {
 			t.Errorf("%s with no home or a bad workspace %q: %q, no error", c.os, c.ws, got)
 		}
 	}

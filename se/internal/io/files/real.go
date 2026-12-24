@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/files/owns"
 	"se/internal/io/osdoor"
 	sio "se/internal/io/port"
 )
@@ -66,7 +67,7 @@ func (r Real) rules() Rules {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
-	r.Rules.real = realPath
+	r.Resolve = realPath
 	return r.Rules
 }
 
@@ -95,6 +96,9 @@ func realPath(p string) string {
 	}
 }
 
+// RealPath is realPath for another door.
+func RealPath(p string) string { return realPath(p) }
+
 // Same says whether a and b are names of one folder or file that is there.
 func Same(a, b string) bool {
 	x, err := os.Stat(filepath.FromSlash(a))
@@ -102,8 +106,8 @@ func Same(a, b string) bool {
 	return err == nil && no == nil && os.SameFile(x, y)
 }
 
-func (r Real) full(q string, a area) string {
-	if a == repo {
+func (r Real) full(q string, inRepo bool) string {
+	if inRepo {
 		return filepath.Join(r.Root, filepath.FromSlash(q))
 	}
 	return filepath.FromSlash(q)
@@ -111,27 +115,24 @@ func (r Real) full(q string, a area) string {
 
 // In is the module of the folder dir of the repository. All but the folder is as in r.
 func (r Real) In(dir string) (sio.Files, error) {
-	q, a, err := r.rules().where(dir)
-	if err == nil && (a != repo || q == ".") {
+	q, in, err := r.rules().Where(dir)
+	if err == nil && (!in || q == ".") {
 		err = &sio.Refused{Msg: dir + " is not a folder in the repository"}
 	}
 	if err != nil {
 		return nil, err
 	}
-	r.Root, r.Repo = r.full(q, a), ""
+	r.Root, r.Repo = r.full(q, in), ""
 	return r, nil
 }
 
-func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
+func (r Real) Rel(p string) (string, error) { return r.rules().Rel(p) }
 
-// Owner gives the module that owns p by the rules, or "".
-func (r Real) Owner(p string) string { return r.Rules.Owners.Owner(p) }
-
-func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, dirs) }
+func (r Real) Within(p string, dirs []string) bool { return r.rules().Within(p, dirs) }
 
 // Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
-	return r.rules().holder(p, func(dir string) (bool, bool) {
+	return r.rules().HolderBy(p, func(dir string) (bool, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
@@ -145,21 +146,17 @@ func (r Real) Folder(p string) bool {
 }
 
 func (r Real) Read(p string) ([]byte, error) {
-	q, a, err := r.rules().where(p)
+	q, in, err := r.rules().Where(p)
 	if err != nil {
 		return nil, err
 	}
-	full := r.full(q, a)
-	var b []byte
-	switch {
-	case r.Memory == nil: // the hub's own files are no files of a project
-		b, err = ReadWhole(full)
-	case a == repo:
-		if b, err = r.Memory.readFile(full, r.patient); errors.Is(err, errNoFile) {
-			return nil, &sio.Refused{Msg: p + " is no regular file"}
-		}
-	default:
-		b, err = r.Memory.read(full, r.patient)
+	read := r.Memory.read
+	if r.Memory != nil && in { // else it is no file of a project, such as one of the hub
+		read = r.Memory.readFile
+	}
+	b, err := read(r.full(q, in), r.patient)
+	if errors.Is(err, errNoFile) {
+		return nil, &sio.Refused{Msg: p + " is no regular file"}
 	}
 	if gone(err) {
 		return nil, sio.ErrNotFound
@@ -174,11 +171,11 @@ func gone(err error) bool {
 
 // Look: see sio.Files.
 func (r Real) Look(p string, most int) (int64, []byte, error) {
-	q, a, err := r.rules().where(p)
+	q, in, err := r.rules().Where(p)
 	if err != nil {
 		return 0, nil, err
 	}
-	fi, err := os.Lstat(r.full(q, a))
+	fi, err := os.Lstat(r.full(q, in))
 	switch {
 	case gone(err):
 		return 0, nil, sio.ErrNotFound
@@ -189,7 +186,7 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	case most == 0:
 		return fi.Size(), nil, nil
 	}
-	f, err := os.Open(r.full(q, a))
+	f, err := os.Open(r.full(q, in))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -202,12 +199,12 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 // does not happen changes nothing (C43).
 func (r Real) target(p, by string) (string, error) {
 	rl := r.rules()
-	q, err := rl.canWrite(p, by)
+	q, err := rl.CanWrite(p, by)
 	if err != nil {
 		return "", err
 	}
-	_, a, _ := rl.where(q)
-	return r.full(q, a), nil
+	_, in, _ := rl.Where(q)
+	return r.full(q, in), nil
 }
 
 // Write writes a temp file next to the file, then renames it over the file: a reader sees the old or the new
@@ -234,7 +231,7 @@ func (r Real) Remove(p, by string) error {
 
 // RemoveAll removes the folder dir and all in it.
 func (r Real) RemoveAll(dir, by string) error {
-	full, err := r.whole(dir, by)
+	full, err := r.Whole(dir, by)
 	if err != nil {
 		return err
 	}
@@ -270,7 +267,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 func Gone(full string) bool {
 	names, _ := os.ReadDir(filepath.Dir(full)) // before the look at the file: a file that comes between the two is there
 	next := slices.ContainsFunc(names, func(e fs.DirEntry) bool {
-		return IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+TempMark)
+		return owns.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+tempMark)
 	})
 	_, err := os.Stat(full)
 	return errors.Is(err, os.ErrNotExist) && !next
@@ -279,7 +276,7 @@ func Gone(full string) bool {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+TempMark+"*", mode&0o077 == 0)
+	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*", mode&0o077 == 0)
 	if err != nil {
 		return "", err
 	}
@@ -377,7 +374,7 @@ func (r Real) clock() sio.Clock {
 func (r Real) Append(p, line, by string) error {
 	full, err := r.target(p, by)
 	if err == nil {
-		err = oneLine(p, line)
+		err = owns.OneLine(p, line)
 	}
 	if err != nil {
 		return err
@@ -402,7 +399,7 @@ func (r Real) Append(p, line, by string) error {
 func (r Real) Head(p, first, by string) (string, error) {
 	full, err := r.target(p, by)
 	if err == nil {
-		err = oneLine(p, first)
+		err = owns.OneLine(p, first)
 	}
 	if err != nil {
 		return "", err
@@ -452,11 +449,11 @@ func Create(full, data string, mode os.FileMode) error {
 }
 
 func (r Real) List(dir string) ([]string, error) {
-	q, a, err := r.rules().where(dir)
+	q, in, err := r.rules().Where(dir)
 	if err != nil {
 		return nil, err
 	}
-	es, err := os.ReadDir(r.full(q, a))
+	es, err := os.ReadDir(r.full(q, in))
 	if gone(err) {
 		return nil, sio.ErrNotFound
 	}

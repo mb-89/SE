@@ -1,6 +1,6 @@
-// Package talk holds the words that the local door, who posts to it and who installs it have in common: the port and the token of
-// hook.json, the headers of a hook, the times that a caller waits, and the names of files as an editor writes them. It opens no
-// connection. A change of the door itself reaches none of who needs these words alone.
+// Package talk holds what both sides of the local door agree on (AB1.5): hook.json with the port and the token, the headers of a hook, how
+// long each side waits, and the names of files between an editor and SE. It opens no port and posts nothing, so who writes a hook or
+// reads an answer imports this package and not the door.
 package talk
 
 import (
@@ -64,20 +64,12 @@ func ConfigPath(env map[string]string, goos, home string) string {
 	if d := env[sio.HubDirEnv]; d != "" {
 		return d + "/hook.json"
 	}
-	var dir string
+	dir := cmp.Or(env["XDG_CONFIG_HOME"], home+"/.config")
 	switch goos {
 	case "windows":
-		dir = env["APPDATA"]
-		if dir == "" {
-			dir = home + "/AppData/Roaming"
-		}
+		dir = cmp.Or(env["APPDATA"], home+"/AppData/Roaming")
 	case "darwin", "ios":
 		dir = home + "/Library/Application Support"
-	default:
-		dir = env["XDG_CONFIG_HOME"]
-		if dir == "" {
-			dir = home + "/.config"
-		}
 	}
 	return dir + "/se/hook.json"
 }
@@ -117,6 +109,9 @@ func NewToken(r io.Reader) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// Addr is the loopback address of the port: the door listens on no other.
+func Addr(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
+
 // Wait is how long the harness waits for the answer to a hook event. A call or a prompt of the agent waits for SE no
 // longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
 // needs, has the time that git and the checks need on a slow machine. For an edit and a compaction it is shorter, as the
@@ -135,6 +130,10 @@ func Wait(event string) time.Duration {
 	}
 	return HookWait
 }
+
+// StartWait is how long a SessionStart waits for the hub that it started. Nearly each hub stands by then. On a busy
+// machine one takes longer (hub.startWait), but the person waits for this hook: it says NoAnswer, and the hub comes.
+const StartWait = 4 * time.Second
 
 // HookWait is how long each other hook waits for a hub that starts.
 const HookWait = 2 * time.Second
@@ -157,6 +156,11 @@ func Headers() map[string]string {
 		AgentHeader: "AI_AGENT", PathHeader: "PATH", EnvFileHeader: "CLAUDE_ENV_FILE"}
 }
 
+// NoAnswer is the notice of a SessionStart that no daemon answers in time (PS3.7): every call passes (DEC-U84) until one
+// does. A slow hub can still come, so the notice speaks of now.
+const NoAnswer = "SE does not answer yet: until it does, the sentinel checks no tool call; " +
+	"remedy: run se status, which starts SE; if it is refused, RUNME setup repair"
+
 // Unescape gives the value that a header of a hook carries. The harness writes a value as it is.
 func Unescape(s string) string {
 	if v, err := url.PathUnescape(s); err == nil {
@@ -176,6 +180,3 @@ func Event(in []byte) string {
 
 // Nobody is in each answer that the hub gives in place of the program that runs the door. The transcript of a session keeps it.
 const Nobody = "its parts start, or do not come back"
-
-// LSPCapabilities are what SE's language server can do: it takes the whole text at each change, and offers values.
-const LSPCapabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}}`

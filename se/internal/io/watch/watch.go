@@ -5,7 +5,9 @@ package watch
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,7 +25,7 @@ func here(root string, was os.FileInfo) bool {
 	return err == nil && os.SameFile(fi, was)
 }
 
-// tree is what Real has on each system.
+// tree is what the watchers of the systems share: the folder that is watched, and the way to the reader.
 type tree struct {
 	root string
 	was  os.FileInfo // the folder at root when the watch began
@@ -32,18 +34,42 @@ type tree struct {
 	done chan struct{}
 }
 
-func (r *tree) send(c sio.Change) {
+// open sets the tree at root.
+func (t *tree) open(root string) error {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	fi, err := os.Stat(abs)
+	if err != nil || !fi.IsDir() {
+		return fmt.Errorf("watch: %s is not a folder", root)
+	}
+	t.root, t.was, t.out, t.done = abs, fi, make(chan sio.Change, buffer), make(chan struct{})
+	return nil
+}
+
+func (t *tree) send(c sio.Change) {
 	select {
-	case r.out <- c:
-	case <-r.done:
+	case t.out <- c:
+	case <-t.done:
 	}
 }
 
-// Here says whether the folder is still the one that is watched.
-func (r *tree) Here() bool { return !r.gone.Load() && here(r.root, r.was) }
-
 // Changes gives the changes; the channel closes at Close.
-func (r *tree) Changes() <-chan sio.Change { return r.out }
+func (t *tree) Changes() <-chan sio.Change { return t.out }
+
+// Here says whether the folder is still the one that is watched.
+func (t *tree) Here() bool { return !t.gone.Load() && here(t.root, t.was) }
+
+// closed says whether Close was called.
+func (t *tree) closed() bool {
+	select {
+	case <-t.done:
+		return true
+	default:
+		return false
+	}
+}
 
 // skip tells whether a path relative to the root is not watched: .git, a folder or a file, and everything in it.
 func skip(rel string) bool {

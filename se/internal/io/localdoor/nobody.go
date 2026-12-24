@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"se/internal/io/localdoor/talk"
 	"strings"
 	"time"
 )
@@ -53,10 +54,10 @@ func nobody(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 64<<20))
-	event := Event(body)
-	a := map[string]any{"systemMessage": "SE did nothing for the hook " + event + ": " + Nobody + "; se status says more"}
+	event := talk.Event(body)
+	a := map[string]any{"systemMessage": "SE did nothing for the hook " + event + ": " + talk.Nobody + "; se status says more"}
 	if event == "PreToolUse" {
-		const text = "SE did not check this call, so it passes: " + Nobody
+		const text = "SE did not check this call, so it passes: " + talk.Nobody
 		a = map[string]any{"systemMessage": text, "hookSpecificOutput": map[string]any{"hookEventName": event,
 			"additionalContext": "[SE] not checked: " + text + ". No rule of SE looked at it; tell the person when it changed something"}}
 	}

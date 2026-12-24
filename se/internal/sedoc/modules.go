@@ -18,7 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	files "se/internal/io/files/owns" // under the name that the check of the doors looks for
+	"se/internal/io/files/owns"
 	"se/internal/keep"
 )
 
@@ -89,7 +89,7 @@ func DevFetch(name string, c Component) (fs.FS, error) {
 		if c.Path == "" {
 			return nil, fmt.Errorf("the module %s is dev: true and names no path", name)
 		}
-		return files.Folder(c.Path), nil
+		return owns.Folder(c.Path), nil
 	}
 	return nil, fmt.Errorf("the remote %s of the module %s cannot be checked out at %s: SE's version control door has no checkout of a remote tag; use dev: true with a local folder",
 		c.Remote, name, c.Version)
@@ -118,7 +118,7 @@ func TreeHash(fsys fs.FS) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return files.TreeHash(func(p string) ([]byte, error) { return fs.ReadFile(fsys, p) }, ps)
+	return owns.TreeHash(func(p string) ([]byte, error) { return fs.ReadFile(fsys, p) }, ps)
 }
 
 // Registry finds the template modules named in the components of se.yaml. It loads nothing that components does not

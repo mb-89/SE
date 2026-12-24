@@ -25,8 +25,6 @@ type (
 	Mark        = port.Mark
 	Moved       = port.Moved
 	OS          = port.OS
-	Proc        = port.Proc
-	Procs       = port.Procs
 	Programs    = port.Programs
 	RecordNames = port.RecordNames
 	Recorder    = port.Recorder
@@ -48,6 +46,7 @@ const (
 	ErrNoKey          = port.ErrNoKey
 	ErrNoPlace        = port.ErrNoPlace
 	ErrNoRewrite      = port.ErrNoRewrite
+	ErrNoTranscript   = port.ErrNoTranscript
 	ErrNotFound       = port.ErrNotFound
 	ErrNotImplemented = port.ErrNotImplemented
 	ErrNotInstalled   = port.ErrNotInstalled
@@ -86,3 +85,6 @@ func WingetID(pkg string) string                                        { return
 func WithTrailer(g port.Searcher, ref, key string, most int) ([]Commit, error) {
 	return port.WithTrailer(g, ref, key, most)
 }
+func Hurried(f Files) Files       { return port.Hurried(f) }
+func Learn(f Files, share []byte) { port.Learn(f, share) }
+func Patient(f Files) Files       { return port.Patient(f) }

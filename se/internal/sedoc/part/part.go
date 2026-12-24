@@ -22,7 +22,7 @@ import (
 // of doc/create, doc/patch, doc/get and doc/render in each workspace the hub opens (SET1.1, D1).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(func(top string, hb sio.Hub) func() { return start(h.Memory, env, top, hb, h.Refused) })
+	h.Each(func(top string, hb sio.Hub) func() { return start(files.Of(h.Memory), env, top, hb, h.Refused) })
 	return func() {}, nil
 }
 

@@ -18,7 +18,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"se/internal/io/files"
 	sio "se/internal/io/port"
 	"se/internal/msg"
 )
@@ -48,8 +47,14 @@ type Host struct {
 	Last func(start func() (stop func(), err error))
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
-	// Memory is what the process remembers of the files of the projects; nil: nothing.
-	Memory *files.Memory
+	// Memory is what the process remembers of the files of the projects.
+	Memory Memory
+}
+
+// Memory is what the process remembers of the files (files.Memory). A part hands it back to the door of the files (files.Of).
+type Memory interface {
+	Beside(name string, make func() any) any
+	IsProject(top string) bool
 }
 
 // Refused keeps what the gate refused a part (gate.For) as a finding of the machine: a part has no answer that a person reads.
@@ -63,10 +68,9 @@ func (h Host) Refused(err error) {
 		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
 }
 
-// IsProject says whether top holds an SE project (C13), by what the process remembers of its files.
-func (h Host) IsProject(top string) bool {
-	return sio.IsProject(files.Real{Root: top, Memory: h.Memory})
-}
+// IsProject says whether top holds an SE project (C13), by what the process remembers of its files. It needs Memory: who starts a part
+// gives it one.
+func (h Host) IsProject(top string) bool { return h.Memory.IsProject(top) }
 
 // Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.
 type Part func(h Host) (stop func(), err error)

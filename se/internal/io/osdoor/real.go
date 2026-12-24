@@ -1,7 +1,6 @@
 package osdoor
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"os"
@@ -25,18 +24,14 @@ func (Real) Name() (string, string, error) {
 	name := runtime.GOOS
 	switch name {
 	case "linux":
-		b, err := os.ReadFile("/etc/os-release")
-		if err == nil {
-			v := map[string]string{}
-			sc := bufio.NewScanner(bytes.NewReader(b))
-			for sc.Scan() {
-				if k, val, ok := strings.Cut(sc.Text(), "="); ok {
-					v[k] = strings.Trim(val, `"'`)
-				}
-			}
-			if s := strings.TrimSpace(v["NAME"] + " " + v["VERSION_ID"]); s != "" {
-				return name, s, nil
-			}
+		b, _ := os.ReadFile("/etc/os-release")
+		v := map[string]string{}
+		for l := range strings.Lines(string(b)) {
+			k, val, _ := strings.Cut(strings.TrimRight(l, "\r\n"), "=")
+			v[k] = strings.Trim(val, `"'`)
+		}
+		if s := strings.TrimSpace(v["NAME"] + " " + v["VERSION_ID"]); s != "" {
+			return name, s, nil
 		}
 	case "windows":
 		out, err := exec.Command("cmd", "/c", "ver").Output()
@@ -95,16 +90,10 @@ func (Real) Mode(path string, mode uint32) error { return chmod(path, mode) }
 func (Real) Lines(b []byte) ([]string, error) { return sys(runtime.GOOS).lines(b), nil }
 
 // Install installs the package through apt (Linux, with sudo when SE does not run as root) or winget (Windows).
-func (r Real) Install(pkg string) error {
-	m, args := sys(runtime.GOOS).manager(pkg)
-	return r.manage(m, args)
-}
+func (r Real) Install(pkg string) error { return r.manage(sys(runtime.GOOS).manager(pkg)) }
 
 // Remove removes the package through apt or winget.
-func (r Real) Remove(pkg string) error {
-	m, args := sys(runtime.GOOS).remover(pkg)
-	return r.manage(m, args)
-}
+func (r Real) Remove(pkg string) error { return r.manage(sys(runtime.GOOS).remover(pkg)) }
 
 // Users: see sio.OS. apt says what a removal would do, and does nothing.
 func (r Real) Users(pkg string) ([]string, error) {

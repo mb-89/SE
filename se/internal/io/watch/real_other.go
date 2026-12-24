@@ -29,22 +29,17 @@ type Real struct {
 	// mark then comes after a Lost.
 	blind error
 
-	mu     sync.Mutex // guards w and closed
-	w      *fsnotify.Watcher
-	closed bool
+	mu sync.Mutex // guards w, and the end
+	w  *fsnotify.Watcher
 }
 
 // Open starts a watcher on every folder under root, except .git. A folder made later is watched at once.
 func Open(root string) (*Real, error) {
-	abs, err := filepath.Abs(root)
+	r := &Real{}
+	err := r.open(root)
 	if err != nil {
 		return nil, err
 	}
-	fi, err := os.Stat(abs)
-	if err != nil || !fi.IsDir() {
-		return nil, fmt.Errorf("watch: %s is not a folder", root)
-	}
-	r := &Real{tree: tree{root: abs, was: fi, out: make(chan sio.Change, buffer), done: make(chan struct{})}}
 	if r.marks, err = os.MkdirTemp("", "se-watch-"); err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
@@ -64,7 +59,7 @@ func (r *Real) watch() error {
 	}
 	r.mu.Lock()
 	old := r.w
-	if r.closed {
+	if r.closed() {
 		r.mu.Unlock()
 		return errors.Join(os.ErrClosed, w.Close())
 	}
@@ -198,10 +193,8 @@ func (r *Real) marked(name string) {
 // Mark makes the file of the mark n; its event becomes the mark. The marks are not under the root, so a root that went with
 // the folder above it, which no event tells, gives an error.
 func (r *Real) Mark(n uint64) error {
-	select {
-	case <-r.done:
+	if r.closed() {
 		return os.ErrClosed
-	default:
 	}
 	if !r.Here() {
 		return fmt.Errorf("watch: %s is another folder now", r.root)
@@ -213,10 +206,9 @@ func (r *Real) Mark(n uint64) error {
 func (r *Real) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.closed {
+	if r.closed() {
 		return nil
 	}
-	r.closed = true
 	close(r.done)
 	return errors.Join(r.w.Close(), os.RemoveAll(r.marks))
 }

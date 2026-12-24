@@ -8,7 +8,6 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -27,7 +26,7 @@ func (r Real) Script(file string, args []string, stdin io.Reader, stdout, stderr
 	if err != nil {
 		return 0, err
 	}
-	return asCaller(c, stdin, stdout, stderr) // as without SE: a file that the caller names is found
+	return handOver(c, stdin, stdout, stderr) // a file that the caller names is found, as without SE
 }
 
 // script gives the command node <file> args for the file of the project.
@@ -41,9 +40,6 @@ func (r Real) script(file string, args []string) (*exec.Cmd, error) {
 	}
 	return r.command(node, p, append([]string{filepath.Join(r.Dir, filepath.FromSlash(file))}, args...), nil, false)
 }
-
-// saidLines is how many of the last lines on its error stream the error of a process that ended names.
-const saidLines = 5
 
 // Lines is a kept process of a tool file (sio.Lines): it starts at the first ask, answers one line for each line, and ends
 // after Idle with no ask. On Windows a process holds its folder, and a person could not rename the project.
@@ -203,12 +199,4 @@ func (p *running) end() error {
 	defer t.Stop()
 	_, _ = io.Copy(io.Discard, p.out)
 	return p.cmd.Wait() // it waits for the error stream too
-}
-
-// String gives the last lines that the process said.
-func (t *tailBuffer) String() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	ls := strings.Split(strings.TrimSpace(string(t.b)), "\n")
-	return strings.TrimSpace(strings.Join(ls[max(len(ls)-saidLines, 0):], "\n"))
 }
