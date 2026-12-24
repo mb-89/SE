@@ -172,6 +172,31 @@ func TestLoggedFixesGoToThePerson(t *testing.T) {
 	stands(t, x, "a late change", wstate.GateOpen, "gate-1", "a reviewer with a fresh context writes a new one")
 }
 
+// serves: F37.e
+// A checkpoint that says that SE's checks were enough lets the bless stand; with none it blesses nothing.
+func TestChecksLetTheBlessStand(t *testing.T) {
+	for _, blessed := range []bool{true, false} {
+		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
+		if blessed {
+			bless(t, x, "gate-1")
+		}
+		end(t, x, tree, "1.1", "ch1/a/a.md", "another layout")
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
+		model, err := Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line, no := (Late{Gate: model[2], Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil || line != "gate-1: no new review, nothing was touched" {
+			t.Fatal(line, no)
+		}
+		if blessed {
+			stands(t, x, "checked after the bless", wstate.GatePassed, "2.1", "")
+		} else {
+			stands(t, x, "checked with no bless", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+		}
+	}
+}
+
 // squash ends the work on the branch as GitHub does with a squash: one commit on main, with the message of the flow tool. With
 // step the bless is of that step, else of a card with no step.
 func squash(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, branch, step string, paths ...string) {
@@ -213,6 +238,10 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" || len(st.Open) > 0 {
 		t.Errorf("%+v, open %v", st.Blessed["gate-1"], st.Open)
 	}
+	squashed, err := g.Tip("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
 	// A card whose branch began on the branch of the gate brings the same checkpoints again.
 	if err := g.Checkout("work"); err != nil {
 		t.Fatal(err)
@@ -228,6 +257,44 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 		t.Fatal(err)
 	}
 	stands(t, x, "the same checkpoints again", wstate.GatePassed, "2.1", "")
+	// A card changes the chapter, SE's checks are enough, and its branch is squashed too.
+	end(t, x, tree, "1.1", "ch1/a/a.md", "another layout")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over with another layout")
+	model, err := Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, no := (Late{Gate: model[2], Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil {
+		t.Fatal(no)
+	}
+	stands(t, x, "checked on the branch", wstate.GatePassed, "2.1", "")
+	own, _, err := g.Trailed("after-work", vc.TrailerStep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own = own[:3] // of the card: the checkpoints of 1.1, 1.2 and the gate
+	if !strings.Contains(own[0].Trailers.Get(wstate.TrailerReview), "nothing was touched") {
+		t.Fatalf("the newest is %v", own[0].Trailers)
+	}
+	keep := map[string][]byte{}
+	for _, p := range all[:2] {
+		if keep[p], err = tree.Read(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.Checkout(squashed); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("card"); err != nil {
+		t.Fatal(err)
+	}
+	for p, b := range keep {
+		_ = tree.Seed(p, b)
+	}
+	if _, err := g.Commit("Merge work/late", outputs.Squashed(own, sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#9"}, {Key: vc.TrailerBlessed, Value: "kim 2026-12-24T21:08:00Z"}}), all[:2]); err != nil {
+		t.Fatal(err)
+	}
+	stands(t, x, "a late change, squashed", wstate.GatePassed, "2.1", "")
 	// The evidence changes: the bless is of the old one.
 	end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")

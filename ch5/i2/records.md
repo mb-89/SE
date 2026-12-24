@@ -1075,6 +1075,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: one door test meets the real world, and a GitHub sandbox solves no problem that the local
   bare repository does not. Nothing should wait for a release step of the person.
 - **Applies to:** SB1, AT1.1, WE1.1, PG1, obs-html-style-generic.
+- **Changed by:** DEC-U92. The setup installs the style at a fixed commit of that branch.
 
 ### DEC-U41 Elements run in the hub, started on first use
 
@@ -1267,7 +1268,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
   not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
   we are doing."
-- **Now:** SE serves no page (DEC-U90 replaces "served first"). The one snapshot mechanism stays.
+- **Now:** SE serves no page but a form (DEC-U90 replaces "served first", DEC-U91). The one snapshot mechanism stays.
 - **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served. Its snapshot is per template), PG3.1 (the
   review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
 
@@ -1743,4 +1744,47 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - The one HTTP server of SE is the local port for the hooks (DEC-U86). It shows no page.
 - **Why:** The person: "if everything becomes issues, then we don't need a web server anymore ... You can remove the
   web server."
+- **Now:** SE serves a form to the person at the same computer (DEC-U91). Every other page stays as this record says.
 - **Applies to:** Pages, PG1.2, PG1.3, PG1.6, PG2.2, DEP6.
+
+### DEC-U91 SE serves a form to the person at the same computer
+
+- **Change:** SE serves one kind of page: a form that a person fills in. This replaces "SE serves no page" in DEC-U90 for forms, and
+  nothing else of it.
+  - The way is the local port for the hooks (DEC-U86). There is no second port, no second server and no process for each page.
+  - `se form <document>` gives a link. The address works on this computer only and has a key of its own. It ends when the form is
+    complete, or after two hours.
+  - Save sends the filled page to SE. SE reads it as it reads a form that came back as a file, so there is one check (IF5.b).
+  - `se form wait` ends when the person presses Save. The name that it takes opens no page, for each user of a machine sees
+    the words of a command. The agent runs it in the background and goes on by itself.
+  - Where the browser does not reach SE, as in a cloud session, `se form` makes the file. Its answer says why.
+  - A form does not become an issue. Save is no proof of a person (DEC-U22): an agent can open the address too.
+- **Why:** The person, asked whether a form as a file in the chat is good enough: "Damn forgot about that. Forms are no issues. Bring the
+  server back in, model it properly, make sure we don't overlook again why we have it. SIPOC should have prevented that and we should
+  have had a use case for it."
+- **Rejected:** the server of before (one `obs-html serve` for each page, with a port and a list of servers of its own). A form is drawn by
+  SE and not by obs, and one door to the network is enough.
+- **Applies to:** IF4.h, UC21, Pages, Agent binding, DEC-U54, DEC-U86, DEC-U90, PG1.6, PG2.2, PG2.3.
+
+### DEC-U92 The setup of SE brings obs
+
+- **Change:** `RUNME setup install` and `upgrade` also install obs, obs-html and the style of the pages. They draw the
+  documentation, the process page, the review copies and the report of a retro. SE has no drawing code of its own for these.
+  - Each of the three has one fixed commit, in `se/internal/io/home.go`, and one day fixes the versions of their Python
+    packages. To take a newer obs, change those lines.
+  - All of it lies in `~/.se/obs`. An obs that the person has stays as it is, and a removal of SE leaves nothing.
+  - uv installs it. The sources are the repositories of mb-89 on GitHub and the package index of Python. Where uv is missing,
+    it comes at a fixed version and checksum from its own release channel, `https://astral.sh/uv/`, and on Windows from
+    winget. uv brings a Python where the machine has none that fits. The build of obs-html fetches its maths library with npm, once. Where npm is missing,
+    a Node of a fixed version and checksum comes from its release channel, `https://nodejs.org/dist/`, and goes after the
+    build. On Windows it comes from winget, and stays.
+  - obs is a component of its own: `RUNME setup install obs`, `remove obs`, and a line in `RUNME setup list`.
+  - The folder has some 260 MB, and 380 where it needs a Python of its own. The setup says so before it starts.
+  - The settings of uv that the person has, such as a mirror of their company, hold here too. They can change where a package
+    comes from.
+  - SE works without it. With no network the setup installs SE, warns, and exits with 0; only a page then says what it needs.
+    A session start installs nothing and asks no network. A network that does not answer holds up the setup for some
+    seconds, and the setup that opens a session tries once a day.
+- **Why:** The person said yes to "Shall SE use obs to draw its documentation pages, as you once wanted?". Before, no session
+  could make a page until somebody typed two long commands.
+- **Applies to:** Installation, Pages, PG15, DEP6, Q7.

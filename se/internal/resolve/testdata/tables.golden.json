@@ -18,7 +18,8 @@
     "localdoor": [
       "harness",
       "local-door",
-      "editor"
+      "editor",
+      "browser"
     ],
     "osdoor": [
       "installation"
@@ -52,6 +53,7 @@
     ".se/op.log": "op-log/1",
     ".se/releases/": "release/1",
     ".se/results/": "results/1",
+    "docs/changes/": "change/1",
     "docs/decisions/": "madr/4",
     ".se/retros/": "retro/1",
     "modules.yaml": "modules/1",
@@ -63,7 +65,8 @@
   "items": {
     ".se/retros/": "learn",
     "docs/": "process",
-    "docs/findings/": "learn"
+    "docs/findings/": "learn",
+    "tools/benchmark/history/": "benchmark"
   },
   "local": [
     ".se/sessions/",
@@ -75,9 +78,7 @@
     ".se/status.json",
     "se.local.yaml"
   ],
-  "nodoor": {
-    "browser": "SE starts no browser; a page saves itself"
-  },
+  "nodoor": {},
   "owners": {
     ".gitignore": "E2 Session and state",
     ".se/bench/": "E9 Learning",
@@ -91,6 +92,7 @@
     ".se/sessions/": "E2 Session and state",
     ".se/status.json": "Agent binding",
     "AGENTS.md": "E3 Guidance",
+    "docs/changes/": "E2 Session and state",
     "docs/decisions/": "E3 Guidance",
     ".se/retros/": "E9 Learning",
     "modules.yaml": "E6 Checks",

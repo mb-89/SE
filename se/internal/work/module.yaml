@@ -138,6 +138,7 @@ ports:
 owns:
   - {path: ".gitignore"}
   - {path: ".gitattributes"}
+  - {path: "docs/changes/", format: change/1}
   - {path: "docs/manifest.md"}
   - {path: ".se/handover.md", format: handover/1, local: true}
   - {path: ".se/size.said.txt", local: true}

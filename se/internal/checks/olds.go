@@ -166,19 +166,23 @@ func (t *checkRun) past() (*checkRun, error) {
 	if rev == "" {
 		return nil, nil // nobody knows what is old, so nothing is
 	}
+	return t.asAt(rev)
+}
+
+// asAt gives a run on the project as it was at the commit rev, read once per run.
+func (t *checkRun) asAt(rev string) (*checkRun, error) {
 	if was := t.was[rev]; was != nil {
 		return was, nil
 	}
 	f := before{Files: t.x.Files, git: t.x.VCS, rev: rev}
 	var err error
-	if f.changed, err = t.x.VCS.Changed(f.rev); err != nil {
+	if f.changed, err = t.since(rev); err != nil {
 		return nil, err
 	}
 	x := t.x
 	x.Files = f
 	was := newRun(x)
 	was.before = &f
-	was.listed = slices.Compact(slices.Sorted(slices.Values(append(t.tree(), f.changed...)))) // a file that came since does not read
 	t.was[rev] = was
 	return was, nil
 }

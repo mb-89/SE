@@ -118,11 +118,11 @@ func TestAPageNeedsObs(t *testing.T) {
 	for want, c := range map[string]struct{ has, style string }{
 		"obs-document is not on the PATH": {"obs-html", "/tmp/style"}, "obs-html is not on the PATH": {"obs-document", "/tmp/style"}, "the folder /none holds no style": {"obs-document obs-html", "/none"}} {
 		_, err := builder(frame.Frame{Files: tree, Style: c.style, Temp: "/tmp"}, func(p string) bool { return slices.Contains(strings.Fields(c.has), p) })(frame.Page{})
-		if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.PagesObs || r.Cause != want || !strings.Contains(r.Remedy, "uv tool install") {
+		if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.PagesObs || r.Cause != want || r.Remedy != "RUNME setup install obs" {
 			t.Errorf("%v; want %q", err, want)
 		}
 	}
-	if s := sio.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
+	if s := sio.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs/style" {
 		t.Errorf("the style is %s", s)
 	}
 }
@@ -176,7 +176,7 @@ func TestAPersonReadsWords(t *testing.T) {
 				t.Errorf("%s, %s: %q in %s", tp.Slug, what, hit, s)
 			}
 		}
-		page, err := form.Draw(tp, nil, w.pages.in.Tokens)
+		page, err := form.Draw(tp, nil, w.pages.in.Tokens, false)
 		if err != nil {
 			t.Fatal(err)
 		}

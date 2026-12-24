@@ -237,8 +237,8 @@ rules:
   - id: doc-121
     name: docs.by-hand
     doors: [write, command]
-    level: block
-    description: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
+    level: warning
+    description: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. The edit goes through, and SE names the command. At block SE refuses it. A document that SE cannot read is free, for only an edit repairs it.
     expects: the data of a document of SE changes through se doc patch
     remedy: se doc patch <document> --patch <JSON Patch>; se doc get <document> gives its data now; its words around the data change with the Edit tool
   - id: doc-122
@@ -267,6 +267,7 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
+  move: {port: answer request answer, name: doc/move}
   vc-read: {port: call request item, name: vc/read}
   sentinel: {port: call action verdict, name: sentinel/check}
 

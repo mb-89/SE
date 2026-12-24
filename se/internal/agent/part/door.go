@@ -35,7 +35,7 @@ import (
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
 // gives its stop. notes are the band's, also when a hook writes the feed (AB5.7).
-func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
+func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes, pages localdoor.Page) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
@@ -138,7 +138,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return strings.Join(out, "\n")
 		}}
 	editors := languageServer(h)
-	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
+	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, pages, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	return func() { // first the posts that wait for a finding: the door waits for each post in hand
 		editors.Close()

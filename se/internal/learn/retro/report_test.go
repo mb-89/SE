@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"se/internal/learn/principles"
 )
 
 // sample is a report with one session, one missing log and, as an overhaul, one central file.
@@ -18,7 +20,9 @@ func sample(overhaul bool) Report {
 		Leftover:   []string{"done"}}
 	if overhaul {
 		r.Overhaul = &Overhaul{Why: "it was asked for", Limits: DefaultLimits(),
-			Hotspots: []Hotspot{{Kind: Central, File: "a.go", Reach: 0.9, Commits: 7, Cards: 6, Finding: "split by owner: x: Y"}}}
+			Hotspots: []Hotspot{{Kind: Central, File: "a.go", Reach: 0.9, Commits: 7, Cards: 6, Finding: "split by owner: x: Y"}},
+			Principles: []principles.Table{{Name: "Batch by default", Rows: []principles.Row{{Place: "a.go:3", Finding: "calls `a|b`"}, {Place: "a.go:9", Finding: "f", Reason: "why"}}},
+				{Name: "Locality"}}}
 	}
 	return r
 }
@@ -104,7 +108,7 @@ func TestClasses(t *testing.T) {
 		got[c.Name] = c.Findings
 	}
 	for class, want := range map[string]string{"Missing logs": "s-3", "Costly steps": "`se test`", "Commands that failed again and again": "4 failed",
-		"Leftover branches": "`done`", "Central files": "90 % of the packages"} {
+		"Leftover branches": "`done`", "Central files": "90 % of the packages", "Design principles": "1 place without"} {
 		if fs := got[class]; len(fs) != 1 || !strings.Contains(fs[0].What+" "+fs[0].Evidence, want) || fs[0].Action == "" {
 			t.Errorf("%s: %+v; want one finding with %q", class, fs, want)
 		}

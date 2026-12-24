@@ -1,5 +1,5 @@
 // Package frame is SE's page frame (PG1.1): it writes a page as a small obs vault and makes one self-contained HTML
-// file of it with obs-document and obs-html, in the style of a style folder (DEC-U40). SE holds no HTML template
+// file of it with obs-document and obs-html, in the style of a style folder. SE installs all three (DEC-U92). SE holds no HTML template
 // and no look of its own; the one CSS rule it adds hides the live status in the band (F13).
 package frame
 
@@ -58,7 +58,7 @@ type Frame struct {
 	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
 	Files sio.Files
 	Clock interface{ Now() time.Time }
-	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U40); "" is the style that obs-html has
+	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U92); "" is the style that obs-html has
 	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
 
@@ -159,8 +159,8 @@ func Vault(p Page) (map[string]string, error) {
 func CheckStyle(files sio.Files, dir string) error {
 	for _, f := range []string{"style.css", "assets.json"} {
 		if _, err := files.Read(filepath.Join(dir, f)); errors.Is(err, sio.ErrNotFound) {
-			return refuse("the style folder %s has no %s; remedy: check out obs-html-style-generic on the branch %s "+
-				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, sio.ObsStyleBranch, sio.ObsStyleBranch)
+			return refuse("the style folder %s has no %s; remedy: %s brings the style; a folder that %s names needs "+
+				"the files of obs-html-style-generic", dir, f, sio.GetObs, sio.ObsStyleEnv)
 		} else if err != nil {
 			return err
 		}

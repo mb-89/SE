@@ -1,5 +1,6 @@
 // Package data is the Pages module's way to make a page (PG1.2, DEC-U54, DEC-U90). A page of SE is a file, made by
-// pages/snapshot: SE serves no page and opens no browser, and pages/open only gives the link of the cockpit. All pages
+// pages/snapshot, and pages/open only gives the link of the cockpit. A form alone is also shown to the person at this computer,
+// by the local door (DEC-U91). All pages
 // share one snapshot mechanism; each page gives the rule of what its snapshot holds.
 package data
 

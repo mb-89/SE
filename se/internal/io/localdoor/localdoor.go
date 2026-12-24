@@ -159,6 +159,7 @@ type Door struct {
 	mu     sync.RWMutex
 	cfg    Config
 	routes map[string]Route
+	pages  Page // nil: none
 	touch  func()
 	mark   func() string // of Socket; nil: none
 	ending bool          // each answer closes its connection
@@ -191,10 +192,10 @@ const MarkHeader = "X-SE-Mark"
 
 // ServeHTTP checks a post and hands it to its route (H6): 405 for no POST, 421 for a Host other than the
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
-// 404 for no route.
+// 404 for no route. A page of a form has rules of its own (servePage).
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.RLock()
-	cfg, touch, mark := d.cfg, d.touch, d.mark
+	cfg, touch, mark, pages := d.cfg, d.touch, d.mark, d.pages
 	d.mu.RUnlock()
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == addr(cfg.Port):
@@ -202,6 +203,9 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set(MarkHeader, mark())
 		}
 		w.WriteHeader(http.StatusNoContent)
+		return
+	case pages != nil && strings.HasPrefix(r.URL.Path, PagePath):
+		servePage(w, r, cfg.Port, pages, touch)
 		return
 	case r.Method != http.MethodPost:
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
@@ -263,6 +267,7 @@ type Setup struct {
 	Listen     func(addr string) (net.Listener, error)
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
+	Pages      Page
 	Touch      func()
 	Mark       func() string // of Socket; nil: the door tells none
 	// Again: the socket was open before, so an isolated door keeps the port and token of its hook.json.
@@ -368,7 +373,7 @@ func Open(s Setup) (stop func(), err error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
-	d.mark = s.Mark
+	d.mark, d.pages = s.Mark, s.Pages
 	busy := &conns{}
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
 	served := make(chan struct{})
@@ -505,9 +510,9 @@ func (k *kept) Close() error {
 
 // OpenReal is Open on this machine: the user's config folder, and the TCP socket s on the loopback address. write is
 // Setup.Write.
-func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, pages Page, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	x := onMachine(env, s, write)
-	x.Routes, x.Touch, x.Refuse = routes, touch, refuse
+	x.Routes, x.Pages, x.Touch, x.Refuse = routes, pages, touch, refuse
 	return Open(x)
 }
 

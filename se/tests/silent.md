@@ -47,6 +47,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `items/index/derive.go derivedList: x.valueAt` | the item has no such value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/index/findings.go NewReporter: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/index/findings.go NewReporter: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/index/findings.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
@@ -54,6 +55,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/index/item.go put: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
 | `items/index/keep.go open: src.Close` | nothing wrong | It ends a watch. |
 | `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
+| `items/index/values.go usesOf: x.valueAt` | the link shows no value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
 | `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
@@ -93,6 +95,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
 | `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
 | `sentinel/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `sentinel/gone.go kept: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `sentinel/gone.go unhookedDeletes: at.VCS.Meet` | the branch is not merged | It is the strict side: the push stops. |
+| `sentinel/gone.go unhookedDeletes: at.VCS.Tip` | the branch is not merged | It is the strict side: the push stops. |
 | `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
 | `sentinel/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `sentinel/look.go texts: f.List` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
@@ -128,6 +133,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
+| `state/change.go Change: ReadStatus` | the next step is not known | Only the hint of a refusal rests on it. |
+| `state/change.go readChange: f.List` | there is no request of a like name | Only the hint of a refusal rests on it. |
 | `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
 | `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
 | `state/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
@@ -155,6 +162,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/new.go Choice: Model` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
 | `state/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
+| `state/renew.go On: Get` | the project names no version of SE | A se.yaml that does not read is an error of its own at each start, and nothing moves in it. |
 | `state/setting.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
 | `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
 | `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |

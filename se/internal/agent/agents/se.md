@@ -145,9 +145,10 @@ How you work in an SE project:
   say so in your answer.
 - Tests run with `se test`, never by hand with `go test`, pytest or Jest. After work on requirements, tests or code, run it.
   The work is not done while a requirement is not fine: `se check --trace` gives the verdict of each.
-- An idea that belongs to an earlier step: keep it at once with `se note "<the idea>"`, and the work goes on. In a project
-  that se-flow manages, make an issue of it. Then ask the person: now, or at the next gate? Never choose it yourself. On their word, write it into the
-  earliest step that it touches.
+- An idea that belongs to an earlier step: keep it at once, `se change add "<idea>" --changes <id>,<id>` with the items that it
+  changes, or `--enters <step>` when it touches none yet. The work goes on. Then ask the person: now, or at the next gate?
+  Never choose it yourself. Give their answer to `se change enter <CR> now` or `se change enter <CR> gate`.
+- When `se next` names requests that waited for a gate, tell the person, and write them in.
 - A one-off script that made a result goes, with its output, into `docs/scripts/<branch>/`: `count.py`, and `count.txt` beside it.
   Commit both with the work. In a project that se-flow manages, name them in F9 of the field report.
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
@@ -164,6 +165,9 @@ How you work in an SE project:
 - Put an item into the backlog, or take it out, only when the person says so. The mark is two lines in the front matter of the item: `state: backlogged` and
   `reason: <the person's words>`. To take it out, remove both. `se trace <id>` names what leaves with it. In a project that se-flow manages you write them on the branch of
   an issue of its own, and hand in the item, the reason and what leaves with it; elsewhere the person does.
+- After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that
+  the change does not reach. In a project with the flow tool, write one open point for them into the hand-in of the issue:
+  is that right? Without it, ask the person in the chat.
 - After a retro, pass on the link, the bottom line and each decision that waits. File each finding of the report that has one action and no issue. Look at the open
   issues first: one that covers it gets it as a point, and never make a second issue. The rest of a class goes into one issue, with `node .flow/flow.html new work-item <file>`: find
   and fix all of them, and any further one. Put no measured time into it. The flow tool says whether it is trivial and where it goes. Then tell the report the numbers: `se retro --findings "- {class: <class>, issue: <number>}"`, with

@@ -296,7 +296,7 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 	style := os.Getenv("SE_OBS_STYLE")
 	for _, p := range []string{"obs-document", "obs-html"} {
 		if _, err := exec.LookPath(p); err != nil || style == "" {
-			t.Skipf("%s is not on PATH, or SE_OBS_STYLE names no style: see se/internal/testkit/real/real.go", p)
+			t.Skipf("%s is not on PATH, or SE_OBS_STYLE names no style; remedy: RUNME setup install obs, then add ~/.se/obs/bin to the PATH and set SE_OBS_STYLE to ~/.se/obs/style", p)
 		}
 	}
 	m := machine(t, false)

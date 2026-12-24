@@ -6,10 +6,12 @@ learn|bench|time SE's overhead per use against its limits|shell=prints each time
 learn|note done|close a note, with what became of it|shell=closes the notes and says how many stay open;tool=closes the notes and says how many stay open
 learn|note list|show the open notes with their text|shell=prints a line for each open note
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
+learn|raid|add or close an entry of the register of risks, a file such as raid/R1.md|shell=writes the entry
 learn|retro answer|write the person's answers into the report of the retro|tool=writes the answers of the person into the report, names what is still open, and gives what each new issue must say
 learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
-pages|form|take the answers of a form, or the comments of a review copy, that came back|shell=saves the good answers and prints a line for each bad one;tool=saves the good answers and names each bad one
+pages|form wait|wait until the person pressed Save on a form|shell=waits for the person, then prints what was saved and what is still open
+pages|form|let the person fill in a form, or take one that came back|shell=prints the link of the form, or saves the good answers of a filled one and prints a line for each bad one;tool=gives the link for the person and the command that waits for them, or saves the good answers of a filled one and names each bad one
 pages|snapshot|make a page of SE as one file|shell=writes the file and prints its path, or what it needs to know first;tool=writes the file and gives its path for the person, or what to ask them
 process|new|make a new SE project|session=makes the project here, or in a new folder;shell=makes the project here, or in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
 sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values
@@ -24,8 +26,10 @@ sentinel|release|start a release - run every check at full strictness, then ask 
 sentinel|test|run the tests|shell=runs the tests, and prints what failed and what did not run
 sentinel|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
+settings|cfg renew|write the old keys of se.yaml as SE names them now|session=renews the keys when the person typed it;shell=renews the keys and prints each one
 settings|cfg reset|take a setting back, for the chat or the project|session=takes back a setting of this chat, or of the project when the person typed it;shell=takes a project setting back; the shell has no chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
+settings|change|keep an idea for an earlier step as a change request|shell=writes the change request, or lists what it makes suspect
 settings|mode|say whether this is an SE project|shell=prints SE or foreign
 settings|state|show the steps done, open and next|shell=prints the steps
 settings|step|mark a step done without its tool|shell=makes the checkpoint of the step, with your reason
