@@ -118,10 +118,8 @@ type Index struct {
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
 	others  map[string]bool // the IDs in the names of files that are no Markdown
-	valued  map[string]bool // the paths with a link to a value (values.go)
 	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
 	states  map[string]kept // the kept derived states, by key (watch.go)
-	kept    keptValues      // the computed derived values and compiled calculations (derive.go)
 	lazy    lazy            // what a query makes on first use (lazy.go)
 	journal journal         // what changed since the start (since.go)
 }
@@ -571,9 +569,6 @@ func (x *Index) put(e *Entry) {
 		x.use(vc.NormalID(e.Named))
 	}
 	x.use(vc.NameID(e.Path))
-	if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
-		x.valued[e.Path] = true
-	}
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.
@@ -583,7 +578,6 @@ func (x *Index) drop(p string) {
 		return
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
-	delete(x.valued, p)
 	delete(x.entries, p)
 }
 
@@ -592,7 +586,7 @@ func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
-	x.byID, x.byName, x.ids, x.kinds, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
+	x.byID, x.byName, x.ids, x.kinds, x.items = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}
 	es := x.entries
 	x.entries = make(map[string]*Entry, len(es))
 	for _, p := range slices.Sorted(maps.Keys(es)) {

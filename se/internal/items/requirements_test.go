@@ -127,7 +127,7 @@ func TestEveryPageReadsTheSameOnWindows(t *testing.T) {
 		n++
 		said := func(text string) string {
 			e := parse(p, []byte(text))
-			j, _ := json.Marshal([]any{e.Fields, e.Body, headings(e.Body), uncoded(e.Body), Definitions(p, []byte(text))})
+			j, _ := json.Marshal([]any{e.Fields, e.Body, uncoded(e.Body), Definitions(p, []byte(text))})
 			return string(j)
 		}
 		page := keep.LF(string(b))

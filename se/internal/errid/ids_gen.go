@@ -845,16 +845,6 @@ const (
 	TraceUnserved known = "chk-111"
 	// TrailerStep: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
 	TrailerStep known = "chk-040"
-	// ValuesBad: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
-	ValuesBad known = "itm-013"
-	// ValuesClash: A name stands for one value in an item.
-	ValuesClash known = "itm-012"
-	// ValuesDerive: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
-	ValuesDerive known = "itm-015"
-	// ValuesFlow: A derived value only calculates with other values.
-	ValuesFlow known = "itm-014"
-	// ValuesMissing: A text that shows a named value links to a value that exists.
-	ValuesMissing known = "itm-011"
 	// VcAsk: A part of SE asked for a Git operation in a form that does not work.
 	VcAsk known = "vc-013"
 	// VcBranchDefault: You are on the main branch, and work never goes there directly.
@@ -1016,11 +1006,6 @@ func Rules() []Entry {
 		{ID: ItemsTemplateOld, Name: "items.template-old", Level: "warning"},
 		{ID: ItemsTemplateVersionMissing, Name: "items.template-version-missing", Level: "error"},
 		{ID: TemplatesFrozenEdited, Name: "templates.frozen-edited", Level: "error"},
-		{ID: ValuesMissing, Name: "values.missing", Level: "error"},
-		{ID: ValuesClash, Name: "values.clash", Level: "error"},
-		{ID: ValuesBad, Name: "values.bad", Level: "error"},
-		{ID: ValuesFlow, Name: "values.flow", Level: "error"},
-		{ID: ValuesDerive, Name: "values.derive", Level: "error"},
 		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
 		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},

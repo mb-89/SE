@@ -390,3 +390,17 @@ func TestAClearedAnswerGoesOut(t *testing.T) {
 		t.Errorf("a null of process: %+v", it)
 	}
 }
+
+// V-6: a put of a field with a name of SE is refused; nothing is written.
+func TestPutRefusesAFieldOfSE(t *testing.T) {
+	s := newServer(t, nil, false)
+	ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/x.md", "template": "finding",
+		"fields": map[string]any{"se.mine": []any{}}}, Actor: "agent"}
+	_, err := s.hub.AskAs("learn", PutName, ask)
+	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "se.mine") {
+		t.Errorf("the cause %q", r.Cause)
+	}
+	if f := s.file("docs/findings/x.md"); f != "" {
+		t.Errorf("written: %q", f)
+	}
+}
