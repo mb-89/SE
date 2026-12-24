@@ -88,7 +88,10 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 			return rep, err
 		}
 		rep.Copies = append(rep.Copies, cr)
-		snapshot := snapshotNodes(c)
+		var snapshot []Node
+		if len(es) > 0 {
+			snapshot = snapshotNodes(c)
+		}
 		for _, e := range es {
 			old, ok := merged[e.id]
 			if !ok {
@@ -134,9 +137,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 			o = &overlay{pr, slices.Clone(o.names), slices.Clone(o.entries)}
 		}
 		all[pr] = o
-		if !slices.Contains(o.names, e.author) {
-			o.names = append(o.names, e.author)
-		}
+		o.names = add(o.names, e.author)
 		if known[id].at.After(e.at) {
 			continue // the stored version is later
 		}
@@ -168,31 +169,33 @@ func (in *Intake) Import(p Page, copies [][]byte) (Report, error) {
 		return rep, err
 	}
 
-	var texts []told
 	comments := commentsOf(all)
 	for _, pr := range principals {
-		res, t := diff(p, known, all[pr], comments)
-		rep.Added += res.Added
-		rep.Changed += res.Changed
-		rep.Same += res.Same
-		texts = append(texts, t...)
+		for _, e := range all[pr].entries {
+			before, was := known[e.id]
+			if was && same(before, e) {
+				rep.Same++
+				continue
+			}
+			if was {
+				rep.Changed++
+			} else {
+				rep.Added++
+			}
+			text, id := noteText(p, e, was, comments), ""
+			if was || e.kind != "states" || e.state != "resolved" { // a comment that its reader resolved waits for nobody: no note
+				if id, err = in.Notes.Add(text); err != nil {
+					return rep, fmt.Errorf("a comment on %s is not kept as a note, and the store is unchanged: %w", p.Name, err)
+				}
+			}
+			rep.Said = append(rep.Said, strings.TrimPrefix(id+": ", ": ")+strings.TrimPrefix(text, notePrefix))
+		}
 	}
 	for id, two := range differ { // two copies disagree: the later version is a change, as the stored set sees it
 		if two && owner[id] == "" && rep.Added > 0 {
 			rep.Added--
 			rep.Changed++
 		}
-	}
-	for _, t := range texts {
-		says := strings.TrimPrefix(t.text, notePrefix)
-		if t.note {
-			id, err := in.Notes.Add(t.text)
-			if err != nil {
-				return rep, fmt.Errorf("a comment on %s is not kept as a note, and the store is unchanged: %w", p.Name, err)
-			}
-			says = strings.TrimPrefix(id+": ", ": ") + says
-		}
-		rep.Said = append(rep.Said, says)
 	}
 	for _, pr := range principals {
 		if b := all[pr].file(); touched[pr] && !bytes.Equal(b, stored[pr].file()) {
@@ -230,11 +233,17 @@ func readCopy(c *comments.Checker, p Page, page []byte) (es []entry, authors []s
 		if !principalRE.MatchString(fileNameForm(e.author)) {
 			return nil, nil, refuse("the name %q gives no file name; expected a name with a letter or digit%s", e.author, remedy)
 		}
-		if !slices.Contains(authors, e.author) {
-			authors = append(authors, e.author)
-		}
+		authors = add(authors, e.author)
 	}
 	return es, authors, nil
+}
+
+// add gives the list with s, once.
+func add(list []string, s string) []string {
+	if slices.Contains(list, s) {
+		return list
+	}
+	return append(list, s)
 }
 
 // placeEntry puts a comment on today's page. It gives the entry as it is stored and, when the comment moved or lost
@@ -274,26 +283,31 @@ func has(ns []Node, id string) bool {
 // reworded gives the node that has most of the words of quote, where it has at least half of them: the paragraph was written anew.
 // Of a list and its item, the shorter one counts.
 func reworded(ns []Node, quote string) string {
-	words := map[string]bool{}
-	for _, w := range strings.Fields(strings.ToLower(quote)) {
-		words[strings.Trim(w, ".,;:!?()\"'")] = true
-	}
+	words := wordsOf(quote)
 	if len(words) < 4 { // too few to know it again
 		return ""
 	}
 	best, most, size := "", len(words)/2, 0
 	for _, n := range ns {
-		has := map[string]bool{}
-		for _, w := range strings.Fields(strings.ToLower(n.Text)) {
-			if w = strings.Trim(w, ".,;:!?()\"'"); words[w] {
-				has[w] = true
+		has := 0
+		for w := range wordsOf(n.Text) {
+			if words[w] {
+				has++
 			}
 		}
-		if len(has) > most || len(has) == most && best != "" && len(n.Text) < size {
-			best, most, size = n.ID, len(has), len(n.Text)
+		if has > most || has == most && best != "" && len(n.Text) < size {
+			best, most, size = n.ID, has, len(n.Text)
 		}
 	}
 	return best
+}
+
+func wordsOf(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.Fields(strings.ToLower(s)) {
+		out[strings.Trim(w, ".,;:!?()\"'")] = true
+	}
+	return out
 }
 
 // nearest is the closest earlier node of the snapshot that today's page still has, else the closest later one, else
@@ -337,13 +351,12 @@ func snapshotNodes(page []byte) []Node {
 	s := string(page)
 	ms := nodeTag.FindAllStringSubmatchIndex(s, -1)
 	if len(ms) == 0 { // obs-html keeps the chapters' HTML in its gzipped data and draws them at run time
-		if h := artifactHTML(page); nodeTag.MatchString(h) {
+		h := artifactHTML(page)
+		if ms = nodeTag.FindAllStringSubmatchIndex(h, -1); len(ms) > 0 {
 			s = h
-			ms = nodeTag.FindAllStringSubmatchIndex(s, -1)
+		} else {
+			ms = idTag.FindAllStringSubmatchIndex(s, -1)
 		}
-	}
-	if len(ms) == 0 {
-		ms = idTag.FindAllStringSubmatchIndex(s, -1)
 	}
 	var out []Node
 	for _, m := range ms {

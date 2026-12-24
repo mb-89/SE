@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -78,8 +77,8 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 		all = append(all, c)
 		if c.data, err = m.Read(p); err != nil {
 			c.refusal = "cannot be read: " + err.Error()
-		} else if pg := CopyPage(c.data); pg != "" && !slices.Contains(named, pg) {
-			named = append(named, pg)
+		} else if pg := CopyPage(c.data); pg != "" {
+			named = add(named, pg)
 		}
 	}
 	switch {
@@ -128,9 +127,7 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 		}
 		took = append(took, "taken "+c.path+": "+strings.Join(c.authors, ", "))
 		for _, a := range c.authors {
-			if !slices.Contains(authors, a) {
-				authors = append(authors, a)
-			}
+			authors = add(authors, a)
 		}
 	}
 	lines = append(lines, took...)

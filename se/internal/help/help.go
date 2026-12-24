@@ -179,22 +179,20 @@ func Answer(es []Entry, question string) *msg.Answer {
 	}
 
 	qw := words(q)
-	best, size := "", 0
-	tie := false
+	var hit []Entry
+	size := 1
 	for _, e := range es {
 		tw := words(e.Topic)
-		if len(tw) == 0 || slices.ContainsFunc(tw, func(w string) bool { return !slices.Contains(qw, w) }) {
+		if len(tw) < size || slices.ContainsFunc(tw, func(w string) bool { return !slices.Contains(qw, w) }) {
 			continue
 		}
-		switch {
-		case len(tw) > size:
-			best, size, tie = e.Topic, len(tw), false
-		case len(tw) == size && e.Topic != best:
-			tie = true
+		if len(tw) > size {
+			hit = nil
 		}
+		hit, size = append(hit, e), len(tw)
 	}
-	if size > 0 && !tie {
-		return one(matching(es, func(e Entry) bool { return e.Topic == best }))
+	if len(hit) > 0 && !slices.ContainsFunc(hit, func(e Entry) bool { return e.Topic != hit[0].Topic }) { // two topics that fit alike are no answer
+		return one(hit)
 	}
 	if near := nearest(es, qw); len(near) > 0 {
 		a := &msg.Answer{Text: fmt.Sprintf("no exact help entry for %q; %d entries match", q, len(near))}
@@ -280,14 +278,14 @@ func Reach(e Entry) string {
 	switch e.Kind {
 	case "command":
 		var at []string
-		if _, ok := e.Places[resolve.PlaceShell]; ok {
-			at = append(at, "se "+e.Topic+" in the shell")
-		}
-		if _, ok := e.Places[resolve.PlaceSession]; ok {
-			at = append(at, "/se:"+e.Topic+" in a session")
-		}
-		if _, ok := e.Places[resolve.PlaceTool]; ok {
-			at = append(at, "the agent's tool "+resolve.Tool{Command: resolve.Command{Name: e.Topic}}.AgentName())
+		for _, way := range [][2]string{
+			{resolve.PlaceShell, "se " + e.Topic + " in the shell"},
+			{resolve.PlaceSession, "/se:" + e.Topic + " in a session"},
+			{resolve.PlaceTool, "the agent's tool " + resolve.Tool{Command: resolve.Command{Name: e.Topic}}.AgentName()},
+		} {
+			if _, ok := e.Places[way[0]]; ok {
+				at = append(at, way[1])
+			}
 		}
 		if len(at) > 0 {
 			return "Call it: " + strings.Join(at, ", ") + ". Help does not run it."
@@ -334,25 +332,18 @@ func short(w string) bool {
 // words left out, a final s dropped. A word with a dot or a hyphen also gives its parts.
 func words(s string) []string {
 	var out []string
-	add := func(w string) {
-		w = strings.Trim(w, ".-")
-		if w == "" || short(w) {
-			return
-		}
-		if len(w) > 3 && strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss") {
-			w = strings.TrimSuffix(w, "s")
-		}
-		if !slices.Contains(out, w) {
-			out = append(out, w)
-		}
-	}
 	for _, f := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '.' && r != '-'
 	}) {
-		add(f)
-		if strings.ContainsAny(strings.Trim(f, ".-"), ".-") {
-			for _, part := range strings.FieldsFunc(f, func(r rune) bool { return r == '.' || r == '-' }) {
-				add(part)
+		for _, w := range append([]string{strings.Trim(f, ".-")}, strings.FieldsFunc(f, func(r rune) bool { return r == '.' || r == '-' })...) {
+			if w == "" || short(w) {
+				continue
+			}
+			if len(w) > 3 && strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss") {
+				w = strings.TrimSuffix(w, "s")
+			}
+			if !slices.Contains(out, w) {
+				out = append(out, w)
 			}
 		}
 	}

@@ -34,7 +34,7 @@ type Page struct {
 // Node is one block of today's page: its id, as a comment's target names it, and its text.
 type Node struct{ ID, Text string }
 
-// Result counts the entries of one model: new, changed, removed by the author, and the same as stored.
+// Result counts the entries of one model: new, changed, and the same as stored.
 type Result struct{ Added, Changed, Same int }
 
 // Store keeps the overlay files of a page, by file name, in the page's private state folder (R8). Read of a
@@ -64,35 +64,10 @@ const notePrefix = "Outside comment, not checked. "
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
-// told is what a reader did, in words. It is a note too, but for a comment that they resolved: that one waits for nobody.
-type told struct {
-	text string
-	note bool
-}
-
 // same says whether nobody changed the entry: a comment with the words of before is the same one, also at a new place and where the
 // copy that went out showed it as resolved.
 func same(before, now entry) bool {
 	return bytes.Equal(before.raw, now.raw) || now.kind == "comments" && before.kind == now.kind && before.text == now.text && before.inReplyTo == now.inReplyTo
-}
-
-// diff counts the entries of the set m against the stored ones, known by id, and gives the words for each added or changed entry.
-// comments holds the comments of every set, for the notes' items.
-func diff(p Page, known map[string]entry, m *overlay, comments map[string]entry) (res Result, texts []told) {
-	for _, e := range m.entries {
-		before, was := known[e.id]
-		switch {
-		case !was:
-			res.Added++
-			texts = append(texts, told{noteText(p, e, false, comments), e.kind != "states" || e.state != "resolved"})
-		case !same(before, e):
-			res.Changed++
-			texts = append(texts, told{noteText(p, e, true, comments), true})
-		default:
-			res.Same++
-		}
-	}
-	return res, texts
 }
 
 // checker builds the check of the comment format once.
@@ -114,8 +89,8 @@ func (in *Intake) read() (map[string]*overlay, error) {
 	}
 	out := map[string]*overlay{}
 	for _, name := range names {
-		pr, ok := principalOf(name)
-		if !ok {
+		pr := strings.TrimSuffix(strings.TrimPrefix(name, "comments."), ".json")
+		if name != fileName(pr) || !principalRE.MatchString(pr) {
 			continue
 		}
 		b, err := in.Store.Read(name)
@@ -136,11 +111,6 @@ func (in *Intake) read() (map[string]*overlay, error) {
 
 // fileName is the store's file of a principal; Feed adds the manifest's stem.
 func fileName(principal string) string { return "comments." + principal + ".json" }
-
-func principalOf(name string) (string, bool) {
-	pr := strings.TrimSuffix(strings.TrimPrefix(name, "comments."), ".json")
-	return pr, name == fileName(pr) && principalRE.MatchString(pr)
-}
 
 // fileNameForm is an author's principal, as obs-html forms it: no accents, lower case, other characters runs of "-".
 func fileNameForm(author string) string {
@@ -179,21 +149,18 @@ func noteText(p Page, e entry, changed bool, comments map[string]entry) string {
 			where += `, at "` + shorten(quote) + `"`
 		}
 	}
-	switch e.kind {
-	case "decisions":
-		return fmt.Sprintf("%s%s %s what stands on %s.", notePrefix, e.author, e.state, where)
-	case "states":
-		verb := map[string]string{"resolved": "resolved", "open": "reopened"}[e.state]
-		return fmt.Sprintf("%s%s %s a comment on %s: %s", notePrefix, e.author, verb, where, of.text)
-	}
 	verb := "on"
 	switch {
+	case e.kind == "decisions":
+		return fmt.Sprintf("%s%s %s what stands on %s.", notePrefix, e.author, e.state, where)
+	case e.kind == "states":
+		verb = map[string]string{"resolved": "resolved", "open": "reopened"}[e.state] + " a comment on"
 	case changed:
 		verb = "changed a comment on"
 	case e.inReplyTo != "":
 		verb = "replied on"
 	}
-	return fmt.Sprintf("%s%s %s %s: %s", notePrefix, e.author, verb, where, e.text)
+	return fmt.Sprintf("%s%s %s %s: %s", notePrefix, e.author, verb, where, of.text)
 }
 
 // textOf gives the words of the node id, "" for none.
