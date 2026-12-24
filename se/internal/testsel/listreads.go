@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -411,6 +413,40 @@ func goSettings(x sio.IO, m string) (goSet, error) {
 		}
 	}
 	return goSet{key: hash([]byte(r.Stdout)), env: env}, nil
+}
+
+// state tells one state of all that the settings s in the module in the folder m come from, from another, without a start of go: go and the C
+// compiler, the file of go env -w, the files of go's own folder, the variables, and the module files. A change that it does not see, such
+// as in a script that chooses the go, shows in the text of the settings: a push asks go for that (listed).
+func (s goSet) state(x sio.IO, m string, since time.Time) (string, error) {
+	cc, _, _ := strings.Cut(s.env["CC"], " ")
+	cc, _ = x.Programs.Where(cmp.Or(cc, "gcc"))
+	bin, ok := x.Programs.Where("go")
+	if !ok {
+		return "", unsure("go is not there")
+	}
+	of := []string{bin, path.Join(s.env["GOROOT"], "VERSION"), path.Join(s.env["GOROOT"], "go.env")}
+	for _, f := range []string{s.env["GOENV"], cc} {
+		if f != "" && f != "off" {
+			of = append(of, f)
+		}
+	}
+	out, err := x.Files.Outside(of, since)
+	if err != nil {
+		return "", err
+	}
+	out += asking(x, m) + "\x00" + x.Env["PATH"] + "\x00" + x.Env["CC"]
+	for _, p := range moduleFiles(m) {
+		if path.Ext(p) == ".sum" {
+			continue
+		}
+		at, err := x.Files.Stamp(p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return "", err
+		}
+		out += "\x00" + at
+	}
+	return hash([]byte(out)), nil
 }
 
 // context gives how go chooses the files of a package with these settings, over the files of x.

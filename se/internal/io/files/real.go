@@ -150,6 +150,25 @@ func (r Real) Above(name string) bool {
 	return false
 }
 
+// clockStep is more than the clock that stamps files is behind the one that SE reads.
+const clockStep = 50 * time.Millisecond
+
+// Outside: see sio.Files.
+func (Real) Outside(ps []string, since time.Time) (string, error) {
+	var b strings.Builder
+	for _, p := range ps {
+		s, err := StampOf(filepath.FromSlash(p))
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return "", fmt.Errorf("%s: %w", p, err)
+		}
+		if !since.IsZero() && max(s.Time, s.Changed) > since.Add(-clockStep).UnixNano() {
+			return "", fmt.Errorf("%s changed since", p)
+		}
+		fmt.Fprintf(&b, "%s\x00%v %v\x00", p, err == nil, s)
+	}
+	return b.String(), nil
+}
+
 func (r Real) Folder(p string) bool {
 	fi, err := os.Stat(filepath.FromSlash(p))
 	return err == nil && fi.IsDir()
@@ -209,29 +228,39 @@ func (r Real) Look(p string, most int) (int64, []byte, error) {
 	return fi.Size(), start, err
 }
 
-// Stamp: see sio.Files. For what changed within the last tick of the clock of the disk it waits until that is over.
+// Stamp: see sio.Files.
 func (r Real) Stamp(p string) (string, error) {
 	q, a, err := r.rules().where(p)
 	if err != nil {
 		return "", err
 	}
+	s, err := StampOf(r.full(q, a))
+	if err != nil {
+		return "", fmt.Errorf("stamp %s: %w", p, err)
+	}
+	return fmt.Sprint(s), nil
+}
+
+// StampOf gives the stamp of the file or the folder at the path p of the system. For what changed within the last tick of the clock of
+// the disk it waits until that is over.
+func StampOf(p string) (Stamp, error) {
 	for wait := true; ; wait = false {
 		at := time.Now().UnixNano() // before the look: a change after it gives a new stamp
-		fi, err := os.Stat(r.full(q, a))
+		fi, err := os.Stat(p)
 		if gone(err) {
-			return "", fmt.Errorf("stamp %s: %w", p, sio.ErrNotFound)
+			return Stamp{}, sio.ErrNotFound
 		}
 		if err != nil {
-			return "", err
+			return Stamp{}, err
 		}
 		s := Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
 		s.Changed, s.Node = changed(fi)
 		rest := s.young(at)
 		if rest < 0 {
-			return fmt.Sprint(s), nil
+			return s, nil
 		}
 		if !wait || rest > tick {
-			return "", fmt.Errorf("stamp %s: it changes just now", p)
+			return Stamp{}, errors.New("it changes just now")
 		}
 		time.Sleep(rest + time.Millisecond)
 	}

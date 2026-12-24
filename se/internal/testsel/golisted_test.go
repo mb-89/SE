@@ -13,6 +13,7 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/items"
@@ -424,5 +425,139 @@ func TestAFileThatChangesWhileGoLooks(t *testing.T) {
 	}
 	if run(); starts != 2 {
 		t.Errorf("%d starts of go list; want 2: the first answer holds an import that is gone", starts)
+	}
+}
+
+// setWorld is a project whose go counts the asks for its settings and for the packages. during runs while go lists.
+type setWorld struct {
+	x           sio.IO
+	p           *programs.Fake
+	clk         *clock.Fake
+	k           *Kept
+	envs, lists atomic.Int32
+	set         atomic.Value // what go says of its settings
+	during      func()
+}
+
+func newSetWorld(t *testing.T) *setWorld {
+	t.Helper()
+	x, _, _, clk := goWorld(t)
+	w := &setWorld{x: x, p: programs.NewFake(), clk: clk, k: new(Kept), during: func() {}}
+	w.x.Programs = w.p
+	w.set.Store("")
+	w.p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		switch programs.Line("go", args) {
+		case programs.Line("go", goEnvArgs()):
+			w.envs.Add(1)
+			return sio.Result{Stdout: `{"GOVERSION": "go1.27.5", "GOFLAGS": "` + w.set.Load().(string) + `"}`}
+		case programs.Line("go", goListArgs()):
+			w.lists.Add(1)
+			w.during()
+			return sio.Result{Stdout: namedList()}
+		}
+		return sio.Result{}
+	})
+	quietIndex(t, x)
+	return w
+}
+
+// edit asks for the packages as the hook after an edit does that changes what go list says.
+func (w *setWorld) edit(t *testing.T) {
+	t.Helper()
+	w.k.mu.Lock()
+	w.k.by = nil
+	w.k.mu.Unlock()
+	w.x.Files.(*files.Fake).Delete(listFile("."))
+	if _, _, _, err := w.k.packages(w.x, ".", nil); err != nil {
+		t.Fatal(err)
+	}
+	w.k.saving.Wait()
+}
+
+// push gives how often a push asks go list.
+func (w *setWorld) push() int32 {
+	was := w.lists.Load()
+	_, _ = goTests(w.x, selection{changed: []string{"a/a.go"}, work: true, extra: extra{sure: true}})
+	return w.lists.Load() - was
+}
+
+// The start of a session and the first edit ask for the settings of go at the same moment: go starts once, and each edit after it takes that
+// answer, until go or a file of its settings changes. A push still finds the proof of the list.
+func TestOneAnswerOfTheSettingsForAllEdits(t *testing.T) {
+	w := newSetWorld(t)
+	w.k.Ahead(w.x)
+	w.edit(t)
+	w.edit(t)
+	if n := w.envs.Load(); n != 1 {
+		t.Errorf("go says its settings %d times for the start of a session and two edits; want 1", n)
+	}
+	if n := w.push(); n != 0 {
+		t.Errorf("the push asks go list %d times; want 0, for the edit kept the list with its proof", n)
+	}
+	was := w.envs.Load()
+	w.x.Files.(*files.Fake).Touch("/bin/go")
+	w.edit(t)
+	if n := w.envs.Load() - was; n != 1 {
+		t.Errorf("another go: it says its settings %d times; want 1", n)
+	}
+}
+
+// An answer that SE holds never lets a push take a list of other settings: not where they changed while go looked and came back, not where they changed
+// before the edit in a way that no file tells, and not where they changed after it.
+func TestAHeldAnswerOfTheSettingsProvesNoOtherList(t *testing.T) {
+	for name, do := range map[string]func(w *setWorld){
+		"while go looks, and back": func(w *setWorld) {
+			w.during = func() { w.x.Files.(*files.Fake).Touch("/bin/go"); w.during = func() {} }
+			w.edit(t)
+		},
+		"before the edit, and no file tells": func(w *setWorld) { w.set.Store("-tags=x"); w.edit(t) },
+		"after the edit":                     func(w *setWorld) { w.edit(t); w.set.Store("-tags=x") },
+	} {
+		w := newSetWorld(t)
+		w.k.Ahead(w.x)
+		w.k.saving.Wait()
+		if do(w); w.push() != 1 {
+			t.Errorf("the settings changed %s: the push takes the kept list; want that it asks go", name)
+		}
+	}
+}
+
+// A go that hangs at the start of a session holds the first edit for ListTurn and no longer: it asks by itself then. A go that fails or breaks there leaves
+// nothing held.
+func TestTheFirstEditDoesNotHangOnTheStartOfTheSession(t *testing.T) {
+	w := newSetWorld(t)
+	hang, hangs := make(chan bool), make(chan bool)
+	first := true
+	w.p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if args[0] == "list" {
+			return sio.Result{Stdout: namedList()}
+		}
+		if w.envs.Add(1); first {
+			first = false
+			close(hangs)
+			<-hang
+			return sio.Result{Exit: 1}
+		}
+		return sio.Result{Stdout: `{"GOVERSION": "go1.27.5"}`}
+	})
+	w.k.Ahead(w.x)
+	<-hangs
+	done := make(chan error, 1)
+	go func() { _, _, _, err := w.k.packages(w.x, ".", nil); done <- err }()
+	for end := time.Now().Add(10 * time.Second); ; { // hang safety
+		select {
+		case err := <-done:
+			if n := w.envs.Load(); err != nil || n != 2 {
+				t.Errorf("the edit: %v, and go says its settings %d times; want 2", err, n)
+			}
+			close(hang)
+			w.k.saving.Wait()
+			return
+		case <-time.After(20 * time.Millisecond):
+			w.clk.Advance(ListTurn)
+		}
+		if time.Now().After(end) {
+			t.Fatal("the edit waits for the start of the session")
+		}
 	}
 }

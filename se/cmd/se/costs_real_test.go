@@ -3,10 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,9 +44,9 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first shell call":     {0, 3, 2, 95},
 		"the first edit of a text": {0, 6, 2, 235},
 		// The look at a fresh clone can fall in here, when git did not see each file at the start: then git reads each file once more, in no
-		// start more. The five: go env, go list, git status, the lasting reader of Git, go env again.
+		// start more. The three: go list, git status, the lasting reader of Git.
 		// Go is asked for its packages and its settings, and SE notes what it read before and after: a push saves that later.
-		"the first edit of a Go file": {5, 1400, 8, 18500},
+		"the first edit of a Go file": {6, 1400, 8, 18500},
 		"the first se status":         {2, 13, 2, 75},
 		// The lasting reader of Git rests after a minute with no ask, and its new start, with 11 reads, can fall in here.
 		"the first se check of a file": {2, 30, 3, 165},
@@ -125,13 +127,6 @@ func newDay(t *testing.T, from string) day {
 	for _, k := range []string{"GOCACHE", "GOMODCACHE"} { // a person's cache is warm
 		r.env = append(r.env, k+"="+strings.TrimSpace(output(t, "go", "env", k)))
 	}
-	// Once a day go starts itself for its telemetry, and that start is not SE's. Go takes the mode from its folder of settings only: a
-	// variable GOTELEMETRY changes nothing.
-	off := exec.Command("go", "telemetry", "off")
-	off.Env = r.env
-	if out, err := off.CombinedOutput(); err != nil {
-		t.Fatalf("go telemetry off: %v %s", err, out)
-	}
 	code, text := "a/a.go", "docs/d003.md"
 	if from != "" {
 		if err := os.RemoveAll(r.proj); err != nil {
@@ -167,6 +162,27 @@ func newDay(t *testing.T, from string) day {
 	return day{r, tmp, code, text, in, put, git}
 }
 
+// goItself is the one start that no act counts: once a day go starts itself for its telemetry, with SE or without. A variable
+// GOTELEMETRY does not stop it: go reads its mode from a file only. The path is that of a go, twice, and the one word after it is this one.
+var goItself = regexp.MustCompile(`^"[^"]*/go(?:\.exe)?", \["[^"]*/go(?:\.exe)?", "\*\* telemetry \*\*"\]$`)
+
+// Only the start that go makes of itself is left out of the count, and no other start of go.
+func TestOnlyTheTelemetryOfGoIsNoStart(t *testing.T) {
+	t.Parallel()
+	for start, want := range map[string]bool{
+		`"/usr/local/go/bin/go", ["/usr/local/go/bin/go", "** telemetry **"]`:         true,
+		`"/usr/local/go/bin/go", ["/usr/local/go/bin/go", "env", "-json"]`:            false,
+		`"/usr/local/go/bin/go", ["/usr/local/go/bin/go", "list", "** telemetry **"]`: false,
+		`"/usr/local/go/bin/go", ["/usr/local/go/bin/go", "** telemetry **", "x"]`:    false,
+		`"/usr/local/go/bin/go", ["/usr/local/go/bin/go", "telemetry", "off"]`:        false,
+		`"/usr/bin/git", ["git", "** telemetry **"]`:                                  false,
+	} {
+		if got := goItself.MatchString(start); got != want {
+			t.Errorf("%s is the telemetry of go: %v; want %v", start, got, want)
+		}
+	}
+}
+
 // costOfADay runs a day of work on a new machine and holds each act against its budget; nil: it only measures.
 func costOfADay(t *testing.T, from string, budget map[string]most) {
 	d := newDay(t, from)
@@ -184,6 +200,8 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		do()
 		a.Quiet(time.Second)
 		c := a.Take()
+		c.Starts = slices.DeleteFunc(c.Starts, goItself.MatchString)
+		maps.DeleteFunc(c.Writes, func(p string, _ int) bool { return strings.HasPrefix(p, "cfg/go/telemetry/") }) // each go counts itself there
 		n := c.Row()
 		t.Logf("%-40s %4d starts %5d reads %4d writes %6d asks", what, n[0], n[1], n[2], n[3])
 		fmt.Fprintf(out, "## %-40s %4d starts %5d reads %4d writes %6d asks\n%s", what, n[0], n[1], n[2], n[3], c)
@@ -242,7 +260,15 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		act("the "+n+" prompt", prompt)
 		act("the "+n+" shell call", shell)
 		act("the "+n+" edit of a text", edit(text, "\nMore, the "+n+".\n"))
-		act("the "+n+" edit of a Go file", edit(code, "\n// More, the "+n+".\n"))
+		act("the "+n+" edit of a Go file", func() {
+			edit(code, "\n// More, the "+n+".\n")()
+			if from == "" && n == "first" { // go can work for more than a second and open nothing: then the rest would fall into the next act
+				r.until("SE keeps the list of the packages", time.Minute, func() bool {
+					_, err := os.Stat(in(".se/results/go-list--.txt"))
+					return err == nil
+				})
+			}
+		})
 		act("the "+n+" se status", run("Q ", "status"))
 		act("the "+n+" se check of a file", run("findings", "check", text))
 		act("the "+n+" se check --all", run("checked ", "check", "--all"))
