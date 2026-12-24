@@ -176,7 +176,7 @@ func TestAPersonReadsWords(t *testing.T) {
 				t.Errorf("%s, %s: %q in %s", tp.Slug, what, hit, s)
 			}
 		}
-		page, err := form.Draw(tp, nil, w.pages.in.Tokens)
+		page, err := form.Draw(tp, nil, w.pages.in.Tokens, false)
 		if err != nil {
 			t.Fatal(err)
 		}

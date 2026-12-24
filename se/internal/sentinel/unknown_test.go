@@ -22,7 +22,7 @@ func TestAnUnknownWordHidesNoOther(t *testing.T) {
 		{"echo $(echo $(git push --no-verify))", "git.no-verify"},
 		{"timeout $T git push --no-verify", "git.no-verify"},
 		{"git push --no-verify origin $BRANCH", "git.no-verify"},
-		{"N=$(go test ./... | wc -l)", "tests.direct"},
+		{"N=$(go test ./... | wc -l)", "tests.direct (warns)"},
 		{"cp $SRC /etc/hosts", "files.outside"},
 		{"cp $SRC se.yaml", "settings.files"},
 		{`sed -i "s/$A/b/" se.yaml`, "settings.files"},
@@ -42,6 +42,12 @@ func TestAnUnknownWordHidesNoOther(t *testing.T) {
 		{"X=$(ls # it's a comment)\n); echo \"$X\"", ""},
 	} {
 		a := call(t, x, c.line)
+		if rule, warns := strings.CutSuffix(c.want, " (warns)"); warns {
+			if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, rule) {
+				t.Errorf("%s\n%+v; want a warning of %q", c.line, a, rule)
+			}
+			continue
+		}
 		if c.want == "" && (a.Kind != cli.Done || len(a.Warnings) > 0) || c.want != "" && (a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, c.want+": ")) {
 			t.Errorf("%s\n%+v; want the rule %q", c.line, a, c.want)
 		}

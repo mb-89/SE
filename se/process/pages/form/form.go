@@ -1,5 +1,6 @@
 // Package form makes the form page of each template (PG2.3): SE's own page shell with the fields of the template (PG2.1).
-// It is one file with Save: a person fills it, without SE and without a network, and se form reads it back (PG2.2).
+// It is one file with Save: a person fills it, without SE and without a network, and se form reads it back (PG2.2). At their own
+// computer the local door shows it, and Save sends it there (IF4.h).
 package form
 
 import (
@@ -52,6 +53,7 @@ type Input struct {
 	Items  map[string]*sedoc.Template        // the templates of items, those of the project too, by their bare name
 	Tokens json.RawMessage                   // the style tokens of se-std
 	Find   func(id string) (Existing, error) // a document or an item by its ID, or by its file
+	Served bool                              // the local door shows the page: Save sends the answers to SE (IF4.h)
 }
 
 // Existing is a document or an item that a form changes.
@@ -114,7 +116,7 @@ func Pages(in Input) ([]data.Page, error) {
 			Bytes: func(_ data.Ask, choices map[string]string) ([]byte, error) {
 				id := choices[Item]
 				if id == "" || id == New {
-					return Draw(t, nil, in.Tokens)
+					return Draw(t, nil, in.Tokens, in.Served)
 				}
 				e, err := in.Find(id)
 				if err != nil {
@@ -123,7 +125,7 @@ func Pages(in Input) ([]data.Page, error) {
 				if short(e.Template) != short(t.Ref) {
 					return nil, msg.Refuse(errid.PagesFormOther, id+" has the template "+e.Template, "a "+t.Name, "make the form of its template: se snapshot "+PageOf(e.Template))
 				}
-				return Draw(t, &e, in.Tokens)
+				return Draw(t, &e, in.Tokens, in.Served)
 			}})
 	}
 	return out, nil
@@ -173,8 +175,8 @@ func (r rule) Questions() []data.Question {
 	return []data.Question{{Key: Item, Text: "the ID of the " + r.name + " to fill, or " + New}}
 }
 
-// Draw gives the finished form of the template t, for e, or for something new.
-func Draw(t Template, e *Existing, tokens json.RawMessage) ([]byte, error) {
+// Draw gives the finished form of the template t, for e, or for something new. served: Save sends the answers to the local door.
+func Draw(t Template, e *Existing, tokens json.RawMessage, served bool) ([]byte, error) {
 	s := sedoc.Shell{Doc: sedoc.Doc{Template: t.Ref, ID: New, State: sedoc.Draft, Instance: map[string]any{}}, Title: "New " + t.Name,
 		Tokens: tokens, CSS: widgets.CSS + css}
 	lead := "Fill each field of a " + t.Name + "."
@@ -193,9 +195,13 @@ func Draw(t Template, e *Existing, tokens json.RawMessage) ([]byte, error) {
 		return nil, err
 	}
 	esc := html.EscapeString
-	s.Body = fmt.Appendf(nil, "<main data-page=\"%s\">\n<h1>%s</h1>\n<p class=\"lead\">%s Then press Save and give the file back.<noscript> Open the file in a browser: here it cannot be filled.</noscript></p>\n"+
+	send, then := "", "Then press Save and give the file back."
+	if served {
+		send, then = " data-send", "Then press Save: SE writes your answers into the project."
+	}
+	s.Body = fmt.Appendf(nil, "<main data-page=\"%s\"%s>\n<h1>%s</h1>\n<p class=\"lead\">%s %s<noscript> Open the file in a browser: here it cannot be filled.</noscript></p>\n"+
 		"%s<section class=\"se-beside\"><label for=\"se-comment\">A comment on the whole</label><textarea id=\"se-comment\" rows=\"3\"></textarea>\n"+
 		"<label for=\"se-who\">Your name</label><input id=\"se-who\" type=\"text\" value=\"\"></section>\n<div class=\"act\"><button type=\"button\" id=\"se-act\">Save</button><span id=\"se-says\" role=\"status\"></span></div>\n</main>\n<script>\n%s%s</script>\n",
-		prefix+t.Slug, esc(s.Title), esc(lead), form.HTML, widgets.Script, script)
+		prefix+t.Slug, send, esc(s.Title), esc(lead), then, form.HTML, widgets.Script, script)
 	return s.Page()
 }

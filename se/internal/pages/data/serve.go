@@ -76,7 +76,7 @@ func request(ask msg.Message, name string) (*msg.Request, error) {
 }
 
 // AnswerOpen is the one answer of pages/open: the link of the cockpit, se-flow's page, for the repository owner/name.
-// SE serves no page (DEC-U90), so each other name is refused.
+// No other page has a link (DEC-U90), so each other name is refused; a form has its own way (se form, DEC-U91).
 func AnswerOpen(repo string, ask msg.Message) ([]msg.Message, error) {
 	r, err := request(ask, OpenName)
 	if err != nil {

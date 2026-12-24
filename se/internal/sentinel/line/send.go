@@ -90,6 +90,29 @@ func (r Ran) Pushed() (Push, bool) {
 	return p, true
 }
 
+// Deletes gives the branches that the command deletes on the remote, as they are named; none: it deletes none, or sends nothing.
+func (r Ran) Deletes() (remote string, names []string) {
+	if shell.Program(r.Args[0]) != "git" {
+		return "", nil
+	}
+	sub, rest, _ := gitSub(r.Args[1:])
+	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
+	plain := c.plain
+	if sub != "push" || c.has("n", "dry-run") {
+		return "", nil
+	}
+	if remote = c.last("repo"); remote == "" && len(plain) > 0 {
+		remote, plain = plain[0], plain[1:]
+	}
+	for _, w := range plain {
+		name, only := strings.CutPrefix(strings.TrimPrefix(w, "+"), ":")
+		if c.has("d", "delete") || only && name != "" {
+			names = append(names, shown(name))
+		}
+	}
+	return shown(remote), names
+}
+
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
 	if shell.Program(r.Args[0]) != "git" {
