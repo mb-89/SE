@@ -40,18 +40,7 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []Finding) {
 	return out
 }
 
-// Before gives the rules that can look at a text before it is written: their doors in the manifest hold write.
-func Before() []string {
-	ids := proseRules()
-	for _, r := range fileRules(nil) {
-		if r.before() {
-			ids = append(ids, r.id)
-		}
-	}
-	return ids
-}
-
-// breaks runs these rules on the bytes b of the file p, and keeps nothing.
+// breaks runs those of the rules that can look before a write (rule.before) on the bytes b of the file p, and keeps nothing.
 func (t *checkRun) breaks(p string, b []byte, rules []string) (out []Finding) {
 	if isProse(t.x, p) {
 		out = slices.DeleteFunc(Prose(b), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
