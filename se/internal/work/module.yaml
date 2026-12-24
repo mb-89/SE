@@ -16,7 +16,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:next needs the agent's judgement or context
   - name: push
     purpose: push the committed work, once the checks pass
-    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge.
+    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE refuses a raw push of an agent to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge.
     by-hand: {refused-by: [git.push-dev]}
     places:
       shell: checks the committed work and pushes it to the remote
@@ -82,7 +82,7 @@ rules:
 help:
   - topic: status bar
     kind: term
-    text: The status bar above the prompt shows that SE runs. It shows the version of SE, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. Q is the queue that se-flow read last on this machine, with its age. Without one, Q is not known.
+    text: The status bar above the prompt shows that SE runs. It shows the version of SE, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also shows the open findings by severity (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. Q is the queue that se-flow read last on this machine, with its age: SE does not ask GitHub for it. Without one, Q is not known.
     see: [status]
   - topic: filter
     kind: term

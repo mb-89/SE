@@ -82,7 +82,7 @@ rules:
     level: warning
   - id: prc-008
     name: sentinel.unanswered
-    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent. se help limits of the sentinel says when.
+    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent. SE counts such calls of the open sessions. se help limits of the sentinel says when.
     remedy: read what the calls changed; se status starts SE when it is down
     level: warning
   - id: prc-009
@@ -192,7 +192,7 @@ rules:
   - id: prc-022
     name: git.flow-new
     doors: [command]
-    description: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Nobody picks up work past it. The rule is off in any other project.
+    description: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
     level: "off"
     expects: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
@@ -297,7 +297,7 @@ rules:
     name: private.send
     doors: [command]
     level: block
-    description: Everybody can read what stands at a public host. So SE reads each text before it goes there, such as a push, a pull request, an issue or a comment.
+    description: Everybody can read what stands at a public host. So SE reads each text before it goes there: a push, a pull request, an issue or a comment.
     expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"
     remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - id: prc-037

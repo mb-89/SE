@@ -1,7 +1,7 @@
 # SE tests
 
-These tests check SE from the outside. No case needs a person. Each test is a case in a YAML table in `cases/`. The tests of
-one part alone are Go tests beside its code.
+These tests check SE from the outside, and are written before the build. No case needs a person. Each test is a case in a YAML table in `cases/`. The tests of
+one part alone are Go tests beside its code, such as a test for a line of a contract.
 
 | Tables | One for each |
 |---|---|
@@ -9,6 +9,7 @@ one part alone are Go tests beside its code.
 | `cases/UC5.yaml` | use case |
 | `cases/RF.yaml`, `RQ.yaml`, `RC.yaml` | kind of requirement: function, quality, constraint |
 | `cases/C18.yaml` | contract, for the few cases that serve one of its lines |
+| `cases/_smoke.yaml` | none: two cases that check the runner itself, and serve no unit |
 | `cases/i2/story-*.yaml`, `cases/i2/integration.yaml` | story, and all integration tests; made from other files, as the next section says |
 
 The library `runner` reads the tables and judges each run. The worlds that set a case up and run it are `memory_test.go` and
@@ -31,7 +32,7 @@ To write one:
 
 Do Go tests hold the line already? Then write `proof` in place of `setup`, `kind`, `run` and `want`, so that no test runs twice. It is a
 list, and names Go tests (`internal/work::TestX`) or cases of another table (`tests/cases/RF.yaml::F22.vd`). A proof that cannot
-fail is refused.
+fail is refused, but the check sees only the plain cases. Put the fault in once here too, and see the proof turn red.
 
 `go run ./tests/cases/casegen/write` brings the tables up to date, and `se test se/tests/cases/casegen` fails when one is not:
 
@@ -56,20 +57,25 @@ the agent only in a walk with the real one.
 
 - `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories` runs the walks with the stand-in. Without `SE_REAL=1` there is no
   Git, and the walks are skipped.
-- `SE_REAL=1 SE_PAID=1`, with `claude` on `PATH`, takes the real agent, which costs model calls. `SE_REAL_MODEL` names its model.
+- `SE_REAL=1 SE_PAID=1`, with `claude` on `PATH`, takes the real agent, which costs model calls. `SE_AGENT=recorded` keeps the stand-in here too. `SE_REAL_MODEL` names its model.
+- Give each of these runs a flag too, such as `-- -timeout 60m`: "Runs" says why.
 - `SE_TRANSCRIPTS=<folder>` keeps what the agent did.
 - `SE_REAL_NAMES=<name,...>` gives names that no file of story 2 may hold.
 
+`stories/smoke_test.go` runs each shell command and each tool of the agent once. A new one needs an entry there.
+
 ## Faults that no test sees
 
-`se test --mutate` breaks each function that differs from HEAD, one break at a time, and runs the tests that reach it. `se test
+Run it one call at a time. `se test --mutate` breaks each function that differs from HEAD, one break at a time, and runs the tests that reach it. `se test
 --mutate <file, folder or file::Func>...` breaks the named ones. A function gives nothing, a condition is always or never true,
-or a call is left out. The answer names each break that no test sees.
+or a call is left out. The answer names each break that no test sees, with its
+file and line: first those that tests reach and still pass, then the places that no test gets to. A break is caught when a test fails with it
+and passes again without it.
 
 - A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
   not, leave it. There is no score to reach.
 - The tests run in a copy of the tree in `.se/`. What a test does outside its tree, a break can do there too.
-- One call tries breaks for 5 minutes. The same command then goes on where it stopped.
+- One call tries breaks for 5 minutes. The same command then goes on where it stopped, while the code is the same.
 - Suite-only tests and tests that skip themselves are not asked. The answer names them when a break survives.
 
 ## A start of the real agent is paid
@@ -93,7 +99,8 @@ for each act of a normal day, and holds each number under its budget. It needs `
 ## Runs
 
 `se test se/tests` runs the work tests in memory. The other runs need a variable, and `se test` keeps results without regard to
-it. So give it a flag too, for then it keeps no pass: `SE_CASES=S1 se test se/tests -- -timeout 20m`. The answer has the counts and the lists.
+it. So give it a flag too, for then it keeps no pass: `SE_CASES=S1 se test se/tests -- -timeout 20m`. A run that needs Git, `claude` or the
+network wants `SE_REAL=1` before it as well: each with `SE_MODE=real` or `SE_SUITE=1`. The answer has the counts and the lists.
 
 | Variable | Runs |
 |---|---|
@@ -101,7 +108,7 @@ it. So give it a flag too, for then it keeps no pass: `SE_CASES=S1 se test se/te
 | `SE_MODE=real` | Only the cases that need the real system: `real_only` and the agent runs. Those of a tier below want its variable too. `se` is built, and started in a new temp folder with real Git. |
 | `SE_SUITE=1` | Only the release tier: the judged tests and, with `SE_MODE=real`, the agent runs. They cost model calls. |
 | `SE_OVERHAUL=1` | Only the overhaul tier, with `SE_MODE=real`: the timed tests (`"suite": true`). |
-| `SE_RED=1` | Red mode: each work test must fail, because the part is not built ("not implemented") or nobody answers ("no responder"). |
+| `SE_RED=1` | Red mode: each work test must fail, because the part is not built ("not implemented") or nobody answers ("no responder"). `RedReason` in `runner/judge.go` has the exact answers that count. A case that passes is an "early pass". The tiers below do not run red. |
 | `SE_WRONG=1` | Can fail: each case that passes is judged twice more, against a wrong answer. |
 | `SE_CASES=S1,UC1` | Only these tables, also of `cases/i2`. |
 | `SE_WAVE=1` | Only the cases of waves up to 1. |
@@ -111,7 +118,7 @@ it. So give it a flag too, for then it keeps no pass: `SE_CASES=S1 se test se/te
 `SE_WRONG=1` gives "want cannot fail" when the want still holds for one of these answers:
 
 - The wrong exit code: 0 becomes 2, any other becomes 0.
-- SE did nothing: the state before the run, no output, the same exit code. A want that asks for just that skips this answer, and so does a case of the kind `suite`. It has
+- SE did nothing: the state before the run, no output, the same exit code. A want that asks for just that skips this answer, and so does a case of the kind `suite`. Such a want has
   `"unchanged": true` and else only `exit`, `_not_contains` and `_empty` keys.
 
 `SE_REAL=1 se test se/internal/io` runs the contract suites that check each fake against its real module.
@@ -134,9 +141,9 @@ The short forms below, such as `{"repo": "main"}`, are YAML too: write them so, 
 | `wave` | The number that `SE_WAVE` reads |
 | `setup`, `run`, `want` | Below |
 | `status` | `ready`, or `judged`: a model grades it. Nothing else. |
-| `todo` | The case is not written yet; the text says what is missing. The runner skips it. |
+| `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. |
 | `real_only` | `true`: the case needs the real system, which no fake can give, such as a time. It runs in real mode only. An agent run does so without the key. |
-| `suite` | `true`: a timed test, with the want `within`. It is `real_only` too. |
+| `suite` | `true`: a timed test, with the want `within`. It is `real_only` too, for a time in memory measures nothing. No other test here reads the wall clock. |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
 
@@ -156,7 +163,8 @@ with the call `pending` is no test yet.
 ## Setup steps
 
 Each step is an object with one key. They run in order in a new empty folder. Every case runs in
-memory unless it is `real_only` or an agent run. "Memory only" and "real mode only" say where a step works.
+memory unless it is `real_only` or an agent run. "Memory only" and "real mode only" say where a step works. A case that is `real_only` and has a
+step for memory only never runs: it is skipped and listed.
 
 | Step | Does |
 |---|---|
@@ -179,7 +187,7 @@ memory unless it is `real_only` or an agent run. "Memory only" and "real mode on
 | `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | A fake `go` lists and runs the tests in the Go files of the case (below). Memory only. |
 | `{"terminal": false}` | RUNME runs with no terminal. In real mode it never has one. |
 | `{"git_identity": null}` | Git has no `user.name` and no `user.email`. Memory only. |
-| `{"sh_test": {}}` | `sh -c "test -f <path>"` works (also `-e`, `-d`), as in the check lines of a risk. Memory only. |
+| `{"sh_test": {}}` | `sh -c "test -f <path>"` works (also `-e`, `-d`), as in the check lines of a risk. No other `sh` line works. Memory only. |
 | `{"sh": "command"}` | Any other setup command (below) |
 
 The keys of `os`, each optional:
@@ -196,12 +204,12 @@ The keys of `go`, each optional. A test that no key names passes.
 - `reach_git`: the tests that fail in a sealed run, which has no Git.
 - `seconds`: the time of a test on the fake clock.
 
-In memory `sh` knows only these commands, joined by `&&`. A case with any other one is `real_only`.
+In memory `sh` knows only these commands, joined by `&&`. A case with any other one is `real_only`; without that mark its run fails.
 
 - `git checkout [-b] <branch>` and `mkdir -p <dir>`
 - `git init -b <branch>`: a repository with no commits
 - `git init --bare <path>` and `git remote add <name> <url>`
-- `printf ... > <bare repository>/hooks/pre-receive` and `chmod +x` on it: a remote that refuses each push
+- `printf ... > <bare repository>/hooks/pre-receive` and `chmod +x` on it: a remote whose hook refuses a push
 
 In real mode the command has `SE_SOURCE`, the root of the source checkout under test.
 
@@ -216,16 +224,17 @@ In real mode every case has a scratch home (`HOME`) outside the repository. It h
 | `cli` | `{"cmd": "se cfg get rule.chk-001.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}`. `by` is `person` (default) or `agent`. |
 | `prompt` | `{"prompt": "/se:cfg set rule.chk-001.level warning"}`: the typed line, answered as SE's daemon answers it |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `PreToolUse` goes to the sentinel, as the daemon sends it. |
-| `api` | `{"call": "E2.setting", "args": {...}}`: a call between elements. It is the agent's unless `"by": "person"`. |
+| `api` | `{"call": "E2.setting", "args": {...}}`: a call between elements. It is the agent's, in the chat of the `chat` step, unless `"by": "person"`. |
 | `suite` | `{"suite": "files", "test": "write then read"}`: one case of the contract suite of an I/O module. Its want is `{"exit": 0}`. `suite_test.go` has the names of the modules and the other forms of `test`. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | any | `{"steps": [run, run, ...]}`: more than one run (below) |
 
 A command of the agent goes first to the sentinel, as the harness sends it: a Bash call in the chat of the `chat` step. When the
-sentinel refuses, that is the answer. Else the runner runs the command that the sentinel gives back, with `--chat <id>` after each `se`.
+sentinel refuses, that is the answer. Else the runner runs the command that the sentinel gives back, with `--chat <id>` after each `se`. A command that the sentinel leaves as it is
+runs with no chat, so it counts as a call of the person.
 
-A `hook` run lays the fields of its `event` over the recorded event of that name in `events/`. With no recording there, the fields
-alone are the event. `{root}` in it stands for the case folder, `{tmp}` for the temp folder.
+A `hook` run lays the fields of its `event` over the recorded event of that name in `events/`. With no recording there, as for `Stop` and
+`PreCompact`, the fields alone are the event. `{root}` in it stands for the case folder, `{tmp}` for the temp folder.
 
 ### Steps
 
@@ -239,17 +248,18 @@ no command of SE:
 | `{"file": {"path": "a.md", "text": null}}` | The file is removed |
 | `{"shell": "{install}/bin/se-hook --harness claude", "stdin": "...", "no_se": true}` | A command line outside `se`, such as a `git push` by hand. The case is `real_only`. With `no_se`, `se` is not on its `PATH`. |
 
-`{install}` is the installed SE, and `{home}` the scratch home.
+`{install}` is the installed SE (`$HOME/.se` in real mode), and `{home}` the scratch home (`/fake/home` in memory).
 
 ### Agent runs
 
 An agent run starts the real harness headless in the case folder, with the scratch home of the case.
 
+- `max_turns` is the most turns that it may take; without it, 10.
 - `allow` names the tools it may use. Any other tool needs a permission that it does not get.
 - `"model": "sonnet"` names the model; without it, the harness takes its default.
 - `"goes_on": true` makes the prompt the person's next message in the session of the agent step before it.
 - Its `PATH` has `se`, the stand-ins, `git`, `go` and the basic programs of the system. Of the host's variables it gets only
-  those that reach the model.
+  those that reach the model: the two keys below, `ANTHROPIC_BASE_URL`, and the proxy with its certificates.
 
 The run ends at its answer. After a few seconds the runner stops the harness and its background jobs, such as a worker that
 still runs. The want `within` times the answer. stdout is the final answer. `transcript_contains` and the grader read the
@@ -293,7 +303,8 @@ A `cli`, `prompt`, `hook` or `suite` case with no `exit` must exit 0. A refusal 
 | `result` | For `api`: an object: these fields are in the answer; a list: the answer is this list, in this order |
 | `error` | For `api`: the error holds this text |
 
-A path `{home}/<path>` is in the scratch home, `{install}/<path>` in the installed SE. `unchanged` reads neither.
+A path `{home}/<path>` is in the scratch home, `{install}/<path>` in the installed SE. `unchanged` reads neither, and nothing in `.git`,
+such as a hook or the configuration.
 
 A ref is named in full (`refs/heads/main`, `refs/tags/v1`, `refs/remotes/origin/main`) or short (`main`, `v1`, `origin/main`).
 

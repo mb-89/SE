@@ -99,7 +99,7 @@ commands:
   - name: trust
     purpose: trust the code of a template module, by its version and content hash
     replaces: ["write the hash of a module into the settings by hand"]
-    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. You record it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version ends the trust. Only you can trust code.
+    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. You record it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version ends the trust. Only you can trust code, never an agent.
     by-hand: {free: "the hash stands in se.yaml, which settings.files guards"}
     places:
       shell: prints the version and the hash to record

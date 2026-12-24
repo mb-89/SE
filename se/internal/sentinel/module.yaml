@@ -123,13 +123,13 @@ rules:
     expects: each test that a change reaches passes on its inputs now
   - id: chk-004
     name: test.flaky
-    description: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. The note closes when the test or the code it builds from changes.
+    description: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the results it kept, and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
     remedy: "read the test: something in it differs from run to run"
     level: info
     expects: a test gives one result for its inputs
   - id: chk-005
     name: boundary.import
-    description: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). Only test code imports test support. A finding names the file and line and the door to use.
+    description: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). Only test code imports test support. A main only wires doors. A finding names the file and line and the door to use.
     remedy: use the door that the finding names
     level: error
   - id: chk-006
@@ -139,7 +139,7 @@ rules:
     level: error
   - id: chk-007
     name: dep.tidy
-    description: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. A finding names the module and what go mod tidy would do.
+    description: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. A finding names the module and what go mod tidy would do; go mod tidy -diff shows it and writes nothing.
     remedy: run go mod tidy, or drop the import that is not needed
     level: error
   - id: chk-008
@@ -844,7 +844,7 @@ help:
     see: [cfg get]
   - topic: lsp
     kind: topic
-    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. It offers the values that the template lists for a field, and in se.yaml the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it offers the values that the template lists for a field, and in se.yaml the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
   - topic: suspect
     kind: term
