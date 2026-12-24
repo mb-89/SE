@@ -10,7 +10,6 @@ waiting:
   - card: "RD1.1 #2800"
     parts:
       - internal/hub.Bus.Workspace
-      - internal/hub.Contracts.Plan
       - internal/hub.Start
       - internal/hub.Supervisor.Faults
       - internal/msg.Wiring.Ports
