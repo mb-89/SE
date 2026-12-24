@@ -290,10 +290,11 @@ func TestTheRefusalNamesTheFileAndTheLine(t *testing.T) {
 		files   []contract.File
 		want    string
 	}{
-		"a word of nobody": {msg.ContractsCUE, planted(doc, "path: #DocPath, state?", "path: #NoSuch, state?"), fmt.Sprintf("(se/%s:%d)", doc, lineOf(own, "path: #DocPath, state?"))},
-		"a brace too many": {msg.ContractsCUE, planted(doc, "#requests: \"doc/patch\"", "}\n#requests: \"doc/patch\""), fmt.Sprintf("(se/%s:%d)", doc, lineOf(own, "#requests: \"doc/patch\""))},
-		"the shared file":  {msg.ContractsCUE + "\n#X: #NoSuch\n", contract.Own(), fmt.Sprintf("(%s:%d)", msg.Contracts, strings.Count(msg.ContractsCUE, "\n")+2)},
-		"another module":   {msg.ContractsCUE, append(contract.Own(), contract.File{Name: "zoo/contract.cue", Src: "package msg\n\n#requests: \"zoo/x\": {\n}\n}\n"}), "(zoo/contract.cue:5)"},
+		"a word of nobody":  {msg.ContractsCUE, planted(doc, "path: #DocPath, state?", "path: #NoSuch, state?"), fmt.Sprintf("(se/%s:%d)", doc, lineOf(own, "path: #DocPath, state?"))},
+		"a brace too many":  {msg.ContractsCUE, planted(doc, "#requests: \"doc/patch\"", "}\n#requests: \"doc/patch\""), fmt.Sprintf("(se/%s:%d)", doc, lineOf(own, "#requests: \"doc/patch\""))},
+		"the shared file":   {msg.ContractsCUE + "\n#X: #NoSuch\n", contract.Own(), fmt.Sprintf("(%s:%d)", msg.Contracts, strings.Count(msg.ContractsCUE, "\n")+2)},
+		"another module":    {msg.ContractsCUE, append(contract.Own(), contract.File{Name: "zoo/contract.cue", Src: "package msg\n\n#requests: \"zoo/x\": {\n}\n}\n"}), "(zoo/contract.cue:5)"},
+		"two that conflict": {msg.ContractsCUE, append(contract.Own(), contract.File{Name: "zoo/contract.cue", Src: "package msg\n\n#values: \"trace/current\": {type: \"item\"}\n"}), "zoo/contract.cue:3"},
 	} {
 		_, err := contract.CompileWith(c.catalog, c.files)
 		if err == nil || !strings.Contains(err.Error(), c.want) {

@@ -431,36 +431,42 @@ func Below(root fs.FS, name string) []File {
 	return out
 }
 
-// at names the file and the line of the error of a source joined of the catalog and files; "" where the error has no place. A file that does
-// not read alone is the one: in the joined source its fault shows up in a later file.
+// at names the files and the lines of the error of a source joined of the catalog and files; "" where the error has no place. Two values that
+// conflict have a place each, and either can be the wrong one. A file that does not read alone is the one: in the joined source its fault
+// shows up in a later file.
 func at(err error, catalog string, files []File) string {
 	all := append([]File{{strings.TrimPrefix(msg.Contracts, "se/"), catalog}}, files...)
-	say := func(f File, line int) string {
+	place := func(f File, line int) string {
 		if strings.HasPrefix(f.Name, "internal/") {
 			f.Name = "se/" + f.Name
 		}
-		return fmt.Sprintf(" (%s:%d)", f.Name, line)
+		return fmt.Sprintf("%s:%d", f.Name, line)
 	}
 	for _, f := range all {
 		if _, err := parser.ParseFile(f.Name, f.Src); err != nil {
 			if ps := errors.Positions(err); len(ps) > 0 {
-				return say(f, ps[0].Line())
+				return " (" + place(f, ps[0].Line()) + ")"
 			}
 		}
 	}
-	ps := errors.Positions(err)
-	if len(ps) == 0 {
+	var out []string
+	for _, p := range errors.Positions(err) {
+		line := p.Line()
+		for _, f := range all {
+			n := strings.Count(f.Src, "\n") + 1
+			if line <= n {
+				if at := place(f, line); !slices.Contains(out, at) {
+					out = append(out, at)
+				}
+				break
+			}
+			line -= n
+		}
+	}
+	if len(out) == 0 {
 		return ""
 	}
-	line := ps[0].Line()
-	for _, f := range all {
-		n := strings.Count(f.Src, "\n") + 1
-		if line <= n {
-			return say(f, line)
-		}
-		line -= n
-	}
-	return ""
+	return " (" + strings.Join(out, ", ") + ")"
 }
 
 // Join gives the source of a file to join to the catalog: its package clause becomes a comment that names the file, so

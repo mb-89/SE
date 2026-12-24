@@ -19,7 +19,7 @@ import (
 // an SE project it starts the element, which checks each file when it changes and tests the files once they are quiet.
 func Run(h host.Host) (func(), error) {
 	env := h.Env
-	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(files.Of(files.Of(h.Memory)), env, top, h.Refused) }, startChecks))
+	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(files.Of(h.Memory), env, top, h.Refused) }, startChecks))
 	return func() {}, nil
 }
 

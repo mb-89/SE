@@ -14,8 +14,8 @@ import (
 // Run is the part of the Process module: it writes steps/resolved (PS1.5).
 func Run(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		g := world.Git(files.Of(files.Of(h.Memory)), top)
-		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(files.Of(files.Of(h.Memory)), h.Env, top), VCS: g})
+		g := world.Git(files.Of(h.Memory), top)
+		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(files.Of(h.Memory), h.Env, top), VCS: g})
 		steps := Steps(x.Files, x.VCS, hb)
 		return func() { steps(); _ = g.Close() }
 	})

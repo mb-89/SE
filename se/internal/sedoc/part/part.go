@@ -22,7 +22,7 @@ import (
 func Run(h host.Host) (func(), error) {
 	env := h.Env
 	h.Each(func(top string, hb sio.Hub) func() {
-		return start(files.Of(files.Of(h.Memory)), env, top, hb, h.Refused)
+		return start(files.Of(h.Memory), env, top, hb, h.Refused)
 	})
 	return func() {}, nil
 }

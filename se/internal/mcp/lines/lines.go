@@ -11,7 +11,8 @@ import (
 const Max = 16 << 20
 
 // Each gives fn each line of r that is not empty, until r ends or fn gives an error. Of a line longer than most it gives the start, which
-// is longer than most too, and goes on with the next one; most 0: each line is whole.
+// is longer than most too, and goes on with the next one; most 0: each line is whole. The blanks around a line count for its length: a
+// start of blanks only is no empty line, for a request can stand behind them, and its client waits for an answer.
 func Each(r io.Reader, most int, fn func(line []byte) error) error {
 	in := bufio.NewReader(r)
 	var line []byte
@@ -23,7 +24,10 @@ func Each(r io.Reader, most int, fn func(line []byte) error) error {
 		if err == bufio.ErrBufferFull {
 			continue
 		}
-		if line = bytes.TrimSpace(line); len(line) > 0 {
+		if line = bytes.TrimSuffix(line, []byte("\n")); most == 0 || len(line) <= most {
+			line = bytes.TrimSpace(line)
+		}
+		if len(line) > 0 {
 			if err := fn(line); err != nil {
 				return err
 			}
