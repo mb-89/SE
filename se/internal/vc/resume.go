@@ -143,7 +143,7 @@ func (r Report) Lines() []string {
 		} else if n > 0 {
 			commits += " (" + strings.Join(r.After, "; ") + ")"
 		}
-		lines = []string{"last checkpoint: " + r.Last.name(r.Last.Title) + " (" + short(r.ID) + ")",
+		lines = []string{"last checkpoint: " + r.Last.name(r.Last.Title) + fmt.Sprintf(" (%.7s)", r.ID),
 			"done: " + none(h.Done) + " / open: " + none(h.Open) + " / next: " + none(h.Next),
 			"after it: " + commits + ", " + changed}
 	} else if len(r.Changed) > 0 {
@@ -153,7 +153,7 @@ func (r Report) Lines() []string {
 	case r.Warning != "":
 		lines = append(lines, "remote "+r.Remote+" not checked: "+r.Warning)
 	case r.Newer != nil:
-		lines = append(lines, "remote "+r.Remote+" has a newer checkpoint: "+r.Newer.name("a handover")+" ("+short(r.NewerID)+"); pull the branch first")
+		lines = append(lines, "remote "+r.Remote+" has a newer checkpoint: "+r.Newer.name("a handover")+fmt.Sprintf(" (%.7s); pull the branch first", r.NewerID))
 	}
 	return lines
 }

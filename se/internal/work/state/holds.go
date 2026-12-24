@@ -359,15 +359,13 @@ func section(text, name string) (string, bool) {
 	for _, l := range strings.Split(text, "\n") {
 		code := fence.In(l)
 		if m := heading.FindStringSubmatch(l); m != nil && !code {
-			switch {
-			case level > 0 && len(m[1]) <= level:
-				return strings.Join(out, "\n"), true
-			case level == 0 && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" "):
+			if level > 0 && len(m[1]) <= level {
+				break
+			}
+			if level == 0 && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" ") {
 				level = len(m[1])
 			}
-			continue
-		}
-		if level > 0 {
+		} else if level > 0 {
 			out = append(out, l)
 		}
 	}
@@ -461,11 +459,8 @@ func label(text, name string, all []msg.Named) string {
 func Needs(holds []msg.Hold) []string {
 	var out []string
 	for _, h := range holds {
-		if h.Tests == "" {
-			continue
-		}
 		for _, n := range h.Names {
-			if !slices.Contains(out, n.From) {
+			if h.Tests != "" && !slices.Contains(out, n.From) {
 				out = append(out, n.From)
 			}
 		}

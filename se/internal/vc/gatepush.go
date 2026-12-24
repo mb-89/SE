@@ -2,6 +2,7 @@ package vc
 
 import (
 	"errors"
+	"fmt"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -72,7 +73,7 @@ func GateFinding(g sio.VersionControl, gate, id string) *msg.Finding {
 	if left, err := g.Unpushed("refs/remotes/"+remote+"/"+branch, id); err == nil && len(left) == 0 {
 		return nil
 	}
-	return finding(gate, RuleMissing, remote+"/"+branch+" does not hold the commit "+short(id)+" of gate "+gate,
+	return finding(gate, RuleMissing, fmt.Sprintf("%s/%s does not hold the commit %.7s of gate %s", remote, branch, id, gate),
 		"push "+branch+" with git push "+remote+" "+branch+"; when it is refused, fetch and merge "+remote+"/"+branch+" first")
 }
 
@@ -100,5 +101,3 @@ func finding(gate, rule, cause, remedy string) *msg.Finding {
 	return &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: FindingID(gate), Rule: rule,
 		Severity: "warning", Step: gate, Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }
-
-func short(id string) string { return id[:min(7, len(id))] }

@@ -60,7 +60,7 @@ func lastChange(g HubGit, f sio.Files, faults []Fault) []Fault {
 	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return slices.ContainsFunc(c.Files, process.ModelFile) }); i >= 0 {
 		seen = log[:i+1]
 		cause = fmt.Sprintf("; the last commit that changed the process is %.10s %q%s", log[i].ID, title(log[i]), goodBefore(g, log[i].ID))
-		remedy = "; or, on the person's yes, run git revert --no-edit " + short(log[i].ID)
+		remedy = fmt.Sprintf("; or, on the person's yes, run git revert --no-edit %.10s", log[i].ID)
 	} else if m, err := process.ModelFiles(f); old.ID == "" || err != nil || len(m) == 0 {
 		return faults // no commit of the project changed a model
 	} else {
@@ -131,7 +131,7 @@ func conflicts(g HubGit, f sio.Files, s state.Step, changed []string, unmerged f
 			return true
 		})
 		if len(here) > 0 {
-			fault(here, good(g, c), "on the person's yes, run git checkout "+short(c.ID)+" -- "+strings.Join(words, " ")+", then git commit")
+			fault(here, good(g, c), fmt.Sprintf("on the person's yes, run git checkout %.10s -- %s, then git commit", c.ID, strings.Join(words, " ")))
 		}
 	}
 	if len(bad) > 0 {
@@ -179,8 +179,6 @@ func word(p string) string {
 	}
 	return p
 }
-
-func short(id string) string { return id[:min(10, len(id))] }
 
 func title(c sio.Commit) string {
 	t, _, _ := strings.Cut(c.Message, "\n")
