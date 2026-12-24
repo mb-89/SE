@@ -16,7 +16,8 @@
 - **The push reads less:** for the notes of a release and the files that nobody ended, `land` asks `state.States`, what the Work queue derives. It asked for the whole
   state before, with the look at the remote and at a push under way, and used neither.
 - **Lists that follow:** `between.yaml` has four lines more: `sentinel` names `state/githook` and `state/machinery`, `shell` names `state/githook` and `state/session`. Before,
-  the one line `internal/state` stood for them, and no module needs a part that it did not need. **That list may only get shorter, so this is a doubt.**
+  the one line `internal/state` stood for them, and no module needs a part that it did not need. `app/testdata/pending.yaml` names
+  the two packages beside `state` for the same commands. **Both lists may only get shorter, so this is a doubt.**
   `silent_test.go` looks into the three new packages too, so the check of dropped errors sees as much as before.
 - **What is lost:** nothing. Each test moved with its code.
 - **How it comes back:** move the files of the two folders up, and rename the package in the callers.
