@@ -176,8 +176,8 @@ func osSuite(x sio.IO) []api.Finding {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
-	r, _ = api.Call(x, "E7.os_suite", args)
-	if f, ok := r.(api.Finding); ok {
+	r, err = api.Call(x, "E7.os_suite", args)
+	if f, ok := r.(api.Finding); ok && err == nil {
 		return []api.Finding{f}
 	}
 	return nil
