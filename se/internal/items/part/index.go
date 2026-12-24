@@ -330,48 +330,44 @@ func markdownOf(ps []string) map[string]bool {
 // parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
 // problem, so that a check can report it (IT1.5).
 func parse(p string, data []byte) Entry {
-	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: items.Hash(data)}
+	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: items.Hash(data), Named: vc.ItemID(data), BodyLine: 1}
 	head, body, ok := items.Fenced(string(data))
-	e.Body = body
-	e.BodyLine = 1
-	if ok {
-		e.BodyLine = strings.Count(head, "\n") + 4 // the two rulers and the lines of the head
-		var front map[string]any
-		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
-			e.Problem = "the front matter is no YAML map: " + strings.SplitN(err.Error(), "\n", 2)[0]
-		} else if b, err := json.Marshal(front); err != nil {
-			e.Problem = "the front matter has a value JSON cannot hold: " + err.Error()
-		} else {
-			// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
-			// equals a parsed one.
-			_ = json.Unmarshal(b, &e.Fields)
-			e.Lines = keyLines(head)
-		}
-		if id, ok := e.Fields["id"].(string); ok && id != "" {
-			e.ID = id
-		}
-		if t, ok := e.Fields["template"].(string); ok {
-			e.Template = t
+	e.Body, e.Parts, e.Links = body, items.Parts(p, e.Named, data), items.Links(head, body)
+	if !ok {
+		return e
+	}
+	e.BodyLine = strings.Count(head, "\n") + 4 // the two rulers and the lines of the head
+	var doc yaml.Node
+	var front map[string]any
+	err := yaml.Unmarshal([]byte(head), &doc)
+	if err == nil {
+		err = doc.Decode(&front)
+	}
+	if err != nil {
+		e.Problem = "the front matter is no YAML map: " + strings.SplitN(err.Error(), "\n", 2)[0]
+		return e
+	}
+	b, err := json.Marshal(front)
+	if err != nil {
+		e.Problem = "the front matter has a value JSON cannot hold: " + err.Error()
+		return e
+	}
+	// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
+	// equals a parsed one.
+	_ = json.Unmarshal(b, &e.Fields)
+	if len(doc.Content) > 0 && doc.Content[0].Kind == yaml.MappingNode {
+		e.Lines = map[string]int{} // a finding of a field points there (PS2.2 C9)
+		for i, k := range doc.Content[0].Content {
+			if i%2 == 0 {
+				e.Lines[k.Value] = k.Line + 1 // the head starts at line 2, after the first ruler
+			}
 		}
 	}
-	e.Named = vc.ItemID(data)
-	e.Parts, e.Links = items.Parts(p, e.Named, data), items.Links(head, body)
+	if id, _ := e.Fields["id"].(string); id != "" {
+		e.ID = id
+	}
+	e.Template, _ = e.Fields["template"].(string)
 	return e
-}
-
-// keyLines gives the line in the file of each top-level key of a front matter: the head starts at line 2, after
-// the first ruler. A finding of a field points there (PS2.2 C9).
-func keyLines(head string) map[string]int {
-	var n yaml.Node
-	if yaml.Unmarshal([]byte(head), &n) != nil || len(n.Content) == 0 || n.Content[0].Kind != yaml.MappingNode {
-		return nil
-	}
-	m := n.Content[0]
-	out := map[string]int{}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		out[m.Content[i].Value] = m.Content[i].Line + 1
-	}
-	return out
 }
 
 // lookup is a key to the paths that have it, sorted.
