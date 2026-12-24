@@ -11,3 +11,5 @@
   status bar no longer calls a retro due because of it. The next retro names that document as before.
 - **Tests:** they moved with their code. `TestIsFile` is in `learn/due_test.go`, and `TestBench` in `learn/retro/bench_test.go`. No case went.
 - **Back:** revert the commit.
+- **Follows elsewhere:** `integration.yaml` names two tests of IT4 by their new package, and the list of who reads the history names the new files. No list of the
+  imports between modules grew.

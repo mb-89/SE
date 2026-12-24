@@ -3,8 +3,8 @@
   text: 'IT4 (F22.c): given a sandbox project with RAID entries R1 and R2, where R2''s tripwire fired; one session log missing and one session without a field report; when the retro runs; then the report lists R2 as come true and not R1; it names the missing log and the session without a field report, and still finishes'
   serves: [IT4, F22.c]
   proof:
-    - internal/learn::TestRaidChecks
-    - internal/learn::TestRetroNamesTheSessionsOfOtherMachines
+    - internal/learn/retro::TestRaidChecks
+    - internal/learn/retro::TestRetroNamesTheSessionsOfOtherMachines
     - tests/cases/RF.yaml::F22.vd
   note: 'the clause on a session without a field report has no test'
 - id: IT5
