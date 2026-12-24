@@ -163,7 +163,7 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	if len(found) == 0 {
 		return pass
 	}
-	v := e.answer(a, found, at)[0].(*msg.Verdict)
+	v := e.answer(a, found, nil, at)[0].(*msg.Verdict)
 	if v.Allow {
 		return v
 	}

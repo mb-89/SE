@@ -197,7 +197,7 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		for _, x := range e.acts(a, at) {
 			found = append(found, e.refusal(x, at))
 		}
-		return e.answer(a, found, at), nil
+		return e.answer(a, found, nil, at), nil
 	}
 	if a.Act == After {
 		return []msg.Message{e.after(a, at)}, nil
@@ -208,21 +208,27 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		return nil, err
 	}
 	found := e.verdicts(a, runs, at)
+	most := map[*msg.Verdict]string{}
 	if words, _ := line.GitHub(a.Tool, a.Args); words != nil && at.owns(line.Repository(a.Args)) { // a tool of GitHub meets the rules of the command that does the same
-		found = append(found, e.standing(a, words, at)...)
+		for _, v := range e.standing(a, words, at) {
+			if found = append(found, v); v.Guard == mergeRule { // the person may have said "merge it" in the chat
+				most[v], v.Remedy = resolve.LevelWarn, "leave it to the flow: it merges by itself after the bless of the person; go on only when the person asked for this merge"
+			}
+		}
 	}
 	if act != nil {
 		found = append([]*msg.Verdict{e.refusal(*act, at)}, found...)
 	}
-	out = e.answer(a, found, at)
+	out = e.answer(a, found, most, at)
 	if v, ok := out[0].(*msg.Verdict); ok && v.Allow {
 		e.before(a, runs, at)
 	}
 	return out, nil
 }
 
-// answer gives the one verdict of the refusals found, each at the level of its rule, and logs them.
-func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Message {
+// answer gives the one verdict of the refusals found, each at the level of its rule, and logs them. most has the highest level of a
+// refusal that has one: at block it only warns then.
+func (e *Element) answer(a *msg.Action, found []*msg.Verdict, most map[*msg.Verdict]string, at Place) []msg.Message {
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}
 	}
@@ -234,6 +240,9 @@ func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Me
 		}
 		name := v.Guard
 		level, s := e.level(name, sw, at)
+		if level == resolve.LevelBlock {
+			level = cmp.Or(most[v], level)
+		}
 		switch level {
 		case resolve.LevelOff:
 			from := "default, by se"

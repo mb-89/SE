@@ -2,6 +2,7 @@ package guard_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -118,16 +119,16 @@ func TestGuardNoFlow(t *testing.T) {
 }
 
 // A tool of a GitHub server meets the rules of the command that does the same, under each name of the server: in a project of the
-// flow it brings nothing into the default branch, and in any project nothing into the release branch or a tag.
+// flow the default branch gets a warning, for the person may have asked for it, and in any project nothing goes into the release branch or a tag.
 func TestGuardToolsOfGitHub(t *testing.T) {
 	for _, server := range []string{"github", "b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"} {
 		for _, c := range []struct{ tool, args, flow, plain string }{
-			{"merge_pull_request", `{"pullNumber": 12}`, "refuse", "allow"},
-			{"enable_pr_auto_merge", `{"pullNumber": 12}`, "refuse", "allow"},
-			{"push_files", `{"branch": "main", "files": []}`, "refuse", "warn"},
-			{"create_or_update_file", `{"branch": "refs/heads/main", "path": "a.md"}`, "refuse", "warn"},
-			{"delete_file", `{"branch": "main", "path": "a.md"}`, "refuse", "warn"},
-			{"update_ref", `{"ref": "heads/main"}`, "refuse", "warn"},
+			{"merge_pull_request", `{"pullNumber": 12}`, "warn", "allow"},
+			{"enable_pr_auto_merge", `{"pullNumber": 12}`, "warn", "allow"},
+			{"push_files", `{"branch": "main", "files": []}`, "warn", "warn"},
+			{"create_or_update_file", `{"branch": "refs/heads/main", "path": "a.md"}`, "warn", "warn"},
+			{"delete_file", `{"branch": "main", "path": "a.md"}`, "warn", "warn"},
+			{"update_ref", `{"ref": "heads/main"}`, "warn", "warn"},
 			{"push_files", `{"branch": "release", "files": []}`, "refuse", "refuse"},
 			{"create_ref", `{"ref": "refs/tags/v9.9.9"}`, "refuse", "refuse"},
 			{"push_files", `{"branch": "work/12", "files": []}`, "allow", "allow"},
@@ -136,11 +137,17 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 			{"add_issue_comment", `{"issue_number": 7, "body": "merge_pull_request into main"}`, "allow", "allow"},
 		} {
 			for managed, want := range map[bool]string{true: c.flow, false: c.plain} {
+				if managed && server == "github" && c.tool == "merge_pull_request" {
+					want = "refuse" // the one tool that the rule named before
+				}
 				x := flowProject(t, "work", "{}\n", managed)
 				a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__" + c.tool, Cwd: x.Dir, Args: c.args})
 				got := kind(a)
 				if a.Kind == cli.Done && len(a.Warnings) > 0 {
 					got = "warn"
+					if text := a.Warnings[0].Cause + a.Warnings[0].Remedy; managed && want == "warn" && !strings.Contains(fmt.Sprint(a.Warnings), "after the bless") {
+						t.Errorf("%s of %s: the warning does not say that the flow merges: %s", c.tool, server, text)
+					}
 				}
 				if !strings.HasPrefix(got, want) {
 					t.Errorf("%s of %s %s, flow %v: %s, want %s", c.tool, server, c.args, managed, got, want)
@@ -153,10 +160,10 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 // A tool of GitHub that works on another repository is no act on this project; one that names this project, or none, is.
 func TestGuardToolsOfAnotherRepository(t *testing.T) {
 	x := flowProject(t, "work", "{}\n", true) // its origin is /r/origin.git
-	for args, want := range map[string]cli.Kind{`{"owner": "r", "repo": "origin", "branch": "main"}`: cli.Refusal, `{"owner": "R", "repo": "Origin", "branch": "main"}`: cli.Refusal,
-		`{"branch": "main"}`: cli.Refusal, `{"owner": "r", "branch": "main"}`: cli.Refusal, `{"owner": "r", "repo": "other", "branch": "main"}`: cli.Done} {
+	for args, told := range map[string]bool{`{"owner": "r", "repo": "origin", "branch": "main"}`: true, `{"owner": "R", "repo": "Origin", "branch": "main"}`: true,
+		`{"branch": "main"}`: true, `{"owner": "r", "branch": "main"}`: true, `{"owner": "r", "repo": "other", "branch": "main"}`: false} {
 		for _, tool := range []string{"push_files", "merge_pull_request"} {
-			if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__x__" + tool, Cwd: "/w/proj", Args: args}); a.Kind != want {
+			if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__x__" + tool, Cwd: "/w/proj", Args: args}); (len(a.Warnings) > 0) != told {
 				t.Errorf("%s %s: %+v", tool, args, a)
 			}
 		}
