@@ -216,6 +216,16 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/listkept.go remembered: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remembered: differ` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go write: x.Files.Write` | nothing wrong | Go is asked again. |
+| `testsel/golisted.go told: x.Files.Read` | the file says something else | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: goSettings, 2 times` | the settings are others | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: listReads, 3 times` | go would read something else | It is the strict side: go is asked. |
+| `testsel/listkept.go remember: goSettings` | nobody knows the settings | No push takes the list then: go is asked. |
+| `testsel/listkept.go seenBy: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
+| `testsel/listreads.go agrees: x.Files.List` | the list is not that of the folder | It is the strict side: go is asked. |
+| `testsel/listreads.go goSettings: x.Files.Rel` | the go.work is outside | It is the strict side: go is asked. |
+| `testsel/listreads.go one: r.x.Files.List, 2 times` | it is no folder | It is read as a file then, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Look` | it is no plain file | It is read as a folder, then as a file, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Read` | it is no plain file | The disk is asked what it is. |
 | `testsel/mutaterun.go Mutate: x.Files.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go chosen: w.x.VCS.Show` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go copyTree: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
