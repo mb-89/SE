@@ -203,7 +203,7 @@ func plan(ds []device, w wish, mic, call string) (s setup, err error) {
 		s.nearOnly = true
 		s.say = append(s.say, "The call plays on the same sound card, so you will hear your own voice; on a speaker your microphone hears it again, and the others hear an echo. A headset that is not on this card, or a virtual cable, avoids both.")
 	case kind == stereoMix:
-		s.say = append(s.say, "\""+s.into.name+"\" plays the call aloud. Plug something into the headphone jack of this computer, or mute that speaker in Windows; when Stereo Mix is silent then, use the jack.")
+		s.say = append(s.say, "\""+s.into.name+"\" plays the call aloud, with your own voice. A microphone beside it hears both again, and that echoes without end: plug something into the headphone jack of this computer, or mute that speaker in Windows; when Stereo Mix is silent then, use the jack. A virtual cable avoids it.")
 	}
 	return s, nil
 }

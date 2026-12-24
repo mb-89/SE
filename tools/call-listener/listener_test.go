@@ -259,7 +259,7 @@ func TestACall(t *testing.T) {
 // With Stereo Mix, start says how to keep the speaker silent; when the call plays on the same card, only the near side is
 // played, for the others are in the recording device already. A device that goes away ends the tool with its name.
 func TestStereoMixAndALostDevice(t *testing.T) {
-	for call, want := range map[string]string{"hear": "\"Lautsprecher (Realtek(R) Audio)\" plays the call aloud. Plug something", "speaker": "you will hear your own voice"} {
+	for call, want := range map[string]string{"hear": "\"Lautsprecher (Realtek(R) Audio)\" plays the call aloud, with your own voice. A microphone beside it hears both again, and that echoes without end: plug something", "speaker": "you will hear your own voice"} {
 		s := &fake{ds: board(), mic: "hmic", call: call}
 		m := s.machine()
 		breaks := make(chan struct{})

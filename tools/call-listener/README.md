@@ -26,9 +26,14 @@ administrator rights.
 se tool call-listener start --mic headset --call headset --into "cable input"
 ```
 
-`se tool call-listener status` says whether it runs, and with which devices. Two notes:
+`se tool call-listener status` says whether it runs, and with which devices. Three notes:
 
-- With Stereo Mix, the speaker of the computer plays the call aloud. `start` says what to do.
+- A virtual cable is the safe way: you hear nothing extra, and nothing echoes.
+- With Stereo Mix you hear something extra, and `start` says what to do:
+  - The call plays on another device, such as a USB headset: the speaker of the computer plays the call and your voice aloud. A
+    microphone beside it hears both again, and that echoes without end. Mute that speaker, or plug something into its jack.
+  - The call plays on the same sound card: you hear your own voice there. On headphones it stays there; on a speaker the others
+    hear an echo. A USB headset with the speaker muted, or a virtual cable, avoids it.
 - A stop, a crash or a killed process leaves nothing to repair, for the tool changes no default device and no level.
 
 ## From VS Code
