@@ -5,8 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/itemlist"
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 )
 
@@ -32,7 +35,7 @@ const backlogged = "state: backlogged\nreason: not for the first customer\n"
 func TestClipRemovesBranch(t *testing.T) {
 	g := graphOf(branch(backlogged))
 	want := []string{"D4", "D5", "F12", "lamp.py", "tests/test_lamp.py::test_lamp"}
-	tr := trace.Message(g, nil)
+	tr := looks.Message(g, nil)
 	if !slices.Equal(tr.Clipped, want) {
 		t.Errorf("clipped %v; want %v", tr.Clipped, want)
 	}
@@ -45,10 +48,10 @@ func TestClipRemovesBranch(t *testing.T) {
 		t.Errorf("the rest: %v", tr.Links)
 	}
 	x := ruleWorld(t, branch(backlogged))
-	if a := trace.Trace(x, []string{"F12"}); a.Kind != cli.Done || a.Result != "F12 is in the backlog, and out of the trace; with it: D4, D5, lamp.py, tests/test_lamp.py::test_lamp" {
+	if a := itemlist.Trace(x, []string{"F12"}); a.Kind != cli.Done || a.Result != "F12 is in the backlog, and out of the trace; with it: D4, D5, lamp.py, tests/test_lamp.py::test_lamp" {
 		t.Errorf("se trace F12: %+v", a)
 	}
-	if a := trace.Trace(x, []string{"D4"}); a.Result != "D4 is in the backlog, and out of the trace" { // no mark of its own
+	if a := itemlist.Trace(x, []string{"D4"}); a.Result != "D4 is in the backlog, and out of the trace" { // no mark of its own
 		t.Errorf("se trace D4: %+v", a)
 	}
 	a := Check(x, []string{"--trace"}).Result
@@ -57,7 +60,7 @@ func TestClipRemovesBranch(t *testing.T) {
 			t.Errorf("se check --trace names %s:\n%s", id, a)
 		}
 	}
-	if got := trace.Message(graphOf(branch("")), nil).Clipped; len(got) != 0 {
+	if got := looks.Message(graphOf(branch("")), nil).Clipped; len(got) != 0 {
 		t.Errorf("nothing is in the backlog: %v", got)
 	}
 }
@@ -83,7 +86,7 @@ func TestLinkInIsError(t *testing.T) {
 		t.Errorf("the level is %s", store.Levels()[trace.ClippedRule])
 	}
 	x := ruleWorld(t, fs)
-	tree, err := trace.Tree(x.VCS)
+	tree, err := worktree.Tree(x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +110,7 @@ func TestUnbacklogAParentKeepsTheChild(t *testing.T) {
 	fs := branch("")
 	fs["docs/design/D5.md"] = strings.Replace(fs["docs/design/D5.md"], "serves:", backlogged+"serves:", 1)
 	g := graphOf(fs)
-	if got := trace.Message(g, nil).Clipped; !slices.Equal(got, []string{"D5", "lamp.py"}) {
+	if got := looks.Message(g, nil).Clipped; !slices.Equal(got, []string{"D5", "lamp.py"}) {
 		t.Errorf("clipped %v", got)
 	}
 	if _, _, ok := g.Find("D4"); !ok {
@@ -122,7 +125,7 @@ func TestClipOfACircle(t *testing.T) {
 	}
 	g := graphOf(map[string]string{"docs/F12.md": "---\nid: F12\nkind: requirement\n" + backlogged + "---\n",
 		"docs/A1.md": item("A1", "A2, F12"), "docs/A2.md": item("A2", "A1"), "docs/B1.md": item("B1", "B2"), "docs/B2.md": item("B2", "B1")})
-	if got := trace.Message(g, nil).Clipped; !slices.Equal(got, []string{"F12"}) {
+	if got := looks.Message(g, nil).Clipped; !slices.Equal(got, []string{"F12"}) {
 		t.Errorf("clipped %v; want F12 alone: A1 and A2 hold each other", got)
 	}
 }
@@ -140,7 +143,7 @@ func TestBacklogAndBackOpensNoLook(t *testing.T) {
 	pushed(t, x)
 	for _, m := range []string{"", backlogged, ""} {
 		mark(m)
-		if ls, err := trace.Looks(x); err != nil || len(ls) != 0 {
+		if ls, err := looks.Looks(x); err != nil || len(ls) != 0 {
 			t.Errorf("mark %q: %v %v", m, ls, err)
 		}
 	}

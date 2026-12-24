@@ -8,8 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/itemlist"
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -79,7 +82,7 @@ func pushed(t *testing.T, x sio.IO) {
 // openLooks gives "R1<UC1" for each open look, in the order of work.
 func openLooks(t *testing.T, x sio.IO) string {
 	t.Helper()
-	ls, err := trace.Looks(x)
+	ls, err := looks.Looks(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +134,11 @@ rests on 2, the nearest first:
   use case    UC2 Lose the ticket (docs/use-cases.md:7): R3 serves it
 a change touches: nothing`,
 	} {
-		if a := trace.Trace(x, []string{id}); a.Kind != cli.Done || a.Result != want {
+		if a := itemlist.Trace(x, []string{id}); a.Kind != cli.Done || a.Result != want {
 			t.Errorf("%s\n got\n%s\n want\n%s", id, a.Result+a.Note.Cause, want)
 		}
 	}
-	if a := trace.Trace(x, []string{"UC9"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "UC1") {
+	if a := itemlist.Trace(x, []string{"UC9"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "UC1") {
 		t.Errorf("an unknown id: %+v", a)
 	}
 }
@@ -155,11 +158,11 @@ func TestTraceOfAFacet(t *testing.T) {
 		"F1.c": "a change touches: nothing (a gap: nothing serves it)",
 	} {
 		want = id + " of F1 Trace (requirement, reqs/F1.md:2)\nrests on: nothing\n" + want
-		if a := trace.Trace(x, []string{id}); a.Result != want {
+		if a := itemlist.Trace(x, []string{id}); a.Result != want {
 			t.Errorf("got\n%s\nwant\n%s", a.Result, want)
 		}
 	}
-	if a := trace.Trace(x, []string{"F1.d"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet d") || a.Note.Remedy != "se trace F1" {
+	if a := itemlist.Trace(x, []string{"F1.d"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet d") || a.Note.Remedy != "se trace F1" {
 		t.Errorf("a facet that is not there: %+v", a)
 	}
 }
@@ -175,7 +178,7 @@ func TestTheFacetsAreThoseOfTheFrontMatter(t *testing.T) {
 		"use-cases/UC2.md": "---\nid: UC2\nkind: use-case\ntitle: Remove\n---\n\nRemove it\n",
 	})
 	for id, want := range map[string]string{"F1.a": "UC1", "F1.c": "UC2", "F1": "UC1 UC2"} {
-		a := trace.Trace(x, []string{id})
+		a := itemlist.Trace(x, []string{id})
 		if a.Kind != cli.Done || !strings.Contains(a.Result, "requirement, reqs/F1.md:2)") {
 			t.Errorf("%s: %+v; want the item, and not the line of the note", id, a)
 		}
@@ -189,7 +192,7 @@ func TestTheFacetsAreThoseOfTheFrontMatter(t *testing.T) {
 			t.Errorf("%s rests on %v; want %s\n%s", id, got, want, a.Result)
 		}
 	}
-	if a := trace.Trace(x, []string{"F1.b"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet b") {
+	if a := itemlist.Trace(x, []string{"F1.b"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet b") {
 		t.Errorf("a facet that was deleted: %+v", a)
 	}
 	n := newRun(x).Graph()
@@ -221,13 +224,13 @@ a change touches 4, in the order of work:
   code        src/a.go: serves D1
   test        src/a_test.go::TestA: serves R1
 without R1 nothing needs: TestA`
-	if a := trace.Trace(x, []string{"R1"}); a.Result != want {
+	if a := itemlist.Trace(x, []string{"R1"}); a.Result != want {
 		t.Errorf("got\n%s\nwant\n%s", a.Result, want)
 	}
-	if a := trace.Trace(x, []string{"R3"}); !strings.HasSuffix(a.Result, "a change touches: nothing (a gap: nothing serves it)") {
+	if a := itemlist.Trace(x, []string{"R3"}); !strings.HasSuffix(a.Result, "a change touches: nothing (a gap: nothing serves it)") {
 		t.Error(a.Result)
 	}
-	if a := trace.Trace(x, nil); a.Kind != cli.Refusal || a.Note.Remedy != "se trace <id>" {
+	if a := itemlist.Trace(x, nil); a.Kind != cli.Refusal || a.Note.Remedy != "se trace <id>" {
 		t.Errorf("no id: %+v", a)
 	}
 }
@@ -243,7 +246,7 @@ func TestTheRippleGoesStepByStep(t *testing.T) {
 	wantOpen(t, x, "and is committed", "R1<UC1 R2<UC1")
 	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
 	wantOpen(t, x, "R1 follows", "R2<UC1 test_max<R1")
-	if a := trace.Fits(x, []string{"R2", "--why", "the first hour is another matter"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"R2", "--why", "the first hour is another matter"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "R2 fits as it is", "test_max<R1")
@@ -314,7 +317,7 @@ func TestARepositoryWhoseFileCameBeforeSE(t *testing.T) {
 	commit("se.yaml", "runme:\n  run: x\n")
 	commit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	commit("se.yaml", "runme:\n  run: x\nproject:\n  name: demo\n")
-	_ = x.Files.Remove(trace.LineFile, store.Owner) // SE looks at an SE project only
+	_ = x.Files.Remove(worktree.LineFile, store.Owner) // SE looks at an SE project only
 	wantOpen(t, x, "changed before SE came", "")
 	commit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 25 euros", 1))
 	wantOpen(t, x, "changed since", "R1<UC1 R2<UC1")
@@ -355,12 +358,12 @@ func TestTheLineIsGoneFromGit(t *testing.T) {
 		if _, err := x.VCS.CommitEmpty("a commit", tr); err != nil {
 			t.Fatal(err)
 		}
-		if err := x.Files.(*files.Fake).Seed(trace.LineFile, []byte(gone+"\n")); err != nil {
+		if err := x.Files.(*files.Fake).Seed(worktree.LineFile, []byte(gone+"\n")); err != nil {
 			t.Fatal(err)
 		}
 		wantOpen(t, x, name+": now", "")
 		head, _ := x.VCS.Tip("HEAD")
-		if b, err := x.Files.Read(trace.LineFile); err != nil || string(b) != head+"\n" {
+		if b, err := x.Files.Read(worktree.LineFile); err != nil || string(b) != head+"\n" {
 			t.Errorf("%s: the file says %q %v; want %s", name, b, err, head)
 		}
 		_ = x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1)))
@@ -378,7 +381,7 @@ func TestAProjectThatIsNewOnItsBranch(t *testing.T) {
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	write("se.yaml", string(b))
 	commit("SE comes")
-	_ = x.Files.Remove(trace.LineFile, store.Owner)
+	_ = x.Files.Remove(worktree.LineFile, store.Owner)
 	wantOpen(t, x, "changed before SE looked", "")
 	write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "30 euros", 1))
 	wantOpen(t, x, "changed since", "R1<UC1 R2<UC1 R3<UC2")
@@ -386,8 +389,8 @@ func TestAProjectThatIsNewOnItsBranch(t *testing.T) {
 
 // waitsOf gives the lines of the looks that wait for the yes of the person.
 func waitsOf(x sio.IO) (head string, rows []string, err error) {
-	ls, err := trace.Looks(x)
-	head, rows = trace.PreparedLines(ls)
+	ls, err := looks.Looks(x)
+	head, rows = looks.PreparedLines(ls)
 	return head, rows, err
 }
 
@@ -396,7 +399,7 @@ func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
-	if a := trace.Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if _, got, err := waitsOf(x); err != nil || !slices.Equal(got, []string{"R1 still fits UC1: the cap is the same"}) {
@@ -408,15 +411,15 @@ func TestAScriptInASessionIsNoPerson(t *testing.T) {
 func TestAWordOfNobodyIsNoPerson(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	ls, err := trace.Looks(x)
+	ls, err := looks.Looks(x)
 	if err != nil || len(ls) == 0 {
 		t.Fatal(ls, err)
 	}
-	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: trace.FitsTrailer, Value: trace.FitsValue("R1", ls[0].On)}}); err != nil {
+	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: worktree.FitsTrailer, Value: looks.FitsValue("R1", ls[0].On)}}); err != nil {
 		t.Fatal(err)
 	}
-	now, err := trace.Looks(x)
-	if i := slices.IndexFunc(now, func(l trace.Look) bool { return l.At.ID == "R1" }); err != nil || i < 0 || now[i].Prepared == "" {
+	now, err := looks.Looks(x)
+	if i := slices.IndexFunc(now, func(l looks.Look) bool { return l.At.ID == "R1" }); err != nil || i < 0 || now[i].Prepared == "" {
 		t.Errorf("%+v %v; want it to wait for the person", now, err)
 	}
 }
@@ -425,14 +428,14 @@ func TestAWordOfNobodyIsNoPerson(t *testing.T) {
 func TestWhoSaidThatItFits(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	if a := trace.Fits(x, []string{"R1", "--why", "a person says so"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"R1", "--why", "a person says so"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if head, got, err := waitsOf(x); err != nil || head != "" || got != nil {
 		t.Errorf("a person: %q %v", got, err)
 	}
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if a := trace.Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	want := "1 look waits for the yes of the person, with se fits --yes or the bless of the work; the agent says:\n  R2 still fits UC1: the first hour has no cap"
@@ -458,7 +461,7 @@ func agentChain(t *testing.T) (x sio.IO, write func(p, text string), commit func
 func refused(t *testing.T, x sio.IO, args []string, cause, remedy string) {
 	t.Helper()
 	was, _ := x.VCS.Head("HEAD")
-	if a := trace.Fits(x, args); a.Kind != cli.Refusal || a.Note.Cause != cause || !strings.HasSuffix(a.Note.Remedy, remedy) {
+	if a := looks.Fits(x, args); a.Kind != cli.Refusal || a.Note.Cause != cause || !strings.HasSuffix(a.Note.Remedy, remedy) {
 		t.Errorf("%q: %+v\nwant %s; remedy: %s", args, a, cause, remedy)
 	}
 	if now, _ := x.VCS.Head("HEAD"); now.ID != was.ID {
@@ -473,7 +476,7 @@ func TestAnAgentGivesAReasonForEachPlace(t *testing.T) {
 	refused(t, x, []string{"R1", "R2", "--why", "all fine"}, "one reason for 2 places: R1, R2", `se fits R1 --why "<reason>" R2 --why "<reason>"`)
 	refused(t, x, []string{"R1", "--why", "the cap is elsewhere", "R2"}, "no reason for R2", `se fits R2 --why "<reason>": why it still fits the text that changed`)
 	was, _ := x.VCS.Log("HEAD")
-	a := trace.Fits(x, []string{"R1", "--why", "the cap is elsewhere", "R2", "--why", "the first hour has no cap"})
+	a := looks.Fits(x, []string{"R1", "--why", "the cap is elsewhere", "R2", "--why", "the first hour has no cap"})
 	if a.Kind != cli.Done || a.Result != "R1 still fits UC1, R2 still fits UC1: prepared for the person; nothing is open; 2 looks wait for the yes of the person" {
 		t.Errorf("%+v", a)
 	}
@@ -491,11 +494,11 @@ func TestAnAgentGivesAReasonForEachPlace(t *testing.T) {
 // A commit of an SE that wrote one reason for a commit still tells it.
 func TestTheReasonOfAnOldCommit(t *testing.T) {
 	x, _, _ := agentChain(t)
-	ls, err := trace.Looks(x)
+	ls, err := looks.Looks(x)
 	if err != nil || len(ls) != 2 {
 		t.Fatalf("%v %v", ls, err)
 	}
-	if _, err := x.VCS.CommitEmpty("R1 still fits UC1\n\nthe cap is elsewhere", sio.Trailers{{Key: trace.FitsTrailer, Value: trace.FitsValue("R1", ls[0].On)}, {Key: trace.SaidBy, Value: "agent"}}); err != nil {
+	if _, err := x.VCS.CommitEmpty("R1 still fits UC1\n\nthe cap is elsewhere", sio.Trailers{{Key: worktree.FitsTrailer, Value: looks.FitsValue("R1", ls[0].On)}, {Key: looks.SaidBy, Value: "agent"}}); err != nil {
 		t.Fatal(err)
 	}
 	wantOpen(t, x, "the old word prepares", "R1<UC1? R2<UC1")
@@ -512,12 +515,12 @@ func TestAMisfitNamesItsIssue(t *testing.T) {
 	commit("the price")
 	refused(t, x, []string{"R1", "--issue", "soon"}, `"soon" is no number of an issue`, "se fits R1 --issue <number>")
 	refused(t, x, []string{"UC1", "--issue", "12"}, "UC1 is the text that changed: name the place that does not fit it", "se fits R1 --issue 12")
-	a := trace.Fits(x, []string{"R1", "--issue", "#12", "R2", "--why", "no cap"})
+	a := looks.Fits(x, []string{"R1", "--issue", "#12", "R2", "--why", "no cap"})
 	if a.Kind != cli.Done || a.Result != "R1 does not fit UC1, see issue #12, R2 still fits UC1: prepared for the person; nothing is open; 2 looks wait for the yes of the person" {
 		t.Errorf("%+v", a)
 	}
 	log, _ := x.VCS.Log("HEAD")
-	if got := log[0].Trailers.Get(trace.IssueTrailer); !strings.HasPrefix(got, "R1 UC1 ") || !strings.HasSuffix(got, " 12") {
+	if got := log[0].Trailers.Get(looks.IssueTrailer); !strings.HasPrefix(got, "R1 UC1 ") || !strings.HasSuffix(got, " 12") {
 		t.Errorf("the trailer %q", got)
 	}
 	if _, rows, err := waitsOf(x); err != nil || !slices.Equal(rows, []string{"R1 does not fit UC1, see issue #12", "R2 still fits UC1: no cap"}) {
@@ -539,7 +542,7 @@ func TestAMisfitOfAUseCaseOpensNothingBelow(t *testing.T) {
 	pushed(t, x)
 	write("docs/story.md", "- S1: a driver pays at most 8 euros\n")
 	wantOpen(t, x, "the story changed", "UC1<S1")
-	if a := trace.Fits(x, []string{"UC1", "--issue", "7"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"UC1", "--issue", "7"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "the use case waits", "")
@@ -552,7 +555,7 @@ func TestAnAgentReadsEachPlace(t *testing.T) {
 	args := []string{"UC1", "--why", "only the wording"}
 	refused(t, x, args, "UC1 is the text that changed: name each place that rests on it", `se fits R1 --why "<reason>" R2 --why "<reason>"`)
 	x.Env = nil
-	if a := trace.Fits(x, args); a.Kind != cli.Done || a.Result != "UC1 means what it did: 2 looks closed; nothing is open" {
+	if a := looks.Fits(x, args); a.Kind != cli.Done || a.Result != "UC1 means what it did: 2 looks closed; nothing is open" {
 		t.Errorf("%+v", a)
 	}
 }
@@ -568,7 +571,7 @@ func TestAMisfitOfATest(t *testing.T) {
 	write("docs/requirements.md", strings.Replace(chainReq, "30 euros", "40 euros", 1))
 	wantOpen(t, x, "the requirement changed", "test_lost<R3 test_lost_again<R3")
 	for _, c := range [][2]string{{"test_lost", "test_lost_again<R3"}, {"test_lost_again", ""}} {
-		if a := trace.Fits(x, []string{"tests/test_fee.py::" + c[0], "--issue", "7"}); a.Kind != cli.Done {
+		if a := looks.Fits(x, []string{"tests/test_fee.py::" + c[0], "--issue", "7"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
 		wantOpen(t, x, c[0]+" waits", c[1])
@@ -589,7 +592,7 @@ func TestNoLooksInAForeignProject(t *testing.T) {
 func TestTheFindingOfALook(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	ls, err := trace.Looks(x)
+	ls, err := looks.Looks(x)
 	if err != nil || len(ls) != 2 {
 		t.Fatalf("%v %v", ls, err)
 	}
@@ -606,14 +609,14 @@ func TestTheFindingOfALook(t *testing.T) {
 // look; a later change of the upper text opens the look again.
 func TestFits(t *testing.T) {
 	x, write, commit := chain(t)
-	if a := trace.Fits(x, []string{"R1", "--why", "x"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "R1 has no open look") {
+	if a := looks.Fits(x, []string{"R1", "--why", "x"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "R1 has no open look") {
 		t.Errorf("nothing open: %+v", a)
 	}
 	write("docs/use-cases.md", strings.Replace(useCases, "for a day and", "for one day and", 1))
-	if a := trace.Fits(x, []string{"R1"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "--why") {
+	if a := looks.Fits(x, []string{"R1"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "--why") {
 		t.Errorf("no reason: %+v", a)
 	}
-	a := trace.Fits(x, []string{"R1", "R2", "--why", "only the wording"})
+	a := looks.Fits(x, []string{"R1", "R2", "--why", "only the wording"})
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "R1 still fits UC1, R2 still fits UC1: 2 looks closed; nothing is open") {
 		t.Errorf("%+v", a)
 	}
@@ -622,7 +625,7 @@ func TestFits(t *testing.T) {
 	wantOpen(t, x, "the use case committed after it", "")
 	log, _ := x.VCS.Log("HEAD")
 	if !slices.ContainsFunc(log, func(c sio.Commit) bool {
-		return strings.Contains(c.Message, "only the wording") && strings.HasPrefix(c.Trailers.Get(trace.FitsTrailer), "R1 UC1 ")
+		return strings.Contains(c.Message, "only the wording") && strings.HasPrefix(c.Trailers.Get(worktree.FitsTrailer), "R1 UC1 ")
 	}) {
 		t.Errorf("no commit with the reason and the trailer: %+v", log)
 	}
@@ -640,7 +643,7 @@ func TestAUseCaseThatFitsEndsTheRipple(t *testing.T) {
 	pushed(t, x)
 	write("docs/story.md", "- S1: a late driver pays at most 8 euros\n")
 	wantOpen(t, x, "the story changed", "UC3<S1")
-	if a := trace.Fits(x, []string{"UC3", "--why", "it names no price"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"UC3", "--why", "it names no price"}); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
 	}
 	wantOpen(t, x, "the use case fits", "")
@@ -652,7 +655,7 @@ func TestOnlyTheWordsChanged(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "parks for a day and", "parks for one day and", 1))
 	wantOpen(t, x, "a word changed", "R1<UC1 R2<UC1")
-	if a := trace.Fits(x, []string{"UC1", "--why", "a word corrected"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "UC1 means what it did: 2 looks closed; nothing is open") {
+	if a := looks.Fits(x, []string{"UC1", "--why", "a word corrected"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "UC1 means what it did: 2 looks closed; nothing is open") {
 		t.Errorf("%+v", a)
 	}
 	wantOpen(t, x, "the words only", "")
@@ -744,7 +747,7 @@ func TestTheLastPushIsNotInTheClone(t *testing.T) {
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	commit("the price")
 	wantOpen(t, x, "after it", "R1<UC1 R2<UC1")
-	if _, doubt, err := trace.LastPush(x); err != nil || !errors.Is(doubt, sio.ErrNotFound) {
+	if _, doubt, err := worktree.LastPush(x); err != nil || !errors.Is(doubt, sio.ErrNotFound) {
 		t.Errorf("SE is sure of the last push: %v %v", doubt, err)
 	}
 }
@@ -871,13 +874,13 @@ func TestAPushStopsForEveryLook(t *testing.T) {
 func TestTheOwnerKeepsTheTrace(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq, "docs/design/D1.md": chainDes,
 		"fee.py": chainSrc, "tests/test_fee.py": chainTst})
-	looks := func() (out []string) {
+	open := func() (out []string) {
 		o, err := store.Open(w.x)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, f := range o.Findings {
-			if f.Rule == trace.LookRule {
+			if f.Rule == looks.LookRule {
 				out = append(out, f.Path)
 			}
 		}
@@ -885,7 +888,7 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 	}
 	suspects := func() int {
 		p, _ := w.x.Hub.Port(store.Instance)
-		v, err := p.Read(trace.TraceName)
+		v, err := p.Read(looks.TraceName)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("the trace on the hub: %+v %v", v, err)
 		}
@@ -895,35 +898,35 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 		}
 		return n
 	}
-	if got := looks(); len(got) != 0 || suspects() != 0 {
+	if got := open(); len(got) != 0 || suspects() != 0 {
 		t.Fatalf("nothing changed: %v, %d", got, suspects())
 	}
 	clear(w.reads.reads)
-	asked := trace.Trace(w.x, []string{"UC1"}).Result
+	asked := itemlist.Trace(w.x, []string{"UC1"}).Result
 	if n := w.reads.reads["fee.py"] + w.reads.reads["docs/requirements.md"] + w.reads.reads["docs/design/D1.md"]; n != 0 {
 		t.Errorf("the question read %v", w.reads.reads)
 	}
 	alone := w.x
 	alone.Hub = nil
-	if own := trace.Trace(alone, []string{"UC1"}).Result; asked != own || !strings.Contains(asked, "a change touches 6") {
+	if own := itemlist.Trace(alone, []string{"UC1"}).Result; asked != own || !strings.Contains(asked, "a change touches 6") {
 		t.Errorf("the owner tells\n%s\nthis process alone\n%s", asked, own)
 	}
 	w.edit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	if got := looks(); !slices.Equal(got, []string{"docs/requirements.md", "docs/requirements.md"}) || suspects() != 2 {
+	if got := open(); !slices.Equal(got, []string{"docs/requirements.md", "docs/requirements.md"}) || suspects() != 2 {
 		t.Errorf("a changed use case: %v, %d", got, suspects())
 	}
 	w.edit("docs/requirements.md", strings.NewReplacer("at most 15", "at most 20", "first hour", "first half hour").Replace(chainReq))
-	if got := looks(); len(got) != 2 || slices.Contains(got, "docs/requirements.md") || suspects() != 2 { // test_max, test_free
+	if got := open(); len(got) != 2 || slices.Contains(got, "docs/requirements.md") || suspects() != 2 { // test_max, test_free
 		t.Errorf("the next step: %v, %d", got, suspects())
 	}
-	if a := trace.Fits(w.x, []string{"test_max", "test_free", "--why", "they hold"}); a.Kind != cli.Done {
+	if a := looks.Fits(w.x, []string{"test_max", "test_free", "--why", "they hold"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if suspects() != 0 {
 		t.Errorf("all is looked at, and the status counts %d", suspects())
 	}
 	w.edit("docs/other.md", "Other.\n")
-	if got := looks(); len(got) != 0 || suspects() != 0 {
+	if got := open(); len(got) != 0 || suspects() != 0 {
 		t.Errorf("all is looked at: %v, %d", got, suspects())
 	}
 }
@@ -939,7 +942,7 @@ func TestTheTraceHasTheBareFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, _ := w.x.Hub.Port(store.Instance)
-		v, err := p.Read(trace.TraceName)
+		v, err := p.Read(looks.TraceName)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("%s: the trace on the hub: %+v %v", what, v, err)
 		}
@@ -1000,10 +1003,10 @@ func TestALinkToAFacet(t *testing.T) {
 	wantOpen(t, x, "facet b changed", "test_f2<F1 test_f3<F1")
 	write("docs/requirements.md", strings.Replace(page, "The gate", "The door", 1))
 	wantOpen(t, x, "what stands before the facets changed", "test_f1<F1 test_f2<F1 test_f3<F1")
-	if a := trace.Trace(x, []string{"D2"}); !strings.Contains(a.Result, "rests on 1") {
+	if a := itemlist.Trace(x, []string{"D2"}); !strings.Contains(a.Result, "rests on 1") {
 		t.Errorf("%s", a.Result)
 	}
-	if a := trace.Trace(x, []string{"F1"}); !strings.Contains(a.Result, "D2 A spring. (docs/design/D2.md:7): serves F1.b") {
+	if a := itemlist.Trace(x, []string{"F1"}); !strings.Contains(a.Result, "D2 A spring. (docs/design/D2.md:7): serves F1.b") {
 		t.Errorf("%s", a.Result)
 	}
 }
@@ -1016,7 +1019,7 @@ func TestALongTrace(t *testing.T) {
 		page += "- R" + n + ": a rule (serves UC1)\n"
 	}
 	write("docs/requirements.md", page)
-	a := trace.Trace(x, []string{"UC1"}).Result
+	a := itemlist.Trace(x, []string{"UC1"}).Result
 	if !strings.Contains(a, "a change touches 12, in the order of work:") || strings.Count(a, "\n  requirement ") != 9 ||
 		!strings.Contains(a, "\n  requirement 4 more: R19, R20, R21, R22\n") {
 		t.Errorf("%s", a)
@@ -1056,7 +1059,7 @@ func TestALookAsksOnceForTheLastPush(t *testing.T) {
 	write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "a flat fee of 7 euros", 1))
 	g := &pushAsks{VersionControl: x.VCS}
 	x.VCS = g
-	if ls, err := trace.Looks(x); err != nil || len(ls) == 0 {
+	if ls, err := looks.Looks(x); err != nil || len(ls) == 0 {
 		t.Fatalf("%v, %v; want an open look", ls, err)
 	}
 	if g.n != 1 || g.compares != 1 {
@@ -1092,7 +1095,7 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	severities := func() string {
 		t.Helper()
-		ls, err := trace.Looks(x)
+		ls, err := looks.Looks(x)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1102,14 +1105,14 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	if a := trace.Fits(x, []string{"UC1", "--why", "the cap is of the story alone"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"UC1", "--why", "the cap is of the story alone"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "the use case is prepared", "UC1<S1? UC3<S1 UC4<S1")
 	if got := severities(); got != "info error error" {
 		t.Errorf("the levels: %s", got)
 	}
-	if a := trace.Fits(x, []string{"UC3", "--issue", "7", "UC4", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"UC3", "--issue", "7", "UC4", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "all is prepared", "UC1<S1? UC3<S1? UC4<S1?")
@@ -1118,27 +1121,27 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 	if res.Kind != cli.Done || strings.Contains(res.Result, "chk-027 error") || !strings.Contains(res.Result, "chk-027 info") {
 		t.Errorf("the check of the tree: %+v", res)
 	}
-	if a := trace.Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the person says yes") {
+	if a := looks.Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the person says yes") {
 		t.Errorf("an agent says yes: %+v", a)
 	}
 	wantOpen(t, x, "nothing changed", "UC1<S1? UC3<S1? UC4<S1?")
 	x.Env = nil
-	if a := trace.Fits(x, []string{"--yes", "D1"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing is prepared for D1" {
+	if a := looks.Fits(x, []string{"--yes", "D1"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing is prepared for D1" {
 		t.Errorf("a place with nothing prepared: %+v", a)
 	}
-	if a := trace.Fits(x, []string{"--yes", "UC4"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open; 2 looks wait for the yes of the person" {
+	if a := looks.Fits(x, []string{"--yes", "UC4"}); a.Kind != cli.Done || a.Result != "the person says yes to 1 look: 1 look closed; nothing is open; 2 looks wait for the yes of the person" {
 		t.Errorf("one place: %+v", a)
 	}
 	wantOpen(t, x, "UC4 has its yes", "UC1<S1? UC3<S1?")
-	if a := trace.Fits(x, []string{"--yes"}); a.Kind != cli.Done || a.Result != "the person says yes to 2 looks: 2 looks closed; nothing is open" {
+	if a := looks.Fits(x, []string{"--yes"}); a.Kind != cli.Done || a.Result != "the person says yes to 2 looks: 2 looks closed; nothing is open" {
 		t.Errorf("all: %+v", a)
 	}
 	wantOpen(t, x, "all have their yes", "")
 	log, _ := x.VCS.Log("HEAD")
-	if c := log[0]; c.Trailers.Get(trace.SaidBy) != "person" || !strings.Contains(c.Message, "- UC1 still fits S1: the cap is of the story alone") || !strings.Contains(c.Message, "- UC3 does not fit S1, see issue #7") {
+	if c := log[0]; c.Trailers.Get(looks.SaidBy) != "person" || !strings.Contains(c.Message, "- UC1 still fits S1: the cap is of the story alone") || !strings.Contains(c.Message, "- UC3 does not fit S1, see issue #7") {
 		t.Errorf("the record: %q %v", c.Message, c.Trailers)
 	}
-	if a := trace.Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing waits for your yes" {
+	if a := looks.Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing waits for your yes" {
 		t.Errorf("nothing left: %+v", a)
 	}
 	write("docs/story.md", "- S1: a driver pays at most 9 euros\n") // the yes was for another text
@@ -1150,18 +1153,18 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 func TestAnOldWordAboutTheTextPreparesEachPlace(t *testing.T) {
 	x, _, commit := agentChain(t)
 	commit("the price")
-	ls, err := trace.Looks(x)
+	ls, err := looks.Looks(x)
 	if err != nil || len(ls) == 0 {
 		t.Fatalf("%v %v", ls, err)
 	}
 	on := ls[0].On
 	on.Part = ""
-	if _, err := x.VCS.CommitEmpty("UC1 means what it did\n\nonly the wording", sio.Trailers{{Key: trace.FitsTrailer, Value: trace.FitsValue("UC1", on)}, {Key: trace.SaidBy, Value: "agent"}}); err != nil {
+	if _, err := x.VCS.CommitEmpty("UC1 means what it did\n\nonly the wording", sio.Trailers{{Key: worktree.FitsTrailer, Value: looks.FitsValue("UC1", on)}, {Key: looks.SaidBy, Value: "agent"}}); err != nil {
 		t.Fatal(err)
 	}
 	wantOpen(t, x, "the old record", "R1<UC1? R2<UC1?")
 	x.Env = nil
-	if a := trace.Fits(x, []string{"--yes"}); a.Kind != cli.Done {
+	if a := looks.Fits(x, []string{"--yes"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "after the yes", "")
@@ -1182,7 +1185,7 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 			x.Env = map[string]string{"SE_CHAT": "c1"}
 		}
 		tests := func() string {
-			ls, err := trace.Looks(x)
+			ls, err := looks.Looks(x)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1202,7 +1205,7 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 			t.Fatalf("after the change: open %q", got)
 		}
 		for i, id := range []string{max, night} {
-			if a := trace.Fits(x, []string{id, "--why", "it asks for no price"}); a.Kind != cli.Done {
+			if a := looks.Fits(x, []string{id, "--why", "it asks for no price"}); a.Kind != cli.Done {
 				t.Errorf("%s: %+v", by, a)
 			}
 			if got := tests(); got != want[i] {

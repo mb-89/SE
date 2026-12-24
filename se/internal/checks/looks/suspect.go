@@ -1,19 +1,22 @@
-package trace
+package looks
 
 import (
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/say"
 	"se/internal/checks/store"
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/msg"
 	"se/internal/state"
 )
 
@@ -35,25 +38,25 @@ func reqStates() []string { return []string{StateFailed, StateSuspect, StateNotR
 
 // ReqVerdict is what a requirement stands at: its state, its tests, and why. Look is the open look of a suspect.
 type ReqVerdict struct {
-	Req   Node
+	Req   trace.Node
 	State string
 	Tests []string
 	Why   string
 	Look  Look
-	tests []Node
+	tests []trace.Node
 	again []string // of a state "not run": what se test takes
 }
 
 // Verdicts gives each requirement with its tests: each listed one, and each other item that a test names. A suspect has
 // an open look at a test of it.
-func Verdicts(g *Graph, open []Look) (out []ReqVerdict) {
+func Verdicts(g *trace.Graph, open []Look) (out []ReqVerdict) {
 	for i, n := range g.Nodes {
-		if n.Kind == KindTest || n.Kind == KindCode {
+		if n.Kind == trace.KindTest || n.Kind == trace.KindCode {
 			continue
 		}
 		v := ReqVerdict{Req: n}
-		for _, e := range g.below[i] {
-			if t := g.Nodes[e.to]; t.Kind == KindTest {
+		for _, e := range g.Below[i] {
+			if t := g.Nodes[e.To]; t.Kind == trace.KindTest {
 				v.tests, v.Tests = append(v.tests, t), append(v.Tests, t.ID)
 			}
 		}
@@ -65,12 +68,12 @@ func Verdicts(g *Graph, open []Look) (out []ReqVerdict) {
 		}
 		var old []string
 		for _, l := range open {
-			if l.On.ID == n.ID && l.At.Kind == KindTest {
+			if l.On.ID == n.ID && l.At.Kind == trace.KindTest {
 				old, v.Look = append(old, l.At.ID), l
 			}
 		}
 		if len(old) > 0 {
-			v.State, v.Why = StateSuspect, "its text changed and "+few(old)+" did not"
+			v.State, v.Why = StateSuspect, "its text changed and "+say.Few(old)+" did not"
 		}
 		out = append(out, v)
 	}
@@ -80,21 +83,21 @@ func Verdicts(g *Graph, open []Look) (out []ReqVerdict) {
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
 // these requirements. Nil maps: no test names one.
 func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
-	t := NewRun(x)
+	t := worktree.NewRun(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, nil, t.Broken
 	}
 	for i, n := range g.Nodes {
-		if n.Kind != KindTest {
+		if n.Kind != trace.KindTest {
 			continue
 		}
-		for _, e := range g.above[i] {
+		for _, e := range g.Above[i] {
 			if tests == nil {
 				tests, serves = map[string]string{}, map[string][]string{}
 			}
 			tests[n.ID] = n.Hash
-			serves[n.ID] = append(serves[n.ID], g.Nodes[e.to].ID)
+			serves[n.ID] = append(serves[n.ID], g.Nodes[e.To].ID)
 		}
 	}
 	return tests, serves, nil
@@ -103,12 +106,12 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
-	t := NewRun(x)
-	return t.requirements(t.Graph())
+	t := worktree.NewRun(x)
+	return requirements(t, t.Graph())
 }
 
 // requirements is Requirements in the trace g.
-func (t *Run) requirements(g *Graph) ([]ReqVerdict, []Look, []string, error) {
+func requirements(t *worktree.Run, g *trace.Graph) ([]ReqVerdict, []Look, []string, error) {
 	if t.Broken != nil {
 		return nil, nil, nil, t.Broken
 	}
@@ -137,7 +140,7 @@ func (t *Run) requirements(g *Graph) ([]ReqVerdict, []Look, []string, error) {
 	for i := range vs {
 		vs[i].judge(results)
 	}
-	return vs, open, t.nameless(g), nil
+	return vs, open, nameless(g), nil
 }
 
 // judge sets the state that the results of the tests give: a failed test, a test with no result, else fine. A suspect
@@ -150,7 +153,7 @@ func (r *ReqVerdict) judge(results map[string]string) {
 	for _, s := range r.tests {
 		pass, fail := false, false
 		for id, res := range results {
-			if s.ran(id) {
+			if s.Ran(id) {
 				pass, fail = pass || res == "pass", fail || res == "fail"
 			}
 		}
@@ -160,7 +163,7 @@ func (r *ReqVerdict) judge(results map[string]string) {
 		case !pass:
 			open = append(open, s.ID)
 			file := s.Path
-			if CaseOf(s.ID) != "" {
+			if trace.CaseOf(s.ID) != "" {
 				file = "--all" // the file of a case names no test that se test can take
 			}
 			if !slices.Contains(files, file) {
@@ -170,10 +173,10 @@ func (r *ReqVerdict) judge(results map[string]string) {
 	}
 	switch {
 	case len(failed) > 0:
-		r.State, r.Why = StateFailed, few(failed)+" failed"
+		r.State, r.Why = StateFailed, say.Few(failed)+" failed"
 	case r.State == StateSuspect:
 	case len(open) > 0:
-		r.State, r.Why = StateNotRun, "no result of "+few(open)+" for the files as they are now"
+		r.State, r.Why = StateNotRun, "no result of "+say.Few(open)+" for the files as they are now"
 		if r.again = files; slices.Contains(files, "--all") {
 			r.again = []string{"--all"}
 		}
@@ -184,27 +187,27 @@ func (r *ReqVerdict) judge(results map[string]string) {
 
 // nameless gives one line for each ID that a test names and that nothing of the project has: a slip, or a requirement that
 // is gone. An ID that a case has is that of a story or of an integration test, which the case itself defines.
-func (t *Run) nameless(g *Graph) []string {
+func nameless(g *trace.Graph) []string {
 	cases := map[string]bool{}
 	for _, n := range g.Nodes {
-		if n.Kind == KindTest && CaseOf(n.ID) != "" {
+		if n.Kind == trace.KindTest && trace.CaseOf(n.ID) != "" {
 			cases[n.Name] = true
 		}
 	}
 	by := map[string][]string{}
 	for _, n := range g.Nodes {
-		if n.Kind != KindTest {
+		if n.Kind != trace.KindTest {
 			continue
 		}
 		for _, l := range n.On {
-			if _, _, ok := g.Find(l.ID); !ok && !g.inBacklog(l.ID) && !cases[l.ID] && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
+			if _, _, ok := g.Find(l.ID); !ok && !g.InBacklog(l.ID) && !cases[l.ID] && trace.ReqID.MatchString(l.ID) && !trace.ContractUse.MatchString(l.ID) {
 				by[l.ID] = append(by[l.ID], n.ID)
 			}
 		}
 	}
 	var out []string
 	for _, id := range slices.Sorted(maps.Keys(by)) {
-		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", Counted(len(by[id]), "test names", "tests name"), id, few(by[id])))
+		out = append(out, fmt.Sprintf("%s %s, which nothing in the project defines: %s", say.Counted(len(by[id]), "test names", "tests name"), id, say.Few(by[id])))
 	}
 	return out
 }
@@ -214,7 +217,7 @@ func (r ReqVerdict) lines() []string {
 	head := fmt.Sprintf("%s %s (%s:%d): %s", r.Req.ID, r.State, r.Req.Path, r.Req.Line, r.Why)
 	switch r.State {
 	case StateFine:
-		return []string{r.Req.ID + " fine: " + few(r.Tests)}
+		return []string{r.Req.ID + " fine: " + say.Few(r.Tests)}
 	case StateSuspect:
 		return append([]string{head}, r.Look.lines()...)
 	case StateFailed:
@@ -231,7 +234,7 @@ func headOf(vs []ReqVerdict) string {
 	for _, v := range vs {
 		count[v.State]++
 	}
-	of := Counted(len(vs), "requirement", "requirements")
+	of := say.Counted(len(vs), "requirement", "requirements")
 	if count[StateFine] == len(vs) {
 		return "fine: " + of + ", each with a test that fits its text and passed"
 	}
@@ -244,9 +247,6 @@ func headOf(vs []ReqVerdict) string {
 	return fmt.Sprintf("NOT fine: %d of %s (%s)", len(vs)-count[StateFine], of, strings.Join(parts, ", "))
 }
 
-// shownReqs is the number of requirements of one state up to which se check --trace names each.
-const shownReqs = 30
-
 // Check is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
 // requirement of the project, or each named one, stands at, the worst first.
 func Check(x sio.IO, args []string) cli.Answer {
@@ -258,9 +258,9 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
-	t := NewRun(x)
+	t := worktree.NewRun(x)
 	g := t.Graph()
-	all, open, strange, err := t.requirements(g)
+	all, open, strange, err := requirements(t, g)
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
@@ -275,10 +275,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 			vs = append(vs, all[i])
 		}
 	}
-	free := UnneededLines(NotNeeded(g))
+	free := trace.UnneededLines(trace.NotNeeded(g))
 	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		place := "docs/requirements.md"
-		if at := NewRun(x).Needs(); len(at) > 0 {
+		if at := worktree.NewRun(x).Needs(); len(at) > 0 {
 			place = strings.Join(at, ", ")
 		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
@@ -286,7 +286,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	var lines []string
 	if len(names) == 0 {
-		lines = lookLines(slices.DeleteFunc(todo(open), func(l Look) bool { return l.At.Kind == KindTest }), looksAsked) // a requirement tells of its tests
+		lines = lookLines(slices.DeleteFunc(todo(open), func(l Look) bool { return l.At.Kind == trace.KindTest }), looksAsked) // a requirement tells of its tests
 	}
 	if len(vs) > 0 {
 		lines = append(lines, headOf(vs))
@@ -298,11 +298,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 				of = append(of, strings.Join(v.lines(), "\n"))
 			}
 		}
-		lines = append(lines, AtMost(of, shownReqs, "%d more "+s)...)
+		lines = append(lines, say.AtMost(of, trace.ShownReqs, "%d more "+s)...)
 	}
 	if len(names) == 0 {
 		lines = append(lines, free...)
-		lines = append(lines, AtMost(strange, shownReqs, "%d more IDs that tests name and nothing defines")...)
+		lines = append(lines, say.AtMost(strange, trace.ShownReqs, "%d more IDs that tests name and nothing defines")...)
 		if state.Mode(x) == "SE" {
 			head, rows := PreparedLines(open)
 			if len(rows) > 0 {
@@ -330,48 +330,48 @@ func Check(x sio.IO, args []string) cli.Answer {
 
 // parts gives the last parts of se check --trace: each design item with the requirements that it reaches (F31.a), what
 // serves only one requirement (F31.d), and what serves nothing (F31.c). That one the rules chk-028 and trace.test-not-requirement found already: it reads their findings.
-func parts(x sio.IO, g *Graph) ([]string, error) {
+func parts(x sio.IO, g *trace.Graph) ([]string, error) {
 	shown := func(head string, all []string) []string {
 		if len(all) == 0 {
 			return nil
 		}
-		return append([]string{head}, AtMost(all, shownReqs, "  %d more")...)
+		return append([]string{head}, say.AtMost(all, trace.ShownReqs, "  %d more")...)
 	}
 	var design, free, bare []string
 	for i, n := range g.Nodes {
-		if n.Kind == "" || stage(n.Kind) != stage(items.KindDesign) {
+		if n.Kind == "" || trace.Stage(n.Kind) != trace.Stage(items.KindDesign) {
 			continue
 		}
-		reqs := slices.DeleteFunc(g.reach(i, g.above), func(u int) bool { return g.Nodes[u].Kind != items.KindRequirement })
+		reqs := slices.DeleteFunc(g.Reach(i, g.Above), func(u int) bool { return g.Nodes[u].Kind != items.KindRequirement })
 		if len(reqs) == 0 {
 			free = append(free, n.ID)
 			continue
 		}
-		design = append(design, fmt.Sprintf("  %s (%s): %s", n.ID, n.Path, g.shorts(reqs)))
+		design = append(design, fmt.Sprintf("  %s (%s): %s", n.ID, n.Path, g.Shorts(reqs)))
 	}
 	out := shown("what each design item serves:", design)
 	if len(free) > 0 && len(design) > 0 {
-		out = append(out, "design items that reach no requirement: "+few(free))
+		out = append(out, "design items that reach no requirement: "+say.Few(free))
 	}
 	var sole []string
 	for i, n := range g.Nodes {
 		if n.Kind != items.KindRequirement {
 			continue
 		}
-		if alone := g.alone(i, g.reach(i, g.below)); len(alone) > 0 {
-			sole = append(sole, "  "+n.ID+": "+g.shorts(alone))
+		if alone := g.Alone(i, g.Reach(i, g.Below)); len(alone) > 0 {
+			sole = append(sole, "  "+n.ID+": "+g.Shorts(alone))
 		}
 	}
 	out = append(out, shown("what serves only one requirement:", sole)...)
-	o, err := store.OpenAt(x, TestRule)
+	o, err := store.OpenAt(x, trace.TestRule)
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range o.Findings {
-		if f.Rule != TestRule && (f.Rule != string(errid.TraceNothing) || strings.Contains(f.Cause, NoItemHas)) {
+		if f.Rule != trace.TestRule && (f.Rule != string(errid.TraceNothing) || strings.Contains(f.Cause, store.NoItemHas)) {
 			continue
 		}
-		if !strings.HasPrefix(f.Cause, f.Path) && f.Path != CodePath {
+		if !strings.HasPrefix(f.Cause, f.Path) && f.Path != store.CodePath {
 			f.Cause = f.Path + ": " + f.Cause
 		}
 		bare = append(bare, "  "+f.Cause)
@@ -399,8 +399,8 @@ func lookLines(ls []Look, shown int) []string {
 	if len(ls) > shown {
 		var on []string
 		for _, l := range ls {
-			if !slices.Contains(on, quoted(l.On.ID)) {
-				on = append(on, quoted(l.On.ID))
+			if !slices.Contains(on, say.Quoted(l.On.ID)) {
+				on = append(on, say.Quoted(l.On.ID))
 			}
 		}
 		slices.Sort(on)
@@ -409,17 +409,10 @@ func lookLines(ls []Look, shown int) []string {
 	var out []string
 	for _, l := range ls {
 		f := l.Finding()
-		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
+		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", trace.KindName(l.At.Kind), say.Place(f.Path, f.Line), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
-	out = append([]string{head}, AtMost(out, shown, "  %d more; se check --trace names the next ones")...)
-	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
-}
-
-func place(f store.Finding) string {
-	if f.Line > 0 {
-		return f.Path + ":" + strconv.Itoa(f.Line)
-	}
-	return f.Path
+	out = append([]string{head}, say.AtMost(out, shown, "  %d more; se check --trace names the next ones")...)
+	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, say.Quoted(ls[0].On.ID)))
 }
 
 // lines are the two texts of a look and the ways out, below a line that says what is open.
@@ -470,7 +463,7 @@ func AfterTests(x sio.IO) (lines []string, fs []store.Finding, err error) {
 			lines = append(lines, v.lines()...)
 		}
 	}
-	if ls := slices.DeleteFunc(todo(open), func(l Look) bool { return l.At.Kind == KindTest }); len(ls) > 0 {
+	if ls := slices.DeleteFunc(todo(open), func(l Look) bool { return l.At.Kind == trace.KindTest }); len(ls) > 0 {
 		lines = append(lines, lookLines(ls, looksTests)...)
 	}
 	return lines, fs, nil
@@ -486,7 +479,7 @@ func lookChanges(x sio.IO, open []Look) ([]store.Finding, error) {
 // works them out after each change, so a prompt starts no program. While the owner does not know them, as in its first check of
 // the project or after a change of many files, nobody tells: the next prompt does.
 func LookText(x sio.IO) string {
-	res, ok := AskOwner(x, "looks")
+	res, ok := worktree.AskOwner[Told](x, "looks")
 	if !ok || len(todo(res.Looks)) == 0 { // what waits for the person is no work of the agent
 		return ""
 	}
@@ -494,10 +487,50 @@ func LookText(x sio.IO) string {
 		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(todo(res.Looks), looksPrompt), "\n")
 }
 
-// few names the first three of the ids and counts the rest.
-func few(ids []string) string {
-	if len(ids) <= 3 {
-		return strings.Join(ids, ", ")
+// TraceName is the value on the hub that holds the trace of the project.
+const TraceName = "trace/current"
+
+// Publish writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
+// what nothing needs any more, and as bare the files that trace to nothing, as their open findings say. The status counts them (S).
+func Publish(x sio.IO, g *trace.Graph, open []Look) error {
+	p, err := store.PortOf(x)
+	if p == nil || err != nil {
+		return err
 	}
-	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
+	bare, err := store.OpenAt(x, string(errid.TraceNothing))
+	if err != nil {
+		return err
+	}
+	tr := Message(g, open)
+	for _, f := range bare.Findings {
+		tr.Bare = append(tr.Bare, f.Path)
+	}
+	tr.Bare = slices.Compact(slices.Sorted(slices.Values(tr.Bare)))
+	return p.Write(TraceName, tr)
+}
+
+// Message gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
+// needs any more as its orphans.
+func Message(g *trace.Graph, open []Look) *msg.Trace {
+	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
+		Suspects: map[string][]string{}, Clipped: append([]string{}, g.Clipped...)}
+	for _, u := range trace.NotNeeded(g) {
+		tr.Orphans = append(tr.Orphans, u.Node.ID)
+	}
+	for i, n := range g.Nodes {
+		for _, e := range g.Above[i] {
+			tr.Links[n.ID] = append(tr.Links[n.ID], g.Nodes[e.To].ID)
+		}
+	}
+	for _, l := range open {
+		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
+	}
+	return tr
+}
+
+// Told is what the owner of the findings says of the project as a whole.
+type Told struct {
+	worktree.Progress
+	Nodes []trace.Node `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
+	Looks []Look       `json:"looks,omitempty"` // its open looks, for an ask with looks
 }

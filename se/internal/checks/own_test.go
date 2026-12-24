@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/trace"
 )
 
@@ -57,9 +58,9 @@ func noTestYet() map[string]string {
 func TestTheTraceOfSE(t *testing.T) {
 	var all []trace.Node
 	inOwn(t, trace.HasNodes, func(p string, b []byte) { all = append(all, trace.NodesOf(p, b, nil)...) })
-	vs := trace.Verdicts(trace.NewGraph(all), nil)
+	vs := looks.Verdicts(trace.NewGraph(all), nil)
 	for _, id := range []string{"F1", "F10", "Q5"} {
-		if i := slices.IndexFunc(vs, func(v trace.ReqVerdict) bool { return v.Req.ID == id }); i < 0 ||
+		if i := slices.IndexFunc(vs, func(v looks.ReqVerdict) bool { return v.Req.ID == id }); i < 0 ||
 			!slices.ContainsFunc(vs[i].Tests, func(s string) bool { return strings.HasPrefix(s, "se/tests/cases/") && trace.CaseOf(s) != "" }) {
 			t.Errorf("%s has no case of se/tests/cases", id)
 		}
@@ -67,9 +68,9 @@ func TestTheTraceOfSE(t *testing.T) {
 	open := noTestYet()
 	for _, v := range vs {
 		switch _, known := open[v.Req.ID]; {
-		case v.State == trace.StateNoTest && !known:
+		case v.State == looks.StateNoTest && !known:
 			t.Errorf("%s has no test (%s:%d): add the line serves: %s above the test that checks it", v.Req.ID, v.Req.Path, v.Req.Line, v.Req.ID)
-		case v.State == trace.StateNoTest:
+		case v.State == looks.StateNoTest:
 			delete(open, v.Req.ID)
 		}
 	}

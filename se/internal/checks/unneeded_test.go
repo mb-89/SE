@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
 	"se/internal/cli"
@@ -86,7 +87,7 @@ func TestOrphansAreListed(t *testing.T) {
 	w.x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	orphans := func() string {
 		p, _ := w.x.Hub.Port(store.Instance)
-		v, err := p.Read(trace.TraceName)
+		v, err := p.Read(looks.TraceName)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("the trace on the hub: %+v %v", v, err)
 		}

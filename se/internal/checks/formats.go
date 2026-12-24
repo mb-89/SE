@@ -10,6 +10,7 @@ import (
 
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/sedoc"
@@ -38,7 +39,7 @@ const formatLine = `(?m)(^\s*(#\s*)?format\s*[:=]\s*"?|"format"\s*:\s*")%s/[0-9]
 func noFormat(formats map[string]string, p string, b []byte) []store.Finding {
 	f := formatOf(formats, p)
 	name, _, _ := strings.Cut(f, "/")
-	if p == trace.ModulesPath && trace.OtherModules(b) || bytes.IndexByte(b, 0) >= 0 { // a picture holds no line
+	if p == worktree.ModulesPath && worktree.OtherModules(b) || bytes.IndexByte(b, 0) >= 0 { // a picture holds no line
 		return nil
 	}
 	if regexp.MustCompile(strings.Replace(formatLine, "%s", regexp.QuoteMeta(name), 1)).Match(b) {

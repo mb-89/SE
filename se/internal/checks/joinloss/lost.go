@@ -1,4 +1,5 @@
-package checks
+// Package joinloss finds what a join of two branches lost.
+package joinloss
 
 import (
 	"cmp"
@@ -8,9 +9,11 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/say"
 	"se/internal/checks/store"
 	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -82,7 +85,7 @@ func LostInJoins(x sio.IO, s Span) (found []store.Finding, left int, err error) 
 
 // NotCompared says how many joins a push did not compare, and what helps.
 func NotCompared(left int, remote string) (cause, remedy string) {
-	return trace.Counted(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
+	return say.Counted(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
 }
 
 var (
@@ -95,7 +98,7 @@ var (
 func thingAt(p, line string) (name, words string) {
 	switch {
 	case items.Planted(p):
-	case path.Base(p) == manifestName:
+	case path.Base(p) == worktree.ManifestName:
 		if m := entryAt.FindStringSubmatch(line); m != nil {
 			n := strings.TrimSpace(m[2])
 			return map[string]string{"name": "entry ", "key": "setting ", "topic": "help entry "}[m[1]] + n, n

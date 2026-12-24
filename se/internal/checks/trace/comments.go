@@ -21,9 +21,9 @@ func IDs(s string) []string {
 	return out
 }
 
-// wholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
+// WholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
 // whether the item has parts.
-func wholeIDs(to []string) []string {
+func WholeIDs(to []string) []string {
 	var out []string
 	for _, id := range to {
 		if m := facetOf.FindStringSubmatch(id); m != nil {
@@ -34,7 +34,7 @@ func wholeIDs(to []string) []string {
 }
 
 // NamesOf gives each ID to ask the index for, so that it can say what the ids name.
-func NamesOf(ids []string) []string { return append(TraceIDs(ids), wholeIDs(ids)...) }
+func NamesOf(ids []string) []string { return append(TraceIDs(ids), WholeIDs(ids)...) }
 
 // TraceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
 // text of its item gives it (F31a is F31.a).
@@ -73,4 +73,13 @@ func Comments(b []byte, keys ...string) []string {
 		}
 	}
 	return out
+}
+
+// LineOf is the line of the first s in b, or 0.
+func LineOf(b []byte, s string) int {
+	i := strings.Index(string(b), s)
+	if i < 0 {
+		return 0
+	}
+	return strings.Count(string(b[:i]), "\n") + 1
 }

@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -186,9 +187,9 @@ func TestOwnerFollowsAFile(t *testing.T) {
 		if got := strings.Join(w.open(), ", "); got != c.want {
 			t.Errorf("the open findings are %q; want %q", got, c.want)
 		}
-		delete(w.reads.reads, "reqs/gone.md")  // the target of the link: it is not there
-		delete(w.reads.reads, ".se/ids.local") // the IDs that this machine took
-		delete(w.reads.reads, trace.LineFile)  // from where the looks begin
+		delete(w.reads.reads, "reqs/gone.md")    // the target of the link: it is not there
+		delete(w.reads.reads, ".se/ids.local")   // the IDs that this machine took
+		delete(w.reads.reads, worktree.LineFile) // from where the looks begin
 		if got := w.reads.reads; len(got) != 1 || got["reqs/R7.md"] != 1 {
 			t.Errorf("the owner read %v; want the changed file, once", got)
 		}
@@ -218,7 +219,7 @@ func TestAPromptDoesNotWaitForTheFirstCheck(t *testing.T) {
 	w.o.mu.Lock() // the first check runs
 	w.o.begun.Store(false)
 	told := make(chan string, 1)
-	go func() { told <- trace.LookText(w.x) }()
+	go func() { told <- looks.LookText(w.x) }()
 	select {
 	case got := <-told:
 		if got != "" {
@@ -229,7 +230,7 @@ func TestAPromptDoesNotWaitForTheFirstCheck(t *testing.T) {
 	}
 	w.o.mu.Unlock()
 	w.o.nudge()
-	for end := time.Now().Add(5 * time.Second); trace.LookText(w.x) == ""; time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(5 * time.Second); looks.LookText(w.x) == ""; time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("no prompt after the first check tells of the open look")
 		}
@@ -257,7 +258,7 @@ func TestOwnerComparesForAChangedText(t *testing.T) {
 		if got := w.git.n.Load() != was; got != c.compares {
 			t.Errorf("%s with %q: it compares the files: %v; want %v", c.file, c.text, got, c.compares)
 		}
-		if got := trace.LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
+		if got := looks.LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
 			t.Errorf("%s with %q: the open looks are %q; want %q", c.file, c.text, got, c.look)
 		}
 	}
@@ -363,7 +364,7 @@ func (w *owned) tree() []string {
 	y := w.x
 	y.Hub = nil
 	y = withIndex(w.t, y)
-	tree, err := trace.Tree(y.VCS)
+	tree, err := worktree.Tree(y.VCS)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -746,7 +747,7 @@ func TestContractRun(t *testing.T) {
 	}
 	_, err := (&Owner{}).answer(&msg.Answer{Type: "answer", V: 1, Text: "x"})
 	kit.Refused(t, err)
-	_, err = (&Owner{}).answer(&msg.Request{Type: "request", V: 1, Kind: trace.RunName, Args: map[string]any{}})
+	_, err = (&Owner{}).answer(&msg.Request{Type: "request", V: 1, Kind: worktree.RunName, Args: map[string]any{}})
 	kit.Refused(t, err)
 }
 
@@ -763,8 +764,8 @@ func TestContractRunRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	_, err = h.Ask(trace.RunName, kit.Load(t, runFixture)[0])
+	_, err = h.Ask(worktree.RunName, kit.Load(t, runFixture)[0])
 	kit.Refused(t, err)
-	_, err = h.AskRaw(trace.RunName, kit.Newer(t, runFixture))
+	_, err = h.AskRaw(worktree.RunName, kit.Newer(t, runFixture))
 	kit.Refused(t, err)
 }

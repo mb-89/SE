@@ -219,9 +219,9 @@ func solid(lines []string) string {
 	return strings.Join(out, "\n")
 }
 
-// ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
+// Ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
 // which puts the names of the describe blocks before it and fills the marks of a table test.
-func (t Node) ran(id string) bool {
+func (t Node) Ran(id string) bool {
 	if id == t.ID || strings.HasPrefix(id, t.ID+"[") {
 		return true
 	}
@@ -244,6 +244,6 @@ func (t Node) ran(id string) bool {
 }
 
 var (
-	reqID       = regexp.MustCompile(`^` + items.IDText + `$`)
-	contractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
+	ReqID       = regexp.MustCompile(`^` + items.IDText + `$`)
+	ContractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
 )

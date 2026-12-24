@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/say"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
 )
 
 // The answer of a check with more findings than a reader takes in: a count for each rule in place of a list. A project that
@@ -36,26 +36,26 @@ func (r *Result) fold() {
 	var one *store.Finding
 	n := 0
 	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f store.Finding) bool {
-		if !firstOf(f) || f.Path == trace.CodePath {
-			return f.Path == trace.CodePath
+		if !firstOf(f) || f.Path == store.CodePath {
+			return f.Path == store.CodePath
 		}
 		if n++; one == nil {
-			one = &store.Finding{Rule: f.Rule, Severity: f.Severity, Path: trace.CodePath, Remedy: f.Remedy, Cause: f.Path}
+			one = &store.Finding{Rule: f.Rule, Severity: f.Severity, Path: store.CodePath, Remedy: f.Remedy, Cause: f.Path}
 		}
 		return true
 	})
 	if one == nil {
 		return
 	}
-	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", trace.Counted(n, "code file", "code files"), one.Cause)
+	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", say.Counted(n, "code file", "code files"), one.Cause)
 	r.Found = append(r.Found, *one)
 }
 
 // folded gives the one finding of the code as it is kept; with none, what was kept goes.
 func (r Result) folded() (store.KeptFile, error) {
 	r.fold()
-	fs, err := store.ShapeAll(slices.DeleteFunc(r.Found, func(f store.Finding) bool { return f.Path != trace.CodePath }))
-	return store.KeptFile{Path: trace.CodePath, Shaped: fs}, err
+	fs, err := store.ShapeAll(slices.DeleteFunc(r.Found, func(f store.Finding) bool { return f.Path != store.CodePath }))
+	return store.KeptFile{Path: store.CodePath, Shaped: fs}, err
 }
 
 // alone gives the findings that are kept with their own file.
@@ -104,7 +104,7 @@ func grouped(found []store.Finding) string {
 			for _, m := range most {
 				each = append(each, fmt.Sprintf("%s %d", m.path, m.n))
 			}
-			out = append(out, "  where: "+strings.Join(trace.AtMost(each, maxFolders, "and %d more places"), ", "))
+			out = append(out, "  where: "+strings.Join(say.AtMost(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
 				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
 			}

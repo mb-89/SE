@@ -18,9 +18,10 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/itemlist"
+	"se/internal/checks/looks"
 	proserules "se/internal/checks/prose"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
@@ -52,8 +53,8 @@ func commands() map[string]command {
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
-		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return trace.Trace(x, args) },
-		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return trace.Fits(x, args) },
+		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return itemlist.Trace(x, args) },
+		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return looks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
 		"step":     stepDone,
@@ -684,7 +685,7 @@ func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
-	return trace.LookText(WithCalls(x))
+	return looks.LookText(WithCalls(x))
 }
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).

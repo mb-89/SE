@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -58,7 +58,7 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 
 func reqStates(t *testing.T, x sio.IO) string {
 	t.Helper()
-	vs, _, _, err := trace.Requirements(x)
+	vs, _, _, err := looks.Requirements(x)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/itemlist"
+	"se/internal/checks/looks"
 	"se/internal/checks/trace"
 )
 
@@ -32,7 +34,7 @@ func TestTheTraceReadsCases(t *testing.T) {
 	if strings.Contains(a, "nothing in the project defines") { // the case S1.r1 defines the row of its story
 		t.Error(a)
 	}
-	if got := trace.Trace(x, []string{"fee.max"}).Result; !strings.HasPrefix(got, "tests/cases/fee.yaml::fee.max (test)") || !strings.Contains(got, "requirement R1") {
+	if got := itemlist.Trace(x, []string{"fee.max"}).Result; !strings.HasPrefix(got, "tests/cases/fee.yaml::fee.max (test)") || !strings.Contains(got, "requirement R1") {
 		t.Error(got)
 	}
 	// the text of a requirement changed after its case was written
@@ -100,11 +102,11 @@ func TestUnknownIDsAreOneLine(t *testing.T) {
 // serves: F31.b
 func TestOwnerFollowsCases(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/requirements.md": feeReq, "tests/cases/fee.yaml": feeCases})
-	if got := trace.Trace(w.x, []string{"R1"}).Result; !strings.Contains(got, "fee.max") {
+	if got := itemlist.Trace(w.x, []string{"R1"}).Result; !strings.Contains(got, "fee.max") {
 		t.Fatal(got)
 	}
 	w.edit("tests/cases/fee.yaml", strings.Replace(feeCases, `["R1"]`, `["R2"]`, 1))
-	if got := trace.Trace(w.x, []string{"R1"}).Result; strings.Contains(got, "fee.max") {
+	if got := itemlist.Trace(w.x, []string{"R1"}).Result; strings.Contains(got, "fee.max") {
 		t.Error(got)
 	}
 }
@@ -121,7 +123,7 @@ func TestWhatIsNoRequirement(t *testing.T) {
 	} {
 		all = append(all, trace.NodesOf(p, []byte(s), nil)...)
 	}
-	vs := trace.Verdicts(trace.NewGraph(all), nil)
+	vs := looks.Verdicts(trace.NewGraph(all), nil)
 	var got []string
 	for _, v := range vs {
 		got = append(got, v.Req.ID)

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/joinloss"
 	"se/internal/checks/store"
 	"se/internal/checks/takes"
 	"se/internal/cli"
@@ -179,13 +180,13 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	fs, unseen, err := checks.LostInJoins(x, checks.Span{Remote: remote, From: far, To: id, New: work})
+	fs, unseen, err := joinloss.LostInJoins(x, joinloss.Span{Remote: remote, From: far, To: id, New: work})
 	if err != nil {
 		return unchecked(err)
 	}
 	if fs = slices.DeleteFunc(fs, func(f store.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
 		if unseen > 0 {
-			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
+			return cli.Result("").Warn(joinloss.NotCompared(unseen, remote))
 		}
 		return cli.Result("")
 	}

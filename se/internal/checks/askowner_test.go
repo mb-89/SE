@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -111,7 +112,7 @@ func TestAWakeWithNothingHeardTakesNothingIn(t *testing.T) {
 	w.o.mu.Unlock()
 	const asks = 10
 	for range asks {
-		if _, err := items.AskRecord[Result](w.x.Hub, cli.ModuleName, "", trace.RunName, map[string]any{"paths": []string{"src/f0.go"}, "kept": true}); err != nil {
+		if _, err := items.AskRecord[Result](w.x.Hub, cli.ModuleName, "", worktree.RunName, map[string]any{"paths": []string{"src/f0.go"}, "kept": true}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -143,15 +144,15 @@ func TestACommandLeavesAnOwnerThatComesToNoEnd(t *testing.T) {
 				t.Fatal(err)
 			}
 			n := 0
-			stop, err := p.Answer(trace.RunName, func(ask msg.Message) ([]msg.Message, error) {
+			stop, err := p.Answer(worktree.RunName, func(ask msg.Message) ([]msg.Message, error) {
 				if all, _ := ask.(*msg.Request).Args["all"].(bool); !all {
-					return items.Record(trace.RunName, Result{})
+					return items.Record(worktree.RunName, Result{})
 				}
 				if n++; n > 1000 {
-					return items.Record(trace.RunName, Result{}) // else the test would hang
+					return items.Record(worktree.RunName, Result{}) // else the test would hang
 				}
 				x.Clock.(*clock.Fake).Advance(allWait)
-				return items.Record(trace.RunName, Result{Told: trace.Told{Due: c.due(n)}})
+				return items.Record(worktree.RunName, Result{Told: looks.Told{Progress: worktree.Progress{Due: c.due(n)}}})
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -206,13 +207,13 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				stop, err := p.Answer(trace.RunName, func(msg.Message) ([]msg.Message, error) {
+				stop, err := p.Answer(worktree.RunName, func(msg.Message) ([]msg.Message, error) {
 					n++
-					res := Result{Told: trace.Told{Due: c.due(n)}}
+					res := Result{Told: looks.Told{Progress: worktree.Progress{Due: c.due(n)}}}
 					if c.lost != nil {
 						res.Lost = c.lost(n)
 					}
-					return items.Record(trace.RunName, res)
+					return items.Record(worktree.RunName, res)
 				})
 				if err != nil {
 					t.Fatal(err)

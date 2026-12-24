@@ -1,10 +1,10 @@
-package checks
+// Package edits looks at an edit before it is written.
+package edits
 
 import (
-	"cmp"
-	"slices"
 	"strings"
 
+	"se/internal/checks"
 	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -16,11 +16,11 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []store.Finding) {
 	if items.Planted(p) {
 		return nil
 	}
-	t := newRun(x)
+	breaks := checks.Breaks(x)
 	var was []store.Finding
 	b, err := x.Files.Read(p)
 	if err == nil { // a new file has no break yet
-		was = t.breaks(p, b, rules)
+		was = breaks(p, b, rules)
 	}
 	had, more := map[string]int{}, map[string]int{}
 	at := func(text string, f store.Finding) string { // the break with its line: one that only moved is no new one
@@ -31,7 +31,7 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []store.Finding) {
 		had[at(string(b), f)]++
 		more[f.Rule+f.Cause]--
 	}
-	now := t.breaks(p, []byte(text), rules)
+	now := breaks(p, []byte(text), rules)
 	for _, f := range now {
 		more[f.Rule+f.Cause]++
 	}
@@ -41,21 +41,6 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []store.Finding) {
 		} else if more[f.Rule+f.Cause] > 0 { // a line that broke the rule before may still do so
 			more[f.Rule+f.Cause]--
 			out = append(out, f)
-		}
-	}
-	return out
-}
-
-// breaks runs those of the rules that can look before a write (rule.before) on the bytes b of the file p, and keeps nothing.
-func (t *checkRun) breaks(p string, b []byte, rules []string) (out []store.Finding) {
-	for _, r := range fileRules(t.formats) {
-		if !r.before() || !r.reads(p) || !slices.ContainsFunc(r.ids(), func(id string) bool { return slices.Contains(rules, id) }) {
-			continue
-		}
-		for _, f := range r.find(t.X, t, p, b) {
-			if f.Rule = cmp.Or(f.Rule, r.id); slices.Contains(rules, f.Rule) {
-				out = append(out, f)
-			}
 		}
 	}
 	return out

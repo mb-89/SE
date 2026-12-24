@@ -7,14 +7,14 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 )
 
 // ioSuitesPath keeps, per I/O module, the hash of its files at the last pass of its suite against the real module
 // (C41 io-suites/1, ST1.9: `suite: {<module>: {hash: <sha256>}}`).
 const (
-	ioSuitesPath   = trace.SuitesPath
+	ioSuitesPath   = worktree.SuitesPath
 	ioSuitesFormat = "io-suites/1"
 )
 

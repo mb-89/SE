@@ -1,4 +1,4 @@
-package checks
+package edits
 
 import (
 	sio "se/internal/io"

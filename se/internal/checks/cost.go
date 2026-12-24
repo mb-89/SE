@@ -9,7 +9,7 @@ import (
 
 	"se/internal/checks/prose"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -58,7 +58,7 @@ func proseGroup() string { return strings.Join(prose.Rules(), " ") }
 // Costs is `se check --cost`: it checks the whole tree in this process, keeps nothing, and gives the time of each rule
 // with what it found, the dearest first. With the refusals and overrides of the retro it says whether a rule earns its keep.
 func Costs(x sio.IO) cli.Answer {
-	ps, err := trace.Tree(x.VCS)
+	ps, err := worktree.Tree(x.VCS)
 	if err != nil {
 		return unlisted(err, "se check --cost")
 	}

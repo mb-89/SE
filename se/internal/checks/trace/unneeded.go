@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks/store"
+	"se/internal/checks/say"
 	"se/internal/checks/testfile"
 	"se/internal/items"
 )
@@ -21,36 +21,6 @@ type Unneeded struct {
 	Whole bool     // its file holds nothing else, so the file can go
 }
 
-// Marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
-// process names is needed, whatever its own line says.
-func (t *Run) Marks(p string, b []byte, ns []Node) {
-	for i, n := range ns {
-		if !CanGo(n.Kind) {
-			continue
-		}
-		gone := t.Gone(n.Names())
-		if len(gone) > 0 && testfile.Code(p) {
-			if _, ok := t.Shaped(p, b); ok {
-				continue
-			}
-		}
-		ns[i].Gone = gone
-	}
-}
-
-// LookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
-func (t *Run) LookFor(of map[string][]Node) {
-	var ids []string
-	for _, ns := range of {
-		for _, n := range ns {
-			if CanGo(n.Kind) {
-				ids = append(ids, n.Names()...)
-			}
-		}
-	}
-	t.Look(NamesOf(ids))
-}
-
 // Names gives the IDs that the node itself names.
 func (n Node) Names() []string {
 	var out []string
@@ -65,7 +35,7 @@ func (n Node) Names() []string {
 // CanGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
 // and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
 func CanGo(kind string) bool {
-	return kind != "" && kind != kindPlan && stage(kind) >= stage(items.KindDesign)
+	return kind != "" && kind != kindPlan && Stage(kind) >= Stage(items.KindDesign)
 }
 
 // NotNeeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
@@ -135,7 +105,7 @@ func (u Unneeded) why() string {
 		case 1:
 			parts = append(parts, ids[0]+", "+one)
 		default:
-			parts = append(parts, few(ids)+", "+more)
+			parts = append(parts, say.Few(ids)+", "+more)
 		}
 	}
 	are(u.Gone, "which is gone", "which are gone")
@@ -155,7 +125,7 @@ func UnneededLines(us []Unneeded) []string {
 			if n.Kind == KindTest && n.Name != "" {
 				name = n.Name
 			}
-			out = append(out, "  "+name+" ("+place(store.Finding{Path: n.Path, Line: n.Line})+") "+u.why()+"; the file stays")
+			out = append(out, "  "+name+" ("+say.Place(n.Path, n.Line)+") "+u.why()+"; the file stays")
 			continue
 		}
 		if done[n.Path] {
@@ -171,21 +141,14 @@ func UnneededLines(us []Unneeded) []string {
 				}
 			}
 		}
-		file.Gone, file.On = once(file.Gone), once(file.On)
+		file.Gone, file.On = say.Once(file.Gone), say.Once(file.On)
 		out = append(out, "  "+name+" "+file.why())
 	}
 	if len(out) == 0 {
 		return nil
 	}
-	return append([]string{"no requirement needs any more:"}, AtMost(out, shownReqs, "  %d more")...)
+	return append([]string{"no requirement needs any more:"}, say.AtMost(out, ShownReqs, "  %d more")...)
 }
 
-// once gives each of ids once, in their order.
-func once[T comparable](ids []T) (out []T) {
-	for _, id := range ids {
-		if !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
+// ShownReqs is the number of requirements of one state up to which se check --trace names each.
+const ShownReqs = 30

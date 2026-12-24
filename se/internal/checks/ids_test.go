@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -25,7 +25,7 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := trace.LastPush(sio.IO{Files: tree, VCS: g}); err != nil { // SE looks at the project before the work
+	if _, _, err := worktree.LastPush(sio.IO{Files: tree, VCS: g}); err != nil { // SE looks at the project before the work
 		t.Fatal(err)
 	}
 	if err := g.CheckoutNew("other"); err != nil {

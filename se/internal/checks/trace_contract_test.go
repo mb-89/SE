@@ -3,6 +3,7 @@ package checks
 import (
 	"testing"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/trace"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -31,17 +32,17 @@ func published(t *testing.T, fixture, on string, open ...string) *msg.Trace {
 		ns = append(ns, n)
 	}
 	g := trace.NewGraph(ns)
-	var looks []trace.Look
+	var ls []looks.Look
 	for _, id := range open {
-		looks = append(looks, trace.Look{At: g.Nodes[g.At[id]], On: g.Nodes[g.At[on]]})
+		ls = append(ls, looks.Look{At: g.Nodes[g.At[id]], On: g.Nodes[g.At[on]]})
 	}
 	h := hubkit.New(t, "sentinel")
-	if err := h.Port().Write(trace.TraceName, trace.Message(g, looks)); err != nil {
+	if err := h.Port().Write(looks.TraceName, looks.Message(g, ls)); err != nil {
 		t.Fatalf("the write: %v", err)
 	}
-	v := h.Read(trace.TraceName)
+	v := h.Read(looks.TraceName)
 	if !v.Provided || len(v.Messages) != 1 {
-		t.Fatalf("%s: %+v; want one written trace", trace.TraceName, v)
+		t.Fatalf("%s: %+v; want one written trace", looks.TraceName, v)
 	}
 	return v.Messages[0].(*msg.Trace)
 }
@@ -67,8 +68,8 @@ func TestContractWritesExampleTheTraceAfterCR4(t *testing.T) {
 // C3: the default is unknown until the first write.
 func TestContractTraceDefault(t *testing.T) {
 	h := hubkit.New(t, "sentinel")
-	if v := h.Read(trace.TraceName); v.Provided || !v.Unknown {
-		t.Errorf("%s before a write: %+v; want the default, unknown", trace.TraceName, v)
+	if v := h.Read(looks.TraceName); v.Provided || !v.Unknown {
+		t.Errorf("%s before a write: %+v; want the default, unknown", looks.TraceName, v)
 	}
 }
 

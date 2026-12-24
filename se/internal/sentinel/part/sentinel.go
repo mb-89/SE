@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync"
 
-	"se/internal/checks"
+	"se/internal/checks/edits"
 	"se/internal/checks/takes"
 	"se/internal/gate"
 	sio "se/internal/io"
@@ -101,7 +101,7 @@ func unseen(act string, err error, look string) line.Entry {
 
 // breaks gives sentinel.Place.Breaks over the files of x.
 func breaks(x sio.IO, p, text string, rules []string) (out []line.Entry) {
-	for _, f := range checks.NewIn(x, p, text, rules) {
+	for _, f := range edits.NewIn(x, p, text, rules) {
 		out = append(out, line.Entry{Rule: f.Rule, Cause: fmt.Sprintf("the edit brings a new break into %s, line %d: %s", p, f.Line, f.Cause), Remedy: f.Remedy})
 	}
 	return out
@@ -114,7 +114,7 @@ func documents(x sio.IO) func(top, p string) bool {
 		if top != "" {
 			f = gate.Files(sentinel.ModuleName, x.Env, files.Real{Root: top}, x.Refused)
 		}
-		return checks.Patched(f, p)
+		return edits.Patched(f, p)
 	}
 }
 

@@ -1,9 +1,14 @@
-package trace
+// Package itemlist answers what the project holds: the items of the trace, one of them with all that hangs on it, and the backlog.
+package itemlist
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
+	"se/internal/checks/worktree"
+	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -13,7 +18,7 @@ import (
 // Items gives the nodes of the trace, each with what it rests on (C30). A decision
 // has the gate that its front matter names.
 func Items(x sio.IO) ([]state.Item, error) {
-	t := NewRun(x)
+	t := worktree.NewRun(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, t.Broken
@@ -21,12 +26,12 @@ func Items(x sio.IO) ([]state.Item, error) {
 	var out []state.Item
 	for i, n := range g.Nodes {
 		it := state.Item{ID: n.ID, Kind: n.Kind, Path: n.Path}
-		for _, e := range g.above[i] {
+		for _, e := range g.Above[i] {
 			if e.Part == "" {
-				it.Traces = append(it.Traces, g.Nodes[e.to].ID)
+				it.Traces = append(it.Traces, g.Nodes[e.To].ID)
 			}
 			for _, c := range e.Part {
-				it.Traces = append(it.Traces, g.Nodes[e.to].ID+"."+string(c))
+				it.Traces = append(it.Traces, g.Nodes[e.To].ID+"."+string(c))
 			}
 		}
 		if n.Kind == "decision" {
@@ -47,13 +52,13 @@ func Items(x sio.IO) ([]state.Item, error) {
 // Clipped gives the IDs of what is in the backlog, and of what hangs on it alone, as trace/current names them; and cut, which
 // gives a file without them (items.Without).
 func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
-	t := NewRun(x)
+	t := worktree.NewRun(x)
 	g := t.Graph()
 	if t.Broken != nil {
 		return nil, nil, t.Broken
 	}
 	needs := t.Needs()
-	return g.clipped, func(p string, b []byte) ([]byte, bool) { return items.Without(p, b, g.clipped, needs...) }, nil
+	return g.Clipped, func(p string, b []byte) ([]byte, bool) { return items.Without(p, b, g.Clipped, needs...) }, nil
 }
 
 // Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
@@ -82,4 +87,37 @@ func Backlog(f sio.Files, dirs []string) (out []state.Item, err error) {
 		out = append(out, is...)
 	}
 	return out, nil
+}
+
+// Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of
+// the chain. A question before a change. The change itself opens the looks (Looks).
+func Trace(x sio.IO, args []string) cli.Answer {
+	if len(args) != 1 {
+		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
+	}
+	t := worktree.NewRun(x)
+	g := t.Graph()
+	if t.Broken != nil {
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.Broken.Error()+")", "se trace "+args[0])
+	}
+	if g.InBacklog(args[0]) {
+		says := args[0] + " is in the backlog, and out of the trace"
+		if with := g.Hangs[args[0]]; len(with) > 0 {
+			says += "; with it: " + strings.Join(with, ", ")
+		}
+		return cli.Result(says)
+	}
+	i, part, near := g.Named(args[0])
+	if i < 0 {
+		if len(near) == 0 {
+			return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
+		}
+		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
+	}
+	if n := g.Nodes[i]; part != "" {
+		if _, ok := n.Facet(part); !ok {
+			return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+		}
+	}
+	return cli.Result(g.Tell(i, part))
 }

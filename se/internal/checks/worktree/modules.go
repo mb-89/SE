@@ -1,4 +1,4 @@
-package trace
+package worktree
 
 import (
 	"go.yaml.in/yaml/v3"
@@ -66,3 +66,6 @@ func ModuleOf(ms []Module, p string) (Module, bool) {
 	}
 	return Module{}, false
 }
+
+// ManifestName is the file name of an element's manifest (manifest/1).
+const ManifestName = "module.yaml"

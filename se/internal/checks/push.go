@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -38,7 +39,7 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 		if err != nil {
 			return res, err
 		}
-		i := slices.IndexFunc(res.Missed, func(m trace.Missed) bool { return m.Later && slices.ContainsFunc(m.Rules, counts) })
+		i := slices.IndexFunc(res.Missed, func(m worktree.Missed) bool { return m.Later && slices.ContainsFunc(m.Rules, counts) })
 		if i < 0 {
 			return res, nil
 		}
@@ -99,21 +100,21 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	}
 	// Every open look stops a push, also on a file that the push does not hold: it is open because of this push. The kept
 	// findings of the rule can be of the tree before the merge.
-	o.Findings = slices.DeleteFunc(o.Findings, func(f store.Finding) bool { return f.Rule == trace.LookRule })
-	open, err := trace.Looks(x)
+	o.Findings = slices.DeleteFunc(o.Findings, func(f store.Finding) bool { return f.Rule == looks.LookRule })
+	open, err := looks.Looks(x)
 	if err != nil {
 		return r, err
 	}
-	if head, rows := trace.PreparedLines(open); len(rows) > 0 {
+	if head, rows := looks.PreparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	looks := store.AtLevel(in, trace.LookFound(open)) // a prepared one stops nothing: it waits for the person, who reads it with the work
-	for _, f := range slices.Concat(looks, r.Found) { // and the code of a project with no item, when a person made that an error: it is kept for the whole tree
-		if stops(f.Severity) && (f.Rule == trace.LookRule || f.Path == trace.CodePath) {
+	waits := store.AtLevel(in, looks.LookFound(open)) // a prepared one stops nothing: it waits for the person, who reads it with the work
+	for _, f := range slices.Concat(waits, r.Found) { // and the code of a project with no item, when a person made that an error: it is kept for the whole tree
+		if stops(f.Severity) && (f.Rule == looks.LookRule || f.Path == store.CodePath) {
 			r.Blocking = append(r.Blocking, f)
 		}
 	}
-	r.Found = append(r.Found, looks...)
+	r.Found = append(r.Found, waits...)
 	stop = slices.DeleteFunc(stop, func(f store.Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		switch {
@@ -145,7 +146,7 @@ func known(x sio.IO, chat string, large bool) error {
 	if ok, err := store.Checked(x); ok || err != nil {
 		return err
 	}
-	ps, err := trace.Tree(x.VCS)
+	ps, err := worktree.Tree(x.VCS)
 	if err != nil || !large && len(ps) > smallTree {
 		return err
 	}

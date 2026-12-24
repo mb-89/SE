@@ -137,3 +137,9 @@ func KeepGraph(x sio.IO, ids []string, now []Finding) error {
 	}
 	return KeepAll(x, ks, false)
 }
+
+// CodePath is the path of the one finding for all code of a project with no item.
+const CodePath = "the code"
+
+// NoItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
+const NoItemHas = ", and no item has the ID"

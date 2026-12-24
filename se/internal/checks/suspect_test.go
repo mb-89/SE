@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks/trace"
+	"se/internal/checks/looks"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -44,7 +45,7 @@ func fees(t *testing.T, more map[string]string, results map[string]string) (sio.
 // looked is SE's first look at the project: from here on a changed text opens what rests on it.
 func looked(t *testing.T, x sio.IO) {
 	t.Helper()
-	if _, _, err := trace.LastPush(x); err != nil {
+	if _, _, err := worktree.LastPush(x); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -56,7 +57,7 @@ func passes() map[string]string {
 // states gives "R1 fine, R2 suspect" of the project now.
 func states(t *testing.T, x sio.IO) string {
 	t.Helper()
-	vs, _, _, err := trace.Requirements(x)
+	vs, _, _, err := looks.Requirements(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,12 +178,12 @@ func TestNothingToTrace(t *testing.T) {
 	if a := Check(x, []string{"--trace"}); !strings.HasPrefix(a.Result, "no requirement found: ") {
 		t.Error(a.Result)
 	}
-	if ls, _, _ := trace.AfterTests(x); len(ls) != 0 {
+	if ls, _, _ := looks.AfterTests(x); len(ls) != 0 {
 		t.Errorf("se test tells %v", ls)
 	}
 	x = ruleWorld(t, map[string]string{"requirements.md": "- A1: a mark\n", "a_test.go": "package a\n"})
 	want := "requirements: no test names one of the 1; a test names what it checks in a comment line serves: <id>"
-	if ls, fs, _ := trace.AfterTests(x); len(fs) != 0 || len(ls) != 1 || ls[0] != want {
+	if ls, fs, _ := looks.AfterTests(x); len(fs) != 0 || len(ls) != 1 || ls[0] != want {
 		t.Errorf("se test tells %v, %v; want %s", ls, fs, want)
 	}
 }

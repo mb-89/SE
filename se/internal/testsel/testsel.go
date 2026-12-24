@@ -11,18 +11,18 @@ import (
 	"io"
 	"maps"
 	"path"
-	"se/internal/checks/store"
-	"se/internal/checks/trace"
-	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 	"time"
 
 	"se/internal/api"
+	"se/internal/checks/looks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
 )
 
@@ -575,7 +575,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	switch {
 	case o.Failed > 0 || red != nil || len(listed.Red) > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
-	case trace.ExitsRed(x):
+	case looks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
 	}
 	if len(missing) > 0 {

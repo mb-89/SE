@@ -22,14 +22,14 @@ func readers() map[string]string {
 		search = "Git searches a line and gives only what it finds"
 	)
 	return map[string]string{
-		"internal/checks/lost.go LostInJoins Joins": push, "internal/checks/lost.go LostInJoins Log": push + ", and only after a join that lost something",
+		"internal/checks/joinloss/lost.go LostInJoins Joins": push, "internal/checks/joinloss/lost.go LostInJoins Log": push + ", and only after a join that lost something",
 		"internal/checks/takes/handover.go PushTakes Carries":   push + ", at each way to push, and their newest 1,000",
 		"internal/checks/check.go sinceCheckpoint WithTrailer":  "se check with no path; " + search,
-		"internal/checks/trace/ripple.go LastPush Meet":         "by itself: " + meet,
-		"internal/checks/trace/ripple.go LastPush Trailed":      "by itself, in a shallow clone alone that is cut after the last push: the commits of the branch that it has",
-		"internal/checks/trace/ripple.go LastPush WithTrailer":  "by itself, on the dev branch of a project with no remote; " + search,
-		"internal/checks/trace/ripple.go looksFrom WithTrailer": "by itself, before the first push of a new SE project; " + search,
-		"internal/checks/trace/ripple.go at WithTrailer":        "by itself, while a look is open: the commits that are not pushed; " + search,
+		"internal/checks/worktree/lastpush.go LastPush Meet":         "by itself: " + meet,
+		"internal/checks/worktree/lastpush.go LastPush Trailed":      "by itself, in a shallow clone alone that is cut after the last push: the commits of the branch that it has",
+		"internal/checks/worktree/lastpush.go LastPush WithTrailer":  "by itself, on the dev branch of a project with no remote; " + search,
+		"internal/checks/worktree/lastpush.go looksFrom WithTrailer": "by itself, before the first push of a new SE project; " + search,
+		"internal/checks/looks/ripple.go at WithTrailer":        "by itself, while a look is open: the commits that are not pushed; " + search,
 		"internal/sentinel/send.go pushes Outgoing":             push + ", at a git push of an agent",
 		"internal/land/send.go kept Outgoing":                   push,
 		"internal/land/send.go unproven Trailed":                push + " by an agent; " + search,

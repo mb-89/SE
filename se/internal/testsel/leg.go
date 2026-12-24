@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -31,7 +31,7 @@ func contractFile(name string) bool {
 // contractOf gives the folder of the module whose contract the file p is of; false for any other file. The module is one
 // of modules.yaml, where its suite is the contract, or a folder with a module.yaml. It reads a file only for a name that
 // a contract has.
-func contractOf(f sio.Files, modules []trace.Module, p string) (string, bool) {
+func contractOf(f sio.Files, modules []worktree.Module, p string) (string, bool) {
 	for _, m := range modules {
 		if m.Suite == p {
 			return strings.TrimSuffix(m.Folder, "/"), true
@@ -49,7 +49,7 @@ func contractOf(f sio.Files, modules []trace.Module, p string) (string, bool) {
 }
 
 // contractsOf gives for each of the files changed that is of a contract the folder of its module.
-func contractsOf(f sio.Files, modules []trace.Module, changed []string) map[string]string {
+func contractsOf(f sio.Files, modules []worktree.Module, changed []string) map[string]string {
 	out := map[string]string{}
 	for _, c := range changed {
 		if folder, ok := contractOf(f, modules, c); ok {
@@ -71,7 +71,7 @@ type bound struct {
 
 // boundOf gives the module of the package in the folder dir: the nearest folder with a module.yaml, else the module of
 // modules.yaml.
-func boundOf(f sio.Files, modules []trace.Module, dir string) bound {
+func boundOf(f sio.Files, modules []worktree.Module, dir string) bound {
 	for d := dir; d != "."; d = path.Dir(d) {
 		if _, err := f.Read(path.Join(d, manifestName)); err != nil {
 			continue
@@ -79,7 +79,7 @@ func boundOf(f sio.Files, modules []trace.Module, dir string) bound {
 		names, _ := f.List(d)
 		return bound{d, slices.ContainsFunc(names, func(n string) bool { return n != manifestName && contractFile(n) })}
 	}
-	if m, ok := trace.ModuleOf(modules, dir+"/"); ok {
+	if m, ok := worktree.ModuleOf(modules, dir+"/"); ok {
 		return bound{strings.TrimSuffix(m.Folder, "/"), m.Suite != ""}
 	}
 	return bound{}
@@ -165,7 +165,7 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		}
 		return cli.Result("run\nGit does not know the commit " + since + ", so SE cannot say what changed")
 	}
-	modules, err := trace.Modules(x.Files) // none: the folders with a module.yaml
+	modules, err := worktree.Modules(x.Files) // none: the folders with a module.yaml
 	mods, gone := goModules(x, changed)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) || gone != nil {
 		return cli.Result("run\nSE cannot say what the leg reaches (" + cmp.Or(gone, err).Error() + ")")

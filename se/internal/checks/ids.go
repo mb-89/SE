@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/vc"
@@ -61,9 +61,9 @@ func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
 			t.Miss(string(errid.IdByHand), err)
 			return nil, nil // nothing to check against, so Git is not asked what changed
 		}
-		ch, _, err := trace.SinceHead(x.VCS)
+		ch, _, err := worktree.SinceHead(x.VCS)
 		t.Miss(string(errid.IdByHand), err)
-		t.changed = trace.SetOfAll(ch)
+		t.changed = setOfAll(ch)
 	}
 	return t.ledger, t.changed
 }

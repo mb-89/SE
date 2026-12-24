@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 
+	"se/internal/checks/say"
 	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/items"
@@ -74,13 +75,13 @@ func perFile(nodes []Node, find func(ns []Node) store.Finding) []store.Finding {
 // LinksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
 // matter: the graph does not hold what makes it.
 func LinksIntoBacklog(g *Graph) []store.Finding {
-	if len(g.clipped) == 0 {
+	if len(g.Clipped) == 0 {
 		return nil
 	}
 	var out []store.Finding
 	for _, n := range g.Nodes {
 		for _, l := range n.On {
-			if _, _, ok := g.Find(l.ID); ok || !g.inBacklog(l.ID) {
+			if _, _, ok := g.Find(l.ID); ok || !g.InBacklog(l.ID) {
 				continue
 			}
 			name, too := n.ID, ""
@@ -123,11 +124,11 @@ func TestsWithoutRequirement(g *Graph) []store.Finding {
 				s = path.Base(n.Path)
 			}
 			if others, _ := names(n); len(others) > 0 {
-				s += " (serves " + few(others) + ")"
+				s += " (serves " + say.Few(others) + ")"
 			}
 			said = append(said, s)
 		}
-		return store.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, Counted(len(ns), "test names", "tests name"), few(said)),
+		return store.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, say.Counted(len(ns), "test names", "tests name"), say.Few(said)),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
 }
@@ -146,8 +147,8 @@ func Unserved(g *Graph) []store.Finding {
 		if n.Kind != items.KindRequirement {
 			continue
 		}
-		if slices.ContainsFunc(g.below[i], func(e Edge) bool {
-			return e.why == WhyServes && stage(g.Nodes[e.to].Kind) > stage(items.KindRequirement)
+		if slices.ContainsFunc(g.Below[i], func(e Edge) bool {
+			return e.Why == WhyServes && Stage(g.Nodes[e.To].Kind) > Stage(items.KindRequirement)
 		}) {
 			some = true
 			continue
@@ -162,7 +163,7 @@ func Unserved(g *Graph) []store.Finding {
 		for _, n := range ns {
 			ids = append(ids, n.ID)
 		}
-		return store.Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, Counted(len(ns), "requirement has", "requirements have"), few(ids)),
+		return store.Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, say.Counted(len(ns), "requirement has", "requirements have"), say.Few(ids)),
 			Remedy: "add serves: <id> to what serves it; or drop the requirement, or put it into the backlog"}
 	})
 }

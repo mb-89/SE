@@ -12,6 +12,7 @@ import (
 	"se/internal/checks/store"
 	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -24,7 +25,7 @@ import (
 // checkRun is what the rules of one check run share beside the look at the project: the findings that it keeps, and what single rules
 // read once. It reads the files of the run; what a rule needs of the rest of the project, it asks the item index (items/ids).
 type checkRun struct {
-	*trace.Run
+	*worktree.Run
 	*project
 	doubt error            // why nobody knows the last push (past)
 	kept  []store.KeptFile // the findings the run keeps, written once at its end (flush)
@@ -44,12 +45,12 @@ type checkRun struct {
 // project is what the rules need of the project, each part read at its first use. The owner of the findings keeps it from run to run,
 // until a file that it is read from changes (restsOn).
 type project struct {
-	base      *trace.Project // what each look needs of it
-	languages []string       // that the project names (languages.go); nil: not read
-	chat      string         // the chat of in
+	base      *worktree.Project // what each look needs of it
+	languages []string          // that the project names (languages.go); nil: not read
+	chat      string            // the chat of in
 	in        *state.Layers
 	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods      []trace.Module                                 // the elements with a manifest: a module for each folder of their code
+	mods      []worktree.Module                              // the elements with a manifest: a module for each folder of their code
 	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
 	built     bool                                           // mods and errs are read
 	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
@@ -57,7 +58,7 @@ type project struct {
 	pushed   string
 	pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
-	mods0    []trace.Module
+	mods0    []worktree.Module
 	modsErr  error
 	modsRead bool
 	some     *bool // whether the project holds an item; nil while nobody asked
@@ -69,13 +70,13 @@ func newRun(x sio.IO) *checkRun { return runOn(x, newProject()) }
 
 // runOn gives a run on x that knows the project already.
 func runOn(x sio.IO, p *project) *checkRun {
-	t := &checkRun{Run: trace.NewRun(x), project: p, stale: map[string]bool{}, was: map[string]*checkRun{}}
+	t := &checkRun{Run: worktree.NewRun(x), project: p, stale: map[string]bool{}, was: map[string]*checkRun{}}
 	t.Run.Project = p.base
 	return t
 }
 
 func newProject() *project {
-	return &project{base: &trace.Project{}, formats: resolve.BuiltinTable().Formats, errs: map[string]bool{},
+	return &project{base: &worktree.Project{}, formats: resolve.BuiltinTable().Formats, errs: map[string]bool{},
 		doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
@@ -116,7 +117,7 @@ func (t *checkRun) gather(ps []string) {
 
 // didNot says whether rule did not check the file of now, for an input was not there.
 func (t *checkRun) didNot(rule string) bool {
-	return slices.ContainsFunc(t.Missed, func(m trace.Missed) bool { return slices.Contains(m.Rules, rule) })
+	return slices.ContainsFunc(t.Missed, func(m worktree.Missed) bool { return slices.Contains(m.Rules, rule) })
 }
 
 // holds says whether the project holds one of ids, for rule. ok is false when the index does not say: the rule then
@@ -198,10 +199,10 @@ func (t *checkRun) same(rule, id string) []string {
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
 // read stops it. A project whose modules have a manifest each needs no list beside them: nothing is missing there.
-func (t *checkRun) modules(rule string) []trace.Module {
+func (t *checkRun) modules(rule string) []worktree.Module {
 	if !t.modsRead {
 		t.modsRead = true
-		t.mods0, t.modsErr = trace.Modules(t.X.Files)
+		t.mods0, t.modsErr = worktree.Modules(t.X.Files)
 	}
 	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && !(t.whole && len(t.elements()) > 0) {
 		t.Miss(rule, t.modsErr)
@@ -229,14 +230,11 @@ func (t *checkRun) serves() map[string]bool {
 	return served
 }
 
-// manifestName is the file name of an element's manifest (manifest/1).
-const manifestName = "module.yaml"
-
 // element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
 // counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
 // manifest gives none. It reads these fields only: a manifest of a newer SE, with a key that this SE does not know, still
 // owns its code, or each file of the module would be a finding that is not true.
-func (t *checkRun) element(p string) []trace.Module {
+func (t *checkRun) element(p string) []worktree.Module {
 	b, err := t.X.Files.Read(p)
 	if err != nil {
 		return nil
@@ -253,21 +251,21 @@ func (t *checkRun) element(p string) []trace.Module {
 		t.errs[errid.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)
-	out := []trace.Module{{Name: m.Element, Folder: dir}}
+	out := []worktree.Module{{Name: m.Element, Folder: dir}}
 	if i := slices.IndexFunc(m.Code, func(c string) bool { return strings.HasSuffix(dir, c) }); i >= 0 {
 		for _, c := range m.Code {
-			out = append(out, trace.Module{Name: m.Element, Folder: strings.TrimSuffix(dir, m.Code[i]) + c})
+			out = append(out, worktree.Module{Name: m.Element, Folder: strings.TrimSuffix(dir, m.Code[i]) + c})
 		}
 	}
 	return out
 }
 
 // elements gives the modules of the tree's manifests, read once per run.
-func (t *checkRun) elements() []trace.Module {
+func (t *checkRun) elements() []worktree.Module {
 	if !t.built {
 		t.built = true
 		for _, p := range t.Tree() {
-			if path.Base(p) == manifestName {
+			if path.Base(p) == worktree.ManifestName {
 				t.mods = append(t.mods, t.element(p)...)
 			}
 		}

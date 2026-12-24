@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/itemlist"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
 	"se/internal/cli"
@@ -222,7 +223,7 @@ func TestASampleProjectShowsBothBranches(t *testing.T) {
 	x, _ := sampleProject(t)
 	var got strings.Builder
 	for _, id := range []string{"R1", "R2", "R3"} {
-		a := trace.Trace(x, []string{id})
+		a := itemlist.Trace(x, []string{id})
 		if a.Kind != cli.Done {
 			t.Fatalf("%s: %+v", id, a)
 		}
@@ -343,7 +344,7 @@ func TestWhatEveryPackageMeets(t *testing.T) {
 			t.Errorf("%q: a check of the tree gives %q; want %q", c.text, got, c.want)
 		}
 	}
-	if a := trace.Trace(w.x, []string{"C12"}).Result; !strings.Contains(a, "plan        plan/packages.yaml: serves C12") {
+	if a := itemlist.Trace(w.x, []string{"C12"}).Result; !strings.Contains(a, "plan        plan/packages.yaml: serves C12") {
 		t.Errorf("se trace C12:\n%s", a)
 	}
 }

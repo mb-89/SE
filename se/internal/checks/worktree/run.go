@@ -1,25 +1,28 @@
-// Package trace holds the trace of a project: its files, its modules, its items and its tests, and how they rest on each other. It says what a
-// change touches, what to look at again, and what each requirement stands at. It judges no single file: that is the package checks.
-package trace
+// Package worktree is one look at the working tree: its files, its modules, its process and its last push, what the item index says of its IDs,
+// and what is missing. The graph of the package trace comes from it.
+package worktree
 
 import (
 	"cmp"
 	"errors"
 	"maps"
-	"se/internal/checks/store"
-	"se/internal/cli"
-	"se/internal/io/vcs/gitwords"
-	"se/internal/items"
-	"se/internal/sentinel/sentinelname"
-	"se/internal/vc"
-	wstate "se/internal/work/state"
 	"slices"
 	"strings"
 
+	"se/internal/atonce"
+	"se/internal/checks/store"
+	"se/internal/checks/testfile"
+	"se/internal/checks/trace"
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcs/gitwords"
+	"se/internal/items"
 	"se/internal/msg"
+	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
+	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
 
 // Run is what one look at the project shares: the files it read, what the item index said of the IDs that they name, and what is missing.
@@ -292,21 +295,21 @@ func (t *Run) Shaped(p string, b []byte) (doc string, ok bool) {
 func (t *Run) Gone(ids []string) []string {
 	var out []string
 	for _, id := range ids {
-		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
+		if vc.ItemForm(id) && !trace.ContractUse.MatchString(id) && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
 	if len(out) == 0 {
 		return nil
 	}
-	asks := NamesOf(out)
+	asks := trace.NamesOf(out)
 	t.Rests.IDs = append(t.Rests.IDs, asks...)
 	if t.Look(asks); t.Index != nil {
 		return nil
 	}
 	return slices.DeleteFunc(out, func(id string) bool {
-		w := wholeIDs([]string{id})
-		return slices.ContainsFunc(TraceIDs([]string{id}), func(id string) bool { return t.Known[id] }) ||
+		w := trace.WholeIDs([]string{id})
+		return slices.ContainsFunc(trace.TraceIDs([]string{id}), func(id string) bool { return t.Known[id] }) ||
 			len(w) > 0 && t.Known[w[0]] && !t.Known[w[1]] || wstate.Defines(t.Outputs(), id, t.Document)
 	})
 }
@@ -314,85 +317,89 @@ func (t *Run) Gone(ids []string) []string {
 // RunName is the request for the findings of the named files, or of every file, as they are now (contracts.cue).
 const RunName = "checks/run"
 
-// Told is what the owner of the findings says of the project as a whole.
-type Told struct {
-	Due   int    `json:"due"`             // the files that the owner did not check yet: ask again
-	Lost  string `json:"lost,omitempty"`  // why the first look of the owner at the project failed, for an ask with looks
-	Nodes []Node `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
-	Looks []Look `json:"looks,omitempty"` // its open looks, for an ask with looks
-}
-
-// AskOwner asks the owner of the findings for its trace or its open looks, as what says. ok is false while it does not know them, or where
-// there is none.
-func AskOwner(x sio.IO, what string) (Told, bool) {
-	if x.Hub == nil {
-		return Told{}, false
+// Graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
+// first check of the tree still runs, this process reads the files: that is quicker than the check.
+func (t *Run) Graph() *trace.Graph {
+	if res, ok := AskOwner[nodesOfAll](t.X, "trace"); ok {
+		return trace.NewGraph(res.Nodes)
 	}
-	res, err := items.AskRecord[Told](x.Hub, cli.ModuleName, "", RunName, map[string]any{what: true})
-	return res, err == nil && res.Due == 0
-}
-
-// LineOf is the line of the first s in b, or 0.
-func LineOf(b []byte, s string) int {
-	i := strings.Index(string(b), s)
-	if i < 0 {
-		return 0
-	}
-	return strings.Count(string(b[:i]), "\n") + 1
-}
-
-// CodePath is the path of the one finding for all code of a project with no item.
-const CodePath = "the code"
-
-// NoItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
-const NoItemHas = ", and no item has the ID"
-
-// Publish writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
-// what nothing needs any more, and as bare the files that trace to nothing, as their open findings say. The status counts them (S).
-func Publish(x sio.IO, g *Graph, open []Look) error {
-	p, err := store.PortOf(x)
-	if p == nil || err != nil {
-		return err
-	}
-	bare, err := store.OpenAt(x, string(errid.TraceNothing))
-	if err != nil {
-		return err
-	}
-	tr := Message(g, open)
-	for _, f := range bare.Findings {
-		tr.Bare = append(tr.Bare, f.Path)
-	}
-	tr.Bare = slices.Compact(slices.Sorted(slices.Values(tr.Bare)))
-	return p.Write(TraceName, tr)
-}
-
-// Message gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
-// needs any more as its orphans.
-func Message(g *Graph, open []Look) *msg.Trace {
-	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
-		Suspects: map[string][]string{}, Clipped: append([]string{}, g.clipped...)}
-	for _, u := range NotNeeded(g) {
-		tr.Orphans = append(tr.Orphans, u.Node.ID)
-	}
-	for i, n := range g.Nodes {
-		for _, e := range g.above[i] {
-			tr.Links[n.ID] = append(tr.Links[n.ID], g.Nodes[e.to].ID)
+	var all []trace.Node
+	of := map[string][]trace.Node{}
+	ps := slices.DeleteFunc(slices.Clone(t.Tree()), func(p string) bool { return !trace.HasNodes(p) })
+	needs, texts, nodes, errs := t.Needs(), make([][]byte, len(ps)), make([][]trace.Node, len(ps)), make([]error, len(ps))
+	atonce.Each(len(ps), func(i int) {
+		var b []byte
+		if b, errs[i] = t.Read(ps[i]); errs[i] == nil {
+			texts[i], nodes[i] = b, trace.NodesOf(ps[i], b, needs)
+		}
+	})
+	for i, p := range ps {
+		if !errors.Is(errs[i], sio.ErrNotFound) {
+			t.Miss("", errs[i])
+		}
+		if texts[i] != nil {
+			t.Texts[p], of[p] = texts[i], nodes[i]
 		}
 	}
-	for _, l := range open {
-		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
+	t.LookFor(of)
+	for p, ns := range of {
+		t.Marks(p, t.Texts[p], ns)
+		all = append(all, ns...)
 	}
-	return tr
+	return trace.NewGraph(all)
 }
 
-// TraceName is the value on the hub that holds the trace of the project.
-const TraceName = "trace/current"
-
-// SetOfAll gives ps as a set.
-func SetOfAll(ps []string) map[string]bool {
-	out := make(map[string]bool, len(ps))
-	for _, p := range ps {
-		out[p] = true
+// Marks notes in the nodes ns of the file p which of the things that they name are gone. Code that a document of the
+// process names is needed, whatever its own line says.
+func (t *Run) Marks(p string, b []byte, ns []trace.Node) {
+	for i, n := range ns {
+		if !trace.CanGo(n.Kind) {
+			continue
+		}
+		gone := t.Gone(n.Names())
+		if len(gone) > 0 && testfile.Code(p) {
+			if _, ok := t.Shaped(p, b); ok {
+				continue
+			}
+		}
+		ns[i].Gone = gone
 	}
-	return out
+}
+
+// LookFor asks the index at once for what the nodes of the files name, so that marks asks it nothing.
+func (t *Run) LookFor(of map[string][]trace.Node) {
+	var ids []string
+	for _, ns := range of {
+		for _, n := range ns {
+			if trace.CanGo(n.Kind) {
+				ids = append(ids, n.Names()...)
+			}
+		}
+	}
+	t.Look(trace.NamesOf(ids))
+}
+
+// AskOwner asks the owner of the findings for what it says of the project as a whole: its trace or its open looks, as what names it. T takes
+// the part of the answer that the caller reads. ok is false while the owner does not know it, or where there is none.
+func AskOwner[T interface{ Ready() bool }](x sio.IO, what string) (res T, ok bool) {
+	if x.Hub == nil {
+		return res, false
+	}
+	res, err := items.AskRecord[T](x.Hub, cli.ModuleName, "", RunName, map[string]any{what: true})
+	return res, err == nil && res.Ready()
+}
+
+// Progress is the part of each answer of the owner that says how far it is.
+type Progress struct {
+	Due  int    `json:"due"`            // the files that the owner did not check yet: ask again
+	Lost string `json:"lost,omitempty"` // why the first look of the owner at the project failed, for an ask with looks
+}
+
+// Ready says that the owner knows the answer.
+func (d Progress) Ready() bool { return d.Due == 0 }
+
+// nodesOfAll is the answer of the owner with the trace of the project.
+type nodesOfAll struct {
+	Progress
+	Nodes []trace.Node `json:"nodes"`
 }

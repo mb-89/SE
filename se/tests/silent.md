@@ -7,7 +7,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
 | `checks/ahead.go ahead: t.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
-| `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
+| `checks/edits/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/takes/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
 | `checks/takes/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
 | `checks/takes/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
@@ -34,20 +34,20 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go old: run.Read` | the place is new | It is the strict side: a new place has the level of the rule. |
-| `checks/owner.go Begun: items.AskRecord[trace.Told]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
+| `checks/owner.go Begun: items.AskRecord[looks.Told]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
-| `checks/trace/run.go AskOwner: items.AskRecord[Told]` | the owner did not answer | The caller reads the trace itself, and a prompt says nothing. |
+| `checks/worktree/run.go AskOwner: items.AskRecord[T]` | the owner did not answer | The caller reads the trace itself, and a prompt says nothing. |
 | `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
 | `checks/owner.go tell: store.Apply` | the owner said it | It is tried again with the next change. |
-| `checks/trace/run.go Document: t.Read` | the document names no such file | It is the strict side: the file has a finding. |
+| `checks/worktree/run.go Document: t.Read` | the document names no such file | It is the strict side: the file has a finding. |
 | `checks/run.go element: t.X.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
 | `checks/run.go gather: t.Read` | nothing wrong | The check of the same file reads it again and says why. |
 | `checks/run.go same: t.X.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.Read` | no code serves the use | It is the strict side: the use has a finding. |
-| `checks/trace/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
-| `checks/trace/traces.go Backlog: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `checks/looks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
+| `checks/itemlist/traces.go Backlog: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
 | `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |

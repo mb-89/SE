@@ -13,6 +13,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -85,7 +86,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	if code && to == nil {
 		return bare()
 	}
-	module := slices.ContainsFunc(t.modules(""), func(m trace.Module) bool { return slices.Contains(to, m.Name) })
+	module := slices.ContainsFunc(t.modules(""), func(m worktree.Module) bool { return slices.Contains(to, m.Name) })
 	if module && !slices.ContainsFunc(to, vc.ItemForm) {
 		return nil
 	}
@@ -133,7 +134,7 @@ func (t *checkRun) firstItem() string {
 
 // inModule says whether a module of the project holds the file p: it is the trace of its files.
 func (t *checkRun) inModule(p string) bool {
-	_, in := trace.ModuleOf(append(t.modules(""), t.elements()...), p)
+	_, in := worktree.ModuleOf(append(t.modules(""), t.elements()...), p)
 	return in
 }
 
@@ -159,7 +160,7 @@ func (t *checkRun) unknown(p string, to []string) []store.Finding {
 		s = "s"
 	}
 	list := strings.Join(out, ", ")
-	return []store.Finding{{Cause: p + ":" + word + list + trace.NoItemHas + s + " " + list,
+	return []store.Finding{{Cause: p + ":" + word + list + store.NoItemHas + s + " " + list,
 		Remedy: "write the ID of the item it serves; or drop the link"}}
 }
 
@@ -229,7 +230,7 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 // blockUse is chk-033 (C17, F38): each line of a code file with an entry of another module's block list.
 func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	ms := t.modules(string(errid.ModuleBlock))
-	own, _ := trace.ModuleOf(ms, p)
+	own, _ := worktree.ModuleOf(ms, p)
 	var out []store.Finding
 	for _, m := range ms {
 		for _, e := range m.Blocks {
@@ -258,7 +259,7 @@ func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 // staleSuite is chk-036 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
 // passed against the real module (E7 keeps that pass).
 func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []store.Finding {
-	m, ok := trace.ModuleOf(t.modules(string(errid.TestRealOld)), p)
+	m, ok := worktree.ModuleOf(t.modules(string(errid.TestRealOld)), p)
 	if !ok || !m.IO {
 		return nil
 	}

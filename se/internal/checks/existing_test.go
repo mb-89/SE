@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
 	"se/internal/cli"
 	sio "se/internal/io"
 )
@@ -75,9 +75,9 @@ func TestTheCommandsOfTheReportTellTheSame(t *testing.T) {
 	write("docs/use-cases.md", strings.ReplaceAll(useCases, "15", "20"))
 	whole := Check(x, []string{"--all"}).Result
 	counts := regexp.MustCompile(`(?m)^(\d+) (\S+) (?:error|warning|info)\b.*\n(?:  .*\n)*?  where: (.*)$`).FindAllStringSubmatch(whole, -1)
-	looks := false
+	look := false
 	for _, c := range counts {
-		looks = looks || c[2] == trace.LookRule
+		look = look || c[2] == looks.LookRule
 		for _, place := range strings.Split(c[3], ", ") {
 			at, n, _ := strings.Cut(place, " ")
 			if a := Check(x, []string{c[2], at}); !strings.Contains(": "+a.Result, ": "+n+" finding") {
@@ -85,7 +85,7 @@ func TestTheCommandsOfTheReportTellTheSame(t *testing.T) {
 			}
 		}
 	}
-	if !looks {
+	if !look {
 		t.Fatalf("no open look with its places in:\n%s", whole)
 	}
 	_, next, _ := strings.Cut(whole, "for example: se check ")

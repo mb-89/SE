@@ -17,9 +17,11 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/checks/looks"
 	"se/internal/checks/store"
 	"se/internal/checks/testfile"
 	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -62,7 +64,7 @@ type Owner struct {
 	trace   *trace.Graph                 // the trace of the files; nil: a file with a node changed
 	judged  []store.Finding              // what the rules of the graph find in trace, at no level
 	kept    []store.Finding              // those as kept last, at the levels of the project; nil: none was kept yet
-	open    []trace.Look                 // the open looks of trace, as kept last
+	open    []looks.Look                 // the open looks of trace, as kept last
 	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
@@ -83,7 +85,7 @@ type Owner struct {
 type followed struct {
 	sum    [sha256.Size]byte // of the bytes
 	res    Result
-	rests  trace.Rests
+	rests  worktree.Rests
 	serves []string     // the contract uses that a code file names in `serves:` lines
 	nodes  []trace.Node // what the file gives to the trace
 }
@@ -107,7 +109,7 @@ func own(o *Owner, p sio.HubPort) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	unanswer, err := p.Answer(trace.RunName, o.answer)
+	unanswer, err := p.Answer(worktree.RunName, o.answer)
 	if err != nil {
 		unwatch()
 		return nil, err
@@ -332,9 +334,9 @@ func (o *Owner) look() error {
 	g := o.trace
 	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.Nodes), func(n trace.Node) bool { return !n.Wants() }))
 	texts := revs + " " + trace.HashOf(string(wants))
-	open, still := []trace.Look(nil), true
+	open, still := []looks.Look(nil), true
 	if o.still != texts {
-		if open, still, err = trace.LooksIn(t.Run, g); err != nil {
+		if open, still, err = looks.LooksIn(t.Run, g); err != nil {
 			return err
 		}
 	}
@@ -343,12 +345,12 @@ func (o *Owner) look() error {
 	}
 	var now []store.Finding
 	if len(open) > 0 {
-		if now = store.AtLevel(o.layers(), trace.LookFound(open)); len(now) == 0 {
+		if now = store.AtLevel(o.layers(), looks.LookFound(open)); len(now) == 0 {
 			open = nil
 		}
 	}
-	if err = store.KeepGraph(o.x, []string{trace.LookRule}, now); err == nil {
-		err = trace.Publish(o.x, g, open)
+	if err = store.KeepGraph(o.x, []string{looks.LookRule}, now); err == nil {
+		err = looks.Publish(o.x, g, open)
 	}
 	if err == nil {
 		o.open, o.looked = open, revs
@@ -374,7 +376,7 @@ func (o *Owner) nodes() []trace.Node {
 // the modules, the process with its templates, and what Git ignores.
 func restsOn(p string) bool {
 	dir, base := path.Dir(p)+"/", path.Base(p)
-	return !items.Planted(p) && (p == settings.ProjectFile || p == trace.ModulesPath || base == manifestName || base == ".gitignore" ||
+	return !items.Planted(p) && (p == settings.ProjectFile || p == worktree.ModulesPath || base == worktree.ManifestName || base == ".gitignore" ||
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
@@ -392,8 +394,8 @@ func (o *Owner) pull() error {
 	}
 	files.Learn(o.x.Files, ch.Files)
 	inTree := sync.OnceValues(func() (map[string]bool, error) { // the files of the tree, asked at the first need
-		ps, err := trace.Tree(o.x.VCS)
-		return trace.SetOfAll(ps), err
+		ps, err := worktree.Tree(o.x.VCS)
+		return setOfAll(ps), err
 	})
 	for _, p := range ch.Paths {
 		o.merges.Heard(p)
@@ -431,7 +433,7 @@ func (o *Owner) pull() error {
 		return err
 	}
 	for _, p := range ch.Paths {
-		if p == trace.SuitesPath {
+		if p == worktree.SuitesPath {
 			o.dueWhere(func(f followed) bool { return f.rests.Suite != "" })
 		}
 		if _, held := o.files[p]; !held { // it may have come or gone
@@ -463,7 +465,7 @@ func (o *Owner) pull() error {
 			o.dueWhere(func(f followed) bool { return f.rests.None })
 		}
 	}
-	ids, twice, kinds := trace.SetOfAll(ch.IDs), trace.SetOfAll(ch.Twice), map[string]bool{}
+	ids, twice, kinds := setOfAll(ch.IDs), setOfAll(ch.Twice), map[string]bool{}
 	for _, id := range ch.IDs {
 		kinds[items.Letters(id)] = true
 	}
@@ -659,7 +661,7 @@ func (o *Owner) tell(err error) {
 func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, msg.Refuse(errid.MsgType, trace.RunName+" got a "+msg.NameOf(ask), "a request with paths",
+		return nil, msg.Refuse(errid.MsgType, worktree.RunName+" got a "+msg.NameOf(ask), "a request with paths",
 			"send a request message")
 	}
 	asks := func(what string) bool { is, _ := r.Args[what].(bool); return is }
@@ -676,7 +678,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		o.theirs = append(o.theirs, ps...)
 		o.besides.Unlock()
 		o.nudge()
-		return items.Record(trace.RunName, Result{})
+		return items.Record(worktree.RunName, Result{})
 	}
 	if len(ps) == 0 && !all && !nodes && !open {
 		return nil, msg.Refuse(errid.ChecksAsk, "the ask names no file", "paths: at least one path of the repository",
@@ -686,7 +688,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	if open {
 		if !o.begun.Load() { // a prompt does not wait for the first check of the project
 			lost, _ := o.lost.Load().(string)
-			return items.Record(trace.RunName, Result{Told: trace.Told{Due: 1, Lost: lost}})
+			return items.Record(worktree.RunName, Result{Told: looks.Told{Progress: worktree.Progress{Due: 1, Lost: lost}}})
 		}
 		wait = lookWait
 	}
@@ -712,7 +714,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		until := o.x.Clock.Now().Add(wait)
 		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
-				return items.Record(trace.RunName, Result{Told: trace.Told{Due: len(o.due)}})
+				return items.Record(worktree.RunName, Result{Told: looks.Told{Progress: worktree.Progress{Due: len(o.due)}}})
 			}
 			if _, err := o.step(true); err != nil {
 				return nil, err
@@ -725,14 +727,14 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			if err := o.judge(); err != nil { // who asks for the trace reads the findings of its rules too
 				return nil, err
 			}
-			return items.Record(trace.RunName, Result{Told: trace.Told{Nodes: o.nodes()}})
+			return items.Record(worktree.RunName, Result{Told: looks.Told{Nodes: o.nodes()}})
 		}
 		if err := o.look(); err != nil {
 			return nil, err
 		}
 		o.begun.Store(true)
 		if open {
-			return items.Record(trace.RunName, Result{Told: trace.Told{Looks: o.open}})
+			return items.Record(worktree.RunName, Result{Told: looks.Told{Looks: o.open}})
 		}
 		ps = slices.Sorted(maps.Keys(o.files))
 	}
@@ -741,9 +743,9 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if all {
-		res.Found = append(res.Found, store.AtLevel(state.Read(o.x, store.Settings(), r.Session), append(trace.LookFound(o.open), o.judged...))...)
+		res.Found = append(res.Found, store.AtLevel(state.Read(o.x, store.Settings(), r.Session), append(looks.LookFound(o.open), o.judged...))...)
 	}
-	return items.Record(trace.RunName, res)
+	return items.Record(worktree.RunName, res)
 }
 
 // findings gives the findings of ps at the levels in force in the chat. The caller holds o.mu.
@@ -824,7 +826,7 @@ func Begun(x sio.IO) (begun bool, why string) {
 	from := x.Clock.Now()
 	var lost time.Time // since when each answer says that the look failed
 	for ; ; x.Clock.Sleep(begunPause) {
-		res, err := items.AskRecord[trace.Told](x.Hub, cli.ModuleName, "", trace.RunName, map[string]any{"looks": true})
+		res, err := items.AskRecord[looks.Told](x.Hub, cli.ModuleName, "", worktree.RunName, map[string]any{"looks": true})
 		now := x.Clock.Now()
 		switch {
 		case err != nil || res.Due == 0:
@@ -853,7 +855,7 @@ func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
 	args = maps.Clone(args)
 	least, at := -1, time.Time{} // the fewest files that were due, and since when
 	for {
-		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, trace.RunName, args)
+		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, worktree.RunName, args)
 		if err != nil || res.Due == 0 {
 			return res, err == nil
 		}
@@ -864,4 +866,13 @@ func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
 		}
 		args["more"] = true
 	}
+}
+
+// setOfAll gives ps as a set.
+func setOfAll(ps []string) map[string]bool {
+	out := make(map[string]bool, len(ps))
+	for _, p := range ps {
+		out[p] = true
+	}
+	return out
 }
