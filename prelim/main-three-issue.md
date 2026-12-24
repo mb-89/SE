@@ -30,11 +30,23 @@ estimate_min: 60
 
 ## Overview
 
-Outcome: After a failure, SE goes on by itself: the sentinel is back in one to two seconds, and a release can be tried again.
+**SE goes on by itself after it failed.** After a crash your calls are checked again in one to two seconds, in place of about five.
 
-What you see today: with 16 projects open, calls pass unchecked for about five seconds after a crash. A project list that holds only the word null ends the hub at each new project. After your machine slept, SE can say that a part is stuck, and nothing was wrong. After one failure of its own, se release refuses each later release.
+- **Your yes** brings four small repairs into main, and a switch that keeps the paid tests off.
+- **Your no** leaves main as it is, with what you see today.
+
+What you see today:
+
+- With 16 projects open, calls pass unchecked for about five seconds after a crash. SE says so at each of them.
+- A damaged project list ends SE each time you open a new project.
+- After your machine slept, SE can say that a part is stuck, and nothing was wrong.
+- After one failure of its own, `se release` refuses each later release.
+
+What you will see: the time without a check is shorter, and the other three are gone. The times were measured with 16 projects on a quiet machine; a busy one takes longer. Until the sentinel is back, calls still pass, and SE still says so.
 
 For who builds SE: the paid tests run only when switched on. Until now a run of the real tests started paid sessions of the agent without a word.
+
+Outcome: after a failure, SE goes on by itself.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
@@ -49,7 +61,7 @@ Bottom line: Four small repairs. The time without a sentinel is about four times
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | D1 | Are all interfaces named? | yes |  | The operations between the hub and its module host stay. The answer to "open this project" now also names the run of its parts, a field that exists. |
-| D2 | Does it change a contract? | yes |  | No. |
+| D2 | Does it change a contract? | no |  | The parts talk to each other as before. |
 | D3 | Which traps could sink the implementation? | yes |  | A command could read a value before its part wrote it: the parts of the project that a call asks for start before it gets its answer. A disk that does not answer could hold the others: it holds one place, and only for the time of a part. |
 | D4 | Will the implementation be trivial? | no |  | It changes the order in which projects start. |
 | D5 | Can the implementation run in an API session? | yes |  | Yes, it needs nothing from the person. |
