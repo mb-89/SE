@@ -379,22 +379,43 @@ func TestTheFirstReadAfterAStartFindsTheParts(t *testing.T) {
 	}
 }
 
-// A module host that hangs at its start holds a client for a while, and not for ever.
+// A module host that hangs at its start holds the first clients for a while. A client that must answer soon, as a hook, says how long it
+// can wait, and once the host had its time nobody waits for it.
 func TestAModuleHostThatHangsHoldsNoClientForEver(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	r.gate = make(chan struct{})
 	r.start()
-	from, waited := r.c.Now(), make(chan time.Duration, 1)
-	go func() { r.sup.Await("echo", hostUpWait); waited <- r.c.Now().Sub(from) }()
-	for took := time.Duration(-1); took < 0; {
-		select {
-		case took = <-waited:
-			if took < hostUpWait {
-				t.Errorf("it waited %v for a module that starts; want %v", took, hostUpWait)
+	wait := func(name string, most time.Duration) time.Duration {
+		from, waited := r.c.Now(), make(chan time.Duration, 1)
+		go func() { r.sup.Await(name, hostUpWait, most); waited <- r.c.Now().Sub(from) }()
+		for {
+			select {
+			case took := <-waited:
+				return took
+			case <-time.After(time.Millisecond): // the wait may not have begun yet
+				r.c.Advance(100 * time.Millisecond)
 			}
-		case <-time.After(time.Millisecond): // the wait may not have begun yet
-			r.c.Advance(time.Second)
 		}
 	}
-	r.sup.Await("nobody", hostUpWait) // a name that nobody starts: no wait, for no one moves the clock now
+	if took := wait("nobody", hostUpWait); took >= time.Second { // the clock moves by itself while the machine is busy
+		t.Errorf("a name that nobody starts: %v", took)
+	}
+	if took := wait("echo", time.Second); took < time.Second || took >= hostUpWait-time.Second {
+		t.Errorf("a client with one second waited %v", took)
+	}
+	if took := wait("echo", hostUpWait); took < 2*time.Second || took > hostUpWait {
+		t.Errorf("a client with time waited %v; want what is left of %v", took, hostUpWait)
+	}
+	if took := wait("echo", hostUpWait); took >= time.Second {
+		t.Errorf("a client after that time waited %v", took)
+	}
+}
+
+// The register says how long the client can wait: half of the time that it has left.
+func TestTheRegisterSaysHowLongTheClientCanWait(t *testing.T) {
+	for ask, want := range map[string]time.Duration{`{}`: hostUpWait, `{"wait":"800ms"}`: 800 * time.Millisecond, `{"wait":"soon"}`: hostUpWait, `{"wait":"0s"}`: 0} {
+		if got := waitIn([]byte(ask)); got != want {
+			t.Errorf("%s: %v; want %v", ask, got, want)
+		}
+	}
 }

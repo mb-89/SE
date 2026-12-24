@@ -220,21 +220,21 @@ func TestAfterAbsolutePath(t *testing.T) {
 	_ = tree.Seed("docs/decisions/c1.md", []byte("# Decision 1\n"))
 	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
 	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/decisions/c1.md"}`}
-	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") || len(a.Warnings) > 0 {
+	if a := After(x, ev, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)
 	}
 	if open := openOf(x); len(open) != 1 || open[0].Path != "docs/decisions/c1.md" {
 		t.Fatalf("%+v", open)
 	}
 	ev.Args = `{"file_path": "/etc/c1.md"}`
-	if a := After(x, ev, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+	if a := After(x, ev, nil, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Fatalf("outside: %+v", a)
 	}
 	// Finding 4 of the wave 3 review: the event names the repository through a symbolic link (macOS /var).
 	tree.Link("/var", "/private/var")
 	tree.Repo = "/private/var/repo"
 	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/decisions/c1.md"}`
-	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") {
+	if a := After(x, ev, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") {
 		t.Fatalf("through a link: %+v", a)
 	}
 }

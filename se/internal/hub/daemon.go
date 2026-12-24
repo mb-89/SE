@@ -205,7 +205,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			opens(ask, reply, ph.workspace)
 			// The parts of the module host write most values. A call waits for them, and a read of a value does not: a client
 			// that came first after a start would read the defaults.
-			sup.Await(module.HostName, hostUpWait)
+			sup.Await(module.HostName, hostUpWait, waitIn(ask))
 		}
 		return reply
 	}); err != nil {
@@ -415,6 +415,19 @@ func readRecordFile(d Doors, path string) Record {
 		return Record{}
 	}
 	return r
+}
+
+// waitIn gives how long the client that asks can wait for the module host: hostUpWait where it does not say it.
+func waitIn(ask []byte) time.Duration {
+	var a struct{ Wait string }
+	if json.Unmarshal(ask, &a) != nil || a.Wait == "" {
+		return hostUpWait
+	}
+	d, err := time.ParseDuration(a.Wait)
+	if err != nil {
+		return hostUpWait
+	}
+	return d
 }
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).

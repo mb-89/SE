@@ -169,6 +169,9 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
+	if len(ask.Tests) > 0 { // the names are of Go tests: no other runner is asked, so none can speak for a name that no test has
+		langs = slices.DeleteFunc(langs, func(l string) bool { return l != "go" })
+	}
 	walk := map[string]bool{}
 	if !all {
 		walk = walked(x, base, changed)
@@ -246,6 +249,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		}
 	}
 	if len(langs) == 0 {
+		if !s.proves() { // a run with flags proves nothing, also where no language is left for it
+			return o, nil
+		}
 		return o, keepResults(x, o.Results)
 	}
 	if slices.ContainsFunc(langs, func(l string) bool { return l != "go" }) { // a Go test has the hash of its inputs instead
@@ -471,8 +477,10 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		scope = "asked: " + ask.String() + "; " + scope
 	}
 	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) })
-	if len(ask.Tests) > 0 && o.Selected == 0 && len(o.failed) == 0 {
-		missing = strings.Fields(ask.String())
+	if len(ask.Tests) > 0 && len(o.failed) == 0 {
+		if missing = append(missing, o.lacks(ask.Tests)...); o.Selected == 0 {
+			missing = strings.Fields(ask.String())
+		}
 	}
 	if len(missing) > 0 && o.Selected == 0 && o.Printed == "" { // a run of benchmarks alone has no test, and prints
 		return cli.Refuse(errid.TestselUnknown, "no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
@@ -554,6 +562,13 @@ func (o Outcome) knows(name string) bool {
 		}
 	}
 	return false
+}
+
+// lacks gives those of the bare names of tests that no test of the run has.
+func (o Outcome) lacks(names []string) []string {
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool {
+		return slices.ContainsFunc(o.Tests, func(t Result) bool { return strings.HasSuffix(t.ID, "::"+n) })
+	})
 }
 
 // renew runs the Go tests of the ask with -update, which write their golden files. It gives the files whose content

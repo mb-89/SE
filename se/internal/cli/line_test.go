@@ -891,24 +891,29 @@ func TestTheFirstStatusWaitsForTheCounts(t *testing.T) {
 		name, out, errs string
 		first           any
 		begun           bool
+		why             string
 		slow            time.Duration
 		asks            int
 	}{
 		{name: "they come", first: "?", begun: true, asks: 1, out: "rig: Q ? N 1 S 0 I 0 W 0 E 0 C 0\n"},
 		{name: "they are there", first: 2, begun: true, out: "rig: Q ? N 1 S 2 I 2 W 2 E 2 C 2\n"},
 		{name: "nobody checks", first: "?", asks: 1, out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n"},
-		{name: "they take too long", first: "?", slow: 10 * time.Second, asks: 1, out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n",
-			errs: "se: progress: SE has just started and checks the project first\nse: SE still checks the project, so ? marks what is not known yet; remedy: run se status again in a moment\n"},
+		{name: "the checks cannot look", first: "?", why: "SE cannot check the project (no Git repository); remedy: se check --all", asks: 1,
+			out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n", errs: "se: warning: ? marks what is not known: SE cannot check the project (no Git repository); remedy: se check --all\n"},
+		{name: "a hub that hangs", first: "?", slow: 10 * time.Second, asks: 1, out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n",
+			errs: "se: progress: SE has just started and checks the project first\n"},
+		{name: "they take too long", first: "?", why: "SE still checks the project; remedy: ask again in a moment", slow: 10 * time.Second, asks: 1, out: "rig: Q ? N 1 S ? I ? W ? E ? C ?\n",
+			errs: "se: progress: SE has just started and checks the project first\nse: warning: ? marks what is not known: SE still checks the project; remedy: ask again in a moment\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h, now, asks := hubkit.New(t, "shell"), clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), 0
 			h.GivenMessages("work/state", counts(c.first))
-			l := cli.Line{Tools: tools(t), Hub: h.Hub(), Clock: now, Begun: func() bool {
+			l := cli.Line{Tools: tools(t), Hub: h.Hub(), Clock: now, Begun: func() (bool, string) {
 				asks++
 				if now.Advance(c.slow); c.begun {
 					h.GivenMessages("work/state", counts(0))
 				}
-				return c.begun
+				return c.begun, c.why
 			}}
 			if code, out, errs := run(l, "status"); code != 0 || out != c.out || errs != c.errs || asks != c.asks {
 				t.Errorf("%d %q %q after %d asks; want %q %q after %d", code, out, errs, asks, c.out, c.errs, c.asks)
