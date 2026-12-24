@@ -51,7 +51,7 @@ func TestNoFaultHidesAFinding(t *testing.T) {
 			}
 		}
 		faults.Command(t, world, func(x sio.IO) cli.Answer { return Check(x, args) })
-		faults.Lasting(t, func(d *faults.Doors) {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, check := world()
 			if a := Check(d.Wrap(x), args); a.Kind == cli.Done && check(a) != nil && !strings.Contains(fmt.Sprint(a.Warnings), "not checked: ") &&
 				!strings.Contains(fmt.Sprint(a.Warnings), faults.Err.Error()) {

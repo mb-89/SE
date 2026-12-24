@@ -49,7 +49,7 @@ const PrefixKeys = "ids.prefixes."
 func Prefixes() map[string]string {
 	return map[string]string{
 		"REQ": "requirement", "DI": "design input", "DO": "design output", "RSK": "risk", "D": "decision",
-		"CR": "change request", "N": "note",
+		"N": "note",
 	}
 }
 

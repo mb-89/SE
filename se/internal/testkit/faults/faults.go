@@ -49,7 +49,7 @@ func (d *Doors) fails(name string, of ...string) error {
 	if len(d.seen) != d.At {
 		return nil
 	}
-	d.Last = fmt.Sprint(name, " (call ", d.At, ")")
+	d.Last = fmt.Sprint(ask, " (call ", d.At, ")")
 	return Err
 }
 
@@ -112,16 +112,17 @@ func Each(t *testing.T, run func(d *Doors), in ...string) {
 
 // Lasting runs the command with no fault, and then once for each thing that it asks a door, with every call that asks it failing: a
 // file that stays closed, a branch that Git cannot read. A second try heals a call that fails once, and not this.
-func Lasting(t *testing.T, run func(d *Doors)) {
+// Each run is a test of its own: the world that it makes is closed at its end, for a hundred open hubs take gigabytes.
+func Lasting(t *testing.T, run func(t *testing.T, d *Doors)) {
 	t.Helper()
 	var good Doors
-	run(&good)
+	run(t, &good)
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var all sync.WaitGroup
 	for _, ask := range slices.Compact(slices.Sorted(slices.Values(good.asks))) {
 		slots <- struct{}{}
 		all.Go(func() {
-			run(&Doors{ask: ask})
+			t.Run(ask, func(t *testing.T) { run(t, &Doors{ask: ask}) })
 			<-slots
 		})
 	}
@@ -147,7 +148,7 @@ func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) erro
 			}
 		}
 		if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, Err.Error()) {
-			t.Errorf("%s fails, and the answer does not say why: %+v", d.Last, a.Note)
+			t.Errorf("%s fails, and the answer does not say why: %+v", d.Last, a)
 		}
 		again := command(x)
 		if err := check(again); err != nil {

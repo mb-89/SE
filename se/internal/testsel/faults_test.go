@@ -42,7 +42,7 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 			return a
 		}
 		faults.Command(t, world, run)
-		faults.Lasting(t, func(d *faults.Doors) {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, _ := world()
 			run(d.Wrap(x))
 		})
@@ -52,7 +52,7 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 // A new file lies in a folder that a test walks, and the test fails now. No build names that test, so SE has to look for it: whatever
 // fails, the answer names the test or the fault.
 func TestNoFaultHidesATestThatWalks(t *testing.T) {
-	faults.Lasting(t, func(d *faults.Doors) {
+	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 		x, tree, p, _ := goWorld(t)
 		_ = tree.Seed("a/walk_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestWalk(t *testing.T) { filepath.WalkDir(\"../data\", look) }\n"))
 		_ = tree.Seed("data/old.yaml", []byte("a: 1\n"))

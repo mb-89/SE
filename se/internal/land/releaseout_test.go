@@ -32,7 +32,7 @@ func (h holding) FastForward(branch, id string) error {
 // A release that stops leaves no tag, here or at the remote, and the release branch of the remote as it was. The branch of the call is
 // checked out, and the answer names the way on.
 //
-// serves: F15.e, F16.a
+// serves: F15.e
 func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 	const url, moves = "https://github.com/o/r.git", "a release branch that moves meanwhile"
 	for name, c := range map[string]struct {
@@ -72,7 +72,7 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 			_ = c.tree.Seed(".se/private.local", []byte("Jane Roe\n"))
 		}, "the private check finds something private in ", "then se release"},
 		"settings that do not read":              {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "se.yaml", "release: [\n") }, "cannot read the settings of the project (", "then se release"},
-		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "raid/R1.md", "# Costs\n") }, "cannot read the RAID register (raid/R1.md", "se release again"},
+		"a register of risks that does not read": {func(t *testing.T, c *clone) { put(t, c.tree, c.g, "raid/R1.md", "# Costs\n") }, "raid/R1.md has no front matter", "then se release"},
 	} {
 		x, tree, g, _ := releaseWorld(t)
 		w := &clone{x, tree, g, g.InitBare(url)}

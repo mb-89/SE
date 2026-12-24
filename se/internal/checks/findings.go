@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -136,6 +137,44 @@ func Count(fs []Finding, severity string) int {
 	return n
 }
 
+// sureFor is how long a gate asks again while a rule that can stop it got no answer: a part of SE that starts on a slow machine
+// comes in it.
+const sureFor = 30 * time.Second
+
+// sure gives the answer of run, once each rule that counts did check. A rule that got no answer in time says nothing, and a gate
+// must not take that for no finding: after sureFor the error says what did not check. An input that the project does not have
+// holds nothing up.
+func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (Result, error) {
+	var end time.Time
+	for {
+		res, err := run()
+		if err != nil {
+			return res, err
+		}
+		i := slices.IndexFunc(res.Missed, func(m Missed) bool { return m.Later && slices.ContainsFunc(m.Rules, counts) })
+		if i < 0 {
+			return res, nil
+		}
+		no := res.Missed[i].NotChecked
+		no.Input = strings.Join(res.Missed[i].Rules, ", ") + " needs " + no.Input
+		if x.Clock == nil {
+			return res, no
+		}
+		if now := x.Clock.Now(); end.IsZero() {
+			end = now.Add(sureFor)
+		} else if !now.Before(end) {
+			return res, no
+		}
+		x.Clock.Sleep(time.Second)
+	}
+}
+
+// Release checks the files, all of the tree, for a release: at the levels of the project, and with every rule that is on.
+func Release(x sio.IO, files []string) (Result, error) {
+	in := state.Read(x, Settings(), "")
+	return sure(x, func() (Result, error) { return Whole(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
+}
+
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
 // them to error), and reports. Error findings on other files are not the push's; critical ones are. A deleted
 // file has no findings: its open findings are removed. No push passes while the open findings are not known, such as
@@ -156,7 +195,11 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			return r, err
 		}
 	}
-	if r.Result, err = Paths(x, chat, changed); err != nil {
+	in := state.Read(x, Settings(), chat)
+	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
+		l, on := level(in, id, "")
+		return on && (l == "error" || l == "critical")
+	}); err != nil {
 		return r, err
 	}
 	var o OpenFindings
@@ -322,12 +365,22 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
+	n := unknown()
+	lacks := n.Error() + "; " + n.Remedy
+	if !o.Known { // the first command after a start of the hub
+		begun, why := Begun(x)
+		if begun {
+			if o, err = Open(x); err != nil {
+				return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
+			}
+		}
+		lacks = cmp.Or(why, lacks)
+	}
 	in, off := split(x, o.Findings)
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
-		n := unknown()
-		head = "? open: " + n.Error() + "; " + n.Remedy
+		head = "? open: " + lacks
 	}
 	var counts []string
 	for _, s := range severities() {
