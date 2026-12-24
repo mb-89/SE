@@ -10,6 +10,9 @@
 
 - **For whom it is different:** a developer. `settings.Tags`, `SetEditable`, `DropEditable`, `Editable`, `On`, `RunOf`, `Components`, `Pin` and `ReadLock` are in `component`.
   `NoLevel` and `NeedsReason` are in `settingsfile`. `LocalFile` is `sio.LocalFile`.
+- **One name is written twice more:** `items/fields.go` and `process/part/steps.go` hold `"settings/effective"` as a text of their own, in place of `settings.Name`. So do
+  `work`, `release`, `toolfile` and others already. `items` then imports nothing of the settings, and that is the one line that `between.yaml` is shorter: a name went over
+  from an import to a text, and no dependence on the value went away.
 - **The harm** of the one package: a change of `se cfg` reached 44 % of SE, because five modules read one constant or one file with it. Now it reaches 10 %.
 - **The one rule:** who only looks into a settings file imports the package that reads the file, not the owner.
 - **What is lost:** nothing. The file `replay-is-handed-in.md` has the step that goes with it.

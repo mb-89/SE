@@ -1,6 +1,7 @@
 package component
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -187,6 +188,52 @@ func TestNoMarkIsNoComponent(t *testing.T) {
 	clean(t, p)
 	if it, _ := planned(p, "obs"); it.Version != "4.0.0" {
 		t.Fatalf("obs %s, want 4.0.0: 4.1.0 has no mark, 4.2.0 names another", it.Version)
+	}
+}
+
+// C-4: only v<major>.<minor>.<patch> is the tag of a release, so no two tags are of one version.
+func TestOnlyTheTagOfAReleaseCounts(t *testing.T) {
+	w := newWorld(t, "components:\n  obs: {version: \"^4.0\"}\n")
+	id := w.release("a", "obs", "4.2.3", "")
+	w.g.Release("/srv/a/obs.git", "vv4.2.3", map[string]string{"README.md": "no mark\n"})
+	w.release("a", "obs", "v4.9.0", "")
+	p := w.plan()
+	clean(t, p)
+	if it, _ := planned(p, "obs"); it.Version != "4.2.3" || it.Commit != id {
+		t.Fatalf("obs %+v, want 4.2.3 of the tag v4.2.3", it)
+	}
+}
+
+// second is the files of a clone where another setup writes its own tag right after the first write here.
+type second struct {
+	sio.Files
+	done bool
+}
+
+func (f *second) Write(p string, b []byte, by string) error {
+	err := f.Files.Write(p, b, by)
+	if err == nil && p == LocalFile && !f.done {
+		f.done = true
+		err = f.Files.Write(p, []byte("components:\n  obs: {editable: ../obs}\n  vale: {editable: ../vale}\n"), by)
+	}
+	return err
+}
+
+// A refused tag goes again alone: the tag that another setup wrote meanwhile stays, and so does the one that was there before.
+func TestARefusedTagGoesAlone(t *testing.T) {
+	for before, want := range map[string]string{"": "map[vale:../vale]", "components:\n  obs: {editable: ../old}\n": "map[obs:../old vale:../vale]"} {
+		w := newWorld(t, "components:\n  style: {version: \"^1.0\"}\n") // it names no obs
+		w.workingCopy("obs", "obs", "")
+		if before != "" {
+			w.write(LocalFile, before)
+		}
+		w.x.Files = &second{Files: w.tree}
+		if _, r := SetEditable(w.x, root, "/w/obs", "../obs"); r == nil {
+			t.Fatal("obs, which no list names, is tagged")
+		}
+		if tags, _ := Tags(w.x); fmt.Sprint(tags) != want {
+			t.Errorf("the tags %v, want %s", tags, want)
+		}
 	}
 }
 
@@ -448,13 +495,19 @@ func TestSEEditableInItsOwnClone(t *testing.T) {
 // The pin syntax of old SE (docs/modules.md): caret, tilde, a partial version, an exact one, and a list of bounds.
 func TestPinSyntax(t *testing.T) {
 	for pin, cases := range map[string]map[string]bool{
-		"^4.0":     {"4.0.0": true, "4.9.9": true, "5.0.0": false, "3.9.9": false},
-		"^0.4":     {"0.4.0": true, "0.4.9": true, "0.5.0": false},
-		"~1.4.2":   {"1.4.2": true, "1.4.9": true, "1.5.0": false, "1.4.1": false},
-		"~4.1":     {"4.1.0": true, "4.2.0": false},
-		"1.4":      {"1.4.0": true, "1.4.7": true, "1.5.0": false},
-		"1.4.2":    {"1.4.2": true, "1.4.3": false},
-		">=1.2,<2": {"1.2.0": true, "1.9.9": true, "2.0.0": false, "1.1.9": false},
+		"^4.0":      {"4.0.0": true, "4.9.9": true, "5.0.0": false, "3.9.9": false},
+		"^0.4":      {"0.4.0": true, "0.4.9": true, "0.5.0": false},
+		"~1.4.2":    {"1.4.2": true, "1.4.9": true, "1.5.0": false, "1.4.1": false},
+		"~4.1":      {"4.1.0": true, "4.2.0": false},
+		"1.4":       {"1.4.0": true, "1.4.7": true, "1.5.0": false},
+		"1.4.2":     {"1.4.2": true, "1.4.3": false},
+		">=1.2,<2":  {"1.2.0": true, "1.9.9": true, "2.0.0": false, "1.1.9": false},
+		">1.2":      {"1.2.0": false, "1.2.1": true, "2.0.0": true, "1.1.9": false},
+		"<=1.4":     {"1.4.0": true, "1.4.1": false, "0.0.1": true},
+		"=1.4.2":    {"1.4.2": true, "1.4.3": false, "1.4.1": false},
+		"=1.4":      {"1.4.0": true, "1.4.1": false},
+		"^1.2,<1.5": {"1.2.0": true, "1.4.9": true, "1.5.0": false, "1.1.9": false},
+		"<1.5,>1.2": {"1.2.0": false, "1.2.1": true, "1.4.9": true, "1.5.0": false},
 	} {
 		r, err := parsePin(pin)
 		if err != nil {

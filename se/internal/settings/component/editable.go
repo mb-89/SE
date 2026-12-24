@@ -38,17 +38,11 @@ func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
 	if len(probs) > 0 {
 		return "", probs[0]
 	}
-	tags := map[string]string{name: written}
-	for n, p := range old {
-		if n != name {
-			tags[n] = p
-		}
-	}
-	if r := writeTags(x, tags); r != nil {
+	if r := writeTag(x, name, written); r != nil {
 		return "", r
 	}
 	for _, p := range Editable(x, root).Refused {
-		_ = writeTags(x, old)
+		_ = writeTag(x, name, old[name])           // its own tag alone: another setup can have written one meanwhile
 		if p.ID == errid.SettingsComponentUnused { // the tag went again, so the refusal does not send anybody to it
 			p = msg.Refuse(p.ID, sio.ProjectFile+" does not name "+name, "the project names each component that it uses",
 				"write this line under components: in "+sio.ProjectFile+", yourself in an editor, for no agent may:   "+name+`: {version: "^1.0"}; then the same command again`)
@@ -68,8 +62,7 @@ func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
 	if _, ok := tags[name]; !ok {
 		return false, nil
 	}
-	delete(tags, name)
-	r := writeTags(x, tags)
+	r := writeTag(x, name, "")
 	return r == nil, r
 }
 
@@ -81,11 +74,17 @@ func On(x sio.IO, name string) bool {
 	return v != "off" && v != false
 }
 
-// writeTags writes the tags; with none the file goes.
-func writeTags(x sio.IO, tags map[string]string) *msg.Refusal {
-	entries := map[string]map[string]string{}
+// writeTag writes the tag of the component name beside the others that are there now; an empty path takes it out. With no tag the file goes.
+func writeTag(x sio.IO, name, written string) *msg.Refusal {
+	entries := map[string]map[string]string{name: {"editable": written}}
+	tags, _ := Tags(x)
 	for n, p := range tags {
-		entries[n] = map[string]string{"editable": p}
+		if n != name {
+			entries[n] = map[string]string{"editable": p}
+		}
+	}
+	if written == "" {
+		delete(entries, name)
 	}
 	b, err := yaml.Marshal(map[string]any{"components": entries})
 	if err == nil && len(entries) > 0 {

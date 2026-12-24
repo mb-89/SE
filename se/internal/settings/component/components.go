@@ -571,14 +571,10 @@ type version [3]int
 
 func (v version) String() string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
 
-// parseVersion reads a release tag v<major>.<minor>.<patch>.
+// parseVersion reads a release tag v<major>.<minor>.<patch>, written as String writes it: so no two tags are of one version.
 func parseVersion(tag string) (version, bool) {
-	s, ok := strings.CutPrefix(tag, "v")
-	if !ok {
-		return version{}, false
-	}
-	v, n, err := partial(s)
-	return v, err == nil && n == 3
+	v, _, err := partial(tag)
+	return v, err == nil && tag == "v"+v.String()
 }
 
 // partial reads 1 to 3 dotted numbers, an optional v first; the missing ones are 0. n is how many were given.
