@@ -151,17 +151,10 @@ type Names []string
 // UnmarshalYAML reads one name or a list.
 func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 	if v.Kind == yaml.SequenceNode {
-		var l []string
-		err := v.Decode(&l)
-		*n = l
-		return err
+		return v.Decode((*[]string)(n))
 	}
-	var one string
-	if err := v.Decode(&one); err != nil {
-		return err
-	}
-	*n = Names{one}
-	return nil
+	*n = make(Names, 1)
+	return v.Decode(&(*n)[0])
 }
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.

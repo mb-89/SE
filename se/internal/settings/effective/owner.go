@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -63,7 +64,7 @@ type layers struct {
 	params  []Param
 	es      []errid.Entry // the register: the errors and the rules of the manifests
 	project map[string]settings.Entry
-	chats   map[string][]Override
+	chats   map[string]map[string]settings.Entry
 	probs   []*msg.Refusal
 }
 
@@ -213,7 +214,7 @@ var builtin = sync.OnceValues(func() ([]*msg.Item, error) { return resolve.Value
 
 // layers reads the registered parameters and the values of the files.
 func (o *Service) layers(files []file) (layers, error) {
-	l := layers{project: map[string]settings.Entry{}, chats: map[string][]Override{}}
+	l := layers{project: map[string]settings.Entry{}, chats: map[string]map[string]settings.Entry{}}
 	manifests, err := o.Port.Read(manifestsName)
 	if err != nil {
 		return l, err
@@ -252,15 +253,11 @@ func (o *Service) layers(files []file) (layers, error) {
 		}
 		es, probs := settings.Parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
-		for k, e := range es {
-			if strings.HasPrefix(k, prefixes) {
-				continue
-			}
-			if f.chat == "" {
-				l.project[k] = e
-			} else {
-				l.chats[f.chat] = append(l.chats[f.chat], Override{Key: k, Value: e.Value, By: e.By, Why: e.Why})
-			}
+		maps.DeleteFunc(es, func(k string, _ settings.Entry) bool { return strings.HasPrefix(k, prefixes) })
+		if f.chat == "" {
+			l.project = es
+		} else {
+			l.chats[f.chat] = es
 		}
 	}
 	return l, nil

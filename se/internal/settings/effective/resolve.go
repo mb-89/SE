@@ -53,14 +53,6 @@ func (p Param) compile(c *resolve.Compiler) (Param, *msg.Refusal) {
 // Default gives the value SE uses when nobody sets the key: the * value of its schema. p is one that Params gave.
 func (p Param) Default() any { return p.compiled.Default() }
 
-// Override is one session (chat) setting.
-type Override struct {
-	Key   string
-	Value any
-	By    string
-	Why   string
-}
-
 // Params gives the registered parameters: those of the manifests (parameters, and rule.<id>.level for each rule of the register), then
 // one component.<name> for each installed component that no manifest declares, and for each of own, the components that the project
 // names. The switch of those counts for the project: the setup reads it (On).
@@ -141,7 +133,7 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 
 // Resolve gives the effective value of each parameter, sorted by key, and the values it could not apply. The first
 // layer that sets a key with a value the parameter takes wins: the session, then the project, then the default.
-func Resolve(params []Param, es []errid.Entry, project map[string]settings.Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
+func Resolve(params []Param, es []errid.Entry, project, session map[string]settings.Entry) ([]*msg.Settings, []*msg.Refusal) {
 	var probs []*msg.Refusal
 	byKey := map[string]Param{}
 	schemas := resolve.NewCompiler()
@@ -153,51 +145,46 @@ func Resolve(params []Param, es []errid.Entry, project map[string]settings.Entry
 		}
 		byKey[p.Key] = p
 	}
-	keys := slices.Sorted(maps.Keys(byKey))
+	keys := sorted(byKey)
 	modules := map[string]bool{}
 	for _, p := range params {
 		modules[p.Module] = true
 	}
-	for _, k := range slices.Sorted(maps.Keys(project)) {
-		p, ok := byKey[k]
-		if !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, k, project[k].Value, settings.ProjectFile, ` --project`), unknown(keys, es, k, settings.ProjectFile)))
-			continue
+	over := []struct { // the layers over the default, the weaker one first
+		of                   map[string]settings.Entry
+		source, where, scope string
+	}{{project, settings.FromProject, settings.ProjectFile, " --project"}, {session, settings.FromSession, "the session", ""}}
+	for _, l := range over {
+		for _, k := range sorted(l.of) {
+			p, ok := byKey[k]
+			if !ok {
+				probs = append(probs, cmp.Or(oldLevel(es, k, l.of[k].Value, l.where, l.scope), unknown(keys, es, k, l.where)))
+			} else if r := placed(p, l.of[k], modules); l.source == settings.FromProject && r != nil {
+				probs = append(probs, r)
+				delete(project, k) // a key in the wrong place does not apply
+			}
 		}
-		if r := placed(p, project[k], modules); r != nil {
-			probs = append(probs, r)
-			delete(project, k) // a key in the wrong place does not apply
-		}
-	}
-	sess := map[string]Override{}
-	for _, o := range session {
-		if _, ok := byKey[o.Key]; !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, o.Key, o.Value, "the session", ""), unknown(keys, es, o.Key, "the session")))
-			continue
-		}
-		sess[o.Key] = o
 	}
 	var out []*msg.Settings
 	for _, k := range keys {
 		p := byKey[k]
 		s := &msg.Settings{Key: k, Value: p.compiled.Default(), Source: settings.FromDefault, By: "se"}
-		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one. With no
-		// word in the file of who set it, the setter is the layer: a program can write the file too
-		apply := func(v any, by, why, where, source string) {
-			v, r := p.take(v, why, where)
-			if r != nil {
-				probs = append(probs, r)
-				return
+		for _, l := range over {
+			e, ok := l.of[k]
+			if !ok {
+				continue
 			}
-			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, source), Why: why}
-		}
-		if e, ok := project[k]; ok {
-			apply(e.Value, e.By, e.Why, settings.ProjectFile, settings.FromProject)
-		}
-		if o, ok := sess[k]; ok && p.Project {
-			probs = append(probs, projectOnly(k, "the session"))
-		} else if ok {
-			apply(o.Value, o.By, o.Why, "the session", settings.FromSession)
+			if p.Project && l.source == settings.FromSession {
+				probs = append(probs, projectOnly(k, l.where))
+				continue
+			}
+			v, r := p.take(e.Value, e.Why, l.where)
+			if r != nil { // a value the parameter does not take leaves the one below
+				probs = append(probs, r)
+				continue
+			}
+			// With no word in the file of who set it, the setter is the layer: a program can write the file too
+			s = &msg.Settings{Key: k, Value: v, Source: l.source, By: cmp.Or(e.By, l.source), Why: e.Why}
 		}
 		out = append(out, s)
 	}

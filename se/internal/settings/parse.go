@@ -44,6 +44,15 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	}
 	var probs []*msg.Refusal
 	module := "" // the module whose entry walk reads; "" at the top
+	put := func(key string, e Entry) {
+		if _, ok := out[key]; ok { // nested and dotted: the first one stays
+			probs = append(probs, msg.Refuse(errid.SettingsKeyTwice, name+" sets "+key+" twice", "each key once, nested or dotted",
+				"keep one of the two lines of "+key+" in "+name))
+			return
+		}
+		e.Module = module
+		out[key] = e
+	}
 	var walk func(prefix string, m map[string]any)
 	walk = func(prefix string, m map[string]any) {
 		for _, k := range slices.Sorted(maps.Keys(m)) {
@@ -62,7 +71,7 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 			value, long := sub["value"]
 			switch {
 			case long:
-				e := Entry{Value: value, Why: Text(sub["why"]), By: Text(sub["by"]), Module: module}
+				e := Entry{Value: value, Why: Text(sub["why"]), By: Text(sub["by"])}
 				for f := range sub {
 					if f != "value" && f != "why" && f != "by" {
 						probs = append(probs, msg.Refuse(errid.SettingsFileField,
@@ -71,11 +80,11 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 							"remove the field "+f+" from "+key+" in "+name))
 					}
 				}
-				put(name, out, key, e, &probs)
+				put(key, e)
 			case isMap:
 				walk(key, sub)
 			default:
-				put(name, out, key, Entry{Value: v, Module: module}, &probs)
+				put(key, Entry{Value: v})
 			}
 		}
 	}
@@ -90,18 +99,6 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 		walk("", sub)
 	}
 	return out, probs
-}
-
-// put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
-func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
-	if _, ok := out[key]; ok {
-		*probs = append(*probs, msg.Refuse(errid.SettingsKeyTwice,
-			name+" sets "+key+" twice",
-			"each key once, nested or dotted",
-			"keep one of the two lines of "+key+" in "+name))
-		return
-	}
-	out[key] = e
 }
 
 // Text gives a YAML scalar as text: a date as YYYY-MM-DD, a number or a bool as written; "" for any other value.

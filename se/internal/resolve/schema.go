@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -167,12 +168,8 @@ func (s *Schema) Allowed() string {
 		}
 	}
 	var out []string
-	for _, c := range concrete {
-		covered := false // a concrete value that a kind already covers (the default inside its range) is no choice of its own
-		for _, o := range open {
-			covered = covered || o.Unify(c).Validate(cue.Concrete(true)) == nil
-		}
-		if !covered {
+	for _, c := range concrete { // one that a kind already covers (the default inside its range) is no choice of its own
+		if !slices.ContainsFunc(open, func(o cue.Value) bool { return o.Unify(c).Validate(cue.Concrete(true)) == nil }) {
 			out = append(out, strings.Trim(fmt.Sprint(c), `"`))
 		}
 	}

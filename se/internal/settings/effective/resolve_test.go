@@ -47,11 +47,11 @@ func project(t *testing.T, text string) map[string]settings.Entry {
 // T1 (card): one setting in three places resolves to the session value, then the project value, then the default.
 func TestThreeLayersResolveInOrder(t *testing.T) {
 	proj := project(t, "finding.no-example: info\n")
-	sess := []Override{{Key: "finding.no-example", Value: "warn", By: "person"}}
+	sess := map[string]settings.Entry{"finding.no-example": {Value: "warn", By: "person"}}
 	cases := []struct {
 		name          string
 		proj          map[string]settings.Entry
-		sess          []Override
+		sess          map[string]settings.Entry
 		value, source string
 		by            string
 	}{
@@ -163,7 +163,7 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 	kit.Refused(t, probs[0])
 	// A bad session value falls back to the project.
 	ss, probs := Resolve(params(), nil, project(t, "finding.no-example: info\n"),
-		[]Override{{Key: "finding.no-example", Value: "loud", By: "person"}})
+		map[string]settings.Entry{"finding.no-example": {Value: "loud", By: "person"}})
 	if s := find(t, ss, "finding.no-example"); len(probs) != 1 || s.Value != "info" {
 		t.Errorf("a bad session value: %v with %d problems; want info with 1", s.Value, len(probs))
 	}
@@ -191,7 +191,7 @@ func TestALevelNeedsWhy(t *testing.T) {
 	if len(probs) > 0 || s.Value != "off" || s.Source != "project" || s.Why == "" {
 		t.Errorf("a rule off with why: %+v %v; want off (project) with the reason", s, probs)
 	}
-	ss, probs = Resolve(params(), nil, nil, []Override{{Key: "rule.chk-120.level", Value: "off", By: "person"}})
+	ss, probs = Resolve(params(), nil, nil, map[string]settings.Entry{"rule.chk-120.level": {Value: "off", By: "person"}})
 	if s := find(t, ss, "rule.chk-120.level"); s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a session rule without why: %s with %d problems; want the default with 1", s.Source, len(probs))
 	}

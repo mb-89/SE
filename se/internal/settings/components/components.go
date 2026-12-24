@@ -458,10 +458,7 @@ func (r *resolver) find(c *choice, pins []use) bool {
 // common says whether the repository of the chosen release has one that every pin on the name admits.
 func (r *resolver) common(name string, c *choice) bool {
 	ts, err := r.remoteTags(c.item.Remote)
-	if err != nil {
-		return false
-	}
-	if len(r.extra[name]) >= len(c.uses) { // this run had these pins already
+	if err != nil || len(r.extra[name]) >= len(c.uses) { // this run had these pins already
 		return false
 	}
 	_, _, ok := r.best(c.item.Remote, name, ts, c.uses)

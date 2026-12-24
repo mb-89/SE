@@ -27,18 +27,13 @@ func Readings(word string, choices []string) []string {
 	if found := readings(choices, func(c string) bool { return strings.EqualFold(c, word) }); len(found) > 0 {
 		return found
 	}
-	return nearReadings(word, choices)
-}
-
-// Ambiguous gives the words of a refusal for two or more readings: could mean a or b.
-func Ambiguous(found []string) string { return "could mean " + strings.Join(found, " or ") }
-
-// nearReadings gives the choices at edit distance 1 from word, and those that word starts with two or more letters of.
-func nearReadings(word string, choices []string) []string {
 	return readings(choices, func(c string) bool {
 		return spelling.Distance(word, c) == 1 || (len([]rune(word)) >= 2 && strings.HasPrefix(c, word))
 	})
 }
+
+// Ambiguous gives the words of a refusal for two or more readings: could mean a or b.
+func Ambiguous(found []string) string { return "could mean " + strings.Join(found, " or ") }
 
 // readings gives the choices that meet ok, once each, in their order.
 func readings(choices []string, ok func(string) bool) []string {
