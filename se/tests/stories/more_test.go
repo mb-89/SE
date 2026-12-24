@@ -27,10 +27,15 @@ func project(t *testing.T) (*Machine, string) {
 	run("git", "init", "-q", "-b", "main", "--bare", remote)
 	run("git", "remote", "add", "origin", remote)
 	run("git", "switch", "-q", "-c", "work")
-	for _, f := range []string{"need", "shape"} {
+	for _, f := range []string{"glossary", "need", "shape"} {
 		b, err := os.ReadFile("testdata/" + f + ".md")
 		if err := errors.Join(err, os.MkdirAll(filepath.Join(dir, "docs"), 0o755), os.WriteFile(filepath.Join(dir, "docs", f+".md"), b, 0o644)); err != nil {
 			t.Fatal(err)
+		}
+		if f == "glossary" { // the shape has a link to it, and a release stops at a link that leads nowhere
+			run("git", "add", "docs/glossary.md")
+			run("git", "commit", "-q", "-m", "our words")
+			continue
 		}
 		run("se", f, "--decided", "what it says", "--yes", "yes")
 	}

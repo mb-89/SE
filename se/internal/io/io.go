@@ -307,10 +307,10 @@ type VersionControl interface {
 
 	// Exchange.
 
-	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
-	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
-	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
-	SetHook(name, script string) (other string, err error)
+	// SetHooks makes script each of the named hooks of Git (githooks(5)) in the repository, for all its working trees. It replaces only
+	// a hook that SE wrote, which its second line tells. others gives what the repository has in place of a name, and that
+	// stays: a hook of its own, or a folder of hooks that its settings name. An error stops at that hook.
+	SetHooks(script string, names ...string) (others map[string]string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)

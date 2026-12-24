@@ -768,20 +768,24 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("a hook of SE", func(t *testing.T) {
 		r := make(t)
+		set := func(g sio.VersionControl, name, script string) (string, error) {
+			others, err := g.SetHooks(script, name)
+			return others[name], err
+		}
 		const mine, newer, other = "#!/bin/sh\n# This hook is SE's: 1\n", "#!/bin/sh\n# This hook is SE's: 2\n", "#!/bin/sh\n# another one\n"
 		for _, script := range []string{mine, mine, newer, other} { // a new SE replaces the hook of the old one
-			if other, err := r.g.SetHook("pre-push", script); other != "" || err != nil {
+			if other, err := set(r.g, "pre-push", script); other != "" || err != nil {
 				t.Fatalf("%q %v", other, err)
 			}
 		}
-		if other, err := r.g.SetHook("pre-push", mine); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
+		if other, err := set(r.g, "pre-push", mine); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
 			t.Fatalf("a hook of the repository itself: %q %v; want its path", other, err)
 		}
 		r.config("core.hooksPath", ".husky")
-		if other, err := r.g.SetHook("commit-msg", mine); other != ".husky" || err != nil {
+		if other, err := set(r.g, "commit-msg", mine); other != ".husky" || err != nil {
 			t.Fatalf("a folder of hooks: %q %v; want its name", other, err)
 		}
-		if _, err := make(t).norepo(t).SetHook("pre-push", mine); !errors.Is(err, ErrNoRepo) {
+		if _, err := set(make(t).norepo(t), "pre-push", mine); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})

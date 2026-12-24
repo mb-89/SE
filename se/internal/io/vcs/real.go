@@ -46,7 +46,7 @@ type Real struct {
 	homes string    // where Keep keeps what git says of a repository, when Memory is not there yet
 	own   *facts    // what git said of the repository, by facts()
 	late  bool      // git did not tell At in time where the repository is
-	hooks struct {  // the hooks that r set (SetHook)
+	hooks struct {  // the hooks that r set (SetHooks)
 		sync.Mutex
 		set map[string]hook
 	}
@@ -166,7 +166,7 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	if args[0] == "push" { // SE has checked what it pushes: the hook pre-push lets it pass (PS3.3)
 		env = append(slices.Clone(env), "SE_PUSH=1")
 	}
-	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHook).
+	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHooks).
 	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env, []string{AgentVar + "="})
 	return c
 }

@@ -285,8 +285,8 @@ func Machinery(x sio.IO) error {
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
 func hookOn(x sio.IO, release string) cli.Answer {
-	moved := state.AdoptHooks(x, release)
-	if missing := state.SetHooks(x, release); missing != "" {
+	moved, missing := state.StartHooks(x, release)
+	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}
 	if err := x.VCS.SetConfig(OnKey, "true"); err != nil {
