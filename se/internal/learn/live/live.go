@@ -5,6 +5,7 @@ package live
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -64,32 +65,23 @@ type Wanted struct {
 
 // event is what the judges read of one line of the stream.
 type event struct {
-	Type    string `json:"type"`
-	Subtype string `json:"subtype"`
-	Servers []struct {
-		Name   string `json:"name"`
-		Status string `json:"status"`
-	} `json:"mcp_servers"`
-	HookID  string    `json:"hook_id"`
-	Hook    string    `json:"hook_name"`
-	Kind    string    `json:"hook_event"`
-	Output  string    `json:"output"`
-	Outcome string    `json:"outcome"`
-	Written time.Time `json:"written_at"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
-	IsError bool     `json:"is_error"`
-	Text    string   `json:"result"`
-	Model   *float64 `json:"duration_api_ms"`
+	Type, Subtype   string
+	Servers         []struct{ Name, Status string } `json:"mcp_servers"`
+	HookID          string                          `json:"hook_id"`
+	Hook            string                          `json:"hook_name"`
+	Kind            string                          `json:"hook_event"`
+	Output, Outcome string
+	Written         time.Time `json:"written_at"`
+	Message         struct{ Content json.RawMessage }
+	IsError         bool     `json:"is_error"`
+	Text            string   `json:"result"`
+	Model           *float64 `json:"duration_api_ms"`
 }
 
 type block struct {
-	Type  string `json:"type"`
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	For   string `json:"tool_use_id"`
-	Error bool   `json:"is_error"`
+	Type, ID, Name string
+	For            string `json:"tool_use_id"`
+	Error          bool   `json:"is_error"`
 }
 
 // events reads the stream. A line of a kind that a judge does not know is left out.
@@ -112,25 +104,20 @@ func (e event) blocks() []block {
 
 // ended gives the last event of a run; nil where the run did not come to its end.
 func ended(es []event) *event {
-	for i := range es {
-		if es[i].Type == "result" {
-			return &es[i]
-		}
+	if i := slices.IndexFunc(es, func(e event) bool { return e.Type == "result" }); i >= 0 {
+		return &es[i]
 	}
 	return nil
 }
 
 // noAgent says why no agent worked in the run: it did not start, or the model did not answer, as with no login. "" when one did.
 func noAgent(es []event) string {
-	for _, e := range es {
-		for _, b := range e.blocks() {
-			if b.Type == "tool_use" {
-				return ""
-			}
-		}
-	}
 	end := ended(es)
 	switch {
+	case slices.ContainsFunc(es, func(e event) bool {
+		return slices.ContainsFunc(e.blocks(), func(b block) bool { return b.Type == "tool_use" })
+	}):
+		return ""
 	case len(es) == 0:
 		return "the harness wrote no event"
 	case end == nil:
@@ -152,19 +139,13 @@ func Start(stream string, want Wanted) Test {
 	var faults []string
 	fault := func(f string, a ...any) { faults = append(faults, fmt.Sprintf(f, a...)) }
 
-	status := "missing"
+	status, call, answered := "missing", "", false
 	for _, e := range es {
 		for _, s := range e.Servers {
 			if s.Name == want.Server {
 				status = s.Status
 			}
 		}
-	}
-	if status != "connected" && status != "pending" {
-		fault("the server %s is %s", want.Server, status)
-	}
-	call, answered := "", false
-	for _, e := range es {
 		for _, b := range e.blocks() {
 			switch {
 			case b.Type == "tool_use" && strings.HasSuffix(b.Name, want.HelpTool):
@@ -173,6 +154,9 @@ func Start(stream string, want Wanted) Test {
 				answered = true
 			}
 		}
+	}
+	if status != "connected" && status != "pending" {
+		fault("the server %s is %s", want.Server, status)
 	}
 	if !answered {
 		fault("the tool %s gave no answer", want.HelpTool)
@@ -188,18 +172,13 @@ func Start(stream string, want Wanted) Test {
 			continue
 		}
 		hooks++
-		var a *event
-		for k := range es[i:] {
-			if x := &es[i+k]; x.Subtype == "hook_response" && x.HookID == e.HookID {
-				a = x
-				break
-			}
-		}
-		switch {
-		case a == nil:
+		k := slices.IndexFunc(es[i:], func(x event) bool { return x.Subtype == "hook_response" && x.HookID == e.HookID })
+		if k < 0 {
 			fault("the hook %s gave no answer", e.Hook)
 			continue
-		case a.Outcome != "" && a.Outcome != "success":
+		}
+		a := es[i+k]
+		if a.Outcome != "" && a.Outcome != "success" {
 			fault("the hook %s failed: %s", e.Hook, line(a.Output))
 		}
 		if e.Kind == "SessionStart" {

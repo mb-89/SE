@@ -1,76 +1,21 @@
-package learn
+package raid
 
 import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/harness"
 	"se/internal/io/programs"
-	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/std"
 )
 
-func project() (sio.IO, *files.Fake) {
+func world() (sio.IO, *files.Fake) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
-		Clock: clock.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))}, tree
-}
-
-// C31 use 3: the bench times each use on the reference task's scale, warns over a limit or when a use is not
-// timed, and keeps the run in .se/bench/ (bench/1). The clock moves only when a use moves it.
-func TestBench(t *testing.T) {
-	x, tree := project()
-	c := x.Clock.(*clock.Fake)
-	c.SetReference(time.Second) // the reference task takes 1 s: times double
-	uses := []Use{
-		{Name: "hook", Limit: 0.2, Run: func(sio.IO) error { c.Advance(50 * time.Millisecond); return nil }},
-		{Name: "checkpoint", Limit: 1, Run: BenchCommit},
-		{Name: "prose", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
-		{Name: "trace", Limit: 2},
-	}
-	a := Bench(x, nil, "", uses, LiveAsk{})
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
-		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), prose 2.00 s (1), trace not timed yet (2)\n") {
-		t.Fatalf("%+v", a)
-	}
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "prose takes 2.00 s") { // a use not built yet is no warning
-		t.Errorf("warnings: %+v", a.Warnings)
-	}
-	b, err := tree.Read(".se/bench/20261209T100000Z.json")
-	if err != nil || !strings.Contains(string(b), `"format": "bench/1"`) || !strings.Contains(string(b), `"seconds": null`) {
-		t.Errorf("record %s %v", b, err)
-	}
-	if n, _ := tree.Read(benchRepo + "/" + benchFile); string(n) != "1\n" {
-		t.Errorf("scratch commit: %q", n)
-	}
-	if a := Bench(x, nil, "", uses[1:2], LiveAsk{}); a.Kind != cli.Done || len(a.Warnings) != 0 {
-		t.Errorf("second run: %+v", a)
-	}
-	progs := programs.NewFake()
-	x.Programs = progs
-	if a := Bench(x, []string{"--agent"}, "", uses, LiveAsk{}); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "not timed") {
-		t.Errorf("--agent, no harness: %+v", a)
-	}
-	progs.TeachProgram("claude", func(args []string, _ string) sio.Result {
-		c.Sleep(map[bool]time.Duration{true: 3 * time.Second, false: 5 * time.Second}[slices.Contains(args, "--agent")])
-		return sio.Result{}
-	})
-	if a := Bench(x, []string{"--agent"}, "", uses, LiveAsk{}); a.Result != "reference task with SE: 60 % of the plain agent's time (limit 80 %)" {
-		t.Errorf("--agent: %+v", a)
-	}
-	if a := Bench(x, nil, "se new <name> starts an SE project", uses, LiveAsk{}); a.Kind != cli.Refusal {
-		t.Errorf("foreign project: %+v", a)
-	}
+	return sio.IO{Files: tree}, tree
 }
 
 // raids seeds one entry of the register for each text of fields and body, with the ID in front: "R1: type: risk; impact: 5 | It breaks".
@@ -84,7 +29,7 @@ func raids(tree *files.Fake, entries ...string) {
 
 // C09 error 2, E8: the release reads the open risks of impact 4 or more. A closed one is none, and neither is an issue.
 func TestHighRisksOfTheRegister(t *testing.T) {
-	_, tree := project()
+	_, tree := world()
 	if high, err := HighRisks(tree); err != nil || high != nil {
 		t.Errorf("no register: %q %v", high, err)
 	}
@@ -104,7 +49,7 @@ func TestAnUnclearRiskIsNotLeftOut(t *testing.T) {
 		"template: se-std/item/raid\ntype: risk\nse-state: draft": `the impact of the risk is ""`,
 		"type: issue":                                             "",
 	} {
-		_, tree := project()
+		_, tree := world()
 		_ = tree.Seed("raid/R1.md", []byte("---\n"+text+"\n---\n\nIt breaks\n"))
 		_ = tree.Seed("raid/notes.md", []byte("---\ntype: page\n---\n\nMine\n"))
 		_, err := HighRisks(tree)
@@ -117,12 +62,12 @@ func TestAnUnclearRiskIsNotLeftOut(t *testing.T) {
 // The table of an older SE is read no more: the release and the retro say so, for no risk is left out in silence. A page of the
 // person at that path is none.
 func TestTheTableOfAnOlderSEIsNamed(t *testing.T) {
-	_, tree := project()
-	_ = tree.Seed(raidTable, []byte("---\nformat: raid/1\n---\n\n| id |\n"))
+	_, tree := world()
+	_ = tree.Seed(table, []byte("---\nformat: raid/1\n---\n\n| id |\n"))
 	if _, err := HighRisks(tree); err == nil || !strings.Contains(err.Error(), "docs/raid.md is the table of an older SE") || !strings.Contains(err.Error(), "raid/R1.md") {
 		t.Errorf("the table: %v", err)
 	}
-	_ = tree.Seed(raidTable, []byte("# Our risks\n"))
+	_ = tree.Seed(table, []byte("# Our risks\n"))
 	if _, err := HighRisks(tree); err != nil {
 		t.Errorf("a page: %v", err)
 	}
@@ -131,17 +76,13 @@ func TestTheTableOfAnOlderSEIsNamed(t *testing.T) {
 // C09 use 1, F22: the retro runs the check of each open entry (sh -c) and names those whose check exits 0: "R1 a".
 // serves: F22.c
 func TestRaidChecks(t *testing.T) {
-	x, tree := project()
+	x, tree := world()
 	progs := programs.NewFake()
 	x.Programs = progs
 	raids(tree, "R1: type: risk; impact: 3; check: test -f trip.txt | a", "R2: type: risk; impact: 3; check: test -f none.txt | b", "I1: type: issue | c", "R3: type: risk; check: 'true'; state: 'closed: gone' | d")
 	progs.Teach("sh -c test -f trip.txt", sio.Result{})
 	progs.Teach("sh -c test -f none.txt", sio.Result{Exit: 1})
-	entries, err := loadRaid(tree)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := cameTrue(x, entries); err != nil || !slices.Equal(got, []string{"R1 a"}) {
+	if got, _, err := CameTrue(x); err != nil || !slices.Equal(got, []string{"R1 a"}) {
 		t.Fatalf("%v %v", got, err)
 	}
 }
@@ -150,7 +91,7 @@ func TestRaidChecks(t *testing.T) {
 // An entry in a file of its own, raid/R4.md, counts as one: an open high risk stops a release, and a
 // check that comes true is named. A closed one is none of these.
 func TestRaidReadsTheFiles(t *testing.T) {
-	_, tree := project()
+	_, tree := world()
 	seed := func(id, state string) {
 		_ = tree.Seed("raid/"+id+".md", []byte("---\nid: "+id+"\ntemplate: \"se-std/item/raid\"\ntype: risk\nprobability: 4\nimpact: 5\nstate: "+
 			state+"\ntripwire: 'it''s so'\ncheck: test -f trip.txt\n---\n\nThe process\ndegenerates\n\n## Notes\n\nMore.\n"))

@@ -138,7 +138,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/config.go SizeNote: x.Files.Read` | nothing wrong | It is a hint that SE gives once. |
 | `state/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
-| `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/config.go Start: oplog.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
 | `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
