@@ -63,6 +63,8 @@ func main() {
 		revive := core.Revive(self(), hubDir(env), env, door)
 		if env[module.NameEnv] != module.HostName { // the module host does it, which knows what was open
 			revive = nil
+		} else {
+			programs.Process{}.Outlives() // it starts the next hub after the end of this one
 		}
 		os.Exit(module.MainHost(hostParts(door), os.Args[2:], revive))
 	}

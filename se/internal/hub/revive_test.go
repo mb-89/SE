@@ -142,3 +142,14 @@ func TestAClockThatWasSetBackHoldsNoHub(t *testing.T) {
 		t.Error("the starts of an hour ahead count")
 	}
 }
+
+// A host that heard nothing from its hub starts none while one stands.
+func TestNoHubIsStartedBesideOneThatStands(t *testing.T) {
+	r, l, _ := reviver(t, nil)
+	r.Env = nil
+	r.Start = func([]string, bool) error { t.Error("a second hub starts"); return nil }
+	if err := l.Spawn(); err != nil || waitFor(r.stands) != nil {
+		t.Fatalf("the hub does not stand: %v", err)
+	}
+	r.Run(nil)
+}

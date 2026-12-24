@@ -35,6 +35,9 @@ const reviveLook = time.Second
 // Run starts the hub, or waits until it may, and ends once a hub stands. stand is what the last hub had open (Left).
 func (r Reviver) Run(stand []byte) {
 	left := LeftOf(stand, nil)
+	if stand == nil && r.stands() { // a host that heard nothing of its hub lost its way to it, or another hub came
+		return
+	}
 	if r.again() {
 		return
 	}

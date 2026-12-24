@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/module/host"
 	"se/internal/msg"
 )
@@ -498,6 +499,31 @@ func ValueReply(v sio.Value) OpReply {
 	return OpReply{Messages: raw, Counts: v.Counts, Provided: v.Provided, Unknown: v.Unknown, Missing: v.Missing, Fixture: v.Fixture}
 }
 
+// The waits of a module host at its start and at its end.
+const (
+	heldFor   = 3 * time.Second // for the lock that the host of the last hub holds
+	heldPause = 50 * time.Millisecond
+	lostFor   = time.Second     // for the end of the connection, which a part can see first
+	lostStop  = 3 * time.Second // for the stops of the parts: the door must be closed before the next hub opens it
+)
+
+// errLost ends the start of a module host whose hub went.
+var errLost = errors.New("the hub ended while the parts of the module host started")
+
+// lost says whether the hub of the connection e is gone, nil for one that did not answer: then nobody but this host starts the next one. A hub
+// that lives starts the host again.
+func lost(e Endpoints) bool {
+	if e == nil {
+		return true
+	}
+	select {
+	case <-e.Closed():
+		return true
+	case <-clock.Real{}.After(lostFor):
+		return false
+	}
+}
+
 // RunHost is the module host's main (MOD1.9.2): lock, join the hub as the module HostName, start the named parts
 // with a Host from the forwarded subjects, say hello, and wait for the end of the connection. A name that parts
 // lacks ends it. It gives the exit code as Run does.
@@ -511,6 +537,24 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		}
 	}
 	var stand atomic.Pointer[[]byte]
+	var there Endpoints // the connection to the hub; nil: it did not answer
+	asked := false      // whether this host had the lock and asked for the hub
+	try, dial, c := s.TryLock, s.Dial, clock.Real{}
+	s.TryLock = func(path string) (unlock func(), held bool, err error) { // the host of the last hub can still end; while this one waits, it is there for the hub
+		end := c.Now().Add(heldFor)
+		for unlock, held, err = try(path); held && c.Now().Before(end); unlock, held, err = try(path) {
+			c.Sleep(heldPause)
+		}
+		return unlock, held, err
+	}
+	s.Dial = func(url, token, service, version string) (Endpoints, error) {
+		asked = true
+		e, err := dial(url, token, service, version)
+		if err == nil {
+			there = e
+		}
+		return e, err
+	}
 	code := join(s, func(e Endpoints, hello Hello) (func(), error) {
 		l, ok := e.(Link)
 		if !ok {
@@ -522,34 +566,62 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		h := Remote(l, s.Env)
 		var last []func() (func(), error)
 		h.Last = func(start func() (func(), error)) { last = append(last, start) }
+		var mu sync.Mutex // the parts start beside the look at the connection
 		var stops []func()
-		stopAll := sync.OnceFunc(func() {
-			for _, stop := range slices.Backward(stops) {
+		over := false
+		stopAll := func() {
+			mu.Lock()
+			all := stops
+			stops, over = nil, true
+			mu.Unlock()
+			for _, stop := range slices.Backward(all) {
 				stop()
 			}
-		})
+		}
 		add := func(stop func(), err error) error {
-			if err == nil {
+			if err != nil {
+				return err
+			}
+			mu.Lock()
+			late := over
+			if !late {
 				stops = append(stops, stop)
 			}
-			return err // the parts that started end with the process
-		}
-		for _, n := range names {
-			if err := add(parts[n](h)); err != nil {
-				return nil, err
+			mu.Unlock()
+			if late {
+				stop()
+				return errLost
 			}
+			return nil
 		}
-		for _, start := range last {
-			if err := add(start()); err != nil {
-				return nil, err
-			}
+		started := make(chan error, 1)
+		go func() {
+			started <- func() error {
+				for _, n := range names {
+					if err := add(parts[n](h)); err != nil {
+						return err
+					}
+				}
+				for _, start := range last {
+					if err := add(start()); err != nil {
+						return err
+					}
+				}
+				if _, err := l.Subscribe(StopSubject, func([]byte) []byte { stopAll(); return []byte("{}") }); err != nil {
+					return err
+				}
+				return e.Publish(HelloSubject, mustJSON(hello))
+			}()
+		}()
+		stop := func() { host.AtMost(lostStop, stopAll) }
+		select {
+		case err := <-started:
+			return stop, err
+		case <-e.Closed(): // the hub went: a part that still starts can wait for its answers for long
+			return stop, errLost
 		}
-		if _, err := l.Subscribe(StopSubject, func([]byte) []byte { stopAll(); return []byte("{}") }); err != nil {
-			return stopAll, err
-		}
-		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
 	})
-	if code == 0 && orphan != nil {
+	if orphan != nil && (code == 0 || code == ExitNoHub && asked && lost(there)) {
 		var b []byte
 		if p := stand.Load(); p != nil {
 			b = *p
