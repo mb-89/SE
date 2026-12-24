@@ -153,23 +153,23 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 			lb, lerr = b, nil
 		}
 	}
-	if lerr == nil || base == nil {
-		if lerr != nil {
-			return nil, lerr
-		}
+	switch {
+	case lerr != nil && base != nil: // a tightening keeps the layout of its base
+		t.Layout = base.Layout
+	case lerr != nil:
+		return nil, lerr
+	default:
 		structure, err := fs.ReadFile(std, "structure/structure.cue")
 		if err != nil {
 			return nil, fmt.Errorf("%s/%s: %w", mod, name, err)
 		}
 		l := ctx.CompileString(string(structure)+"\n"+string(lb), cue.Filename(mod+"/"+name+"/layout.cue"))
-		if err := l.Validate(cue.Concrete(true)); err != nil {
+		if err = l.Validate(cue.Concrete(true)); err == nil {
+			err = l.LookupPath(cue.ParsePath("layout")).Decode(&t.Layout)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("%s/%s: the layout: %w", mod, name, err)
 		}
-		if err := l.LookupPath(cue.ParsePath("layout")).Decode(&t.Layout); err != nil {
-			return nil, fmt.Errorf("%s/%s: the layout: %w", mod, name, err)
-		}
-	} else { // a tightening keeps the layout of its base
-		t.Layout = base.Layout
 	}
 	if t.Tokens, err = fs.ReadFile(std, "style/tokens.json"); err != nil {
 		return nil, fmt.Errorf("%s/%s: %w", mod, name, err)
