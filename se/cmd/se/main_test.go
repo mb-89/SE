@@ -15,7 +15,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
 	"se/internal/state"
@@ -175,9 +175,9 @@ func TestAHookHasItsOwnTime(t *testing.T) {
 		args string
 		end  time.Time
 	}{
-		{"hook SessionStart", now.Add(localdoor.StartWait)},
-		{"hook PostToolUse", now.Add(localdoor.HookWait)},
-		{"hook SessionEnd", now.Add(localdoor.HookWait)},
+		{"hook SessionStart", now.Add(talk.StartWait)},
+		{"hook PostToolUse", now.Add(talk.HookWait)},
+		{"hook SessionEnd", now.Add(talk.HookWait)},
 		{"status", time.Time{}},
 		{"", time.Time{}},
 	} {

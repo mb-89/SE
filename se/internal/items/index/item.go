@@ -17,8 +17,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
+	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/keep"
 	"se/internal/msg"
@@ -230,7 +230,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 		}
 	}
 	slices.Sort(mine)
-	o := files.Owners(s.table.Items).Owner(p)
+	o := owns.Owners(s.table.Items).Owner(p)
 	switch {
 	case len(mine) > 0 && o != source:
 		return "", msg.Refuse(errid.ItemsOwner, source+" does not own "+p, "a caller writes only the paths it owns",

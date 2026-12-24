@@ -11,7 +11,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/hub/known"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 

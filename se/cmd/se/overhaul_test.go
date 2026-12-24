@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/testkit/real"
 )
 
@@ -247,7 +247,7 @@ func TestRealWaitsOnASlowLaptop(t *testing.T) {
 		q, _ := http.NewRequest(http.MethodPost, d.url, bytes.NewReader(ev))
 		q.Header.Set("Authorization", "Bearer "+d.token)
 		q.Header.Set("Content-Type", "application/json")
-		res, err := (&http.Client{Timeout: localdoor.Wait(event), Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
+		res, err := (&http.Client{Timeout: talk.Wait(event), Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
 		if err != nil {
 			fmt.Fprintf(out, "   %s: %v\n", event, err)
 			fmt.Fprintf(out, "!! %s %s: NO ANSWER: %v\n", event, tool, err)

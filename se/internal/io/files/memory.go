@@ -29,7 +29,8 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	"se/internal/io/files/owns"
+	sio "se/internal/io/port"
 )
 
 const (
@@ -115,27 +116,20 @@ func (m *Memory) Beside(name string, make func() any) any {
 	return m.other[name]
 }
 
-// Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
-// for the kept memory at a start, and for a file that changed just now.
-func Patient(f sio.Files) sio.Files {
-	r, ok := f.(Real)
-	if !ok {
-		return f
-	}
-	r.patient = true
-	return r
+// Pace gives r for a reader that waits a moment rather than open a file for nothing: for the kept memory at a start, and for a
+// file that changed just now. Or for one that does not.
+func (r Real) Pace(patient bool) sio.Files { r.patient = patient; return r }
+
+// Of gives the memory that a part of SE got as something it only hands on (host.Memory); nil: none.
+func Of(kept interface {
+	Beside(name string, make func() any) any
+}) *Memory {
+	m, _ := kept.(*Memory)
+	return m
 }
 
-// Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
-// changed just now, and the next reader opens it once more.
-func Hurried(f sio.Files) sio.Files {
-	r, ok := f.(Real)
-	if !ok {
-		return f
-	}
-	r.patient = false
-	return r
-}
+// IsProject says whether the folder top holds an SE project (sio.IsProject).
+func (m *Memory) IsProject(top string) bool { return sio.IsProject(Real{Root: top, Memory: m}) }
 
 // place is where the memory of one project is kept.
 type place struct {
@@ -169,8 +163,11 @@ func stamp(full string) (s Stamp, ok bool, err error) {
 // errNoFile says that a pipe or a device stands there, or a link to one: a read of it can wait for ever.
 var errNoFile = errors.New("no regular file")
 
-// read is readFile, and reads a pipe or a device too.
+// read is readFile, and reads a pipe or a device too. With no memory it opens the file.
 func (m *Memory) read(full string, patient bool) ([]byte, error) {
+	if m == nil {
+		return ReadWhole(full)
+	}
 	b, err := m.readFile(full, patient)
 	if errors.Is(err, errNoFile) {
 		return ReadWhole(full)
@@ -264,20 +261,18 @@ func (m *Memory) again(full string) bool {
 
 // stamp gives the stamp of the kept memory; the zero one when there is none.
 func (p place) stamp() Stamp {
-	fi, err := os.Stat(filepath.Join(p.dir, p.name))
-	if err != nil {
-		return Stamp{}
+	if fi, err := os.Stat(filepath.Join(p.dir, p.name)); err == nil {
+		return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
 	}
-	return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
+	return Stamp{}
 }
 
 // shareMost is the most bytes of one share: it goes in a message of the hub, which holds 8 MB, as text.
 const shareMost = 4 << 20
 
-// Opened gives the files of f that this process opened itself, for Share.
-func Opened(f sio.Files) (ps []string) {
-	r, ok := f.(Real)
-	if !ok || r.Memory == nil {
+// Opened: see sio.Opened.
+func (r Real) Opened() (ps []string) {
+	if r.Memory == nil {
 		return nil
 	}
 	r.Memory.mu.Lock()
@@ -290,17 +285,14 @@ func Opened(f sio.Files) (ps []string) {
 	return ps
 }
 
-// Share gives what this process remembers of the files ps of f, for another process that reads them now (Learn): a file
-// that changed is opened once on the machine, and not once in each process. It leaves out what no longer fits in a
-// message; nil: nothing.
-func Share(f sio.Files, ps []string) []byte {
-	r, ok := f.(Real)
-	if !ok || r.Memory == nil {
+// Share: see sio.Share.
+func (r Real) Share(ps []string) []byte {
+	if r.Memory == nil {
 		return nil
 	}
 	out, size := map[string]Known{}, 0
 	for _, p := range ps {
-		if k, ok := r.Memory.get(r.full(p, repo)); ok && k.holds() {
+		if k, ok := r.Memory.get(r.full(p, true)); ok && k.holds() {
 			if size+len(k.Data) <= shareMost {
 				out[p] = k
 				size += len(k.Data)
@@ -317,18 +309,16 @@ func Share(f sio.Files, ps []string) []byte {
 	return b.Bytes()
 }
 
-// Learn takes in what another process shared of the files of f. A read still asks for the stamp of the file, so a share
-// that comes late does no harm.
-func Learn(f sio.Files, share []byte) {
-	r, ok := f.(Real)
+// Learn: see sio.Learn.
+func (r Real) Learn(share []byte) {
 	in := map[string]Known{}
-	if !ok || r.Memory == nil || len(share) == 0 || gob.NewDecoder(bytes.NewReader(share)).Decode(&in) != nil {
+	if r.Memory == nil || len(share) == 0 || gob.NewDecoder(bytes.NewReader(share)).Decode(&in) != nil {
 		return
 	}
 	r.Memory.mu.Lock()
 	defer r.Memory.mu.Unlock()
 	for p, k := range in {
-		if full := r.full(p, repo); k.At > r.Memory.files[full].At {
+		if full := r.full(p, true); k.At > r.Memory.files[full].At {
 			r.Memory.files[full] = k
 			r.Memory.grow()
 		}
@@ -377,7 +367,7 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 		default:
 		}
 		rel, in := strings.CutPrefix(full, p.top+string(filepath.Separator))
-		if rel = filepath.ToSlash(rel); !in || !k.holds() || IsLocal(p.local, rel) || IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
+		if rel = filepath.ToSlash(rel); !in || !k.holds() || owns.IsLocal(p.local, rel) || owns.IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
 			continue
 		}
 		if s, ok, _ := stamp(full); ok && s == k.Stamp {
@@ -424,7 +414,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+TempMark) {
+		if owns.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+tempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}
@@ -461,13 +451,8 @@ func (m *Memory) End() {
 // recall counts an open, and takes in the kept memory when it is time.
 func (m *Memory) recall() bool {
 	m.mu.Lock()
-	p := m.place
-	if m.left > 0 {
-		m.left--
-	} else {
-		p = nil
-	}
-	now := p != nil && m.left == 0
+	p, now := m.place, m.place != nil && m.left == 1
+	m.left = max(m.left-1, 0)
 	m.mu.Unlock()
 	if !now {
 		return false

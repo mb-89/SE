@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The hooks of two events come at the same time: the fake keeps what each gives. The race detector sees each call that

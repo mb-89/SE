@@ -20,6 +20,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/oplog"
@@ -238,7 +239,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if err != nil {
 		return Retro{}, err
 	}
-	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
+	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !port.HasFlow(x.Files)}
 	r.Skip("the field reports", "each one stands in the issue of its work, and SE does not read GitHub", "read the last chapter of each issue that is done")
 	readNotes(x, &r, clean)
 	for _, p := range bad {
@@ -999,7 +1000,7 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 		return Retro{}, err
 	}
 	last.Classes, last.Decisions = cs, ds
-	issues := sio.HasFlow(x.Files)
+	issues := port.HasFlow(x.Files)
 	page, how, left, err := save(x, n, last, retro.Renewed(string(manifest), last.Facts, n, cs, ds, issues), closing)
 	if err != nil {
 		return Retro{}, err
@@ -1080,7 +1081,7 @@ func buildPage(x sio.IO, dir string) (page, how string) {
 		return "", byHand
 	}
 	if !x.Files.Folder(sio.ObsStyle(x.Env)) {
-		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
+		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + port.GetObs
 	}
 	for _, s := range steps { // unbatched: two look-ups on this machine
 		if !x.Programs.OnPath(s[0], x.Env) {

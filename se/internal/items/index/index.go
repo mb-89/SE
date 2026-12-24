@@ -22,8 +22,8 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/statedir"
+	sio "se/internal/io/port"
+	"se/internal/io/statedir/where"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -46,7 +46,7 @@ type Store interface {
 
 // Folder gives the state folder of the index of a workspace: <state>/se/<workspace>/items.
 func Folder(o sio.OS, workspace string) (string, error) {
-	root, err := statedir.Root(o, workspace)
+	root, err := where.Root(o, workspace)
 	if err != nil {
 		return "", err
 	}

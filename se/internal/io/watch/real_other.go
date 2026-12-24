@@ -11,18 +11,15 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/fsnotify/fsnotify"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Real is the watcher on the real file system.
 type Real struct {
-	root string
-	was  os.FileInfo // the folder at root when the watch began
-	gone atomic.Bool // it went: the system can give its number to the next folder there
+	tree
 	// marks is a folder of its own in the temp folder. Mark makes a file in it, which the system reports in the one
 	// queue with the changes under the root, after those that were made before it (inotify).
 	marks string
@@ -31,25 +28,18 @@ type Real struct {
 	// blind is set when a folder under the root could not be watched, such as at the system's limit of watches: each
 	// mark then comes after a Lost.
 	blind error
-	out   chan sio.Change
-	done  chan struct{}
 
-	mu     sync.Mutex // guards w and closed
-	w      *fsnotify.Watcher
-	closed bool
+	mu sync.Mutex // guards w, and the end
+	w  *fsnotify.Watcher
 }
 
 // Open starts a watcher on every folder under root, except .git. A folder made later is watched at once.
 func Open(root string) (*Real, error) {
-	abs, err := filepath.Abs(root)
+	r := &Real{}
+	err := r.open(root)
 	if err != nil {
 		return nil, err
 	}
-	fi, err := os.Stat(abs)
-	if err != nil || !fi.IsDir() {
-		return nil, fmt.Errorf("watch: %s is not a folder", root)
-	}
-	r := &Real{root: abs, was: fi, out: make(chan sio.Change, buffer), done: make(chan struct{})}
 	if r.marks, err = os.MkdirTemp("", "se-watch-"); err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
@@ -69,7 +59,7 @@ func (r *Real) watch() error {
 	}
 	r.mu.Lock()
 	old := r.w
-	if r.closed {
+	if r.closed() {
 		r.mu.Unlock()
 		return errors.Join(os.ErrClosed, w.Close())
 	}
@@ -99,42 +89,14 @@ func (r *Real) rel(abs string) (string, bool) {
 // add watches dir and every folder under it. With found, it reports each file under dir: a file written before its
 // new folder was watched.
 func (r *Real) add(dir string, found func(string)) error {
-	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == dir {
-				return err
-			}
-			return nil // a folder that went away while the walk ran
+	return r.walk(dir, func(p, rel string) {
+		switch err := r.w.Add(p); {
+		case err == nil:
+			r.dirs[rel] = true
+		case !errors.Is(err, fs.ErrNotExist):
+			r.blind = fmt.Errorf("watch: %s: %w", p, err)
 		}
-		rel, ok := r.rel(p)
-		if ok && skip(rel) {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
-		}
-		if d.IsDir() {
-			err := r.w.Add(p)
-			switch {
-			case err == nil:
-				r.dirs[rel] = true
-			case !errors.Is(err, fs.ErrNotExist):
-				r.blind = fmt.Errorf("watch: %s: %w", p, err)
-			}
-			return nil
-		}
-		if found != nil && ok {
-			found(rel)
-		}
-		return nil
-	})
-}
-
-func (r *Real) send(c sio.Change) {
-	select {
-	case r.out <- c:
-	case <-r.done:
-	}
+	}, found)
 }
 
 func (r *Real) run() {
@@ -207,16 +169,11 @@ func (r *Real) marked(name string) {
 	r.send(sio.Change{Mark: n})
 }
 
-// Here says whether the folder is still the one that is watched.
-func (r *Real) Here() bool { return !r.gone.Load() && here(r.root, r.was) }
-
 // Mark makes the file of the mark n; its event becomes the mark. The marks are not under the root, so a root that went with
 // the folder above it, which no event tells, gives an error.
 func (r *Real) Mark(n uint64) error {
-	select {
-	case <-r.done:
+	if r.closed() {
 		return os.ErrClosed
-	default:
 	}
 	if !r.Here() {
 		return fmt.Errorf("watch: %s is another folder now", r.root)
@@ -224,17 +181,13 @@ func (r *Real) Mark(n uint64) error {
 	return os.WriteFile(filepath.Join(r.marks, strconv.FormatUint(n, 10)), nil, 0o600)
 }
 
-// Changes gives the changes; the channel closes at Close.
-func (r *Real) Changes() <-chan sio.Change { return r.out }
-
 // Close stops the watcher.
 func (r *Real) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.closed {
+	if r.closed() {
 		return nil
 	}
-	r.closed = true
 	close(r.done)
 	return errors.Join(r.w.Close(), os.RemoveAll(r.marks))
 }

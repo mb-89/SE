@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Guard keeps a hub on the machine while a session is open. The hub and its module host start each other again, but when

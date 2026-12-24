@@ -13,7 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // BranchKey is the setting of the release branch.
@@ -195,12 +195,26 @@ func (d *Folder) Has(version string) (bool, error)  { return site{d.At}.has(vers
 func (d *Folder) Takes(r Release) ([]string, error) { return site{d.At}.takes(r) }
 func (d *Folder) Send(r Release) error              { return site{d.At}.put(r) }
 
+// BranchGit is what a branch asks of version control (sio.VersionControl says what each answers).
+type BranchGit interface {
+	Init(branch string) error
+	AddRemote(name, url string) error
+	Fetch(remote, branch string) error
+	Checkout(ref string) error
+	Tip(ref string) (id string, err error)
+	Push(remote, ref string) error
+	Uncommitted() (untracked, changed []string, err error)
+	Commit(message string, trailers sio.Trailers, paths []string) (string, error)
+	Show(ref, path string) ([]byte, error)
+	Log(ref string) ([]sio.Commit, error)
+}
+
 // OnBranch is a place that is a branch of a Git remote. It works in a repository of its own, At with Git, so the folder and
 // the branches of the person stay as they are. One release is one commit, pushed without force.
 type OnBranch struct {
 	Place, Branch string
 	At            sio.Files
-	Git           sio.VersionControl
+	Git           BranchGit
 }
 
 // The remote of the repository of an OnBranch, and how often a push begins anew because the branch moved meanwhile.
@@ -211,7 +225,7 @@ const (
 
 // OpenBranch gives the place, when the remote at url can be read: it fetches the branch, or begins it when the remote has
 // none. at and git are the ports of one empty folder.
-func OpenBranch(place, url, branch string, at sio.Files, git sio.VersionControl) (*OnBranch, error) {
+func OpenBranch(place, url, branch string, at sio.Files, git BranchGit) (*OnBranch, error) {
 	b := &OnBranch{Place: place, Branch: branch, At: at, Git: git}
 	const first = "se-publish.txt" // it makes the folder
 	if err := at.Write(first, nil, Owner); err != nil {

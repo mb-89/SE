@@ -9,8 +9,8 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/msg"

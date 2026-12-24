@@ -140,9 +140,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: oplog.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
-| `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/config.go osSuite: x.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/config.go osSuiteKept: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/config.go osSuiteKept: x.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
 | `state/githooks.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
 | `state/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |

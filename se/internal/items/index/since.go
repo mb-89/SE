@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -127,8 +127,8 @@ func (s *Server) since(r *msg.Request) ([]msg.Message, error) {
 	ch := s.x.Since(mark)
 	ps := ch.Paths
 	if ch.New { // each file may have changed: what this process had to open, it changed since the last run
-		ps = files.Opened(s.tree)
+		ps = sio.Opened(s.tree)
 	}
-	ch.Files = files.Share(s.tree, ps)
+	ch.Files = sio.Share(s.tree, ps)
 	return items.Record(items.SinceName, ch)
 }

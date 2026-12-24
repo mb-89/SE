@@ -9,6 +9,7 @@ import (
 
 	"se/internal/derived"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/learn/retro/tracked"
 	"se/internal/sentinel/line"
 	"se/internal/state"
@@ -244,7 +245,7 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 	what := map[string]string{HandoverName: "a handover", RetroName: "a retro", BigName: "a large file"}[rule]
 	var says, paths []string
 	for _, f := range fs {
-		if p := sio.Quote(f.Path); !slices.Contains(paths, p) {
+		if p := quote.Word(f.Path); !slices.Contains(paths, p) {
 			paths = append(paths, p)
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}
@@ -276,7 +277,7 @@ func (a Allowed) with(fs []sio.Carried) string {
 			names = append(names, f.Path)
 		}
 	}
-	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(names, ",")) + ` --project --why "<why>"`
+	return "/se:cfg set " + LargeKey + " " + quote.Word(strings.Join(names, ",")) + ` --project --why "<why>"`
 }
 
 // committed gives the files as the commit id has them.

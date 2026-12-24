@@ -15,7 +15,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/resolve"
 )

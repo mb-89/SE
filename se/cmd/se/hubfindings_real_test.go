@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
@@ -84,7 +85,7 @@ func listen(t *testing.T) (net.Listener, int) {
 // door writes the hook.json that an install writes: the daemon opens its door on the port.
 func (d daemonWorld) door(t *testing.T, port int) {
 	t.Helper()
-	conf := localdoor.Config{Port: port, Token: strings.Repeat("ab", 32)}.Bytes()
+	conf := talk.Config{Port: port, Token: strings.Repeat("ab", 32)}.Bytes()
 	if err := os.WriteFile(filepath.Join(d.cfg, "se", "hook.json"), conf, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestRealPortTakenShows(t *testing.T) {
 		out = d.run("", d.se, "status", "C")
 		if strings.Contains(out, "C01") {
 			b, _ := os.ReadFile(filepath.Join(d.cfg, "se", "hook.json"))
-			if c, err := localdoor.Decode(b); err != nil || c.Port == port || !localdoor.Answers(c.Port) {
+			if c, err := talk.Decode(b); err != nil || c.Port == port || !localdoor.Answers(c.Port) {
 				t.Errorf("hook.json names the port %d (%v); want another one than %d, where the door answers", c.Port, err, port)
 			}
 			return

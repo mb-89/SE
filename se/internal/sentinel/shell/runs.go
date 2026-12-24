@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 )
 
 // Run is one simple command that a shell line runs, wherever the line holds it: its words with the variables of the
@@ -279,7 +279,7 @@ func executed(args []string) (string, bool) {
 		}
 		var ws []string
 		for i++; i < len(args) && args[i] != ";" && args[i] != "+"; i++ {
-			ws = append(ws, sio.Quote(args[i]))
+			ws = append(ws, quote.Word(args[i]))
 		}
 		if len(ws) > 0 {
 			lines = append(lines, strings.Join(ws, " "))

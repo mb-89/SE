@@ -37,10 +37,10 @@ import (
 // package cannot import the module.
 func words() map[string]string {
 	return map[string]string{
-		"internal/resolve/manifest.go shell": "the place of a command that a person types in a shell",
-		"internal/state/model.go process":    "the folder of a project's own process",
-		"internal/state/setting.go work":     "the owner of the change requests; an import of work closes a cycle",
-		"internal/io/files/files.go install": "the one writer of the installation, which the door of the files lets pass",
+		"internal/resolve/manifest.go shell":     "the place of a command that a person types in a shell",
+		"internal/state/model.go process":        "the folder of a project's own process",
+		"internal/state/setting.go work":         "the owner of the change requests; an import of work closes a cycle",
+		"internal/io/files/owns/owns.go install": "the one writer of the installation, which the door of the files lets pass",
 	}
 }
 

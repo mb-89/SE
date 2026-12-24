@@ -10,7 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 )
 
 // The updates of SE. RUNME, the start file of the folder that SE was installed from, knows what is new and takes it: SE
@@ -36,9 +36,9 @@ func Look(x sio.IO) error {
 		}
 	}
 	if strings.TrimSpace(said) == "" {
-		return x.Files.Remove(x.Install+"/"+UpdatesFile, files.Installer)
+		return x.Files.Remove(x.Install+"/"+UpdatesFile, owns.Installer)
 	}
-	return x.Files.Write(x.Install+"/"+UpdatesFile, []byte(said), files.Installer)
+	return x.Files.Write(x.Install+"/"+UpdatesFile, []byte(said), owns.Installer)
 }
 
 // Installed says whether this machine has an installed SE.

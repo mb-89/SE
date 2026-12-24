@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The signs of these tokens are random, and nobody holds them: each is put together, so that no scanner takes it for a real one.

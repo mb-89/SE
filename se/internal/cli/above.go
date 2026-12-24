@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // InOption names, before the command, the project that a call of se is for, in a folder above several: se --in ant next. The
@@ -163,7 +163,7 @@ func inside(words []string, w, dir, project string) (string, bool) {
 	if i := slices.Index(words, w); i > 0 && slices.Contains([]string{"--why", "--reason"}, words[i-1]) {
 		return "", false
 	}
-	p, top := path.Clean(filepath.ToSlash(sio.IO{Dir: dir}.Path(w))), path.Join(filepath.ToSlash(dir), project)
+	p, top := path.Clean(filepath.ToSlash(sio.From(dir, w))), path.Join(filepath.ToSlash(dir), project)
 	if p == top {
 		return ".", words[0] == "check"
 	}

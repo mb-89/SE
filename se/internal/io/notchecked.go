@@ -33,7 +33,7 @@ func (n NotChecked) Unwrap() error {
 func (n NotChecked) Missing() bool { return n.Err == nil || errors.Is(n.Err, ErrNotFound) }
 
 // Need gives nil when a writer gave the value v, else the NotChecked of its reader.
-func (v Value) Need(remedy string) error {
+func Need(v Value, remedy string) error {
 	if v.Provided {
 		return nil
 	}

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 )
 
 // Held is the socket of the door in the program of the hub, while the door runs in a program that the hub starts
@@ -140,7 +140,7 @@ func (h *Held) open() (*os.File, int) {
 		x.Again = h.again
 		if ln, cfg, err := x.socket(); err == nil {
 			_ = ln.Close() // its handle stays, as socket.File
-			h.again, h.was = true, cmp.Or(cfg.was, h.was)
+			h.again, h.was = true, cmp.Or(cfg.Was, h.was)
 		}
 	}
 	h.look()

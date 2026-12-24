@@ -13,13 +13,13 @@ import (
 	"time"
 
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
+	sio "se/internal/io/port"
 	"se/internal/io/programs"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/where"
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -184,7 +184,7 @@ func hubStore(env map[string]string) string {
 	if env[hub.DirEnv] != "" {
 		return ""
 	}
-	root, err := statedir.Root(osdoor.Real{}, "hub")
+	root, err := where.Root(osdoor.Real{}, "hub")
 	if err != nil {
 		return ""
 	}

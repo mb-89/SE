@@ -31,7 +31,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The places of the sources and of the tables, from the root of the repository.

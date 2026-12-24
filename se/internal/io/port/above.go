@@ -1,4 +1,4 @@
-package io
+package port
 
 import (
 	"path"
@@ -14,10 +14,7 @@ type Checkout struct {
 }
 
 // ProjectsBelow gives the projects below the folder of f, by their names. It reads files and starts no program.
-func ProjectsBelow(f interface {
-	List(dir string) ([]string, error)
-	Read(path string) ([]byte, error)
-}) []Checkout {
+func ProjectsBelow(f Tree) []Checkout {
 	var out []Checkout
 	for _, n := range Below(f, func(string) bool { return true }) {
 		in, err := f.List(n)
