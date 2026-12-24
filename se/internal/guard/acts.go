@@ -4,6 +4,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -77,8 +78,15 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		return nil
 	}
 	var out []line.Entry
-	act := func(what, ref string) { out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...) }
+	seen := map[string]bool{} // a line can push one branch many times
+	act := func(what, ref string) {
+		if key := what + " " + ref; !seen[key] {
+			seen[key] = true
+			out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...)
+		}
+	}
 	on, _ := at.VCS.Branch()
+	tagged := sync.OnceValue(func() []sio.Tag { ts, _ := at.VCS.Tags(); return ts })
 	if rd.Commits {
 		act("commit", "refs/heads/"+on)
 	}
@@ -87,7 +95,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		if _, in := rel(cmpDot(r.Dir)); !ok || !in || r.Astray {
 			continue
 		}
-		tags, _ := at.VCS.Tags()
+		tags := tagged()
 		if p.Tags && len(tags) > 0 {
 			act("push", "refs/tags/"+tags[0].Name)
 		}
