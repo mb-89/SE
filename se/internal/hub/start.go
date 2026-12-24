@@ -177,10 +177,8 @@ func dialIf(m Machine, st Standing, err error, token string) (Conn, error) {
 // started may still come, so its claim stays: the next caller starts no second one.
 func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 	begin := c.Now()
-	end, early := begin.Add(startWait), false
-	if !until.IsZero() && until.Before(end) {
-		end, early = until, true
-	}
+	full := begin.Add(startWait)
+	end := sooner(full, until)
 	claimed := false
 	defer func() {
 		if claimed {
@@ -194,7 +192,7 @@ func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 			return st, admin, nil
 		}
 		if !c.Now().Before(end) {
-			claimed = claimed && !early
+			claimed = claimed && end.Equal(full)
 			return st, nil, refused(errid.HubStartLate, "no hub answered within "+max(end.Sub(begin), 0).String()+": "+why.Error(),
 				"the first se call of the machine starts the hub daemon, which answers in a moment",
 				"run the command again; if it fails again, remove the runtime folder of se and run it once more")

@@ -637,13 +637,7 @@ func (w *idleWatch) done(now time.Time, users []string) bool {
 // workspaceClients counts the workspace connections among users: the hub's own connections, the admin's and
 // the modules' do not count.
 func workspaceClients(users []string) int {
-	n := 0
-	for _, u := range users {
-		if strings.HasPrefix(u, "ws-") {
-			n++
-		}
-	}
-	return n
+	return len(slices.DeleteFunc(slices.Clone(users), func(u string) bool { return !strings.HasPrefix(u, "ws-") }))
 }
 
 // The user names of the hub's connections that are no clients (S14).

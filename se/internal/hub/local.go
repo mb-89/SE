@@ -96,8 +96,10 @@ func (m *Local) tryLock(path string) (func(), bool, error) {
 		return nil, true, nil
 	}
 	m.locks[path] = true
-	return func() { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }, false, nil
+	return func() { m.unlock(path) }, false, nil
 }
+
+func (m *Local) unlock(path string) { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }
 
 func (m *Local) Standing() (Standing, error) {
 	if m.Other != nil {
@@ -111,10 +113,7 @@ func (m *Local) Standing() (Standing, error) {
 func (m *Local) Spawn() error {
 	m.mu.Lock()
 	h := &localHub{url: fmt.Sprintf("nats://hub-%d", len(m.hubs)+1), done: make(chan struct{}),
-		ended: make(chan struct{}), waits: make(chan struct{}), supervises: func(*Supervisor) {}}
-	if m.supervises != nil {
-		h.supervises = m.supervises
-	}
+		ended: make(chan struct{}), waits: make(chan struct{}), supervises: m.supervises}
 	m.hubs = append(m.hubs, h)
 	m.mu.Unlock()
 	if m.Silent {

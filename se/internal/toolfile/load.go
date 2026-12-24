@@ -379,10 +379,8 @@ func (l Loaded) Manifests() []*resolve.Manifest {
 
 // Get gives the tool with the name, or why SE does not take it; nil and nil when the project has no such tool.
 func (l Loaded) Get(name string) (*Tool, *msg.Refusal) {
-	for i := range l.Tools {
-		if l.Tools[i].Name == name {
-			return &l.Tools[i], nil
-		}
+	if i := slices.IndexFunc(l.Tools, func(t Tool) bool { return t.Name == name }); i >= 0 {
+		return &l.Tools[i], nil
 	}
 	for _, r := range l.Refused {
 		if r.Name == name || r.Name == "components" {
@@ -394,11 +392,10 @@ func (l Loaded) Get(name string) (*Tool, *msg.Refusal) {
 
 // Command gives the command with the name.
 func (t Tool) Command(name string) (Command, bool) {
-	i := slices.IndexFunc(t.Commands, func(c Command) bool { return c.Name == name })
-	if i < 0 {
-		return Command{}, false
+	if i := slices.IndexFunc(t.Commands, func(c Command) bool { return c.Name == name }); i >= 0 {
+		return t.Commands[i], true
 	}
-	return t.Commands[i], true
+	return Command{}, false
 }
 
 // NotForAgents is the refusal of a command that the person or a program runs, asked by an agent.

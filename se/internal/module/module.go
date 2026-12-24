@@ -115,8 +115,7 @@ func join(s Sys, serve func(e Endpoints, h Hello) (stop func(), err error)) int 
 
 // Serve adds an endpoint mod.*.<name> for each name and then says hello h on HelloSubject.
 func Serve(e Endpoints, h Hello, handle Handler) error {
-	for _, name := range h.Names {
-		n := name
+	for _, n := range h.Names {
 		err := e.Add(strings.ReplaceAll(n, "/", "-"), Subject("*", n), func(subject string, data []byte) []byte {
 			return handle(workspaceOf(subject), n, data)
 		})
@@ -129,11 +128,9 @@ func Serve(e Endpoints, h Hello, handle Handler) error {
 
 // workspaceOf gives the workspace part of a subject mod.<workspace>.<name>.
 func workspaceOf(subject string) string {
-	parts := strings.SplitN(subject, ".", 3)
-	if len(parts) < 3 {
-		return ""
-	}
-	return parts[1]
+	_, rest, _ := strings.Cut(subject, ".")
+	ws, _, _ := strings.Cut(rest, ".")
+	return ws
 }
 
 // mustJSON gives v as JSON; v is a plain struct.

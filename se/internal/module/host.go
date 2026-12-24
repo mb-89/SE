@@ -376,18 +376,16 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 	return r, r.Err()
 }
 
-func (p remotePort) Write(name string, ms ...msg.Message) error {
-	return p.write(OpWrite, Op{Name: name}, ms)
+// send asks the hub for op with ms.
+func (p remotePort) send(op string, o Op, ms []msg.Message) (r OpReply, err error) {
+	if o.Messages, err = EncodeAll(ms); err != nil {
+		return r, err
+	}
+	return p.do(op, o)
 }
 
-// write asks the hub for op with ms.
-func (p remotePort) write(op string, o Op, ms []msg.Message) error {
-	raw, err := EncodeAll(ms)
-	if err != nil {
-		return err
-	}
-	o.Messages = raw
-	_, err = p.do(op, o)
+func (p remotePort) Write(name string, ms ...msg.Message) error {
+	_, err := p.send(OpWrite, Op{Name: name}, ms)
 	return err
 }
 
@@ -400,7 +398,8 @@ func (p remotePort) Change(name string, groups []string, fn func([]msg.Message) 
 	if err != nil {
 		return err
 	}
-	return p.write(OpChange, Op{Name: name, Groups: groups}, ms)
+	_, err = p.send(OpChange, Op{Name: name, Groups: groups}, ms)
+	return err
 }
 
 func (p remotePort) Read(name string, groups ...string) (sio.Value, error) {
@@ -419,11 +418,7 @@ func (p remotePort) value(op string, o Op) (sio.Value, error) {
 }
 
 func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
-	raw, err := EncodeAll([]msg.Message{ask})
-	if err != nil {
-		return nil, err
-	}
-	r, err := p.do(OpCall, Op{Name: name, Messages: raw})
+	r, err := p.send(OpCall, Op{Name: name}, []msg.Message{ask})
 	if err != nil {
 		return nil, err
 	}
@@ -444,22 +439,17 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 
 func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
 	return p.serve(name, OpAnswer, OpUnanswer, AskSubject, slices.Contains(p.ws.Each, name), func(b []byte) []byte {
-		ask, err := msg.Decode(b)
-		if err != nil {
-			return mustJSON(ErrorReply(err))
-		}
 		var ms []msg.Message
-		if broke := sdk.Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
-			err = broke
+		ask, err := msg.Decode(b)
+		if err == nil {
+			if broke := sdk.Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
+				err = broke
+			}
 		}
 		if err != nil {
 			return mustJSON(ErrorReply(err))
 		}
-		raw, err := EncodeAll(ms)
-		if err != nil {
-			return mustJSON(ErrorReply(err))
-		}
-		return mustJSON(OpReply{Messages: raw})
+		return mustJSON(ValueReply(sio.Value{Messages: ms}))
 	})
 }
 
@@ -468,11 +458,11 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 func (p remotePort) serve(name, op, undo string, subject func(id string) string, each bool,
 	handle func([]byte) []byte) (func(), error) {
 	id := p.r.newID()
-	subscribe := p.r.l.Subscribe
+	subscribe := Link.Subscribe
 	if each {
-		subscribe = func(s string, fn func([]byte) []byte) (func(), error) { return SubscribeEach(p.r.l, s, fn) }
+		subscribe = SubscribeEach
 	}
-	stopSub, err := subscribe(subject(id), handle)
+	stopSub, err := subscribe(p.r.l, subject(id), handle)
 	if err != nil {
 		return nil, err
 	}
@@ -513,13 +503,13 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 			return ExitNoHub
 		}
 	}
-	var stand atomic.Pointer[[]byte]
+	var stand atomic.Value
 	code := join(s, func(e Endpoints, hello Hello) (func(), error) {
 		l, ok := e.(Link)
 		if !ok {
 			return nil, errors.New("the connection of the module host is no Link")
 		}
-		if _, err := l.Subscribe(StandSubject, func(b []byte) []byte { stand.Store(&b); return []byte("{}") }); err != nil {
+		if _, err := l.Subscribe(StandSubject, func(b []byte) []byte { stand.Store(b); return []byte("{}") }); err != nil {
 			return nil, err
 		}
 		h := Remote(l, s.Env)
@@ -553,10 +543,7 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
 	})
 	if code == 0 && orphan != nil {
-		var b []byte
-		if p := stand.Load(); p != nil {
-			b = *p
-		}
+		b, _ := stand.Load().([]byte)
 		orphan(b)
 	}
 	return code

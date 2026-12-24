@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -70,9 +71,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
 	// store folder is not emptied at a start: it holds the records. d.Store names it; without one it is jsFolder in
 	// the runtime folder.
-	store := d.Store
-	if store == "" {
-		store = filepath.Join(dir, jsFolder)
+	store := cmp.Or(d.Store, filepath.Join(dir, jsFolder))
+	if d.Store == "" {
 		if err := files.Write(jsMark, nil, owner); err != nil { // the files door makes it private to the user
 			return err
 		}
@@ -142,11 +142,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
-		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, Parts: d.ModuleHost[1:]})
+		program, args := d.ModuleHost[0], d.ModuleHost[1:]
+		host := Component{Name: module.HostName, Version: hostVersion, Program: program, Args: args, Hub: true, Enabled: true, Parts: args}
+		rec.Components = append(rec.Components, host)
 		for _, x := range d.Apart {
-			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
-				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, Parts: []string{x.Module}})
+			host.Name, host.Args, host.Parts = x.Name, []string{args[0], x.Name}, []string{x.Module}
+			rec.Components = append(rec.Components, host)
 		}
 	}
 	rec.Components = append(rec.Components, installed...)
@@ -164,7 +165,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}})
 	ph.hosted, ph.endHost = fwd.serves, sup.End
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
-	if d.inside != nil {
+	if d.inside != nil && d.inside.supervises != nil {
 		d.inside.supervises(sup)
 	}
 	sup.Start()
@@ -384,31 +385,24 @@ func users(s *server.Server) []string {
 	}
 	out := make([]string, 0, len(z.Conns))
 	for _, c := range z.Conns {
-		switch {
-		case c.Name == hubUser:
-			out = append(out, hubUser+c.Account)
-		case strings.HasPrefix(c.Account, "MOD_"):
-			out = append(out, moduleUser+c.Account)
-		default:
-			out = append(out, c.Account)
+		kind := "" // the admin's, or a client's
+		if c.Name == hubUser {
+			kind = hubUser
+		} else if strings.HasPrefix(c.Account, "MOD_") {
+			kind = moduleUser
 		}
+		out = append(out, kind+c.Account)
 	}
 	return out
 }
 
 // readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
 // without them, and the installer repairs the record.
-func readRecordFile(d Doors, path string) Record {
-	if path == "" {
-		return Record{}
-	}
-	b, err := d.read(path)
-	if err != nil {
-		return Record{}
-	}
-	r, err := ReadRecord(b)
-	if err != nil {
-		return Record{}
+func readRecordFile(d Doors, path string) (r Record) {
+	if path != "" {
+		if b, err := d.read(path); err == nil {
+			r, _ = ReadRecord(b)
+		}
 	}
 	return r
 }

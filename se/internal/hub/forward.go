@@ -194,13 +194,11 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	ws := Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
-		serve := f.conn.Subscribe
+		serve := module.Link.Subscribe
 		if op == module.OpCall || op == module.OpRecord { // a call can take minutes: it does not hold the calls behind it
-			serve = func(subject string, fn func([]byte) []byte) (func(), error) {
-				return module.SubscribeEach(f.conn, subject, fn)
-			}
+			serve = module.SubscribeEach
 		}
-		if stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h)); err == nil {
+		if stop, err := serve(f.conn, module.OpSubject(op, ws), f.handler(op, ws, h)); err == nil {
 			stops = append(stops, stop)
 		}
 	}
@@ -278,11 +276,7 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (none module.OpReply
 			return none, errors.New("a call takes one ask")
 		}
 		out, err := p.Call(o.Name, ms[0])
-		if err != nil {
-			return none, err
-		}
-		raw, err := module.EncodeAll(out)
-		return module.OpReply{Messages: raw}, err
+		return module.ValueReply(sio.Value{Messages: out}), err
 	case module.OpWatch:
 		stop, err := p.Watch(o.Name, func(v sio.Value) {
 			_ = f.conn.Publish(module.EventSubject(o.ID), mustJSON(module.ValueReply(v)))
