@@ -17,16 +17,6 @@ import (
 // IDsName is the request that says which IDs the project holds.
 const IDsName = "items/ids"
 
-// The fields of the answer of items/ids.
-const (
-	FieldKnown = "known" // the IDs that the project holds, sorted
-	FieldTwice = "twice" // an ID in its normal form -> the paths of the items that name it, when they are two or more
-	FieldUsed  = "used"  // with a prefix: those of the IDs, in their normal form, that the working tree uses or used
-	FieldKinds = "kinds" // the letters of the IDs asked for (Letters) that an ID of the project has too, sorted
-	FieldAll   = "all"   // how many items the project holds
-	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
-)
-
 const (
 	// SinceName is the request for the changes after a mark.
 	SinceName = "files/since"
@@ -70,12 +60,14 @@ func AskUsed(h sio.Hub, by, prefix string, ids []string) (used []string, count i
 
 // IDs is the answer of items/ids.
 type IDs struct {
-	Known []string            `json:"known"`
-	Twice map[string][]string `json:"twice"`
-	Kinds []string            `json:"kinds"`
-	Used  []string            `json:"used"`
-	Items int                 `json:"all"`
-	Count int                 `json:"count"`
+	Known []string            `json:"known"`           // the IDs that the project holds, sorted
+	Twice map[string][]string `json:"twice"`           // an ID in its normal form -> the paths of the items that name it, when they are two or more
+	Kinds []string            `json:"kinds,omitempty"` // the letters of the IDs asked for that an ID of the project has too, sorted: nobody can tell a wrong ID of a kind that it does not hold
+	Items int                 `json:"all"`             // how many items the project holds
+	// With a prefix: those of the IDs, in their normal form, that the working tree uses or used since the index started, in an
+	// item or in the name of a file, and how many IDs of the prefix there are. Of a branch, the ID service knows (vc.BranchIDs).
+	Used  []string `json:"used,omitempty"`
+	Count int      `json:"count,omitempty"`
 }
 
 // Record gives v as the answer of the request name: an item whose fields are those of v.

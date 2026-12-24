@@ -231,25 +231,19 @@ func (x *Index) findings() []msg.Finding {
 			byID[f.ID] = f
 		}
 		for _, t := range e.Links {
-			if x.resolve(t) != "" {
-				continue
-			}
 			name := linkName(t)
-			if name == "" {
+			if name == "" || x.resolve(t) != "" {
 				continue
 			}
-			if len(x.byName[strings.TrimSuffix(name, ".md")]) > 1 {
-				files := x.byName[strings.TrimSuffix(name, ".md")]
-				id := items.RuleLinkAmbiguous + "@" + p + "#" + t // CK1.1, checks.ID
-				byID[id] = items.NewFinding(items.RuleLinkAmbiguous, id, p,
+			f := items.NewFinding(items.RuleLinkMissing, items.RuleLinkMissing+"@"+p+"#"+t, p, "link [["+t+"]] names no item",
+				"every link names an existing item", "fix the link or add "+name)
+			if files := x.byName[strings.TrimSuffix(name, ".md")]; len(files) > 1 {
+				f = items.NewFinding(items.RuleLinkAmbiguous, items.RuleLinkAmbiguous+"@"+p+"#"+t, p,
 					"link [["+t+"]] names more than one item: "+strings.Join(files, ", "),
 					"every link names exactly one item",
 					"write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]")
-				continue
 			}
-			id := items.RuleLinkMissing + "@" + p + "#" + t // CK1.1, checks.ID
-			byID[id] = items.NewFinding(items.RuleLinkMissing, id, p, "link [["+t+"]] names no item",
-				"every link names an existing item", "fix the link or add "+name)
+			byID[f.ID] = f
 		}
 	}
 	out := make([]msg.Finding, 0, len(byID))

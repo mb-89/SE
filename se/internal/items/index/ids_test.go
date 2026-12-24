@@ -198,7 +198,7 @@ func TestKeepAnswers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		l, _ := ms[0].(*msg.Item).Fields[items.FieldKnown].([]any)
+		l, _ := ms[0].(*msg.Item).Fields["known"].([]any)
 		return l
 	}
 	if got := known(); !reflect.DeepEqual(got, []any{"A"}) {

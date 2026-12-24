@@ -4,8 +4,8 @@ package index
 // ask it, so no other element reads the project's files for its IDs.
 
 import (
-	"maps"
 	"slices"
+	"strings"
 
 	"se/internal/errid"
 	"se/internal/items"
@@ -18,7 +18,7 @@ import (
 func (x *Index) Known(ids []string) (known []string, twice map[string][]string) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	twice = map[string][]string{}
+	known, twice = []string{}, map[string][]string{}
 	for _, id := range ids {
 		if len(x.ids[id]) > 0 {
 			known = append(known, id)
@@ -31,38 +31,28 @@ func (x *Index) Known(ids []string) (known []string, twice map[string][]string) 
 	return slices.Compact(known), twice
 }
 
-// Kinds gives the letters of ids that an ID of the project has too: nobody can tell a wrong ID of a kind that the project
-// does not hold.
-func (x *Index) Kinds(ids []string) []string {
+// IDs gives what the project knows of ids and, with a prefix, of the IDs with it.
+func (x *Index) IDs(prefix string, ids []string) (out items.IDs) {
+	out.Known, out.Twice = x.Known(ids)
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	held := map[string]bool{}
+	out.Items = len(x.items)
 	for _, id := range ids {
 		if k := items.Letters(id); len(x.kinds[k]) > 0 {
-			held[k] = true
+			out.Kinds = append(out.Kinds, k)
+		}
+		if id = vc.NormalID(id); prefix != "" && x.used[id] {
+			out.Used = append(out.Used, id)
 		}
 	}
-	return slices.Sorted(maps.Keys(held))
-}
-
-// Items gives how many IDs name an item of the project.
-func (x *Index) Items() int {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return len(x.items)
-}
-
-// Used gives those of ids, in their normal form, that the working tree uses or used since the index started, in an item
-// or in the name of a file, and how many IDs of the prefix there are. Of a branch, the ID service knows (vc.BranchIDs).
-func (x *Index) Used(prefix string, ids []string) (used []string, count int) {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	for _, id := range ids {
-		if id = vc.NormalID(id); x.used[id] {
-			used = append(used, id)
+	slices.Sort(out.Kinds)
+	out.Kinds = slices.Compact(out.Kinds)
+	for id := range x.used {
+		if p, _, _ := strings.Cut(id, "-"); prefix != "" && p == prefix {
+			out.Count++
 		}
 	}
-	return used, x.counts[prefix]
+	return out
 }
 
 // ids answers items/ids: of the IDs asked for, those that the project holds and, with a prefix, those in use.
@@ -84,21 +74,8 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 		}
 	}
 	if prefix == "" && asked == nil {
-		return nil, msg.Refuse(errid.ItemsAsk, items.IDsName+" names no items.IDs and no prefix", "the contract of "+items.IDsName+" takes ids, a list, or prefix",
+		return nil, msg.Refuse(errid.ItemsAsk, items.IDsName+" names no IDs and no prefix", "the contract of "+items.IDsName+" takes ids, a list, or prefix",
 			"give ids or prefix")
 	}
-	known, twice := s.x.Known(asked)
-	fields := map[string]any{items.FieldKnown: orNone(known), items.FieldTwice: twice, items.FieldKinds: orNone(s.x.Kinds(asked)), items.FieldAll: s.x.Items()}
-	if prefix != "" {
-		used, count := s.x.Used(prefix, asked)
-		fields[items.FieldUsed], fields[items.FieldCount] = orNone(used), count
-	}
-	return items.Record(items.IDsName, fields)
-}
-
-func orNone(l []string) []string {
-	if l == nil {
-		return []string{}
-	}
-	return l
+	return items.Record(items.IDsName, s.x.IDs(prefix, asked))
 }

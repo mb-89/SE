@@ -95,7 +95,6 @@ type Index struct {
 	kinds   lookup                  // the letters of an ID (Letters) to the paths that hold one with them
 	items   lookup                  // an item's ID in its normal form to the paths that name it (ids.go)
 	used    map[string]bool         // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
-	counts  map[string]int          // the number of used by prefix
 	others  map[string]bool         // the IDs in the names of files that are no Markdown
 	gen     uint64                  // the number of changes: what was made of another generation is old (lazy.go)
 	paths   made[[]string]          // the paths in order (lazy.go)
@@ -107,8 +106,7 @@ type Index struct {
 }
 
 func newIndex() *Index {
-	x := &Index{working: map[string]bool{}, entries: map[string]*items.Entry{}, used: map[string]bool{}, counts: map[string]int{},
-		others: map[string]bool{}, journal: newJournal()}
+	x := &Index{working: map[string]bool{}, entries: map[string]*items.Entry{}, used: map[string]bool{}, others: map[string]bool{}, journal: newJournal()}
 	x.derive()
 	return x
 }
@@ -197,44 +195,37 @@ func (c *client) load() (*Index, Stats, error) {
 	case sv.Base == "":
 		return rebuild("the saved index names no base commit")
 	}
-	moved, err := c.list("changed", sv.Base)
+	x := fromEntries(sv.Entries)
+	moved, err := c.rebase(x, sv.Base)
 	if err != nil {
 		return rebuild("the base " + sv.Base + " is gone: " + err.Error())
 	}
-	x := fromEntries(sv.Entries)
 	for _, id := range sv.Names {
 		x.others[id] = true
 		x.use(id)
 	}
-	x.names(moved)
-	x.begin(moved)
-	x.base = sv.Base
 	var s Stats
-	if err := c.fill(x, slices.Concat(moved, sv.Working), &s); err != nil {
+	if err := c.fill(x, moved, sv.Working, &s); err != nil {
 		return nil, s, err
 	}
-	x.working = markdownOf(moved)
 	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
-		if err := c.rebase(x); err != nil {
+		base, err := c.head()
+		if err == nil {
+			_, err = c.rebase(x, base)
+		}
+		if err != nil {
 			return rebuild("the new base failed: " + err.Error())
 		}
 	}
 	return x, s, nil
 }
 
-// rebase moves the base of x, which holds the working tree, to the head commit: the working-tree paths become those
-// that differ from the head. No file is read.
-func (c *client) rebase(x *Index) error {
-	base, err := c.head()
-	if err != nil {
-		return err
-	}
-	moved, err := c.list("changed", base)
-	if err != nil {
-		return err
-	}
+// rebase makes base the base of x, which holds the working tree or will: the working-tree paths are those that differ from it,
+// and it gives them. No file is read.
+func (c *client) rebase(x *Index, base string) ([]string, error) {
+	moved, err := c.list("changed", at(base))
 	x.base, x.working = base, markdownOf(moved)
-	return nil
+	return moved, err
 }
 
 // build reads every Markdown file of the working tree: those at the head commit and those that differ from it.
@@ -249,14 +240,11 @@ func (c *client) build(s *Stats) (*Index, error) {
 	} else if all, err = c.list("files", base); err != nil {
 		return nil, err
 	}
-	moved, err := c.list("changed", at(base))
+	moved, err := c.rebase(x, base)
 	if err != nil {
 		return nil, err
 	}
-	x.base, x.working = base, markdownOf(moved)
-	x.names(slices.Concat(all, moved))
-	x.begin(moved)
-	return x, c.fill(x, slices.Concat(all, moved), s)
+	return x, c.fill(x, moved, all, s)
 }
 
 // refusedWith says whether err is the refusal id.
@@ -265,11 +253,12 @@ func refusedWith(err error, id errid.ID) bool {
 	return errors.As(err, &no) && no.ID == id
 }
 
-// names notes the IDs in the names of those of ps that are no Markdown.
+// names notes the IDs in the names of those of ps that are no Markdown. The caller holds the write lock.
 func (x *Index) names(ps []string) {
 	for _, p := range ps {
-		if !markdown(p) {
-			x.name(p)
+		if id := vc.NameID(p); id != "" && !markdown(p) {
+			x.others[id] = true
+			x.use(id)
 		}
 	}
 }
@@ -277,8 +266,12 @@ func (x *Index) names(ps []string) {
 // at gives the ref that names the base; HEAD in a repository with no commit.
 func at(base string) string { return cmp.Or(base, "HEAD") }
 
-// fill reads the Markdown files of ps from the working tree into x; a file that is gone leaves x.
-func (c *client) fill(x *Index, ps []string, s *Stats) error {
+// fill reads the Markdown files that differ from the base, and those of more, from the working tree into x; a file that is gone
+// leaves x.
+func (c *client) fill(x *Index, moved, more []string, s *Stats) error {
+	ps := slices.Concat(moved, more)
+	x.names(ps)
+	x.begin(moved)
 	for _, p := range slices.Sorted(maps.Keys(markdownOf(ps))) {
 		b, err := c.o.Tree.Read(p)
 		if errors.Is(err, sio.ErrNotFound) {
@@ -382,19 +375,8 @@ func (x *Index) keys(e *items.Entry, do func(l lookup, key string)) {
 
 // use notes that an ID in its normal form is in use. It stays so: a branch may still hold the item that went.
 func (x *Index) use(id string) {
-	if id == "" || x.used[id] {
-		return
-	}
-	x.used[id] = true
-	prefix, _, _ := strings.Cut(id, "-")
-	x.counts[prefix]++
-}
-
-// name notes the ID in the name of the file at p, which is no Markdown. The caller holds the write lock.
-func (x *Index) name(p string) {
-	if id := vc.NameID(p); id != "" {
-		x.others[id] = true
-		x.use(id)
+	if id != "" {
+		x.used[id] = true
 	}
 }
 
