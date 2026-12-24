@@ -545,21 +545,15 @@ func (r *Real) within(ref string, args []string) (in []link) {
 	if at[a].id == "" {
 		return nil
 	}
-	behind := map[string]bool{} // a, and what it builds on
-	for next := []string{a}; len(next) > 0; {
-		id := next[len(next)-1]
-		if next = next[:len(next)-1]; !behind[id] {
-			behind[id], next = true, append(next, at[id].parents...)
-		}
-	}
+	old := behind(a, func(id string) []string { return at[id].parents })
 	var edge []string
 	for _, l := range ls {
-		if behind[l.id] {
+		if old[l.id] {
 			continue
 		}
 		in = append(in, l)
 		for _, p := range l.parents {
-			if behind[p] && !slices.Contains(edge, p) {
+			if old[p] && !slices.Contains(edge, p) {
 				edge = append(edge, p)
 			}
 		}
@@ -573,6 +567,18 @@ func (r *Real) within(ref string, args []string) (in []link) {
 		in = append(in, l)
 	}
 	return in
+}
+
+// behind gives the commit id and every one that it builds on.
+func behind(id string, parents func(id string) []string) map[string]bool {
+	seen := map[string]bool{}
+	for next := []string{id}; len(next) > 0; {
+		id := next[0]
+		if next = next[1:]; id != "" && !seen[id] {
+			seen[id], next = true, append(next, parents(id)...)
+		}
+	}
+	return seen
 }
 
 // trailed gives the answer of Trailed for the commits ls of ref.

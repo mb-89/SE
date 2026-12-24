@@ -485,16 +485,7 @@ func (f *Fake) Head(ref string) (sio.Commit, error) {
 }
 
 // ancestors are id and every commit it descends from.
-func (f *Fake) ancestors(id string) map[string]bool {
-	seen := map[string]bool{}
-	for todo := []string{id}; len(todo) > 0; {
-		c := todo[0]
-		if todo = todo[1:]; c != "" && !seen[c] {
-			seen[c], todo = true, append(todo, f.parents(c)...)
-		}
-	}
-	return seen
-}
+func (f *Fake) ancestors(id string) map[string]bool { return behind(id, f.parents) }
 
 func (f *Fake) Log(ref string) (out []sio.Commit, err error) {
 	defer f.lock()()
