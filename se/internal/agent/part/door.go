@@ -38,9 +38,9 @@ import (
 func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusbar.Above, notes func(top string) func() statusbar.Notes) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
-	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
-	tops := map[string]string{}             // by cwd, also for a folder of no workspace
-	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
+	var places sync.Map        // bridgehead.Place by cwd: git and the state folder are read once per folder
+	var tops sync.Map          // the top folder by cwd, also for a folder of no workspace
+	desks := map[string]Desk{} // by top folder: the sessions of a project share it
 	deskOf := func(top string) Desk {
 		mu.Lock()
 		defer mu.Unlock()
@@ -57,22 +57,19 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 		if cwd == "" {
 			return bridgehead.Place{}, false
 		}
-		mu.Lock()
-		p, ok := places[cwd]
-		top, seen := tops[cwd]
-		mu.Unlock()
-		if ok {
-			return p, true
+		if p, ok := places.Load(cwd); ok {
+			return p.(bridgehead.Place), true
 		}
+		known, seen := tops.Load(cwd)
+		top, _ := known.(string)
 		if !seen {
 			at := vcs.In(h.Memory, cwd)
 			if top, seen = at.Dir, at.Known(); seen {
-				mu.Lock()
-				tops[cwd] = top
-				mu.Unlock()
+				tops.Store(cwd, top)
 			}
 		}
 		var hb sio.Hub
+		ok := false
 		if seen { // else git did not say in time which workspace it is, and the next event asks again
 			hb, ok = h.Workspace(top)
 		}
@@ -89,7 +86,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return x
 		})
 		named := func() sio.IO { return gate.For(agent.ModuleName, x()) }
-		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+		p := bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
@@ -111,9 +108,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
 			return resolve.RegistryOf(world.Modules(env), project)
 		}
-		mu.Lock()
-		places[cwd] = p
-		mu.Unlock()
+		places.Store(cwd, p)
 		return p, true
 	}
 	w := &worked{}

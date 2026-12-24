@@ -130,12 +130,11 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 			Version string `json:"protocolVersion"`
 		}
 		_ = json.Unmarshal(m.Params, &p) // no version asked: the newest
-		v := Versions()[0]
-		if slices.Contains(Versions(), p.Version) {
-			v = p.Version
+		if !slices.Contains(Versions(), p.Version) {
+			p.Version = Versions()[0]
 		}
 		return map[string]any{
-			"protocolVersion": v,
+			"protocolVersion": p.Version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": "se", "version": s.Version},
 		}, nil

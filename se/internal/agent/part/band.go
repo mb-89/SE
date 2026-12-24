@@ -63,9 +63,10 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 		var ps []statusbar.Below
 		var se []string
 		all := sio.Below(list, func(string) bool { return true })
+		news := above.New(folder, all)
 		fresh := all
 		if !look && own == "" {
-			if fresh = above.New(folder, all); len(fresh) == 0 {
+			if fresh = news; len(news) == 0 {
 				return
 			}
 		}
@@ -87,7 +88,6 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 			}
 		}
 		if len(ps) == 0 {
-			news := above.New(folder, all)
 			above.Without(folder, all, func(n string) bool {
 				if !slices.Contains(news, n) {
 					return true
