@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/state"
 )
 
 // F61.i: the preparation of a gate ends only when each step of the chapter gave its output. SE names every missing one at once.
@@ -46,6 +47,21 @@ func TestWhatNothingNeedsIsAskedAtTheGate(t *testing.T) {
 	refuses(t, x, "", "5.7", "no requirement needs these any more: D4 (ch5/dec/D4.md)", "remove them on their yes", "write in the section Pruning why each one stays")
 	write("ch5/gate-prep/p.md", "- D4: it stays, the next release needs the exit.\n")
 	ends(t, x, "", "5.7", "committed")
+}
+
+// serves: F61.h, F37.e
+// A chapter that passed before its preparation had to say what stays hands over once more. Its bless stands, for the chapter did not change.
+func TestANewPreparationAloneKeepsTheBless(t *testing.T) {
+	x, write := threePassed(t)
+	write("process/steps.cue", strings.Replace(threeGates, `inputs: ["3.1", "3.2"], owns: ["ch3/gate-prep/"]}`, `inputs: ["3.1", "3.2"], owns: ["ch3/gate-prep/"], holds: [{in: "ch3/gate-prep/", sections: [{name: "Pruning", says: "what we lose without each item"}]}]}`, 1))
+	if _, out, _ := run(x, "", "state"); !strings.Contains(out, `3.5 has an output that is not enough: ch3/gate-prep/ has no heading "Pruning"`) {
+		t.Errorf("se state: %q", out)
+	}
+	write("ch3/gate-prep/p.md", "The chapter is handed over.\n\n## Pruning\n\nF1 stays, for nobody counts the photos without it.\n")
+	ends(t, x, "", "3.5", "gate-3: no new review, the text of the chapter is the one of the last review")
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] != "passed" || st.Blessed["gate-3"].By != "kim" {
+		t.Errorf("the gate is %q, %+v, %v", st.Gate["gate-3"], st.Blessed["gate-3"], err)
+	}
 }
 
 // traced writes the trace of the project on the hub of x, as the owner of the findings does.

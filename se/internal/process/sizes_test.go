@@ -169,6 +169,16 @@ uses: [string]: tags: "chapter-1": true
 	}
 }
 
+// serves: F61.h
+// An agent folds or removes nothing of a chapter by itself: the note of the gate preparation tells it to ask the person first.
+func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
+	r, _ := InstalledGuidance(Full)
+	u, ok := r.Use("3.5")
+	if !ok || len(u.Notes) != 1 || !strings.Contains(u.Notes[0].Text, "Ask the person before you fold or remove something, and wait for their yes.") {
+		t.Errorf("the notes of 3.5: %+v", u.Notes)
+	}
+}
+
 // F61.b: the reviewer's brief holds the chapter and the method, and nothing else.
 func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 	r, fs := InstalledGuidance(Full)
