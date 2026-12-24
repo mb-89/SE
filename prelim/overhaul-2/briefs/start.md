@@ -1,5 +1,7 @@
 # To press, in this order
 
+Who leads the contests reads `takeover.md` beside this file first.
+
 `start.py` writes this file. 99 entries in 5 waves; `tournament.md` says when. SE starts at `a515e3637c109eb84a4f85e2e16f25ab861db16c`, the flow tool at `39d312d56ed19dcf30019760086dad4da21cdd1d`.
 Each line is the whole prompt of one session.
 

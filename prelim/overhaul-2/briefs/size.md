@@ -1,5 +1,7 @@
 # size: half the size of the files
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: `play.md` in this folder's parent, then the part "7. Half the size" of `contests.md` beside it. Then work, and ask nobody.
 
 - **Repository:** mb-89/SE. **Start at:** `a515e3637`.

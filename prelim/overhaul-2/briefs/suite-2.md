@@ -1,5 +1,7 @@
 # suite, stage 2: half the tests
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
 - **Repository:** mb-89/se-flow. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 39d312d56, before stage 1. Name the commit in your last commit.

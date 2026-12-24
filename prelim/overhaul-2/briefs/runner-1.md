@@ -1,5 +1,7 @@
 # runner, stage 1: half the code, half the reach
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
 - **Repository:** mb-89/se-flow. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of 39d312d56. Name the commit in your last commit.

@@ -98,6 +98,8 @@ def brief(n, g, r, stage, base, wave):
     start = f'`{base[:9]}`' if first else f'the head of `provisional/ovh-joined` when you begin. The numbers below are of {base[:9]}' if stage == 1 else f"the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of {base[:9]}, before stage 1"
     return f"""# {n}, stage {stage}: {title}
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
 - **Repository:** mb-89/{g['repo']}. **Start at:** {start}. Name the commit in your last commit.
@@ -185,6 +187,8 @@ def beside(n, base, size):
     title, repo, part, time, ways, more = BESIDE[n]
     return f"""# {n}: {title.lower()}
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: `play.md` in this folder's parent, then the part "{part}" of `contests.md` beside it. Then work, and ask nobody.
 
 - **Repository:** mb-89/{repo}. **Start at:** `{base[:9]}`.
@@ -239,6 +243,8 @@ def sweep(parts, cases, base, owes):
         sys.exit(f'groups.yaml: no line of the sweep takes {[q for q, _ in left][:5] + sorted(files)[:5]}; remedy: add it to a line there')
     head = f"""# The sweep of what is unfinished
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: the part "The sweep" in `play.md`. It is no contest, and it finishes work: one worker for each line, and each entry gets its answer.
 
 - **Repository:** mb-89/SE. **Start at:** the head of `provisional/dev` when you begin. The entries below are those of {base[:9]}.
@@ -258,8 +264,10 @@ def main(a):
     issues = {o['number']: o for o in map(json.loads, open(opt('--issues'), encoding='utf-8'))}
     base = {r: count.git(d, 'rev-parse', 'HEAD').decode().strip() for r, d in dirs.items()}
     out = os.path.join(HERE, opt('--out', 'briefs'))
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(out)
+    os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):
+        if f != 'takeover.md':   # written by hand: what a new session needs
+            os.remove(os.path.join(out, f))
     put = lambda name, text: open(os.path.join(out, name), 'w', encoding='utf-8').write(text.rstrip() + '\n')
     rows, links = facts(dirs, dirs['se-flow'])
     gs = judge.groups()
@@ -292,6 +300,8 @@ def main(a):
     put('unfinished.md', sweep(parts, cases, base['SE'], owes)[0])
     lines, later = sweep(parts, cases, base['SE'], owes)[1:]
     put('start.md', f"""# To press, in this order
+
+Who leads the contests reads `takeover.md` beside this file first.
 
 `start.py` writes this file. {total} entries in {len(ws)} waves; `tournament.md` says when. SE starts at `{base['SE']}`, the flow tool at `{base['se-flow']}`.
 Each line is the whole prompt of one session.

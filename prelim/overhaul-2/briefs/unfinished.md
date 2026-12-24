@@ -1,5 +1,7 @@
 # The sweep of what is unfinished
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: the part "The sweep" in `play.md`. It is no contest, and it finishes work: one worker for each line, and each entry gets its answer.
 
 - **Repository:** mb-89/SE. **Start at:** the head of `provisional/dev` when you begin. The entries below are those of a515e3637.

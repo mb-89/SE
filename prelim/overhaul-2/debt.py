@@ -210,7 +210,7 @@ def split(d, y, parts, pending, cases, rest, issues):
         lines, needs = [i for i in ids if not re.match(r'(?:IF|[CFQ])\d', i)], [i for i in ids if re.match(r'(?:IF|[CFQ])\d', i)]
         k = next((k for k, t in said.items() if any(re.search(r'\b' + re.escape(i) + r'\b', t) for i in lines)), None)
         # an integration test has no line of a story, and cards use its ID for other things: an open card that serves its requirement may hold it
-        out[k or ('maybe' if any(re.search(r'\b' + re.escape(i) + r'\b', serves) for i in needs) and not any(i.startswith('S') for i in lines) else 'owed')]['cases'] += 1
+        out[k or ('maybe' if any(re.search(r'\b(?:' + re.escape(i) + '|' + re.escape(i.split('.')[0]) + r'(?!\.))\b', serves) for i in needs) and not any(i.startswith('S') for i in lines) else 'owed')]['cases'] += 1
     out['owed'].update(rest)
     return {k: {'all': sum(v.values()), **v} for k, v in out.items()}
 

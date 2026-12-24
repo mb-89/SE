@@ -8,13 +8,15 @@
       puts each fault of the list in, one after the other, runs the tests of its folder and says: found, unseen, or does not fit any more.
       --wide: what the folder does not find is tried again with the real programs (SE_REAL=1), then with each test that the change reaches.
       With --seen, the answer of the start: an entry that misses one that was found there cannot win. The list comes from faults.py
+  judge.py draw <checkout> [--each 12] > <file outside the repository>
+      draws functions of SE by chance, so many in each group, for made. The list is the judge's secret: no entry, no brief and no commit has it
   judge.py made <checkout> <list of functions> [--group <name>] [--seen <file>]
       small faults made in each function of the list, one <path>::<name> in a line (se test --mutate): how many of them a test catches, by group.
       With --seen, the answer of the start: a group that catches a smaller share, or that was not tried to the end, cannot win. A function that the
       entry took away is named: the judge draws another one there and asks both checkouts for it. Print it once with --numbers: without the names
 Exit code 1: the entry breaks the rule. The suite itself is run apart: se test --all, or npm test in se-flow.
 It cannot see: whether a piece of an old repair is a fault at all (read each once), whether a cut was named, a call by a text that hides an import, a test that only looks as if it checks. The judge reads."""
-import json, os, re, shutil, subprocess, sys, tempfile, yaml
+import json, os, random, re, shutil, subprocess, sys, tempfile, yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -196,6 +198,27 @@ def faults(d, path, name, seen, wide=False):
     return 1 if bad else 0
 
 
+ROOM = 10 * 2**30   # free bytes: a group needs a few GB for its programs, and a full disk stops every session of the machine
+
+
+def draw(d, each):
+    """The functions with 8 to 60 lines, no door for tests and none of another system."""
+    out = []
+    for n, g in groups().items():
+        mine = []
+        for p in count.git(d, 'ls-files', 'se').decode().splitlines() if g['repo'] == 'SE' else ():
+            if not p.endswith('.go') or not inside(g, p) or re.search(r'_test\.go$|fake|testkit|testdata|_gen|real\.go|_windows|_darwin|/part/', p):
+                continue
+            ls = open(os.path.join(d, p), encoding='utf-8').read().split('\n')
+            for i, l in enumerate(ls):
+                m = re.match(r'func (?:\((?:\w+ )?\*?(\w+)(?:\[[^\]]*\])?\) )?(\w+)', l)
+                if m and not l.rstrip().endswith('}') and 8 <= ls.index('}', i) - i <= 60:
+                    mine.append(f'{p}::' + (m[1] + '.' if m[1] else '') + m[2])
+        out += random.SystemRandom().sample(mine, min(each, len(mine)))
+    print('\n'.join(out))
+    return 0
+
+
 def made(d, path, only, seen, bare):
     if count.git(d, 'status', '--porcelain').strip():
         sys.exit(f'{d} has changes; expected: a clean checkout; remedy: a fresh clone for the judge')
@@ -213,6 +236,8 @@ def made(d, path, only, seen, bare):
             if os.path.exists(at) and re.search(r'(?m)^func ' + (r'\((?:\w+ )?\*?' + kind + r'(?:\[[^\]]*\])?\) ' if kind else '') + fn + r'[\[(]', open(at, encoding='utf-8').read()):
                 there.append(f)
         said = ''
+        if shutil.disk_usage(tempfile.gettempdir()).free < ROOM:
+            sys.exit(f'less than {ROOM >> 30} GB are free, and {n} is not tried; expected: room for the programs with a fault; remedy: free some, or take another machine. What stands above is whole')
         cache = tempfile.mkdtemp(prefix='overhaul-made-')   # each fault builds a program: 51 GB lay in the shared cache after one night
         for _ in range(12) if there else ():   # a call ends after five minutes, and the next one goes on
             r = subprocess.run(['se', 'test', '--mutate', *there], cwd=d, capture_output=True, text=True, env={**os.environ, 'GOCACHE': cache})
@@ -240,6 +265,8 @@ def main(a):
         return measure(os.path.abspath(a[1]), os.path.abspath(a[2]), os.path.abspath(opt('--flow')), opt('--group'), int(opt('--stage', '1')))
     if a[:1] == ['faults']:
         return faults(os.path.abspath(a[1]), a[2], opt('--group'), opt('--seen'), '--wide' in a)
+    if a[:1] == ['draw']:
+        return draw(os.path.abspath(a[1]), int(opt('--each', '12')))
     if a[:1] == ['made']:
         return made(os.path.abspath(a[1]), a[2], opt('--group'), opt('--seen'), '--numbers' in a)
     print(__doc__)

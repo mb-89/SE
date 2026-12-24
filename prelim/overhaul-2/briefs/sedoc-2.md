@@ -1,5 +1,7 @@
 # sedoc, stage 2: half the functions that are not pure, half the tests
 
+**A cut needs a reason why nothing is lost, not only green tests.** They may only show that a test is missing.
+
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
 - **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of a515e3637, before stage 1. Name the commit in your last commit.
