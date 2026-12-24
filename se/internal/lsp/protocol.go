@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"strings"
-	"unicode/utf16"
 
 	"se/internal/msg"
 )
@@ -36,7 +35,7 @@ func diagnosticOf(f msg.Finding, lines []string) diagnostic {
 	at, end := max(f.Line-1, 0), lineEnd
 	if lines != nil {
 		at = min(at, len(lines)-1)
-		end = len(utf16.Encode([]rune(strings.TrimSuffix(lines[at], "\r"))))
+		end = units(strings.TrimSuffix(lines[at], "\r"))
 	}
 	d := diagnostic{Range: span{position{at, 0}, position{at, end}}, Severity: severity(f.Severity), Code: f.Rule, Source: "se",
 		Message: f.Cause}
