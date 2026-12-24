@@ -31,14 +31,14 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 		one.Lock()
 		defer one.Unlock()
 		if tops[top] == nil {
-			tops[top] = c.notesOf(mem, env, now, door, top)
+			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top) })
 		}
 		return tops[top]
 	}
 }
 
-// notesOf gives the band's notes of the workspace at top (bandNotes).
-func (c Commands) notesOf(mem *files.Memory, env map[string]string, now sio.Clock, door func() int, top string) func() statusbar.Notes {
+// notesOf gives the band's notes of the workspace that open gives (bandNotes); open says false for a foreign project.
+func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, bool)) func() statusbar.Notes {
 	var mu sync.Mutex
 	var at time.Time
 	var n statusbar.Notes
@@ -50,7 +50,7 @@ func (c Commands) notesOf(mem *files.Memory, env map[string]string, now sio.Cloc
 		defer mu.Unlock()
 		if at.IsZero() || now.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
 			if !known {
-				x, known = notesIO(mem, env, top)
+				x, known = open()
 			}
 			n, at = readNotes(x, &kept), now.Now()
 		}

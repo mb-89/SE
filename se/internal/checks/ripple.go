@@ -21,7 +21,8 @@ import (
 
 // The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
 // again. Only what rests on it directly is open: when a requirement follows its use case, its own text changed, and that
-// opens the look at its design, its code and its tests. When it still fits, the ripple ends there.
+// opens the look at its tests. When it still fits, the ripple ends there. The looks are for what a person wants and for its
+// tests: a story, a use case, a requirement, a test. A design, a work package and code get none, for there a look was seldom right.
 //
 // Two states count, and none between them: the last push, and now. A place that rests on a changed text is open while the place
 // itself is what it was at the last push. So a place that changed before the text did, in the same work, counts as looked at. Nothing
@@ -49,7 +50,6 @@ type Look struct {
 	On  Node   `json:"on"`
 	Was string `json:"was"`
 	Why string `json:"why"`
-	Via string `json:"via,omitempty"` // what At rests on, when that still fits On
 	// Prepared is what an agent says of the look, with its reason: the answer that waits for the yes of the person. Issue is the
 	// number of the issue in which the new text waits, where the agent says that At does not fit.
 	Prepared string `json:"prepared,omitempty"`
@@ -125,7 +125,7 @@ type past struct {
 	base    string
 	changed map[string]bool              // the files that differ from the base now
 	texts   map[string]Node              // the texts of these files at the base, by ID
-	others  func() others                // their tests and their code at the base, read when a look asks for them
+	tests   func() map[string]bool       // their tests at the base (sameTest), read when a look asks for them
 	words   func() ([]sio.Commit, error) // what somebody said of the looks since the base
 }
 
@@ -252,7 +252,7 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 			continue
 		}
 		was, ok := h.texts[n.ID]
-		other := !ok || plain(was.Text) != plain(n.Text)
+		other := !ok || !sameWords(was.Text, n)
 		moved[i] = other && len(g.below[i]) > 0
 		still = still && !other
 	}
@@ -285,15 +285,14 @@ func (t *checkRun) at(base string) (*past, error) {
 			}
 		}
 	}
-	h.others = sync.OnceValue(func() others {
-		out := others{}
+	h.tests = sync.OnceValue(func() map[string]bool {
+		out := map[string]bool{}
 		for _, p := range ps {
 			if path.Ext(p) == ".md" {
 				continue
 			}
 			for _, n := range nodes(p) {
-				k := traitOf(n)
-				out[k] = append(out[k], n)
+				out[n.sameTest()] = true
 			}
 		}
 		return out
@@ -302,125 +301,65 @@ func (t *checkRun) at(base string) (*past, error) {
 	return h, nil
 }
 
-// wants says whether the node is a text that others can rest on, and no code or test.
-func (n Node) wants() bool { return stage(n.Kind) < stage(kindCode) }
+// wants says whether the node says what a person wants: a story, a use case or a requirement.
+func (n Node) wants() bool { return stage(n.Kind) < stage(items.KindDesign) }
 
-// open gives the open looks at what rests on the nodes that moved. A story and a use case say what a person wants in their own
-// words, so a use case that still fits its changed story opens what rests on the use case. A requirement and a design are
-// what the work rests on: when one still fits, nothing below it changes, and the ripple ends.
+// open gives the open looks at what rests on the nodes that moved. A requirement can have tests of a part that did not change, so
+// one test that follows is enough.
 func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 	var out []Look
-	for on := range g.nodes {
-		if !moved[on] {
+	for on, n := range g.nodes {
+		if !moved[on] || !n.looked() {
 			continue
 		}
-		if !slices.ContainsFunc(g.below[on], func(e edge) bool { return h.was(g.nodes[e.to], g.nodes[on].as(e)) != "" }) {
+		var mine, tests []Look
+		followed := false
+		for _, e := range g.below[on] {
+			at, to := g.nodes[e.to], n.as(e)
+			if !at.looked() || h.before(to) == "" { // no part of the looks, or it names a facet that did not change
+				continue
+			}
+			was, said, err := h.fits(at, to)
+			if err != nil {
+				return nil, err
+			}
+			l := Look{At: at, On: to, Was: was, Why: e.why, Prepared: said.prepared, Issue: said.issue}
+			switch {
+			case was == "":
+				followed = followed || at.Kind == kindTest && said.what == ""
+			case at.Kind == kindTest:
+				tests = append(tests, l)
+			default:
+				mine = append(mine, l)
+			}
+		}
+		if !followed {
+			mine = append(mine, tests...)
+		}
+		if len(mine) == 0 {
 			continue // each place changed with it: nobody has to say a word
 		}
-		itself, err := h.said(g.nodes[on], g.nodes[on])
+		itself, err := h.said(n, n)
 		if err != nil {
 			return nil, err
 		}
 		if itself.what != "" && itself.prepared == "" { // the words changed, and not what they mean
 			continue
 		}
-		var mine []Look
-		done := map[int]bool{on: true}
-		for q := []int{on}; len(q) > 0; q = q[1:] {
-			ls, fit, err := h.step(g, on, q[0], done)
-			if err != nil {
-				return nil, err
-			}
-			mine, q = append(mine, ls...), append(q, fit...)
-		}
-		waits := func(l Look) bool { // something between the change and it is open
-			return l.Via != "" && slices.ContainsFunc(g.above[g.at[l.At.ID]], func(e edge) bool {
-				return slices.ContainsFunc(mine, func(m Look) bool { return m.At.ID == g.nodes[e.to].ID && (m.Prepared == "" || m.Issue != "") })
-			})
-		}
 		for _, l := range mine {
-			if l.Prepared == "" {
-				l.Prepared = itself.prepared
-			}
-			if !waits(l) {
-				out = append(out, l)
-			}
+			l.Prepared = cmp.Or(l.Prepared, itself.prepared)
+			out = append(out, l)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Look) int { return g.at[a.At.ID] - g.at[b.At.ID] })
 	return out, nil
 }
 
-// step gives the open looks at what rests on the node from, for the change of on, and the stories and use cases that still
-// fit it by somebody's word. What waits in an issue is not open, and it opens nothing before its text changes. A requirement can have tests of a part that did not change, so one test that follows is
-// enough, and it stands for the code. When the tests only still fit, none checks what changed: then the code is open.
-func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit []int, err error) {
-	var tests, code []Look
-	tested, followed, kept := false, false, false
-	for _, e := range g.below[from] {
-		at := g.nodes[e.to]
-		tested = tested || at.Kind == kindTest
-		if done[e.to] {
-			continue
-		}
-		done[e.to] = true
-		to := g.nodes[on]
-		if from == on {
-			to = to.as(e)
-		}
-		was, said, err := h.fits(at, to)
-		if err != nil {
-			return nil, nil, err
-		}
-		l := Look{At: at, On: to, Was: was, Why: e.why}
-		if from != on {
-			l.Via = g.nodes[from].ID
-		}
-		if said.prepared != "" { // open until the person says yes; what comes after it opens now, so that it is prepared too
-			l.Prepared, l.Issue = said.prepared, said.issue
-			open = append(open, l)
-			was = ""
-		}
-		switch {
-		case said.what == inIssue:
-		case at.Kind == kindTest && was == "":
-			followed, kept = followed || said.what == "", kept || said.what == stillFits
-		case at.Kind == kindTest:
-			tests = append(tests, l)
-		case at.Kind == kindCode && was != "":
-			code = append(code, l)
-		case was != "":
-			open = append(open, l)
-		case said.what == stillFits && stage(at.Kind) < stage(items.KindRequirement):
-			fit = append(fit, e.to)
-		}
-	}
-	switch {
-	case followed:
-	case len(tests) > 0: // the word about one test says nothing of the others
-		open = append(open, tests...)
-	case !tested || kept:
-		open = append(open, code...)
-	}
-	return open, fit, nil
-}
+// looked says whether the node takes part in the looks: what a person wants, in each form of it, and its tests.
+func (n Node) looked() bool { return n.wants() || n.Kind == kindTest }
 
-// trait is what a test or a piece of code keeps when it moves to another file: the name of the test, or the hash of the code.
-type trait struct {
-	kind, is, ext string
-	test          bool
-}
-
-func traitOf(n Node) trait {
-	t := trait{kind: n.Kind, is: n.Hash, ext: path.Ext(n.Path), test: IsTest(n.Path)}
-	if n.Kind == kindTest {
-		t.is = n.Name
-	}
-	return t
-}
-
-// others are the tests and the code of the files that changed since, by what they keep in a move.
-type others map[trait][]Node
+// sameTest is what a test keeps when it moves to another file: its name and its lines.
+func (n Node) sameTest() string { return n.Name + "\n" + n.Hash }
 
 // same says whether the node is what it was at the base, also in another file.
 func (h *past) same(n Node) bool {
@@ -431,16 +370,23 @@ func (h *past) same(n Node) bool {
 		was, ok := h.texts[n.ID]
 		return ok && was.Hash == n.Hash
 	}
-	return slices.ContainsFunc(h.others()[traitOf(n)], func(o Node) bool { return o.Hash == n.Hash })
+	return h.tests()[n.sameTest()]
 }
 
-// was gives the text that on had at the base, when it is another one now and the node at is still what it was; else "".
-func (h *past) was(at, on Node) string {
+// sameWords says whether the text was says what the node says now. The title in front of it, which a row of a table has and a page
+// keeps apart, is form.
+func sameWords(was string, now Node) bool {
+	bare := func(s string) string { return strings.TrimPrefix(plain(s)+" ", plain(now.Title)+" ") }
+	return bare(was) == bare(now.says())
+}
+
+// before gives the text that on had at the base, of the facets that it names alone, when it says something else now; else "".
+func (h *past) before(on Node) string {
 	old, ok := h.texts[on.ID]
 	if !ok || !h.changed[on.Path] {
 		return ""
 	}
-	if was := old.as(edge{part: on.part}).says(); plain(was) != plain(on.says()) && h.same(at) {
+	if was := old.as(edge{part: on.part}).says(); !sameWords(was, on) {
 		return was
 	}
 	return ""
@@ -464,7 +410,7 @@ type lookSaid struct {
 // fits says whether the node at fits the text that on has now: was is "" when nothing asks for a look, or when somebody said that it
 // still fits or waits in an issue; else the text of on at the last push, also while an agent only prepared the word.
 func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
-	if was = h.was(at, on); was == "" {
+	if was = h.before(on); was == "" || !h.same(at) {
 		return "", lookSaid{}, nil
 	}
 	if said, err = h.said(at, on); said.what != "" && said.prepared == "" {
@@ -565,9 +511,6 @@ func (l Look) finding() Finding {
 		why = l.Why
 	}
 	on := l.On.name()
-	if l.Via != "" {
-		on = l.Via + ", which rests on " + on
-	}
 	if l.Prepared != "" {
 		return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: "info",
 			Cause:  fmt.Sprintf("%s waits for the yes of the person: %s %s, whose text changed from %q to %q; the agent says: %s", name, why, on, was, now, l.Prepared),

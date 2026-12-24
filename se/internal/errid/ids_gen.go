@@ -483,6 +483,8 @@ const (
 	MsgVersion known = "hub-067"
 	// NotesBadId: The number of the note holds a character that no number of a note has.
 	NotesBadId known = "log-007"
+	// NotesElsewhere: This SE is a build beside the installed one. It keeps no note, for its records go with its file.
+	NotesElsewhere known = "log-014"
 	// NotesNoContent: A note came without its text or without its session, so SE does not keep it.
 	NotesNoContent known = "log-002"
 	// NotesNoId: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
@@ -855,7 +857,7 @@ const (
 	ToolsNotBuilt known = "cli-002"
 	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
-	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test is still the one of then.
+	// TraceLook: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then.
 	TraceLook known = "chk-027"
 	// TraceNothing: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches.
 	TraceNothing known = "chk-028"
@@ -1338,6 +1340,7 @@ func Errors() []Entry {
 		{ID: LogNotFound, Name: "log.not-found", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LogBadSession, Name: "log.bad-session", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LogFilter, Name: "log.filter", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: NotesElsewhere, Name: "notes.elsewhere", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesNoText, Name: "notes.no-text", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoSession, Name: "notes.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoProject, Name: "notes.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

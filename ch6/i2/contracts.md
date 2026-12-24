@@ -3,8 +3,9 @@
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
 Check: 0 errors, 8 known errors, 15 warnings. 27 values, 51 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 8 known errors, 15 warnings. 27 values, 50 requests, 15 types, 18 instances, 15 outside things.
 
-Counts: 125 examples, 25 error cases, 789 generated tests (185 responder, 294 caller, 60 writer, 250 reader), and 147 checks that are always on.
+Counts: 123 examples, 25 error cases, 778 generated tests (180 responder, 288 caller, 60 writer, 250 reader), and 145 checks that are always on.
 
 ## Check
 
@@ -132,7 +133,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `project/new` | request | request → answer | process | agent, shell | 2 | 1 |
 | `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
 | `registry/manifests` | value | item | toolfile | agent, help, settings, shell | 1 | 0 |
-| `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
 | `release/status` | value | state | checks | agent, benchmark, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
@@ -341,7 +341,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### checks (Checks): 78 tests
+### checks (Checks): 73 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -414,12 +414,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `release/confirm`
-  - Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
-  - Answers example "y at the shell prompt": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
-  - Refuses an agent (F64): example "press Release 1.2.0" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written
-  - Refuses an agent (F64): example "y at the shell prompt" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `release/start`
   - Answers example "/se:release": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
   - Answers example "se release": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
@@ -456,7 +450,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 103 tests
+### shell (Command line): 100 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -601,11 +595,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se -h" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `release/confirm`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
-  - Takes the answer of example "press Release 1.2.0": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "y at the shell prompt": the fake responder gives it; the caller does not fail
 - `release/start`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:release": the fake responder gives it; the caller does not fail
@@ -818,7 +807,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 108 tests
+### pages (Pages): 105 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -921,11 +910,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "the progress map" (MSG1 `Expects`)
   - Reads example "the progress map of the streams" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `release/confirm`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "press Release 1.2.0": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "y at the shell prompt": the fake responder gives it; the caller does not fail
 - `release/status`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
@@ -1470,17 +1454,17 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Benchmark | Pages | benchmark/advice |
 | Checks | Agent binding | findings/checks, findings/se, release/start (answer), release/status |
 | Checks | Benchmark | release/status |
-| Checks | Command line | checks/run (answer), findings/checks, findings/se, release/confirm (answer), release/start (answer), release/status |
+| Checks | Command line | checks/run (answer), findings/checks, findings/se, release/start (answer), release/status |
 | Checks | Items | files/since, items/ids, items/query |
 | Checks | Log | log/append |
-| Checks | Pages | findings/checks, findings/se, release/confirm (answer), release/status, results/tests, trace/current |
+| Checks | Pages | findings/checks, findings/se, release/status, results/tests, trace/current |
 | Checks | Process steps | guard/check |
 | Checks | Version control | vc/read, vc/write |
 | Checks | Work queue | findings/checks, findings/se, results/tests, trace/current |
 | Clock | Checks | clock/minute |
 | Clock | Work queue | clock/minute |
 | Command line | Benchmark | benchmark/history, benchmark/run |
-| Command line | Checks | checks/run, release/confirm, release/start |
+| Command line | Checks | checks/run, release/start |
 | Command line | Documents | doc/create, doc/get, doc/patch, doc/render, doc/trust |
 | Command line | Help | help/ask |
 | Command line | Hub | hub/services |
@@ -1547,7 +1531,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Log | Version control | log/append (answer) |
 | Log | Work queue | log/append (answer) |
 | Pages | Agent binding | pages/form (answer), pages/import (answer), pages/open (answer), pages/snapshot (answer) |
-| Pages | Checks | release/confirm |
 | Pages | Command line | pages/form (answer), pages/import (answer), pages/open (answer), pages/snapshot (answer) |
 | Pages | Documents | doc/create, doc/get, doc/patch |
 | Pages | Items | items/get, items/put, items/query |
@@ -1627,7 +1610,7 @@ New against 5.5 (76), from each element to the elements listed:
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 
-Dropped against 5.5 (40), from each element to the elements listed:
+Dropped against 5.5 (41), from each element to the elements listed:
 
 - Agent binding to Installation, Items, Undo
 - Benchmark to Learn, Work queue
@@ -1636,7 +1619,7 @@ Dropped against 5.5 (40), from each element to the elements listed:
 - Items to Undo
 - Learn to Checks, Help, Undo
 - Log to Help, Undo
-- Pages to Benchmark, Help, Installation, Process steps, Undo, Version control
+- Pages to Benchmark, Checks, Help, Installation, Process steps, Undo, Version control
 - Process steps to Benchmark
 - Settings to Undo, Version control
 - Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue

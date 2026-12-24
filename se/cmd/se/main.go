@@ -51,6 +51,7 @@ func main() {
 		dir = "."
 	}
 	env := environ()
+	statedir.Settle(env, self())
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(core.Serve(coreProgram(env)))
 	}
