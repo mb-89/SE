@@ -3,8 +3,10 @@
 package issues
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -39,16 +41,10 @@ func Closes(body string, n int) string {
 		return body
 	}
 	line := fmt.Sprintf("Closes #%d", n)
-	switch {
-	case body == "":
-		return line
-	case len(body) >= len(line) && body[len(body)-len(line):] == line:
-		return body
+	if body == "" || strings.HasSuffix(body, line) {
+		return cmp.Or(body, line)
 	}
-	for len(body) > 0 && (body[len(body)-1] == '\n' || body[len(body)-1] == ' ') {
-		body = body[:len(body)-1]
-	}
-	return body + "\n\n" + line
+	return strings.TrimRight(body, "\n ") + "\n\n" + line
 }
 
 // Pulls is the port to the pull requests of a repository.
