@@ -33,9 +33,6 @@ type Hit struct {
 	Taken  string // the path that the command takes away, with the guarded path in it; "": it writes the guarded path
 }
 
-// ManyName is the rule for many small binary files in one commit (DEC-U60). The sentinel warns by it too where Git does not say what a commit takes.
-const ManyName = "git.many-binaries"
-
 // The placeholders of a match for the branch that a git push names as its target: the default branch and the release branch.
 const (
 	devBranch = "{dev}"

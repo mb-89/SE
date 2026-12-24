@@ -8,6 +8,7 @@ import (
 	"se/internal/app"
 	"se/internal/checks/edits"
 	"se/internal/checks/takes"
+	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -38,7 +39,7 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, merges)}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(workDoors, process.Source{}, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
@@ -55,6 +56,12 @@ func clockPart(h host.Host) (func(), error) {
 // theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.
 func theSentinel() sentinelpart.Part {
 	return sentinelpart.New(edits.NewIn, takes.LineTakes, testsel.ByHand, testsel.Instead)
+}
+
+// workDoors gives the work the files and the Git of the workspace at top, through the gate.
+func workDoors(h host.Host, top string) sio.IO {
+	mem := files.Of(h.Memory)
+	return gate.For(work.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: mem}, VCS: &vcs.Real{Dir: top, Memory: mem}})
 }
 
 // merges says for the work whether a se push has the tree of the project with the files f and the Git g.

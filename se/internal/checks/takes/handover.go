@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/programs/quote"
 	"se/internal/learn/retro/tracked"
-	"se/internal/sentinel/line"
 	"se/internal/state"
 )
 
@@ -25,7 +25,7 @@ const (
 )
 
 // Taken is a refusal of one of the looks at the files of a commit or a push.
-type Taken = line.Entry
+type Taken = api.Finding
 
 // private gives the entries of the private files among files that a commit would add. A handover is private, in version control it is a leak
 // (HND1): docs/handover.md, HANDOVER.md or handover.md in any folder (state.IsHandoverFile). So is the report of a retro (F57.h). A
@@ -253,22 +253,17 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 	return out
 }
 
-// LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
-// says what it takes, but for the files that SE derived, for which the sentinel looks itself. It is for a repository where no hook of SE stands. untracked and
-// changed are the files that are not committed.
-func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
-	// a file that Git does not track only when the line adds it; the others are staged or known
-	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
-	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
-		return slices.Contains(untracked, p) || slices.Contains(changed, p)
-	})
+// LineTakes gives the refusals of the commit of a shell line, before it runs: what CommitTakes gives, as far as the line
+// says what it takes, but for the files that SE derived, for which the sentinel looks itself. It is for a repository where no hook of SE stands. files are
+// those that it can take, and forced those that Git ignores and that the line adds all the same.
+func LineTakes(x sio.IO, files, forced []string, chat string) []Taken {
 	allowed := AllowedIn(x, chat)
 	allowed.Quick = true
-	out, err := private(x, "HEAD", all)
+	out, err := private(x, "HEAD", files)
 	if err != nil { // nobody knows whether HEAD holds them, so each counts as new
-		out, _ = private(x, "", all)
+		out, _ = private(x, "", files)
 	}
-	return withCause(out, both(Big(x, slices.Concat(all, named), []string{"HEAD", "MERGE_HEAD"}, allowed))...)
+	return withCause(out, both(Big(x, slices.Concat(files, forced), []string{"HEAD", "MERGE_HEAD"}, allowed))...)
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.

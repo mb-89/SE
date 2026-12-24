@@ -48,7 +48,7 @@ func option(w string) (name, value string, inline bool) {
 	case !strings.HasPrefix(name, "-"):
 		return "", "", false
 	case len(name) > 2 && name[1] != '-':
-		return name[:2], strings.TrimPrefix(w[2:], "="), true
+		return name[:2], w[2:], true
 	}
 	return name, value, inline
 }
