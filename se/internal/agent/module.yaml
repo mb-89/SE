@@ -90,6 +90,12 @@ rules:
     remedy: restart the agent; it starts the connection again
     level: error
     fixed: the part that answers cannot go on
+  - id: agt-015
+    name: agent.door.none
+    description: No local port of SE is open, so SE can show no form in a browser.
+    remedy: run RUNME setup install, which opens the port; until then SE gives the form as a file
+    level: error
+    fixed: what the command needs is not there
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Agent binding"
@@ -141,6 +147,8 @@ ports:
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
   form: {port: call request answer, name: pages/form}
+  form-served: {port: call request answer, name: pages/served}
+  page: {port: answer request answer, name: door/page}
   id: {port: call request answer, name: ids/take}
   log: {port: call log answer, name: log/append}
 

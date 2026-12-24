@@ -34,6 +34,7 @@ func shellSmoke() map[string][]string {
 		"findings":                  {"--open"},
 		"fits":                      {"R1", "--why", "the pump is the same"},
 		"form":                      {"docs/pump.md"},
+		"form wait":                 {"0"},
 		"help":                      {"step"},
 		"id":                        {"REQ"},
 		"mode":                      {},
@@ -98,13 +99,13 @@ func toolSmoke() map[string]map[string]any {
 }
 
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
-// documents of this test trace to nothing; and they are no forms. Nothing changed that rests on something, and the test works on main.
+// documents of this test trace to nothing. No form is open that somebody could wait for. Nothing changed that rests on something, and the test works on main.
 func refusals() map[string]string {
 	const windows = "call-listener.unsupported-system" // these walks run on Linux alone
 	return map[string]string{"tool call-listener check": windows, "tool call-listener start": windows,
 		"tool call-listener status": windows, "tool call-listener stop": windows,
 		"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
-		"form": "is no form of SE", "se_form": "is no form of SE",
+		"form wait":       "no form is open under this name",
 		"se_retro_answer": "this project has no se-flow",
 		"note done":       "no open note has the number", "se_note_done": "no open note has the number",
 		"update": "takes no arguments",

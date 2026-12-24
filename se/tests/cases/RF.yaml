@@ -2531,7 +2531,7 @@
   wave: 3
 - id: F29.v
   source: F29.v
-  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  text: 'Test: SE answers a direct test command with the name of its test tool, and refuses it where the project sets so; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
     - 'F29.v: a direct test command is refused (with sentinel.tests.direct = block), naming se test'
@@ -2560,14 +2560,14 @@
     remedy: se test
     unchanged: [.se]
   status: ready
-  note: 'Block is the default too: F29.vb.'
+  note: 'At the default, warning, the command goes through: F29.vb.'
   wave: 3
 - id: F29.vb
   source: F29.v
-  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  text: 'Test: SE answers a direct test command with the name of its test tool, and refuses it where the project sets so; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
-    - 'F29.a: a direct test command is refused and names se test (CK3.1)'
+    - 'F29.a: a direct test command goes through with a warning that names se test (CK3.1)'
   level: system
   reqs: [F29]
   needs: [E6]
@@ -2599,15 +2599,15 @@
         command: go test ./...
       tool_use_id: toolu_test
   want:
-    exit: 2
-    stderr_contains: [se test]
+    exit: 0
+    stdout_contains: [tests.direct, se test]
     unchanged: [.se]
   status: ready
   wave: 3
-  note: 'CK3.1: the default of sentinel.tests.direct is block (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
+  note: 'CK3.1: the default of sentinel.tests.direct is warning (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
 - id: F29.vc
   source: F29.v
-  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  text: 'Test: SE answers a direct test command with the name of its test tool, and refuses it where the project sets so; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C19.u2]
   claims:
     - 'F29.v: after a one-file change, asking for all tests runs a small subset: only the affected test'
@@ -2681,7 +2681,7 @@
   wave: 3
 - id: F29.vd
   source: F29.v
-  text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
+  text: 'Test: SE answers a direct test command with the name of its test tool, and refuses it where the project sets so; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C19.u2]
   claims:
     - 'F29.v: a helper change with unchanged contract results leaves its users closed: only the helper''s tests run'

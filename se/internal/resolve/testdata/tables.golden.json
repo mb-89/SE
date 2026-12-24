@@ -18,7 +18,8 @@
     "localdoor": [
       "harness",
       "local-door",
-      "editor"
+      "editor",
+      "browser"
     ],
     "osdoor": [
       "installation"
@@ -77,9 +78,7 @@
     ".se/status.json",
     "se.local.yaml"
   ],
-  "nodoor": {
-    "browser": "SE starts no browser; a page saves itself"
-  },
+  "nodoor": {},
   "owners": {
     ".gitignore": "E2 Session and state",
     ".se/bench/": "E9 Learning",

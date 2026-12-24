@@ -10,7 +10,8 @@ learn|raid|add or close an entry of the register of risks, a file such as raid/R
 learn|retro answer|write the person's answers into the report of the retro|tool=writes the answers of the person into the report, names what is still open, and gives what each new issue must say
 learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
-pages|form|take the answers of a form, or the comments of a review copy, that came back|shell=saves the good answers and prints a line for each bad one;tool=saves the good answers and names each bad one
+pages|form wait|wait until the person pressed Save on a form|shell=waits for the person, then prints what was saved and what is still open
+pages|form|let the person fill in a form, or take one that came back|shell=prints the link of the form, or saves the good answers of a filled one and prints a line for each bad one;tool=gives the link for the person and the command that waits for them, or saves the good answers of a filled one and names each bad one
 pages|snapshot|make a page of SE as one file|shell=writes the file and prints its path, or what it needs to know first;tool=writes the file and gives its path for the person, or what to ask them
 process|new|make a new SE project|session=makes the project here, or in a new folder;shell=makes the project here, or in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
 sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values

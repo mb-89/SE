@@ -60,6 +60,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "door/page": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "files/changed": {
     "Kind": "value",
     "Type": "state",
@@ -209,12 +214,22 @@
       "unknown": true
     }
   },
+  "pages/filled": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "pages/form": {
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
   },
   "pages/open": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "pages/served": {
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"

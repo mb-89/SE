@@ -121,7 +121,7 @@ rules:
   - id: prc-016
     name: git.force-push
     doors: [command]
-    description: "A force push, and the deletion of a branch on the remote, are refused so that no worker loses another's work. An agent may delete a branch below work/ or provisional/ that is merged into the default branch."
+    description: "A force push is refused so that no worker loses another's work. A branch that an agent deleted with a reason comes back only with the commits that it had, in the clone that deleted it: another clone does not know it."
     level: block
     match:
       - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
@@ -318,6 +318,14 @@ rules:
     level: warning
     expects: a commit adds not more than process.file-limit-kb in all of generated and binary files
     remedy: "take them out (git rm --cached <file>) and write their path into .gitignore, or keep them in a cache outside Git"
+  - id: prc-039
+    name: git.delete-branch
+    doors: [command]
+    part-of: git.force-push
+    description: "An agent may delete a branch on the remote that nobody needs any more, whoever made it. Where its commits are on another branch too and no pull request has it, the deletion passes. Else SE stops it and says what goes with it: how many commits, who wrote them and how old they are. With a reason it passes, and SE keeps a note for you with the branch, the commit and the reason. The default branch, the release branch and the branch of an issue under way stay, and so does one with an open pull request. The branch of an issue whose pull request is no longer open, as after a squash merge, goes with a reason. SE judges a git push. It does not see a deletion through the API of GitHub or gh pr close --delete-branch, nor that another pull request wants to go into the branch. In a repository with Git hooks of its own, only a merged branch goes."
+    level: block
+    expects: no work goes from the remote without a reason that the person can read
+    remedy: "git -c se.why=\"<why>\" push <remote> --delete <branch>"
 help:
   - topic: SE works
     kind: topic

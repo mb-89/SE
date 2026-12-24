@@ -197,6 +197,7 @@ ports:
   doc-render: {port: call request answer, name: doc/render}
   cfg-renew: {port: call request answer, name: cfg/renew}
   form: {port: call request answer, name: pages/form}
+  form-wait: {port: call request answer, name: pages/filled}
   doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}
   check: {port: call request item, name: checks/run}
