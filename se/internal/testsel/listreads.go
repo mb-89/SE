@@ -416,8 +416,9 @@ func goSettings(x sio.IO, m string) (goSet, error) {
 }
 
 // state tells one state of all that the settings s in the module in the folder m come from, from another, without a start of go: go and the C
-// compiler, the file of go env -w, the files of go's own folder, the variables, and the module files. A change that it does not see, such
-// as in a script that chooses the go, shows in the text of the settings: a push asks go for that (listed).
+// compiler, the file of go env -w, the files of go's own folder, the variables, the module files, and whether a go.work
+// stands above the project. A change that it does not see, such as in a script that chooses the go, shows in the text of the settings: a push asks go
+// for that (listed).
 func (s goSet) state(x sio.IO, m string, since time.Time) (string, error) {
 	cc, _, _ := strings.Cut(s.env["CC"], " ")
 	cc, _ = x.Programs.Where(cmp.Or(cc, "gcc"))
@@ -435,7 +436,7 @@ func (s goSet) state(x sio.IO, m string, since time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out += asking(x, m) + "\x00" + x.Env["PATH"] + "\x00" + x.Env["CC"]
+	out += fmt.Sprint(x.Files.Above("go.work")) + asking(x, m) + "\x00" + x.Env["PATH"] + "\x00" + x.Env["CC"]
 	for _, p := range moduleFiles(m) {
 		if path.Ext(p) == ".sum" {
 			continue

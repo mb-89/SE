@@ -561,3 +561,18 @@ func TestTheFirstEditDoesNotHangOnTheStartOfTheSession(t *testing.T) {
 		}
 	}
 }
+
+// A go.work above the project comes, an edit lists by it, and it goes again: the list is no proof for a push, for go would answer another way.
+func TestAGoWorkAboveComesAndGoes(t *testing.T) {
+	w := newSetWorld(t)
+	w.k.Ahead(w.x) // the start of the session: no go.work
+	w.k.saving.Wait()
+	w.x.Files.(*files.Fake).Over = []string{"go.work"}
+	w.set.Store(`", "GOWORK": "/above/go.work`)
+	w.edit(t)
+	w.x.Files.(*files.Fake).Over = nil
+	w.set.Store("")
+	if n := w.push(); n != 1 {
+		t.Errorf("the push asks go list %d times; want 1: the kept list is of a go.work that is gone", n)
+	}
+}
