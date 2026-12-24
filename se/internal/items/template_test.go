@@ -26,8 +26,7 @@ const requirementSrc = `template: {name: "item/requirement", version: "%s", ance
 }
 `
 
-// withTemplate gives the reporter an se-std that has the one item template name, with the text content, and switches the
-// check on.
+// withTemplate gives the reporter an se-std that has the one item template name, with the text content.
 func withTemplate(t *testing.T, rep *Reporter, name, content string) {
 	t.Helper()
 	layout := "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n"
@@ -40,7 +39,6 @@ func withTemplate(t *testing.T, rep *Reporter, name, content string) {
 		data[p] = &fstest.MapFile{Data: b}
 	}
 	rep.docs = &sedoc.Service{Std: data}
-	rep.CheckItems()
 	if _, err := rep.docs.ItemTemplate(name); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +90,7 @@ func TestItemFindingsPerField(t *testing.T) {
 // K-6
 func TestUnknownTemplate(t *testing.T) {
 	w := newWorld(t)
-	w.seed("docs/A1.md", "---\nid: A1\ntemplate: nosuch\n---\n")
+	w.seed("docs/A1.md", "---\nid: A1\ntemplate: requirment\n---\n")
 	w.seed("docs/plain.md", "---\nid: P1\ncolor: red\n---\nNo template: not checked.\n")
 	w.commit()
 	r, _ := templateRig(t, w)
@@ -101,10 +99,63 @@ func TestUnknownTemplate(t *testing.T) {
 	if !slices.Equal(ids(fs), []string{id}) {
 		t.Fatalf("findings/items: %v; want %s", ids(fs), id)
 	}
-	if f := fs[id]; f.Line != 3 || !strings.Contains(f.Cause, "nosuch") {
+	if f := fs[id]; f.Line != 3 || !strings.Contains(f.Cause, "requirment") {
 		t.Errorf("the finding: %+v", f)
 	}
 	q5(t, fs[id])
+}
+
+// Another tool has a field template too, and se-flow and SE have names with no template of SE. Only a slip of the hand is a finding.
+func TestATemplateOfAnotherTool(t *testing.T) {
+	for name, want := range map[string]string{"work-item": "", "finding": "", "decision": "", "home.html": "", "layouts/page": "",
+		"requirment": "write template: requirement in docs/a.md", "se-std/item/none": "fix template: in docs/a.md"} {
+		fs := CheckText("docs/a.md", []byte("---\ntemplate: "+name+"\ntitle: One\n---\nText.\n"), &sedoc.Service{Std: std.FS})
+		if want == "" && len(fs) != 0 || want != "" && (len(fs) != 1 || fs[0].Rule != RuleTemplateUnknown || !strings.HasPrefix(fs[0].Remedy, want)) {
+			t.Errorf("%s has the findings %+v; want %q", name, fs, want)
+		}
+	}
+}
+
+// What SE itself writes passes: each valid example of each item template, whole and as a draft, and a draft with nothing in it. With a wrong
+// field more, the remedy leaves a document that SE reads, and with no finding.
+func TestWhatSEWritesPasses(t *testing.T) {
+	docs := &sedoc.Service{Std: std.FS}
+	n := 0
+	for name, tp := range docs.ItemTemplates() {
+		instances := map[string]any{"an empty draft": map[string]any{}}
+		for k, v := range tp.Valid {
+			instances[k] = v
+		}
+		for example, v := range instances {
+			for _, state := range []string{sedoc.Draft, sedoc.Complete} {
+				if len(v.(map[string]any)) == 0 && state == sedoc.Complete {
+					continue
+				}
+				b, err := tp.Home(sedoc.Doc{Template: tp.Ref(), ID: "X1", State: state, Instance: v})
+				if err != nil {
+					t.Fatalf("%s, %s: %v", name, example, err)
+				}
+				n++
+				if fs := CheckText("docs/x.md", b, docs); len(fs) != 0 {
+					t.Errorf("%s, %s, %s:\n%s\n%+v", name, example, state, b, fs)
+				}
+				if name == "raid" { // chk-116 checks it
+					continue
+				}
+				bad := strings.Replace(string(b), "---\n", "---\ncolour: red\n", 1)
+				fs := CheckText("docs/x.md", []byte(bad), docs)
+				if len(fs) != 1 || !strings.HasPrefix(fs[0].Remedy, "remove colour from docs/x.md") || (fs[0].Severity == "warning") != (state == sedoc.Draft) {
+					t.Errorf("%s, %s, %s, with a wrong field: %+v", name, example, state, fs)
+				}
+				if _, err := sedoc.ReadHome([]byte(strings.Replace(bad, "colour: red\n", "", 1))); err != nil {
+					t.Errorf("%s, %s, after the remedy: %v", name, example, err)
+				}
+			}
+		}
+	}
+	if n < 20 {
+		t.Errorf("%d documents of SE were checked; want each example of each template", n)
+	}
 }
 
 // K-7
@@ -183,7 +234,6 @@ func TestCardItemChecksThroughTheGate(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
-	rep.CheckItems()
 	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
 	want := []string{"itm-005@docs/PS2.6.md#kind", "itm-006@docs/PS2.6.md#color", "itm-007@docs/PS2.6.md#estimate_min"}
@@ -270,7 +320,6 @@ func TestFacetsOfARequirement(t *testing.T) {
 		w.commit()
 		x, _ := w.start()
 		rep := NewReporter(w.port)
-		rep.CheckItems()
 		fs, _ := watchWith(t, w, x, rep).findings()
 		var want []string
 		if c.at != "" {

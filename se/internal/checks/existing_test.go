@@ -155,7 +155,7 @@ func TestAnEditThatReachesManyTests(t *testing.T) {
 		}
 		return fs, "tests: 279 open"
 	}
-	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "a/a.go"}`}, many)
+	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "a/a.go"}`}, nil, many)
 	if n := strings.Count(a.Result, "\n"); n > 8 || !strings.Contains(a.Result, "and 274 more of chk-034; remedy: se test\ntests: 279 open") {
 		t.Errorf("%d lines:\n%s", n, a.Result)
 	}
