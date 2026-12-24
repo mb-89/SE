@@ -73,7 +73,7 @@ var helpSource = regexp.MustCompile(`(?i)\bsource:\s*(?:chat|se)\b`)
 
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 //
-// guard.<name> is the level of a rule that looks before the act, by its name: a person can type it, also with *.
+// guard.<name> is the level of a rule that looks at a command, by its name: a person can type it, also with *.
 func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
 		return slices.DeleteFunc(slices.Clone(ss), func(s *msg.Settings) bool { return !ok(s) })
@@ -84,7 +84,7 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 	if name, ok := strings.CutPrefix(query, "guard."); ok && keyChars(query) {
 		keys := map[string]bool{}
 		for _, e := range es {
-			keys[api.LevelKey(e.ID.String())] = e.Doors && (like(name, e.Name) || like(name, e.Was))
+			keys[api.LevelKey(e.ID.String())] = slices.Contains(e.Doors, "command") && (like(name, e.Name) || like(name, e.Was))
 		}
 		return pick(func(s *msg.Settings) bool { return keys[s.Key] }), nil
 	}

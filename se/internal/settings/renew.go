@@ -43,7 +43,7 @@ func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool
 		old, part = rest[:i], rest[i+1:]
 	}
 	for _, x := range es {
-		if before && !x.Doors || finding && !before && x.Level == resolve.LevelBlock { // one that refuses had never the key of a finding
+		if before && !slices.Contains(x.Doors, "command") || finding && !before && x.Level == resolve.LevelBlock { // one that refuses had never the key of a finding
 			continue
 		}
 		if (old == "" || old != x.Was && old != x.Name) && (finding || old != x.ID.String() || x.Fixed == "" && part != "on") {

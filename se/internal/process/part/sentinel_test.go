@@ -228,6 +228,36 @@ func TestHookJudgesWrites(t *testing.T) {
 	}
 }
 
+// A rule of a text that the person sets to block stops the edit that brings a new break, before the file changes. A break that the file
+// had stops nobody, and at any other level the edit goes on.
+func TestABlockedRuleStopsANewBreak(t *testing.T) {
+	long := strings.Repeat("word ", 30) + "end.\n"
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	if err := tree.Seed("se.yaml", []byte("project:\n  name: proj\nrule.chk-009.level: block\n")); err != nil {
+		t.Fatal(err)
+	}
+	br, _ := liveIn(t, tree, "project:\n  name: proj\nrule.chk-009.level: block\n")
+	at, _ := br.At("")
+	if err := os.WriteFile(filepath.Join(at.Files.(files.Real).Root, "a.md"), []byte("# A\n\nOld: "+long+"\nShort.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		what, tool string
+		in         map[string]any
+		deny       bool
+	}{
+		{"a new file with a long sentence", "Write", map[string]any{"file_path": "b.md", "content": "# B\n\n" + long}, true},
+		{"an edit that brings one", "Edit", map[string]any{"file_path": "a.md", "old_string": "Short.", "new_string": "New: " + long}, true},
+		{"an edit beside an old one", "Edit", map[string]any{"file_path": "a.md", "old_string": "Short.", "new_string": "Shorter."}, false},
+		{"an edit of an old one, still long", "Edit", map[string]any{"file_path": "a.md", "old_string": "Old:", "new_string": "Older:"}, false},
+		{"a word of another rule, at its default", "Write", map[string]any{"file_path": "b.md", "content": "# B\n\nWe utilize it.\n"}, false},
+	} {
+		if d, reason, _ := decision(t, br.Route("claude", toolCall(c.tool, c.in), noHeader)); (d == "deny") != c.deny || c.deny && !strings.Contains(reason, "brings a new break") {
+			t.Errorf("%s: decision %q, reason %q; want a refusal: %v", c.what, d, reason, c.deny)
+		}
+	}
+}
+
 // A plain go test runs as se test, and the agent hears so. A call that is more than that is refused, with the line to run.
 // serves: F29.a
 func TestAPlainGoTestRunsAsSeTest(t *testing.T) {

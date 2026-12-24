@@ -9,7 +9,7 @@
     commands: []
     parameters: []
     rules:
-      - {id: chk-120, name: requirement.no-example, was: no-example, doors: [write], level: block, description: a requirement has no example, expects: an example, remedy: add one}
+      - {id: chk-120, name: requirement.no-example, was: no-example, doors: [write, command], level: block, description: a requirement has no example, expects: an example, remedy: add one}
       - {id: prc-016, name: git.force-push, doors: [command], level: block, description: a force push, expects: se push, remedy: call se push}
     help: []
   body: ""

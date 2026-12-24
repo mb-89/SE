@@ -127,7 +127,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	if f, ok := fs.(sio.Files); ok {
-		a.Words = doors.Words(f, ev)
+		a.Text, a.Words = doors.Edit(f, ev)
 		if p.Mark != nil {
 			a.Act = doors.Mark(f, ev, p.Mark)
 		}

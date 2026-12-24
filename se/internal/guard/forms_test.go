@@ -173,7 +173,10 @@ func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
 			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)
 		}
 	}
-	for name := range rules {
+	for name, r := range rules {
+		if !slices.Contains(r.Doors, "command") { // it reads a text, and has its cases in the checks
+			continue
+		}
 		if _, ok := guarded()[name]; ok == slices.Contains(other, name) {
 			t.Errorf("the rule %s: in the table %v; want it there, or in the list of the others", name, ok)
 		}

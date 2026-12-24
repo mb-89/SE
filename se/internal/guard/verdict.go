@@ -13,10 +13,11 @@ package guard
 import (
 	"cmp"
 	"fmt"
-	"se/internal/api"
+	"maps"
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -94,6 +95,9 @@ type Place struct {
 	// a call sends is not read (send.go).
 	Private func() (*private.List, error)
 	Repo    func(dir string) sio.VersionControl
+	// Breaks gives what the text breaks that the file p of the project does not break now, of the rules with these IDs, each entry by
+	// the ID of its rule; nil: no rule reads a text before it is written.
+	Breaks func(p, text string, rules []string) []line.Entry
 	// Card says whether the call is on the branch of an issue in a project that se-flow manages; nil: it is not.
 	Card func() bool
 }
@@ -423,10 +427,32 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	if x := e.sends(a, at); x != nil {
 		add(*x)
 	}
+	for _, x := range e.breaks(a, at) {
+		add(x)
+	}
 	if shell.Shell(a.Tool) {
 		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.file); n != "" {
 			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
 		}
+	}
+	return out
+}
+
+// breaks gives the new breaks of the text that the edit a writes, of the rules at block. A rule below it speaks after the edit.
+func (e *Element) breaks(a *msg.Action, at Place) (out []line.Entry) {
+	if a.Text == "" || at.Breaks == nil || len(a.Paths) == 0 {
+		return nil
+	}
+	sw, _ := e.switches(a.Session)
+	names := map[string]string{}
+	for name, r := range e.rules {
+		if l, _ := e.level(name, sw, at); l == resolve.LevelBlock {
+			names[r.ID] = name
+		}
+	}
+	for _, x := range at.Breaks(at.Path(a.Paths[0]), a.Text, slices.Sorted(maps.Keys(names))) {
+		x.Rule = names[x.Rule]
+		out = append(out, x)
 	}
 	return out
 }

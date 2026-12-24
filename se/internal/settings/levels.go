@@ -28,8 +28,11 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 		for _, raw := range list(it.Fields["rules"]) {
 			e, _ := raw.(map[string]any)
 			if id := text(e["id"]); id != "" {
-				out = append(out, errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Doors: len(list(e["doors"])) > 0,
-					Fixed: text(e["fixed"]), Was: text(e["was"])})
+				x := errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Fixed: text(e["fixed"]), Was: text(e["was"])}
+				for _, d := range list(e["doors"]) {
+					x.Doors = append(x.Doors, text(d))
+				}
+				out = append(out, x)
 			}
 		}
 	}
@@ -44,7 +47,7 @@ func levelParams(es []errid.Entry) []Param {
 			continue
 		}
 		alts := Levels()
-		if !e.Doors { // it sees what is done already, so critical is the highest
+		if len(e.Doors) == 0 { // it sees what is done already, so critical is the highest
 			alts = alts[:len(alts)-1]
 		}
 		for i, l := range alts {

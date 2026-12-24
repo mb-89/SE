@@ -112,7 +112,7 @@ func source(es []registered) ([]byte, error) {
 			}
 			fmt.Fprintf(&b, "\t\t{ID: %s, Name: %q, Level: %q", Name(e.Name), e.Name, e.Level)
 			if len(e.Doors) > 0 {
-				b.WriteString(", Doors: true")
+				fmt.Fprintf(&b, ", Doors: %#v", e.Doors)
 			}
 			for _, f := range [][2]string{{"Fixed", e.Fixed}, {"Expects", e.Expects}, {"Was", e.Was}} {
 				if f[1] != "" {

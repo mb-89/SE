@@ -44,6 +44,7 @@ package msg
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string) // the chat the action comes from
+	text?:  string @go(,type=string) // the file of paths as an edit will leave it: a rule at block can look before it is written
 	words?: bool // an edit that leaves the data of a document as it is, and changes only the words around it
 }
 

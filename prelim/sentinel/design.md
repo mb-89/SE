@@ -76,7 +76,7 @@ Slow rules never hold up an act:
 
 - The sentinel has two parts, each in a process of its own. The first one answers before an act. It holds only the rules for a command and for one file. The second one runs the rest: the whole project, the tests, the prose of all files.
 - The first part never waits for the second one. It reads the findings that stand.
-- The rules for one file get half a second in all. After that the act goes on, and the finding comes after it.
+- When the rules for one file take longer than the hook waits, the act goes on, and the finding comes after it.
 
 Measured on this repository, each file as a call of its own, with a break added to it:
 

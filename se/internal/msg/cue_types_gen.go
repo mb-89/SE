@@ -63,6 +63,8 @@ type Action struct {
 
 	Session string `json:"session,omitzero"`
 
+	Text string `json:"text,omitzero"`
+
 	Words bool `json:"words,omitzero"`
 }
 

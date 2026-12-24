@@ -7,8 +7,8 @@ type Entry struct {
 	Level string // info, warning, error or critical, until the person sets rule.<id>.level
 	// Fixed says why nobody can turn it down: what was asked cannot go on. "" is a rule, whose level the person sets.
 	Fixed string
-	// Doors says that the rule looks before an act, so that it can block it.
-	Doors bool
+	// Doors are where the rule looks before an act, so that it can block it: write, command.
+	Doors []string
 	// Expects is what a rule expects, for its findings.
 	Expects string
 	// Was is the ID that it had in the settings before; "" for none.

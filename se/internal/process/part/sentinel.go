@@ -1,6 +1,7 @@
 package part
 
 import (
+	"fmt"
 	"path"
 	"path/filepath"
 	"slices"
@@ -76,12 +77,21 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
+			Breaks:   func(p, text string, rules []string) []line.Entry { return breaks(x, p, text, rules) },
 			Flow:     flow,
 			Card: func() bool {
 				branch, err := x.VCS.Branch()
 				return err == nil && state.CardBranch(branch) && flow()
 			}}, done
 	}), nil
+}
+
+// breaks gives guard.Place.Breaks over the files of x.
+func breaks(x sio.IO, p, text string, rules []string) (out []line.Entry) {
+	for _, f := range checks.NewIn(x, p, text, rules) {
+		out = append(out, line.Entry{Rule: f.Rule, Cause: fmt.Sprintf("the edit brings a new break into %s, line %d: %s", p, f.Line, f.Cause), Remedy: f.Remedy})
+	}
+	return out
 }
 
 // limit gives the bytes from which a new file in a commit is large (checks.Big).

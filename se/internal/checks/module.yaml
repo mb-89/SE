@@ -105,6 +105,7 @@ gone: [24, 112, 117]
 rules:
   - id: chk-001
     name: requirement.example
+    doors: [write]
     description: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
     remedy: write one input and the output you expect into the check of the requirement
     level: warning
@@ -153,6 +154,7 @@ rules:
     was: dep-002
   - id: chk-009
     name: prose.sentence
+    doors: [write]
     description: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100).
     remedy: split the sentence
     level: warning
@@ -166,6 +168,7 @@ rules:
     fixed: no program checks this rule yet
   - id: chk-011
     name: prose.words
+    doors: [write]
     description: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
     remedy: use the word that the finding names
     level: warning
@@ -220,6 +223,7 @@ rules:
     level: warning
   - id: chk-021
     name: issuerefs.defers
+    doors: [write]
     description: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away.
     remedy: say in the sentence what the issue says, and keep the reference only as a pointer
     level: warning
@@ -227,6 +231,7 @@ rules:
     was: issuerefs.defers
   - id: chk-022
     name: issuerefs.bare
+    doors: [write]
     description: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue.
     remedy: write what the issue says in words, and keep the reference only as a pointer
     level: warning
@@ -269,6 +274,7 @@ rules:
     was: trc-001
   - id: chk-029
     name: contract.unused
+    doors: [write]
     description: Every contract of the project is used by an element; a contract with no user is work for nothing.
     remedy: let an element use the contract, or take it out
     level: error
@@ -276,6 +282,7 @@ rules:
     was: des-004
   - id: chk-030
     name: link.broken
+    doors: [write]
     description: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
     remedy: correct the link, or add the file
     level: warning
@@ -283,6 +290,7 @@ rules:
     was: doc-001
   - id: chk-031
     name: prose.table
+    doors: [write]
     description: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
     remedy: write the header row that the finding names
     level: warning
@@ -290,6 +298,7 @@ rules:
     was: doc-003
   - id: chk-032
     name: step.heading
+    doors: [write]
     description: Each output of a step has every heading of the step's template, so that a reviewer finds each part.
     remedy: add the heading that the finding names
     level: warning
@@ -297,6 +306,7 @@ rules:
     was: tpl-001
   - id: chk-033
     name: module.block
+    doors: [write]
     description: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing.
     remedy: call the module that the finding names
     level: error
@@ -332,6 +342,7 @@ rules:
     was: se-001
   - id: chk-038
     name: format.missing
+    doors: [write]
     description: Every file that SE stores starts with its format line, so that a later SE can read it.
     remedy: restore the file from Git, or add the line that the finding names
     level: error
@@ -743,6 +754,7 @@ rules:
     fixed: one version names one release
   - id: chk-106
     name: release.record-form
+    doors: [write]
     description: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
     remedy: correct the field that the finding names, or restore the file from Git
     level: error
@@ -755,12 +767,14 @@ rules:
     expects: the build has the structure of step 5.5 (F57.f)
   - id: chk-108
     name: file.form
+    doors: [write]
     description: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
     remedy: write the file again in this form
     level: error
     expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
   - id: chk-109
     name: language.new
+    doors: [write]
     description: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
     remedy: write it in a language of the project, or let the person add the language to checks.languages
     level: error
@@ -785,6 +799,7 @@ rules:
     expects: each operation with a budget of cost stays within it
   - id: chk-113
     name: report.answer
+    doors: [write]
     description: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
     remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself
     level: warning
@@ -797,6 +812,7 @@ rules:
     expects: "a join has what each parent added, or a message of the push names what goes"
   - id: chk-116
     name: stored.entry
+    doors: [write]
     description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
     remedy: correct the entry as the finding says, or let se raid write it
     level: error
