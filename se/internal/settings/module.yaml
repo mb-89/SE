@@ -483,7 +483,7 @@ help:
     see: [cfg set]
   - topic: add component
     kind: topic
-    text: "SE has no catalogue of components. There are two ways to add your own. A tool file is one HTML file, such as se-flow, with an entry under components in se.yaml: se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component of your own is a folder on this machine that Git holds: a program that runs beside SE for this one project. It adds no command to se and no tool to the agent: for that, make a tool file, which is much less work. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
+    text: "SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file, such as se-flow, with an entry under components in se.yaml. se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component in a folder is for a program that lives in the hub: it runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
       The folder has component.yaml with the line name: <name>, a copy of the file RUNME.cmd of SE, and a se.yaml with the section runme:. need: names the programs it needs, prepare: builds it, and run: starts it, as in run: $here/tool serve. The values take no quotes, and the head of RUNME.cmd says more.
       Name it in se.yaml of your project, components: {<name>: {version: \"^1.0\"}}, then run se/RUNME.cmd setup install --editable <folder>, and after each change there se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and whether each runs. To take one away, take its line out of se.yaml, then se/RUNME.cmd setup remove <name>. se cfg set component.<name> off --project --why \"<why>\", and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml."
     see: [cfg set]
@@ -505,7 +505,7 @@ help:
     see: [requirements]
   - topic: component
     kind: term
-    text: "A component is a part that one project adds to SE, by an entry under components: in its se.yaml: a tool file, or a program from a folder of this machine. You write the entry yourself: SE lets no agent change that file. se help add component says how you add one, switch it off and take it away."
+    text: "A component is a part that one project adds to SE, by an entry under components: in its se.yaml: a tool file, or, for a program that lives in the hub, a folder of this machine. You write the entry yourself: SE lets no agent change that file. se help add component says how you add one, switch it off and take it away."
     see: [cfg set]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
