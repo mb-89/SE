@@ -132,7 +132,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		}
 		scope, p, done = "project", projectFile, "set for the project; committed"
 		write = schema.setProject
-		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: trailerReason, Value: reason}}
+		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
 	}
 	l, refused := layerFor(x, scope, chat)
 	if refused != nil {
@@ -511,7 +511,7 @@ func changedSettings(x sio.IO, es []entry) []string {
 		for _, c := range log {
 			if k, _, _ := strings.Cut(c.Trailers.Get("SE-Setting"), "="); k == e.key {
 				if c.Trailers.Get("SE-Setting") == e.key+"="+e.text {
-					note = "since " + c.Date.UTC().Format("2 Jan") + ", by the person: reason " + c.Trailers.Get(trailerReason)
+					note = "since " + c.Date.UTC().Format("2 Jan") + ", by the person: reason " + c.Trailers.Get("SE-Reason")
 				}
 				break
 			}
