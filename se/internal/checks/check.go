@@ -274,7 +274,7 @@ type Result struct {
 	Found  []Finding `json:"found"`
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
-	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Due    int       `json:"due"`             // the files that the owner did not check yet, or 1 while the open looks are not known: ask again
 	Lost   string    `json:"lost,omitempty"`  // why the first look of the owner at the project failed, for an ask with looks
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
