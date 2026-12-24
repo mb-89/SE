@@ -1,0 +1,162 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"se/internal/checks"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/release"
+	"se/internal/state"
+)
+
+// This file is what the hooks of Git ask of SE (state.SetHooks).
+
+// releaseBranch gives the release branch in the chat, by the settings of x.
+func releaseBranch(x sio.IO, keys state.Schema, chat string) string {
+	v, _ := state.Read(x, keys, chat).Get(release.BranchKey)
+	branch, _ := v.Value.(string)
+	return branch
+}
+
+// setHooks makes SE's hooks of Git in the SE project of x, and gives the lines that say what moved and what is missing, "" for nothing.
+func setHooks(x sio.IO, chat string) string {
+	if state.Mode(x) != "SE" {
+		return ""
+	}
+	branch := releaseBranch(x, schema(), chat)
+	moved, missing := state.StartHooks(x, branch)
+	return strings.Trim(moved+"\n"+missing, "\n")
+}
+
+// gitHook answers a hook of Git (state.SetHooks): it asks the sentinel about the act in args. 1 refuses it, 2 says that nobody
+// judged it, and Git goes on.
+//
+// The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
+// merge brings are the further words. This process looks, and the
+// sentinel hears only of what no commit takes: it knows the levels of the rules. The act sent is the look at what a push sends.
+func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
+	if state.Mode(x) != "SE" {
+		return 0
+	}
+	chat := x.Env[harness.SessionVar]
+	if len(args) == 4 && args[0] == "sent" { // the remote, the commit that goes out, and the one that the branch has there
+		out, err := checks.PushTakes(x, args[1], args[2], args[3], x.Env[harness.SessionVar])
+		if cause, remedy := out.Doubt(); err == nil && cause != "" {
+			fmt.Fprintln(stderr, "se: warning: "+cause+"; remedy: "+remedy)
+		}
+		for _, e := range out.Maybe {
+			fmt.Fprintln(stderr, "se: warning: "+e.Cause+"; remedy: "+e.Remedy)
+		}
+		return eachTaken(x, out.Taken, err, stderr)
+	}
+	if len(args) == 0 || args[0] != "files" {
+		return judged(x, args, stderr)
+	}
+	b, err := io.ReadAll(stdin)
+	if err != nil {
+		fmt.Fprintln(stderr, "se: the files of the commit do not read ("+err.Error()+")")
+		return 2
+	}
+	files, err := stagedIn(string(b))
+	if err != nil {
+		fmt.Fprintln(stderr, "se: "+err.Error())
+		return 2
+	}
+	no, err := checks.CommitTakes(x, files, slices.DeleteFunc(slices.Clone(args[1:]), func(a string) bool { return a == "" }), chat)
+	return eachTaken(x, no, err, stderr)
+}
+
+// stagedIn reads what git diff --cached --raw -z says: ":<mode> <mode> <blob> <blob> <letter>", a NUL, the path and a NUL for each file.
+func stagedIn(raw string) (out []checks.Staged, err error) {
+	words := strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00")
+	if raw == "" {
+		return nil, nil
+	}
+	for i := 0; i < len(words); i += 2 {
+		f := strings.Fields(words[i])
+		if len(f) != 5 || f[0][0] != ':' || i+1 == len(words) {
+			return nil, fmt.Errorf("git named the files of the commit in a form that SE does not know: %q", words[i])
+		}
+		is := checks.Staged{Path: words[i+1], Blob: f[3], Was: f[2]}
+		if f[0] == ":000000" {
+			is.Was = ""
+		}
+		switch f[1] {
+		case "160000": // a submodule
+			continue
+		case "000000":
+			is.Blob = ""
+		}
+		out = append(out, is)
+	}
+	return out, nil
+}
+
+// eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
+func eachTaken(x sio.IO, taken []checks.Taken, err error, stderr io.Writer) int {
+	if err != nil {
+		fmt.Fprintln(stderr, "se: SE did not look at the files ("+vcs.Line(err)+")")
+		return 2
+	}
+	code := 0
+	for _, no := range taken {
+		code = worse(code, judged(x, []string{"files", no.Rule, no.Cause, no.Remedy}, stderr))
+	}
+	return code
+}
+
+// worse gives the answer that counts of two of gitHook: a refusal, then an act that nobody judged.
+func worse(a, b int) int {
+	if a == 1 || b == 1 {
+		return 1
+	}
+	return max(a, b)
+}
+
+// judged asks the sentinel about the act in args.
+func judged(x sio.IO, args []string, stderr io.Writer) int {
+	v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
+	switch {
+	case err != nil:
+		fmt.Fprintln(stderr, "se: "+err.Error())
+		return 2
+	case !v.Allow:
+		fmt.Fprintln(stderr, "se: "+v.Guard+": "+v.Cause+"; expected: "+v.Expectation+"; remedy: "+v.Remedy)
+		return 1
+	case v.Guard != "" && v.Cause != "":
+		fmt.Fprintln(stderr, "se: warning: "+v.Reason)
+	}
+	return 0
+}
+
+// askSentinel asks the sentinel of x for its verdict on a.
+func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
+	if x.Hub == nil {
+		return nil, errors.New("no hub in this run")
+	}
+	p, err := x.Hub.Port(cli.ModuleName)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := p.Call(guardCheck, a)
+	if err != nil {
+		return nil, err
+	}
+	if len(ms) == 1 {
+		if v, ok := ms[0].(*msg.Verdict); ok {
+			return v, nil
+		}
+	}
+	return nil, errors.New(guardCheck + " gave no verdict")
+}
+
+// guardCheck is the request that the sentinel answers.
+const guardCheck = "guard/check"

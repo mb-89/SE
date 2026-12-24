@@ -79,7 +79,7 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 		return nil, ev
 	}
 	last := b.Above.Last(ev.Chat)
-	cs := guard.Calls(a, env, b.Folder)
+	cs := guard.Calls(a, env)
 	of := map[int]string{} // the project to put into the line, by the call
 	for i, c := range cs {
 		dir, ps := b.above(c.Dir)

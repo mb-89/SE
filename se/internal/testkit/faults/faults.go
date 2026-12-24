@@ -252,6 +252,20 @@ func (g git) Deepen(remote string, by int, cut []string) (err error) {
 	return g.VersionControl.Deepen(remote, by, cut)
 }
 
+func (g git) Carries(remote, id, far string, most int) (r0 sio.Cargo, err error) {
+	if err = g.d.fails("Carries"); err != nil {
+		return
+	}
+	return g.VersionControl.Carries(remote, id, far, most)
+}
+
+func (g git) Object(name string, most int) (r0 int64, r1 []byte, err error) {
+	if err = g.d.fails("Object"); err != nil {
+		return
+	}
+	return g.VersionControl.Object(name, most)
+}
+
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) (r0 []string, r1 []sio.Sent, err error) {
 	if err = g.d.fails("Outgoing", remote, ref); err != nil {
 		return
@@ -371,11 +385,11 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 	return g.VersionControl.DefaultBranch()
 }
 
-func (g git) Upstream(b string) (r0 string, r1 string, err error) {
-	if err = g.d.fails("Upstream", b); err != nil {
+func (g git) SetHooks(script string, names ...string) (r0 map[string]string, err error) {
+	if err = g.d.fails("SetHooks"); err != nil {
 		return
 	}
-	return g.VersionControl.Upstream(b)
+	return g.VersionControl.SetHooks(script, names...)
 }
 
 func (g git) Shallow() (r0 bool, err error) {

@@ -121,7 +121,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
-		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at,
+		Holder: world.Disk(h.Memory, env, "").Holder, At: at,
 		Late: func(chat, agent string, every bool) string { // the next call of the chat can be in another project
 			mu.Lock()
 			all := slices.Collect(maps.Values(desks))

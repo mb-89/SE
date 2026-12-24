@@ -167,7 +167,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--no-verify", "origin", "work"))
 	r := registered(t, "git.no-verify")
-	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||
+	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the hooks of Git that judge a commit and a push" ||
 		v.Expectation != r.Expectation || v.Remedy != r.Remedy || !strings.Contains(v.Reason, v.Cause) ||
 		!strings.Contains(v.Reason, r.Remedy) || v.Override != `se cfg set guard.git.no-verify off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want let through by git.no-verify with its cause, expectation and remedy", v)

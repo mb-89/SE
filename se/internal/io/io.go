@@ -156,8 +156,30 @@ type Added struct {
 	Text string
 }
 
+// Carried is a file as one commit of a push brings it: a text that the remote does not have.
+type Carried struct {
+	Commit, Path, Blob string
+	Size               int64
+	Was                int64 // the size that it had before the commit, the largest of the parents; -1: it was not there
+	Last               bool  // the last commit of the push has it so
+	Elsewhere          bool  // another remote that this clone knows has the commit; looked at only where the Cargo is not Known
+}
+
+// Cargo is what the commits of a push bring.
+type Cargo struct {
+	Files []Carried // from the oldest commit on
+	All   bool      // no commit was left out
+	Known bool      // this clone knows a commit of the remote below them: else nobody here knows what the remote has
+	Joins bool      // a join of branches is among the commits
+	From  string    // the commit of the remote on which they stand, where they are one line with no join; else ""
+}
+
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
+
+// GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
+// with the ref of the remote, commit and merge with the branch here, record with the line of the message.
+const GitHook = "git hook"
 
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
 // paths of C41 count as ignored, with or without a .gitignore: no answer names them and no commit takes them. Its
@@ -250,6 +272,15 @@ type VersionControl interface {
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
+	// Carries gives what a push of the commit id to the remote brings, where far is the commit that the branch has there, "" or zeros for
+	// none: the files that the commits change which no branch of the remote has here, and not far. A text that the remote has under another
+	// name is not among them. Of a join these are the files that no parent has so. It reads the newest most commits. Where this clone does
+	// not know what the remote has, each file says whether another remote has its commit.
+	Carries(remote, id, far string, most int) (Cargo, error)
+	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
+	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
+	Object(name string, most int) (size int64, start []byte, err error)
+
 	// Branch.
 
 	Branch() (string, error)
@@ -261,9 +292,6 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
-	// Upstream gives what a pull with no words takes into the local branch b: the remote and the branch there; "" and "":
-	// b has none set.
-	Upstream(b string) (remote, branch string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
@@ -294,6 +322,11 @@ type VersionControl interface {
 
 	// Exchange.
 
+	// SetHooks makes script each of the named hooks of Git (githooks(5)) in the repository, for all its working trees. It replaces only
+	// a hook that SE wrote, which its second line tells. others gives what the repository has in place of a name, and that
+	// stays: a hook of its own, or a folder of hooks that its settings name. An error stops at that hook.
+	SetHooks(script string, names ...string) (others map[string]string, err error)
+
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
 	// AddRemote names a remote and its URL. A remote of that name there already is an error (VC1.4).
@@ -319,11 +352,8 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
-	// Hooks gives the folder of hooks that the clone names (core.hooksPath), "" for none, and whether a hook
-	// pre-push stands where Git looks now.
-	Hooks() (folder string, there bool, err error)
-	// SetHooks names the folder of hooks for this clone, and lets Git run the hooks in it.
-	SetHooks(folder string) error
+	// SetConfig writes a setting of Git for this clone; "" takes it away.
+	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)
 }

@@ -76,6 +76,22 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 	}
 }
 
+// Repository gives the repository that a tool of GitHub works on, as OWNER/REPO; "" where its input does not name both.
+func Repository(args []string) string {
+	of := func(name string) string {
+		for _, a := range args {
+			if v, ok := strings.CutPrefix(a, name+"="); ok {
+				return v
+			}
+		}
+		return ""
+	}
+	if of("owner") == "" || of("repo") == "" {
+		return ""
+	}
+	return of("owner") + "/" + of("repo")
+}
+
 // reads says whether the name of a tool is that of one that only reads.
 func reads(name string) bool {
 	for _, p := range []string{"get_", "list_", "search_"} {

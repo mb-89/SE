@@ -231,6 +231,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return each(ps, stdin, stdout, stderr, x, alone)
 	}
+	if len(args) > 1 && args[0] == "hook" && state.GitHooks()[args[1]] != "" {
+		return gitHook(x, args[2:], stdin, stderr)
+	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
@@ -461,7 +464,11 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev)
+		if line := setHooks(x, ev.Chat); line != "" {
+			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
+		}
+		return a
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":

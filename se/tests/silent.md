@@ -21,8 +21,7 @@ Each of these must say one day that something was not checked.
 | `process/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the guard does not say it. |
 | `process/part/sentinel.go Foreign: guard.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
 | `process/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no guard on that branch while its settings do not read. |
-| `process/part/sentinel.go Sentinel: checks.Handovers` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
-| `process/part/sentinel.go Sentinel: checks.Retros` | the commit takes no handover and no retro | A commit passes while Git is slow. se push looks for a handover again, and not for a retro. |
+| `checks/handover.go LineTakes: private` | HEAD holds none of the files | It is the strict side: each file counts as new. |
 | `process/part/steps.go Steps: h.Port` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Watch` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Write` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
@@ -52,7 +51,8 @@ Each of these must say one day that something was not checked.
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
 | `checks/big.go AllowedIn: ls.Get` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go Stops: Get` | the rule stops the push | It is the strict side. |
+| `checks/big.go holds: h.x.VCS.Object` | HEAD does not hold it so large | It is the strict side: the file counts as new. |
+| `checks/big.go AtPush: Get` | the rule stops the push | It is the strict side. |
 | `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
@@ -80,6 +80,12 @@ Each of these must say one day that something was not checked.
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `guard/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `guard/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
+| `guard/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
+| `guard/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `guard/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
+| `guard/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `guard/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `guard/send.go pushes: g.DefaultBranch` | Git names no default branch | The first remote counts then, and its own error stops the push. |
@@ -139,6 +145,8 @@ Each of these must say one day that something was not checked.
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
+| `state/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
+| `state/githooks.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
 | `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
 | `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |

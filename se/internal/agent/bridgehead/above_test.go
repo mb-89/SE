@@ -50,7 +50,10 @@ func (b Bridge) post(t *testing.T, event string, more map[string]any) string {
 
 // Each call tells in which repository it works, and one that works in none changes nothing.
 func TestACallAboveProjectsIsRemembered(t *testing.T) {
-	b, last, _ := three(t)
+	b, last, hubs := three(t)
+	for _, n := range []string{"ant", "bee"} { // the end of a call of the shell
+		hubs[n].Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+	}
 	for _, c := range []struct{ line, want string }{
 		{"ls", ""}, {"cd ant && ls", "/w/ant"}, {"ls", "/w/ant"}, {"git -C bee status", "/w/bee"}, {"cd cat && ls", "/w/cat"},
 	} {

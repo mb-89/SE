@@ -13,7 +13,7 @@ import (
 // writeTools are the harness tools that write the file their input names; any other tool with a path reads it.
 func writeTools() []string { return []string{"Write", "Edit", "MultiEdit", "NotebookEdit"} }
 
-// read gives what the rules of a write, a link, a push and a commit find in the action: a line of a shell, or a tool
+// read gives what the rules of a write, a link, a push and a commit find in the action: a line of bash, or a tool
 // that writes a file. A shell target is taken in its real folder: ~, $HOME, cd, env -C, sudo -D and git -C lead it
 // there. Without a place, or for any other tool, it finds nothing.
 func (e *Element) read(a *msg.Action, at Place) []line.Entry {
@@ -27,8 +27,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	var rd line.Reading
 	switch l, sh := line.Of(a); {
 	case sh:
-		there := func(t string) bool { return at.Files.Folder(at.Path(cmp.Or(t, "."))) }
-		rd = line.Read(l, at.Env, rel, there, e.writes, e.commands)
+		rd = line.Read(l, at.Env, rel, e.writes, e.commands)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		rd = line.Written(a.Paths[0], rel, e.writes)
 	default:
@@ -49,6 +48,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		}
 		out = append(out, h.Entry)
 	}
+	if at.Unhooked {
+		out = append(out, e.unhooked(rd, rel, at)...)
+	}
 	if rd.Commits && at.Adds != nil {
 		out = append(out, at.Adds(rd)...)
 	}
@@ -64,14 +66,13 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t), slices.Contains(rd.Gone, t)); x != nil {
-			x.Hint = rd.Hints[t]
 			out = append(out, *x)
 		}
 	}
 	for _, l := range rd.Links { // E6: a link in the repository to outside it
 		_, in := rel(l[0])
 		if _, to := rel(l[1]); in && !to {
-			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository", Hint: rd.Hints[l[0]]})
+			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository"})
 		}
 	}
 	return out
@@ -131,15 +132,14 @@ func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
 	return &y
 }
 
-// Calls gives the calls of se in the shell line of a, each with its folder absolute, with the environment env. there says
-// whether an absolute path is a folder; nil: each is.
-func Calls(a *msg.Action, env map[string]string, there func(abs string) bool) []line.Call {
+// Calls gives the calls of se in the shell line of a, each with its folder absolute, with the environment env.
+func Calls(a *msg.Action, env map[string]string) []line.Call {
 	l, ok := line.Of(a)
 	if !ok {
 		return nil
 	}
 	x := sio.IO{Dir: a.Cwd}
-	cs := line.Calls(l, env, func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) })
+	cs := line.Calls(l, env)
 	for i := range cs {
 		cs[i].Dir = x.Path(cmp.Or(cs[i].Dir, "."))
 	}
@@ -147,18 +147,17 @@ func Calls(a *msg.Action, env map[string]string, there func(abs string) bool) []
 }
 
 // Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
-// that holds one of them judges the action. there says whether an absolute path is a folder; nil: each is.
-func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []string {
+// that holds one of them judges the action.
+func Where(a *msg.Action, env map[string]string) []string {
 	var out []string
-	x := sio.IO{Dir: a.Cwd}
-	in := func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) }
 	switch l, sh := line.Of(a); {
 	case sh:
-		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, in, nil, nil)
+		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)
 	}
+	x := sio.IO{Dir: a.Cwd}
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
 	}
@@ -177,7 +176,7 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	var writes, gone []string
 	switch l, sh := line.Of(a); {
 	case sh:
-		rd := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil)
+		rd := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil)
 		writes, gone = rd.Targets, rd.Gone
 	case slices.Contains(writeTools(), a.Tool):
 		writes = a.Paths

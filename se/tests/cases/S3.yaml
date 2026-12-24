@@ -347,21 +347,15 @@
   level: system
   reqs: [F28]
   needs: [E6]
-  kind: hook
+  kind: cli
   setup:
     - se_project: {}
   run:
-    hook: PreToolUse
-    event:
-      session_id: c1
-      hook_event_name: PreToolUse
-      tool_name: Bash
-      tool_input:
-        command: git commit -m 'add the tool'
-      tool_use_id: toolu_test
+    cmd: se hook commit-msg commit refs/heads/main
   want:
     exit: 0
-    stdout_contains: [se <step>]
+    stderr_contains: [se <step>]
     unchanged: [.se]
   status: ready
+  note: SE's hook commit-msg of Git asks this where the commit happens, whatever the line that the agent wrote.
   wave: 3

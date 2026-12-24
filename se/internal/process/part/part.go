@@ -47,7 +47,7 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	if err != nil {
 		return func() {}
 	}
-	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
+	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env, Install: sio.Home(env) + "/.se"}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	go state.Flow(g) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before

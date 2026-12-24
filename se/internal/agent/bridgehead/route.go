@@ -28,7 +28,7 @@ import (
 // once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
 // session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
 func filters() map[string]bool {
-	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
+	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "PostToolUseFailure": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
 		"UserPromptSubmit": true, "UserPromptExpansion": true}
 }
 
@@ -90,8 +90,6 @@ type Bridge struct {
 	Above *Above
 	// Scans says whether SE has projects below the folder, so that the calls of a session there count too (Missed); nil: no.
 	Scans func(cwd string) bool
-	// Folder says whether an absolute path is a folder now; nil: each is.
-	Folder func(abs string) bool
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
@@ -411,7 +409,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 			b.Above.Take(ev.Chat, last)
 		}
 	}()
-	for _, abs := range guard.Where(a, env, b.Folder) {
+	for _, abs := range guard.Where(a, env) {
 		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
 			own, last = true, p.Top
 			continue

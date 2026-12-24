@@ -68,6 +68,7 @@ func Lines() map[string]string {
 		"many removals":            "rm -rf" + many(4900, " d/a#") + push,
 		"many repositories":        many(900, "git -C /x# push;") + push,
 		"many pushes":              r("git push origin x;", 1000) + push,
+		"many pushes that differ":  many(1000, "git push origin x#;") + push,
 		"many words":               "echo" + r(" a", 4980) + push,
 		"many variables, all read": r("a=b;", 2300) + push,
 		"many tests by hand":       r("go test ./x;", 1200) + push,

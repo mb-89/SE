@@ -1,0 +1,119 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/testkit/real"
+)
+
+// SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
+// agent's push of the release branch is then stopped where Git does it, from a script that no line shows; a rule at warn lets a
+// commit on main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
+// daemon the hook finds one again.
+func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
+	r := newFaultRig(t)
+	far := filepath.Join(filepath.Dir(r.proj), "far.git")
+	sh := func(agent, line string) (string, bool) {
+		c := exec.Command("sh", "-c", line)
+		c.Dir = r.proj
+		c.Env = append(slices.Clone(r.env), "CLAUDECODE="+agent, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		out, err := c.CombinedOutput()
+		return string(out), err == nil
+	}
+	must := func(line string) {
+		t.Helper()
+		if out, ok := sh("", line); !ok {
+			t.Fatalf("%s: %s", line, out)
+		}
+	}
+	must("git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '" + filepath.ToSlash(far) + "' && git remote add origin '" + filepath.ToSlash(far) + "' && git push -q origin main && git checkout -q -b work && git commit -q --allow-empty -m work")
+	for _, n := range []string{"commit-msg", "post-merge", "pre-push"} {
+		if _, err := os.Stat(filepath.Join(r.proj, ".git", "hooks", n)); err != nil {
+			t.Errorf("no hook after the first call: %v", err)
+		}
+	}
+	must("git worktree add -q ../tree -b tree && git clone -q '" + filepath.ToSlash(far) + "' ../copy")
+	beside := func(name string) string { return filepath.Join(filepath.Dir(r.proj), name) }
+	r.post(beside("copy"), "PreToolUse", "Bash", map[string]any{"command": "ls"}) // a new working tree has the hooks at once, a clone at its first call
+	for _, name := range []string{"tree", "copy"} {
+		if out, ok := sh("1", "cd ../"+name+" && git push -q origin HEAD:refs/heads/release"); ok || !strings.Contains(out, "se: git.push-release: ") {
+			t.Errorf("the push from %s: it worked: %v: %s", name, ok, out)
+		}
+	}
+	must("echo 'git push -q origin HEAD:refs/heads/release' > .git/x.sh")
+	if out, ok := sh("1", "sh .git/x.sh"); ok || !strings.Contains(out, "se: git.push-release: ") || !strings.Contains(out, "remedy: se release") {
+		t.Errorf("the push of the release branch: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git push -q origin HEAD:main"); ok || !strings.Contains(out, "git.push-dev") {
+		t.Errorf("the push of main: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git checkout -q main && git commit -q --allow-empty -m x && git checkout -q work"); !ok || !strings.Contains(out, "git.dev-branch warns") {
+		t.Errorf("a commit on main: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git commit -q --allow-empty -m x -m 'SE-Fits: R1'"); ok || !strings.Contains(out, "git.record") {
+		t.Errorf("a record by hand: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "echo x > handover.md && git add handover.md && git commit -q -m x"); ok || !strings.Contains(out, "git.handover") {
+		t.Errorf("a commit of a handover: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git rm -q --cached handover.md && rm handover.md && echo y > y.txt && git add y.txt && git commit -q -m x"); !ok || strings.Contains(out, "se: ") {
+		t.Errorf("a commit of a text: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("", "sh .git/x.sh && git push -q origin :refs/heads/release"); !ok || strings.Contains(out, "se: ") {
+		t.Errorf("the person's push: it worked: %v: %s", ok, out)
+	}
+	kill(t, r.pid())
+	if out, ok := sh("1", "sh .git/x.sh"); ok {
+		t.Errorf("after the daemon ended: the push worked: %s", out)
+	}
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      checks:\n        guard.git.push-release: {value: \"off\", why: a test}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, ok := sh("1", "sh .git/x.sh"); !ok {
+		t.Errorf("the rule is off: %s", out)
+	}
+}
+
+// SE_REAL=1: a program that no reader of a line knows changes the settings, and the hook after the call tells it; after a call that
+// failed too.
+func TestRealTheLookAfterACall(t *testing.T) {
+	r := newFaultRig(t)
+	p := filepath.Join(r.proj, "se.yaml")
+	was, _ := os.ReadFile(p)
+	for _, event := range []string{"PostToolUse", "PostToolUseFailure"} {
+		in := map[string]any{"command": "python3 set.py se.yaml"}
+		if got := r.post(r.proj, "PreToolUse", "Bash", in); strings.Contains(got, "deny") {
+			t.Fatalf("before the call: %s", got)
+		}
+		if err := os.WriteFile(p, []byte("project:\n  name: other\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := r.post(r.proj, event, "Bash", in)
+		if b, _ := os.ReadFile(p); string(b) == string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, "tell the person") {
+			t.Errorf("%s: %s; se.yaml: %s", event, got, b)
+		}
+		if err := os.WriteFile(p, was, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o := real.NewOpens(t, r.proj) // a call that names the file and changes nothing opens it no more: its size and time are enough
+	in := map[string]any{"command": "python3 read.py se.yaml"}
+	old := time.Now().Add(-time.Hour) // a file that is written just now is read once more (files.Memory)
+	if err := os.Chtimes(p, old, old); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	r.post(r.proj, "PreToolUse", "Bash", in)
+	o.Take()
+	r.post(r.proj, "PreToolUse", "Bash", in)
+	r.post(r.proj, "PostToolUse", "Bash", in)
+	if n := o.Take()["se.yaml"]; n > 0 {
+		t.Errorf("%d opens of se.yaml for a call that changed nothing", n)
+	}
+}
