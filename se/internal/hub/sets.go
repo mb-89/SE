@@ -118,22 +118,18 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 		}
 		next[g] = append(next[g], m)
 	}
-	puts := map[string][]byte{} // each entry is checked before the first is written: a refused change writes nothing
+	entries := map[string][]byte{} // each entry is checked before the first is written: a refused change writes nothing
 	for g, ms := range next {
 		data, err := p.entry(name, n, old[g], ms)
 		if err != nil {
 			return err
 		}
 		if data != nil {
-			puts[g] = data
+			entries[g] = data
 		}
 	}
-	var gone []string // the groups that have no member any more
-	for g := range old {
-		if len(next[g]) == 0 {
-			gone = append(gone, g)
-		}
-	}
+	puts := slices.Sorted(maps.Keys(entries))
+	gone := slices.DeleteFunc(slices.Sorted(maps.Keys(old)), func(g string) bool { return len(next[g]) > 0 }) // no member any more
 	whole := h.Whole || len(groups) == 0
 	if len(puts)+len(gone) == 0 && !h.Open && h.Whole == whole {
 		return nil
@@ -147,19 +143,17 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 			return err
 		}
 	}
-	for _, g := range slices.Sorted(maps.Keys(puts)) {
-		if _, err := p.b.values.Put(groupKey(name, g), puts[g]); err != nil {
+	for _, g := range slices.Concat(puts, gone) {
+		if entries[g] != nil {
+			_, err = p.b.values.Put(groupKey(name, g), entries[g])
+		} else {
+			err = p.b.values.Delete(groupKey(name, g))
+		}
+		if err != nil {
 			return p.lost(err)
 		}
 		add(now.Counts, n, old[g], -1)
 		add(now.Counts, n, next[g], 1)
-	}
-	slices.Sort(gone)
-	for _, g := range gone {
-		if err := p.b.values.Delete(groupKey(name, g)); err != nil {
-			return p.lost(err)
-		}
-		add(now.Counts, n, old[g], -1)
 	}
 	if !h.Open { // else another change was open: it ended early, or it still writes
 		if _, err = p.putHead(name, now, rev); !errors.Is(err, ErrMoved) {

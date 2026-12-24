@@ -21,41 +21,31 @@ import (
 	"se/internal/resolve"
 )
 
-// forwards are the forwards of the programs that run parts, by the component: the module host, and a program for each
-// installed module.
+// forwards are the forwards of the programs that run parts, in the order of their start: the module host, and a program for
+// each installed module.
 type forwards struct {
-	mu    sync.Mutex
-	names []string // in the order of their start
-	by    map[string]*forward
+	mu  sync.Mutex
+	has []*forward
 }
 
-func (s *forwards) add(name string, f *forward) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.by == nil {
-		s.by = map[string]*forward{}
-	}
-	s.names, s.by[name] = append(s.names, name), f
-}
+func (s *forwards) add(f *forward) { s.mu.Lock(); s.has = append(s.has, f); s.mu.Unlock() }
 
-func (s *forwards) of(name string) *forward { s.mu.Lock(); defer s.mu.Unlock(); return s.by[name] }
+func (s *forwards) all() []*forward { s.mu.Lock(); defer s.mu.Unlock(); return slices.Clone(s.has) }
 
-func (s *forwards) all() (out []*forward) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, n := range s.names {
-		out = append(out, s.by[n])
+// reset ends what the component name served: its process ended.
+func (s *forwards) reset(name string) {
+	for _, f := range s.all() {
+		if f.name == name {
+			f.reset()
+		}
 	}
-	return out
 }
 
 // serves gives the component that answers name in the workspace ws, "" for none of them.
 func (s *forwards) serves(ws, name string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for n, f := range s.by {
+	for _, f := range s.all() {
 		if f.serves(ws, name) {
-			return n
+			return f.name
 		}
 	}
 	return ""
@@ -88,6 +78,7 @@ func unfit(r *msg.Refusal) msg.Finding {
 
 // forward serves the module host's account conn for the daemon's host h.
 type forward struct {
+	name    string // of the component
 	conn    Conn
 	host    Host
 	modules []string              // the modules that the module host runs: an operation acts as one of them

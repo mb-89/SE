@@ -159,12 +159,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
-		Gone: func(name string) {
-			if f := fwd.of(name); f != nil {
-				f.reset()
-			}
-		},
-		Down: ph.down,
+		Gone: fwd.reset, Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
 			if name == module.HostName {
@@ -252,7 +247,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
 		}
 		defer f.close()
-		fwd.add(x.Name, f)
+		f.name = x.Name
+		fwd.add(f)
 	}
 	for _, r := range contracts.Installed.Broken {
 		ph.finding(unfit(r))
