@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 	"time"
 )
 

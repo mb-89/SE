@@ -16,7 +16,7 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/errid"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -162,15 +162,15 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 			switch {
 			case !slices.Contains(httpEvents(), h.Event):
 				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)
-			case d.Port < localdoor.First || d.Port > localdoor.Last:
+			case d.Port < terms.First || d.Port > terms.Last:
 				return nil, bad(h, "the port "+strconv.Itoa(d.Port)+" is out of the door's range")
 			case !isToken(d.Token):
 				return nil, bad(h, "the token is no 64 hex")
 			}
-			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(localdoor.Wait(h.Event).Seconds()),
+			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(terms.Wait(h.Event).Seconds()),
 				Headers: map[string]string{"Authorization": "Bearer " + d.Token}}
-			for _, hd := range []string{localdoor.PackageHeader, localdoor.RoleHeader} { // what a tool call and a session's end need
-				v := localdoor.Headers()[hd]
+			for _, hd := range []string{terms.PackageHeader, terms.RoleHeader} { // what a tool call and a session's end need
+				v := terms.Headers()[hd]
 				e.Headers[hd], e.AllowedEnvVars = "$"+v, append(e.AllowedEnvVars, v)
 			}
 		} else if strings.TrimSpace(h.Command) == "" {

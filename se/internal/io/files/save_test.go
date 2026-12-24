@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // busyBox is a folder in which another process writes the kept memory before each write of this one.

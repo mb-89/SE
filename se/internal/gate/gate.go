@@ -11,6 +11,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -137,7 +138,7 @@ type place struct{ install, home, temp string }
 
 // placeOf takes them of x, or else of its environment.
 func placeOf(x sio.IO) place {
-	at := place{install: x.Install, home: cmp.Or(x.Home, sio.Home(x.Env)), temp: path.Clean(strings.ReplaceAll(cmp.Or(x.Temp, sio.Temp(x.Env)), `\`, "/"))}
+	at := place{install: x.Install, home: cmp.Or(x.Home, port.Home(x.Env)), temp: path.Clean(strings.ReplaceAll(cmp.Or(x.Temp, port.Temp(x.Env)), `\`, "/"))}
 	if at.install == "" && at.home != "" {
 		at.install = at.home + "/.se"
 	}

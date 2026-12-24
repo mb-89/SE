@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/learn/retro"
 	"se/internal/sentinel/shell"
 )
@@ -80,7 +81,7 @@ func withRuns(x sio.IO, scripts []retro.Script, chats []retro.Chat, isTest func(
 		if ran[p] < retro.RepeatMin || isTest != nil && isTest(p) {
 			continue
 		}
-		if !path.IsAbs(p) && !sio.Drive(p) {
+		if !path.IsAbs(p) && !port.Drive(p) {
 			if _, err := x.Files.Read(p); err != nil || named(x.Files, all, p) {
 				continue
 			}

@@ -14,7 +14,7 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chats"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
@@ -61,7 +61,7 @@ func TestRealToolFile(t *testing.T) {
 		c := exec.Command(se, args...)
 		c.Dir, c.Env, c.Stdin = filepath.Join(proj, "sub"), env, strings.NewReader(stdin)
 		if session != "" {
-			c.Env = append(slices.Clone(env), harness.SessionVar+"="+session)
+			c.Env = append(slices.Clone(env), chats.SessionVar+"="+session)
 		}
 		out, err := c.CombinedOutput()
 		return string(out), err

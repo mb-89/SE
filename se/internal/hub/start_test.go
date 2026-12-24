@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	"se/internal/msg"
 )
 
@@ -71,15 +71,15 @@ func TestAHookGivesUpAtItsOwnTime(t *testing.T) {
 	f, c := localMachine(t)
 	f.Silent = true
 	begin := c.Now()
-	until := begin.Add(localdoor.HookWait)
+	until := begin.Add(terms.HookWait)
 	for range 3 {
 		var r *msg.Refusal
 		if _, _, err := startAt(f, c, "ws-one", "", "", until); !errors.As(err, &r) || r.Remedy == "" {
 			t.Fatalf("want a refusal, got %v", err)
 		}
 	}
-	if waited := c.Now().Sub(begin); waited > localdoor.HookWait+10*time.Millisecond {
-		t.Errorf("three calls of a hook waited %v, want %v", waited, localdoor.HookWait)
+	if waited := c.Now().Sub(begin); waited > terms.HookWait+10*time.Millisecond {
+		t.Errorf("three calls of a hook waited %v, want %v", waited, terms.HookWait)
 	}
 	if ok, _ := f.Claim(); ok || f.Spawns() != 1 {
 		t.Errorf("%d spawns, and the claim is free: %v; want one, and the claim kept for the hub that comes", f.Spawns(), ok)

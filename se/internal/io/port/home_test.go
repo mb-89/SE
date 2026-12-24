@@ -31,7 +31,7 @@ func TestHome(t *testing.T) {
 // SE chooses between HOME and USERPROFILE in one place, so that each program of SE finds the same installed SE.
 func TestOnlyHomeReadsUserprofile(t *testing.T) {
 	own := regexp.MustCompile(`\["USERPROFILE"\]`)
-	for _, top := range []string{"../../internal", "../../cmd"} {
+	for _, top := range []string{"../../../internal", "../../../cmd"} {
 		err := filepath.WalkDir(top, func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || d.Name() == "home.go" {
 				return err

@@ -18,6 +18,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro"
@@ -251,7 +252,7 @@ func exists(f sio.Files, p string) bool {
 // sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer (C02). With none,
 // it gives those changed since the last push.
 func sinceCheckpoint(x sio.IO) ([]string, error) {
-	cs, err := sio.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
+	cs, err := port.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
 	if err != nil {
 		return nil, err
 	}

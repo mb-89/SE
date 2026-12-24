@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/state"
@@ -212,7 +213,7 @@ func repoOf(x sio.IO, remote string) string {
 		return ""
 	}
 	for _, r := range rs {
-		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
+		if repo, ok := port.RepoOf(r.URL); ok && r.Name == remote {
 			return repo
 		}
 	}

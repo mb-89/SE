@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"se/internal/hub"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
@@ -54,7 +54,7 @@ func TestRealAHookPassesTheSentinelWithTheCoreAsHub(t *testing.T) {
 		if err != nil {
 			return ""
 		}
-		door, err := localdoor.Decode(b)
+		door, err := terms.Decode(b)
 		if err != nil {
 			return ""
 		}

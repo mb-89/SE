@@ -19,7 +19,7 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testkit/real"
@@ -68,7 +68,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	port := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()
 	r.url = "http://" + l.Addr().String() + "/hook/claude"
-	if err := os.WriteFile(filepath.Join(tmp, "cfg/se/hook.json"), localdoor.Config{Port: port, Token: r.token}.Bytes(), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "cfg/se/hook.json"), terms.Config{Port: port, Token: r.token}.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, kv := range os.Environ() {

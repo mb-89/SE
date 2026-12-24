@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -22,8 +23,8 @@ import (
 // barHeaders gives the headers of a hook from the terminal with SE's status line: the bar path of AB1.3.
 func barHeaders() http.Header {
 	h := http.Header{}
-	h.Set(localdoor.EntrypointHeader, "cli")
-	h.Set(localdoor.RoleHeader, "$SE_ROLE") // an unset variable that the harness did not expand
+	h.Set(terms.EntrypointHeader, "cli")
+	h.Set(terms.RoleHeader, "$SE_ROLE") // an unset variable that the harness did not expand
 	return h
 }
 
@@ -134,8 +135,8 @@ func TestRefusalIsADeny(t *testing.T) {
 
 	w := hubkit.New(t, Instance)
 	hd := barHeaders()
-	hd.Set(localdoor.RoleHeader, "worker")
-	hd.Set(localdoor.PackageHeader, "AB1.5")
+	hd.Set(terms.RoleHeader, "worker")
+	hd.Set(terms.PackageHeader, "AB1.5")
 	b.At = func(string) (Place, bool) { return Place{Hub: w.Hub(), Files: barWorld()}, true }
 	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), hd.Get)
 	if v := w.Read("session/events"); !v.Provided || v.Messages[0].(*msg.Session).Role != "worker" || v.Messages[0].(*msg.Session).Package != "AB1.5" {
@@ -170,7 +171,7 @@ func TestRouteCost(t *testing.T) {
 	const budget, n = 5 * time.Millisecond, 200
 	h := allowingBus(t)
 	tok := strings.Repeat("ab", 32)
-	d := localdoor.New(localdoor.Config{Port: 27190, Token: tok})
+	d := localdoor.New(terms.Config{Port: 27190, Token: tok})
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h, Files: barWorld()}, true }}
 	d.Handle("hook", b.Route)
 	ev := pre("Bash", map[string]any{"command": "git status"})
@@ -223,14 +224,14 @@ func TestRouteTellsTheSessions(t *testing.T) {
 func TestTheDaemonsRoleIsNotTheCallers(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	env := idEnv("")
-	for _, v := range localdoor.Headers() {
+	for _, v := range terms.Headers() {
 		env[v] = "of-the-daemon"
 	}
 	b := Bridge{Env: env, At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
 	for sent, want := range map[string]string{"": "main", "$SE_ROLE": "main", "worker": "worker"} {
 		header := http.Header{}
 		if sent != "" {
-			header.Set(localdoor.RoleHeader, sent)
+			header.Set(terms.RoleHeader, sent)
 		}
 		b.Route("claude", startEvent("startup"), header.Get)
 		v := h.Read("session/events")
@@ -262,8 +263,8 @@ func TestTheWorkOfTheElements(t *testing.T) {
 		}}, true
 	}}
 	hd := http.Header{}
-	hd.Set(localdoor.PathHeader, "/Jos%C3%A9")
-	hd.Set(localdoor.AgentHeader, "new")
+	hd.Set(terms.PathHeader, "/Jos%C3%A9")
+	hd.Set(terms.AgentHeader, "new")
 	context := func(event, more string) string {
 		a := answerOf(t, event, b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/w","hook_event_name":"`+event+`"`+more+`}`), hd.Get))
 		if a["systemMessage"] == nil || !strings.HasPrefix(a["systemMessage"].(string), "to the person") {
@@ -279,7 +280,7 @@ func TestTheWorkOfTheElements(t *testing.T) {
 	if got["PATH"] != "/Jos\u00e9" || got["Path"] != "" || got["AI_AGENT"] != "new" || got["CLAUDE_ENV_FILE"] != "" {
 		t.Errorf("the start's environment: %v; want the session's", got)
 	}
-	hd.Del(localdoor.PathHeader)
+	hd.Del(terms.PathHeader)
 	const edit = `,"tool_name":"Edit","tool_input":{"file_path":"a.md"}`
 	if text := context("PostToolUse", edit); text != "work post-tool" || got["PATH"] != "/Jos\u00e9" {
 		t.Errorf("an edit says %q with the PATH %q; want the work alone, with the PATH that the start brought", text, got["PATH"])

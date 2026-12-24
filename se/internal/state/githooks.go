@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/shellword"
+	"se/internal/io/port/shellword"
 	"se/internal/keep"
 )
 

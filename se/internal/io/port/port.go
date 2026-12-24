@@ -19,6 +19,8 @@ var (
 	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
 	// and runs SE's commands through the tools of `se mcp` (C29).
 	ErrNoRewrite = errors.New("this harness cannot rewrite a shell call")
+	// ErrNoTranscript: the chat has no transcript (C31).
+	ErrNoTranscript = errors.New("no session log; check the harness log setting")
 	// ErrNotMerged: a push with a lease whose expected id is not in the local branch. The push would overwrite
 	// that commit on the remote (SP10), so it does not start: fetch, merge, retest (VC1.2).
 	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")

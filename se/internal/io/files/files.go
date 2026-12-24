@@ -8,7 +8,7 @@ import (
 	"path"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.

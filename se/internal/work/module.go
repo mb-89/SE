@@ -14,6 +14,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 	pstate "se/internal/state"
 	"se/internal/tally"
@@ -257,7 +258,7 @@ func (m *Module) refresh(derive bool) error {
 
 // foreign says whether the working tree is a foreign project: no se.yaml at its top marks an SE project (C13).
 func (m *Module) foreign() bool {
-	return m.Files != nil && !sio.IsProject(m.Files)
+	return m.Files != nil && !port.IsProject(m.Files)
 }
 
 // flow says whether se-flow manages the project: then it has the next step, and SE proposes none.
@@ -487,7 +488,7 @@ func (m *Module) unneededText(names []string) string {
 		says += fmt.Sprintf(" and %d more", n)
 	}
 	way := "ask the person, and remove them only on their yes"
-	if m.Files != nil && sio.HasFlow(m.Files) {
+	if m.Files != nil && port.HasFlow(m.Files) {
 		way = "remove them on the branch of the issue that made them so, and name each in its hand-in"
 	}
 	return "no requirement needs any more: " + says + "; " + way + "; se check --trace says why"

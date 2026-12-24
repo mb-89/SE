@@ -11,7 +11,8 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chats"
+	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/mcp"
 	"se/internal/msg"
@@ -25,7 +26,7 @@ func projectOf(x sio.IO, name string, words []string, open map[string]mcp.Projec
 	if name != "" {
 		words = slices.Concat([]string{cli.InOption, name}, words)
 	}
-	act := cli.ActOf(words, x.Dir, sio.ProjectsBelow(x.Files), "", files.Same) // read at each call: the agent can make a project
+	act := cli.ActOf(words, x.Dir, port.ProjectsBelow(x.Files), "", files.Same) // read at each call: the agent can make a project
 	switch {
 	case act.Ask || len(act.Projects) > 1:
 		return mcp.Project{}, msg.Refuse(errid.CliProjectWhich, "this folder has the projects "+strings.Join(act.Projects, ", ")+", and the tool is for one of them", "",
@@ -55,8 +56,8 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if t.In == nil {
 		return cli.Result("")
 	}
-	if s := x.Env[harness.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
-		x.Env = harness.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
+	if s := x.Env[chats.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
+		x.Env = chats.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
 	}
 	line, err := commandLine(x, true)
 	if err != nil {
@@ -76,7 +77,7 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 				}
 			}
 		}()
-		if slices.ContainsFunc(sio.ProjectsBelow(x.Files), func(c sio.Checkout) bool { return c.SE }) {
+		if slices.ContainsFunc(port.ProjectsBelow(x.Files), func(c sio.Checkout) bool { return c.SE }) {
 			s.Project = func(name string, words []string) (mcp.Project, error) { return projectOf(x, name, words, open) }
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -187,7 +188,7 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 		id, err := looksFrom(x, base+"..HEAD", head)
 		return id, doubt, err
 	}
-	if cs, err := sio.WithTrailer(g, "HEAD", "SE-Push-Dev", 1); err != nil || len(cs) > 0 {
+	if cs, err := port.WithTrailer(g, "HEAD", "SE-Push-Dev", 1); err != nil || len(cs) > 0 {
 		if err != nil {
 			return "", nil, err
 		}
@@ -204,7 +205,7 @@ const lineFile = ".se/results/looks-from.txt"
 // that of se new does, else the one at which SE first looked here. What changed before it opens nothing, and nobody moves it with
 // a later commit. A commit that Git has no more, as after a rebase, counts as not said: SE looks from now on.
 func looksFrom(x sio.IO, ref, head string) (string, error) {
-	cs, err := sio.WithTrailer(x.VCS, ref, state.LookLine, 0)
+	cs, err := port.WithTrailer(x.VCS, ref, state.LookLine, 0)
 	if err != nil {
 		return "", err
 	}
@@ -237,7 +238,7 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 	if errors.Is(err, sio.ErrNotFound) {
 		return false, nil
 	}
-	return err == nil && sio.MarkOf(b) != sio.Foreign, err
+	return err == nil && port.MarkOf(b) != sio.Foreign, err
 }
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
@@ -310,7 +311,7 @@ func (t *checkRun) at(base string) (*past, error) {
 		}
 		return out
 	})
-	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return sio.WithTrailer(t.x.VCS, base+"..HEAD", FitsTrailer, 0) })
+	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return port.WithTrailer(t.x.VCS, base+"..HEAD", FitsTrailer, 0) })
 	return h, nil
 }
 

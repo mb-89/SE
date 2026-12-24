@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 )
 
 // C36: the files of a folder in the repository are the same module, on that folder: In hands on every setting. A field that somebody

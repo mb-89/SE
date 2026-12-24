@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
@@ -61,7 +62,7 @@ func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
 						stops[top] = mem.Keep(folder, name, top, resolve.BuiltinTable().Local, clock.Real{})
 					}
 				}
-				if stop := stops[top]; stop != nil && !sio.IsProject(disk(items.ModuleName, mem, h.Env, top, h.Refused)) { // the se.yaml of another tool
+				if stop := stops[top]; stop != nil && !port.IsProject(disk(items.ModuleName, mem, h.Env, top, h.Refused)) { // the se.yaml of another tool
 					stop()
 					delete(stops, top)
 				}
@@ -102,7 +103,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
 	if watches {
-		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
+		o.Now = port.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
 		o.Source = func() (sio.Watcher, error) {
 			w, err := watch.Open(top)
 			if err != nil {

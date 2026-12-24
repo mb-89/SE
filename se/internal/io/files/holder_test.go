@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // #2943: Holder gives the repository that holds a path outside this repository, and whether it is an SE project.

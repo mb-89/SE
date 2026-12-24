@@ -23,7 +23,7 @@ import (
 	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chats"
 	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
@@ -257,7 +257,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	for i := 0; i+1 < len(args) && (args[i] == "--chat" || args[i] == cli.InOption); i += 2 {
 		if args[i] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
-			x.Env = harness.WithChat(x.Env, args[i+1])
+			x.Env = chats.WithChat(x.Env, args[i+1])
 		}
 	}
 	in, args := cli.Options(args)

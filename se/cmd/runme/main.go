@@ -13,10 +13,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	"se/internal/io/osdoor"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
+	"se/internal/io/statedir/place"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/runme"
@@ -56,7 +59,7 @@ func environment() map[string]string {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
 // builds them. The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
-	home := sio.Home(env)
+	home := port.Home(env)
 	vc := vcs.At(dir)
 	install, top, own := home+"/.se", vc.Dir, own(env, home)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
@@ -89,12 +92,12 @@ func own(env map[string]string, home string) []string {
 	if env[sio.HubDirEnv] != "" {
 		return nil
 	}
-	run := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	run := place.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	if filepath.Base(run) == "run" { // <cache>/se/run
 		run = filepath.Dir(run)
 	}
-	out := []string{run, filepath.Dir(filepath.FromSlash(localdoor.ConfigPath(env, runtime.GOOS, home)))}
-	if state, err := statedir.Root(osdoor.Real{}, "hub"); err == nil {
+	out := []string{run, filepath.Dir(filepath.FromSlash(terms.ConfigPath(env, runtime.GOOS, home)))}
+	if state, err := place.Root(osdoor.Real{}, "hub"); err == nil {
 		out = append(out, filepath.Dir(state))
 	}
 	return out

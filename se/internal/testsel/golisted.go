@@ -13,6 +13,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/module"
 )
@@ -43,12 +44,12 @@ func (k *Kept) view(x sio.IO, p string) sio.Files {
 	c, err := since(x, k.mark)
 	if err != nil {
 		k.seen, k.mark = nil, ""
-		return sio.Still(x.Files)
+		return port.Still(x.Files)
 	}
 	if k.seen == nil || c.New || c.All {
-		k.seen = sio.Still(x.Files)
+		k.seen = port.Still(x.Files)
 	} else {
-		sio.Forget(k.seen, append(c.Paths, p)...)
+		port.Forget(k.seen, append(c.Paths, p)...)
 	}
 	k.mark = c.Mark
 	return k.seen

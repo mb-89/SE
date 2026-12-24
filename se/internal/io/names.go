@@ -50,25 +50,9 @@ const (
 
 var (
 	ErrNoPlace        = port.ErrNoPlace
+	ErrNoTranscript   = port.ErrNoTranscript
 	ErrNotFound       = port.ErrNotFound
 	ErrNotImplemented = port.ErrNotImplemented
 	ErrNotInstalled   = port.ErrNotInstalled
 	ErrNotMerged      = port.ErrNotMerged
-	AddKeys           = port.AddKeys
-	Below             = port.Below
-	Drive             = port.Drive
-	Forget            = port.Forget
-	HasFlow           = port.HasFlow
-	Home              = port.Home
-	HomeOn            = port.HomeOn
-	IsProject         = port.IsProject
-	MarkOf            = port.MarkOf
-	ObsStyle          = port.ObsStyle
-	Origin            = port.Origin
-	ProjectsBelow     = port.ProjectsBelow
-	RepoOf            = port.RepoOf
-	Still             = port.Still
-	Temp              = port.Temp
-	WingetID          = port.WingetID
-	WithTrailer       = port.WithTrailer
 )

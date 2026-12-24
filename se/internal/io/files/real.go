@@ -17,9 +17,9 @@ import (
 	"syscall"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/osdoor"
+	sio "se/internal/io/port"
 )
 
 // Real is the files module on the disk. Relative paths are under Root, the repository. With Rules.Repo unset, the

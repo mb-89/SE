@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"se/internal/io/statedir/place"
 
 	sio "se/internal/io/port"
 )
@@ -51,7 +52,7 @@ func owner(dir string) string {
 func Leave(env map[string]string) (all string) {
 	d := env[sio.HubDirEnv]
 	delete(env, sio.HubDirEnv)
-	all = filepath.Join(Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()), homes)
+	all = filepath.Join(place.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()), homes)
 	if d != "" && filepath.Dir(d) != all && owner(d) == "" { // a person or a test set it
 		env[sio.HubDirEnv] = d
 		return all

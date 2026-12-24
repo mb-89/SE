@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
@@ -57,7 +58,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
 	}
-	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
+	if err == nil && inRepo && port.MarkOf(mark) != sio.Foreign {
 		return cli.Refuse(errid.StateNewAlready, "this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
 	}
 	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
@@ -213,7 +214,7 @@ func marked(old []byte, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sio.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
+	return port.AddKeys(old, "project:\n  name: "+string(v)+"  se: "+releases.This()+"\n")
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
@@ -221,7 +222,7 @@ func marked(old []byte, name string) ([]byte, error) {
 // ignores what a test run makes too. It gives the paths it wrote.
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
-	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
+	if b, err := f.Read(projectFile); err == nil && port.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
 			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)

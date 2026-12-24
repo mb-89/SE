@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // A program of SE writes in the background while another part reads, as on a disk: the fake takes calls at the same time,

@@ -20,7 +20,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -76,7 +76,7 @@ func (m *Machine) newHub(t testing.TB) {
 
 // door is the path of the hook.json of the machine.
 func (m *Machine) door() string {
-	return localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
+	return terms.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
 }
 
 // Story 2: a new user, an empty folder, a small working tool.

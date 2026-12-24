@@ -19,6 +19,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/learn"
 	"se/internal/private"
 	"se/internal/state"
@@ -395,7 +396,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 func notesAt(x sio.IO, remote, tag string) string {
 	rs, _ := x.VCS.Remotes()
 	for _, r := range rs {
-		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
+		if repo, ok := port.RepoOf(r.URL); ok && r.Name == remote {
 			return "; its notes: https://github.com/" + repo + "/releases/tag/" + tag
 		}
 	}

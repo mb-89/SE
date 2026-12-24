@@ -24,8 +24,9 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/releases"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/place"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -797,7 +798,7 @@ func offPath(x sio.IO) string {
 		return ""
 	}
 	add := `export PATH="` + bin + `:$PATH"`
-	if sio.Drive(x.Install) {
+	if port.Drive(x.Install) {
 		add = `$env:Path = "` + bin + `;$env:Path"`
 	}
 	return "your agent finds SE; to type se in a terminal yourself, run there: " + add
@@ -830,7 +831,7 @@ func (s *setup) remove(name string) cli.Answer {
 // byHand is the command that removes a package by hand.
 func (s *setup) byHand(name string) string {
 	if s.source == "winget" {
-		return "winget uninstall --id " + sio.WingetID(name)
+		return "winget uninstall --id " + port.WingetID(name)
 	}
 	return "apt remove " + name
 }
@@ -924,7 +925,7 @@ func (s *setup) goes() string {
 	for _, dir := range s.x.Own {
 		names, _ := s.x.Files.List(dir)
 		for _, n := range names {
-			if b, err := s.x.Files.Read(dir + "/" + n + "/" + statedir.OpenNotes); err == nil {
+			if b, err := s.x.Files.Read(dir + "/" + n + "/" + place.OpenNotes); err == nil {
 				k, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 				notes += k
 			}

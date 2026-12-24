@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages"
@@ -122,7 +123,7 @@ func TestAPageNeedsObs(t *testing.T) {
 			t.Errorf("%v; want %q", err, want)
 		}
 	}
-	if s := sio.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
+	if s := port.ObsStyle(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
 		t.Errorf("the style is %s", s)
 	}
 }
@@ -132,14 +133,14 @@ func TestARefusedStyleIsNoMissingStyle(t *testing.T) {
 	env := map[string]string{"HOME": "/h"}
 	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
 	for _, name := range []string{"style.css", "assets.json"} {
-		if err := tree.Seed(sio.ObsStyle(env)+"/"+name, []byte("x")); err != nil {
+		if err := tree.Seed(port.ObsStyle(env)+"/"+name, []byte("x")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := frame.CheckStyle(gate.Files(pages.ModuleName, env, tree, nil), sio.ObsStyle(env)); err != nil {
+	if err := frame.CheckStyle(gate.Files(pages.ModuleName, env, tree, nil), port.ObsStyle(env)); err != nil {
 		t.Errorf("the pages cannot read their style: %v", err)
 	}
-	_, err := builder(frame.Frame{Files: gate.Files("log", env, tree, nil), Style: sio.ObsStyle(env)}, func(string) bool { return true })(frame.Page{})
+	_, err := builder(frame.Frame{Files: gate.Files("log", env, tree, nil), Style: port.ObsStyle(env)}, func(string) bool { return true })(frame.Page{})
 	if !gate.Refused(err) {
 		t.Errorf("a refused style: %v", err)
 	}

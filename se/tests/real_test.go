@@ -27,6 +27,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/harness/chats"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -184,7 +185,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if e != nil {
 			return e
 		}
-		dir := filepath.Join(home, ".claude", "projects", harness.ProjectFolder(root))
+		dir := filepath.Join(home, ".claude", "projects", chats.ProjectFolder(root))
 		if err = os.MkdirAll(dir, 0o755); err == nil {
 			err = os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 		}

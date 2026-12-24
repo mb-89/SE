@@ -20,6 +20,7 @@ import (
 	"se/internal/api/phrase"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -473,7 +474,7 @@ func (r *resolver) tagsNotMet() {
 
 func (r *resolver) abs(written string) string {
 	p := filepath.ToSlash(written)
-	if !path.IsAbs(p) && !sio.Drive(p) {
+	if !path.IsAbs(p) && !port.Drive(p) {
 		p = path.Join(filepath.ToSlash(r.root), p)
 	}
 	return path.Clean(p)

@@ -1,4 +1,4 @@
-package localdoor
+package inprocess
 
 import (
 	"net"

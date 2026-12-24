@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/localdoor/terms"
 	sio "se/internal/io/port"
 )
 
@@ -33,12 +34,9 @@ const (
 	lspSpawn = time.Minute
 )
 
-// LSPCapabilities are what SE's language server can do: it takes the whole text at each change, and offers values.
-const LSPCapabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}}`
-
 // lspAnswer is what the forwarder answers to initialize when no daemon does it in time, so that the editor does not hang. It
 // names the same work as the server: the texts are kept here until a daemon comes.
-const lspAnswer = `{"capabilities":` + LSPCapabilities + `,"serverInfo":{"name":"se"}}`
+const lspAnswer = `{"capabilities":` + terms.LSPCapabilities + `,"serverInfo":{"name":"se"}}`
 
 // lspClose is the post that ends a session.
 const lspClose = `{"close":true}`
@@ -146,7 +144,7 @@ func frame(r *bufio.Reader) ([]byte, error) {
 			continue // a line between two messages
 		}
 		if k, v, ok := strings.Cut(l, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "Content-Length") {
-			if n, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > MaxBody {
+			if n, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > terms.MaxBody {
 				return nil, fmt.Errorf("the message of the editor has a wrong Content-Length: %q", v)
 			}
 		}
@@ -296,7 +294,7 @@ func (f *lspForward) send() {
 			_ = f.w.Spawn() // a start that fails is tried again
 		}
 		again := pause
-		if now.Sub(down) >= StartWait {
+		if now.Sub(down) >= terms.StartWait {
 			again = lspAgain
 			f.alone()
 		}
@@ -414,24 +412,24 @@ func RealLSPWorld(env map[string]string, spawn func() error) LSPWorld {
 	client := newClient(lspWait)
 	return LSPWorld{Spawn: spawn, Clock: clock.Real{},
 		ID: func() string {
-			id, err := NewToken(rand.Reader)
+			id, err := terms.NewToken(rand.Reader)
 			if err != nil {
 				return strconv.FormatInt(time.Now().UnixNano(), 16)
 			}
 			return id[:32]
 		},
 		Post: func(session string, body []byte) ([]byte, error) {
-			b, err := os.ReadFile(ConfigPath(env, runtime.GOOS, home)) // a new install, and each test hub, has another port
+			b, err := os.ReadFile(terms.ConfigPath(env, runtime.GOOS, home)) // a new install, and each test hub, has another port
 			if err != nil {
 				return nil, errNoConfig
 			}
-			c, err := Decode(b)
+			c, err := terms.Decode(b)
 			if err != nil {
 				return nil, err
 			}
 			h := http.Header{}
 			h.Set("Authorization", "Bearer "+c.Token)
 			h.Set("Content-Type", "application/json")
-			return post(client, "http://"+addr(c.Port)+"/lsp/"+session, h, body)
+			return post(client, "http://"+terms.Addr(c.Port)+"/lsp/"+session, h, body)
 		}}
 }

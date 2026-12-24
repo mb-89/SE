@@ -19,7 +19,8 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chats"
+	"se/internal/io/port"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/retro"
@@ -165,7 +166,7 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 		return false, err
 	}
 	if c.ID != p.head || !last.At.Equal(p.last) || every != p.of {
-		log, err := sio.WithTrailer(x.VCS, c.ID, "SE-Push-Dev", every)
+		log, err := port.WithTrailer(x.VCS, c.ID, "SE-Push-Dev", every)
 		if err != nil {
 			return false, err
 		}
@@ -214,7 +215,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
-	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !sio.HasFlow(x.Files)}
+	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1, NoIssues: !port.HasFlow(x.Files)}
 	r.NotChecked = append(r.NotChecked, retro.Missing{What: "the field reports", Why: "each one stands in the issue of its work, and SE does not read GitHub",
 		Remedy: "read the last chapter of each issue that is done"})
 	readNotes(x, &r, clean)
@@ -1041,7 +1042,7 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return Retro{}, err
 	}
-	issues := sio.HasFlow(x.Files)
+	issues := port.HasFlow(x.Files)
 	files := retro.Renewed(string(manifest), last.Facts, n, cs, ds, issues)
 	if len(last.Notes) > 0 {
 		maps.Copy(files, retro.Settled(last.Notes))
@@ -1114,8 +1115,8 @@ func Blessed(x sio.IO) []string {
 	if len(found) == 0 {
 		return nil
 	}
-	log, _ := sio.WithTrailer(x.VCS, "HEAD", retro.Trailer, 0) // with no answer, each one still stands
-	need, _ := x.Files.Read("docs/need.md")                    // a requirement of a project without se-flow can take one up
+	log, _ := port.WithTrailer(x.VCS, "HEAD", retro.Trailer, 0) // with no answer, each one still stands
+	need, _ := x.Files.Read("docs/need.md")                     // a requirement of a project without se-flow can take one up
 	var out []string
 	for _, o := range found {
 		if !bytes.Contains(need, []byte("("+o.name+")")) && !slices.ContainsFunc(log, func(c sio.Commit) bool {
@@ -1143,7 +1144,7 @@ func cleaner(x sio.IO) (func(string) string, error) {
 	}
 	home := func(text string) string { return text }
 	if len(x.Home) > 1 { // obs refuses a page that names it; a project folder of a harness names it with hyphens
-		h := regexp.MustCompile(`(?:` + regexp.QuoteMeta(x.Home) + `|(/)` + regexp.QuoteMeta(harness.ProjectFolder(x.Home)) + `)\b`)
+		h := regexp.MustCompile(`(?:` + regexp.QuoteMeta(x.Home) + `|(/)` + regexp.QuoteMeta(chats.ProjectFolder(x.Home)) + `)\b`)
 		home = func(text string) string { return h.ReplaceAllString(text, "$1~") }
 	}
 	return func(text string) string {
@@ -1163,13 +1164,13 @@ const (
 func buildPage(x sio.IO, dir string) (page, how string) {
 	vault := dir + "/manifest.md"
 	steps := [][]string{{"obs-document", "--source", vault, "--document", dir + "/" + documentFile},
-		{"obs-html", dir + "/" + documentFile, dir + "/" + pageFile, "--style", sio.ObsStyle(x.Env)}}
+		{"obs-html", dir + "/" + documentFile, dir + "/" + pageFile, "--style", port.ObsStyle(x.Env)}}
 	byHand := "report: " + vault + "\nTo build its page with obs: " + strings.Join(steps[0], " ") + " && " + strings.Join(steps[1], " ")
 	if x.Programs == nil {
 		return "", byHand
 	}
-	if !x.Files.Folder(sio.ObsStyle(x.Env)) {
-		byHand += "\nobs-html needs its style, and " + sio.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
+	if !x.Files.Folder(port.ObsStyle(x.Env)) {
+		byHand += "\nobs-html needs its style, and " + port.ObsStyle(x.Env) + " is no folder: " + sio.GetObs
 	}
 	for _, s := range steps { // unbatched: two look-ups on this machine
 		if !x.Programs.OnPath(s[0], x.Env) {

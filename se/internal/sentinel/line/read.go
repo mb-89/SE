@@ -15,7 +15,8 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/shellword"
+	"se/internal/io/port"
+	"se/internal/io/port/shellword"
 	"se/internal/msg"
 	"se/internal/sentinel/shell"
 )
@@ -128,7 +129,7 @@ func Read(l Line, env map[string]string, rel func(string) (string, bool), paths,
 	if vars == nil {
 		vars = map[string]string{}
 	}
-	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
+	if h := port.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
 		vars["HOME"] = h
 	}
 	if delete(vars, "PWD"); isAbs(l.Dir) { // not that of the daemon
@@ -634,7 +635,7 @@ func enter(dir string, left, args []string, home string) (string, []string) {
 }
 
 // isAbs says whether the path p of a command is absolute, on any system.
-func isAbs(p string) bool { return path.IsAbs(p) || sio.Drive(p) }
+func isAbs(p string) bool { return path.IsAbs(p) || port.Drive(p) }
 
 // clean cleans a path of a command; Windows takes both slashes.
 func clean(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }

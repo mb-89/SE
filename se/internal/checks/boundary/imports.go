@@ -249,7 +249,7 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 	const here = "se/internal/checks/boundary/imports.go"
 	folders := map[string]bool{}
 	for _, e := range es {
-		if e.IsDir() {
+		if e.IsDir() && e.Name() != "port" { // port holds the contracts of the doors, and leads nowhere
 			folders[e.Name()] = true
 			if _, ok := table[e.Name()]; !ok {
 				add(DoorFolder+e.Name(), "the door "+DoorFolder+e.Name()+" leads to no outside thing",

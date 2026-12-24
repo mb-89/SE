@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Fake is the files module as a map of path to bytes: what a test writes, it reads back. It checks the same rules

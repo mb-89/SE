@@ -16,7 +16,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	harnessio "se/internal/io/harness"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/msg"
@@ -107,13 +107,13 @@ func pass() []byte { return []byte(`{}`) }
 
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
 // (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
-func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
+func answerWait(event string) time.Duration { return terms.Wait(event) - 200*time.Millisecond }
 
 // Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
 // the daemon is stuck or breaks, passes, and its answer says that nobody checked it. Such a call counts once, also when
 // the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
-	event := localdoor.Event(body)
+	event := terms.Event(body)
 	if event == "" && harness == "claude" && len(body) > 0 {
 		return refused("the call cannot be read: it is no JSON that names its event, or it is nested too deep")
 	}
@@ -289,17 +289,17 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	p.Missed = missed
 	env := map[string]string{}
 	maps.Copy(env, b.Env)
-	for hd, v := range localdoor.Headers() {
-		if hd != localdoor.PathHeader { // every other one is of the session that started the daemon
+	for hd, v := range terms.Headers() {
+		if hd != terms.PathHeader { // every other one is of the session that started the daemon
 			delete(env, v)
 		}
 		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
-			set(env, v, localdoor.Unescape(s))
+			set(env, v, terms.Unescape(s))
 		}
 	}
 	if b.Paths != nil {
-		if path := header(localdoor.PathHeader); path != "" {
-			b.Paths.Store(m.Session, localdoor.Unescape(path))
+		if path := header(terms.PathHeader); path != "" {
+			b.Paths.Store(m.Session, terms.Unescape(path))
 		} else if path, ok := b.Paths.Load(m.Session); ok {
 			set(env, "PATH", path.(string))
 		}

@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"se/internal/io/localdoor/terms"
+	"se/internal/io/statedir/place"
 	sentinelpart "se/internal/sentinel/part"
 	"strconv"
 	"strings"
@@ -29,6 +31,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
@@ -111,7 +114,7 @@ func newMemory(env map[string]string) *files.Memory {
 	mem := files.NewMemory()
 	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
 	if env[hub.DirEnv] == "" {
-		dir, err = statedir.Root(osdoor.Real{}, "git")
+		dir, err = place.Root(osdoor.Real{}, "git")
 	}
 	if err == nil {
 		vcs.Keep(mem, dir)
@@ -148,9 +151,9 @@ func hookEnd(args []string, now time.Time) time.Time {
 		return time.Time{}
 	}
 	if args[1] == "SessionStart" { // it may be the first call of the day
-		return now.Add(localdoor.StartWait)
+		return now.Add(terms.StartWait)
 	}
-	return now.Add(localdoor.HookWait)
+	return now.Add(terms.HookWait)
 }
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
@@ -159,7 +162,7 @@ func hookEnd(args []string, now time.Time) time.Time {
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) sio.IO {
 	vc := vcs.In(mem, dir)
 	top := vc.Dir
-	home := sio.Home(env)
+	home := port.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
@@ -309,7 +312,7 @@ func coreProgram(env map[string]string) core.Program {
 
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
-	return statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	return place.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
 // openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and
@@ -319,16 +322,16 @@ func openCount(env map[string]string) func(top string, n int) {
 		return nil
 	}
 	return func(top string, n int) {
-		dir, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+		dir, err := place.Root(osdoor.Real{}, hub.Workspace(top))
 		if err != nil {
 			return
 		}
 		if d, err := statedir.Open(dir, top); err == nil {
 			now := []byte(strconv.Itoa(n))
-			if old, err := d.Read(statedir.OpenNotes); err != nil && n == 0 || string(old) == string(now) {
+			if old, err := d.Read(place.OpenNotes); err != nil && n == 0 || string(old) == string(now) {
 				return
 			}
-			_ = d.Write(statedir.OpenNotes, now)
+			_ = d.Write(place.OpenNotes, now)
 		}
 	}
 }

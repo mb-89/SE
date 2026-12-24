@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	wstate "se/internal/work/state"
 )
@@ -16,7 +17,7 @@ import (
 // Mode is the project mode (C13): "SE" in a Git repository whose se.yaml marks an SE project (sio.MarkOf), else
 // "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1).
 func Mode(x sio.IO) string {
-	if !sio.IsProject(x.Files) || !InRepo(x.VCS) {
+	if !port.IsProject(x.Files) || !InRepo(x.VCS) {
 		return "foreign"
 	}
 	return "SE"

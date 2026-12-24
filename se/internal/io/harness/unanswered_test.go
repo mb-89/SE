@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/terms"
 )
 
 // The records are Claude Code 2.1's own: a call whose HTTP hook found no daemon, and one whose hook timed out.
@@ -60,7 +60,7 @@ func TestUnanswered(t *testing.T) {
 	if _, edited, _, _ := Unanswered(p, next); len(edited) != 0 {
 		t.Errorf("a program of the person that says so: edited %q; want none", edited)
 	}
-	word := strings.Replace(`{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"PreToolUse","command":"http hook","exitCode":200,"stdout":"{\"systemMessage\":\"WORD\"}"}}`, "WORD", localdoor.Nobody, 1)
+	word := strings.Replace(`{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"PreToolUse","command":"http hook","exitCode":200,"stdout":"{\"systemMessage\":\"WORD\"}"}}`, "WORD", terms.Nobody, 1)
 	write(text + word + "\n") // the hub said that nobody checked it
 	if n, _, _, err := Unanswered(p, next); n != 1 || err != nil {
 		t.Errorf("the word of the hub: %d, %v; want 1", n, err)

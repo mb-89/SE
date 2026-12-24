@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/resolve"
 )
@@ -449,7 +450,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			want     []string
 		}{{"HEAD", "SE-Fits", 0, []string{b, a}}, {"HEAD", "SE-Fits", 1, []string{b}}, {a + "..HEAD", "SE-Fits", 0, []string{b}},
 			{"HEAD", "SE-Fits-By", 1, []string{a}}, {"HEAD", "SE-Step", 1, nil}, {"HEAD..HEAD", "SE-Fits", 0, nil}} {
-			cs, err := sio.WithTrailer(r.g, c.ref, c.key, c.most)
+			cs, err := port.WithTrailer(r.g, c.ref, c.key, c.most)
 			var ids []string
 			for _, m := range cs {
 				if ids = append(ids, m.ID); m.Message == "" || len(m.Trailers) == 0 || len(m.Files) > 0 {

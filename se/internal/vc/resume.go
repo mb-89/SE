@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/port"
 )
 
 // Report is where the work stands at the start of a session (VC2.2, F4.c): the last checkpoint on HEAD, what
@@ -31,7 +32,7 @@ func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 	tip, err := g.Tip("HEAD")
 	var cs, after []sio.Commit
 	if err == nil {
-		cs, err = sio.WithTrailer(g, "HEAD", TrailerVersion, 0)
+		cs, err = port.WithTrailer(g, "HEAD", TrailerVersion, 0)
 	}
 	for _, c := range cs {
 		if cp, ok := Read(c); ok {
@@ -80,7 +81,7 @@ func (r *Report) remote(g sio.VersionControl, fetch bool) {
 			return
 		}
 	}
-	far, err := sio.WithTrailer(g, "HEAD.."+remote+"/"+branch, TrailerVersion, 0)
+	far, err := port.WithTrailer(g, "HEAD.."+remote+"/"+branch, TrailerVersion, 0)
 	if err != nil {
 		if !errors.Is(err, sio.ErrNotFound) { // else the branch is not on the remote yet
 			r.Warning = firstLine(err)

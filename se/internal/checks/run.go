@@ -13,6 +13,7 @@ import (
 	"se/internal/checks/errshape"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -109,7 +110,7 @@ type Missed struct {
 
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
-	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents
+	x.Files = port.Still(x.Files) // each rule on each file asks for the same documents
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }

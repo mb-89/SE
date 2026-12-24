@@ -19,8 +19,10 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
+	"se/internal/io/port"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
+	"se/internal/io/statedir/place"
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -116,7 +118,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	w := &worked{}
 	b := bridgehead.Bridge{Env: env, Scans: above.OfSE,
 		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
-			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
+			return port.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
@@ -177,7 +179,7 @@ func (o envOS) Env(name string) (string, bool, error) {
 
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
 func stateNotes(env map[string]string, top string) typed.Notes {
-	root, err := statedir.Root(envOS{env: env}, hub.Workspace(top))
+	root, err := place.Root(envOS{env: env}, hub.Workspace(top))
 	if err != nil {
 		return nil
 	}

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -292,10 +293,10 @@ type IO struct {
 // Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29). Where Dir has a
 // drive, /c/a is the name that Git Bash has for C:/a.
 func (x IO) Path(p string) string {
-	if len(p) > 1 && p[0] == '/' && Drive(p[1:2]+":/") && (len(p) == 2 || p[2] == '/') && Drive(x.Dir) {
+	if len(p) > 1 && p[0] == '/' && port.Drive(p[1:2]+":/") && (len(p) == 2 || p[2] == '/') && port.Drive(x.Dir) {
 		return strings.ToUpper(p[1:2]) + ":" + p[2:] + strings.Repeat("/", 3-min(3, len(p)))
 	}
-	if x.Dir == "" || p == "" || path.IsAbs(p) || Drive(p) || filepath.IsAbs(p) {
+	if x.Dir == "" || p == "" || path.IsAbs(p) || port.Drive(p) || filepath.IsAbs(p) {
 		return p
 	}
 	return filepath.ToSlash(filepath.Join(x.Dir, p))

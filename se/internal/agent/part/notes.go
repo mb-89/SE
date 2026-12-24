@@ -10,6 +10,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/learn"
 	"se/internal/module/world"
 	"se/internal/settings"
@@ -63,7 +64,7 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
 func notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
 	x, ok := world.IO(mem, env, top)
-	home := sio.Home(env)
+	home := port.Home(env)
 	x.Home, x.Install, x.Refused = home, home+"/.se", told
 	return gate.For(agent.ModuleName, x), ok
 }

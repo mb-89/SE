@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -199,7 +200,7 @@ func stuck(branch string, err error, again string) cli.Answer {
 // tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
 // work branch back.
 func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
-	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
+	pushes, err := port.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+gitwords.Line(err)+")", "se push again"), ""
 	}

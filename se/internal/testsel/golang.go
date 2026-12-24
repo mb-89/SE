@@ -22,6 +22,7 @@ import (
 	"se/internal/atonce"
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/port"
 )
 
 // goPackage is one package as `go list -json` gives it.
@@ -110,7 +111,7 @@ func moduleFiles(m string) []string {
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
 	if s.kept == nil { // else it is the view of an edit already
-		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
+		x.Files = port.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	}
 	if !s.dry {
 		var err error
@@ -122,7 +123,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 				return // no program ran since: the tree of before is that of now
 			}
 			after := x
-			after.Files = sio.Still(x.Files)
+			after.Files = port.Still(x.Files)
 			loose, whole, _, _, err := treeHashes(after)
 			for i, r := range out.tests {
 				if err != nil || r.Rest != loose && r.Rest != whole {
@@ -155,7 +156,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 		}
 		r, err := goModuleTests(x, s, m, lists[i])
 		if r.started {
-			x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
+			x.Files = port.Still(x.Files) // the tests of the module ran meanwhile
 		}
 		out.add(r)
 		if err != nil {
@@ -441,7 +442,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 		out.started = out.started || len(sel) > 0 && !s.dry
 		report, err := goRun(x, s, m, sel, modules)
 		if len(sel) > 0 && !s.dry {
-			x.Files = sio.Still(x.Files) // a file can have changed while the tests ran
+			x.Files = port.Still(x.Files) // a file can have changed while the tests ran
 		}
 		if err != nil {
 			return ran{}, err

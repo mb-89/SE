@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/vc"
@@ -70,7 +71,7 @@ func decidedThis(x sio.IO, s Step) (bool, error) {
 	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
 		return false, err
 	}
-	ends, err := sio.WithTrailer(x.VCS, "HEAD", vc.TrailerStep, 0)
+	ends, err := port.WithTrailer(x.VCS, "HEAD", vc.TrailerStep, 0)
 	if err != nil {
 		return false, err
 	}

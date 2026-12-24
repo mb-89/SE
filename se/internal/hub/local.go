@@ -12,7 +12,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/inprocess"
 	sio "se/internal/io/port"
 )
 
@@ -208,7 +208,7 @@ func (m *Local) Dial(url, token string) (Conn, error) {
 // inProcess gives the options of a client of the hub at url, or an error when no such hub runs.
 func (m *Local) inProcess(url string) ([]nats.Option, error) {
 	if h, up := m.running(); h != nil && h.url == url {
-		return []nats.Option{nats.InProcessServer(localdoor.InProcess{Of: up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
+		return []nats.Option{nats.InProcessServer(inprocess.InProcess{Of: up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
 	}
 	return nil, fmt.Errorf("no hub answers at %s", url)
 }
