@@ -145,8 +145,17 @@ func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
 	return &y
 }
 
-// nowhere places no path in a repository, for a reading of the line alone.
-func nowhere(string) (string, bool) { return "", false }
+// alone reads the action by itself, with the environment env: the line of a shell, or the files that a tool writes. It holds no rule and no
+// repository against it.
+func alone(a *msg.Action, env map[string]string) (rd line.Reading) {
+	if l, sh := line.Of(a); sh {
+		return line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
+	}
+	if slices.Contains(writeTools(), a.Tool) {
+		rd.Targets = a.Paths
+	}
+	return rd
+}
 
 // Calls gives the calls of se in the shell line of a, each with its folder absolute, with the environment env.
 func Calls(a *msg.Action, env map[string]string) []line.Call {
@@ -188,15 +197,8 @@ func crowded(a *msg.Action, env map[string]string) *line.Entry {
 // Where gives the folders and files, absolute and each once, that the action a works in or writes, with the environment env. The
 // project that holds one of them judges the action.
 func Where(a *msg.Action, env map[string]string) []string {
-	var out []string
-	switch l, sh := line.Of(a); {
-	case sh:
-		rd := line.Read(l, env, nowhere, nil, nil)
-		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
-	case slices.Contains(writeTools(), a.Tool):
-		out = slices.Clone(a.Paths)
-	}
-	x := sio.IO{Dir: a.Cwd}
+	rd, x := alone(a, env), sio.IO{Dir: a.Cwd}
+	out := slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
 	}
@@ -210,13 +212,7 @@ func Where(a *msg.Action, env map[string]string) []string {
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	x := cmp.Or(crowded(a, at.Env), personAct(a, simple(a, at.Env), at)) // the flow tool and gh work from any folder, also for another repository
 	if x == nil {
-		var rd line.Reading
-		switch l, sh := line.Of(a); {
-		case sh:
-			rd = line.Read(l, at.Env, nowhere, nil, nil)
-		case slices.Contains(writeTools(), a.Tool):
-			rd.Targets = a.Paths
-		}
+		rd := alone(a, at.Env)
 		for _, t := range rd.Targets {
 			if h, ok := at.Files.Holder(at.Path(t)); ok && x == nil {
 				x = e.held(at, h, slices.Contains(rd.Gone, t))

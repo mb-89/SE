@@ -75,17 +75,13 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 		return check(github, texts)
 	}
-	l, sh := line.Of(a)
-	if !sh {
-		return nil
-	}
 	repo := func(r line.Ran) sio.VersionControl {
 		if r.Astray || at.Repo == nil {
 			return nil
 		}
 		return at.Repo(at.Path(cmp.Or(r.Dir, ".")))
 	}
-	ran := line.Read(l, at.Env, nowhere, nil, nil).Ran
+	ran := alone(a, at.Env).Ran
 	made := false
 	from, each := map[string]bool{}, map[string]bool{} // the folders that something goes out of, and the pushes that differ
 	of := map[string][]func() error{}                  // the pushes that are read of each folder: one after a commit of the line is another one

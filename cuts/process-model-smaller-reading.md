@@ -2,6 +2,7 @@
 
 - **What is different, for a developer:** a use is decoded into its own type, and no longer into a second one with the same eleven fields. The rows of the step model come from the names in
   its type. The resolved uses are one list in place of a list of names and a table. SE's own logic of the guidance is read in one way.
+  One function (`parse`) reads the files for the model and for the list of its ids.
 - **What somebody can see:** nothing. The finding "SE's guidance logic cannot be read ... install SE again" is gone. No user could get it: the file is part of the program, and the
   other reader of the same file ends SE when it is not there, as it did before.
 - **Two notes of one name** are found by their names in Go alone. Before, CUE said that there are some, and Go looked for them again. The finding is the same.

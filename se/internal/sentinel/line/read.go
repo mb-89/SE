@@ -234,18 +234,13 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			for _, t := range ts {
 				switch {
 				case !isKnown(t) || t == "{}": // the file that find or xargs puts there
-					continue
-				case isAbs(t):
-					t = clean(t)
-				case base == unknownDir:
+				case base == unknownDir && !isAbs(t):
 					astray = append(astray, t)
-					continue
 				default:
 					t = join(base, t)
+					rd.Targets, written = append(rd.Targets, t), append(written, t)
+					rd.Gone = slices.DeleteFunc(rd.Gone, func(g string) bool { return g == t }) // it is written again
 				}
-				rd.Targets = append(rd.Targets, t)
-				rd.Gone = slices.DeleteFunc(rd.Gone, func(g string) bool { return g == t }) // it is written again
-				written = append(written, t)
 			}
 		}
 		ef := effects(args)
@@ -260,14 +255,14 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				}
 			}
 			for _, l := range ef.links {
-				if !isKnown(l[0] + l[1]) {
-					continue
+				if isKnown(l[0] + l[1]) {
+					rd.Links = append(rd.Links, [2]string{join(at, l[0]), join(at, l[1])})
 				}
-				rd.Links = append(rd.Links, [2]string{join(at, l[0]), join(at, l[1])})
 			}
 			for _, t := range ef.trees {
 				if isKnown(t.dir) {
-					trees = append(trees, tree{join(at, t.dir), t.names, t.untracked})
+					t.dir = join(at, t.dir)
+					trees = append(trees, t)
 				}
 			}
 		}
@@ -423,17 +418,14 @@ func (rd *Reading) placed(text string) {
 		}
 	}
 	n := 0
-	for i := range rd.Calls {
-		if rd.Calls[i].end > 0 {
-			if n < len(ends) {
-				rd.Calls[i].end = ends[n]
-			}
-			n++
-		}
+	for _, c := range rd.Calls {
+		n += min(c.end, 1)
 	}
 	for i := range rd.Calls {
 		if n != len(ends) {
 			rd.Calls[i].end = 0
+		} else if rd.Calls[i].end > 0 {
+			rd.Calls[i].end, ends, n = ends[0], ends[1:], n-1
 		}
 	}
 }
