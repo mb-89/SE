@@ -597,9 +597,9 @@ func (f *Fake) Tags() ([]sio.Tag, error) {
 }
 
 // Tag keeps the tag's commit and its message.
-func (f *Fake) Tag(name, message string) error {
+func (f *Fake) Tag(name, at, message string) error {
 	defer f.lock()()
-	id, err := f.resolve("HEAD")
+	id, err := f.resolve(at)
 	if err != nil {
 		return err
 	}

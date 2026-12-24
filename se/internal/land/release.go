@@ -118,6 +118,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push, or stash them, then se release")
 	}
+	if code := slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !testsel.IsCode(p) }); len(code) > 0 { // the tests would see them
+		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("the release would lack %d %s that the tests see here (%s)", len(code), map[bool]string{true: "file of code", false: "files of code"}[len(code) == 1], testsel.Brief(code)),
+			"commit them and se push, or git stash -u, then se release")
+	}
 	drafts, err := unkept(x, untracked) // the release tree does not show them
 	if err != nil {
 		return stopped(err, "read the steps of the project")
@@ -217,6 +221,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	suite, err := testsel.All(x, files, tip)
 	if err != nil {
 		return stopped(err, "run the release suite")
+	}
+	if no := moved(x, tip); no != nil {
+		return *no
 	}
 	settings := state.OffDefault(x, schema)
 	var found []api.Finding
@@ -348,6 +355,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if p, rec, wrong = checkedRecord(version, branch, items); wrong != nil {
 		return *wrong
 	}
+	if no := moved(x, tip); no != nil { // the question can wait for hours
+		return *no
+	}
 	name := "v" + version
 	id := tip
 	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
@@ -357,6 +367,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		if id, err = x.VCS.Commit(way.Making, nil, []string{p}); err != nil {
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+gitwords.Line(err)+")", "se release again")
+		}
+		if made, err := x.VCS.Log(tip + ".." + id); err != nil || len(made) != 1 { // a commit came in just now
+			return *onTop(cmp.Or(err, errors.New("the record of the release stands on another commit")))
 		}
 	}
 	message := "release " + version + "\n\n" + notes(since, promised) + strings.Join(items, "\n") + "\n"
@@ -373,7 +386,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, message); err != nil {
+	if err := x.VCS.Tag(name, id, message); err != nil {
 		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
@@ -392,6 +405,38 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		a = out.page(out.send(a), remote)
 	}
 	return a
+}
+
+// moved refuses to go on when the tree is not the commit tip that the checks saw: somebody committed or changed a file while the release ran.
+func moved(x sio.IO, tip string) *cli.Answer {
+	at, err := x.VCS.Tip("HEAD")
+	if err == nil && at != tip {
+		return onTop(nil)
+	}
+	var dirty []string
+	if err == nil {
+		_, dirty, err = local(x.VCS)
+	}
+	if err != nil {
+		a := cli.Fail(errid.VcGit, "cannot see whether the tree is as the checks saw it ("+gitwords.Line(err)+")", "se release again")
+		return &a
+	}
+	if len(dirty) > 0 {
+		a := cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%s changed while the release ran, so nobody knows whether what was checked is green", testsel.Brief(dirty)),
+			"commit the change and se push, or take it back, then se release")
+		return &a
+	}
+	return nil
+}
+
+// onTop refuses a release while which HEAD moved: a commit came that no check saw. inTree says where such a commit stands.
+func onTop(why error) *cli.Answer {
+	cause := "HEAD moved while the release ran, and no check saw what came"
+	if why != nil {
+		cause += " (" + gitwords.Line(why) + ")"
+	}
+	a := cli.Refuse(errid.LandUncommitted, cause, "se push it, then se release")
+	return &a
 }
 
 // notesAt gives the address of the notes of the release: GitHub shows the message of its tag there. "" for another host.
@@ -586,7 +631,13 @@ func report(version, kind, branch, main string, since []sio.Commit, suite testse
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
-	if len(suite.NotRun) > 0 { // only when the person switched chk-042 off
+	if suite.Command != "" {
+		items = append(items, "the project's own tests pass: "+suite.Command)
+	}
+	if len(suite.Elsewhere) > 0 {
+		items = append(items, "tests for another system or a build tag, not run: "+testsel.Brief(suite.Elsewhere))
+	}
+	if len(suite.NotRun) > 0 { // the test command stands for them, or a person switched chk-042 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
 	}
 	if suite.Skips != "" {
@@ -645,6 +696,10 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 			"make them pass on a work branch, se push, then se release")
 	case len(suite.OverTime) > 0:
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
+	case len(suite.Unknown) == 1:
+		a = cli.Refuse(errid.LandReleaseFailed, suite.Unknown[0].Cause, suite.Unknown[0].Remedy+", then se release")
+	case len(suite.Unknown) > 0:
+		a = cli.RefuseAll(errid.LandReleaseFailed, "stop the release", "fix each one below, then se release", suite.Unknown)
 	default:
 		return cli.Result("")
 	}

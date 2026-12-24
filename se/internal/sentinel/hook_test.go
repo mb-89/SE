@@ -610,7 +610,7 @@ func TestTheWordsWhereNoHookStands(t *testing.T) {
 	} {
 		x := newTable(t, "main")
 		x.place.Unhooked = true
-		if err := x.place.VCS.(*vcs.Fake).Tag("v1", "v1"); err != nil {
+		if err := x.place.VCS.(*vcs.Fake).Tag("v1", "HEAD", "v1"); err != nil {
 			t.Fatal(err)
 		}
 		if err := x.place.VCS.CheckoutNew("old"); err != nil {

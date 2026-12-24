@@ -25,7 +25,7 @@ func TestReleaseDue(t *testing.T) {
 	c.Advance(30 * 24 * time.Hour)
 	due(false, "with no release yet")
 	commit(t, tree, g, "b.txt", "fix: a slip")
-	if err := g.Tag("v1.9.0", ""); err != nil {
+	if err := g.Tag("v1.9.0", "HEAD", ""); err != nil {
 		t.Fatal(err)
 	}
 	c.Advance(8 * 24 * time.Hour)
@@ -33,7 +33,7 @@ func TestReleaseDue(t *testing.T) {
 	due(false, "a minor change waits")
 	commit(t, tree, g, "d.txt", "feat!: another shape")
 	due(true, "a major change waits for a release of 8 days ago")
-	if err := g.Tag("v2.0.0", ""); err != nil {
+	if err := g.Tag("v2.0.0", "HEAD", ""); err != nil {
 		t.Fatal(err)
 	}
 	commit(t, tree, g, "e.txt", "fix!: a third shape")

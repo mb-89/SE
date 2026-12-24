@@ -66,13 +66,13 @@ func Command(x sio.IO) (string, error) {
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
 // for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code. code is the hash of
-// the code before the command ran (Code).
-func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, err error) {
+// the code before the command ran (Code). again runs it also then: a file that Git ignores can have changed.
+func RunCommand(x sio.IO, command string, again bool) (ran bool, code string, no *cli.Note, err error) {
 	if code, err = Code(x); err != nil {
 		return false, "", nil, err
 	}
 	key := greenKey(code, command)
-	if was, err := x.Files.Read(commandGreen); err == nil && slices.Equal(was, key) {
+	if was, err := x.Files.Read(commandGreen); err == nil && !again && slices.Equal(was, key) {
 		return false, code, nil, nil
 	}
 	r, why := InShell(x, command)
@@ -132,7 +132,7 @@ func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
 		}
 		return "", nil, err
 	}
-	_, code, no, err := RunCommand(x, command)
+	_, code, no, err := RunCommand(x, command, false)
 	if no != nil || err != nil {
 		return "", no, err
 	}

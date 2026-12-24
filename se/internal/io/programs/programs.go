@@ -380,8 +380,10 @@ type Fake struct {
 	GOOS string
 }
 
+// NewFake gives a world with no program. Its go, once taught, stands on a machine with no setting of Go.
 func NewFake() *Fake {
-	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{},
+	return &Fake{lines: map[string]sio.Result{"go env -json GOFLAGS GOOS GOARCH GOHOSTOS GOHOSTARCH": {
+		Stdout: `{"GOFLAGS": "", "GOOS": "linux", "GOARCH": "amd64", "GOHOSTOS": "linux", "GOHOSTARCH": "amd64"}`}}, programs: map[string]Program{}, missing: map[string]bool{},
 		tools: map[string]Program{}, mu: &sync.Mutex{}}
 }
 

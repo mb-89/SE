@@ -124,7 +124,7 @@ func TestAWarningOnOneBranchEndsNoPush(t *testing.T) {
 	if err := g.AddRemote("origin", "https://github.com/o/r.git"); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.Tag("v1", "for Jane Roe"); err != nil {
+	if err := g.Tag("v1", "HEAD", "for Jane Roe"); err != nil {
 		t.Fatal(err)
 	}
 	tag := strings.Replace(strings.Replace(line, "refs/heads/x", "refs/tags/v1", 1), "refs/heads/main", "refs/tags/v1", 1)
@@ -168,7 +168,7 @@ func TestSeededPushByHandRefused(t *testing.T) {
 		}
 		line := lineTo(t, x, "work", none)
 		if c.tag != "" {
-			if err := g.Tag("v1", c.tag); err != nil {
+			if err := g.Tag("v1", "HEAD", c.tag); err != nil {
 				t.Fatal(err)
 			}
 			line = strings.NewReplacer("refs/heads/x", "refs/tags/v1", "refs/heads/work", "refs/tags/v1").Replace(line)

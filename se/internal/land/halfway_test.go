@@ -84,8 +84,8 @@ func (e *ended) Push(remote, ref string) (err error) {
 	return err
 }
 
-func (e *ended) Tag(name, message string) (err error) {
-	e.write("tag", func() { err = e.Fake.Tag(name, message) })
+func (e *ended) Tag(name, at, message string) (err error) {
+	e.write("tag", func() { err = e.Fake.Tag(name, at, message) })
 	return err
 }
 

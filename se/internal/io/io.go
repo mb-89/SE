@@ -343,7 +343,7 @@ type VersionControl interface {
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
-	Tag(name, message string) error
+	Tag(name, at, message string) error
 
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.

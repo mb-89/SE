@@ -474,7 +474,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	}
 	code := "" // the code on which the command passed
 	if command != "" {
-		ran, on, red, err := testsel.RunCommand(x, command)
+		ran, on, red, err := testsel.RunCommand(x, command, false)
 		code = on
 		switch {
 		case err != nil:

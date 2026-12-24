@@ -226,7 +226,7 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 func TestReleaseWithAFault(t *testing.T) {
 	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 		x, tree, g, _ := releaseWorld(t)
-		if err := g.Tag("v0.1.0", ""); err != nil {
+		if err := g.Tag("v0.1.0", "HEAD", ""); err != nil {
 			t.Fatal(err)
 		}
 		commit(t, tree, g, "notes/a.txt", "feat: a")

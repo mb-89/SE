@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,33 +13,42 @@ import (
 	"se/internal/testkit/real"
 )
 
-// SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
-// agent's push of the release branch is then stopped where Git does it, from a script that no line shows; a rule at warn lets a
-// commit on main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
-// daemon the hook finds one again.
-func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
-	r := newFaultRig(t)
+// pushed is a rig whose project has a remote with its first commit. sh runs a line, for an agent when agent is not "", and
+// says whether it went well; must runs one for the person.
+func pushed(t *testing.T) (r *faultRig, sh func(agent, line string) (string, bool), must func(line string)) {
+	t.Helper()
+	r = newFaultRig(t)
 	far := filepath.Join(filepath.Dir(r.proj), "far.git")
-	sh := func(agent, line string) (string, bool) {
+	sh = func(agent, line string) (string, bool) {
 		c := exec.Command("sh", "-c", line)
 		c.Dir = r.proj
 		c.Env = append(slices.Clone(r.env), "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID="+agent, "CLAUDE_CODE_CHILD_SESSION="+agent, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 		out, err := c.CombinedOutput()
 		return string(out), err == nil
 	}
-	must := func(line string) {
+	must = func(line string) {
 		t.Helper()
 		if out, ok := sh("", line); !ok {
 			t.Fatalf("%s: %s", line, out)
 		}
 	}
-	must("git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '" + filepath.ToSlash(far) + "' && git remote add origin '" + filepath.ToSlash(far) + "' && git push -q origin main && git checkout -q -b work && git commit -q --allow-empty -m work")
+	must("git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '" + filepath.ToSlash(far) + "' && git remote add origin '" + filepath.ToSlash(far) + "' && git push -q origin main")
+	return r, sh, must
+}
+
+// SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
+// agent's push of the release branch is then stopped where Git does it, from a script that no line shows; a rule at warn lets a
+// commit on main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
+// daemon the hook finds one again.
+func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
+	r, sh, must := pushed(t)
+	must("git checkout -q -b work && git commit -q --allow-empty -m work")
 	for _, n := range []string{"commit-msg", "post-merge", "pre-push"} {
 		if _, err := os.Stat(filepath.Join(r.proj, ".git", "hooks", n)); err != nil {
 			t.Errorf("no hook after the first call: %v", err)
 		}
 	}
-	must("git worktree add -q ../tree -b tree && git clone -q '" + filepath.ToSlash(far) + "' ../copy")
+	must("git worktree add -q ../tree -b tree && git clone -q ../far.git ../copy")
 	beside := func(name string) string { return filepath.Join(filepath.Dir(r.proj), name) }
 	r.post(beside("copy"), "PreToolUse", "Bash", map[string]any{"command": "ls"}) // a new working tree has the hooks at once, a clone at its first call
 	for _, name := range []string{"tree", "copy"} {
@@ -168,5 +178,70 @@ func TestRealTheLookAfterACall(t *testing.T) {
 	r.post(r.proj, "PostToolUse", "Bash", in)
 	if n := o.Take()["se.yaml"]; n > 0 {
 		t.Errorf("%d opens of se.yaml for a call that changed nothing", n)
+	}
+}
+
+// SE_REAL=1: with the built program nothing red comes as far as the question of a release, also with what a call can set for itself and with
+// what comes while the release runs. The report of a green tree names what it did not run.
+//
+// serves: F15.b, F15.e
+func TestRealNothingRedGetsOut(t *testing.T) {
+	r, sh, must := pushed(t)
+	write := func(name, text string) {
+		t.Helper()
+		p := filepath.Join(r.proj, name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o700), os.WriteFile(p, []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const head = "project:\n  name: proj\n"
+	const settings = head + "rule.chk-028.level: {value: \"off\", why: a test}\n" // it wants an item for the code
+	test := func(body string) string {
+		return "package m\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nvar _ = time.Now\n\nfunc TestA(t *testing.T) {" + body + "}\n"
+	}
+	write("se.yaml", settings)
+	write("go.mod", "module m\n\ngo 1.27\n")
+	write("a_test.go", test(""))
+	write("b_windows_test.go", "package m\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n")
+	must("git add se.yaml go.mod a_test.go b_windows_test.go && git commit -q -m 'feat: a' && git push -q origin main && git tag base")
+	release := "'" + filepath.ToSlash(r.se) + "' release"
+	const add, item = "git add -A . && git commit -q -m x && git push -q origin main", "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n"
+	red, one := test(` t.Fatal("red") `), test(` t.Run("one", func(*testing.T) {}); t.Run("two", func(t *testing.T) { t.Fatal("red") }) `)
+	for _, c := range []struct {
+		name, line string // line makes what is red, as the person's work
+		files      map[string]string
+		run, says  string
+	}{
+		{"a finding, also a warning", add, map[string]string{"a.md": item, "b.md": item}, release, "chk-025"}, // one ID in two files
+		{"a rule with no answer", add, map[string]string{"a.md": item, "b.md": item}, "SE_HUB_OFF=1 " + release, "chk-025"},
+		{"a red test", add, map[string]string{"a_test.go": red}, release, "the release suite failed: 1 of 1"},
+		{"a red test, with no hub", add, map[string]string{"a_test.go": red}, "SE_HUB_OFF=1 " + release, "the release suite failed: 1 of 1"},
+		{"a red test that the call leaves out", add, map[string]string{"a_test.go": red}, "GOFLAGS=-run=x " + release, "-run=x in GOFLAGS can leave tests out"},
+		{"a red case that the settings of Go leave out", add, map[string]string{"a_test.go": one}, "export GOENV=\"$PWD/.git/goenv\"; go env -w GOFLAGS=-run=TestA/one && " + release, "-run=TestA/one in GOFLAGS can leave tests out"},
+		{"a red case after a run without it", add, map[string]string{"a_test.go": one}, "GOFLAGS=-skip=TestA/two '" + filepath.ToSlash(r.se) + "' test --all; " + release, "the release suite failed: 1 of 1"},
+		{"a red test command", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "echo it says no; exit 1\n"}, release, "sh check.sh ended with exit 1: it says no"},
+		{"a red test that no runner takes", add, map[string]string{"test/lib.js": "require('node:test')('a', () => { throw 1 });\nit('b', () => {});\n"}, release, "no runner of SE takes test/lib.js"},
+		{"code beside the commit", ":", map[string]string{"helper.go": "package m\n"}, release, "the release would lack 1 file of code"},
+		{"a red commit while it runs", add, map[string]string{"a_test.go": test(" time.Sleep(4 * time.Second) ")},
+			release + " > .git/out 2>&1 & sleep 1; until git log -1 --format=%d | grep -q HEAD,; do sleep 0.1; done; sleep 2; echo 'package m' > c_test.go; git add c_test.go; git commit -q -m red; wait $!; n=$?; cat .git/out; exit $n", "HEAD moved while the release ran"},
+		{"work that is not on main", "git checkout -q -b w && git add b.txt && git commit -q -m x", map[string]string{"b.txt": "b\n"}, release, "not on main"},
+		{"settings that do not read", add, map[string]string{"se.yaml": "release: [\n"}, release, "cannot read the settings"},
+		{"a slip in the setting", add, map[string]string{"se.yaml": settings + "release.brunch: live\n"}, release, "release.brunch"},
+		{"a tag by hand", "git tag v9.0.0", nil, "git push -q origin v9.0.0", "se: git.push-release: "},
+	} {
+		for name, text := range c.files {
+			write(name, text)
+		}
+		must(c.line)
+		if out, ok := sh("1", c.run); ok || !strings.Contains(out, c.says) {
+			t.Errorf("%s: it worked: %v: %s", c.name, ok, out)
+		}
+		must("git checkout -q -f main && git reset -q --hard base && git clean -fdq && git push -q -f origin main && { git tag -d v9.0.0 2>&1 || true; }")
+	}
+	if out, ok := sh("1", release); !ok || !strings.Contains(out, "needs the yes of a person") || !strings.Contains(out, "tests for another system or a build tag, not run: b_windows_test.go") {
+		t.Errorf("all is green: %v: %s", ok, out)
+	}
+	if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
+		t.Errorf("a tag is out: %s", out)
 	}
 }
