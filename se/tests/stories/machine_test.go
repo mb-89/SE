@@ -85,7 +85,7 @@ func (m *Machine) environment(t testing.TB) []string {
 		k, _, _ := strings.Cut(kv, "=")
 		switch {
 		case strings.HasPrefix(k, "SE_"), strings.HasPrefix(k, "XDG_"), strings.HasPrefix(k, "GIT_"), k == "HOME", k == "USERPROFILE",
-			k == "PATH", k == "LOCALAPPDATA", k == "CLAUDE_CONFIG_DIR", k == "CLAUDE_CODE_SESSION_ID", k == "CLAUDE_CODE_ENTRYPOINT", k == "CLAUDECODE",
+			k == "PATH", k == "LOCALAPPDATA", k == "CLAUDE_CONFIG_DIR", k == "CLAUDE_CODE_SESSION_ID", k == "CLAUDE_CODE_ENTRYPOINT", k == "CLAUDECODE", k == "CLAUDE_CODE_CHILD_SESSION",
 			strings.HasPrefix(k, "GITHUB_"), strings.HasPrefix(k, "ACTIONS_"), strings.HasPrefix(k, "RUNNER_"), // of the job that runs the walk, not of the person
 			k == "CI", k == "GH_TOKEN", k == "GOPATH", k == "GOCACHE", k == "GOMODCACHE", k == "GOFLAGS", k == "PWD":
 			continue

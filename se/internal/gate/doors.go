@@ -179,6 +179,9 @@ func (g git) Init(branch string) error {
 func (g git) SetHooks(script string, names ...string) (map[string]string, error) {
 	return ask(g.may, writes("SetHooks"), func() (map[string]string, error) { return g.VersionControl.SetHooks(script, names...) })
 }
+func (g git) Setting(key string) (string, error) {
+	return ask(g.may, reads("Setting", key), func() (string, error) { return g.VersionControl.Setting(key) })
+}
 func (g git) SetConfig(key, value string) error {
 	return do(g.may, writes("SetConfig", key), func() error { return g.VersionControl.SetConfig(key, value) })
 }

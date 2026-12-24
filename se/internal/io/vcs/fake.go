@@ -1305,7 +1305,10 @@ func (f *Fake) inWorktree(branch string) bool {
 }
 
 // Config gives a git config key of the repository, for a test.
-func (f *Fake) Config(key string) string {
+func (f *Fake) Config(key string) string { v, _ := f.Setting(key); return v }
+
+// Setting: see sio.VersionControl.
+func (f *Fake) Setting(key string) (string, error) {
 	defer f.lock()()
-	return f.config[key]
+	return f.config[key], nil
 }

@@ -42,6 +42,9 @@ const releases = ".se/releases/"
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
+	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
+		t.In = nil
+	}
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
@@ -304,7 +307,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
 		repo := repoOf(x, remote)
 		if !asks(x, repo) {
-			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
+			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
 			return a
 		}
 		lines := askedLines(items, nil)

@@ -154,6 +154,12 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	gate("an agent answers y", "open")
 	delete(x.Env, "SE_CHAT")
+	p.Over = []sio.Running{{PID: 3, Name: "script"}, {PID: 2, Name: "sh", Env: map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}}}
+	if code, _, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "this terminal hangs below sh (PID 2)") || !strings.Contains(errs, "a login by ssh") {
+		t.Errorf("an agent that took its marks away: %d %q", code, errs)
+	}
+	gate("an agent without its marks", "open")
+	p.Over = nil
 	p.Headless = true
 	ends(t, x, "y\n", "gate-5", "the reviewer says passed")
 	gate("a pipe", "open")
@@ -173,6 +179,10 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a yes", "passed")
 	if st, _ := state.ReadStatus(x); st.Blessed["gate-5"].By != "Kim Lee" || x.Clock.Now().Sub(st.Blessed["gate-5"].At).Abs() > time.Minute {
 		t.Errorf("%+v; want who and when", st.Blessed["gate-5"])
+	}
+	cs, _, err := g.Trailed("HEAD", "SE-Blessed")
+	if left, no := state.Unproven(x, cs); err != nil || no != nil || len(cs) != 1 || len(left) != 0 {
+		t.Errorf("the yes of the prompt is not known here: %v %v %v %v", cs, left, err, no)
 	}
 	handOver("two")
 	gate("a second report", "open")
