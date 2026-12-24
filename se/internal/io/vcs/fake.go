@@ -18,7 +18,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 )
@@ -71,7 +71,7 @@ func (b *Bare) Accept() { b.refused, b.reason = false, "" }
 // is dated by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC. It takes calls at the same time, as git does: SE reads the
 // history in the background too. A test touches its open fields, and those of a Bare, while no call runs.
 type Fake struct {
-	Tree  *files.Fake
+	Tree  *fakefiles.Fake
 	Clock sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
 	Global map[string]string
@@ -99,7 +99,7 @@ type Fake struct {
 }
 
 // NewFake is a folder that is not yet a repository.
-func NewFake(tree *files.Fake) *Fake {
+func NewFake(tree *fakefiles.Fake) *Fake {
 	return &Fake{Tree: tree, mu: &sync.Mutex{}, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
@@ -114,7 +114,7 @@ func (f *Fake) lock() func() {
 }
 
 // machine is another repository on this machine's commit store and global settings, on tree and the branch.
-func (f *Fake) machine(tree *files.Fake, branch string) *Fake {
+func (f *Fake) machine(tree *fakefiles.Fake, branch string) *Fake {
 	g := NewFake(tree)
 	g.Clock, g.Global, g.identity, g.graph, g.mu = f.Clock, f.Global, f.identity, f.graph, f.mu
 	g.repo, g.head = true, branch
@@ -123,7 +123,7 @@ func (f *Fake) machine(tree *files.Fake, branch string) *Fake {
 
 // Beside gives the port of another folder on this machine, whose files are tree: no repository yet, and the same remotes can be
 // reached.
-func (f *Fake) Beside(tree *files.Fake) *Fake {
+func (f *Fake) Beside(tree *fakefiles.Fake) *Fake {
 	defer f.lock()()
 	g := f.machine(tree, "main")
 	g.repo, g.bares = false, f.bares
@@ -1216,7 +1216,7 @@ func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 // Clone is a new machine: a clone of the bare repository at url, as `git clone -b main` does (VC2.3). The new fake
 // works on tree, shares the bare and the commit store, names it origin, has origin/<branch> for each branch of
 // the bare, and has main checked out.
-func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
+func (f *Fake) Clone(url string, tree *fakefiles.Fake) (*Fake, error) {
 	defer f.lock()()
 	b := f.bare(url)
 	if b == nil {

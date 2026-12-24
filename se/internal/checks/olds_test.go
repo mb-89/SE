@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 )
 
@@ -37,8 +37,8 @@ func TestAnOldPlaceStopsNoPush(t *testing.T) {
 		if err := x.VCS.CheckoutNew("work"); err != nil {
 			t.Fatal(err)
 		}
-		_ = x.Files.(*files.Fake).Seed(p, []byte(c.text))
-		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(c.se))
+		_ = x.Files.(*fakefiles.Fake).Seed(p, []byte(c.text))
+		_ = x.Files.(*fakefiles.Fake).Seed("se.yaml", []byte(c.se))
 		if _, err := x.VCS.(*vcs.Fake).CommitAll("work", true); err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func spares(t *testing.T, rule string, cases []pastWorld, set func(*doorset.IO))
 			t.Fatal(err)
 		}
 		for p, text := range c.change {
-			if tree := x.Files.(*files.Fake); text == "-" {
+			if tree := x.Files.(*fakefiles.Fake); text == "-" {
 				if err := tree.Remove(p, ""); err != nil {
 					t.Fatal(err)
 				}

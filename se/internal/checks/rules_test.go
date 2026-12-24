@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"se/internal/errid"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"slices"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ import (
 // ruleWorld is an SE project with the files, committed.
 func ruleWorld(t *testing.T, fs map[string]string) doorset.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -243,11 +244,11 @@ func TestARetroReportInTheRepository(t *testing.T) {
 	if err := x.VCS.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	_ = x.Files.(*files.Fake).Seed("ch8/retro.md", []byte("# Retro\n"))
+	_ = x.Files.(*fakefiles.Fake).Seed("ch8/retro.md", []byte("# Retro\n"))
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("a retro", true); err != nil {
 		t.Fatal(err)
 	}
-	_ = x.Files.(*files.Fake).Seed("ch7/retro.md", []byte("# Retro\n\nOne line more.\n"))
+	_ = x.Files.(*fakefiles.Fake).Seed("ch7/retro.md", []byte("# Retro\n\nOne line more.\n"))
 	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before, also when it changes
 	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-100" || r.Blocking[0].Path != "ch8/retro.md" {
 		t.Errorf("a push: %+v %v; want chk-100 for the new retro alone", r.Blocking, err)

@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -28,11 +29,11 @@ func body(s string) []byte {
 }
 
 // idSpace is a project with no hub and no network: files and Git only, on the work branch wp-3.
-func idSpace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake) {
+func idSpace(t *testing.T) (Workspace, *vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
 	o := files.Owners(resolve.BuiltinTable().Owners)
 	o["docs/decisions/"], o["docs/changes/"], o["se.yaml"] = by, by, by
-	tree := files.NewFake(files.Rules{Owners: o, Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: o, Local: resolve.BuiltinTable().Local})
 	seed(t, tree, "se.yaml", "{}\n")
 	f := vcs.NewFake(tree)
 	f.Init("main")
@@ -46,7 +47,7 @@ func idSpace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake) {
 }
 
 // usedIn stands in for the item index: the IDs that the files of the tree use.
-func usedIn(tree *files.Fake) func(string, []string) ([]string, int, error) {
+func usedIn(tree *fakefiles.Fake) func(string, []string) ([]string, int, error) {
 	return func(prefix string, ids []string) (used []string, count int, err error) {
 		in := map[string]bool{}
 		for p, b := range tree.Snapshot() {
@@ -108,7 +109,7 @@ func TestTwoTakersNeverSameID(t *testing.T) {
 		break
 	}
 	// A draw of a known ID is drawn again.
-	seed(t, w.Files.(*files.Fake), "docs/r.md", "---\nid: REQ-AAAAA\n---\n")
+	seed(t, w.Files.(*fakefiles.Fake), "docs/r.md", "---\nid: REQ-AAAAA\n---\n")
 	w.Rand = first(append(body("AAAAA"), body("AAAAA")...)...)
 	ids, err := Take(w, "REQ", 1, "")
 	if err != nil || len(ids) != 1 || ids[0] == "REQ-AAAAA" {

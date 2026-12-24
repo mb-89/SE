@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -43,15 +44,15 @@ import (
 )
 
 // world is a repository in memory; with se it is an SE project with a process of its own (fivesteps).
-func world(t *testing.T, se bool) (doorset.IO, *files.Fake) {
+func world(t *testing.T, se bool) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
 	return worldWith(t, se, true)
 }
 
 // worldWith is world; with old false the SE project has the installed process.
-func worldWith(t *testing.T, se, old bool) (doorset.IO, *files.Fake) {
+func worldWith(t *testing.T, se, old bool) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
 		if err := tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 			t.Fatal(err)
@@ -249,7 +250,7 @@ func TestHookInTheEventsFolder(t *testing.T) {
 }
 
 // read gives the text of a file of the tree, "" for none.
-func read(tree *files.Fake, p string) string {
+func read(tree *fakefiles.Fake, p string) string {
 	b, _ := tree.Read(p)
 	return string(b)
 }
@@ -504,7 +505,7 @@ func TestStepTarget(t *testing.T) {
 // first commit. In a repository, se new with no name writes only what is missing of an SE project and commits
 // nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo in this folder: se.yaml, .gitignore, first commit") ||
@@ -517,14 +518,14 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	if code, _, errs := run(x, "", "new", "other"); code != 2 || !strings.Contains(errs, "an SE project already") {
 		t.Fatalf("se new in an SE project: %d %q", code, errs)
 	}
-	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree = fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("photos/a.jpg", []byte("x")) // a folder that holds something else: the project gets a folder of its own
 	x.Files, x.VCS = tree, vcs.NewFake(tree)
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "in the new folder demo") ||
 		!strings.Contains(out, "next: cd demo") {
 		t.Fatalf("se new demo beside other files: %d %q %q", code, out, errs)
 	}
-	bare := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	bare := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	y := x // stories 3.2 and 4, played: in an empty folder no name is needed
 	y.Files, y.VCS, y.Dir = bare, vcs.NewFake(bare), "/work/pump"
 	if code, out, errs := run(y, "", "new"); code != 0 || !strings.Contains(out, "pump in this folder: se.yaml") {
@@ -598,11 +599,11 @@ func TestHooksInAForeignProject(t *testing.T) {
 
 // places are the four places a call can be made in: an SE project, a foreign repository, and a folder with no
 // repository, with and without se.yaml. Nothing is committed in the folders with no repository.
-func places(t *testing.T) map[string]func() (doorset.IO, *files.Fake) {
+func places(t *testing.T) map[string]func() (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	noRepo := func(marker bool) func() (doorset.IO, *files.Fake) {
-		return func() (doorset.IO, *files.Fake) {
-			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	noRepo := func(marker bool) func() (doorset.IO, *fakefiles.Fake) {
+		return func() (doorset.IO, *fakefiles.Fake) {
+			tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			if marker {
 				_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 			}
@@ -610,9 +611,9 @@ func places(t *testing.T) map[string]func() (doorset.IO, *files.Fake) {
 				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
 		}
 	}
-	return map[string]func() (doorset.IO, *files.Fake){
-		"SE project":                  func() (doorset.IO, *files.Fake) { return world(t, true) },
-		"foreign repository":          func() (doorset.IO, *files.Fake) { return world(t, false) },
+	return map[string]func() (doorset.IO, *fakefiles.Fake){
+		"SE project":                  func() (doorset.IO, *fakefiles.Fake) { return world(t, true) },
+		"foreign repository":          func() (doorset.IO, *fakefiles.Fake) { return world(t, false) },
 		"no repository":               noRepo(false),
 		"no repository, with se.yaml": noRepo(true),
 	}

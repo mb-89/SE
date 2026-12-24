@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // tree gives the values of a YAML text, with no form of it.
@@ -272,7 +273,7 @@ func TestAMergeKeyIsRefused(t *testing.T) {
 
 // Replace writes only over the bytes that were read.
 func TestReplace(t *testing.T) {
-	fs := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "x"}})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "x"}})
 	if err := Replace(fs, "a.md", "x", nil, []byte("one")); err != nil {
 		t.Fatal(err)
 	}

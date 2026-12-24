@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
 	"strings"
@@ -34,11 +35,11 @@ func (w walks) Changed(b string) ([]string, error) { *w.n++; return w.VersionCon
 func (w walks) Untracked() ([]string, error)       { *w.n++; return w.VersionControl.Untracked() }
 
 // guarded gives an SE project with SE installed, and its sentinel.
-func guarded(t *testing.T, yaml string) (x doorset.IO, tree *files.Fake, git *vcs.Fake, looks *int) {
+func guarded(t *testing.T, yaml string) (x doorset.IO, tree *fakefiles.Fake, git *vcs.Fake, looks *int) {
 	t.Helper()
 	x, _ = world(t, true)
 	x.Hub = busOf(t, x)
-	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r", Install: "/se", Temp: "/tmp/se"})
+	tree = fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r", Install: "/se", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte(yaml))
 	_ = tree.Seed("docs/old.html", []byte("<p>held</p>\n"))
 	git = vcs.NewFake(tree)
@@ -162,7 +163,7 @@ func (h heavy) Object(name string, most int) (int64, []byte, error) {
 }
 
 // raw is what git diff --cached --raw -z says of the files of the tree; one that is not there goes.
-func raw(tree *files.Fake, ps ...string) string {
+func raw(tree *fakefiles.Fake, ps ...string) string {
 	out := ""
 	for _, p := range ps {
 		if b, err := tree.Read(p); err != nil {
@@ -183,7 +184,7 @@ func TestTheHookOfACommitReadsTheIndex(t *testing.T) {
 		code := gitHook(x, append([]string{"files"}, brings...), strings.NewReader(in), &said)
 		return code, said.String()
 	}
-	seed := func(tree *files.Fake, p, s string) { _ = tree.Seed(p, []byte(s)) }
+	seed := func(tree *fakefiles.Fake, p, s string) { _ = tree.Seed(p, []byte(s)) }
 	commit := func(git *vcs.Fake, m string) string {
 		t.Helper()
 		id, err := git.CommitAll(m, true)

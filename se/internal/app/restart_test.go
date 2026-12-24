@@ -11,7 +11,7 @@ import (
 	"se/internal/agent/bridgehead"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -22,7 +22,7 @@ import (
 type restarts struct {
 	t    *testing.T
 	x    doorset.IO
-	tree *files.Fake
+	tree *fakefiles.Fake
 	desk *Desk
 	log  []string
 }
@@ -36,7 +36,7 @@ const chat1 = ".se/sessions/c1.yaml"
 
 func newRestarts(t *testing.T) *restarts {
 	x := hubWorld(t)
-	r := &restarts{t: t, x: x, tree: x.Files.(*files.Fake), desk: new(Desk)}
+	r := &restarts{t: t, x: x, tree: x.Files.(*fakefiles.Fake), desk: new(Desk)}
 	r.installed("demo-notes")
 	p, err := x.Hub.Port(settings.ModuleName)
 	if err != nil {

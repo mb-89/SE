@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/osdoor"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -209,7 +210,7 @@ func TestReleaseEndedWithItsRecordStaged(t *testing.T) {
 }
 
 // half is a push that was killed while it ran the tests, with an uncommitted change of a.md.
-func half(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
+func half(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := world(t)
 	_ = tree.Seed("a.md", []byte("changed\n"))
@@ -285,7 +286,7 @@ func TestPushWaitsForAnother(t *testing.T) {
 // machine is another person's clone of the remote.
 func machine(t *testing.T, g *vcs.Fake) func(p, text string) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	c, err := g.Clone("/far", tree)
 	if err != nil {
 		t.Fatal(err)
@@ -462,7 +463,7 @@ func (open) Checkout(string) error {
 // writer is a repository whose tests write the file p while the push runs.
 type writer struct {
 	*vcs.Fake
-	tree *files.Fake
+	tree *fakefiles.Fake
 	p    string
 	kept string // the last commit of a file
 }

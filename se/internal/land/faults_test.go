@@ -15,7 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -56,7 +56,7 @@ func TestPushWithAFault(t *testing.T) {
 
 // stops are the worlds in which a push must stop, by what stops it. Each changes the world that world made, on the branch work.
 func stops(t *testing.T) map[string]func(x doorset.IO, g *vcs.Fake) doorset.IO {
-	seed := func(x doorset.IO, p, s string) { _ = x.Files.(*files.Fake).Seed(p, []byte(s)) }
+	seed := func(x doorset.IO, p, s string) { _ = x.Files.(*fakefiles.Fake).Seed(p, []byte(s)) }
 	commit := func(x doorset.IO, g *vcs.Fake, p, s string) {
 		seed(x, p, s)
 		if _, err := g.Commit(p, nil, []string{p}); err != nil {
@@ -249,7 +249,7 @@ func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
 		"a test that fails": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			result := "FAILED"
 			return pyWorld(t, x, func(p, s string) {
-				_ = x.Files.(*files.Fake).Seed(p, []byte(s))
+				_ = x.Files.(*fakefiles.Fake).Seed(p, []byte(s))
 				if _, err := g.Commit("feat: "+p, nil, []string{p}); err != nil {
 					t.Fatal(err)
 				}
@@ -272,7 +272,7 @@ func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
 // would be none. A push by hand goes, and says it.
 func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	y, _, h := world(t)
-	_ = y.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-028.level: eror\n")) // it reads, and is no level
+	_ = y.Files.(*fakefiles.Fake).Seed("se.yaml", []byte("rule.chk-028.level: eror\n")) // it reads, and is no level
 	if _, err := h.Commit("settings", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	}
 	broken := func(x doorset.IO, g *vcs.Fake) {
 		t.Helper()
-		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-011.level: error\nproject: [\n"))
+		_ = x.Files.(*fakefiles.Fake).Seed("se.yaml", []byte("rule.chk-011.level: error\nproject: [\n"))
 		if _, err := g.Commit("settings", nil, []string{"se.yaml"}); err != nil {
 			t.Fatal(err)
 		}

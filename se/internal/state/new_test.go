@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/releases"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
@@ -39,7 +40,7 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 // CR-13 #845: on a host whose Git has no identity, se new fails at its first commit with a whole line: the cause
 // closes its parenthesis and the remedy is complete. Asking for the identity is CR-13 #844, not built here.
 func TestNewAsksForTheIdentityFirst(t *testing.T) {
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := doorset.IO{Files: fs, VCS: vcs.NewFake(fs), Identity: nobody{}}
 	a := New(x, []string{"p"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
@@ -57,7 +58,7 @@ func (nobody) Identity() (string, string, error) { return "", "", nil }
 func (nobody) SetIdentity(string, string) error  { return nil }
 
 func TestNewWithNoGitIdentity(t *testing.T) {
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := doorset.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder
@@ -74,7 +75,7 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 // serves: F4
 func TestASentenceIsTheGoalAndNoName(t *testing.T) {
 	const goal = "I want a small tool that prints how long my tea needs"
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/tide"})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/tide"})
 	g := vcs.NewFake(fs)
 	x := doorset.IO{Files: fs, VCS: g, Dir: "/w/tide"}
 	a := New(x, []string{goal})
@@ -120,7 +121,7 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 	if a := State(x, nil, nil); a.Kind != cli.Done || !strings.HasPrefix(a.Result, msg.NoMarker) || strings.Contains(a.Result, "next: ") {
 		t.Errorf("%+v", a)
 	}
-	empty := files.NewFake(files.Rules{})
+	empty := fakefiles.NewFake(files.Rules{})
 	g := vcs.NewFake(empty)
 	g.Init("main")
 	if a := State(doorset.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
@@ -130,7 +131,7 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 
 // F4.d: a new project names the SE that made it.
 func TestANewProjectNamesItsSE(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: owner, "se.yaml": "settings", ".gitignore": owner}})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: owner, "se.yaml": "settings", ".gitignore": owner}})
 	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)

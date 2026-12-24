@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 	"se/tests/runner"
 )
@@ -417,7 +418,7 @@ func TestTables(t *testing.T) {
 // A line that Go tests hold names them, and the runner does not get it. A changed line is open again. A proof that
 // proves nothing is an error: no Go test has the name, or it cannot fail. So is a run beside a proof.
 func TestAProofStandsInPlaceOfARun(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	put := func(p, text string) {
 		t.Helper()
 		if err := tree.Seed(p, []byte(text)); err != nil {

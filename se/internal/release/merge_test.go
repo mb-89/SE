@@ -8,6 +8,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -18,9 +19,9 @@ import (
 // programs fake and the test hub as the instance checks. No test pushes or starts a process.
 
 // repo gives a fake repository on main with one committed file, and its files.
-func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
+func repo(t *testing.T) (*vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("app.go", []byte("package app\n")); err != nil {
@@ -33,7 +34,7 @@ func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
 }
 
 // commit commits the file with the text on the branch checked out.
-func commit(t *testing.T, g *vcs.Fake, tree *files.Fake, path, text string) string {
+func commit(t *testing.T, g *vcs.Fake, tree *fakefiles.Fake, path, text string) string {
 	t.Helper()
 	if err := tree.Seed(path, []byte(text)); err != nil {
 		t.Fatal(err)

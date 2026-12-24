@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/sedoc"
 	"se/std"
 )
@@ -25,9 +26,9 @@ const workItem = `template: {name: "work", version: "1.0.0", home: "front-matter
 `
 
 // projectTemplates gives the files of a project whose own set of templates has the kinds of item pump and work.
-func projectTemplates(t *testing.T) *files.Fake {
+func projectTemplates(t *testing.T) *fakefiles.Fake {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	layout := "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n"
 	for p, text := range map[string]string{"module.yaml": "templates:\n  data: [pump, work]\n", "work/content.cue": workItem, "work/layout.cue": layout,
 		"pump/content.cue": pumpItem, "pump/layout.cue": layout} {

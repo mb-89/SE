@@ -10,6 +10,7 @@ import (
 
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/testkit/faults"
@@ -23,7 +24,7 @@ func TestNoFaultGivesAnIDTwice(t *testing.T) {
 	faults.Each(t, func(t *testing.T, d *faults.Doors) {
 		o := files.Owners(resolve.BuiltinTable().Owners)
 		o["docs/decisions/"] = "work"
-		tree := files.NewFake(files.Rules{Owners: o, Local: resolve.BuiltinTable().Local})
+		tree := fakefiles.NewFake(files.Rules{Owners: o, Local: resolve.BuiltinTable().Local})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		seed := func(p, s string) {

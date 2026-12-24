@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/testkit/fivesteps"
 	"slices"
@@ -24,9 +25,9 @@ import (
 var schema = Schema{"rule.chk-031.level": "error", "rule.chk-035.level": "error", "learn.retro_every": 20}
 
 // project is an SE project whose se.yaml at HEAD sets rule.chk-031.level, on the branch.
-func project(t *testing.T, branch string) (doorset.IO, *files.Fake, *vcs.Fake) {
+func project(t *testing.T, branch string) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("se.yaml", []byte("rule.chk-031.level: warning\n")); err != nil {

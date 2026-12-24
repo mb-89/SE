@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -148,7 +149,7 @@ func TestUnmetRelianceFailsOneCase(t *testing.T) {
 // the claims of a seeded tree
 func claims(t *testing.T, srcs map[string]string) Claims {
 	t.Helper()
-	f := files.NewFake(files.Rules{})
+	f := fakefiles.NewFake(files.Rules{})
 	for p, s := range srcs {
 		if err := f.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

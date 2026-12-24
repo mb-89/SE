@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // A chat hears a finding whole once. While it is open an edit brings its rule alone, and when it was gone in between it is told whole
@@ -16,7 +16,7 @@ func TestAFindingIsToldWholeOnce(t *testing.T) {
 	var said Said
 	edit := func(chat, text string) string {
 		t.Helper()
-		if err := x.Files.(*files.Fake).Seed("docs/a.md", []byte(text)); err != nil {
+		if err := x.Files.(*fakefiles.Fake).Seed("docs/a.md", []byte(text)); err != nil {
 			t.Fatal(err)
 		}
 		return After(x, sio.Event{Name: "Edit", Chat: chat, Args: `{"file_path": "docs/a.md"}`}, &said, nil).Result

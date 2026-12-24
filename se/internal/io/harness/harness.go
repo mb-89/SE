@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,8 +23,6 @@ import (
 var (
 	// ErrUnknown: the payload is in no dialect SE reads. The caller allows and logs it (C29).
 	ErrUnknown = errors.New("unknown hook payload")
-	// ErrNoTranscript: the chat has no transcript (C31).
-	ErrNoTranscript = errors.New("no session log; check the harness log setting")
 	// ErrNoExport: Copilot writes no OpenTelemetry file export (C31, C39 error 2).
 	ErrNoExport = errors.New("no session log: no Copilot OpenTelemetry file export (" + exportVar + " names no file); check the harness log setting")
 )
@@ -262,12 +259,6 @@ func NewReal(root string, env map[string]string) Real {
 	return Real{Root: root, Config: c}
 }
 
-// unsafe are the characters Claude Code replaces with "-" when it names the folder of a project.
-var unsafe = regexp.MustCompile(`[^a-zA-Z0-9]`)
-
-// ProjectFolder is the folder name Claude Code gives the transcripts of the project in the folder root.
-func ProjectFolder(root string) string { return unsafe.ReplaceAllString(root, "-") }
-
 // folders are the folders that hold the project's transcripts: the folder of the transcript a hook event named,
 // and the project's folder under Config.
 func (r Real) folders(at string) []string {
@@ -276,7 +267,7 @@ func (r Real) folders(at string) []string {
 		out = append(out, filepath.Dir(at))
 	}
 	if r.Config != "" && r.Root != "" {
-		out = append(out, filepath.Join(r.Config, "projects", ProjectFolder(r.Root)))
+		out = append(out, filepath.Join(r.Config, "projects", sio.ProjectFolder(r.Root)))
 	}
 	return out
 }
@@ -392,7 +383,7 @@ func (r Real) file(chat string) string {
 	if chat == "" || r.Config == "" || r.Root == "" {
 		return ""
 	}
-	return filepath.Join(r.Config, "projects", ProjectFolder(r.Root), chat+".jsonl")
+	return filepath.Join(r.Config, "projects", sio.ProjectFolder(r.Root), chat+".jsonl")
 }
 
 // tail is the part of a transcript that newest reads first, in bytes.
@@ -428,7 +419,7 @@ func newest(p string) (string, error) {
 func (r Real) Transcript(chat string) ([]string, error) {
 	b, err := os.ReadFile(r.file(chat))
 	if err != nil {
-		return nil, ErrNoTranscript
+		return nil, sio.ErrNoTranscript
 	}
 	return lines(string(b)), nil
 }
@@ -471,7 +462,7 @@ func chatFiles(d string) []string {
 
 // after keeps the entries at or after since of each chat, and the chats with one; an entry with no time (or one
 // that is not JSON) stays with its chat. A chat with no entry that has a time is kept whole: its time is not known,
-// and the reader names what it cannot read (UC9 f1). None left: ErrNoTranscript.
+// and the reader names what it cannot read (UC9 f1). None left: sio.ErrNoTranscript.
 func after(all map[string][]string, since time.Time) (map[string][]string, error) {
 	out := map[string][]string{}
 	for chat, ls := range all {
@@ -495,7 +486,7 @@ func after(all map[string][]string, since time.Time) (map[string][]string, error
 		}
 	}
 	if len(out) == 0 {
-		return nil, ErrNoTranscript
+		return nil, sio.ErrNoTranscript
 	}
 	return out, nil
 }
@@ -610,7 +601,7 @@ func (f *Fake) Version(env map[string]string, chat, _ string) string {
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Chats[chat]
 	if !ok {
-		return nil, ErrNoTranscript
+		return nil, sio.ErrNoTranscript
 	}
 	return t, nil
 }

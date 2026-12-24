@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/testkit/faults"
 )
 
@@ -46,7 +47,7 @@ func TestSetupWithAFault(t *testing.T) {
 					t.Fatal(err)
 				}
 				out := maps.Clone(ps)
-				for p, b := range x.Files.(*files.Fake).Snapshot() {
+				for p, b := range x.Files.(*fakefiles.Fake).Snapshot() {
 					out[p] = string(b)
 				}
 				for p, text := range out { // each installation makes a token of its own, and git may have been there before

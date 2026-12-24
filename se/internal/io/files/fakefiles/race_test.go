@@ -1,4 +1,4 @@
-package files
+package fakefiles
 
 import (
 	"fmt"
@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // A program of SE writes in the background while another part reads, as on a disk: the fake takes calls at the same time,
 // also from the fake of a folder in it. The race detector sees each call that does not (go test -race).
 func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
-	f := NewFake(Rules{Temp: "/tmp", Install: "/h/.se"})
+	f := NewFake(files.Rules{Temp: "/tmp", Install: "/h/.se"})
 	if err := f.Seed("sub/a.md", []byte("a\n")); err != nil {
 		t.Fatal(err)
 	}

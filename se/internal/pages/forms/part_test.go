@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages"
@@ -109,7 +110,7 @@ func TestSnapshotOfAPageThatShows(t *testing.T) {
 
 // PG15: without obs, obs-html or the style of the pages, no page is made, and the refusal says how to get them.
 func TestAPageNeedsObs(t *testing.T) {
-	tree := files.NewFake(files.Rules{Temp: "/tmp"})
+	tree := fakefiles.NewFake(files.Rules{Temp: "/tmp"})
 	for _, name := range []string{"style.css", "assets.json"} {
 		if err := tree.Seed("/tmp/style/"+name, []byte("x")); err != nil {
 			t.Fatal(err)
@@ -130,7 +131,7 @@ func TestAPageNeedsObs(t *testing.T) {
 // The style lies in the installation (sio.ObsStyle). When SE may not read there, the page says so, and not that there is no style.
 func TestARefusedStyleIsNoMissingStyle(t *testing.T) {
 	env := map[string]string{"HOME": "/h"}
-	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
+	tree := fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
 	for _, name := range []string{"style.css", "assets.json"} {
 		if err := tree.Seed(sio.ObsStyle(env)+"/"+name, []byte("x")); err != nil {
 			t.Fatal(err)
@@ -227,7 +228,7 @@ func TestAPersonReadsWords(t *testing.T) {
 
 // Two projects, or two tasks of one, can make a page at the same time: each has a file of its own in the temp folder.
 func TestTwoPagesAtOnceHaveAFileEach(t *testing.T) {
-	tree := files.NewFake(files.Rules{Temp: "/tmp"})
+	tree := fakefiles.NewFake(files.Rules{Temp: "/tmp"})
 	for _, name := range []string{"style.css", "assets.json"} {
 		if err := tree.Seed("/tmp/style/"+name, []byte("x")); err != nil {
 			t.Fatal(err)

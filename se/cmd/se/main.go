@@ -13,6 +13,7 @@ import (
 	"se/internal/io/doorset"
 	"se/internal/io/files/ondisk"
 	"se/internal/io/localdoor/hookport"
+	"se/internal/io/statedir/hubhome"
 	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
 	"strconv"
@@ -57,7 +58,7 @@ func main() {
 		dir = "."
 	}
 	env := environ()
-	statedir.Settle(env, self())
+	hubhome.Settle(env, self())
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(core.Serve(coreProgram(env)))
 	}
@@ -314,7 +315,7 @@ func coreProgram(env map[string]string) core.Program {
 
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
-	return statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	return hubhome.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
 // openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and

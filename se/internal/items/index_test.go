@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
@@ -32,7 +33,7 @@ import (
 // and a log stand-in answering log/append. It records every ask.
 type world struct {
 	t     *testing.T
-	tree  *files.Fake
+	tree  *fakefiles.Fake
 	git   *vcs.Fake
 	store *statedir.Fake
 	port  sio.HubPort
@@ -52,7 +53,7 @@ func newWorld(t *testing.T) *world {
 // newWorldWith gives a world whose files fake has the owner table owners (IT1.2: the table of items/put).
 func newWorldWith(t *testing.T, owners files.Owners) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: owners, Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(files.Rules{Owners: owners, Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
@@ -458,7 +459,7 @@ func TestContractVcReadTakesTheRemotes(t *testing.T) {
 	h := hubkit.New(t, "items")
 	remotes, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "item/the-remotes.yaml")[0]})
 	h.Script(hubkit.Call{Name: "vc/read", Reply: remotes})
-	_, _, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
+	_, _, err := Start(Options{Port: h.Port(), Tree: fakefiles.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
 	if err == nil || !strings.Contains(err.Error(), "a commit with no id") {
 		t.Errorf("Start on the answer \"the remotes\": %v; want what it lacks", err)
 	}
@@ -486,7 +487,7 @@ func script(t *testing.T, h *hubkit.Hub) sio.Files {
 		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "c1"}}`),
 			Reply: vcAnswer(t, map[string]any{"changed": []any{}})},
 	)
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	if err := tree.Seed("a.md", []byte(item("A", "One", ""))); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -18,7 +19,7 @@ import (
 // origin, so a test sees that origin is read first. The person's home is /w: a working copy at /w/<name> is in it.
 type world struct {
 	t    *testing.T
-	tree *files.Fake
+	tree *fakefiles.Fake
 	g    *vcs.Fake
 	x    sio.Clone
 }
@@ -27,7 +28,7 @@ const root = "/w/app"
 
 func newWorld(t *testing.T, seYAML string) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: root, Home: "/w"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: root, Home: "/w"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	for _, r := range [][2]string{{"origin", "/srv/a/app.git"}, {"alpha", "/srv/b/app.git"}} {

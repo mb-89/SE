@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // asked counts the asks of a files port.
@@ -20,7 +21,7 @@ func (a *asked) List(p string) ([]string, error) { a.n++; return a.Files.List(p)
 // One piece of work asks for each file once, a missing one too, and sees what it writes itself. The next piece of work sees
 // the files of then.
 func TestStillAsksOnce(t *testing.T) {
-	disk := &asked{Files: files.NewFake(files.Rules{})}
+	disk := &asked{Files: fakefiles.NewFake(files.Rules{})}
 	if err := disk.Write("a.md", []byte("one"), ""); err != nil {
 		t.Fatal(err)
 	}

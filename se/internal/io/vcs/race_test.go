@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // A part of SE reads the history in the background while another one commits, pushes and makes branches: the fake takes
@@ -13,7 +14,7 @@ import (
 // that does not (go test -race).
 func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 	const url = "https://example.invalid/far"
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	f := NewFake(tree)
 	must := func(err error) {
 		t.Helper()
@@ -28,7 +29,7 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 	f.InitBare(url)
 	must(f.AddRemote("origin", url))
 	must(f.Push("origin", "main"))
-	other, err := f.Clone(url, files.NewFake(files.Rules{}))
+	other, err := f.Clone(url, fakefiles.NewFake(files.Rules{}))
 	must(err)
 	must(other.CheckoutNew("side")) // a lease push of main could win, and the push of main would be refused
 	if t.Failed() {

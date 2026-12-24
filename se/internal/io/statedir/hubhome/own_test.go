@@ -1,4 +1,4 @@
-package statedir
+package hubhome
 
 import (
 	"os"

@@ -9,7 +9,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/items"
 	"se/internal/testkit/golden"
 )
@@ -275,7 +275,7 @@ serves nothing:
 	if a := Check(x, []string{"--trace", "R1"}).Result; strings.Contains(a, "what each design item") {
 		t.Errorf("one named requirement: %s", a)
 	}
-	x.Files.(*files.Fake).Delete("sunday.py")
+	x.Files.(*fakefiles.Fake).Delete("sunday.py")
 	Check(x, []string{"--all"})
 	if a := Check(x, []string{"--trace"}).Result; strings.Contains(a, "sunday.py") {
 		t.Errorf("the file is gone: %s", a)

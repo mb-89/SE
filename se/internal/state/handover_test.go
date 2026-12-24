@@ -7,7 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/keep"
 )
 
@@ -221,7 +221,7 @@ func TestWordsAddedToAKeptNoteStay(t *testing.T) {
 }
 
 // changing is a tree in which another hand writes the note just before SE does.
-type changing struct{ *files.Fake }
+type changing struct{ *fakefiles.Fake }
 
 func (c changing) Write(p string, b []byte, by string) error {
 	_ = c.Seed(handoverPath, []byte("Second hand.\n"))
@@ -272,7 +272,7 @@ func TestANoteByHandWaitsForAStart(t *testing.T) {
 
 // arriving is a tree in which another hand writes the note when a start has read it.
 type arriving struct {
-	*files.Fake
+	*fakefiles.Fake
 	note string
 }
 

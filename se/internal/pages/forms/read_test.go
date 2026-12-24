@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/pages"
@@ -30,7 +31,7 @@ import (
 type world struct {
 	*Module
 	t     *testing.T
-	tree  *files.Fake
+	tree  *fakefiles.Fake
 	pages *Workspace
 	agent sio.HubPort // that of somebody who asks the pages
 	learn sio.HubPort // that of the notes
@@ -41,7 +42,7 @@ func newWorld(t *testing.T, project map[string]string) *world {
 	table := resolve.BuiltinTable()
 	owners := files.Owners(maps.Clone(table.Owners))
 	maps.Copy(owners, table.Items)
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(owners), Local: table.Local, Repo: "/r"})
+	tree := fakefiles.NewFake(files.Rules{Owners: sedoc.Owners(owners), Local: table.Local, Repo: "/r"})
 	for p, s := range project {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

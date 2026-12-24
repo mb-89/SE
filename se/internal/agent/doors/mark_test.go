@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -59,7 +60,7 @@ func calls() []struct {
 // lamp is a project with an item and one in the backlog, on the branch; flow: with the flow tool.
 func lamp(t *testing.T, flow bool, branch string) doorset.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	all := map[string]string{"se.yaml": "project: {name: lamp}\n", "docs/F12.md": open, "docs/D4.md": parked}

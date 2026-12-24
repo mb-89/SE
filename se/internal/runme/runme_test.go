@@ -11,6 +11,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -32,7 +33,7 @@ func TestShowcaseHelpInstallsNothing(t *testing.T) {
 		{[]string{"showcase"}, true, ""},
 		{[]string{"version"}, false, releases.This()}, // every other word is a command of se
 	} {
-		fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners),
+		fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners),
 			Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
 		p, o, g := programs.NewFake(), osdoor.NewFake("linux"), vcs.NewFake(fs)
 		p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })

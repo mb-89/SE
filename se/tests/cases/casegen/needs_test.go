@@ -7,13 +7,14 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 )
 
 // A test is due once each package it needs has its design record: the needs of the plan and those that
 // integration.yaml adds. A story counts for all its lines.
 func TestDueWhenEachNeedIsMerged(t *testing.T) {
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	seed := func(p, s string) {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

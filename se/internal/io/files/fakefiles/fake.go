@@ -1,4 +1,5 @@
-package files
+// Package fakefiles is the fake of the files door (C36): a map of path to bytes, with the rules of se/internal/io/files.
+package fakefiles
 
 import (
 	"bytes"
@@ -9,13 +10,14 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // Fake is the files module as a map of path to bytes: what a test writes, it reads back. It checks the same rules
 // as Real. Seed, Mkdir and Delete are for the test that builds the world; they check no owner. It takes calls at the same
 // time, as a disk does: SE writes in the background too.
 type Fake struct {
-	Rules
+	files.Rules
 	m     map[string][]byte
 	dirs  map[string]bool
 	links map[string]string // absolute link path to its absolute target: Link
@@ -29,7 +31,7 @@ type Fake struct {
 	Missing []string
 }
 
-func NewFake(r Rules) *Fake {
+func NewFake(r files.Rules) *Fake {
 	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{},
 		disk: &sync.RWMutex{}}
 	f.Links = f.resolve
@@ -40,13 +42,13 @@ func NewFake(r Rules) *Fake {
 func (f *Fake) Link(link, target string) {
 	f.disk.Lock()
 	defer f.disk.Unlock()
-	f.links[clean(link)] = clean(target)
+	f.links[files.Clean(link)] = files.Clean(target)
 }
 
 // linked says whether p is a link that Link made.
 func (f *Fake) linked(p string) bool {
-	q := clean(p)
-	if !abs(q) {
+	q := files.Clean(p)
+	if !files.Abs(q) {
 		q = path.Join(f.Repo, q)
 	}
 	f.disk.RLock()
@@ -74,9 +76,9 @@ func (f *Fake) resolve(p string) string {
 	return p
 }
 
-// key gives the key in the map of a cleaned path q in the area a.
-func (f *Fake) key(q string, a area) string {
-	if a != repo || f.base == "" {
+// key gives the key in the map of the path q that Rules.Find gave.
+func (f *Fake) key(q string, project bool) string {
+	if !project || f.base == "" {
 		return q
 	}
 	return path.Join(f.base, q)
@@ -84,14 +86,14 @@ func (f *Fake) key(q string, a area) string {
 
 // at cleans p and gives its key in the map.
 func (f *Fake) at(p string) (string, error) {
-	q, a, err := f.where(p)
-	return f.key(q, a), err
+	q, project, err := f.Find(p)
+	return f.key(q, project), err
 }
 
 // At is the fake of the folder dir of the repository, over the same map: In for the git fake.
 func (f *Fake) At(dir string) (*Fake, error) {
-	q, a, err := f.where(dir)
-	if err == nil && (a != repo || q == ".") {
+	q, project, err := f.Find(dir)
+	if err == nil && (!project || q == ".") {
 		err = &sio.Refused{Msg: dir + " is not a folder in the repository"}
 	}
 	if err != nil {
@@ -101,7 +103,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, project), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -177,7 +179,7 @@ func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) err
 func (f *Fake) Append(p, line, by string) error {
 	q, err := f.CanWrite(p, by)
 	if err == nil {
-		err = OneLine(p, line)
+		err = files.OneLine(p, line)
 	}
 	if err != nil {
 		return err
@@ -193,7 +195,7 @@ func (f *Fake) Append(p, line, by string) error {
 func (f *Fake) Head(p, first, by string) (string, error) {
 	q, err := f.CanWrite(p, by)
 	if err == nil {
-		err = OneLine(p, first)
+		err = files.OneLine(p, first)
 	}
 	if err != nil {
 		return "", err

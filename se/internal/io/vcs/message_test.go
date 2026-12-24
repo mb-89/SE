@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // evil is a text of somebody who wants a line of their own in the records of SE.
@@ -32,7 +33,7 @@ func TestATextWritesNoTrailer(t *testing.T) {
 			t.Errorf("%q becomes %q", m, got)
 		}
 	}
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	g := NewFake(tree)
 	if err := g.Init("main"); err != nil {
 		t.Fatal(err)

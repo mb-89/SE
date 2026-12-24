@@ -14,7 +14,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/hubhome"
 )
 
 // beside gives the path of the program name beside se-hook, with se-hook's own suffix (".exe" on Windows).
@@ -75,7 +75,7 @@ func main() {
 		}
 	}
 	if se, err := beside("se"); err == nil {
-		statedir.Settle(env, se)
+		hubhome.Settle(env, se)
 	}
 	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(os.Environ()), direct, shell(env)), in))
 }

@@ -2,6 +2,7 @@ package io
 
 import (
 	"errors"
+	"regexp"
 	"time"
 )
 
@@ -96,6 +97,15 @@ type Harness interface {
 	// the harness gives no such file under env.
 	Path(env map[string]string, dir string) error
 }
+
+// ErrNoTranscript: the chat has no transcript (C31).
+var ErrNoTranscript = errors.New("no session log; check the harness log setting")
+
+// unsafe are the characters Claude Code replaces with "-" when it names the folder of a project.
+var unsafe = regexp.MustCompile(`[^a-zA-Z0-9]`)
+
+// ProjectFolder is the folder name Claude Code gives the transcripts of the project in the folder root.
+func ProjectFolder(root string) string { return unsafe.ReplaceAllString(root, "-") }
 
 // ErrNoEnvFile: the harness gives no file for the variables of the agent's shell (Harness.Path).
 var ErrNoEnvFile = errors.New("the harness gives no file for the variables of the agent's shell")

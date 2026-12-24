@@ -14,6 +14,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -29,7 +30,7 @@ import (
 
 // otherHand is a tree whose file changes between SE's read and its write: what another program or the person does meanwhile.
 type otherHand struct {
-	*files.Fake
+	*fakefiles.Fake
 	path, now string
 }
 
@@ -202,14 +203,14 @@ func show(s string) string {
 }
 
 // writerWorld is an SE project on a work branch with the file of the writer.
-func writerWorld(t *testing.T, w writer, file string) (doorset.IO, *files.Fake) {
+func writerWorld(t *testing.T, w writer, file string) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
 	table := resolve.BuiltinTable()
 	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
 	for k, v := range table.Owners {
 		owners[k] = v
 	}
-	tree := files.NewFake(files.Rules{Owners: owners, Local: table.Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: owners, Local: table.Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	for p, s := range map[string]string{"se.yaml": "project: {name: rig}\n", fivesteps.Path: fivesteps.CUE, w.path: file} {

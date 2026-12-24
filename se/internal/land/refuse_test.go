@@ -14,7 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testsel"
@@ -221,7 +221,7 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 	})
 	t.Run("the test command of the project passes", func(t *testing.T) {
 		x, g := start(t, "STOPPED")
-		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("components: {se: {config: {sentinel: {tests.command: make check}}}}\n"))
+		_ = x.Files.(*fakefiles.Fake).Seed("se.yaml", []byte("components: {se: {config: {sentinel: {tests.command: make check}}}}\n"))
 		if _, err := g.Commit("command", nil, []string{"se.yaml"}); err != nil {
 			t.Fatal(err)
 		}

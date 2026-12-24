@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -26,7 +27,7 @@ type project struct {
 	t     *testing.T
 	x     doorset.IO
 	o     *osdoor.Fake
-	tree  *files.Fake
+	tree  *fakefiles.Fake
 	built []string
 	fail  string
 }
@@ -35,7 +36,7 @@ func editableWorld(t *testing.T, list string) *project {
 	t.Helper()
 	x, o := machine(t)
 	x.Dir = "/w"
-	p := &project{t: t, x: x, o: o, tree: x.Files.(*files.Fake)}
+	p := &project{t: t, x: x, o: o, tree: x.Files.(*fakefiles.Fake)}
 	x.Programs.(*programs.Fake).TeachProgram("sh", func(args []string, _ string) sio.Result {
 		if len(args) != 2 || args[1] != "install" || !strings.HasSuffix(args[0], "/RUNME.cmd") {
 			return sio.Result{Exit: 2, Stderr: "unexpected: " + strings.Join(args, " ")}

@@ -9,6 +9,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -17,9 +18,9 @@ import (
 )
 
 // world is the fake git of a contract example (its `outside: vcs`): a repository on main with one commit.
-func world(t *testing.T) (*vcs.Fake, *files.Fake) {
+func world(t *testing.T) (*vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	f := vcs.NewFake(tree)
 	f.Init("main")
 	if err := tree.Seed("README.md", []byte("rig\n")); err != nil {

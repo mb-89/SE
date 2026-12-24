@@ -103,9 +103,9 @@ const (
 // in Repo; it is made relative. An absolute path and the areas are compared as real paths, so a path through a
 // symbolic link (macOS /tmp and /var, a linked home folder) is in the area it leads to.
 func (r Rules) where(p string) (string, area, error) {
-	q := clean(p)
+	q := Clean(p)
 	out := &sio.Refused{Msg: p + " is outside the repository, the installation and the temp folder"}
-	if !abs(q) {
+	if !Abs(q) {
 		if r.NoRepo || q == ".." || strings.HasPrefix(q, "../") {
 			return "", 0, out
 		}
@@ -162,7 +162,7 @@ func (r Rules) under(q, root string) (string, bool) {
 	if root == "" {
 		return "", false
 	}
-	root = r.realPath(clean(root))
+	root = r.realPath(Clean(root))
 	if q == root {
 		return ".", true
 	}
@@ -171,8 +171,8 @@ func (r Rules) under(q, root string) (string, bool) {
 
 // Within says whether the absolute path p is in the temp folder or in one of dirs (sio.Files.Within).
 func (r Rules) Within(p string, dirs []string) bool {
-	q := clean(p)
-	if !abs(q) {
+	q := Clean(p)
+	if !Abs(q) {
 		return false
 	}
 	q = r.realPath(q)
@@ -187,8 +187,8 @@ func (r Rules) Within(p string, dirs []string) bool {
 // HolderOf gives the repository that holds the absolute path p outside this repository (sio.Files.Holder): the
 // nearest folder above p, or p itself, that at says is the top of a Git repository, and whether it is an SE project.
 func (r Rules) HolderOf(p string, at func(dir string) (repo, se bool)) (sio.Holder, bool) {
-	q := clean(p)
-	if !abs(q) {
+	q := Clean(p)
+	if !Abs(q) {
 		return sio.Holder{}, false
 	}
 	q = r.realPath(q)
@@ -208,11 +208,11 @@ func (r Rules) HolderOf(p string, at func(dir string) (repo, se bool)) (sio.Hold
 	}
 }
 
-// abs says whether the cleaned path q is absolute, on any system: it starts with / or with a drive.
-func abs(q string) bool { return path.IsAbs(q) || sio.Drive(q) }
+// Abs says whether the cleaned path q is absolute, on any system: it starts with / or with a drive.
+func Abs(q string) bool { return path.IsAbs(q) || sio.Drive(q) }
 
-// clean cleans a path with "/" for every separator.
-func clean(p string) string { return path.Clean(strings.ReplaceAll(p, "\\", "/")) }
+// Clean cleans a path with "/" for every separator.
+func Clean(p string) string { return path.Clean(strings.ReplaceAll(p, "\\", "/")) }
 
 // Rel gives p as a path of the repository (sio.Files.Rel).
 func (r Rules) Rel(p string) (string, error) {
@@ -240,7 +240,7 @@ func (r Rules) Whole(dir, by string) (string, error) {
 	}
 	home, _ := r.under(q, r.Home)
 	temp, _ := r.under(q, r.Temp)
-	if !abs(q) || home == "." || temp == "." || path.Dir(q) == q {
+	if !Abs(q) || home == "." || temp == "." || path.Dir(q) == q {
 		return "", &sio.Refused{Msg: dir + " is no folder that SE removes with all in it"}
 	}
 	return q, nil

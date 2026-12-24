@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/learn/live"
@@ -43,7 +44,7 @@ func liveWorld(t *testing.T, x *doorset.IO, land func(y doorset.IO, c *clock.Fak
 			`{"type":"result","is_error":false,"result":"Pushed.","duration_api_ms":30000}` + "\n"}
 	})
 	return LiveAsk{Version: "1.2.3", Never: []string{"SE does not answer yet"}, Scratch: func(name string, fs map[string]string) (doorset.IO, string, error) {
-		tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		for p, text := range fs {
@@ -61,7 +62,7 @@ func liveWorld(t *testing.T, x *doorset.IO, land func(y doorset.IO, c *clock.Fak
 // pushes is an agent that does the small change: it takes took, and its commit is on main with the trailer of se push.
 func pushes(took time.Duration) func(doorset.IO, *clock.Fake) {
 	return func(y doorset.IO, c *clock.Fake) {
-		_ = y.Files.(*files.Fake).Seed(liveFile, []byte("retries = 5\n"))
+		_ = y.Files.(*fakefiles.Fake).Seed(liveFile, []byte("retries = 5\n"))
 		_, _ = y.VCS.Commit("retries is 5", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{liveFile})
 		if head, err := y.VCS.Head("HEAD"); err == nil {
 			_ = y.VCS.FastForward("main", head.ID)

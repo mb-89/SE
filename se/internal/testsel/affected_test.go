@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -226,9 +227,9 @@ func TestChoose(t *testing.T) {
 
 // contractWorld is a module m with package c, whose contract suite c/contract_test.go is c's module suite in
 // modules.yaml, and package b, whose test builds from c.
-func contractWorld(t *testing.T) (doorset.IO, *files.Fake, *programs.Fake) {
+func contractWorld(t *testing.T) (doorset.IO, *fakefiles.Fake, *programs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
 		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: c, folder: c/, suite: c/contract_test.go}\n",

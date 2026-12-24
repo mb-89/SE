@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -22,7 +23,7 @@ func TestNoFaultHidesAFinding(t *testing.T) {
 	want := []string{"docs/b.md:0: chk-025", "docs/hand.md:0: chk-026", "docs/a.md:4: chk-011", "ch6/contracts.json:1: chk-029"}
 	for _, args := range [][]string{{"docs/a.md", "docs/b.md", "docs/hand.md", "ch6/contracts.json"}, {"--all"}, {"--changed"}} {
 		world := func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
-			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+			tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			g := vcs.NewFake(tree)
 			g.Init("main")
 			_ = tree.Seed("se.yaml", []byte("{}\n"))

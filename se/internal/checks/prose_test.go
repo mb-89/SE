@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -23,9 +24,9 @@ const longSentence = "One two three four five six seven eight nine ten eleven tw
 
 // proseWorld is an SE project with the prose file docs/a.md, committed. No program is taught: the prose rules need
 // none (CR-13 #829).
-func proseWorld(t *testing.T, settings, text string) (doorset.IO, *files.Fake) {
+func proseWorld(t *testing.T, settings, text string) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte(settings))
@@ -50,7 +51,7 @@ func TestProseFindings(t *testing.T) {
 	if open := openOf(x); len(open) != 2 || open[0].Rule != "chk-011" || open[0].Line != 3 || open[1].Severity != "warning" {
 		t.Fatalf("open: %+v", open)
 	}
-	_ = x.Files.(*files.Fake).Seed("docs/a.md", []byte("# A\n\nThis text uses the tool.\n"+strings.TrimPrefix(longSentence, "One ")+"\n"))
+	_ = x.Files.(*fakefiles.Fake).Seed("docs/a.md", []byte("# A\n\nThis text uses the tool.\n"+strings.TrimPrefix(longSentence, "One ")+"\n"))
 	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || a.Result != "checked 2 files: 0 findings" {
 		t.Fatalf("fixed: %+v", a)
 	}

@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // fixedTree is what Git says of a tree.
@@ -55,7 +56,7 @@ func TestAFolderWithNoChangeIsNotOpened(t *testing.T) {
 	saved := 0
 	for seed := range uint64(300) {
 		rnd := rand.New(rand.NewPCG(seed, 7))
-		disk, g := files.NewFake(files.Rules{}), fixedTree{}
+		disk, g := fakefiles.NewFake(files.Rules{}), fixedTree{}
 		for i := range 3 + rnd.IntN(30) {
 			p := ""
 			for range rnd.IntN(4) {

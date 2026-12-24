@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/golden"
@@ -28,7 +29,7 @@ const (
 // harness is the owner of the settings on a test hub, with the settings files of one project in memory.
 type harness struct {
 	h    *hubkit.Hub
-	tree *files.Fake
+	tree *fakefiles.Fake
 	s    *Service
 }
 
@@ -36,7 +37,7 @@ type harness struct {
 func owner(t *testing.T, given map[string]string) *harness {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance}})}
+	x := &harness{h: h, tree: fakefiles.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance}})}
 	for p, text := range given {
 		x.put(t, p, text)
 	}

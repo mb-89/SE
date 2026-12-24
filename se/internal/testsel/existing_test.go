@@ -10,7 +10,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 )
@@ -75,13 +75,13 @@ func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 // Before the first commit se test says so, and not with the words of Git.
 func TestNoCommitToCompareWith(t *testing.T) {
 	x, _, _ := feeWorld(t)
-	g := vcs.NewFake(x.Files.(*files.Fake))
+	g := vcs.NewFake(x.Files.(*fakefiles.Fake))
 	g.Init("main")
 	x.VCS = g
 	if a := Test(x, nil, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no commit yet") || a.Note.Remedy != "make the first commit, then se test" {
 		t.Errorf("%+v", a)
 	}
-	x.VCS = vcs.NewFake(x.Files.(*files.Fake))
+	x.VCS = vcs.NewFake(x.Files.(*fakefiles.Fake))
 	if a := Test(x, nil, nil); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "has no commit yet") {
 		t.Errorf("in no repository: %+v", a)
 	}

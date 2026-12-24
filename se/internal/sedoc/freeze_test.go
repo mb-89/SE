@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/std"
 )
 
@@ -59,7 +59,7 @@ func reweigh(s *Service, p string, w any) error {
 }
 
 // archived gives the files of the archive, sorted.
-func archived(t *testing.T, f *files.Fake) []string {
+func archived(t *testing.T, f *fakefiles.Fake) []string {
 	t.Helper()
 	var out []string
 	var walk func(dir string)
@@ -368,7 +368,7 @@ func TestTheArchiveIsNotIgnored(t *testing.T) {
 	}
 }
 
-func text(t *testing.T, fs *files.Fake, p string) string {
+func text(t *testing.T, fs *fakefiles.Fake, p string) string {
 	t.Helper()
 	b, err := fs.Read(p)
 	if err != nil {

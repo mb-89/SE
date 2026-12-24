@@ -12,12 +12,13 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 )
 
-func fakeFolder() *files.Fake {
-	return files.NewFake(files.Rules{Owners: files.Owners{files.Root: Owner}})
+func fakeFolder() *fakefiles.Fake {
+	return fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: Owner}})
 }
 
 func content(t *testing.T, f sio.Files) string {
@@ -277,7 +278,7 @@ func (s shut) List(p string) ([]string, error) {
 
 // A folder at a place that does not read is no empty one: a release would write over it.
 func TestAFolderThatDoesNotReadIsNotEmpty(t *testing.T) {
-	f := files.NewFake(files.Rules{})
+	f := fakefiles.NewFake(files.Rules{})
 	_ = f.Seed("out/docs/a.md", []byte("theirs\n"))
 	if got, err := Tree(shut{f}, "out"); err == nil || errors.Is(err, sio.ErrNotFound) {
 		t.Errorf("%v %v; want why it does not read", got, err)

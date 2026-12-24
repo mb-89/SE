@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
@@ -97,9 +98,9 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 }
 
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
-func blocked(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
+func blocked(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")

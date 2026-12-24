@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // brings puts files into the folder of the component comp in the installation, and into the lockfile, as its install does.
@@ -126,7 +127,7 @@ func TestASkillFollowsItsComponent(t *testing.T) {
 // under gives the files that the machine has below dir; "" is the repository.
 func under(x doorset.IO, dir string) []string {
 	var out []string
-	for p := range x.Files.(*files.Fake).Snapshot() {
+	for p := range x.Files.(*fakefiles.Fake).Snapshot() {
 		if dir == "" && !strings.HasPrefix(p, "/") || dir != "" && strings.HasPrefix(p, dir) {
 			out = append(out, p)
 		}

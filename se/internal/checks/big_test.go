@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/sentinel/line"
 )
@@ -36,7 +37,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		{"one of them", "git add a.go && git commit -m x", map[string]string{"a.go": made, "b.go": made}, nil, ""},
 		{"a file that the line does not add", "git commit -m x", map[string]string{"bin/se": elf}, nil, ""},
 	} {
-		tree := files.NewFake(files.Rules{Repo: "/w"})
+		tree := fakefiles.NewFake(files.Rules{Repo: "/w"})
 		g := vcs.NewFake(tree)
 		_ = g.Init("main")
 		_ = tree.Seed("old.bin", []byte(elf+strings.Repeat("o", 2000)))
@@ -73,7 +74,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 // In a repository that holds such files already, only new ones count, and each once: not a new version of one that is there, not a
 // file that an earlier commit took, and not the old recordings beside a small new one.
 func TestOldBigFilesAreLeftAlone(t *testing.T) {
-	tree := files.NewFake(files.Rules{Repo: "/w"})
+	tree := fakefiles.NewFake(files.Rules{Repo: "/w"})
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
 	recording := func(p, mark string, n int) { _ = tree.Seed(p, []byte("\x1a\x00"+mark+strings.Repeat("a", n))) }
@@ -130,7 +131,7 @@ func (o opens) Read(p string) ([]byte, error) { *o.n++; return o.Files.Read(p) }
 // A commit of many files opens a few of them only, the largest first: the sentinel waits for the answer, and the rules that block must
 // not come too late. Many small recordings are still named with all that they weigh.
 func TestACommitOfManyFilesOpensFew(t *testing.T) {
-	tree := files.NewFake(files.Rules{Repo: "/w"})
+	tree := fakefiles.NewFake(files.Rules{Repo: "/w"})
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
 	for i := range 300 {
@@ -159,8 +160,8 @@ func TestACommitOfManyFilesOpensFew(t *testing.T) {
 // What the first reader of the rule found, each as a case: names and places that hid a large file, and files that are none.
 func TestWhatHidesABigFile(t *testing.T) {
 	big := strings.Repeat("b", 3000)
-	world := func() (*files.Fake, *vcs.Fake, doorset.IO) {
-		tree := files.NewFake(files.Rules{Repo: "/w"})
+	world := func() (*fakefiles.Fake, *vcs.Fake, doorset.IO) {
+		tree := fakefiles.NewFake(files.Rules{Repo: "/w"})
 		g := vcs.NewFake(tree)
 		_ = g.Init("main")
 		return tree, g, doorset.IO{Files: tree, VCS: g, Dir: "/w"}

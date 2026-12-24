@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -19,7 +20,7 @@ import (
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
 // committed, with or without a .gitignore.
 func TestCheckpointLeavesLocalFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {
@@ -70,7 +71,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 			return g.Checkout(l[0].ID)
 		}, "no branch"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 		g := vcs.NewFake(tree)
 		g.Init("trunk")
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -95,7 +96,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 // C02 use 3 (CR-7 G8): a file an element owns and no step owns goes with the checkpoint of the step in which it
 // changed; the project settings file does not.
 func TestCheckpointTakesElementFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -251,7 +252,7 @@ func TestHalfWayIsNamed(t *testing.T) {
 // A push has a commit of its own checked out while its record is there and no branch is. The record is read again only after
 // a change of it.
 func TestMerges(t *testing.T) {
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	on := errors.New("no branch")
 	m := &Merges{Files: tree, Git: branchFunc(func() error { return on })}
 	if m.Now() {

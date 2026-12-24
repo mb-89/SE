@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/wholefile"
 	"se/internal/testkit/real"
 )
@@ -287,7 +288,7 @@ func TestRealMemoryIsShared(t *testing.T) {
 		t.Errorf("a share holds %d files; want the two that fit in a message", len(f.memory().files))
 	}
 	files.Learn(f, []byte("no share"))
-	if files.Share(f, []string{"gone.md"}) != nil || files.Share(files.NewFake(files.Rules{}), []string{"a.md"}) != nil {
+	if files.Share(f, []string{"gone.md"}) != nil || files.Share(fakefiles.NewFake(files.Rules{}), []string{"a.md"}) != nil {
 		t.Error("a share of nothing")
 	}
 }

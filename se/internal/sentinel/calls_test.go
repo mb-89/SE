@@ -18,6 +18,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -37,7 +38,7 @@ func Guard(t *testing.T, x doorset.IO, ev sio.Event) cli.Answer {
 // through a symbolic link to the repository (/v is a link to /w). Finding 22 of the wave 3 review (CR-7 G3): the
 // harness's own folders and the temp folder are open; a relative path is taken from the call's folder.
 func TestSentinelWriteTarget(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	tree.Link("/v", "/w")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
@@ -82,7 +83,7 @@ func TestSentinelWriteTarget(t *testing.T) {
 // Finding 2 of the wave 4 review (C29, CR-7 G3): `~`, `~user`, `$HOME`, `env -C`/`--chdir`, `sudo -D` and `git -C`
 // lead a write to its real folder before the inside/outside decision.
 func TestSentinelFollowsFolders(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -174,7 +175,7 @@ func kind(a cli.Answer) string {
 // with se.yaml in no repository is foreign too (C13 error 1; finding 1 of the CR-9 review).
 func TestSentinelForeign(t *testing.T) {
 	for _, place := range []struct{ repo, marker bool }{{true, false}, {false, false}, {false, true}} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 		g := vcs.NewFake(tree)
 		if place.repo {
 			g.Init("main")
@@ -217,7 +218,7 @@ func TestSentinelForeign(t *testing.T) {
 // allowed, never "not implemented", and writes no line: the log holds what the sentinel refused or warned of.
 func TestSentinelUnread(t *testing.T) {
 	for _, se := range []bool{true, false} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
 		if se {
 			_ = tree.Seed("se.yaml", []byte("{}\n"))
 		}
@@ -245,7 +246,7 @@ func TestSentinelUnread(t *testing.T) {
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
 // serves: F51.a
 func TestSentinelLogsRefusalsWithRule(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -265,7 +266,7 @@ func TestSentinelLogsRefusalsWithRule(t *testing.T) {
 // programs are read; a link in the repository to outside it is refused; a subshell's cd ends
 // with it.
 func TestSentinelWritingPrograms(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -303,7 +304,7 @@ func TestSentinelWritingPrograms(t *testing.T) {
 func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string {
 	t.Helper()
 	var log []string
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	if se {
 		_ = tree.Seed("se.yaml", nested())
 	}
@@ -526,7 +527,7 @@ func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 // flowProject gives the project of guardProject.
 func flowProject(t *testing.T, on, toml string, flow bool) doorset.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte(toml))
 	if flow {
 		_ = tree.Seed(state.FlowTool, []byte("the tool"))
@@ -642,7 +643,7 @@ func TestRawPushRefused(t *testing.T) {
 
 // The default branch is the one se push finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestSentinelPushDevDefault(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("trunk")
@@ -667,7 +668,7 @@ func TestSentinelPushDevDefault(t *testing.T) {
 
 // CR-10 L1, CR-9: in a foreign project the door does not fire on a push to dev either.
 func TestSentinelPushDevForeign(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_, _ = g.CommitAll("first", true)
@@ -720,7 +721,7 @@ func TestSentinelSeHook(t *testing.T) {
 // guardAnswer runs the sentinel on one shell line in an SE project at /w/proj and gives its answer.
 func guardAnswer(t *testing.T, line string) cli.Answer {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -740,7 +741,7 @@ func TestSentinelPushRelease(t *testing.T) {
 		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
 		{"git push origin release", level("git.push-release", "warning"), "warn"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -771,7 +772,7 @@ func TestSentinelPushRelease(t *testing.T) {
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
 // .se/, and a commit with no handover in it pass. The same holds for the report of a retro (F57.h).
 func TestSentinelRefusesACommitThatAddsAPrivateFile(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
 	_ = tree.Seed("ch7/retro.md", []byte("old\n"))
@@ -821,7 +822,7 @@ func TestSentinelRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 // line does not add stays out of the commit, so it stops none.
 // serves: F44.c
 func TestSentinelRefusesACommitOfADerivedPage(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))
 	g := vcs.NewFake(tree)
@@ -917,13 +918,13 @@ func TestChatIDAdded(t *testing.T) {
 			t.Errorf("%q: %q, want %q: %+v", line, got, want, a)
 		}
 	}
-	if err := x.Files.(*files.Fake).Seed("se.yaml", []byte(level("git.force-push", "warning"))); err != nil {
+	if err := x.Files.(*fakefiles.Fake).Seed("se.yaml", []byte(level("git.force-push", "warning"))); err != nil {
 		t.Fatal(err)
 	}
 	if got, a := sent("git push --force; se state"); got != "git push --force; se --chat c1 state" || len(a.Warnings) != 1 {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
-	x.Files.(*files.Fake).Delete("se.yaml")
+	x.Files.(*fakefiles.Fake).Delete("se.yaml")
 	if got, a := sent("se cfg get tests.quiet"); got != "" {
 		t.Errorf("foreign: %+v", a)
 	}
@@ -956,7 +957,7 @@ func TestACommitWithABigFile(t *testing.T) {
 		{"components:\n  se:\n    config:\n      process:\n        process.file-limit-kb: {value: 4, why: a test}\n", strings.Repeat("a", 5000), cli.Refusal, false},
 	} {
 		x := flowProject(t, "work", c.settings, true)
-		_ = x.Files.(*files.Fake).Seed("bin/se", []byte(c.file))
+		_ = x.Files.(*fakefiles.Fake).Seed("bin/se", []byte(c.file))
 		a := call(t, x, "git add -A && git commit -m x")
 		warns := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 			return strings.Contains(n.Cause, "git.big-files") && strings.Contains(n.Cause, "bin/se") && strings.Contains(n.Remedy, ".gitignore")
@@ -971,7 +972,7 @@ func TestACommitWithABigFile(t *testing.T) {
 // entry in the settings of the project, and the refusal gives the command for it.
 func TestTheFlowToolIsNoBigFile(t *testing.T) {
 	x := flowProject(t, "work", "", false)
-	tree := x.Files.(*files.Fake)
+	tree := x.Files.(*fakefiles.Fake)
 	for _, what := range []string{"first setup", "update"} {
 		_ = tree.Seed(sio.FlowTool, []byte(what+strings.Repeat("a", 1<<20)))
 		if a := call(t, x, "git add -A && git commit -m x"); a.Kind != cli.Done || len(a.Warnings) > 0 {
@@ -995,13 +996,13 @@ func TestTheFlowToolIsNoBigFile(t *testing.T) {
 func TestABigFileInEachForm(t *testing.T) {
 	for _, l := range []string{"git stage . && git commit -m x", "git add :/ && git commit -m x", `git add ":(top)bin" && git commit -m x`, "git add -f bin/se && git commit -m x"} {
 		x := flowProject(t, "work", "", true)
-		_ = x.Files.(*files.Fake).Seed("bin/se", []byte("\x7fELF"))
+		_ = x.Files.(*fakefiles.Fake).Seed("bin/se", []byte("\x7fELF"))
 		if a := call(t, x, l); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "git.big-files") {
 			t.Errorf("%s: %+v", l, a)
 		}
 	}
 	x := door(t, nil)
-	tree := x.Files.(*files.Fake)
+	tree := x.Files.(*fakefiles.Fake)
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
 	g.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n") // no hook of SE looks

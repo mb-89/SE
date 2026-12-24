@@ -8,7 +8,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testkit/faults"
@@ -17,7 +17,7 @@ import (
 // clone is a project on this machine, with its remote at.
 type clone struct {
 	x    doorset.IO
-	tree *files.Fake
+	tree *fakefiles.Fake
 	g    *vcs.Fake
 	at   *vcs.Bare
 }

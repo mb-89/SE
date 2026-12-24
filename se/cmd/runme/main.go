@@ -19,6 +19,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
+	"se/internal/io/statedir/hubhome"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/runme"
@@ -30,7 +31,7 @@ func main() {
 		dir = "."
 	}
 	env := environment()
-	statedir.Leave(env)    // the setup is of the installed SE, whatever program started this one
+	hubhome.Leave(env)     // the setup is of the installed SE, whatever program started this one
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
 	for _, g := range opened {
@@ -91,7 +92,7 @@ func own(env map[string]string, home string) []string {
 	if env[sio.HubDirEnv] != "" {
 		return nil
 	}
-	run := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	run := hubhome.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	if filepath.Base(run) == "run" { // <cache>/se/run
 		run = filepath.Dir(run)
 	}

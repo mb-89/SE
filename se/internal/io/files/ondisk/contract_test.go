@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/wholefile"
 	"se/internal/resolve"
 	"time"
@@ -425,8 +426,8 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, files.Rules), link 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, files.Rules) {
 		r := files.Rules{Owners: owned(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo", Home: "/home/p"}
-		return files.NewFake(r), r
-	}, func(t *testing.T, f sio.Files, link, target string) { f.(*files.Fake).Link(link, target) })
+		return fakefiles.NewFake(r), r
+	}, func(t *testing.T, f sio.Files, link, target string) { f.(*fakefiles.Fake).Link(link, target) })
 }
 
 func TestReal(t *testing.T) {
@@ -483,7 +484,7 @@ func TestRealPrivateModes(t *testing.T) {
 
 // The fake has folders too: a write where a folder is fails, as on the disk.
 func TestFakeFolder(t *testing.T) {
-	f := files.NewFake(files.Rules{Owners: owned()})
+	f := fakefiles.NewFake(files.Rules{Owners: owned()})
 	_ = f.Mkdir(".se/op.log")
 	if err := f.Write(".se/op.log", []byte("x"), "learn"); err == nil {
 		t.Fatal("write onto a folder passed")

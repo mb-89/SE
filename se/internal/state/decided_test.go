@@ -6,14 +6,14 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/testkit/fivesteps"
 )
 
 // withPerson is a project whose step 1.1 ends with the person, and step 5.3 with its checks.
-func withPerson(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
+func withPerson(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := project(t, "work")
 	seed := func(p, text string) {

@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/localdoor/inprocess"
 )
 
@@ -34,7 +35,7 @@ type Local struct {
 	supervises func(s *Supervisor)
 
 	mu      sync.Mutex
-	disks   map[string]*files.Fake
+	disks   map[string]*fakefiles.Fake
 	locks   map[string]bool // the OS locks of the machine
 	hubs    []*localHub
 	refused []error // the daemons that stopped at the hub lock
@@ -68,7 +69,7 @@ type localUp struct {
 // NewLocal gives a machine in this process with no hub, on clock c, whose hubs keep their records in the folder store.
 // Close ends it.
 func NewLocal(c sio.Clock, store string) *Local {
-	m := &Local{disks: map[string]*files.Fake{}, locks: map[string]bool{}, Idle: 1000 * time.Hour}
+	m := &Local{disks: map[string]*fakefiles.Fake{}, locks: map[string]bool{}, Idle: 1000 * time.Hour}
 	m.Dir = localDir
 	m.Doors = Doors{Files: m.files, Clock: c, Lock: m.tryLock, Store: store}
 	m.Doors.files(localDir) // with its owners
@@ -79,11 +80,11 @@ func NewLocal(c sio.Clock, store string) *Local {
 func (m *Local) files(dir string, owners map[string]string) sio.Files { return m.Disk(dir, owners) }
 
 // Disk gives the folder dir of the machine, for a test that puts a file there.
-func (m *Local) Disk(dir string, owners map[string]string) *files.Fake {
+func (m *Local) Disk(dir string, owners map[string]string) *fakefiles.Fake {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.disks[dir] == nil {
-		m.disks[dir] = files.NewFake(files.Rules{Owners: owners})
+		m.disks[dir] = fakefiles.NewFake(files.Rules{Owners: owners})
 	}
 	return m.disks[dir]
 }

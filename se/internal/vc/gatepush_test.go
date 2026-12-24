@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -13,7 +14,7 @@ import (
 const remoteURL = "/remotes/project.git"
 
 // machine is a fake repository on the work branch wp-3 with the remote origin, which holds main.
-func machine(t *testing.T) (*vcs.Fake, *files.Fake) {
+func machine(t *testing.T) (*vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
 	f, tree := repo(t)
 	f.InitBare(remoteURL)
@@ -27,9 +28,9 @@ func machine(t *testing.T) (*vcs.Fake, *files.Fake) {
 }
 
 // other is a second machine: a clone of a's remote, on the work branch of the remote.
-func other(t *testing.T, a *vcs.Fake) (*vcs.Fake, *files.Fake) {
+func other(t *testing.T, a *vcs.Fake) (*vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	b, err := a.Clone(remoteURL, tree)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +39,7 @@ func other(t *testing.T, a *vcs.Fake) (*vcs.Fake, *files.Fake) {
 }
 
 // step commits the step's output as the step target does: one file, the step's trailers.
-func step(t *testing.T, f *vcs.Fake, tree *files.Fake, id string) string {
+func step(t *testing.T, f *vcs.Fake, tree *fakefiles.Fake, id string) string {
 	t.Helper()
 	p := "docs/" + id + ".md"
 	seed(t, tree, p, id+"\n")

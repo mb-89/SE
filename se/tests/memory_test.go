@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/testkit/fivesteps"
@@ -49,7 +50,7 @@ const (
 
 // memory is one case's world of fakes.
 type memory struct {
-	files   *files.Fake
+	files   *fakefiles.Fake
 	git     *vcs.Fake
 	progs   *programs.Fake
 	harness *harness.Fake
@@ -68,7 +69,7 @@ type memory struct {
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
 	m := &memory{
 		files:   fs,
 		git:     vcs.NewFake(fs),
@@ -105,7 +106,7 @@ const hubFindings = "{hub}/findings/sentinel"
 
 // seeder is the case folder as a setup step writes it: by the case's author, not by an element of SE, so the owner
 // table of the files fake does not apply (as for the file step; SB1 S11).
-type seeder struct{ *files.Fake }
+type seeder struct{ *fakefiles.Fake }
 
 func (s seeder) Write(p string, data []byte, _ string) error { return s.Seed(p, data) }
 

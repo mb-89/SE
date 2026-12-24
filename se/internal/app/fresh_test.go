@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/testkit/fivesteps"
 )
 
@@ -59,7 +59,7 @@ func TestTheBriefLeavesTheBacklogOut(t *testing.T) {
 	write("ch3/gate-prep/p.md", "The chapter is handed over.\n")
 	ends(t, x, "", "3.5", "committed")
 	_, plain, _ := run(x, "", "gate-3")
-	disk := x.Files.(*files.Fake)
+	disk := x.Files.(*fakefiles.Fake)
 	copies := func() (ps []string) {
 		for p := range disk.Snapshot() {
 			if strings.HasPrefix(p, ".se/review/") {

@@ -9,7 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/msg"
 )
@@ -28,7 +28,7 @@ func settingsOf(kvs ...string) sio.Value {
 type bg struct {
 	t    *testing.T
 	b    *Background
-	tree *files.Fake
+	tree *fakefiles.Fake
 	p    *programs.Fake
 	c    *clock.Fake
 }

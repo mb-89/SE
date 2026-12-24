@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcport"
@@ -19,7 +20,7 @@ import (
 )
 
 // repo is a Git repository in memory over the tree: SE's mode needs one (C13).
-func repo(tree *files.Fake) *vcs.Fake {
+func repo(tree *fakefiles.Fake) *vcs.Fake {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	return g
@@ -48,7 +49,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 // Finding 10 of the wave 1 review (C13): in a foreign project the prose check keeps no finding; it still answers
 // the breaks of the prose rules (CR-13 #829).
 func TestProseInForeignProject(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("notes/a.md", []byte("We leverage it.\n"))
 	x := doorset.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
@@ -63,7 +64,7 @@ func TestProseInForeignProject(t *testing.T) {
 // Finding 19 of the wave 1 review (C41 error 1): a file SE writes with no format line is an error finding that
 // names the format.
 func TestMissingFormatLine(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	x := doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
@@ -92,7 +93,7 @@ func TestMissingFormatLine(t *testing.T) {
 // Finding 23 of the wave 1 review: E6 passes its own settings schema (no schema filled by an init), so a check
 // without the app reads the levels in force: the default, or the project's.
 func TestCheckReadsItsSchema(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("rule.chk-029.level: \"warning\"\n"))
@@ -126,7 +127,7 @@ func (c *counting) Show(ref, p string) ([]byte, error) {
 // Finding 25 of the wave 1 review: a check reads the settings layers once, as they are on disk (C04 use 6): it
 // reads no file from Git.
 func TestSettingsReadOnce(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("rule.chk-031.level: \"off\"\n"))
@@ -217,7 +218,7 @@ func TestParallelFindings(t *testing.T) {
 // Finding 2 of the wave 2 review (C29, C43 use 6): after a tool call, an absolute file_path in the repository, as
 // Claude Code sends it, is checked as its path in the repository; a path outside is not checked.
 func TestAfterAbsolutePath(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/repo"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/repo"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/decisions/c1.md", []byte("# Decision 1\n"))
 	x := doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}

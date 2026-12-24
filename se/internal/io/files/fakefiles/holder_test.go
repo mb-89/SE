@@ -1,14 +1,15 @@
-package files
+package fakefiles
 
 import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // #2943: Holder gives the repository that holds a path outside this repository, and whether it is an SE project.
 func TestFakeHolder(t *testing.T) {
-	f := NewFake(Rules{Repo: "/w/proj", Temp: "/tmp/se"})
+	f := NewFake(files.Rules{Repo: "/w/proj", Temp: "/tmp/se"})
 	f.Repos = map[string]bool{"/w/flow": false, "/w/other": true}
 	f.Link("/v", "/w")
 	for _, c := range []struct {

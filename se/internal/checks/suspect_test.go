@@ -8,7 +8,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 const (
@@ -23,7 +23,7 @@ func fees(t *testing.T, more map[string]string, results map[string]string) (door
 	maps.Copy(fs, more)
 	x := ruleWorld(t, fs)
 	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { return results, nil }
-	tree := x.Files.(*files.Fake)
+	tree := x.Files.(*fakefiles.Fake)
 	write := func(p, text string) {
 		t.Helper()
 		if err := tree.Seed(p, []byte(text)); err != nil {

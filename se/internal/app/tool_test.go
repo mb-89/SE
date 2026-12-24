@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/resolve"
 	side "se/internal/tools"
@@ -46,7 +47,7 @@ func (h *failingHub) Close() {}
 // built program with their arguments. The hub fails on any use, and is never used.
 // serves: F62.a
 func TestBothCommandsFromAnyFolder(t *testing.T) {
-	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
+	src := fakefiles.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
 	for _, name := range []string{"call-listener"} {
 		_ = src.Seed("tools/"+name+"/go.mod", []byte("module "+name+"\n"))
 		_ = src.Seed("tools/"+name+"/main.go", []byte("package main\n\nfunc main() {}\n"))
@@ -66,7 +67,7 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 		})
 	}
 	h := &failingHub{}
-	nowhere := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}) // the current folder: no repository, no project
+	nowhere := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}) // the current folder: no repository, no project
 	x := doorset.IO{Files: nowhere, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}, Dir: "/tmp/elsewhere", Hub: h, Copy: copyOf, CopyFiles: src}
 	for i, c := range [][2]string{{"tool call-listener start --now", "call-listener got start|--now\n"},
@@ -84,8 +85,8 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 // T7 at the command line (L8, RG1.2 L7): a tool command whose source is missing prints its help, then "not built
 // yet", exit 3.
 func TestToolWithoutSourceExit3(t *testing.T) {
-	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
-	x := doorset.IO{Files: files.NewFake(files.Rules{}), Programs: programs.NewFake(), Env: map[string]string{},
+	src := fakefiles.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
+	x := doorset.IO{Files: fakefiles.NewFake(files.Rules{}), Programs: programs.NewFake(), Env: map[string]string{},
 		Copy: "/opt/se", CopyFiles: src}
 	code, out, errs := toolLine(t, x, "tool", "call-listener", "stop")
 	_, help, _ := toolLine(t, x, "tool", "call-listener", "stop", "-h")
@@ -103,7 +104,7 @@ type panicHarness struct{ sio.Harness }
 // exit code.
 // serves: F62.b
 func TestRunsWithNoSessionNoAgent(t *testing.T) {
-	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
+	src := fakefiles.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
 	_ = src.Seed("tools/call-listener/go.mod", []byte("module call-listener\n"))
 	_ = src.Seed("tools/call-listener/main.go", []byte("package main\n\nfunc main() {}\n"))
 	copyOf := filepath.Join(t.TempDir(), "se") // an absolute path on Windows too
@@ -119,7 +120,7 @@ func TestRunsWithNoSessionNoAgent(t *testing.T) {
 		return sio.Result{Exit: 5, Stdout: "call-listener got " + strings.Join(args, "|") + "\n"}
 	})
 	h := &failingHub{}
-	x := doorset.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}), Programs: p, Harness: panicHarness{},
+	x := doorset.IO{Files: fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}), Programs: p, Harness: panicHarness{},
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{},
 		Dir: "/tmp/elsewhere", Hub: h, Copy: copyOf, CopyFiles: src}
 	code, out, errs := toolLine(t, x, "tool", "call-listener", "start", "a b")

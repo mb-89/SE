@@ -12,7 +12,7 @@ import (
 
 	"se/internal/hub/core"
 	"se/internal/io/programs"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/hubhome"
 )
 
 func main() {
@@ -32,10 +32,10 @@ func run(env map[string]string) int {
 		self = os.Args[0]
 	}
 	se := programs.SEBeside(self)
-	statedir.Settle(env, se)
+	hubhome.Settle(env, se)
 	done, sig := make(chan struct{}), make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	return core.Serve(core.Program{SE: se, Hub: self, Dir: statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()),
+	return core.Serve(core.Program{SE: se, Hub: self, Dir: hubhome.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()),
 		Env: env, Done: done, Errs: os.Stderr})
 }

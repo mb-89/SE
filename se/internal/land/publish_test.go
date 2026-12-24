@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
@@ -22,11 +23,11 @@ import (
 // and the branch pages of the remote origin.
 type shop struct {
 	x        doorset.IO
-	tree     *files.Fake
+	tree     *fakefiles.Fake
 	git      *vcs.Fake
 	bare     *vcs.Bare
 	programs *programs.Fake
-	down     *files.Fake // the folder ../down
+	down     *fakefiles.Fake // the folder ../down
 	builds   int
 	broken   bool // the build ends with 1
 	litter   bool // the build writes a file that Git takes
@@ -39,7 +40,7 @@ const shopSettings = "components: {se: {config: {sentinel: {release.build: npm r
 func newShop(t *testing.T, places string) *shop {
 	t.Helper()
 	x, tree, g, p := releaseWorld(t)
-	s := &shop{x: x, tree: tree, git: g, programs: p, down: files.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
+	s := &shop{x: x, tree: tree, git: g, programs: p, down: fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
 	tree.Rules.Local, tree.Rules.Temp = append(slices.Clone(tree.Rules.Local), "dist/", "site/", ".se/private.local"), "/tmp" // .gitignore names them
 	s.x.Dir, s.x.Temp = "/w/proj", "/tmp"
 	s.x.Folder = func(dir string) sio.Files {
@@ -82,12 +83,12 @@ func newShop(t *testing.T, places string) *shop {
 	return s
 }
 
-var folders = map[string]*files.Fake{}
+var folders = map[string]*fakefiles.Fake{}
 
 // work gives the fake folder of a repository of a place, empty at each release.
-func (s *shop) work(dir string) *files.Fake {
+func (s *shop) work(dir string) *fakefiles.Fake {
 	if folders[dir] == nil {
-		folders[dir] = files.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}, Local: resolve.BuiltinTable().Local})
+		folders[dir] = fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}, Local: resolve.BuiltinTable().Local})
 	}
 	return folders[dir]
 }

@@ -7,13 +7,14 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/resolve"
 )
 
 // T3 (ST1.9 D3a): modules.yaml lists the modules in order; an unknown key is refused; no file is said, and is
 // not a project with no modules.
 func TestModulesYAML(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if ms, err := Modules(tree); ms != nil || err == nil || err.Error() != "not checked: modules.yaml is missing" {
 		t.Fatalf("no file: %+v %v", ms, err)
 	}
@@ -55,7 +56,7 @@ func TestMissingModulesAreSaid(t *testing.T) {
 	if a := Check(own, []string{"--all"}); a.Kind != cli.Done || len(a.Warnings) != 0 || strings.Contains(a.Result, "not checked") {
 		t.Errorf("each module has a manifest: %+v; want no list asked for", a)
 	}
-	tree := x.Files.(*files.Fake)
+	tree := x.Files.(*fakefiles.Fake)
 	_ = tree.Seed("modules.yaml", []byte("format: modules/1\nmodule: []\n"))
 	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || len(a.Warnings) != 0 || strings.Contains(a.Result, "not checked") {
 		t.Errorf("a list with no module: %+v; want no warning", a)

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -17,7 +18,7 @@ import (
 type server struct {
 	t    *testing.T
 	hub  *hubkit.Hub
-	tree *files.Fake
+	tree *fakefiles.Fake
 	x    *Index
 	s    *Server
 }
@@ -25,10 +26,10 @@ type server struct {
 // newServer gives the element over the project files (path to text) and says whether it checks items against the review template.
 func newServer(t *testing.T, project map[string]string, review bool) *server {
 	t.Helper()
-	return newServerOn(t, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Items), Local: resolve.BuiltinTable().Local, Repo: "/r"}), project, review)
+	return newServerOn(t, fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Items), Local: resolve.BuiltinTable().Local, Repo: "/r"}), project, review)
 }
 
-func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, review bool) *server {
+func newServerOn(t *testing.T, tree *fakefiles.Fake, project map[string]string, review bool) *server {
 	t.Helper()
 	var es []Entry
 	for p, text := range project {
@@ -335,7 +336,7 @@ func TestItemsPutMerges(t *testing.T) {
 
 // P6: the files port refuses a writer that its table does not name, and the refusal comes back with Q5.
 func TestItemsPutFilesPortRefuses(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners{"docs/": "process"}, Repo: "/r"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{"docs/": "process"}, Repo: "/r"})
 	s := newServerOn(t, tree, nil, false)
 	ask := contract(t, "items/put", "examples", "a field report without an issue")
 	_, err := s.hub.AskAs("learn", "items/put", ask)

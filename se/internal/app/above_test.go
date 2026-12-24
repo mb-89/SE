@@ -11,16 +11,17 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
 
 // aboveWorld gives the folder /w, which is no repository, with the SE projects ant and bee and the project cat, which only
 // se-flow manages, but for those in without. opened gives the folders whose repository a command opened.
-func aboveWorld(t *testing.T, without ...string) (x doorset.IO, projects map[string]*files.Fake, opened func() []string) {
+func aboveWorld(t *testing.T, without ...string) (x doorset.IO, projects map[string]*fakefiles.Fake, opened func() []string) {
 	t.Helper()
 	x, _ = world(t, false)
-	up := files.NewFake(files.Rules{Home: "/home/kim", Install: "/home/kim/.se"})
+	up := fakefiles.NewFake(files.Rules{Home: "/home/kim", Install: "/home/kim/.se"})
 	for p, text := range map[string]string{"ant/.git/HEAD": "x", "ant/se.yaml": "project:\n", "bee/.git/HEAD": "x", "bee/se.yaml": "project:\n",
 		"cat/.git/HEAD": "x", "cat/" + sio.FlowTool: "x", "dog/a.md": "x", "gnu/.git/HEAD": "x", "a.md": "x"} {
 		if top, _, _ := strings.Cut(p, "/"); slices.Contains(without, top) {
@@ -31,7 +32,7 @@ func aboveWorld(t *testing.T, without ...string) (x doorset.IO, projects map[str
 		}
 	}
 	x.Files, x.VCS, x.Dir, x.Install = up, vcs.NewFake(up), "/w", "/home/kim/.se"
-	projects = map[string]*files.Fake{}
+	projects = map[string]*fakefiles.Fake{}
 	worlds := map[string]doorset.IO{}
 	for _, n := range []string{"ant", "bee", "cat"} {
 		y, tree := world(t, n != "cat")
@@ -134,7 +135,7 @@ func TestAnActAboveProjectsStandsInItsProject(t *testing.T) {
 }
 
 // records names what se bench wrote into the project.
-func records(tree *files.Fake) []string {
+func records(tree *fakefiles.Fake) []string {
 	names, _ := tree.List(".se/bench")
 	return names
 }

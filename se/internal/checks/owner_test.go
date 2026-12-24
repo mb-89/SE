@@ -13,7 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/io/watch"
@@ -123,7 +123,7 @@ func (w *owned) wait() []string {
 	return nil
 }
 
-func (w *owned) disk() *files.Fake { return w.reads.Files.(*files.Fake) }
+func (w *owned) disk() *fakefiles.Fake { return w.reads.Files.(*fakefiles.Fake) }
 
 // edit writes the file p, or removes it when text is "", and gives the files the owner checked for it.
 func (w *owned) edit(p, text string) []string {
@@ -162,7 +162,7 @@ func (w *owned) open() []string {
 func TestOwnerFollowsAFile(t *testing.T) {
 	x, _, _, _ := sample(t, 200)
 	fs := map[string]string{}
-	for p, b := range x.Files.(*countingFiles).Files.(*files.Fake).Snapshot() {
+	for p, b := range x.Files.(*countingFiles).Files.(*fakefiles.Fake).Snapshot() {
 		if p != "se.yaml" && p != "contracts.json" { // the contracts of the sample have findings
 			fs[p] = string(b)
 		}
@@ -554,7 +554,7 @@ func TestWholeCheckNotesTheRulesItLeftOut(t *testing.T) {
 	if n := left(); n != 2 {
 		t.Errorf("no modules.yaml: %d rules left out; want 2", n)
 	}
-	_ = x.Files.(*files.Fake).Seed("modules.yaml", []byte("format: modules/1\nmodule: []\n"))
+	_ = x.Files.(*fakefiles.Fake).Seed("modules.yaml", []byte("format: modules/1\nmodule: []\n"))
 	if n := left(); n != 0 {
 		t.Errorf("with modules.yaml: %d rules left out; want none", n)
 	}

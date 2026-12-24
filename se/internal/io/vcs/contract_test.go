@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/resolve"
@@ -1622,7 +1623,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		spares := 0
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 		f := NewFake(tree)
 		f.Clock = clock.NewFake(date)
 		f.Init("main")
@@ -1657,7 +1658,7 @@ func TestFake(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			norepo: func(*testing.T) vcport.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
+			norepo: func(*testing.T) vcport.VersionControl { return NewFake(fakefiles.NewFake(files.Rules{})) },
 			config: func(key, value string) { _ = f.SetConfig(key, value) },
 			stage:  f.Stage,
 			orphan: func(b string) { _ = f.Init(b) },
@@ -1716,7 +1717,7 @@ func TestFake(t *testing.T) {
 			},
 			clone: func(remote string) vcport.VersionControl {
 				url, _ := f.RemoteURL(remote)
-				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
+				c, err := f.Clone(url, fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -1896,7 +1897,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // C37 (CR-13 #846): a Git with no identity answers none; SetIdentity saves name and email in Git's global settings,
 // and Identity reads them back. The fake starts with the identity of the real suite (SE Test).
 func TestFakeIdentity(t *testing.T) {
-	f := NewFake(files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
+	f := NewFake(fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
 	f.NoIdentity()
 	var _ sio.Identity = f
 	if n, e, err := f.Identity(); n != "" || e != "" || err != nil {

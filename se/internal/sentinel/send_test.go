@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -24,9 +25,9 @@ import (
 
 // sending gives a repository at /w/proj on the branch work, whose remote origin is at the address and holds main. mark makes
 // it an SE project. The person's private list has the term Jane Roe and calls git.example.org not public.
-func sending(t *testing.T, address string, mark bool) (doorset.IO, *files.Fake, *vcs.Fake) {
+func sending(t *testing.T, address string, mark bool) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
 	if mark {
 		_ = tree.Seed("se.yaml", []byte(level("git.push-dev", "off")))
@@ -57,7 +58,7 @@ func sending(t *testing.T, address string, mark bool) (doorset.IO, *files.Fake, 
 const public = "https://github.com/o/r.git"
 
 // commit commits the file with the text.
-func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, text, message string) {
+func commit(t *testing.T, tree *fakefiles.Fake, g *vcs.Fake, p, text, message string) {
 	t.Helper()
 	_ = tree.Seed(p, []byte(text))
 	if _, err := g.Commit(message, nil, []string{p}); err != nil {
@@ -299,7 +300,7 @@ func TestAPlainPushIsReadForTheRemoteThatGitTakes(t *testing.T) {
 // A push from a folder that holds no repository sends nothing, so it passes, and git says why it fails.
 func TestPushFromNoRepositoryPasses(t *testing.T) {
 	x, _, _ := sending(t, public, false)
-	x.VCS = vcs.NewFake(x.Files.(*files.Fake))
+	x.VCS = vcs.NewFake(x.Files.(*fakefiles.Fake))
 	if a := call(t, x, "git push origin main"); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
 	}

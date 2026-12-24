@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -102,10 +102,10 @@ func TestPublishWithAFault(t *testing.T) {
 	for _, later := range []bool{false, true} {
 		faults.Each(t, func(t *testing.T, d *faults.Doors) {
 			s := newShop(t, "origin#pages, ../down")
-			rules, own := s.down.Rules, map[string]*files.Fake{} // each run has its own folders: some run at once
-			work := func(dir string) *files.Fake {
+			rules, own := s.down.Rules, map[string]*fakefiles.Fake{} // each run has its own folders: some run at once
+			work := func(dir string) *fakefiles.Fake {
 				if own[dir] == nil {
-					own[dir] = files.NewFake(rules)
+					own[dir] = fakefiles.NewFake(rules)
 				}
 				return own[dir]
 			}

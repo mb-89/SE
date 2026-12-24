@@ -8,7 +8,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/learn"
@@ -140,7 +140,7 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	x.Programs = p
 	x.Env = harness.WithChat(x.Env, "s-41")
 	x.Env["FLOW_CACHE"] = "/tmp/copy"
-	x.Files.(*files.Fake).Temp = "/tmp"
+	x.Files.(*fakefiles.Fake).Temp = "/tmp"
 	managed(t, x)
 	noted := notesOf(t, x)
 	oneLongCall(x)
@@ -172,7 +172,7 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 			"repos/acme/app/issues/41/comments?per_page=100": map[string]any{"data": []any{map[string]any{"html_url": "https://github.com/acme/app/issues/41#issuecomment-5",
 				"created_at": "2026-01-08T09:30:00Z", "author_association": "OWNER", "user": map[string]any{"type": "User"}, "performed_via_github_app": map[string]any{"claude": map[string]any{"slug": "claude"}}[app], "body": comment}}},
 		})
-		if err := x.Files.(*files.Fake).Seed("/tmp/copy/acme__app.json", b); err != nil {
+		if err := x.Files.(*fakefiles.Fake).Seed("/tmp/copy/acme__app.json", b); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -215,7 +215,7 @@ func judge(t *testing.T, x doorset.IO) (string, bool) {
 // managed puts se-flow into the project, as its setup does.
 func managed(t *testing.T, x doorset.IO) {
 	t.Helper()
-	if err := x.Files.(*files.Fake).Seed(state.FlowTool, []byte("the tool")); err != nil {
+	if err := x.Files.(*fakefiles.Fake).Seed(state.FlowTool, []byte("the tool")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.VCS.Commit("se-flow", nil, []string{state.FlowTool}); err != nil {

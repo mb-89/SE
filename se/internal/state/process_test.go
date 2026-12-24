@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/process"
 	"se/internal/resolve"
 )
@@ -26,7 +27,7 @@ uses: {
 // T2 (ST1.9 D2): a project's process is the .cue files in process/, read by PS1.1's loader. It gives the steps
 // the old TOML reader gave; a fault names its file and line; process/model.toml is no process file.
 func TestProjectProcessCUE(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("process/steps.cue", []byte(projectSteps))
 	got, err := Model(tree, nil)
 	if err != nil {
@@ -69,10 +70,10 @@ func TestProjectProcessCUE(t *testing.T) {
 		t.Errorf("a syntax error: remedy %q", remedy)
 	}
 
-	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	old := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old, nil)
-	inst, _ := installedModel(files.NewFake(files.Rules{}), process.Small)
+	inst, _ := installedModel(fakefiles.NewFake(files.Rules{}), process.Small)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)
 	}

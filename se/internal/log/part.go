@@ -7,7 +7,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/hubhome"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -19,7 +19,7 @@ import (
 // open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
 // and after each change; nil: nobody asks.
 func Part(open func(env map[string]string) func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
+	return func(h module.Host) (func(), error) { return run(h, open(h.Env), hubhome.Beside(h.Env)) }
 }
 
 func run(host module.Host, told func(top string, n int), elsewhere string) (func(), error) {

@@ -6,14 +6,14 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 )
 
 // lostJoin joins the branch side, which adds the item F1, into work, by a hand that takes the item out. It gives the commit that main had.
 func lostJoin(t *testing.T, x doorset.IO, g *vcs.Fake) string {
 	t.Helper()
-	tree := x.Files.(*files.Fake)
+	tree := x.Files.(*fakefiles.Fake)
 	must := func(id string, err error) string {
 		t.Helper()
 		if err != nil {

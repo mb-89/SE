@@ -11,6 +11,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -19,14 +20,14 @@ import (
 // rig is a work branch with the steps a, b (reads a) and c (reads b), each owning <id>.md.
 type rig struct {
 	t     *testing.T
-	tree  *files.Fake
+	tree  *fakefiles.Fake
 	g     *vcs.Fake
 	steps []Step
 }
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("README.md", []byte("# rig\n"))

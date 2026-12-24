@@ -8,7 +8,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // se test says what ran, what did not and why: a check that did not run never looks like one that passed.
@@ -67,7 +67,7 @@ func TestNoChangeSaysNotRun(t *testing.T) {
 }
 
 // goSays is a world where go test prints the events, and the answer to `se test --all`.
-func goSays(t *testing.T, events string) (*files.Fake, cli.Answer) {
+func goSays(t *testing.T, events string) (*fakefiles.Fake, cli.Answer) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stdout: events} })

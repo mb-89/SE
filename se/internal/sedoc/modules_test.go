@@ -11,6 +11,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 	"se/std"
 )
@@ -48,7 +49,7 @@ func refusal(t *testing.T, err error, id string) *msg.Refusal {
 
 func companyService(t *testing.T, dir string, tr string) *Service {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{FrozenDir + "/": ModuleName})})
+	fs := fakefiles.NewFake(files.Rules{Owners: Owners(files.Owners{FrozenDir + "/": ModuleName})})
 	se := "components:\n  acme:\n    remote: " + dir + "\n    version: v1.0.0\n" + tr
 	if err := fs.Write("se.yaml", []byte(se), Owner); err != nil {
 		t.Fatal(err)
@@ -317,7 +318,7 @@ func TestAnEditableFolderHasTheTemplates(t *testing.T) {
 		return m.Hash
 	}
 	load()
-	seed := s.Files.(*files.Fake).Seed
+	seed := s.Files.(*fakefiles.Fake).Seed
 	if err := seed("se.local.yaml", []byte("components:\n  acme: {editable: mine}\n")); err != nil {
 		t.Fatal(err)
 	}

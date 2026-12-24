@@ -8,6 +8,7 @@ import (
 	"se/internal/errid"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/testkit/faults"
@@ -138,7 +139,7 @@ func TestABranchThatDoesNotKeepTheFiles(t *testing.T) {
 	} {
 		g, bare := far(t, url, "a.html", MarkFile)
 		was := bare.Refs["pages"]
-		tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: Owner}, Local: c.local})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: Owner}, Local: c.local})
 		c.git.Fake = g.Beside(tree)
 		b, err := OpenBranch("origin#pages", url, "pages", tree, c.git)
 		mustDo(t, err)

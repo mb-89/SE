@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 	"se/internal/testkit/outputs"
 	"se/internal/work/state"
@@ -69,7 +70,7 @@ func TestSizeOf(t *testing.T) {
 		"components: {se: {config: {process: {process.size: huge}}}}\n":    Small,
 		// not in force (settings.key.moved): the settings say small, and so does the process
 		"process:\n  size: full\n": Small, "components: {se: {config: {work: {process.size: full}}}}\n": Small} {
-		f := files.NewFake(files.Rules{})
+		f := fakefiles.NewFake(files.Rules{})
 		_ = f.Seed("se.yaml", []byte(text))
 		if got := SizeOf(f, nil); got != want {
 			t.Errorf("%q: %s, want %s", text, got, want)
@@ -100,7 +101,7 @@ func TestSizesKnowEachOther(t *testing.T) {
 }
 
 // write puts one text into each place that the holds of a step name.
-func write(f *files.Fake, holds []msg.Hold, text func(h msg.Hold) string) {
+func write(f *fakefiles.Fake, holds []msg.Hold, text func(h msg.Hold) string) {
 	for _, h := range holds {
 		p := h.In
 		if strings.HasSuffix(p, "/") {
@@ -124,7 +125,7 @@ func TestNoStepPassesOnNothing(t *testing.T) {
 				}
 			}
 			for _, junk := range []string{"", "{}", "x", "[]", "TODO", "# TODO\n\ntbd\n", "x x x x", "null", "...", "R1: x\nF1: x\nV1: x"} {
-				f := files.NewFake(files.Rules{})
+				f := fakefiles.NewFake(files.Rules{})
 				write(f, u.Holds, func(msg.Hold) string { return junk })
 				// the items that the output must name are there: only the output is empty
 				missing, err := state.Missing(u.Holds, f)
@@ -147,7 +148,7 @@ func TestNoStepPassesOnNothing(t *testing.T) {
 // Every step of both sizes can be done: an output that says what the step asks for has no finding.
 func TestEveryStepCanBeDone(t *testing.T) {
 	for _, size := range []string{Small, Full} {
-		f := files.NewFake(files.Rules{})
+		f := fakefiles.NewFake(files.Rules{})
 		for _, u := range usesOfSize(t, size) {
 			write(f, u.Holds, outputs.Text)
 			missing, err := state.Missing(u.Holds, f)

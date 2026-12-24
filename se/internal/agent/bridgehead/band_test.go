@@ -8,6 +8,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
@@ -17,7 +18,7 @@ import (
 func TestTheBandFeedFollowsTheSession(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // N 2
-	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	feed := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(feedAt), Notes: func() statusbar.Notes { return statusbar.Notes{Door: 27190} }}
 	ev := func(s string) []byte { return []byte(s) }
 	world := barWorld()
@@ -44,7 +45,7 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 // B2 (AB5): in a foreign project (no se.yaml), the client writes no feed: SE keeps no file there.
 func TestNoBandFeedInAForeignProject(t *testing.T) {
 	h := hubkit.New(t, Instance)
-	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	feed := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(feedAt)}
 	foreign := barWorld()
 	foreign.Delete("se.yaml")

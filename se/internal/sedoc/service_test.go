@@ -12,13 +12,14 @@ import (
 	"se/internal/errid"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 	"se/std"
 )
 
-func service(t *testing.T) (*Service, *files.Fake) {
+func service(t *testing.T) (*Service, *fakefiles.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", FrozenDir + "/": ModuleName})})
+	fs := fakefiles.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", FrozenDir + "/": ModuleName})})
 	return &Service{Files: fs, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)), Std: std.FS}, fs
 }
 

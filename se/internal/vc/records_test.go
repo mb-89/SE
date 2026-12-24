@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -29,7 +29,7 @@ func (q *seq) Read(b []byte) (int, error) {
 const by = "Process"
 
 // workspace is a fake project on the work branch wp-3, with no hub: its records get D-00001, D-00002 and so on.
-func workspace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake) {
+func workspace(t *testing.T) (Workspace, *vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
 	w, f, tree := idSpace(t)
 	w.Rand = &seq{}
@@ -41,7 +41,7 @@ func photos() Decision {
 		Choice: "SQLite", Reason: "one file to back up", By: "person"}
 }
 
-func readFile(t *testing.T, tree *files.Fake, p string) string {
+func readFile(t *testing.T, tree *fakefiles.Fake, p string) string {
 	t.Helper()
 	b, err := tree.Read(p)
 	if err != nil {

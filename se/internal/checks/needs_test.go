@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 const (
@@ -34,7 +34,7 @@ func TestTheNeedHoldsTheRequirements(t *testing.T) {
 		}
 	}
 	want(t, x, "at the start", "R1 fine, R2 no test")
-	if err := x.Files.(*files.Fake).Seed("docs/need.md", []byte(strings.Replace(smallNeed, "at most 15", "at most 20", 1))); err != nil {
+	if err := x.Files.(*fakefiles.Fake).Seed("docs/need.md", []byte(strings.Replace(smallNeed, "at most 15", "at most 20", 1))); err != nil {
 		t.Fatal(err)
 	}
 	want(t, x, "after a change of the need", "R1 suspect, R2 no test")

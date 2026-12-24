@@ -9,7 +9,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
 )
@@ -36,7 +36,7 @@ func TestCommandsWithAFault(t *testing.T) {
 		return nil
 	}
 	// output is a project with a process of its own, and the output of its step s3, which has an input.
-	output := func(tree *files.Fake, g *vcs.Fake) {
+	output := func(tree *fakefiles.Fake, g *vcs.Fake) {
 		_ = tree.Seed(stepsFile, []byte(gateModel))
 		_ = tree.Seed("ch2/s.md", []byte("# Story\n"))
 		if _, err := g.CommitAll("the input", false); err != nil {
@@ -45,7 +45,7 @@ func TestCommandsWithAFault(t *testing.T) {
 		_ = tree.Seed("ch3/f.md", []byte("# Function\n"))
 	}
 	for name, c := range map[string]struct {
-		given   func(tree *files.Fake, g *vcs.Fake)
+		given   func(tree *fakefiles.Fake, g *vcs.Fake)
 		command func(x doorset.IO) cli.Answer
 		check   func(x doorset.IO, g *vcs.Fake) error
 		done    string // the refusal of a second run after a whole first one
@@ -57,20 +57,20 @@ func TestCommandsWithAFault(t *testing.T) {
 			check:   func(_ doorset.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md") },
 			done:    "committed already"},
 		"step done": {
-			given: func(tree *files.Fake, g *vcs.Fake) { output(tree, g); _, _ = g.CommitAll("squashed", false) },
+			given: func(tree *fakefiles.Fake, g *vcs.Fake) { output(tree, g); _, _ = g.CommitAll("squashed", false) },
 			command: func(x doorset.IO) cli.Answer {
 				return StepCmd(x, []string{"done", "s3", "--reason", "squashed"})
 			},
 			check: func(_ doorset.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
 		"a new project": {
-			given:   func(tree *files.Fake, _ *vcs.Fake) { tree.Delete("se.yaml") }, // the folder of the call is none
+			given:   func(tree *fakefiles.Fake, _ *vcs.Fake) { tree.Delete("se.yaml") }, // the folder of the call is none
 			command: func(x doorset.IO) cli.Answer { return New(x, []string{"demo"}) },
 			check: func(x doorset.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, "demo/.gitignore", ".se/"), holds(x, "demo/se.yaml", "project:"))
 			},
 			half: "demo exists"}, // the first answer says: remove it
 		"the missing files": {
-			given:   func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed(".gitignore", []byte("mine")) },
+			given:   func(tree *fakefiles.Fake, _ *vcs.Fake) { _ = tree.Seed(".gitignore", []byte("mine")) },
 			command: func(x doorset.IO) cli.Answer { return New(x, nil) },
 			check: func(x doorset.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.chk-031.level: warning"))

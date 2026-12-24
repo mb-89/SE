@@ -9,13 +9,14 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/process/foreign"
 )
 
 // recorder wraps the fakes and keeps every folder listed; bad is a folder that does not list.
 type recorder struct {
-	*files.Fake
+	*fakefiles.Fake
 	reads []string
 	bad   string
 }
@@ -31,7 +32,7 @@ func (r *recorder) List(dir string) ([]string, error) {
 // seed gives a tree with the files.
 func seed(t *testing.T, fs map[string]string) *recorder {
 	t.Helper()
-	r := &recorder{Fake: files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})}
+	r := &recorder{Fake: fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})}
 	for p, text := range fs {
 		if err := r.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

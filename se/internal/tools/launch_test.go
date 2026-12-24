@@ -14,6 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/testkit/cost"
@@ -26,7 +27,7 @@ func copyDir() string { return filepath.VolumeName(os.TempDir()) + "/opt/se" }
 // rig is SE's copy in memory: the source of the tools demo and call-listener, a fake go and the fake Programs door.
 type rig struct {
 	l        Launcher
-	files    *files.Fake
+	files    *fakefiles.Fake
 	programs *programs.Fake
 	mu       sync.Mutex
 	builds   []string // the output of each go build
@@ -38,7 +39,7 @@ type rig struct {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{version: "go1.24.7"}
-	r.files = files.NewFake(files.Rules{Owners: files.Owners{Cache: Owner}})
+	r.files = fakefiles.NewFake(files.Rules{Owners: files.Owners{Cache: Owner}})
 	for _, name := range []string{"demo", "call-listener"} {
 		for p, b := range map[string]string{"go.mod": "module " + name + "\n\ngo 1.24\n",
 			"main.go": "package main\n\nfunc main() {}\n", "sub/x.go": "package sub\n"} {

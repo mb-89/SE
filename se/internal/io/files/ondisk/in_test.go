@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 )
 
 // C36: the files of a folder in the repository are the same module, on that folder: In hands on every setting. A field that somebody
@@ -17,7 +18,7 @@ import (
 func TestTheFilesOfAFolderKeepEverySetting(t *testing.T) {
 	rules := files.Rules{Owners: files.Owners{"o/": "x"}, Local: []string{"l"}, Install: "/i", Own: []string{"/o"}, Home: "/h", Temp: "/t", Clone: "/c",
 		Repo: "/r", Links: func(p string) string { return p }}
-	fake := files.NewFake(rules)
+	fake := fakefiles.NewFake(rules)
 	if err := fake.Seed("sub/a", nil); err != nil {
 		t.Fatal(err)
 	}

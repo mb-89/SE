@@ -1,13 +1,11 @@
-package statedir
+// Package hubhome says in which folder the hub of a program runs, and gives a program that is not the installed SE a home of its own.
+package hubhome
 
 import (
 	"path/filepath"
 
 	sio "se/internal/io"
 )
-
-// OpenNotes is the file in the state folder of a workspace that holds the number of its open notes.
-const OpenNotes = "notes-open"
 
 // Run is the runtime folder of the hub: SE_HUB_DIR, else $XDG_RUNTIME_DIR/se, else %LOCALAPPDATA%\se on Windows, else the
 // user cache folder's se/run, else the temporary folder temp's se/run. A main gives cache and temp (os.UserCacheDir,

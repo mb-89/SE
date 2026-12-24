@@ -13,7 +13,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/tally"
@@ -39,7 +39,7 @@ func openTests(t *testing.T, x doorset.IO) string {
 }
 
 // broken is goWorld with TestA2 failed once, on a changed a.go. fail names the tests that fail from now on.
-func broken(t *testing.T) (x doorset.IO, tree *files.Fake, runs *[]string, fail map[string]bool) {
+func broken(t *testing.T) (x doorset.IO, tree *fakefiles.Fake, runs *[]string, fail map[string]bool) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	runs, fail = &[]string{}, map[string]bool{}

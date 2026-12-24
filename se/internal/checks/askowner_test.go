@@ -11,7 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/notchecked"
 	"se/internal/items"
 	"se/internal/msg"
@@ -193,7 +193,7 @@ func twoOfOneID(t *testing.T) (x doorset.IO, serve func()) {
 	t.Helper()
 	const item = "---\nid: REQ-AAAAA\nkind: requirement\n---\n"
 	x = ruleWorld(t, map[string]string{"docs/a.md": item})
-	_ = x.Files.(*files.Fake).Seed("docs/b.md", []byte(item)) // it is new
+	_ = x.Files.(*fakefiles.Fake).Seed("docs/b.md", []byte(item)) // it is new
 	x.Hub = kvHub(t)
 	return x, func() { withIndex(t, x) }
 }
@@ -248,7 +248,7 @@ func TestAPushWaitsForTheRulesThatCanStopIt(t *testing.T) {
 		t.Errorf("the index comes late: %+v, %v; want chk-025 to stop the push", r.Blocking, err)
 	}
 	x, _ = twoOfOneID(t)
-	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
+	_ = x.Files.(*fakefiles.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
 	if _, err := Blocking(x, []string{"docs/b.md"}); err != nil {
 		t.Errorf("a rule that stops no push: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestAPushWaitsForTheRulesThatCanStopIt(t *testing.T) {
 // A release rests on every rule: one that got no answer stops it.
 func TestAReleaseWaitsForEveryRule(t *testing.T) {
 	x, _ := twoOfOneID(t)
-	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
+	_ = x.Files.(*fakefiles.Fake).Seed("se.yaml", []byte("rule.chk-025.level: \"warning\"\n"))
 	var not notchecked.NotChecked
 	if _, err := Release(x, []string{"docs/a.md", "docs/b.md"}); !errors.As(err, &not) {
 		t.Errorf("a release with no index: %v; want what did not check", err)

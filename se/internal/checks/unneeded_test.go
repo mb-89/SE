@@ -8,7 +8,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 )
 
@@ -143,7 +143,7 @@ func TestWhatADocumentDefinesIsNeeded(t *testing.T) {
 	if got := left(); got != "tests/test_b.py::test_b" {
 		t.Errorf("not needed: %q; want the test of R9, which nobody wrote", got)
 	}
-	x.Files.(*files.Fake).Delete("docs/need.md")
+	x.Files.(*fakefiles.Fake).Delete("docs/need.md")
 	if got := left(); got != "tests/test_a.py::test_a tests/test_b.py::test_b" {
 		t.Errorf("the need is gone: %q", got)
 	}

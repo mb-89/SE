@@ -3,6 +3,7 @@ package checks
 import (
 	"errors"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -62,9 +63,9 @@ func daemonOf(h sio.Hub) sio.Hub {
 }
 
 // kvIO gives an SE project in memory on the hub h.
-func kvIO(t *testing.T, h sio.Hub) (doorset.IO, *files.Fake) {
+func kvIO(t *testing.T, h sio.Hub) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	return doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
 }

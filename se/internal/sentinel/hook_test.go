@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -265,7 +266,7 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 
 // A repository keeps its own hooks: SE says in one line what nobody judges then.
 func TestGitHooksOfTheRepositoryStay(t *testing.T) {
-	g := vcs.NewFake(files.NewFake(files.Rules{Repo: "/w/proj"}))
+	g := vcs.NewFake(fakefiles.NewFake(files.Rules{Repo: "/w/proj"}))
 	g.Init("main")
 	x := doorset.IO{VCS: g, Install: "/h/.se"}
 	g.SetConfig("hook.pre-push", "#!/bin/sh\nnpx lefthook run pre-push\n")
@@ -387,9 +388,9 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 }
 
 // watched gives a project with a sentinel that keeps its looks from call to call, and its files.
-func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake, g *vcs.Fake) {
+func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *fakefiles.Fake, g *vcs.Fake) {
 	t.Helper()
-	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	tree = fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
 	g = vcs.NewFake(tree)
@@ -473,7 +474,7 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 
 // unreadable are files of which one does not read for a while.
 type unreadable struct {
-	*files.Fake
+	*fakefiles.Fake
 	p *string
 }
 

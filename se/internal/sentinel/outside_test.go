@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -20,9 +21,9 @@ import (
 
 // outsideWorld gives an SE project at /w/proj with the settings file project (se.yaml), a second repository
 // /w/flow, a second SE project /w/other and the working folder /w/doc of the session (#2943).
-func outsideWorld(t *testing.T, project string) (doorset.IO, *files.Fake) {
+func outsideWorld(t *testing.T, project string) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/home/p",
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/home/p",
 		Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Repos = map[string]bool{"/w/flow": false, "/w/other": true}
 	if err := tree.Seed("se.yaml", []byte(project)); err != nil {

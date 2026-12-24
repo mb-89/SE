@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -30,7 +31,7 @@ const (
 // run is what pytest prints.
 func feeWorld(t *testing.T) (x doorset.IO, write func(p, text string), run *string) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	write = func(p, text string) {
 		t.Helper()
 		if err := tree.Seed(p, []byte(text)); err != nil {

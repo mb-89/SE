@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg/kit"
 	"se/internal/process"
 )
@@ -13,9 +14,9 @@ import (
 const missingFixture = "finding/an-output-of-step-6.3-is-missing.yaml"
 
 // project gives a project with these files, each with its text.
-func project(t *testing.T, tree map[string]string) *files.Fake {
+func project(t *testing.T, tree map[string]string) *fakefiles.Fake {
 	t.Helper()
-	f := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	f := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	for p, text := range tree {
 		if err := f.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

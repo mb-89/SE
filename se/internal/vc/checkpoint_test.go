@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
@@ -14,9 +15,9 @@ import (
 )
 
 // repo is a fake repository with one commit on main and the work branch wp-3 checked out.
-func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
+func repo(t *testing.T) (*vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	f := vcs.NewFake(tree)
 	f.Init("main")
 	if _, err := f.CommitAll("start", true); err != nil {
@@ -28,7 +29,7 @@ func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
 	return f, tree
 }
 
-func seed(t *testing.T, tree *files.Fake, p, s string) {
+func seed(t *testing.T, tree *fakefiles.Fake, p, s string) {
 	t.Helper()
 	if err := tree.Seed(p, []byte(s)); err != nil {
 		t.Fatal(err)
@@ -166,7 +167,7 @@ func TestDefaultBranchIsRefused(t *testing.T) {
 		t.Errorf("the cause on a detached HEAD: %q; want no branch", r.Cause)
 	}
 
-	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree = fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	f = vcs.NewFake(tree)
 	f.Init("main")
 	seed(t, tree, "docs/requirements/F1.md", "F1\n")

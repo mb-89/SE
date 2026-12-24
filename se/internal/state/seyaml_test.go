@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	st "se/internal/settings"
@@ -49,7 +50,7 @@ func TestLayersReadSeYaml(t *testing.T) {
 
 // T5 (ST1.5): se new makes se.yaml and no se.toml.
 func TestNewWritesSeYaml(t *testing.T) {
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := doorset.IO{Files: fs, VCS: vcs.NewFake(fs)}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
@@ -66,7 +67,7 @@ func TestNewWritesSeYaml(t *testing.T) {
 // the rest. A second se new changes nothing.
 func TestNewMarksASeYaml(t *testing.T) {
 	for _, old := range []string{"", "{}\n", "# my project\n{}\n", "# my project\n\n{ } # none yet\n# end", "---\n{}\n", "runme:\n  run: x # mine", "# older\nrule.chk-031.level: info\n"} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/Demo: x"})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/Demo: x"})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		x := doorset.IO{Files: tree, VCS: g, Dir: "/w/Demo: x/sub"}
@@ -89,7 +90,7 @@ func TestNewMarksASeYaml(t *testing.T) {
 // C13: where the lines of the key project: would not be read, or would break the file, se new refuses and writes nothing.
 func TestNewRefusesASeYamlItCannotMark(t *testing.T) {
 	for _, old := range []string{"rule.chk-031.level: info\n...\n", "{rule.chk-031.level: info}\n", "--- {}\n"} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/demo"})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/demo"})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		_ = tree.Seed("se.yaml", []byte(old))
@@ -116,7 +117,7 @@ func TestNewInALinkedWorkTree(t *testing.T) {
 		{"a bare repository in the project's folder", "gitdir: /w/app/.bare/worktrees/lane-7\n", "app"},
 		{"a submodule", "gitdir: ../.git/modules/x\n", "lane-7"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/lane-7"})
+		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/lane-7"})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		if err := tree.Seed(".git", []byte(c.git)); err != nil {

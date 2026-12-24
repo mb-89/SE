@@ -18,9 +18,11 @@ import (
 	"sync"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/wholefile"
 )
+
+// OpenNotes is the file in the state folder of a workspace that holds the number of its open notes.
+const OpenNotes = "notes-open"
 
 // Root gives the state folder of a workspace: $XDG_STATE_HOME/se/<workspace>, else $HOME/.local/state/se/<workspace>;
 // on Windows %LOCALAPPDATA%\se\<workspace>.
@@ -163,22 +165,28 @@ func (r *Real) List() ([]string, error) {
 	return out, nil
 }
 
-// Fake is the door in memory: the fake of the files door, with the names of this one.
+// Fake is the door in memory.
 type Fake struct {
-	files *files.Fake
-	mu    sync.Mutex // guards fail
+	mu    sync.Mutex
+	files map[string][]byte
 	fail  error
 }
 
 // NewFake gives an empty fake.
-func NewFake() *Fake { return &Fake{files: files.NewFake(files.Rules{})} }
+func NewFake() *Fake { return &Fake{files: map[string][]byte{}} }
 
 // Read: see Real.Read.
 func (f *Fake) Read(n string) ([]byte, error) {
 	if err := name(n); err != nil {
 		return nil, err
 	}
-	return f.files.Read(n)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.files[n]
+	if !ok {
+		return nil, sio.ErrNotFound
+	}
+	return append([]byte(nil), b...), nil
 }
 
 // Write: see Real.Write.
@@ -191,20 +199,30 @@ func (f *Fake) Write(n string, data []byte) error {
 	if f.fail != nil {
 		return f.fail
 	}
-	return f.files.Seed(n, data)
+	f.files[n] = append([]byte(nil), data...)
+	return nil
 }
 
 // Delete: see Real.Delete.
 func (f *Fake) Delete(n string) error {
-	_, err := f.Read(n)
-	if err == nil {
-		f.files.Delete(n)
+	if err := name(n); err != nil {
+		return err
 	}
-	return err
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.files[n]; !ok {
+		return sio.ErrNotFound
+	}
+	delete(f.files, n)
+	return nil
 }
 
 // List: see Real.List.
-func (f *Fake) List() ([]string, error) { return slices.Sorted(maps.Keys(f.files.Snapshot())), nil }
+func (f *Fake) List() ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Sorted(maps.Keys(f.files)), nil
+}
 
 // Fail makes each later Write fail with err; nil heals the fake.
 func (f *Fake) Fail(err error) {

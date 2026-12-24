@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -24,13 +25,13 @@ const (
 type world struct {
 	t        *testing.T
 	git      *vcs.Fake
-	tree     *files.Fake
+	tree     *fakefiles.Fake
 	sb, real *vcs.Bare
 }
 
 func newWorld(t *testing.T, origin string) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	w := &world{t: t, git: g, tree: tree, sb: g.InitBare(sandboxURL), real: g.InitBare(realURL)}

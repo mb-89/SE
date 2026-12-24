@@ -14,6 +14,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -25,9 +26,9 @@ import (
 
 // releaseWorld is an SE project on main with commits but no tag, and a release branch at its first commit; the
 // programs fake knows no program.
-func releaseWorld(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake, *programs.Fake) {
+func releaseWorld(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake, *programs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -44,7 +45,7 @@ func releaseWorld(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake, *programs.F
 }
 
 // commit commits a file with the message, as a push to dev brings it.
-func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
+func commit(t *testing.T, tree *fakefiles.Fake, g *vcs.Fake, p, msg string) {
 	t.Helper()
 	text, paths := msg+"\n", []string{p}
 	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no chk-028

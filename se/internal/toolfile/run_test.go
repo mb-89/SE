@@ -15,14 +15,14 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
 
 // memDoor is the door of a project in memory; its processes answer as the sample does.
 type memDoor struct {
-	f      *files.Fake
+	f      *fakefiles.Fake
 	mods   fs.FS         // the folder of the installed modules
 	slow   chan struct{} // greet slow waits for it
 	came   chan struct{} // closes when greet slow runs

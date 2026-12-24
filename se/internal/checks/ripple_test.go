@@ -10,7 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -47,7 +47,7 @@ func chain(t *testing.T) (x doorset.IO, write func(p, text string), commit func(
 	looked(t, x)
 	write = func(p, text string) {
 		t.Helper()
-		if err := x.Files.(*files.Fake).Seed(p, []byte(text)); err != nil {
+		if err := x.Files.(*fakefiles.Fake).Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestTraceOfItems(t *testing.T) {
 		"src/gone.go":   "// traces: R1\npackage src\n",
 		"src/a_test.go": "package src\n\n// serves: R1\nfunc TestA(t *testing.T) { a() }\n",
 	})
-	x.Files.(*files.Fake).Delete("src/gone.go")
+	x.Files.(*fakefiles.Fake).Delete("src/gone.go")
 	want := `R1 Pump (requirement, reqs/R1.md:8)
 rests on: nothing
 a change touches 4, in the order of work:
@@ -292,7 +292,7 @@ func TestOldHistoryIsQuiet(t *testing.T) {
 func TestARepositoryWithNoRemote(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
 	looked(t, x)
-	write := func(p, text string) { _ = x.Files.(*files.Fake).Seed(p, []byte(text)) }
+	write := func(p, text string) { _ = x.Files.(*fakefiles.Fake).Seed(p, []byte(text)) }
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	if _, err := x.VCS.Commit("the use case", nil, []string{"."}); err != nil {
 		t.Fatal(err)
@@ -305,7 +305,7 @@ func TestARepositoryWhoseFileCameBeforeSE(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
 	looked(t, x)
 	commit := func(p, text string) {
-		_ = x.Files.(*files.Fake).Seed(p, []byte(text))
+		_ = x.Files.(*fakefiles.Fake).Seed(p, []byte(text))
 		if _, err := x.VCS.Commit(p, nil, []string{"."}); err != nil {
 			t.Fatal(err)
 		}
@@ -326,7 +326,7 @@ func TestWhereTheLooksBegin(t *testing.T) {
 	change := func(m, from, to string, tr sio.Trailers) {
 		t.Helper()
 		b, _ := x.Files.Read("docs/use-cases.md")
-		if err := x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(string(b), from, to, 1))); err != nil {
+		if err := x.Files.(*fakefiles.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(string(b), from, to, 1))); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := x.VCS.Commit(m, tr, []string{"."}); err != nil {
@@ -354,7 +354,7 @@ func TestTheLineIsGoneFromGit(t *testing.T) {
 		if _, err := x.VCS.CommitEmpty("a commit", tr); err != nil {
 			t.Fatal(err)
 		}
-		if err := x.Files.(*files.Fake).Seed(lineFile, []byte(gone+"\n")); err != nil {
+		if err := x.Files.(*fakefiles.Fake).Seed(lineFile, []byte(gone+"\n")); err != nil {
 			t.Fatal(err)
 		}
 		wantOpen(t, x, name+": now", "")
@@ -362,7 +362,7 @@ func TestTheLineIsGoneFromGit(t *testing.T) {
 		if b, err := x.Files.Read(lineFile); err != nil || string(b) != head+"\n" {
 			t.Errorf("%s: the file says %q %v; want %s", name, b, err, head)
 		}
-		_ = x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1)))
+		_ = x.Files.(*fakefiles.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1)))
 		wantOpen(t, x, name+": a change after it", "R1<UC1 R2<UC1")
 	}
 }
@@ -781,7 +781,7 @@ func TestNoChangeOpensNoFile(t *testing.T) {
 	if got := slices.DeleteFunc(d.opened, func(p string) bool { return p == "se.yaml" }); len(got) > 0 {
 		t.Errorf("no text changed, and SE opened %q", got)
 	}
-	write = func(p, text string) { _ = d.Files.(*files.Fake).Seed(p, []byte(text)) }
+	write = func(p, text string) { _ = d.Files.(*fakefiles.Fake).Seed(p, []byte(text)) }
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	wantOpen(t, x, "a text changed", "R1<UC1 R2<UC1")
 }

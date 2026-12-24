@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/files/ondisk"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -28,7 +29,7 @@ import (
 // machine is a Linux machine with apt, the harness claude and the default release source.
 func machine(t *testing.T) (doorset.IO, *osdoor.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
+	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
 	p := programs.NewFake()
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
 	o := osdoor.NewFake("linux")
@@ -102,7 +103,7 @@ func TestRepair(t *testing.T) {
 func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
 	x, _ := machine(t)
 	x.Env = map[string]string{"here": "/src/se"}
-	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
+	tree := fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
 	x.Files = tree
 	if err := tree.Seed("/src/se/tools/listener/go.mod", []byte("module listener\n")); err != nil {
 		t.Fatal(err)
@@ -116,7 +117,7 @@ func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
 	}
 	x, _ = machine(t)
 	x.Env = map[string]string{"here": "/src/se"}
-	x.Files = files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
+	x.Files = fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
 	if a, _ := run(x, "", "install"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "/src/se/tools") {
 		t.Errorf("a clone that cannot be read: %+v", a)
 	}
@@ -127,7 +128,7 @@ func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
 func TestSideToolsAreInstalled(t *testing.T) {
 	x, _ := machine(t)
 	x.Env = map[string]string{"here": "/h/src/se"}
-	tree := x.Files.(*files.Fake)
+	tree := x.Files.(*fakefiles.Fake)
 	for p, text := range map[string]string{"listener/go.mod": "module listener\n", "listener/main.go": "package main\n", "listener/sub/a.go": "package sub\n", "script.sh": "no tool\n"} {
 		if err := tree.Seed("/h/src/se/tools/"+p, []byte(text)); err != nil {
 			t.Fatal(err)

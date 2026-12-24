@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"se/internal/api"
 	"se/internal/io/doorset"
+	"se/internal/io/files/fakefiles"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
 	"se/internal/derived"
-	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
 
@@ -71,7 +71,7 @@ func TestEachPushLooksAtTheFilesOfItsCommits(t *testing.T) {
 	}
 }
 
-func seedAll(tree *files.Fake, fs map[string]string) {
+func seedAll(tree *fakefiles.Fake, fs map[string]string) {
 	for p, s := range fs {
 		_ = tree.Seed(p, []byte(s))
 	}

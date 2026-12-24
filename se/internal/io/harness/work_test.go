@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	sio "se/internal/io"
 )
 
 // #2943: the working folders of the session are permissions.additionalDirectories of Claude Code's settings files:
@@ -63,7 +65,7 @@ func TestRealTranscriptsLeavesOldFilesClosed(t *testing.T) {
 	}
 	since := time.Date(2026, 1, 8, 9, 0, 0, 0, time.UTC)
 	r := Real{Root: "/p", Config: t.TempDir()}
-	dir := filepath.Join(r.Config, "projects", ProjectFolder(r.Root))
+	dir := filepath.Join(r.Config, "projects", sio.ProjectFolder(r.Root))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

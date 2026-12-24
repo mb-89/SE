@@ -7,7 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/process"
@@ -115,7 +115,7 @@ func commit(t *testing.T, x doorset.IO) {
 // put writes a file of the project as a person does.
 func put(t *testing.T, x doorset.IO, p, s string) {
 	t.Helper()
-	if err := x.Files.(*files.Fake).Seed(p, []byte(s)); err != nil {
+	if err := x.Files.(*fakefiles.Fake).Seed(p, []byte(s)); err != nil {
 		t.Fatal(err)
 	}
 }

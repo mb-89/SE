@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -15,7 +16,7 @@ import (
 // reads t. The fake knows no .gitignore: a local path stands for an ignored one.
 func ignoring(t *testing.T) *rig {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners),
+	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners),
 		Local: append(slices.Clone(resolve.BuiltinTable().Local), "tests/__pycache__/", "build/")})
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -69,7 +70,7 @@ func TestIgnoredFileIsNoInput(t *testing.T) {
 
 // Without a commit there is no list of Git: every file counts, as before.
 func TestInGitWithNoCommit(t *testing.T) {
-	tree := files.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(files.Rules{})
 	_ = tree.Seed("a/x.md", []byte("x"))
 	g := vcs.NewFake(tree)
 	f := InGit(g, tree)

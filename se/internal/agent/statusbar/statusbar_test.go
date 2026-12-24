@@ -11,15 +11,16 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
 
-// tape is the files port of a test: the rules of the real one (files.Fake) and the writes in their order.
+// tape is the files port of a test: the rules of the real one (fakefiles.Fake) and the writes in their order.
 type tape struct {
-	*files.Fake
+	*fakefiles.Fake
 	writes []string
 }
 
@@ -32,7 +33,7 @@ func (t *tape) Write(p string, data []byte, by string) error {
 }
 
 func newTape() *tape {
-	return &tape{Fake: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})}
+	return &tape{Fake: fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})}
 }
 
 // feed refreshes once on h and gives the feed that was written.

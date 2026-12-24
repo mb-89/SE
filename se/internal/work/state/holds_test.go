@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path"
 	sio "se/internal/io"
+	"se/internal/io/files/fakefiles"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestCommandAsPeopleWriteIt(t *testing.T) {
 		"Test command:\n\n    " + want,
 		"## Test command: `" + want + "`",
 	} {
-		f := files.NewFake(files.Rules{})
+		f := fakefiles.NewFake(files.Rules{})
 		_ = f.Seed("shape.md", []byte("# Shape\n\n"+line+"\n\nMore words.\n"))
 		if _, got, err := TestCommand(holds, f); err != nil || got != want {
 			t.Errorf("%q: %q %v", line, got, err)
@@ -51,7 +52,7 @@ func TestItemsInTheirForms(t *testing.T) {
 		"a short check":     {"- R1: It finds equal photos. Check: run it", "\"Check:\" says too little"},
 		"no item":           {"It finds equal photos and says so.", "has no item"},
 	} {
-		f := files.NewFake(files.Rules{})
+		f := fakefiles.NewFake(files.Rules{})
 		_ = f.Seed("need.md", []byte(c.text))
 		got, err := Missing(h, f)
 		all := strings.Join(got, "\n")
@@ -77,7 +78,7 @@ func TestAFormStandsForItsStep(t *testing.T) {
 		"a text":              {"a.md", "## Walk\n\nF1 gives light in the night.\n", ""},
 		"a text with no walk": {"a.md", "F1 gives light in the night.\n", `no heading "Walk"`},
 	} {
-		f := files.NewFake(files.Rules{})
+		f := fakefiles.NewFake(files.Rules{})
 		_ = f.Seed("ch3/f.md", []byte("- F1: Give light.\n"))
 		_ = f.Seed("ch5/a/"+c.file, []byte(c.text))
 		got, err := Missing(h, f)
@@ -103,7 +104,7 @@ func TestShortLabels(t *testing.T) {
 		Labels: []msg.Named{{Name: "From", Says: "the use case", Short: true}}}}}
 	for value, good := range map[string]bool{"UC1": true, "UC1, V1.": true, "Git": true, "5": true, "x": false, "{}": false,
 		"": false, "TODO": false, "-": false} {
-		f := files.NewFake(files.Rules{})
+		f := fakefiles.NewFake(files.Rules{})
 		_ = f.Seed("f.md", []byte("- F1: It adds up. From: "+value+"\n"))
 		if got, _ := Missing(h, f); (len(got) == 0) != good {
 			t.Errorf("From: %q gives %v, want good %v", value, got, good)
@@ -138,7 +139,7 @@ func (s shut) List(p string) ([]string, error) {
 
 // A folder that does not read is no folder without a text: the test command of a step would count as not needed yet.
 func TestAFolderThatDoesNotReadHasNoText(t *testing.T) {
-	f := files.NewFake(files.Rules{})
+	f := fakefiles.NewFake(files.Rules{})
 	_ = f.Seed("docs/a.md", []byte("words\n"))
 	if text, err := Text(shut{f}, "docs"); err == nil {
 		t.Errorf("%q and no error", text)

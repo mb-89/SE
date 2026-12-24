@@ -8,7 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/fakefiles"
 	"se/internal/io/vcs"
 	"se/internal/state"
 )
@@ -19,7 +19,7 @@ func versioned() state.Schema {
 }
 
 // versionWorld is world with a remote, and the version 1.3.0 on main. The branch work is checked out, with one commit.
-func versionWorld(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
+func versionWorld(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := world(t)
 	if err := g.Checkout("main"); err != nil {
@@ -42,7 +42,7 @@ func onto(g *vcs.Fake, branch, other string) (string, []string, error) {
 }
 
 // put commits the file p with the text.
-func put(t *testing.T, tree *files.Fake, g *vcs.Fake, p, text string) {
+func put(t *testing.T, tree *fakefiles.Fake, g *vcs.Fake, p, text string) {
 	t.Helper()
 	if err := tree.Seed(p, []byte(text)); err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestTheWayOnAfterARaiseThatFails(t *testing.T) {
 func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
 	const cause, ofProject = "cannot read the settings (", "cannot read the settings of the project (" // a push counts on those of the chat too
 	named := state.NewSchema(schema(), state.Schema{VersionKey: ""})                                   // the default names no file: the project does
-	broken := func(t *testing.T, tree *files.Fake, g *vcs.Fake) { put(t, tree, g, "se.yaml", "release: [\n") }
+	broken := func(t *testing.T, tree *fakefiles.Fake, g *vcs.Fake) { put(t, tree, g, "se.yaml", "release: [\n") }
 	x, tree, g := versionWorld(t)
 	broken(t, tree, g)
 	for _, on := range []string{"work", "work/12"} { // the second is the branch of a card, in a project of the flow
