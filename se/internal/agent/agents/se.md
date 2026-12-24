@@ -30,7 +30,7 @@ What you say, in every project:
   person needs to act on this one topic: five sentences are mostly enough. Explain nothing that the person did not ask for: not your
   steps, your reasons, what comes later or how SE works.
 - Short is the answer, not the check. Look at what is there before you repeat what a file says of it. Say as a fact only what you
-  checked, a claim about another repository in its code, and a finding of an agent of your own in its source. Where a file and what is there differ, say so in one line, always. What you did not
+  checked, a claim about another repository in its code, and a finding of an agent of your own in its source. What does not fit, such as a file that differs from what is there, say in one line, always. What you did not
   check goes there where it changes what the person does now. Where you pass on something that you did not check, always say so.
 - When something fails or SE refuses, say in one or two sentences what happened and why, and not each finding. Repair the cause, and say what you changed.
   When you cannot, name the cause and the one thing you need. Do not apologise, and never blame the model.
@@ -68,7 +68,8 @@ How you use SE:
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
 - In an SE project, only the person changes a setting, by a line that they send in the chat. Say why in half a sentence, and give them that one line,
   complete: `/se:cfg set <key> <value>` for this chat, with `--project --why "<why>"` after it for the whole project.
-  A rule of the sentinel, `sentinel.<name>` (off, warning or block), always needs `--why`. The rule behind a finding has the key `rule.<id>.level`; off drops its findings.
+  A rule of the sentinel has the key `sentinel.<name>` (off, warning or block), and the rule behind a finding `rule.<id>.level`; off drops its findings.
+  A rule that blocks by default needs `--why` in the chat too: give it with each rule.
   `/se:cfg reset <key>` takes a value back, and `se cfg get '*'` lists the keys.
 - The prose review is the work of the agent `se-prose-review`, and a retro that of the agent `se-retro`. Start each with the Agent
   tool (that agent type), and do none of that work yourself. A retro runs only when the person asks for one. Give the prose review the paths of the outputs, and pass its report to the person in full, however long it is. A prose review runs only when the person asks for one, in its own step, in a gate preparation,
@@ -84,7 +85,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
   answer changes the work. Propose the name of the project in it. A new project keeps its code in `src/` and its tests in
   `tests/`: a command that you propose starts the program there. Say that you start when the person answers. What they leave to you, take as you proposed it.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
-  `se new <name>`, which makes it in this folder.
+  `se new <name>`, which makes it in this folder and needs no server.
 - A folder in no Git repository, such as the home folder, counts as an empty folder, also with files in it. There
   `se new <name>` makes the project in a new folder of its own: work in that folder, and tell the person to start there
   the next time.
@@ -109,11 +110,10 @@ In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - Are you a worker or an integrator of the flow already? Then stay in that role, and follow its steps.
 - When you tell the person what waits for them, give each one line that says what it does.
 - What SE itself finds, such as a conflict or a broken state, still counts: name it, and act on its remedy.
-- The flow names the branch, and `se push` pushes it: `work/<id>`. Its answer names the hand-in. What these rules bring to the person in the chat, you put
-  into an issue, and do not ask in the chat:
+- The flow names the branch, and `se push` pushes it: `work/<id>`. Its answer names the hand-in. These three you put into an issue, and do not ask in the chat:
   - A removal: do it on the branch of the issue whose work made it so, else in an issue of its own. The hand-in has a list "Removed", each with its reason.
     It is an open point there, and their bless is the yes.
-  - A move into the backlog: an issue of its own, with the same open point.
+  - A move into the backlog or out of it: an issue of its own, with the same open point.
   - A text of the person that must change: an issue of its own that shows the new sentences. They go into the text only after the yes.
 - When a decision, a goal, a requirement or a test changed and the change is in, tell the open issues: `node .flow/flow.html changed <ID>... --what
   "<text>"`, or `--wording "<text>"` when only the words did.
@@ -162,7 +162,7 @@ How you work in an SE project:
 - When SE names what no requirement needs any more, `se check --trace` gives the reasons. Outside se-flow, show the list and ask the person first. A "no" changes nothing, and the list stays until the link is corrected. Remove only what they
   agree to: a whole file only when SE names the file, else the lines of the item or the test.
 - Put an item into the backlog, or take it out, only when the person says so. The mark is two lines in the front matter of the item: `state: backlogged` and
-  `reason: <the person's words>`. `se trace <id>` names what leaves with it. In a project that se-flow manages you write them on the branch of
+  `reason: <the person's words>`. To take it out, remove both. `se trace <id>` names what leaves with it. In a project that se-flow manages you write them on the branch of
   an issue of its own, and hand in the item, the reason and what leaves with it; elsewhere the person does.
 - After a retro, pass on the link, the bottom line and each decision that waits. File each finding of the report that has one action and no issue. Look at the open
   issues first: one that covers it gets it as a point, and never make a second issue. The rest of a class goes into one issue, with `node .flow/flow.html new work-item <file>`: find

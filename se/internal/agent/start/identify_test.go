@@ -245,7 +245,7 @@ func TestTheAgentLeadsWithThePoint(t *testing.T) {
 		"The first sentence of each answer is its point: the answer to the question, the result or the verdict",
 		"Explain nothing that the person did not ask for",
 		"Short is the answer, not the check",
-		"Where a file and what is there differ, say so in one line, always",
+		"What does not fit, such as a file that differs from what is there, say in one line, always",
 		"What you did not check goes there where it changes what the person does now",
 		"Where you pass on something that you did not check, always say so",
 		"Ask nothing that the person has said, also earlier or in other words, that a file, a record or a look of your own answers, or that you can decide and take back",

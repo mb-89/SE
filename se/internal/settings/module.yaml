@@ -454,7 +454,7 @@ help:
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
-    text: Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level warning. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project. se help change setting says what to add for the project, and se help rules says what each level does.
+    text: Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level warning. A rule that blocks by default needs --why "<why>" too. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project. se help change setting says what to add for the project, and se help rules says what each level does.
     see: [cfg set]
   - topic: rules
     kind: topic

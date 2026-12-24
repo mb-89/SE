@@ -5,7 +5,7 @@
 > 32 rules lost, weaker or changed. They are back, but for the rows below. Each row has its reason.
 
 A row names a rule that the new text does not say. A second comparison looked at the repaired texts and found 12 more points. They
-are repaired too, and nobody has compared the texts after that.
+are repaired too. A third and last one found 13 points, most of them small, and they are repaired.
 
 | Text | Rule of the old text | Why it is gone |
 | --- | --- | --- |
@@ -21,4 +21,4 @@ are repaired too, and nobody has compared the texts after that.
 | `patterns.md` | Change-log row numbers collided twice | History, no pattern |
 | help texts | The numbers of the records behind a rule | Its reader cannot use them |
 | help texts | How `se cockpit` shows the trace, the map and the settings | The cockpit is one page of se-flow now |
-| gate guidance | No second review follows | The program starts one after "passed with fixes". `RULES.md` and `se/internal/msg/contracts.cue` still say the old rule: proposal 14 for the owner |
+| gate guidance | A new review reads only the change | After "failed" a new reviewer reads the whole chapter. After "passed with fixes" nobody reviews again: the note "round 8 verdict" says so, and the program does so |

@@ -5,10 +5,15 @@ kind: rule
 tags: [review]
 ---
 
-The person decides. Say what you found in a line `Verdict: <word>, by <your role>`, with one of these words:
+The person decides, by the bless of the issue of the gate, or in their terminal where the project has no issues. Say what you found in a line `Verdict: <word>, by <your role>`, with one of these words:
 
 - `passed`: the gate goes to the person.
 - `passed with fixes`: small repairs come before the person sees the gate. Write a line `Fix: ...` for each, with its place.
 - `failed`: the work very likely misses its goals, or it is too incomplete to judge. Name the repairs that block.
 
-After the last two the chapter is repaired and handed over again. Then a reviewer with a fresh context reviews the whole chapter.
+What follows a verdict stands here alone:
+
+- After `passed with fixes`, the author applies each fix once and ends the gate preparation again. Then the author writes behind each line
+  `Fix:` of the report `Done: <proof>` or `Not done: <reason>`, and ends the gate. A proof is a test, a place in the text or another thing that
+  the person can look at. Nobody reviews again: the person comes next.
+- After `failed`, the author repairs the chapter and makes a new gate preparation. That is a new gate, with a new reviewer.

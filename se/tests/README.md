@@ -108,7 +108,8 @@ each open of a file longer, for the programs of the test only.
 ## Runs
 
 `se test se/tests` runs the work tests in memory. The other runs need a variable, and `se test` keeps results without regard to
-it. So give it a flag too, for then it keeps no pass: `SE_CASES=S1 se test se/tests -- -timeout 20m`. A run that needs Git, `claude` or the
+it. So give it a flag such as `-timeout` too, for then it keeps no pass: `SE_CASES=S1 se test se/tests -- -timeout 20m`. With `-v` or
+`-count` alone it keeps the pass. A run that needs Git, `claude` or the
 network wants `SE_REAL=1` before it as well: each with `SE_MODE=real` or `SE_SUITE=1`. The answer has the counts and the lists.
 
 | Variable | Runs |
@@ -117,7 +118,7 @@ network wants `SE_REAL=1` before it as well: each with `SE_MODE=real` or `SE_SUI
 | `SE_MODE=real` | Only the cases that need the real system: `real_only` and the agent runs. Those of a tier below want its variable too. `se` is built, and started in a new temp folder with real Git. |
 | `SE_SUITE=1` | Only the release tier: the judged tests and, with `SE_MODE=real`, the agent runs. They cost model calls. |
 | `SE_OVERHAUL=1` | Only the overhaul tier, with `SE_MODE=real`: the timed tests (`"suite": true`). |
-| `SE_RED=1` | Red mode: each work test must fail, because the part is not built ("not implemented") or nobody answers ("no responder"). `RedReason` in `runner/judge.go` has the exact answers that count. A case that passes is an "early pass". The tiers below do not run red. |
+| `SE_RED=1` | Red mode: each work test must fail, because the part is not built ("not implemented") or nobody answers ("no responder"). `RedReason` in `runner/judge.go` has the exact answers that count. A case that passes is an "early pass", and any other failure is "red for the wrong reason". The tiers below do not run red. |
 | `SE_WRONG=1` | Can fail: each case that passes is judged twice more, against a wrong answer. |
 | `SE_CASES=S1,UC1` | Only these tables, also of `cases/i2`. |
 | `SE_WAVE=1` | Only the cases of waves up to 1. |
