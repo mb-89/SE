@@ -2,7 +2,6 @@ package hub
 
 import (
 	"errors"
-	"slices"
 	"sync"
 
 	"github.com/nats-io/nats.go"
@@ -57,36 +56,30 @@ func (f *FakeProcs) Start(program string, args []string, env map[string]string, 
 }
 
 // Started counts the processes of program that were started; "" counts all.
-func (f *FakeProcs) Started(program string) int {
-	return f.count(program, func(*FakeProc) bool { return true })
-}
+func (f *FakeProcs) Started(program string) int { all, _ := f.of(program); return len(all) }
 
 // Live counts the processes of program that run; "" counts all.
-func (f *FakeProcs) Live(program string) int {
-	return f.count(program, func(p *FakeProc) bool { return !p.ended })
-}
+func (f *FakeProcs) Live(program string) int { _, live := f.of(program); return live }
 
-// count counts the processes of program ("" for all) that also fit.
-func (f *FakeProcs) count(program string, fit func(*FakeProc) bool) int {
+// of gives the processes of program ("" for all) in the order of their start, and how many of them run.
+func (f *FakeProcs) of(program string) (all []*FakeProc, live int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	n := 0
 	for _, p := range f.procs {
-		if (program == "" || p.Program == program) && fit(p) {
-			n++
+		if program == "" || p.Program == program {
+			all = append(all, p)
+			if !p.ended {
+				live++
+			}
 		}
 	}
-	return n
+	return all, live
 }
 
 // Last gives the last process of program that was started, or nil.
 func (f *FakeProcs) Last(program string) *FakeProc {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, p := range slices.Backward(f.procs) {
-		if p.Program == program {
-			return p
-		}
+	if all, _ := f.of(program); len(all) > 0 {
+		return all[len(all)-1]
 	}
 	return nil
 }

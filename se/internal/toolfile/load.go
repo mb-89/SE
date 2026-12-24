@@ -74,8 +74,13 @@ type Loaded struct {
 // Load reads the tool files of the project f. side says whether a tool of SE's own has a name; nil: none has. A file that
 // breaks a rule takes only itself away.
 func Load(f sio.Files, side func(name string) bool) Loaded {
-	var out Loaded
-	entries, err := Entries(f)
+	b, _ := f.Read(projectFile) // none: no project, or one that says nothing
+	entries, err := Entries(b)
+	return take(f, entries, err, side)
+}
+
+// take is Load for the entries that se.yaml has, or for why it does not read.
+func take(f sio.Files, entries []Entry, err *msg.Refusal, side func(name string) bool) (out Loaded) {
 	if err != nil {
 		out.Refused = append(out.Refused, Refused{Entry{Name: "components"}, err})
 		return out
@@ -104,12 +109,8 @@ func Load(f sio.Files, side func(name string) bool) Loaded {
 	return out
 }
 
-// Entries gives the entries of tool files in the components of se.yaml, by name.
-func Entries(f sio.Files) ([]Entry, *msg.Refusal) {
-	b, err := f.Read(projectFile)
-	if err != nil {
-		return nil, nil // no project, or one that says nothing
-	}
+// Entries gives the entries of tool files in the components of the se.yaml b, by name.
+func Entries(b []byte) ([]Entry, *msg.Refusal) {
 	if !bytes.Contains(b, []byte("sha256")) {
 		return nil, nil
 	}

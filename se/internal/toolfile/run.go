@@ -111,22 +111,23 @@ func (x *project) look() Loaded {
 		return x.now
 	}
 	stamps := map[string]string{projectFile: x.door.Stamp(projectFile), ".mcp.json": x.door.Stamp(".mcp.json")} // before the read
-	entries, _ := Entries(x.door.Files())
+	files := x.door.Files()
+	yaml, _ := files.Read(projectFile) // none: no tool file, and the modules of SE alone
+	entries, err := Entries(yaml)
 	for _, e := range entries {
 		stamps[e.Source] = x.door.Stamp(e.Source)
 	}
-	x.seen, x.now = stamps, Load(x.door.Files(), x.side)
+	x.seen, x.now = stamps, take(files, entries, err, x.side)
 	for _, t := range x.now.Tools {
 		x.door.Skill(t.Name)
 	}
-	x.write()
+	x.write(yaml)
 	return x.now
 }
 
-// write tells the hub what the project has: its tool files, and the installed modules that se.yaml names. A project that
+// write tells the hub what the project of this se.yaml has: its tool files, and the installed modules that se.yaml names. A project that
 // never had one writes nothing: the readers then take the commands built into SE.
-func (x *project) write() {
-	project, _ := x.door.Files().Read(projectFile) // none: SE's own
+func (x *project) write(project []byte) {
 	ms, more, err := resolve.OfProject(x.door.Modules(), project)
 	if !more && len(x.now.Tools)+len(x.now.Refused) == 0 {
 		if v, err := x.port.Read(manifestsName); err != nil || !v.Provided { // else the project had one before

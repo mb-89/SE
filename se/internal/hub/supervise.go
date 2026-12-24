@@ -353,9 +353,8 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	var record []byte
 	if modules != "" {
 		var err error
-		if record, err = s.c.Read(filepath.Join(modules, RecordFile)); errors.Is(err, fs.ErrNotExist) || errors.Is(err, sio.ErrNotFound) {
-			record = nil
-		} else if err != nil {
+		record, err = s.c.Read(filepath.Join(modules, RecordFile)) // with no such file it is nil
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, sio.ErrNotFound) {
 			return refused(errid.HubModulesNone, "the record of the workspace's module folder "+modules+" cannot be read: "+err.Error(),
 				"a workspace in editable mode names a folder with the install record of its own builds",
 				"RUNME setup install in the project builds its modules again")

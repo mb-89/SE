@@ -170,7 +170,10 @@ func (l *lasting) join() (err error) {
 		was := l.at()
 		var conn Conn
 		if conn, err = l.dial(until); err == nil {
-			l.conn, l.url = conn, l.at()
+			c, _ := conn.(natsConn) // it knows its hub: the standing file can be the one of the next hub already
+			if l.conn, l.url = conn, c.url; c.url == "" {
+				l.url = l.at()
+			}
 			return nil
 		}
 		if was == "" || l.at() == was {
