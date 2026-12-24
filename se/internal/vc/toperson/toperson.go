@@ -1,17 +1,15 @@
-package vc
+// Package toperson writes the text of a question to the person, an issue like every other work: SE writes its text, an agent hands it
+// in with the flow tool, and the merge of its branch records the bless of the person (vc.Marks). A gate is one, and so is a release.
+package toperson
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// A question to the person is an issue like every other work: SE writes its text, an agent hands it in with the flow tool, and
-// the merge of its branch records the bless of the person (Marks). A gate is one, and so is a release.
-
-// Ask is the text of such an issue, in the form "step" of the flow tool.
-type Ask struct {
+// Issue is the text of such an issue, in the form "step" of the flow tool.
+type Issue struct {
 	ID, Step, Name string
 	Outcome        string      // what is true after the bless
 	Event          string      // what this version of the text rests on
@@ -23,7 +21,7 @@ type Ask struct {
 }
 
 // Text gives the issue as it is handed in on the day.
-func (a Ask) Text(day time.Time) string {
+func (a Issue) Text(day time.Time) string {
 	row := func(cells ...string) string {
 		for i, c := range cells {
 			cells[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
@@ -66,15 +64,5 @@ func yamlText(id string) string {
 	return id
 }
 
-// AskPath is the file with the text of the issue id. It stays on this machine.
-func AskPath(id string) string { return ".se/issues/" + id + ".md" }
-
-// The steps of the questions that no process has: a version stands behind each.
-const (
-	AskRelease = "release-"
-)
-
-var askStep = regexp.MustCompile(`^` + AskRelease + `\d+\.\d+\.\d+$`)
-
-// IsAsk says whether the step of a trailer is such a question, and so no step of a process.
-func IsAsk(step string) bool { return askStep.MatchString(step) }
+// Path is the file with the text of the issue id. It stays on this machine.
+func Path(id string) string { return ".se/issues/" + id + ".md" }

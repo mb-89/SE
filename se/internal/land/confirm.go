@@ -19,6 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/vc"
+	"se/internal/vc/toperson"
 	"se/internal/work"
 	wstate "se/internal/work/state"
 )
@@ -32,9 +33,9 @@ import (
 
 // question gives the lines of the issue on which the person decides, as SE writes them: which version, of which commit, and what the
 // yes does.
-func question(version, branch, dev string) vc.Ask {
+func question(version, branch, dev string) toperson.Issue {
 	step := vc.AskRelease + version
-	return vc.Ask{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
+	return toperson.Issue{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
 		Outcome: version + " is on the branch " + branch + " with its tag, and everybody who updates gets it.",
 		Result:  "the content of " + dev + " passed every check and the release suite",
 		Check:   "`se release` ended with no open finding and no failed test",
@@ -160,8 +161,8 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	q := question(version, branch, dev)
 	q.ID, q.Lines = id, items
 	text := q.Text(x.Clock.Now())
-	if err := x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+vc.AskPath(id)+" ("+err.Error()+")", "se release again")
+	if err := x.Files.Write(toperson.Path(id), []byte(text), process.ModuleName); err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write "+toperson.Path(id)+" ("+err.Error()+")", "se release again")
 	}
 	way.At = dev
 	unwritten := func(err error) cli.Answer {
@@ -183,8 +184,8 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the question of "+step+" ("+gitwords.Line(err)+")", "se release again")
 	}
-	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + vc.AskPath(id) + "\n" +
-		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + toperson.Path(id) + "\n" +
+		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")
 }
 
@@ -192,7 +193,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 // gives each ID to one issue only.
 func askID(f sio.Files, step, dev string) (string, error) {
 	for n, id := 2, step; ; n, id = n+1, fmt.Sprintf("%s.%d", step, n) {
-		b, err := f.Read(vc.AskPath(id))
+		b, err := f.Read(toperson.Path(id))
 		if err != nil || strings.Contains(string(b), dev) {
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return "", err

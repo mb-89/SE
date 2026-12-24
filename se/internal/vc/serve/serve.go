@@ -1,15 +1,15 @@
-// Package vc is the Version control element. It answers the requests vc/read and vc/write over the one version
+// Package serve is the Version control element. It answers the requests vc/read and vc/write over the one version
 // control port (VC1, DEC28); it runs no git itself.
 package serve
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
-	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,15 +19,13 @@ import (
 	"se/internal/vc"
 )
 
-// The ops of each name and the args they take (contracts.cue, `assume`).
-func readOps() []string {
-	return []string{"log", "head", "trailed", "show", "files", "changed", "unmerged", "remotes", "behind"}
-}
-func writeOps() []string {
-	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
-}
-func readArgs() []string { return []string{"op", "ref", "path"} }
-func writeArg() []string { return []string{"op", "branch", "into", "name", "message", "expect"} }
+// readOps and writeOps are the ops of each name and the args it takes (contracts.cue, `assume`).
+var (
+	readOps  = strings.Fields("log head trailed show files changed unmerged remotes behind")
+	writeOps = strings.Fields("init commit branch merge fetch push tag")
+	readArgs = strings.Fields("op ref path")
+	writeArg = strings.Fields("op branch into name message expect")
+)
 
 // remote is the remote of a push and a fetch: the asks name none.
 const remote = "origin"
@@ -46,147 +44,127 @@ func ServeWith(v sio.VersionControl, f Forge, ask []byte) (msg.Message, error) {
 	if !ok {
 		return nil, msg.Refuse(errid.MsgType, "the ask is a "+msg.NameOf(m)+", not a request", "vc answers requests", "send a request")
 	}
+	a := map[string]string{}
+	var out msg.Message
 	switch req.Kind {
 	case "vc/read":
-		if err := assume(req, readOps(), readArgs()); err != nil {
-			return nil, err
+		if err = assume(req, readOps, readArgs, a); err == nil {
+			out, err = read(v, a["op"], cmp.Or(a["ref"], "HEAD"), a["path"])
 		}
-		return read(v, req.Args)
 	case "vc/write":
-		if err := assume(req, writeOps(), writeArg()); err != nil {
-			return nil, err
+		if err = assume(req, writeOps, writeArg, a); err == nil {
+			out, err = write(v, f, a)
 		}
-		return write(v, f, req.Args)
+	default:
+		return nil, msg.Refuse(errid.VcAsk, "vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
 	}
-	return nil, msg.Refuse(errid.VcAsk, "vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
+	if err == nil {
+		return out, nil
+	}
+	if r := (*msg.Refusal)(nil); errors.As(err, &r) {
+		return nil, err
+	}
+	return nil, failed(a["op"], err)
 }
 
 // assume checks the args of the ask against the name's `assume`: a known op, known args, each a text, and a push
-// with its expected remote id.
-func assume(req *msg.Request, ops, args []string) error {
+// with its expected remote id. It puts them into out.
+func assume(req *msg.Request, ops, args []string, out map[string]string) error {
 	contract := "the contract of " + req.Kind
 	for k, a := range req.Args {
 		if !slices.Contains(args, k) {
 			return msg.Refuse(errid.VcAsk, req.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(args, ", "), "leave out "+k)
 		}
-		if s, ok := a.(string); !ok || s == "" {
+		if out[k], _ = a.(string); out[k] == "" {
 			return msg.Refuse(errid.VcAsk, "the arg "+k+" is not a text", contract+" takes texts", "give "+k+" as a text")
 		}
 	}
-	op := text(req.Args, "op")
-	if !slices.Contains(ops, op) {
-		return msg.Refuse(errid.VcAsk, req.Kind+" has no op "+fmt.Sprintf("%q", op), contract+" names the ops "+strings.Join(ops, ", "),
+	if !slices.Contains(ops, out["op"]) {
+		return msg.Refuse(errid.VcAsk, req.Kind+" has no op "+strconv.Quote(out["op"]), contract+" names the ops "+strings.Join(ops, ", "),
 			"ask one of "+strings.Join(ops, ", "))
 	}
-	if op == "push" && text(req.Args, "expect") == "" {
+	if out["op"] == "push" && out["expect"] == "" {
 		return msg.Refuse(errid.VcAsk, "a push without the expected remote id", "a push names the id it last saw on the remote (expect)",
 			"fetch, then push with expect")
 	}
 	return nil
 }
 
-func text(args map[string]any, k string) string {
-	s, _ := args[k].(string)
-	return s
-}
-
-// read answers vc/read: an item whose fields hold the log, the files, the changed paths or the remotes; show gives
-// the file in the body.
-func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
-	op, ref, p := text(args, "op"), text(args, "ref"), text(args, "path")
-	if ref == "" {
-		ref = "HEAD"
-	}
-	fields, body, where := map[string]any{}, "", "git:"+op
+// read answers vc/read: an item whose field with the name of the op holds the log, the files, the changed paths or the
+// remotes; show gives the file in the body. An error that is no refusal is one of the port.
+func read(v sio.VersionControl, op, ref, p string) (msg.Message, error) {
+	fields, body, where := map[string]any{}, "", "git:"+op+" "+ref
+	var err error
 	switch op {
 	case "log":
-		cs, err := v.Log(ref)
-		if err != nil {
-			return nil, failed(op, err)
-		}
+		var cs []sio.Commit
+		cs, err = v.Log(ref)
 		log := []any{}
 		for _, c := range cs {
 			e := commitFields(c)
 			e["files"] = orEmpty(c.Files)
 			log = append(log, e)
 		}
-		fields["log"], where = log, where+" "+ref
+		fields[op] = log
 	case "head": // the newest commit of ref, with no files, and where the history is cut: one cost for any history (VC1.5)
-		c, err := v.Head(ref)
-		if errors.Is(err, sio.ErrNotFound) {
+		c, no := v.Head(ref)
+		if errors.Is(no, sio.ErrNotFound) {
 			return nil, msg.Refuse(errid.VcRefUnknown, ref+" has no commit", "head reads the newest commit of a ref that has one",
 				"give a branch, a tag or a commit ID that exists; vc/read log lists the commits")
 		}
-		if err != nil {
-			return nil, failed(op, err)
+		if no != nil {
+			return nil, no
 		}
-		cut, err := v.Cut()
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		fields["head"], fields["cut"], where = commitFields(c), cut, where+" "+ref
+		fields[op] = commitFields(c)
+		fields["cut"], err = v.Cut()
 	case "trailed": // the commits with a checkpoint's trailer, and where the ref begins: no file list
-		cs, from, err := v.Trailed(ref, vc.TrailerStep)
-		if err != nil {
-			return nil, failed(op, err)
-		}
+		cs, from, no := v.Trailed(ref, vc.TrailerStep)
 		log := []any{}
 		for _, c := range cs {
 			log = append(log, map[string]any{"id": c.ID, "date": dateField(c.Date), "trailers": trailerFields(c.Trailers)})
 		}
-		fields["trailed"], fields["from"], where = log, orEmpty(from), where+" "+ref
+		fields[op], fields["from"], err = log, orEmpty(from), no
 	case "show":
 		if p == "" {
 			return nil, msg.Refuse(errid.VcAsk, "show names no path", "show reads one file at a ref", "give the path")
 		}
-		b, err := v.Show(ref, p)
-		if errors.Is(err, sio.ErrNotFound) {
+		var b []byte
+		if b, err = v.Show(ref, p); errors.Is(err, sio.ErrNotFound) {
 			return nil, unheld(ref + ":" + p)
 		}
-		if err != nil {
-			return nil, failed(op, err)
+		fields["ref"], fields["path"], body, where = ref, p, string(b), where+":"+p
+	case "files":
+		var fs []string
+		if fs, err = v.Files(ref); errors.Is(err, sio.ErrNotFound) {
+			return nil, unheld(ref)
 		}
-		fields["ref"], fields["path"], body, where = ref, p, string(b), where+" "+ref+":"+p
-	case "files", "changed":
-		paths := v.Files
-		if op == "changed" {
-			paths = v.Changed
-		}
-		fs, err := paths(ref)
-		if err != nil && op == "changed" && ref == "HEAD" {
+		fields[op] = orEmpty(fs)
+	case "changed":
+		var fs []string
+		if fs, err = v.Changed(ref); err != nil && ref == "HEAD" {
 			if _, none := v.Head(ref); errors.Is(none, sio.ErrNotFound) {
 				fs, err = v.Untracked() // no commit yet: every file is a change
 			}
 		}
-		if op == "files" && errors.Is(err, sio.ErrNotFound) {
-			return nil, unheld(ref)
-		}
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		fields[op], where = orEmpty(fs), where+" "+ref
-	case "unmerged":
-		fs, err := v.Unmerged()
-		if err != nil {
-			return nil, failed(op, err)
-		}
 		fields[op] = orEmpty(fs)
+	case "unmerged":
+		var fs []string
+		fs, err = v.Unmerged()
+		fields[op], where = orEmpty(fs), "git:"+op
 	case "behind": // what the remote's default branch had more at the last fetch, in words
-		says, err := vc.Behind(v)
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		fields[op] = says
+		fields[op], err = vc.Behind(v)
+		where = "git:" + op
 	case "remotes":
-		rs, err := v.Remotes()
-		if err != nil {
-			return nil, failed(op, err)
-		}
+		var rs []sio.Remote
+		rs, err = v.Remotes()
 		m := map[string]any{}
 		for _, r := range rs {
 			m[r.Name] = r.URL
 		}
-		fields["remotes"] = m
+		fields[op], where = m, "git:"+op
+	}
+	if err != nil {
+		return nil, err
 	}
 	return &msg.Item{Path: where, Template: "vc/" + op, Hash: hash(fields, body), Fields: fields, Body: body}, nil
 }
@@ -215,7 +193,7 @@ func orEmpty(s []string) []string {
 	if s == nil {
 		return []string{}
 	}
-	sort.Strings(s)
+	slices.Sort(s)
 	return s
 }
 
@@ -242,91 +220,67 @@ func firstLine(err error) string {
 	return l
 }
 
-// write answers vc/write. The answer's text is the new commit's id for commit and merge, else empty.
-func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, error) {
-	op, branch, into, name, message := text(args, "op"), text(args, "branch"), text(args, "into"), text(args, "name"), text(args, "message")
+// write answers vc/write. The answer's text is the new commit's id for commit and merge, else empty. An error that is no
+// refusal is one of the port.
+func write(v sio.VersionControl, f Forge, a map[string]string) (msg.Message, error) {
+	branch, into, name, message := a["branch"], a["into"], a["name"], a["message"]
 	id := ""
-	switch op {
+	var err error
+	switch a["op"] {
 	case "init":
-		a, err := Create(v, f, name)
-		if err != nil {
-			return nil, err
-		}
-		return a, nil
+		return Create(v, f, name)
 	case "commit":
 		if message == "" {
 			return nil, msg.Refuse(errid.VcAsk, "a commit without a message", "a commit names its message", "give the message")
 		}
-		c, err := v.Commit(message, nil, []string{"."})
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		id = c
+		id, err = v.Commit(message, nil, []string{"."})
 	case "branch":
 		if name == "" {
 			return nil, msg.Refuse(errid.VcAsk, "branch names no branch", "branch makes the branch name at HEAD", "give the name")
 		}
-		if err := v.CheckoutNew(name); err != nil {
-			return nil, failed(op, err)
-		}
+		err = v.CheckoutNew(name)
 	case "merge":
 		if branch == "" || into == "" {
 			return nil, msg.Refuse(errid.VcAsk, "merge names no branch or no target", "merge takes branch onto into", "give branch and into")
 		}
 		if err := v.Checkout(into); err != nil {
-			return nil, failed(op, err)
+			return nil, err
 		}
-		if message == "" {
-			message = "Merge " + branch + " onto " + into
-		}
-		c, conflicts, err := v.Merge(branch, message, nil)
+		var conflicts []string
+		id, conflicts, err = v.Merge(branch, cmp.Or(message, "Merge "+branch+" onto "+into), nil)
 		if len(conflicts) > 0 {
 			r := msg.Refuse(errid.VcConflict, "the merge of "+branch+" onto "+into+" conflicts", into+" takes "+branch+" without a conflict",
 				"merge "+into+" into "+branch+", solve the conflicts, then merge again")
 			r.Detail = map[string]any{"conflicts": conflicts}
 			return nil, r
 		}
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		id = c
 	case "fetch": // one branch by name (DEC-U60): the named one, else the branch checked out
 		if branch == "" {
-			b, err := v.Branch()
-			if err != nil {
+			if branch, err = v.Branch(); err != nil {
 				return nil, msg.Refuse(errid.VcAsk, "fetch names no branch and none is checked out", "fetch takes a branch",
 					"give the branch")
 			}
-			branch = b
 		}
-		if err := v.Fetch(remote, branch); err != nil {
-			return nil, failed(op, err)
-		}
+		err = v.Fetch(remote, branch)
 	case "push":
 		if branch == "" {
 			return nil, msg.Refuse(errid.VcAsk, "push names no branch", "push takes a branch", "give the branch")
 		}
-		expect := text(args, "expect")
-		err := v.PushWithLease(remote, branch, expect)
+		err = v.PushWithLease(remote, branch, a["expect"])
 		var moved *sio.Moved
 		if errors.As(err, &moved) {
-			r := msg.Refuse(errid.VcMoved, "the remote moved", branch+" is at "+expect+" on "+remote, "fetch, merge, retest")
+			r := msg.Refuse(errid.VcMoved, "the remote moved", branch+" is at "+a["expect"]+" on "+remote, "fetch, merge, retest")
 			r.Detail = map[string]any{"remote": moved.Remote, "branch": moved.Branch, "now": moved.Now}
 			return nil, r
-		}
-		if err != nil {
-			return nil, failed(op, err)
 		}
 	case "tag":
 		if name == "" {
 			return nil, msg.Refuse(errid.VcAsk, "tag names no tag", "tag makes the tag name on HEAD", "give the name")
 		}
-		if message == "" {
-			message = name
-		}
-		if err := v.Tag(name, message); err != nil {
-			return nil, failed(op, err)
-		}
+		err = v.Tag(name, cmp.Or(message, name))
+	}
+	if err != nil {
+		return nil, err
 	}
 	return &msg.Answer{Text: id}, nil
 }

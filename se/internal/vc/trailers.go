@@ -1,8 +1,9 @@
-// Package vc is what the parts of SE share of version control: the marks in the messages of commits, the form of an ID, and
-// the text of a question to the person. It answers nothing on the hub; its package serve does.
+// Package vc is what the parts of SE share of version control: the marks in the messages of commits and the form of an ID. It answers
+// nothing on the hub; its package serve does.
 package vc
 
 import (
+	"regexp"
 	"slices"
 
 	sio "se/internal/io"
@@ -52,3 +53,11 @@ func Marks(commits []sio.Commit) []sio.Commit {
 	}
 	return out
 }
+
+// AskRelease begins the step of a question that no process has: may this version go out? Its version stands behind it.
+const AskRelease = "release-"
+
+var askStep = regexp.MustCompile(`^` + AskRelease + `\d+\.\d+\.\d+$`)
+
+// IsAsk says whether the step of a trailer is such a question, and so no step of a process.
+func IsAsk(step string) bool { return askStep.MatchString(step) }
