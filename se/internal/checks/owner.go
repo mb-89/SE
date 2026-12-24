@@ -438,21 +438,10 @@ func (o *Owner) pull() error {
 		return err
 	}
 	files.Learn(o.x.Files, ch.Files)
-	var tree map[string]bool // the files of the tree, asked at the first need
-	inTree := func() (map[string]bool, error) {
-		if tree != nil {
-			return tree, nil
-		}
+	inTree := sync.OnceValues(func() (map[string]bool, error) { // the files of the tree, asked at the first need
 		ps, err := Tree(o.x.VCS)
-		if err != nil {
-			return nil, err
-		}
-		tree = make(map[string]bool, len(ps))
-		for _, p := range ps {
-			tree[p] = true
-		}
-		return tree, nil
-	}
+		return setOfAll(ps), err
+	})
 	for _, p := range ch.Paths {
 		o.merges.Heard(p)
 		delete(o.early, p)
@@ -462,7 +451,8 @@ func (o *Owner) pull() error {
 	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
 		o.merges.Heard(state.UnderWayPath)
-		if _, err := inTree(); err != nil {
+		tree, err := inTree()
+		if err != nil {
 			return err
 		}
 		ch.Paths = slices.Concat(slices.Collect(maps.Keys(tree)), slices.Collect(maps.Keys(o.files)), slices.Collect(maps.Keys(o.inputs)))
@@ -471,7 +461,8 @@ func (o *Owner) pull() error {
 	for _, p := range ch.Paths {
 		if was, in := o.inputs[p]; !anew && restsOn(p) && o.sum(p) != was {
 			if anew = in; !in { // a new file, which Git can ignore
-				if _, err := inTree(); err != nil {
+				tree, err := inTree()
+				if err != nil {
 					return err
 				}
 				anew = tree[p]
@@ -479,10 +470,11 @@ func (o *Owner) pull() error {
 		}
 	}
 	if anew {
-		if _, err := inTree(); err != nil {
-			return err
+		tree, err := inTree()
+		if err == nil {
+			err = o.again(tree)
 		}
-		if err := o.again(tree); err != nil {
+		if err != nil {
 			return err
 		}
 		o.mark = ch.Mark
@@ -497,7 +489,8 @@ func (o *Owner) pull() error {
 			if !o.reads(p) || o.outside[p] || !exists(o.x.Files, p) {
 				continue
 			}
-			if _, err := inTree(); err != nil {
+			tree, err := inTree()
+			if err != nil {
 				return err
 			}
 			if !tree[p] {
@@ -727,10 +720,8 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.MsgType, RunName+" got a "+msg.NameOf(ask), "a request with paths",
 			"send a request message")
 	}
-	all, _ := r.Args["all"].(bool)
-	trace, _ := r.Args["trace"].(bool)
-	open, _ := r.Args["looks"].(bool)
-	more, _ := r.Args["more"].(bool)
+	asks := func(what string) bool { return r.Args[what] == true }
+	all, trace, open := asks("all"), asks("trace"), asks("looks")
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -738,7 +729,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			ps = append(ps, p)
 		}
 	}
-	if kept, _ := r.Args["kept"].(bool); kept { // the run waits for no check
+	if asks("kept") { // the run waits for no check
 		o.besides.Lock()
 		o.theirs = append(o.theirs, ps...)
 		o.besides.Unlock()
@@ -765,7 +756,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()
-	if !more || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
+	if !asks("more") || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
 		if err := o.pull(); err != nil {
 			return nil, err
 		}

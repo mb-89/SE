@@ -109,19 +109,6 @@ func facetsAt(text string) (letters string, begin []int) {
 	return letters, begin
 }
 
-// letters gives the letters of the facets of the item: those of its front matter, else those of its text.
-func (n Node) letters() string {
-	if len(n.Facets) == 0 {
-		l, _ := facetsAt(n.Text)
-		return l
-	}
-	out := ""
-	for _, f := range n.Facets {
-		out += f.Letter
-	}
-	return out
-}
-
 // facet gives the facet of the letter part; ok is false for a letter that the item does not have. One that the text alone
 // names has no On.
 func (n Node) facet(part string) (f items.Facet, ok bool) {
@@ -132,7 +119,8 @@ func (n Node) facet(part string) (f items.Facet, ok bool) {
 		}
 		return n.Facets[i], true
 	}
-	return f, strings.Contains(n.letters(), part)
+	letters, _ := facetsAt(n.Text)
+	return f, strings.Contains(letters, part)
 }
 
 // noWord are the marks around a word that say nothing of a value.

@@ -189,23 +189,14 @@ func Release(x sio.IO) (Result, error) {
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
 	chat := x.Harness.Caller(x.Env).Chat
-	ok, err := checked(x)
+	err := lookOnce(x, chat, 0)
 	if err != nil {
 		return r, err
-	}
-	if !ok {
-		tree, err := Tree(x.VCS)
-		if err != nil {
-			return r, err
-		}
-		if _, err := Whole(x, chat, tree); err != nil {
-			return r, err
-		}
 	}
 	in := state.Read(x, Settings(), chat)
 	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
 		l, on := level(in, id, "")
-		return on && (l == "error" || l == "critical")
+		return on && stops(l)
 	}); err != nil {
 		return r, err
 	}
@@ -230,29 +221,26 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if head, rows := preparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
+	if severity, on := level(in, lookRule, ""); on {
 		for _, l := range open {
 			f := l.finding()
-			if l.Prepared != "" { // it waits for the person, who reads it with the work
-				r.Found = append(r.Found, f)
-				continue
-			}
-			f.Severity = severity
-			if severity == "error" || severity == "critical" {
-				r.Blocking = append(r.Blocking, f)
+			if l.Prepared == "" { // else it waits for the person, who reads it with the work
+				if f.Severity = severity; stops(severity) {
+					r.Blocking = append(r.Blocking, f)
+				}
 			}
 			r.Found = append(r.Found, f)
 		}
 	}
 	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
-		if f.Path == codePath && (f.Severity == "error" || f.Severity == "critical") {
+		if f.Path == codePath && stops(f.Severity) {
 			r.Blocking = append(r.Blocking, f)
 		}
 	}
 	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)
-		if f.Severity != "critical" && f.Severity != "error" {
+		if !stops(f.Severity) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
@@ -265,6 +253,9 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	}
 	return r, nil
 }
+
+// stops says whether a finding of the severity stops a push.
+func stops(severity string) bool { return severity == "error" || severity == "critical" }
 
 // ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The
 // settings of its rule apply (Apply). Only an SE project keeps findings (C13).
@@ -369,19 +360,17 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := Open(x)
-	if err != nil {
-		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-	}
 	n := unknown()
 	lacks := n.Error() + "; " + n.Remedy
-	if !o.Known { // the first command after a start of the hub
+	if err == nil && !o.Known { // the first command after a start of the hub
 		begun, why := Begun(x)
 		if begun {
-			if o, err = Open(x); err != nil {
-				return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-			}
+			o, err = Open(x)
 		}
 		lacks = cmp.Or(why, lacks)
+	}
+	if err != nil {
+		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
 	in, off := split(x, o.Findings)
 	o.Findings = in
@@ -488,6 +477,11 @@ func First(x sio.IO, most int) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
+	return lookOnce(x, "", most)
+}
+
+// lookOnce is First in any project, at the levels in force in the chat.
+func lookOnce(x sio.IO, chat string, most int) error {
 	if ok, err := checked(x); ok || err != nil {
 		return err
 	}
@@ -495,7 +489,7 @@ func First(x sio.IO, most int) error {
 	if err != nil || most > 0 && len(ps) > most {
 		return err
 	}
-	_, err = Whole(x, "", ps)
+	_, err = Whole(x, chat, ps)
 	return err
 }
 

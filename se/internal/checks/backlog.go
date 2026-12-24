@@ -22,13 +22,12 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		if !strings.HasSuffix(p, ".md") {
 			continue
 		}
-		old, err := x.VCS.Show(from, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) { // none: a new file
-			return nil, err
-		}
-		now, err := x.VCS.Show(work, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) { // none: a file that is gone
-			return nil, err
+		old, none := x.VCS.Show(from, p)
+		now, gone := x.VCS.Show(work, p)
+		for _, err := range []error{none, gone} { // a new file, or one that is gone
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+				return nil, err
+			}
 		}
 		was, before := items.Backlog(old)
 		is, after := items.Backlog(now)
@@ -41,9 +40,8 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 			out = append(out, id+" has another reason")
 		default:
 			if g == nil {
-				t := newRun(x)
-				if g = t.graph(); t.broken != nil {
-					return nil, t.broken
+				if _, g, err = traceIn(x); err != nil {
+					return nil, err
 				}
 			}
 			says := id + " goes in"

@@ -66,10 +66,7 @@ func (t *checkRun) doorsOf(p string, b []byte) map[string]errshape.Door {
 // is another now.
 func (p *project) doorsChanged(file string, now map[string]errshape.Door) bool {
 	fs, held := p.doors[path.Dir(file)]
-	if !held || !isGo(file) {
-		return false
-	}
-	if maps.Equal(fs[file], now) {
+	if !held || !isGo(file) || maps.Equal(fs[file], now) {
 		return false
 	}
 	fs[file] = now

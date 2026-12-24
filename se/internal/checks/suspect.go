@@ -78,10 +78,9 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
 // these requirements. Nil maps: no test names one.
 func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
-	t := newRun(x)
-	g := t.graph()
-	if t.broken != nil {
-		return nil, nil, t.broken
+	_, g, err := traceIn(x)
+	if err != nil {
+		return nil, nil, err
 	}
 	for i, n := range g.nodes {
 		if n.Kind != kindTest {
@@ -101,10 +100,9 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
-	t := newRun(x)
-	g := t.graph()
-	if t.broken != nil {
-		return nil, nil, nil, t.broken
+	t, g, err := traceIn(x)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	return t.requirements(g)
 }
@@ -257,12 +255,13 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
-	t := newRun(x)
-	g := t.graph()
-	if t.broken != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+t.broken.Error()+")", "se check --trace")
+	t, g, err := traceIn(x)
+	var all []ReqVerdict
+	var open []Look
+	var strange []string
+	if err == nil {
+		all, open, strange, err = t.requirements(g)
 	}
-	all, open, strange, err := t.requirements(g)
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
@@ -280,7 +279,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	free := unneededLines(unneeded(g))
 	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		place := "docs/requirements.md"
-		if at := newRun(x).needs(); len(at) > 0 {
+		if at := t.needs(); len(at) > 0 {
 			place = strings.Join(at, ", ")
 		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
@@ -410,16 +409,13 @@ func lookLines(ls []Look, shown int) []string {
 		slices.Sort(on)
 		head = fmt.Sprintf("look again at %d. These changed: %s. In the order of work:", len(ls), strings.Join(on, " "))
 	}
-	out := []string{head}
-	for i, l := range ls {
-		if i == shown {
-			out = append(out, fmt.Sprintf("  %d more; se check --trace names the next ones", len(ls)-i))
-			break
-		}
+	var out []string
+	for _, l := range ls {
 		f := l.finding()
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
-	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
+	return slices.Concat([]string{head}, capped(out, shown, "  %d more; se check --trace names the next ones"),
+		[]string{fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID))})
 }
 
 func place(f Finding) string {

@@ -312,16 +312,15 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 	if !t.se() {
 		return true, true
 	}
-	if t.some == nil {
-		if t.index == nil {
-			n, err := items.AskItems(t.x.Hub, sentinelname.ModuleName)
-			if err == nil {
-				some = n > 0
-				t.some = &some
-				return some, true
-			}
+	if t.some == nil && t.index == nil {
+		if n, err := items.AskItems(t.x.Hub, sentinelname.ModuleName); err != nil {
 			t.index = t.noIndex(err)
+		} else {
+			some = n > 0
+			t.some = &some
 		}
+	}
+	if t.some == nil {
 		t.miss(rule, t.index)
 		return false, false
 	}
@@ -354,22 +353,17 @@ func (t *checkRun) same(rule, id string) []string {
 		return ps
 	}
 	ps = slices.Clone(ps)
-	old := func(p string) bool {
+	young := func(p string) int {
 		b, err := was.x.Files.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			t.miss(rule, err)
 		}
-		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
-	}
-	slices.SortStableFunc(ps, func(a, b string) int {
-		switch x, y := old(a), old(b); {
-		case x && !y:
-			return -1
-		case y && !x:
-			return 1
+		if err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id) {
+			return 0
 		}
-		return 0
-	})
+		return 1
+	}
+	slices.SortStableFunc(ps, func(a, b string) int { return young(a) - young(b) })
 	return ps
 }
 

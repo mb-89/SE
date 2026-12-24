@@ -27,6 +27,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/findings.go Blocking: x.Files.Read` | the file is there | It is the strict side: its findings stop the push. |
 | `checks/intogit/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
+| `checks/intogit/handover.go added: x.Files.Read` | the file is there | It is the strict side: a private file that does not read stops the commit. |
 | `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
@@ -111,7 +112,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
 | `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
-| `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
+| `sentinel/part/sentinel.go Sentinel: intogit.Views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
 | `sentinel/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |

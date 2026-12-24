@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -86,12 +87,7 @@ func (c *costs) table(files int, all time.Duration) string {
 	for _, r := range c.of {
 		rs = append(rs, r)
 	}
-	slices.SortFunc(rs, func(a, b *ruleCost) int {
-		if a.took != b.took {
-			return int(b.took - a.took)
-		}
-		return strings.Compare(a.rule, b.rule)
-	})
+	slices.SortFunc(rs, func(a, b *ruleCost) int { return cmp.Or(cmp.Compare(b.took, a.took), strings.Compare(a.rule, b.rule)) })
 	names := map[string]string{}
 	for _, e := range errid.Rules() {
 		names[e.ID.String()] = e.Name

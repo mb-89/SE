@@ -124,6 +124,13 @@ func (t *checkRun) graph() *graph {
 	return newGraph(all)
 }
 
+// traceIn gives a run on x with the trace of the project.
+func traceIn(x sio.IO) (*checkRun, *graph, error) {
+	t := newRun(x)
+	g := t.graph()
+	return t, g, t.broken
+}
+
 // past is the project as it was at the base, the state of the last push.
 type past struct {
 	x       sio.IO
@@ -339,7 +346,7 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 			l := Look{At: at, On: to, Was: was, Why: e.why, Prepared: said.prepared, Issue: said.issue}
 			switch {
 			case was == "":
-				followed = followed || at.Kind == kindTest && said.what == ""
+				followed = followed || at.Kind == kindTest && !said.is
 			case at.Kind == kindTest:
 				tests = append(tests, l)
 			default:
@@ -356,7 +363,7 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		if err != nil {
 			return nil, err
 		}
-		if itself.what != "" && itself.prepared == "" { // the words changed, and not what they mean
+		if itself.is && itself.prepared == "" { // the words changed, and not what they mean
 			continue
 		}
 		for _, l := range mine {
@@ -405,18 +412,10 @@ func (h *past) before(on Node) string {
 	return ""
 }
 
-// lookWord is what somebody said of a node and the changed text that it rests on; "" for nothing.
-type lookWord string
-
-const (
-	stillFits lookWord = "fits"
-	inIssue   lookWord = "issue"
-)
-
-// lookSaid is what somebody said about a place and a changed text. prepared is empty for the word of the person; for the one of an
-// agent it is that word with its reason.
+// lookSaid is what somebody said about a place and a changed text: that it still fits, or the issue in which its new text waits. is says
+// whether somebody did. prepared is empty for the word of the person; for the one of an agent it is that word with its reason.
 type lookSaid struct {
-	what            lookWord
+	is              bool
 	prepared, issue string
 }
 
@@ -426,7 +425,7 @@ func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
 	if was = h.before(on); was == "" || !h.same(at) {
 		return "", lookSaid{}, nil
 	}
-	if said, err = h.said(at, on); said.what != "" && said.prepared == "" {
+	if said, err = h.said(at, on); said.is && said.prepared == "" {
 		was = ""
 	}
 	return was, said, err
@@ -443,19 +442,18 @@ func (h *past) said(at, on Node) (lookSaid, error) {
 	var agents lookSaid
 	for _, c := range log {
 		for _, t := range c.Trailers {
-			w := lookSaid{}
-			if t.Key == FitsTrailer && t.Value == want {
-				w.what = stillFits
-			} else if issue, ok := strings.CutPrefix(t.Value, want+" "); ok && t.Key == IssueTrailer {
-				w.what, w.issue = inIssue, issue
+			issue, ok := strings.CutPrefix(t.Value, want+" ")
+			if t.Key == FitsTrailer {
+				issue, ok = "", t.Value == want
 			}
-			if w.what == "" {
+			if !ok || t.Key != FitsTrailer && t.Key != IssueTrailer {
 				continue
 			}
+			w := lookSaid{is: true, issue: issue}
 			if c.Trailers.Get(SaidBy) == "person" { // only a record that says so is the person's
 				return w, nil
 			}
-			if agents.what == "" {
+			if !agents.is {
 				w.prepared = reasonIn(c.Message, at)
 				agents = w
 			}
@@ -548,10 +546,9 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 {
 		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
 	}
-	t := newRun(x)
-	g := t.graph()
-	if t.broken != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
+	_, g, err := traceIn(x)
+	if err != nil {
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+err.Error()+")", "se trace "+args[0])
 	}
 	if g.inBacklog(args[0]) {
 		says := args[0] + " is in the backlog, and out of the trace"

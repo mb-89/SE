@@ -12,6 +12,7 @@ import (
 
 	"se/internal/checks/shape"
 	"se/internal/errid"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -42,8 +43,6 @@ var (
 	codeSpan = regexp.MustCompile("`+[^`]*`+")
 	// mdLink is a Markdown inline link or image; its text stays, its target goes.
 	mdLink = regexp.MustCompile(`!?\[([^\]]*)\]\(\s*<?[^)\s>]*>?(?:\s+"[^"]*")?\s*\)`)
-	// fence opens or closes a fenced code block.
-	fence = regexp.MustCompile("^\\s{0,3}(```+|~~~+)")
 	// marker is what opens a block line and is no text: a heading, a quote, a list marker, a task box.
 	marker = regexp.MustCompile(`^\s*(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?`)
 	// deferral is a phrase that sends the reader away, then the reference (placeholder \x00) (R2).
@@ -166,29 +165,14 @@ func units(doc string) []unit {
 		}
 		block = nil
 	}
-	start := 0
-	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
-		for i := 1; i < len(lines); i++ {
-			if strings.TrimSpace(lines[i]) == "---" {
-				start = i + 1
-				break
-			}
-		}
+	start, code := 0, keep.Fence{}
+	if f, ok := keep.Cut([]byte(doc)); ok {
+		start = strings.Count(f.Open+f.Head+f.Close, "\n")
 	}
-	var open string // the fence that is open
 	for i := start; i < len(lines); i++ {
 		l, n := lines[i], i+1
-		if m := fence.FindStringSubmatch(l); m != nil {
-			switch {
-			case open == "":
-				flush()
-				open = m[1][:1]
-			case m[1][:1] == open:
-				open = ""
-			}
-			continue
-		}
-		if open != "" {
+		if code.In(l) {
+			flush()
 			continue
 		}
 		l = strip(l)
