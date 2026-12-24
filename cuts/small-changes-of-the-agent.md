@@ -9,5 +9,5 @@ Each of them came with a shorter way to the same. **How they come back:** each n
 | A client that sends the agent's connection a request gets the same answers. The table of the types of an input stands once | nobody | - | one way to run a rule in CUE |
 | `learn.retro_every` counts only as a whole number for the bar | nobody: the settings refuse another one | - | the step context rule |
 
-**Checked against the start:** 3,000 random inputs of the two rules in CUE, and 13,445 answers of the rest: the arguments and schemas of the tools, the transcript, the hook's action,
+**Checked against the start:** 3,000 random inputs of the two rules in CUE, and 18,445 answers of the rest: the arguments and schemas of the tools, the messages of a client, the transcript, the hook's action,
 the edit of a document, the senders, the feed of the bar and the files of the plugin. All are the same, but for the text of the transcript above.
