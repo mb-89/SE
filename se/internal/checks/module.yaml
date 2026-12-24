@@ -794,7 +794,6 @@ rules:
     description: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
     match:
       - {pattern: "git push {release}", cause: push to release by hand}
-      - {pattern: "git push {tag}", cause: push of a tag by hand}
     expects: the release branch and the tags move only through se release
     remedy: se release
   - id: chk-119

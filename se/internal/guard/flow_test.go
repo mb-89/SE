@@ -23,7 +23,7 @@ var flowStep = []string{"se push", "work/<id>", "mcp__flow__push"}
 // past the merge of the flow. A line that writes the default branch here passes with a warning, as in any project: it
 // reaches no remote. Each of them names the step of the flow.
 func TestGuardFlow(t *testing.T) {
-	loose := level("git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
+	loose := level("git.force-push", "off", "git.push-release", "off", "private.send", "off", "shell.nested", "off") // they refuse their lines first
 	check := func(on, line, want, toml string) {
 		t.Helper()
 		a := guardProject(t, line, on, toml, true)
@@ -205,6 +205,19 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 				if !strings.HasPrefix(got, want) {
 					t.Errorf("%s of %s %s, flow %v: %s, want %s", c.tool, server, c.args, managed, got, want)
 				}
+			}
+		}
+	}
+}
+
+// A tool of GitHub that works on another repository is no act on this project; one that names this project, or none, is.
+func TestGuardToolsOfAnotherRepository(t *testing.T) {
+	x := flowProject(t, "work", "{}\n", true) // its origin is /r/origin.git
+	for args, want := range map[string]cli.Kind{`{"owner": "r", "repo": "origin", "branch": "main"}`: cli.Refusal, `{"owner": "R", "repo": "Origin", "branch": "main"}`: cli.Refusal,
+		`{"branch": "main"}`: cli.Refusal, `{"owner": "r", "branch": "main"}`: cli.Refusal, `{"owner": "r", "repo": "other", "branch": "main"}`: cli.Done} {
+		for _, tool := range []string{"push_files", "merge_pull_request"} {
+			if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__x__" + tool, Cwd: "/w/proj", Args: args}); a.Kind != want {
+				t.Errorf("%s %s: %+v", tool, args, a)
 			}
 		}
 	}

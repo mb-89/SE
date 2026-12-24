@@ -9,7 +9,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/process/guards/line"
-	"se/internal/process/guards/shell"
 )
 
 // A commit that adds a compiled program, a file over the limit, or more than that in all of generated and binary files, is named
@@ -49,8 +48,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		k, _ := shell.KindOf("bash")
-		rd := line.Read(line.Line{Text: c.call, Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
+		rd := line.Read(line.Line{Text: c.call}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil)
 		cause, remedy := Big(x, untracked, changed, rd, 1024)
 		if (cause != "") != (len(c.want) > 0) || strings.Contains(cause, "old.bin") || c.not != "" && strings.Contains(cause, c.not) {
 			t.Errorf("%s: %q; want %q", c.what, cause, c.want)
@@ -70,8 +68,7 @@ func TestOldBigFilesAreLeftAlone(t *testing.T) {
 	g := vcs.NewFake(tree)
 	_ = g.Init("main")
 	recording := func(p, mark string, n int) { _ = tree.Seed(p, []byte("\x1a\x00"+mark+strings.Repeat("a", n))) }
-	k, _ := shell.KindOf("bash")
-	rd := line.Read(line.Line{Text: "git add -A && git commit -m x", Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
+	rd := line.Read(line.Line{Text: "git add -A && git commit -m x"}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil)
 	commit := func(what, want string) {
 		t.Helper()
 		untracked, changed, err := g.Uncommitted()
@@ -143,8 +140,7 @@ func TestACommitOfManyFilesOpensFew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, _ := shell.KindOf("bash")
-	rd := line.Read(line.Line{Text: "git add -A && git commit -m x", Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
+	rd := line.Read(line.Line{Text: "git add -A && git commit -m x"}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil)
 	cause, _ := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, untracked, changed, rd, 100<<10)
 	if n > 20 || !strings.Contains(cause, "150 KB in 300 generated or binary files") {
 		t.Errorf("%d files opened, and %q; want 20 at most, and the 300 recordings", n, cause)

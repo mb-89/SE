@@ -80,7 +80,7 @@ func TestRunsReadsTheLine(t *testing.T) {
 			"find . -name *.go -exec cat {} ; -exec ls {} +", "cat {}", "ls {}"}},
 		{"$p = 'git'; & $p push; $x = git log; if ($y) { git add . }", true, []string{"$p = git", "git push", "$x = git log", "git log", "$y", "git add ."}},
 	} {
-		rs, err := Runs(c.line, map[bool]Kind{true: Pwsh, false: Bash}[c.ps], map[string]string{"TOOL": "known"})
+		rs, err := Runs(c.line, c.ps, map[string]string{"TOOL": "known"})
 		var got []string
 		for _, r := range rs {
 			got = append(got, strings.Join(r.Words, " "))
@@ -89,7 +89,7 @@ func TestRunsReadsTheLine(t *testing.T) {
 			t.Errorf("Runs(%q): %q %v; want %q", c.line, got, err, c.want)
 		}
 	}
-	if rs, _ := Runs("A=1 env B=2 git push", Bash, nil); len(rs) != 1 || rs[0].Vars["A"] != "1" || rs[0].Vars["B"] != "2" {
+	if rs, _ := Runs("A=1 env B=2 git push", false, nil); len(rs) != 1 || rs[0].Vars["A"] != "1" || rs[0].Vars["B"] != "2" {
 		t.Errorf("the variables of a command: %+v", rs)
 	}
 }

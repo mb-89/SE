@@ -45,7 +45,7 @@ func (m *Missed) scan(transcript, event string, passed func(n int), edit func(fi
 	m.reads.Lock()
 	defer m.reads.Unlock()
 	from, seen := m.read[transcript]
-	if seen && (event == "PreToolUse" || event == "PostToolUse" || from == reading) {
+	if seen && (event == "PreToolUse" || event == "PostToolUse" || event == "PostToolUseFailure" || from == reading) {
 		return
 	}
 	if m.read == nil {

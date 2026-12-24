@@ -112,6 +112,12 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	if ev.Kind == "post-tool" {
+		if a, ok := doors.Ended(ev); ok { // the sentinel looks at what the call left; no answer: the next look finds it
+			if v, err := check(h, a); p.project() && err == nil && !v.Allow {
+				r := refusal(ev, v)
+				return 0, "[SE] refused after the call: " + r.Reason + "; remedy: " + r.Remedy, ""
+			}
+		}
 		return ad.Answer(p.work(ev, env))
 	}
 	a, ok := Action(ev)
@@ -168,7 +174,7 @@ var plainTest = regexp.MustCompile(`^go test( +(-v|-count=1|-run[= ][\w/]+|\.[\w
 // the call is more than one plain go test, or SE knows no line that does the same.
 func seTest(a *msg.Action, v *msg.Verdict) (line.Line, bool) {
 	l, ok := line.Of(a)
-	if !ok || !l.Bash() || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
+	if !ok || l.Pwsh || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
 		return line.Line{}, false
 	}
 	if v.Remedy != "se test" && !strings.HasPrefix(v.Remedy, "se test ") || strings.Contains(v.Remedy, ";") {

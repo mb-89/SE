@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"se/internal/process/guards/shell"
@@ -321,7 +322,7 @@ func TestRead(t *testing.T) {
 	} {
 		rd := read(c.line, env)
 		got := "allow"
-		switch hits := met(rd); {
+		switch hits := met(c.line, env); {
 		case len(hits) > 0:
 			got = "refuse " + hits[0].Rule
 		case len(rd.Targets) > 0:
@@ -337,14 +338,14 @@ func TestRead(t *testing.T) {
 func TestReplaced(t *testing.T) {
 	for line, n := range map[string]int{"go test ./...": 1, "pytest -q": 1, "npx jest && go test": 2, "go build": 0,
 		"go build ./test": 0} {
-		if got := len(met(read(line, nil))); got != n {
+		if got := len(met(line, nil)); got != n {
 			t.Errorf("%q: %d hits, want %d", line, got, n)
 		}
 	}
 }
 
 // entries gives what the sentinel rules of the manifests built into se match and guard, as the sentinel joins them.
-func entries() (paths, commands []Entry) {
+var entries = sync.OnceValues(func() (paths, commands []Entry) {
 	ms, err := resolve.Load(resolve.Builtin())
 	if err != nil {
 		panic(err)
@@ -360,21 +361,36 @@ func entries() (paths, commands []Entry) {
 		}
 	}
 	return paths, commands
-}
+})
 
-// met gives the hits of a line that stand on their own: those of no branch.
-func met(rd Reading) []Hit {
-	return slices.DeleteFunc(slices.Clone(rd.Hits), func(h Hit) bool { return h.branch != "" })
+// met gives the hits of a line: the commands that the rules match, and the guarded paths that it writes.
+func met(line string, env map[string]string) []Hit {
+	_, commands := entries()
+	var out []Hit
+	runs, _ := shell.Runs(line, false, env)
+	for _, r := range runs {
+		for _, c := range commands {
+			if e, ok := c.Meets(r.Words, r.Vars); ok {
+				out = append(out, Hit{Entry: e, words: r.Words})
+			}
+		}
+	}
+	for _, h := range read(line, env).Hits {
+		if h.target == "" {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // read reads a shell line that runs in the repository root (an absolute path is outside it), with the rules built
 // into se.
 func read(line string, env map[string]string) Reading {
 	paths, commands := entries()
-	return Read(Line{line, shell.Bash}, env, func(t string) (string, bool) {
+	return Read(Line{Text: line}, env, func(t string) (string, bool) {
 		c := path.Clean(t)
 		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
-	}, nil, paths, commands)
+	}, paths, commands)
 }
 
 // `~` after `=` and `:` leads a write to the folder the shell expands it to.

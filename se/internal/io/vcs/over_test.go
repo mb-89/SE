@@ -74,12 +74,17 @@ func TestRealMergeOverIsTheMergeOfGit(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	q := real(t, &Real{Dir: r.Dir, Env: r.Env})
-	base, _ := q.id("refs/heads/main")
-	if _, done, err := q.MergeOver(base, "work", "m", nil); done || err != nil {
-		t.Errorf("a hook of the person: done %v, %v; want the merge of git, which runs it", done, err)
+	for _, c := range []struct {
+		hook  string
+		quick bool
+	}{{"#!/bin/sh\nexit 0\n", false}, {"#!/bin/sh\n" + mark + "\nexit 1\n", true}} {
+		if err := os.WriteFile(hook, []byte(c.hook), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		q := real(t, &Real{Dir: r.Dir, Env: r.Env})
+		base, _ := q.id("refs/heads/main")
+		if _, done, err := q.MergeOver(base, "work", "m", nil); done != c.quick || err != nil {
+			t.Errorf("the hook %q: done %v, %v; want %v: the merge of git runs a hook of the person, and SE's own is not for it", c.hook, done, err, c.quick)
+		}
 	}
 }

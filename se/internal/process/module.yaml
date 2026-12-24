@@ -131,13 +131,13 @@ rules:
   - id: prc-017
     name: git.no-verify
     doors: [command]
-    description: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warning or off.
+    description: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. A project that needs it lowers the level to warning or off.
     level: block
     match:
-      - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}
-    expects: every push runs the pre-push checks
-    remedy: call se push, which runs the checks
-    flow: {expects: every push runs the pre-push checks, remedy: *flow}
+      - {pattern: "* --no-verify", cause: --no-verify skips the hooks of Git that judge a commit and a push}
+    expects: every commit and every push runs the hooks of Git
+    remedy: leave the word out; se push runs the checks of a push
+    flow: {expects: every commit and every push runs the hooks of Git, remedy: *flow}
   - id: prc-018
     name: git.hooks-path
     doors: [command]
@@ -147,6 +147,9 @@ rules:
       - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
       - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
+      - {pattern: git CLAUDECODE=, cause: without the variable CLAUDECODE the hooks take the agent for the person and judge nothing}
+      - {pattern: git config se.pre-push *, cause: only the person switches the check of their own pushes}
+      - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
     expects: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expects: git runs the tracked hooks of the project, remedy: *flow}
@@ -155,20 +158,6 @@ rules:
     doors: [command]
     description: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
     level: warning
-    match:
-      - {pattern: "git commit {dev}", cause: commit on the default branch by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
-      - {pattern: "git merge {dev}", cause: push to the default branch by hand}
-      - {pattern: "git pull {dev}", cause: push to the default branch by hand}
-      - {pattern: "git rebase {dev}", cause: push to the default branch by hand}
-      - {pattern: "git cherry-pick {dev}", cause: push to the default branch by hand}
-      - {pattern: "git revert {dev}", cause: push to the default branch by hand}
-      - {pattern: "git am {dev}", cause: push to the default branch by hand}
-      - {pattern: "git reset {dev}", cause: push to the default branch by hand}
-      - {pattern: "git branch {dev}", cause: push to the default branch by hand}
-      - {pattern: "git update-ref {dev}", cause: push to the default branch by hand}
-      - {pattern: "git checkout {dev}", cause: push to the default branch by hand}
-      - {pattern: "git switch {dev}", cause: push to the default branch by hand}
-      - {pattern: "git fetch {dev}", cause: push to the default branch by hand}
     expects: the default branch moves only through se push
     remedy: se push
     flow: {expects: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
@@ -438,9 +427,8 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
+  - {path: ".se/refused/", local: true}
   - {path: "AGENTS.md"}
-  # The script that Git runs before a push by hand (PS3.3).
-  - {path: ".githooks/pre-push"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
@@ -459,5 +447,6 @@ apart: [sentinel] # it judges each tool call, so no fault of another part may ho
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:
   - {event: PreToolUse, door: true}
+  - {event: PostToolUseFailure, matcher: "Bash|PowerShell|Monitor", door: true}
 # The agent files of the module: the prose check's reviewer (VC2.3).
 agents: [agents/se-prose-review.md]
