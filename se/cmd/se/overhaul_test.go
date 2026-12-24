@@ -93,7 +93,7 @@ func TestRealWaitsAfterASessionStart(t *testing.T) {
 		n = 20
 	}
 	d := newDay(t, os.Getenv("SE_COST_PROJECT"))
-	hook := real.Build(t, d.tmp, "se-hook", "se/cmd/se-hook")
+	hook := real.Build(t, filepath.Dir(d.se), "se-hook", "se/cmd/se-hook") // beside se: another would ask a hub of its own
 	client := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 	for _, kind := range []string{"SE runs", "SE does not run"} {
 		took, order := map[string][]time.Duration{}, []string{}
@@ -263,7 +263,7 @@ func TestRealWaitsOnASlowLaptop(t *testing.T) {
 	session := func(id string) func() {
 		return func() {
 			ev := `{"session_id":"` + id + `","cwd":` + real.JSON(d.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`
-			said, _ := a.Run(d.proj, d.env, ev, filepath.Join(d.tmp, "se-hook"), "--harness", "claude")
+			said, _ := a.Run(d.proj, d.env, ev, filepath.Join(filepath.Dir(d.se), "se-hook"), "--harness", "claude")
 			fmt.Fprintf(out, "   session start: %.600s\n", said)
 		}
 	}
