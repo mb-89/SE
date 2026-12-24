@@ -381,6 +381,29 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	}
 }
 
+// DEC-U60: a push to dev that would add an archive or a file over 1 MB is refused, and main stays. A project that lowered the rule
+// pushes it.
+func TestPushDevRefusesABigFile(t *testing.T) {
+	for settings, stops := range map[string]bool{"": true, "rule.prc-024.level: {value: warning, why: a test}\n": false} {
+		x, tree, g := world(t)
+		_ = tree.Seed("run.zip", []byte("PK"))
+		_ = tree.Seed("big.txt", []byte(strings.Repeat("a", 1<<20+1)))
+		if settings != "" {
+			_ = tree.Seed("se.yaml", []byte(settings))
+		}
+		if _, err := g.CommitAll("work: files", false); err != nil {
+			t.Fatal(err)
+		}
+		before, _ := g.Tip("main")
+		a := Push(x, schema(), "")
+		after, _ := g.Tip("main")
+		said := strings.Contains(a.Note.Cause, "big.txt (1 MB); run.zip (1 KB, an archive)")
+		if said != stops || stops && (a.Kind != cli.Refusal || after != before) {
+			t.Errorf("with %q: %+v; want it stopped: %v", settings, a, stops)
+		}
+	}
+}
+
 // Every open error stops a push, and the answer names all of them at once, each with its own remedy: a handover, a
 // use case whose requirement was not looked at, and a contract with no user.
 func TestPushTellsEveryErrorAtOnce(t *testing.T) {

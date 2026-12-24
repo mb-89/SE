@@ -37,7 +37,11 @@ parameters:
     help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
   - key: process.file-limit-kb
     schema: "*1024 | (int & >=1)"
-    help: the size in KB from which SE warns about a new file in a commit, and about all generated and binary files that it adds together
+    help: the size in KB over which a commit may add no file; SE warns when all new generated and binary files of a commit are larger together
+  - key: process.large-files
+    schema: 'string | *""'
+    project: true
+    help: the files that Git may hold at any size, as paths, folders or patterns with *, with a comma between two; the tool of se-flow needs no entry
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [14, 15]
@@ -205,9 +209,9 @@ rules:
   - id: prc-024
     name: git.big-files
     doors: [command]
-    description: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
-    level: warning
-    expects: a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files
+    description: Git keeps each version of a file for good, so a compiled program, an archive or a large file makes every clone slow, also after it is gone. It stops a commit, and also a push with se push. At warning both go on.
+    level: block
+    expects: Git holds no compiled program, no archive and no file over process.file-limit-kb (DEC-U60)
     remedy: "take it out (git rm --cached <file>) and write its path into .gitignore, or keep it in a cache outside Git"
   - id: prc-025
     name: git.record
@@ -302,6 +306,13 @@ rules:
     description: "The guard cannot see what the line runs."
     expects: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-038
+    name: git.many-binaries
+    doors: [command]
+    description: Many small generated or binary files, such as recordings, make every clone slow as one large file does.
+    level: warning
+    expects: a commit adds not more than process.file-limit-kb in all of generated and binary files
+    remedy: "take them out (git rm --cached <file>) and write their path into .gitignore, or keep them in a cache outside Git"
 help:
   - topic: SE works
     kind: topic
