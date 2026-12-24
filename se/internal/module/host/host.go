@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -47,8 +48,27 @@ func (h Host) Refused(err error) {
 		return
 	}
 	what, _, _ := strings.Cut(r.Cause, ", ")
-	h.Finding(msg.Finding{ID: r.ID.String() + "@" + strings.ReplaceAll(what, " ", "-"), Rule: r.ID.String(), Severity: "warning",
-		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
+	h.Finding(FindingOf(r.ID.String(), strings.ReplaceAll(what, " ", "-"), r))
+}
+
+// FindingOf gives the refusal r as a warning of rule about what.
+func FindingOf(rule, what string, r *msg.Refusal) msg.Finding {
+	return msg.Finding{ID: rule + "@" + what, Rule: rule, Severity: "warning",
+		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + rule}
+}
+
+// Settings is the value with the levels that the person set for the findings.
+const Settings = "settings/effective"
+
+// WriteFindings makes fs, at the levels that the person set, the value name of the port p.
+func WriteFindings(p sio.HubPort, name string, fs []msg.Finding) error {
+	levels, _ := p.Read(Settings) // not to be read: the levels as they are
+	ms := make([]msg.Message, 0, len(fs))
+	for _, f := range api.Leveled(fs, levels) {
+		f.Type, f.V = "finding", msg.Version("finding")
+		ms = append(ms, &f)
+	}
+	return p.Write(name, ms...)
 }
 
 // IsProject says whether top holds an SE project (C13), by what the process remembers of its files.

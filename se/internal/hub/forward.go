@@ -17,6 +17,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -77,8 +78,7 @@ func names(f sio.Files, module string) bool {
 
 // unfit gives the finding of a module that is left out for the reason r.
 func unfit(r *msg.Refusal) msg.Finding {
-	id := string(errid.HubModuleUnfit)
-	return msg.Finding{ID: id + "@" + r.Cause, Rule: id, Severity: "warning", Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + id}
+	return host.FindingOf(string(errid.HubModuleUnfit), r.Cause, r)
 }
 
 // forward serves the module host's account conn for the daemon's host h.

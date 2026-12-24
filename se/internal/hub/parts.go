@@ -8,7 +8,6 @@ import (
 
 	"github.com/nats-io/nats-server/v2/server"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -33,7 +32,7 @@ const PartWait = 1500 * time.Millisecond
 const MachineFindings = "findings/hub"
 
 // settingsName is the value with the levels that the person set for the findings.
-const settingsName = "settings/effective"
+const settingsName = host.Settings
 
 // hubPort is the instance of ports.yaml that the daemon writes MachineFindings as.
 const hubPort = ModuleName
@@ -364,16 +363,9 @@ func (m *findings) write(h sio.Hub) {
 	}
 	fs := make([]msg.Finding, 0, len(m.list))
 	for _, id := range slices.Sorted(maps.Keys(m.list)) {
-		f := m.list[id].Finding
-		f.Type, f.V = "finding", msg.Version("finding")
-		fs = append(fs, f)
+		fs = append(fs, m.list[id].Finding)
 	}
-	levels, _ := port.Read(settingsName) // not to be read: the levels as they are
-	ms := make([]msg.Message, 0, len(fs))
-	for _, f := range api.Leveled(fs, levels) {
-		ms = append(ms, &f)
-	}
-	_ = port.Write(MachineFindings, ms...)
+	_ = host.WriteFindings(port, MachineFindings, fs)
 }
 
 // finding keeps f as a machine finding, in place of that of its ID, and writes it into every open workspace.
