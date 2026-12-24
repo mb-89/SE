@@ -4,13 +4,13 @@ import (
 	"maps"
 	"slices"
 
-	"se/internal/sedoc"
+	"se/internal/derived/place"
 )
 
 // without gives v without the value at the path p; a list with a wrong plain entry is left out whole.
 func without(v any, p []any) any {
 	if len(p) > 0 {
-		if old, err := sedoc.ValueAt(v, p); err != nil {
+		if old, err := place.Get(v, p); err != nil {
 			return v
 		} else if _, isMap := old.(map[string]any); !isMap {
 			if _, isEntry := p[len(p)-1].(int); isEntry {
@@ -21,7 +21,7 @@ func without(v any, p []any) any {
 	if len(p) == 0 {
 		return map[string]any{}
 	}
-	return sedoc.Without(v, p)
+	return place.Without(v, p)
 }
 
 // with gives v with x at the path p; an object on the way that is not there is made.

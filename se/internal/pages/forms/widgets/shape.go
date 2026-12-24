@@ -15,7 +15,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/errors"
 
-	"se/internal/sedoc"
+	"se/internal/derived/place"
 )
 
 // gone is the kind of a value at a place that the template does not have.
@@ -45,7 +45,7 @@ type reader struct {
 	loose  []any          // documents that a shape was read from when clean did not give one
 }
 
-func (r *reader) unify(v any) cue.Value { return r.schema.Unify(sedoc.CUEValue(r.schema.Context(), v)) }
+func (r *reader) unify(v any) cue.Value { return r.schema.Unify(place.Value(r.schema.Context(), v)) }
 
 // rounds bounds the search for wrong values: each round can show some that the last one hid.
 const rounds = 8
@@ -54,15 +54,15 @@ const rounds = 8
 // away the fields that depend on it.
 func (r *reader) sound(doc any, problems []Problem) any {
 	for _, p := range problems {
-		if at := sedoc.PathIn(doc, sedoc.SplitPointer(p.Pointer)); len(at) > 0 {
+		if at := place.In(doc, place.Names(p.Pointer)); len(at) > 0 {
 			doc = without(doc, at)
 		}
 	}
 	for range rounds {
 		found := false
 		for _, e := range errors.Errors(r.unify(doc).Validate(cue.All())) {
-			if at := sedoc.PathOfError(doc, e.Path()); len(at) > 0 {
-				if _, err := sedoc.ValueAt(doc, at); err == nil {
+			if at := place.OfError(doc, e.Path()); len(at) > 0 {
+				if _, err := place.Get(doc, at); err == nil {
 					doc, found = without(doc, at), true
 				}
 			}
@@ -85,23 +85,23 @@ func (r *reader) root() []*node {
 func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 	full := bare
 	if !loosely {
-		full = sedoc.FieldAt(r.whole, p)
+		full = place.At(r.whole, p)
 	}
-	names := sedoc.FieldNames(bare)
+	names := place.Fields(bare)
 	declared := len(names)
-	for _, n := range sedoc.FieldNames(full) {
+	for _, n := range place.Fields(full) {
 		if !slices.Contains(names, n) {
 			names = append(names, n)
 		}
 	}
-	held, _ := sedoc.ValueAt(r.inst, p)
+	held, _ := place.Get(r.inst, p)
 	values, _ := held.(map[string]any)
-	decl := sedoc.FieldNames(sedoc.FieldAt(r.schema, p))
+	decl := place.Fields(place.At(r.schema, p))
 	var out []*node
 	for i, name := range names {
-		v, mark := sedoc.FieldOf(sedoc.FieldAt(r.without(append(slices.Clone(p), name)), p), name)
+		v, mark := place.Field(place.At(r.without(append(slices.Clone(p), name)), p), name)
 		if !v.Exists() && i < declared {
-			v, mark = sedoc.FieldOf(bare, name)
+			v, mark = place.Field(bare, name)
 		}
 		if !v.Exists() {
 			continue // only the document has it: an open struct, or a place that is gone
@@ -124,7 +124,7 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 		if slices.ContainsFunc(out, func(n *node) bool { return n.Name == name }) {
 			continue
 		}
-		n := &node{Field: Field{Name: name, Pointer: sedoc.Pointer(append(slices.Clone(p), name)), Kind: Nothing, Label: name},
+		n := &node{Field: Field{Name: name, Pointer: place.Pointer(append(slices.Clone(p), name)), Kind: Nothing, Label: name},
 			kind: gone, value: values[name], has: true}
 		if loosely || open(full) {
 			n.kind, n.waits = Nothing, loosely
@@ -136,8 +136,8 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 
 // node gives the node of the field at the path p, whose shape without its value is v.
 func (r *reader) node(p []any, name string, v cue.Value) *node {
-	n := &node{Field: Field{Name: name, Pointer: sedoc.Pointer(p), Help: help(v)}}
-	held, err := sedoc.ValueAt(r.inst, p)
+	n := &node{Field: Field{Name: name, Pointer: place.Pointer(p), Help: help(v)}}
+	held, err := place.Get(r.inst, p)
 	n.value, n.has = held, err == nil
 	loosely := false
 	if v.IncompleteKind() == cue.BottomKind {
@@ -178,11 +178,11 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		n.unfit, n.one = n.has && !isList, singular(name)
 		for i := range list {
 			ip := append(slices.Clone(p), i)
-			it := &node{Field: Field{Pointer: sedoc.Pointer(ip), Kind: Group}, kind: Group, value: list[i], has: true}
+			it := &node{Field: Field{Pointer: place.Pointer(ip), Kind: Group}, kind: Group, value: list[i], has: true}
 			if _, isMap := list[i].(map[string]any); !isMap {
 				it.unfit = true
 			} else {
-				bare := sedoc.FieldAt(r.without(ip), ip)
+				bare := place.At(r.without(ip), ip)
 				it.sub = r.fields(ip, bare, false)
 			}
 			it.Label = itemLabel(it.sub, n.one, i)
@@ -201,7 +201,7 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 // next gives the fields of the item that the list at the path p does not have yet, with the pointer index "-". The list
 // gets one more, empty item, so that the item's fields can come from the rest of the document.
 func (r *reader) next(p []any, list cue.Value) []*node {
-	held, _ := sedoc.ValueAt(r.clean, p)
+	held, _ := place.Get(r.clean, p)
 	have, _ := held.([]any)
 	saved := *r
 	defer func() { *r = saved }()
@@ -213,12 +213,12 @@ func (r *reader) next(p []any, list cue.Value) []*node {
 	}
 	r.whole = r.unify(r.clean)
 	ip := append(slices.Clone(p), len(have))
-	bare := sedoc.FieldAt(r.whole, ip)
+	bare := place.At(r.whole, ip)
 	if !bare.Exists() {
 		bare = list.LookupPath(cue.MakePath(cue.AnyIndex))
 	}
 	ns := r.fields(ip, bare, false)
-	from, to := sedoc.Pointer(ip), sedoc.Pointer(append(slices.Clone(p), "-"))
+	from, to := place.Pointer(ip), place.Pointer(append(slices.Clone(p), "-"))
 	var rename func(ns []*node)
 	rename = func(ns []*node) {
 		for _, n := range ns {
@@ -233,7 +233,7 @@ func (r *reader) next(p []any, list cue.Value) []*node {
 
 // without gives the template unified with the sound document without the value at the path p.
 func (r *reader) without(p []any) cue.Value {
-	if _, err := sedoc.ValueAt(r.clean, p); err != nil {
+	if _, err := place.Get(r.clean, p); err != nil {
 		return r.whole
 	}
 	return r.unify(without(r.clean, p))
@@ -242,7 +242,7 @@ func (r *reader) without(p []any) cue.Value {
 // loosely gives the shape at the path p from a document that lacks the unfinished items of other lists: one criterion
 // without its key hides the marks of all. It gives no value when no such item is to blame.
 func (r *reader) loosely(p []any) cue.Value {
-	shape := func(doc any) cue.Value { return sedoc.FieldAt(r.unify(without(doc, p)), p) }
+	shape := func(doc any) cue.Value { return place.At(r.unify(without(doc, p)), p) }
 	for _, l := range r.loose {
 		if v := shape(l); v.IncompleteKind() != cue.BottomKind {
 			return v
@@ -259,7 +259,7 @@ func (r *reader) loosely(p []any) cue.Value {
 			}
 		case []any:
 			for i := range x {
-				if at := append(slices.Clone(q), i); !under(p, q) && sedoc.FieldAt(r.whole, at).Validate(cue.Concrete(true)) != nil {
+				if at := append(slices.Clone(q), i); !under(p, q) && place.At(r.whole, at).Validate(cue.Concrete(true)) != nil {
 					lost = append(lost, at)
 				}
 			}
@@ -270,7 +270,7 @@ func (r *reader) loosely(p []any) cue.Value {
 		doc := r.clean
 		for _, at := range slices.Backward(lost) { // from the end, so that each still has its index
 			list, i := at[:len(at)-1], at[len(at)-1].(int)
-			held, _ := sedoc.ValueAt(doc, list)
+			held, _ := place.Get(doc, list)
 			doc = with(doc, list, slices.Delete(slices.Clone(held.([]any)), i, i+1))
 		}
 		return doc

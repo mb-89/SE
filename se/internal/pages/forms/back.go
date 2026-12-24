@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/derived/place"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
 )
@@ -40,9 +41,9 @@ func naming(row any) (field, name string) {
 	return "", ""
 }
 
-// place gives the index in old of the row i of now: the one row with its name, or, for a row without a name, the one at
+// rowOf gives the index in old of the row i of now: the one row with its name, or, for a row without a name, the one at
 // its place in a list of the same length. fresh says that the row is a new one: every row of old is still in now.
-func place(now, old []any, i int) (at int, found, fresh bool) {
+func rowOf(now, old []any, i int) (at int, found, fresh bool) {
 	in := func(rows []any, k, name string) (at, n int) {
 		for j, r := range rows {
 			if under(r, k) == any(name) {
@@ -90,7 +91,7 @@ func back(now, old any, ts []string) any {
 		was, _ := old.([]any)
 		out := slices.Clone(x)
 		k, _ := naming(x[i])
-		j, found, fresh := place(x, was, i)
+		j, found, fresh := rowOf(x, was, i)
 		switch {
 		case len(ts) == 2 && ts[1] == k && len(was) > 0: // the name itself is wrong: only the old list knows the row
 			return old
@@ -140,7 +141,7 @@ func follows(now, was, answers any) bool {
 		}
 		for i := range x {
 			before := any(none{})
-			if j, found, _ := place(m, w, i); found {
+			if j, found, _ := rowOf(m, w, i); found {
 				before = w[j]
 			}
 			if !follows(x[i], before, m[i]) {
@@ -167,7 +168,7 @@ func join(was, now, answers any, at string, lost *[]widgets.Problem) any {
 			maps.Copy(keys, a)
 			out := map[string]any{}
 			for _, k := range slices.Sorted(maps.Keys(keys)) {
-				v := join(under(was, k), under(x, k), under(a, k), at+"/"+sedoc.EscapeKey(k), lost)
+				v := join(under(was, k), under(x, k), under(a, k), at+"/"+place.Escape(k), lost)
 				if v != any(none{}) {
 					out[k] = v
 				}

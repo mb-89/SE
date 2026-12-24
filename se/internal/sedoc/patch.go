@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+
+	"se/internal/derived/place"
 )
 
 // Op is one operation of a patch.
@@ -63,7 +65,7 @@ func tokens(p string) ([]string, error) {
 	if p != "" && !strings.HasPrefix(p, "/") {
 		return nil, fmt.Errorf("the pointer %q does not start with /", p)
 	}
-	return SplitPointer(p), nil
+	return place.Names(p), nil
 }
 
 // get gives the value at the pointer p of doc.
@@ -72,7 +74,7 @@ func get(doc any, p string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ValueAt(doc, ts)
+	return place.Get(doc, ts)
 }
 
 // change does the add, replace or remove o at the tokens ts of cur, and gives the new cur.
@@ -99,7 +101,7 @@ func change(cur any, ts []string, o Op) (any, error) {
 		x[t] = nv
 		return x, nil
 	case []any:
-		i, err := listIndex(t, len(x), last && o.Op == "add")
+		i, err := place.Index(t, len(x), last && o.Op == "add")
 		if err != nil {
 			return nil, err
 		}

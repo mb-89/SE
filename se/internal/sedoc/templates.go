@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/derived/place"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -179,7 +180,7 @@ func (t *Template) Next(d Doc) string {
 	if len(open) == 0 {
 		return "; nothing is open: doc/patch with the state complete ends it"
 	}
-	order := FieldNames(t.schema) // a field can rest on one that the template has before it
+	order := place.Fields(t.schema) // a field can rest on one that the template has before it
 	top := func(e Error) int {
 		name, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
 		return slices.Index(order, name)

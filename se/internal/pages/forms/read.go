@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/derived/place"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
@@ -224,7 +225,7 @@ func keeps(now, answers map[string]any) []bad {
 }
 
 // tokens gives the keys and indices of a JSON Pointer.
-func tokens(p string) []string { return sedoc.SplitPointer(p) }
+func tokens(p string) []string { return place.Names(p) }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)
 

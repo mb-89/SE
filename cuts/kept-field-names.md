@@ -4,4 +4,4 @@
 - **For whom:** a user waits less for a write; the texts are the same.
 - **Does the kept answer follow its inputs?** They are the template and the path. A template never changes after it is loaded, and the path is the key. `TestKeptNamesAreThoseOfTheTemplate` holds
   both and the bound.
-- **How it comes back:** `order` calls `FieldNames(t.at(p))`.
+- **How it comes back:** `order` calls `place.Fields(t.at(p))`.

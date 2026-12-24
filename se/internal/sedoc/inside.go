@@ -5,6 +5,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
+
+	"se/internal/derived/place"
 )
 
 // CUE names a list or an object with a wrong value in it as one wrong place. This file goes into it, so that the error
@@ -29,8 +31,8 @@ func (t *Template) inside(p []any, v any) []wrong {
 		return nil
 	}
 	var out []wrong
-	walk(tmpl.Unify(CUEValue(t.ctx, v)), tmpl, p, func(at []any, msg string) {
-		if len(at) > len(p) && !slices.ContainsFunc(out, func(o wrong) bool { return Pointer(o.at) == Pointer(at) }) {
+	walk(tmpl.Unify(place.Value(t.ctx, v)), tmpl, p, func(at []any, msg string) {
+		if len(at) > len(p) && !slices.ContainsFunc(out, func(o wrong) bool { return place.Pointer(o.at) == place.Pointer(at) }) {
 			out = append(out, wrong{at, msg}) // a disjunction gives one message per choice
 		}
 	})
@@ -66,7 +68,7 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 				case cue.RequiredConstraint:
 					add(p, "field is required but not present")
 				default:
-					sub, _ := FieldOf(tmpl, sel.Unquoted())
+					sub, _ := place.Field(tmpl, sel.Unquoted())
 					walk(it.Value(), sub, p, add)
 				}
 			}
@@ -80,7 +82,7 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 func walkList(v, tmpl cue.Value, at []any, add func([]any, string)) bool {
 	found := false
 	for i, e := range elements(v) {
-		walk(e, FieldAt(tmpl, []any{i}), append(slices.Clone(at), any(i)), func(p []any, m string) {
+		walk(e, place.At(tmpl, []any{i}), append(slices.Clone(at), any(i)), func(p []any, m string) {
 			found = true
 			add(p, m)
 		})
