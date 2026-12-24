@@ -243,6 +243,9 @@ func (g files) Remove(p string, by string) error {
 func (g files) Look(p string, most int) (int64, []byte, error) {
 	return ask2(g.may, Call{g.thing(p), "Look", false, []string{p}}, func() (int64, []byte, error) { return g.Files.Look(p, most) })
 }
+func (g files) Stamp(p string) (string, error) {
+	return ask(g.may, Call{g.thing(p), "Stamp", false, []string{p}}, func() (string, error) { return g.Files.Stamp(p) })
+}
 func (g files) RemoveAll(dir, by string) error {
 	return do(g.may, Call{g.thing(dir), "RemoveAll", true, []string{dir}}, func() error { return g.Files.RemoveAll(dir, by) })
 }
