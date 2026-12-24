@@ -471,12 +471,9 @@ func (b *book) sessions(r Report) note {
 	s := bluf(fmt.Sprintf("This report read %s. %s missing.", sources(r), sentenceStart(learn.Count(len(r.Missing), "source is", "sources are")))) +
 		"It read from " + from + ".\n\n"
 	if len(r.Chats) > 0 {
-		var work time.Duration
-		for _, c := range r.Chats {
-			work += c.Work()
-		}
+		whole := float64(max(work(r.Chats), 1))
 		s += "## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, each(r.Chats, func(c Chat) []string {
-			return []string{c.ID, percent(float64(c.Work()) / float64(max(work, 1))), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), cmp.Or(c.Version, "?")}
+			return []string{c.ID, percent(float64(c.Work()) / whole), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), cmp.Or(c.Version, "?")}
 		})) + "\n"
 	}
 	return note{slug: "sessions", title: "What this report read", body: s + repository(r.Repo) + "## Missing\n\n" + b.missing(r.Missing, "No log is missing.")}

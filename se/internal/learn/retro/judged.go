@@ -73,13 +73,10 @@ func (f Finding) decision() bool { return strings.HasPrefix(f.Action, choiceMark
 
 // Unfiled counts the findings that go into an issue and have none: those with one good way (F22.d). The
 // ad hoc scripts and what was done again wait for the person.
-func Unfiled(cs []Class) int {
-	n := 0
+func Unfiled(cs []Class) (n int) {
 	for _, c := range cs {
-		for _, f := range c.Findings {
-			if f.Issue == 0 && !f.decision() && !here(c.Name) && !waits(c.Name) {
-				n++
-			}
+		if !here(c.Name) && !waits(c.Name) {
+			n += len(where(c.Findings, func(f Finding) bool { return f.Issue == 0 && !f.decision() }))
 		}
 	}
 	return n
@@ -95,12 +92,12 @@ const choiceMark = "[["
 
 // Each gives the class with f done to each of its texts.
 func (c Class) Each(f func(string) string) Class {
-	c.Name, c.Findings = f(c.Name), slices.Clone(c.Findings)
-	for i, x := range c.Findings {
-		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
-		c.Findings[i] = x
-	}
-	return c
+	return Class{f(c.Name), each(c.Findings, func(x Finding) Finding { return x.each(f) })}
+}
+
+func (x Finding) each(f func(string) string) Finding {
+	x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
+	return x
 }
 
 var keyForm = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -108,9 +105,9 @@ var keyForm = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 // settle takes the ways out that change nothing or that stand there twice. With one way left, it is the action. It gives the
 // faults of the finding.
 func (j *judged) settle() (faults []string) {
-	for _, x := range []struct{ name, text string }{{"class", j.Class}, {"what", j.What}, {"evidence", j.Evidence}} {
-		if x.text == "" {
-			faults = append(faults, "no "+x.name)
+	for _, x := range [][2]string{{"class", j.Class}, {"what", j.What}, {"evidence", j.Evidence}} {
+		if x[1] == "" {
+			faults = append(faults, "no "+x[0])
 		}
 	}
 	d := j.Decision
@@ -207,11 +204,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	if len(in) == 0 {
 		return nil, nil, 0, refuse("there is none")
 	}
-	out := make([]Class, len(cs))
-	for i, c := range cs {
-		c.Findings = slices.Clone(c.Findings)
-		out[i] = c
-	}
+	out := each(cs, func(c Class) Class { return Class{c.Name, slices.Clone(c.Findings)} })
 	last := len(ds) // AnythingElse stays the last one
 	for last > 0 && ds[last-1].ID == AnythingElse {
 		last--

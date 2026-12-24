@@ -58,8 +58,7 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli
 	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), learn.ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+BenchSample+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
-	ref := x.Clock.Reference().Seconds()
-	scale := 1.0
+	ref, scale := x.Clock.Reference().Seconds(), 1.0
 	if ref > 0 {
 		scale = referenceTime / ref
 	}

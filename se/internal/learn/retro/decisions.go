@@ -98,14 +98,11 @@ func Decisions(r Report) []Decision {
 // Each gives the decision with f done to each of its texts.
 func (d Decision) Each(f func(string) string) Decision {
 	d.Title, d.Says, d.Today = f(d.Title), f(d.Says), f(d.Today)
-	d.Findings, d.Options, d.Criteria = slices.Clone(d.Findings), slices.Clone(d.Options), slices.Clone(d.Criteria)
+	d.Options, d.Criteria = slices.Clone(d.Options), slices.Clone(d.Criteria)
 	for i := range d.Criteria {
 		d.Criteria[i].Label = f(d.Criteria[i].Label)
 	}
-	for i, x := range d.Findings {
-		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
-		d.Findings[i] = x
-	}
+	d.Findings = each(d.Findings, func(x Finding) Finding { return x.each(f) })
 	for i := range d.Options {
 		d.Options[i].Text = f(d.Options[i].Text)
 	}
