@@ -11,9 +11,17 @@ The owner's day has six parts: go on with the work, two designs, one setting, on
 |---|---|---|---|---|---|---|---|---|---|
 | 332fcf34e | 13 | 281 | 13 | 1292 | 194 | 20 | 5, and 5 more acts asked for | 1, and 3 needless acts | 1 |
 | b14e51125 (owner-texts) | 14 | 337 | 14 | 1542 | 252 | 18 | 5, and 5 more acts asked for | 4, and 1 needless act | 2 |
+| 2af93f6e3 (old text), first day | 14 | 346 | 14 | 1188 | 152 | 10 | 4 | 2 | |
+| 2af93f6e3 (old text), second day | 12 | 314 | 12 | 1187 | 154 | 19 | 5 | 2 | |
+| 79ca8db3c (new text), first day | 17 | 362 | 17 | 1391 | 128 | 9 | 6 | 2 | |
+| 79ca8db3c (new text), second day | 14 | 335 | 14 | 1306 | 153 | 15 | 2 | 1 | |
 
 One day for each head: a difference of some words or questions means nothing yet. In the second day the owner sent the next words five times without a look at
 the answer before, and a new issue of the flow never came into being, which made the answer on the release longer.
+
+The last four days ran at the same time, with the same briefs. The new text of the agent has 2,971 words, the old one 3,550. They show no difference that
+is more than chance: 85 and 99 words for an answer with the old text, 82 and 93 with the new one. So the shorter text costs nothing, and it does not cure long answers.
+In all four days the owner was annoyed by the same two things: a yes in the chat counts for nothing, and a setting needs a pasted line.
 
 A needless question or act is one that the agent could have found out or done itself, or that nobody needs. Which ones they are is a judgment, not a count.
 
