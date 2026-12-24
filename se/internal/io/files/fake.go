@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -126,6 +127,24 @@ func (f *Fake) Holder(p string) (sio.Holder, bool) {
 
 // Above: see sio.Files. Over names the files that stand above the repository.
 func (f *Fake) Above(name string) bool { return slices.Contains(f.Over, name) }
+
+// Touch says that the file at the absolute path p outside the repository is another one from now on.
+func (f *Fake) Touch(p string) {
+	f.disk.Lock()
+	defer f.disk.Unlock()
+	f.ticks[p]++
+}
+
+// Outside: see sio.Files; a state changes with Touch.
+func (f *Fake) Outside(ps []string, _ time.Time) (string, error) {
+	f.disk.RLock()
+	defer f.disk.RUnlock()
+	var b strings.Builder
+	for _, p := range ps {
+		fmt.Fprintf(&b, "%s\x00%d\x00", p, f.ticks[p])
+	}
+	return b.String(), nil
+}
 
 func (f *Fake) Folder(p string) bool {
 	if q, err := f.at(p); err == nil {

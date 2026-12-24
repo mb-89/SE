@@ -732,8 +732,8 @@ func (r *Real) index() (string, error) {
 // person or the agent at that moment would fail. The copy keeps the time of the index: git takes a file for unchanged
 // when its entry is older than the index. With no copy (copied is false), git reads the index itself. The variable
 // GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the index of the
-// submodule, and would write it again.
-func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
+// submodule, and would write it again. status says that the only call is a git status, which can settle the copy by itself.
+func (r *Real) ownIndex(index string, status bool) (git gitFunc, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
 	git = func(stdin string, args ...string) (string, error) { return r.gitWith(env, stdin, args...) }
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
@@ -765,9 +765,16 @@ func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	if from == settled {
 		return exact, true, done
 	}
-	// the copy must be of a later second than the index
-	if now := time.Now(); !tried && now.Sub(at) > 2*time.Second && racy(b, at, now) > racyMost && settle(exact, own, index, settled) {
-		return exact, true, done
+	if now := time.Now(); !tried && laterSecond(at, now) && racy(b, at, now) > racyMost {
+		if status && !submodules(b) {
+			return r.settling(env, own, index, settled), true, done
+		}
+		look := func() { // an error tells of a changed file
+			_, _ = exact("", "update-index", "-q", "--refresh", "--force-write-index")
+		}
+		if settle(look, own, index, settled) {
+			return exact, true, done
+		}
 	}
 	return git, true, done
 }
@@ -812,7 +819,7 @@ func (r *Real) Changed(base string) ([]string, error) {
 			return nil, err
 		}
 	}
-	git, copied, done := r.ownIndex(index)
+	git, copied, done := r.ownIndex(index, false)
 	defer done()
 	diff := func() ([]string, error) {
 		d, err := git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
