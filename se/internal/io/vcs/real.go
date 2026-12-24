@@ -609,17 +609,19 @@ func trailed(ls []link, ref, key string) (cs []sio.Commit, from []string, err er
 // git log -1 where that does not say what its trailers are. No process starts for a commit that a part of SE read before.
 func (r *Real) Head(ref string) (sio.Commit, error) {
 	ref = cmp.Or(ref, "HEAD")
-	at, err := r.id(ref)
+	id, err := r.id(ref)
 	if errors.Is(err, errMissing) {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	if err != nil || !isID(at) {
-		at = ref
-	} else if o, err := r.object(at); err == nil && o.sure {
+	out, log := "", []string{"log", "-1", "--format=" + format}
+	if err != nil { // git tells what ref is
+		out, err = r.git("", append(log, ref, "--")...)
+	} else if o, no := r.object(id); no == nil && o.sure {
 		o.Trailers = slices.Clone(o.Trailers)
 		return o.Commit, nil
+	} else {
+		out, err = r.said(id, log, []string{"--"})
 	}
-	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
 	}
@@ -628,7 +630,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
 	c, err := commitOf(f)
-	if err == nil && at == c.ID {
+	if err == nil && c.ID == id {
 		r.facts().keepObject(object{c, true})
 	}
 	return c, err
