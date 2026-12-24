@@ -31,8 +31,8 @@ type Allowed struct {
 	Quick bool     // the sentinel waits
 }
 
-// AllowedIn gives what the settings of the chat allow.
-func AllowedIn(x sio.IO, chat string) Allowed {
+// allowedIn gives what the settings of the chat allow.
+func allowedIn(x sio.IO, chat string) Allowed {
 	const size = 1024
 	ls := state.Read(x, state.Schema{LimitKey: size, LargeKey: ""}, chat)
 	v, _ := ls.Get(LimitKey)

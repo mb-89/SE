@@ -101,7 +101,7 @@ func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Take
 			small = slices.DeleteFunc(slices.Clone(small), func(p string) bool { return slices.Contains(held, p) })
 		}
 	}
-	return look(x, bases, small, all, AllowedIn(x, chat))
+	return look(x, bases, small, all, allowedIn(x, chat))
 }
 
 // staged gives the files of a commit as the index has them: another program can have changed them on the disk since.
@@ -163,7 +163,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		return Sends{}, err
 	}
 	out := Sends{All: c.All}
-	allowed := AllowedIn(x, chat)
+	allowed := allowedIn(x, chat)
 	now := x
 	now.Files = committed{x.Files, x.VCS, id}
 	hit := map[string][]sio.Carried{}
@@ -271,7 +271,7 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
 		return slices.Contains(untracked, p) || slices.Contains(changed, p)
 	})
-	allowed := AllowedIn(x, chat)
+	allowed := allowedIn(x, chat)
 	allowed.Quick = true
 	out, err := hidden(x, "HEAD", all)
 	if err != nil { // nobody knows whether HEAD holds them, so each counts as new
@@ -281,12 +281,12 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
-func Added(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, error) {
+func Added(x sio.IO, base string, files []string, chat string) ([]Taken, error) {
 	var bases []string
 	if base != "" {
 		bases = []string{base}
 	}
-	return look(x, bases, files, files, allowed)
+	return look(x, bases, files, files, allowedIn(x, chat))
 }
 
 // look gives the entries of the private and the derived files among files, and of the heavy ones among all. bases are the commits whose

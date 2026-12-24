@@ -279,11 +279,6 @@ func (o *Owner) leave() error {
 	return err
 }
 
-// layers gives the settings in force in the project, as the owner read them last.
-func (o *Owner) layers() state.Layers {
-	return runOn(o.x, o.project).Layers("")
-}
-
 // judge makes the trace again when a node changed, and keeps what the rules of the graph find in it, when that is not what
 // was kept last. It reads no file, and asks Git nothing. The caller holds o.mu.
 func (o *Owner) judge() error {
@@ -293,7 +288,7 @@ func (o *Owner) judge() error {
 	g := trace.NewGraph(o.nodes())
 	g.InModule = runOn(o.x, o.project).inModule
 	found := g.Judged()
-	now := finds.AtLevel(o.layers(), found)
+	now := finds.AtLevel(runOn(o.x, o.project).Layers(""), found)
 	if o.kept == nil || !slices.Equal(o.kept, now) {
 		if err := finds.Renew(o.x, trace.GraphIDs(), now); err != nil {
 			return err
@@ -339,7 +334,7 @@ func (o *Owner) look() error {
 	}
 	var now []finds.Finding
 	if len(open) > 0 {
-		if now = finds.AtLevel(o.layers(), looks.LookFound(open)); len(now) == 0 {
+		if now = finds.AtLevel(runOn(o.x, o.project).Layers(""), looks.LookFound(open)); len(now) == 0 {
 			open = nil
 		}
 	}

@@ -54,11 +54,14 @@ var (
 	abbrev = regexp.MustCompile(`(?i)(?:\b(?:cf|e\.g|i\.e|vs|etc|approx|no)|\b[a-z])\.$`)
 )
 
-// unit is one thing to read: a sentence, a list item or a table cell, with the lines its characters come from.
+// unit is one thing to read: a sentence, a list item or a table cell. It keeps its line ends, and begins at line.
 type unit struct {
-	text  string
-	lines []int // lines[i] is the line of text[i]
+	text string
+	line int
 }
+
+// part gives the text of u from a to b.
+func (u unit) part(a, b int) unit { return unit{u.text[a:b], u.line + strings.Count(u.text[:a], "\n")} }
 
 // Check gives the findings of the Markdown file p with the content data, in the order of their lines. Front
 // matter, fenced code and code spans are skipped (R1). A sentence has at most one finding; a second finding of one
@@ -75,7 +78,7 @@ func Check(p string, data []byte) []msg.Finding {
 		if rule == "" {
 			continue
 		}
-		line := u.lines[loc[0][1]-1] // the line where the reference ends
+		line := u.part(loc[0][1], len(u.text)).line // where the reference ends
 		f := finds.New(rule, "warning", p, line, "", cause, expectation, remedy)
 		if seen[f.ID] {
 			continue
@@ -91,7 +94,7 @@ func Check(p string, data []byte) []msg.Finding {
 func judge(u unit, loc [][]int) (rule, cause string) {
 	first := u.text[loc[0][0]:loc[0][1]]
 	masked := mask(u.text, loc)
-	sentence := strings.TrimSpace(u.text)
+	sentence := strings.TrimSpace(strings.ReplaceAll(u.text, "\n", " "))
 	if deferral.MatchString(masked) {
 		return Defers, fmt.Sprintf("the sentence %q sends the reader to %s", clip(sentence), first)
 	}
@@ -156,20 +159,17 @@ func clip(s string) string {
 func units(doc string) []unit {
 	lines := strings.Split(strings.ReplaceAll(doc, "\r\n", "\n"), "\n")
 	var out []unit
-	var block []unit // the lines of the paragraph that is open, as units of one line
+	var block []string // the lines of the paragraph that is open
+	first := 0         // its first line
 	flush := func() {
-		if len(block) > 0 {
-			out = append(out, sentences(join(block))...)
-		}
+		out = append(out, sentences(unit{strings.Join(block, "\n"), first})...)
 		block = nil
 	}
 	start := 0
-	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
-		for i := 1; i < len(lines); i++ {
-			if strings.TrimSpace(lines[i]) == "---" {
-				start = i + 1
-				break
-			}
+	if rule := func(l string) bool { return strings.TrimSpace(l) == "---" }; rule(lines[0]) {
+		start = slices.IndexFunc(lines[1:], rule) + 2
+		if start == 1 { // no second one: it is no front matter
+			start = 0
 		}
 	}
 	var open string // the fence that is open
@@ -201,7 +201,10 @@ func units(doc string) []unit {
 			if body != l || heading.MatchString(l) {
 				flush()
 			}
-			block = append(block, unitOf(body, n))
+			if len(block) == 0 {
+				first = n
+			}
+			block = append(block, strings.TrimSpace(body))
 		}
 	}
 	flush()
@@ -219,35 +222,15 @@ func strip(l string) string {
 	return mdLink.ReplaceAllString(l, "$1")
 }
 
-// unitOf gives the text s of the line as one thing to read.
-func unitOf(s string, line int) unit {
-	s = strings.TrimSpace(s)
-	return unit{text: s, lines: slices.Repeat([]int{line}, len(s))}
-}
-
 // cells gives the cells of a table row at line n; the separator row gives none.
 func cells(t string, n int) []unit {
 	var out []unit
 	for _, c := range strings.Split(strings.Trim(t, "|"), "|") {
 		if strings.Trim(c, "-: ") != "" {
-			out = append(out, unitOf(c, n))
+			out = append(out, unit{strings.TrimSpace(c), n})
 		}
 	}
 	return out
-}
-
-// join makes one unit of the lines of a paragraph.
-func join(b []unit) unit {
-	var u unit
-	for i, x := range b {
-		if i > 0 {
-			u.text += " "
-			u.lines = append(u.lines, x.lines[0])
-		}
-		u.text += x.text
-		u.lines = append(u.lines, x.lines...)
-	}
-	return u
 }
 
 // sentences cuts a unit at each full stop, question mark or exclamation mark that ends a sentence.
@@ -256,16 +239,14 @@ func sentences(u unit) []unit {
 	from := 0
 	for i := 0; i < len(u.text); i++ {
 		c := u.text[i]
-		if (c == '.' || c == '!' || c == '?') && (i+1 == len(u.text) || u.text[i+1] == ' ') &&
+		if (c == '.' || c == '!' || c == '?') && (i+1 == len(u.text) || u.text[i+1] == ' ' || u.text[i+1] == '\n') &&
 			!abbrev.MatchString(u.text[from:i+1]) {
-			out = append(out, slice(u, from, i+1))
+			out = append(out, u.part(from, i+1))
 			from = i + 1
 		}
 	}
 	if from < len(u.text) {
-		out = append(out, slice(u, from, len(u.text)))
+		out = append(out, u.part(from, len(u.text)))
 	}
 	return out
 }
-
-func slice(u unit, a, b int) unit { return unit{text: u.text[a:b], lines: u.lines[a:b]} }

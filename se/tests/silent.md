@@ -8,7 +8,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | --- | --- | --- |
 | `checks/ahead.go ahead: t.X.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
 | `checks/edits/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
-| `checks/takes/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
+| `checks/takes/big.go allowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
 | `checks/takes/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
 | `checks/takes/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
 | `checks/takes/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |

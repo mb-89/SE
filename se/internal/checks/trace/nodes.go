@@ -383,7 +383,7 @@ func (g *Graph) clip() {
 	for i, n := range g.Nodes {
 		out[i] = n.Later
 	}
-	rests := map[int][]int{} // of a node that left: the nodes that it hangs on
+	hung := make([][]Edge, len(g.Nodes)) // of a node: those that left, and hang on it
 	for grew := true; grew; {
 		grew = false
 		for i, n := range g.Nodes {
@@ -399,14 +399,21 @@ func (g *Graph) clip() {
 			}
 			if len(on) > 0 && all {
 				out[i], grew = true, true
-				rests[i] = on
+				for _, to := range on {
+					hung[to] = append(hung[to], Edge{To: i})
+				}
 			}
 		}
 	}
 	g.Hangs = map[string][]string{}
 	for i, n := range g.Nodes {
 		if n.Later {
-			g.Hangs[n.ID] = g.leaves(i, rests)
+			var with []string // what left because this one did, step by step
+			for _, h := range g.Reach(i, hung) {
+				with = append(with, g.Nodes[h].ID)
+			}
+			slices.Sort(with)
+			g.Hangs[n.ID] = with
 		}
 	}
 	var stay []Node
@@ -420,23 +427,6 @@ func (g *Graph) clip() {
 	g.Nodes = stay
 	slices.Sort(g.Clipped)
 	index()
-}
-
-// leaves gives the IDs of what left because the node with the mark did: what hangs on it, step by step, sorted.
-func (g *Graph) leaves(marked int, rests map[int][]int) []string {
-	with := map[int]bool{marked: true}
-	var ids []string
-	for grew := true; grew; {
-		grew = false
-		for i, on := range rests {
-			if !with[i] && slices.ContainsFunc(on, func(to int) bool { return with[to] }) {
-				with[i], grew = true, true
-				ids = append(ids, g.Nodes[i].ID)
-			}
-		}
-	}
-	slices.Sort(ids)
-	return ids
 }
 
 // InBacklog says whether the ID names something that is clipped, or a facet of it.

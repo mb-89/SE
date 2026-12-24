@@ -618,7 +618,7 @@ func (m *midway) Update(p, owner string, fn func([]byte) ([]byte, error)) error 
 func TestARunBesideTheOwnerLeavesNoOldFinding(t *testing.T) {
 	for what, run := range map[string]func(x sio.IO){
 		"se check":         func(x sio.IO) { Check(x, []string{"docs/a.md"}) },
-		"the check of all": func(x sio.IO) { _ = First(x, 0) },
+		"the check of all": func(x sio.IO) { _ = First(x, true) },
 	} {
 		t.Run(what, func(t *testing.T) {
 			for at := 1; ; at++ {

@@ -100,14 +100,14 @@ func grouped(found []finds.Finding) string {
 		for _, l := range lines(examples) {
 			out = append(out, "  "+l)
 		}
-		if most := folders(fs); len(most) > 1 {
+		if most, n := folders(fs); len(most) > 1 {
 			var each []string
 			for _, m := range most {
-				each = append(each, fmt.Sprintf("%s %d", m.path, m.n))
+				each = append(each, fmt.Sprintf("%s %d", m, n[m]))
 			}
 			out = append(out, "  where: "+strings.Join(say.First(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
-				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
+				next = id + " " + most[len(most)-1] // the smallest place of the most frequent rule: a start that ends soon
 			}
 		}
 	}
@@ -120,30 +120,19 @@ func grouped(found []finds.Finding) string {
 		"a release needs every finding closed, the warnings too"), "\n")
 }
 
-// placeCount is a file or a folder, and how many findings it holds.
-type placeCount struct {
-	path string
-	n    int
-}
-
-// folders gives the places below the folder that holds all of fs, those with the most findings first.
-func folders(fs []finds.Finding) []placeCount {
+// folders gives the places below the folder that holds all of fs, those with the most findings first, and how many findings each holds.
+func folders(fs []finds.Finding) (most []string, n map[string]int) {
 	top := path.Dir(fs[0].Path)
 	for _, f := range fs {
 		for top != "." && !strings.HasPrefix(f.Path, top+"/") {
 			top = path.Dir(top)
 		}
 	}
-	n := map[string]int{}
+	n = map[string]int{}
 	for _, f := range fs {
 		rest := strings.TrimPrefix(f.Path, top+"/")
 		first, _, _ := strings.Cut(rest, "/")
 		n[path.Join(top, first)]++
 	}
-	var out []placeCount
-	for p, c := range n {
-		out = append(out, placeCount{p, c})
-	}
-	slices.SortFunc(out, func(a, b placeCount) int { return cmp.Or(b.n-a.n, strings.Compare(a.path, b.path)) })
-	return out
+	return slices.SortedFunc(maps.Keys(n), func(a, b string) int { return cmp.Or(n[b]-n[a], strings.Compare(a, b)) }), n
 }

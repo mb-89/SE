@@ -23,24 +23,18 @@ import (
 // LostRule is the rule of a join that lost something.
 const LostRule = string(errid.JoinLost)
 
-// Span are the commits of a push: those of To that From lacks. New leaves out what a branch of the remote has already: the push
-// that brought it there compared it.
-type Span struct {
-	Remote, From, To string
-	New              bool
-}
-
-// LostInJoins gives what the joins of the span lost. A join says that a loss is on purpose when its message, or that of a later commit
-// of the span, has the name of the thing. In a shallow clone it brings the missing commits from the remote ("" for none); left is the
+// LostInJoins gives what the joins of a push lost: those of the commits of to that from lacks. fresh leaves out what a branch of the remote
+// has already: the push that brought it there compared it. A join says that a loss is on purpose when its message, or that of a later commit
+// of the push, has the name of the thing. In a shallow clone it brings the missing commits from the remote ("" for none); left is the
 // number of the joins for which it could not, and which are not compared.
-func LostInJoins(x sio.IO, s Span) (found []finds.Finding, left int, err error) {
+func LostInJoins(x sio.IO, remote, from, to string, fresh bool) (found []finds.Finding, left int, err error) {
 	but := ""
-	if s.New {
-		but = s.Remote
+	if fresh {
+		but = remote
 	}
 	var joins []sio.Join
-	err = sio.Deepened(x.VCS, s.Remote, func() (cut []string, err error) { // with no way to the remote, the joins that are whole here are compared
-		joins, err = x.VCS.Joins(s.From, s.To, but, thingAt)
+	err = sio.Deepened(x.VCS, remote, func() (cut []string, err error) { // with no way to the remote, the joins that are whole here are compared
+		joins, err = x.VCS.Joins(from, to, but, thingAt)
 		for _, j := range joins {
 			cut = append(cut, j.Cut...)
 		}
@@ -57,7 +51,7 @@ func LostInJoins(x sio.IO, s Span) (found []finds.Finding, left int, err error) 
 		if len(j.Lost) == 0 {
 			continue
 		}
-		cs, err := x.VCS.Log(j.ID + ".." + s.To) // not the commits before: the one that added the thing names it too
+		cs, err := x.VCS.Log(j.ID + ".." + to) // not the commits before: the one that added the thing names it too
 		if err != nil {
 			return nil, 0, err
 		}

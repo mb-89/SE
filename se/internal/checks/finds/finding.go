@@ -55,9 +55,6 @@ func ID(rule, p string, line int, part string) string {
 	return rule + "@" + p
 }
 
-// HelpLink gives the link of a finding of rule: the help entry that says why the rule exists (Q5.d).
-func HelpLink(rule string) string { return "se help " + rule }
-
 // New gives a finding in the one shape, with its id and link.
 func New(rule, severity, p string, line int, part, cause, expectation, remedy string) msg.Finding {
 	return msg.Finding{
@@ -70,7 +67,7 @@ func New(rule, severity, p string, line int, part, cause, expectation, remedy st
 		Cause:       cause,
 		Expectation: expectation,
 		Remedy:      remedy,
-		Link:        HelpLink(rule),
+		Link:        "se help " + rule, // why the rule exists (Q5.d)
 	}
 }
 
@@ -105,7 +102,7 @@ func Shape(f Finding) (msg.Finding, error) {
 	}
 	remedy := f.Remedy
 	if strings.TrimSpace(remedy) == "" {
-		remedy = "see " + HelpLink(f.Rule)
+		remedy = "see se help " + f.Rule
 	}
 	return New(f.Rule, f.Severity, f.Path, f.Line, "", f.Cause, e, remedy), nil
 }

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	_ "embed"
 	"fmt"
-	"io"
 	"io/fs"
 	"path"
 	"regexp"
@@ -163,18 +162,9 @@ func language(fsys fs.FS, p string) (lang string, line int, err error) {
 	if ext != "md" {
 		return languages()[ext], 0, nil
 	}
-	f, err := fsys.Open(p)
-	if err != nil {
-		return "", 0, err
+	b, err := fs.ReadFile(fsys, p)
+	if bytes.HasPrefix(b, []byte("+++\n")) || bytes.HasPrefix(b, []byte("+++\r")) {
+		return "TOML", 1, err
 	}
-	defer f.Close()
-	head := make([]byte, 4)
-	n, err := io.ReadFull(f, head)
-	if err != nil && n < 4 && err != io.EOF && err != io.ErrUnexpectedEOF {
-		return "", 0, err
-	}
-	if s := string(head[:n]); s == "+++\n" || s == "+++\r" {
-		return "TOML", 1, nil
-	}
-	return "", 0, nil
+	return "", 0, err
 }

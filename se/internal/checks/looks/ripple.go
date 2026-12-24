@@ -292,7 +292,7 @@ func (h *past) open(g *trace.Graph, moved map[int]bool) ([]Look, error) {
 			l := Look{At: at, On: to, Was: was, Why: e.Why, Prepared: said.prepared, Issue: said.issue}
 			switch {
 			case was == "":
-				followed = followed || at.Kind == trace.KindTest && said.what == ""
+				followed = followed || at.Kind == trace.KindTest && !said.any
 			case at.Kind == trace.KindTest:
 				tests = append(tests, l)
 			default:
@@ -309,7 +309,7 @@ func (h *past) open(g *trace.Graph, moved map[int]bool) ([]Look, error) {
 		if err != nil {
 			return nil, err
 		}
-		if itself.what != "" && itself.prepared == "" { // the words changed, and not what they mean
+		if itself.any && itself.prepared == "" { // the words changed, and not what they mean
 			continue
 		}
 		for _, l := range mine {
@@ -352,18 +352,10 @@ func (h *past) before(on trace.Node) string {
 	return ""
 }
 
-// lookWord is what somebody said of a node and the changed text that it rests on; "" for nothing.
-type lookWord string
-
-const (
-	stillFits lookWord = "fits"
-	inIssue   lookWord = "issue"
-)
-
 // lookSaid is what somebody said about a place and a changed text. prepared is empty for the word of the person; for the one of an
 // agent it is that word with its reason.
 type lookSaid struct {
-	what            lookWord
+	any             bool // else nobody said a word
 	prepared, issue string
 }
 
@@ -373,7 +365,7 @@ func (h *past) fits(at, on trace.Node) (was string, said lookSaid, err error) {
 	if was = h.before(on); was == "" || !h.same(at) {
 		return "", lookSaid{}, nil
 	}
-	if said, err = h.said(at, on); said.what != "" && said.prepared == "" {
+	if said, err = h.said(at, on); said.any && said.prepared == "" {
 		was = ""
 	}
 	return was, said, err
@@ -390,21 +382,18 @@ func (h *past) said(at, on trace.Node) (lookSaid, error) {
 	var agents lookSaid
 	for _, c := range log {
 		for _, t := range c.Trailers {
-			w := lookSaid{}
-			if t.Key == FitsTrailer && t.Value == want {
-				w.what = stillFits
-			} else if issue, ok := strings.CutPrefix(t.Value, want+" "); ok && t.Key == IssueTrailer {
-				w.what, w.issue = inIssue, issue
-			}
-			if w.what == "" {
+			issue, waits := strings.CutPrefix(t.Value, want+" ")
+			switch {
+			case t.Key == FitsTrailer && t.Value == want:
+				issue = ""
+			case t.Key != IssueTrailer || !waits:
 				continue
 			}
 			if c.Trailers.Get(SaidBy) == "person" { // only a record that says so is the person's
-				return w, nil
+				return lookSaid{any: true, issue: issue}, nil
 			}
-			if agents.what == "" {
-				w.prepared = reasonIn(c.Message, at)
-				agents = w
+			if !agents.any {
+				agents = lookSaid{any: true, prepared: reasonIn(c.Message, at), issue: issue}
 			}
 		}
 	}
@@ -472,22 +461,14 @@ func quoted(id string) string {
 // Finding is the open finding of the look.
 func (l Look) Finding() finds.Finding {
 	was, now := apart(l.Was, l.On.Says())
-	name := l.At.ID
-	if l.At.Kind == trace.KindTest {
-		name = l.At.Name
-	}
-	why := "serves"
-	if l.Why != "serves" {
-		why = l.Why
-	}
-	on := l.On.NameOf()
+	name, on := l.At.Short(), l.On.NameOf()
 	if l.Prepared != "" {
 		return finds.Finding{Rule: finds.LookRule, Path: l.At.Path, Line: l.At.Line, Severity: "info",
-			Cause:  fmt.Sprintf("%s waits for the yes of the person: %s %s, whose text changed from %q to %q; the agent says: %s", name, why, on, was, now, l.Prepared),
+			Cause:  fmt.Sprintf("%s waits for the yes of the person: %s %s, whose text changed from %q to %q; the agent says: %s", name, l.Why, on, was, now, l.Prepared),
 			Remedy: "the person says yes with " + yesUsage(l.At.ID) + ", or with the bless of the work; or change " + name}
 	}
 	return finds.Finding{Rule: finds.LookRule, Path: l.At.Path, Line: l.At.Line, Severity: finds.Levels()[finds.LookRule],
-		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
+		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, l.Why, on, was, now),
 		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, quoted(l.At.ID))}
 }
 

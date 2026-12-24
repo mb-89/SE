@@ -180,7 +180,7 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	fs, unseen, err := joinloss.LostInJoins(x, joinloss.Span{Remote: remote, From: far, To: id, New: work})
+	fs, unseen, err := joinloss.LostInJoins(x, remote, far, id, work)
 	if err != nil {
 		return unchecked(err)
 	}

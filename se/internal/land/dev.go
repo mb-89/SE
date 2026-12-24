@@ -331,7 +331,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	var details []string
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	chat := x.Harness.Caller(x.Env).Chat
-	taken, err := takes.Added(x, base, changed, takes.AllowedIn(x, chat)) // a commit that no rule saw
+	taken, err := takes.Added(x, base, changed, chat) // a commit that no rule saw
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+gitwords.Line(err)+")", "se push again"), ""
 	}
@@ -346,7 +346,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
-	lost, unseen, err := joinloss.LostInJoins(x, joinloss.Span{Remote: to.remote, From: base, To: id})
+	lost, unseen, err := joinloss.LostInJoins(x, to.remote, base, id, false)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}

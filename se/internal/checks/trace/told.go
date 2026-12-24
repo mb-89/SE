@@ -96,9 +96,9 @@ func (g *Graph) Told(i int, part string) string {
 	switch alone := g.Alone(i, in[:len(in)-1]); {
 	case part != "": // the other facets stay
 	case len(alone) == len(in)-1:
-		lines = append(lines, "without "+g.short(i)+" nothing needs them")
+		lines = append(lines, "without "+g.Nodes[i].Short()+" nothing needs them")
 	case len(alone) > 0:
-		lines = append(lines, "without "+g.short(i)+" nothing needs: "+g.Shorts(alone))
+		lines = append(lines, "without "+g.Nodes[i].Short()+" nothing needs: "+g.Shorts(alone))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -115,17 +115,17 @@ const ShownRows = 8
 func (g *Graph) Shorts(is []int) string {
 	var names []string
 	for _, i := range is {
-		names = append(names, g.short(i))
+		names = append(names, g.Nodes[i].Short())
 	}
 	return strings.Join(say.First(names, 30, "and %d more"), ", ")
 }
 
-// short is the name of a node inside a line.
-func (g *Graph) short(i int) string {
-	if n := g.Nodes[i]; n.Kind == KindTest {
+// Short is the name of the node inside a line.
+func (n Node) Short() string {
+	if n.Kind == KindTest {
 		return n.Name
 	}
-	return g.Nodes[i].ID
+	return n.ID
 }
 
 // because gives the reason of the links es of a line, of those that stay among the nodes in: "serves R1, R2", or from the
@@ -140,7 +140,7 @@ func (g *Graph) because(es []Edge, in []int, other bool) string {
 		if by[e.Why] == nil {
 			whys = append(whys, e.Why)
 		}
-		name := g.short(e.To)
+		name := g.Nodes[e.To].Short()
 		if !other {
 			name = g.Nodes[e.To].As(e).NameOf()
 		}

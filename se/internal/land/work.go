@@ -34,7 +34,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return noFlow(no)
 	}
 	if err != nil || work != main || flow {
-		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
+		_ = checks.First(x, false) // Push refuses while the findings are not known, and names the check
 		a := Push(x, schema, bump)
 		if flow {
 			return left(x, a, remote, work, "next: "+state.HandIn)
@@ -68,7 +68,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files to push ("+gitwords.Line(err)+")", "se push again")
 	}
-	if err := checks.First(x, 0); err != nil {
+	if err := checks.First(x, true); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
 	if err := Machinery(x); err != nil {
@@ -81,7 +81,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	unseen := 0
 	if far.ID != "" {
 		var lost []finds.Finding
-		lost, unseen, err = joinloss.LostInJoins(x, joinloss.Span{Remote: remote, From: far.ID, To: head.ID})
+		lost, unseen, err = joinloss.LostInJoins(x, remote, far.ID, head.ID, false)
 		if err != nil {
 			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+gitwords.Line(err)+")", "se push again")
 		}

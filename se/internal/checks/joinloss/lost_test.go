@@ -91,7 +91,7 @@ func TestAJoinThatLosesWork(t *testing.T) {
 			c.message = "Join side"
 		}
 		x, base := joined(t, c.ours, c.theirs, c.result, c.message, c.later)
-		fs, left, err := LostInJoins(x, Span{From: base, To: "HEAD"})
+		fs, left, err := LostInJoins(x, "", base, "HEAD", false)
 		if err != nil || left != 0 {
 			t.Fatal(left, err)
 		}
@@ -118,7 +118,7 @@ func TestAJoinInAShallowClone(t *testing.T) {
 			t.Fatal(err)
 		}
 		g.SetCut(side.ID)
-		fs, left, err := LostInJoins(x, Span{Remote: remote, From: base, To: "HEAD"})
+		fs, left, err := LostInJoins(x, remote, base, "HEAD", false)
 		if err != nil || left != want || len(fs) != 1-want {
 			t.Errorf("remote %q: %+v, %d not compared, %v; want %d", remote, fs, left, err, want)
 		}
