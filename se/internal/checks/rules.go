@@ -271,15 +271,7 @@ func tracesOf(p string, b []byte) (name string, to []string) {
 		}
 		return it.id, it.traces
 	}
-	lines := comments(b, "serves", "traces")
-	if len(lines) == 0 {
-		return p, nil
-	}
-	to = []string{}
-	for _, l := range lines {
-		to = append(to, ids(l)...)
-	}
-	return p, to
+	return p, servedBy(b)
 }
 
 // traceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
@@ -298,7 +290,7 @@ func traceIDs(to []string) []string {
 // messages use is serves; traces counts as well.
 func comments(b []byte, keys ...string) []string {
 	low := bytes.ToLower(b) // most files name none, and the pattern below is slow
-	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k)) }) {
+	if !slices.ContainsFunc(keys, func(k string) bool { return bytes.Contains(low, []byte(k+":")) }) {
 		return nil
 	}
 	var out []string

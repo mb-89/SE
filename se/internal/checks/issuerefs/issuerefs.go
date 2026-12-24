@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/checks/shape"
 	"se/internal/errid"
 	"se/internal/msg"
 )
@@ -27,6 +28,8 @@ const minWords = 3
 
 // expectation is what both rules expect (IF6).
 const expectation = "the repository reads without the issues (IF6)"
+
+const remedy = "say in the sentence what the issue says, and keep the reference only as a pointer; write a step as \"step 3\", with no #"
 
 var (
 	// refs are the issue references (R1) that are no #<n>: a forge URL of an issue or pull request,
@@ -71,7 +74,7 @@ func Check(p string, data []byte) []msg.Finding {
 			continue
 		}
 		line := u.lines[loc[0][1]-1] // the line where the reference ends
-		f := finding(rule, p, line, cause)
+		f := shape.New(rule, "warning", p, line, "", cause, expectation, remedy)
 		if seen[f.ID] {
 			continue
 		}
@@ -152,23 +155,6 @@ func clip(s string) string {
 	return s
 }
 
-// finding gives one finding in the shape of CK1.1: its id is <rule>@<path>:<line>.
-func finding(rule, p string, line int, cause string) msg.Finding {
-	return msg.Finding{
-		Type: "finding", V: msg.Version("finding"),
-		ID:          fmt.Sprintf("%s@%s:%d", rule, p, line),
-		Rule:        rule,
-		Severity:    "warning",
-		Path:        p,
-		Line:        line,
-		Cause:       cause,
-		Expectation: expectation,
-		Remedy: "say in the sentence what the issue says, and keep the reference only as a pointer; " +
-			"write a step as \"step 3\", with no #",
-		Link: "se help " + rule,
-	}
-}
-
 // units cuts the document into the things to read, with front matter, fenced code and code spans taken out.
 func units(doc string) []unit {
 	lines := strings.Split(strings.ReplaceAll(doc, "\r\n", "\n"), "\n")
@@ -215,7 +201,7 @@ func units(doc string) []unit {
 			out = append(out, cells(t, n)...)
 		default:
 			body := marker.ReplaceAllString(l, "")
-			if body != l || isBlockStart(l) {
+			if body != l || heading.MatchString(l) {
 				flush()
 			}
 			block = append(block, unit{text: strings.TrimSpace(body), lines: fill(len(strings.TrimSpace(body)), n)})
@@ -228,9 +214,6 @@ func units(doc string) []unit {
 // heading is a heading line: one to six # and a space. A wrapped line that begins with a reference such as
 // "#116561" is no heading.
 var heading = regexp.MustCompile(`^\s*#{1,6}(?:\s|$)`)
-
-// isBlockStart tells whether a line begins its own block: a heading.
-func isBlockStart(l string) bool { return heading.MatchString(l) }
 
 // strip takes code spans out of a line (they are quoted, not prose; a span counts as one word) and turns links
 // into their text.

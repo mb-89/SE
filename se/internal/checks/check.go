@@ -16,6 +16,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks/codefile"
 	"se/internal/checks/issuerefs"
+	"se/internal/checks/shape"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -284,16 +285,7 @@ type Result struct {
 func (r *Result) add(more Result) {
 	r.Found, r.Read = append(r.Found, more.Found...), r.Read+more.Read
 	for _, m := range more.Missed {
-		i := slices.IndexFunc(r.Missed, func(o Missed) bool { return o.Input == m.Input })
-		if i < 0 {
-			r.Missed = append(r.Missed, Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
-			continue
-		}
-		for _, id := range m.Rules {
-			if !slices.Contains(r.Missed[i].Rules, id) {
-				r.Missed[i].Rules = append(r.Missed[i].Rules, id)
-			}
-		}
+		r.Missed = missedToo(r.Missed, m.NotChecked, m.Rules...)
 	}
 }
 
@@ -306,7 +298,7 @@ func (r Result) left() keptFile {
 	k := keptFile{p: TreePath}
 	for _, m := range r.Missed {
 		for _, id := range m.Rules {
-			k.shaped = append(k.shaped, New(id, "info", TreePath, 0, "", m.Error(), "each rule checks the whole tree", m.Remedy))
+			k.shaped = append(k.shaped, shape.New(id, "info", TreePath, 0, "", m.Error(), "each rule checks the whole tree", m.Remedy))
 		}
 	}
 	return k
@@ -400,12 +392,8 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	fs, err := graphChanges(t.x, rules, now)
-	if err != nil {
-		return nil, err
-	}
 	res.Found = append(res.Found, now...)
-	return keptGraph(rules, fs)
+	return graphKept(t.x, rules, now)
 }
 
 // onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
@@ -746,9 +734,6 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 	}
 	for _, r := range rules {
 		severity, on := level(in, r.id, "")
-		if on && r.id == ExampleRule {
-			severity, on = t.level(r.id, severity)
-		}
 		if !on {
 			continue
 		}
@@ -839,22 +824,15 @@ func (r Result) summary() string {
 
 // leftOut gives what a count of findings adds when n rules did not run; "" for none.
 func leftOut(n int) string {
-	switch n {
-	case 0:
+	if n == 0 {
 		return ""
-	case 1:
-		return ", 1 rule not checked"
 	}
-	return fmt.Sprintf(", %d rules not checked", n)
+	return counted(n, ", 1 rule not checked", ", %d rules not checked")
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.
 func summary(found []Finding) string {
-	head := fmt.Sprintf("%d findings", len(found))
-	if len(found) == 1 {
-		head = "1 finding"
-	}
-	return strings.Join(append([]string{head}, lines(found)...), "\n")
+	return strings.Join(append([]string{counted(len(found), "1 finding", "%d findings")}, lines(found)...), "\n")
 }
 
 // lines gives one line per finding with its remedy.

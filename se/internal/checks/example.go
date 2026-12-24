@@ -33,15 +33,6 @@ func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// level gives the level of the rule in the settings of the project (rule.<id>.level), else the given one, and false for off. The
-// run reads the settings once.
-func (t *checkRun) level(rule, given string) (string, bool) {
-	if t.levels == nil {
-		t.levels = LevelsOf(t.x)
-	}
-	return t.levels(rule, given)
-}
-
 // LevelsOf reads the settings of the project of x once. It gives a function that says the level of a rule in them
 // (rule.<id>.level), else the given one, and false for off.
 func LevelsOf(x sio.IO) func(rule, given string) (string, bool) {

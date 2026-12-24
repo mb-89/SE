@@ -3,6 +3,7 @@ package checks
 import (
 	"testing"
 
+	"se/internal/checks/shape"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -23,7 +24,7 @@ func publish(p sio.HubPort, fs []msg.Finding) error {
 // C1: writes example "a link that names no item": the value holds a message that meets then and the invariant.
 func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	h := hubkit.New(t, "sentinel")
-	f := New("chk-002", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
+	f := shape.New("chk-002", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
 		"every link names an existing item", "fix the link or add F99")
 	if err := publish(h.Port(), []msg.Finding{f}); err != nil {
 		t.Fatalf("write: %v", err)

@@ -64,6 +64,25 @@ func (a Allowed) has(p string) bool {
 	})
 }
 
+// with gives the command that allows the files or folders ps too.
+func (a Allowed) with(ps ...string) string {
+	names := slices.Clone(a.Large)
+	for _, p := range ps {
+		if !slices.Contains(names, p) {
+			names = append(names, p)
+		}
+	}
+	return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(names, ",")) + ` --project --why "<why>"`
+}
+
+// five gives the first five of the texts, and the number of the others.
+func five(says []string) []string {
+	if n := len(says) - 5; n > 0 {
+		return append(says[:5], fmt.Sprintf("%d more", n))
+	}
+	return says
+}
+
 // unread stands in for the size of a file that is there and does not read: nobody knows that it is small.
 func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
@@ -183,24 +202,18 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
 			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
-	allow := func(names ...string) string {
-		return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
-	}
 	if len(large) > 0 {
 		var says, names []string
 		for _, f := range large {
 			says, names = append(says, fmt.Sprintf("%s (%s%s)", f.path, Megabytes(f.size), f.what)), append(names, f.path)
 		}
-		if n := len(says) - 5; n > 0 {
-			says = append(says[:5], fmt.Sprintf("%d more", n))
-		}
-		big = heavy(strings.Join(says, "; "), large[0].path)
-		big.Remedy += "allows it: " + allow(names...)
+		big = heavy(strings.Join(five(says), "; "), large[0].path)
+		big.Remedy += "allows it: " + allowed.with(names...)
 	}
 	switch all := total(made); {
 	case all > allowed.Size:
 		many = heavy(fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
-		many.Remedy += "allows its folder: " + allow(path.Dir(made[0].path))
+		many.Remedy += "allows its folder: " + allowed.with(path.Dir(made[0].path))
 	case left > 0:
 		many = Heavy{fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left), "the push looks at all of them"}
 	}

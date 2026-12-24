@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"se/internal/checks/boundary"
+	"se/internal/checks/shape"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/hubkit"
@@ -131,11 +132,11 @@ func TestIDRule(t *testing.T) {
 		{"chk-041", "", 0, "", "chk-041"},
 		{"chk-002", "docs/plan.md", 14, "f99", "chk-002@docs/plan.md#f99"},
 	} {
-		if got := ID(c.rule, c.p, c.line, c.part); got != c.want {
+		if got := shape.ID(c.rule, c.p, c.line, c.part); got != c.want {
 			t.Errorf("ID(%q, %q, %d, %q) = %q; want %q", c.rule, c.p, c.line, c.part, got, c.want)
 		}
 	}
-	f := New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
+	f := shape.New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	if f.ID != "chk-002@docs/plan.md:14" || f.Link != "se help chk-002" || kit.Check(t, &f) != nil {
 		t.Errorf("New: %+v %v", f, kit.Check(t, &f))
 	}
@@ -143,7 +144,7 @@ func TestIDRule(t *testing.T) {
 
 // T5: a write refuses a finding out of the shape and two findings with one id; nothing is written.
 func TestAWriteRefusesABrokenFinding(t *testing.T) {
-	good := New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
+	good := shape.New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	noExpectation := good
 	noExpectation.ID, noExpectation.Expectation = "chk-002@docs/plan.md:15", ""
 	for name, fs := range map[string][]msg.Finding{

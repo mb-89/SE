@@ -47,11 +47,8 @@ func (r *Result) fold() {
 	if one == nil {
 		return
 	}
-	files := "1 code file"
-	if n > 1 {
-		files = fmt.Sprintf("%d code files", n)
-	}
-	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s", files, one.Cause)
+	one.Cause = fmt.Sprintf("the project has no item, so nothing says what its code is for: %s with no serves line, such as %s",
+		counted(n, "1 code file", "%d code files"), one.Cause)
 	r.Found = append(r.Found, *one)
 }
 
@@ -105,13 +102,10 @@ func grouped(found []Finding) string {
 		}
 		if most := folders(fs); len(most) > 1 {
 			var each []string
-			for _, m := range most[:min(len(most), maxFolders)] {
+			for _, m := range most {
 				each = append(each, fmt.Sprintf("%s %d", m.path, m.n))
 			}
-			if n := len(most) - maxFolders; n > 0 {
-				each = append(each, fmt.Sprintf("and %d more places", n))
-			}
-			out = append(out, "  where: "+strings.Join(each, ", "))
+			out = append(out, "  where: "+strings.Join(capped(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
 				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
 			}
@@ -124,6 +118,32 @@ func grouped(found []Finding) string {
 		fmt.Sprintf("work them off one rule or one folder at a time: se check <rule>, se check <folder> or se check <rule> <folder> lists them all when they are at most %d; for example: se check %s", maxListed, next),
 		"a push checks only the files that it changes, each as a whole: an error in one of them stops it, a warning does not",
 		"a release needs every finding closed, the warnings too"), "\n")
+}
+
+// counted gives a count in words: one for 1, else many, which holds the number.
+func counted(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return fmt.Sprintf(many, n)
+}
+
+// capped gives the first most of the texts all, and more with the number of the others.
+func capped(all []string, most int, more string) []string {
+	if n := len(all) - most; n > 0 {
+		return append(slices.Clone(all[:most]), fmt.Sprintf(more, n))
+	}
+	return all
+}
+
+// with gives list with each of more that it does not hold yet.
+func with[T comparable](list []T, more ...T) []T {
+	for _, v := range more {
+		if !slices.Contains(list, v) {
+			list = append(list, v)
+		}
+	}
+	return list
 }
 
 // placeCount is a file or a folder, and how many findings it holds.

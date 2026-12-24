@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/shape"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -47,11 +48,6 @@ var version = regexp.MustCompile(`(/v[0-9]+|\.v[0-9]+)$`)
 // base gives the module path without its major version.
 func base(m string) string { return version.ReplaceAllString(m, "") }
 
-func finding(rule, part, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{Type: "finding", V: 1, ID: rule + "@" + goMod + "#" + part, Rule: rule, Severity: "error",
-		Path: goMod, Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
-}
-
 // Duplicates gives one chk-008 finding for each row of the job table that holds two or more modules that go.mod
 // requires directly (no "// indirect").
 func Duplicates(gomod []byte) []msg.Finding {
@@ -67,7 +63,7 @@ func Duplicates(gomod []byte) []msg.Finding {
 		if len(in) < 2 {
 			continue
 		}
-		out = append(out, finding(DuplicateRule, j.name,
+		out = append(out, shape.New(DuplicateRule, "error", goMod, 0, j.name,
 			"go.mod requires "+strings.Join(in, " and ")+" directly, and both do the job: "+j.name,
 			"one direct module for each job, so that SE keeps one way to do it",
 			"move the code to one of them ("+strings.Join(in, ", ")+") and drop the others from go.mod, or change the job table in se/internal/checks/deps/deps.go"))
@@ -119,10 +115,8 @@ type change struct {
 // another cause is an error.
 func Tidy(p sio.Programs, env map[string]string) ([]msg.Finding, error) {
 	if !p.OnPath("go", env) {
-		return []msg.Finding{{Type: "finding", V: 1, ID: TidyRule + "@" + goMod + "#skipped", Rule: TidyRule,
-			Severity: "information", Path: goMod, Cause: "Go is not installed: the dependency check is skipped",
-			Expectation: "Go runs go mod tidy -diff on go.mod", Remedy: "install Go, then run the check again",
-			Link: "se help " + TidyRule}}, nil
+		return []msg.Finding{shape.New(TidyRule, "information", goMod, 0, "skipped", "Go is not installed: the dependency check is skipped",
+			"Go runs go mod tidy -diff on go.mod", "install Go, then run the check again")}, nil
 	}
 	r, err := p.Sealed("go", []string{"mod", "tidy", "-diff"}, "")
 	if err != nil {
@@ -200,5 +194,5 @@ func tidyFinding(c change) msg.Finding {
 	if c.gone && !c.added {
 		remedy = "run go mod tidy to drop " + c.module + " from go.mod"
 	}
-	return finding(TidyRule, c.module, cause, "go mod tidy leaves go.mod as it is", remedy)
+	return shape.New(TidyRule, "error", goMod, 0, c.module, cause, "go mod tidy leaves go.mod as it is", remedy)
 }

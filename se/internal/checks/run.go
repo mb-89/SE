@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"path"
@@ -45,16 +44,15 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed                                // the rules that could not do their work on the file in work
-	broken  error                                   // an input that is there and cannot be read: the run gives no answer
-	was     map[string]*checkRun                    // the project at a commit of its past, by the commit (past)
-	before  *before                                 // the files of the commit that this run is on; nil: those of now
-	headID  string                                  // the head commit, once past asked for it
-	listed  []string                                // the files of the project (tree)
-	refs    issueRefsOf                             // what issuerefs found in the last file
-	levels  func(rule, given string) (string, bool) // of the settings, read once (level)
-	early   map[string]*early                       // what the texts alone say, by the file (ahead)
-	costs   *costs                                  // what each rule costs; nil: nobody asked (se check --cost)
+	missed  []Missed             // the rules that could not do their work on the file in work
+	broken  error                // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
+	before  *before              // the files of the commit that this run is on; nil: those of now
+	headID  string               // the head commit, once past asked for it
+	listed  []string             // the files of the project (tree)
+	refs    issueRefsOf          // what issuerefs found in the last file
+	early   map[string]*early    // what the texts alone say, by the file (ahead)
+	costs   *costs               // what each rule costs; nil: nobody asked (se check --cost)
 }
 
 // issueRefsOf is what issuerefs found in the text of one file, for the two rules that read it.
@@ -189,14 +187,16 @@ func (t *checkRun) miss(rule string, err error) {
 }
 
 // leave notes that rule did not check, for the missing input n.
-func (t *checkRun) leave(rule string, n sio.NotChecked) {
-	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
+func (t *checkRun) leave(rule string, n sio.NotChecked) { t.missed = missedToo(t.missed, n, rule) }
+
+// missedToo gives ms with the rules that did not check for the missing input n.
+func missedToo(ms []Missed, n sio.NotChecked, rules ...string) []Missed {
+	i := slices.IndexFunc(ms, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
-		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})
+		return append(ms, Missed{NotChecked: n, Rules: with(nil, rules...)})
 	}
-	if !slices.Contains(t.missed[i].Rules, rule) {
-		t.missed[i].Rules = append(t.missed[i].Rules, rule)
-	}
+	ms[i].Rules = with(ms[i].Rules, rules...)
+	return ms
 }
 
 // read gives the bytes of p: from the run when it read them, else from the files port.
@@ -416,13 +416,14 @@ func (t *checkRun) serves() map[string]bool {
 	return served
 }
 
-// servedBy gives the contract uses that the code b names in `serves:` lines.
+// servedBy gives the IDs that the code b names in its lines `serves:` and `traces:`; nil when it has no such line.
 func servedBy(b []byte) []string {
-	if low := bytes.ToLower(b); !bytes.Contains(low, []byte("serves:")) && !bytes.Contains(low, []byte("traces:")) { // the search of a line costs more
+	lines := comments(b, "serves", "traces")
+	if lines == nil {
 		return nil
 	}
-	var out []string
-	for _, l := range comments(b, "serves", "traces") {
+	out := []string{}
+	for _, l := range lines {
 		out = append(out, ids(l)...)
 	}
 	return out

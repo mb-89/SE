@@ -38,10 +38,7 @@ type Node struct {
 }
 
 // says is what the text of the node says, of the named facets alone.
-func (n Node) says() string { return n.facetsOf(n.Text) }
-
-// facetsOf gives of a text of the node, of today or of before, the part that says() gives.
-func (n Node) facetsOf(text string) string { return facets(text, n.part, n.Facets) }
+func (n Node) says() string { return facets(n.Text, n.part, n.Facets) }
 
 // as gives the node as the edge names it.
 func (n Node) as(e edge) Node {
@@ -253,8 +250,8 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if !codefile.Is(p) {
 		return nil
 	}
-	named := comments(b, "serves", "traces")
-	if len(named) == 0 {
+	named := servedBy(b)
+	if named == nil {
 		return nil
 	}
 	var out []Node
@@ -270,11 +267,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 		}
 	}
 	n := Node{ID: p, Kind: kindCode, Path: p, Hash: hashOf(string(b))} // of a test file: what no test of it names
-	for _, l := range named {
-		for _, id := range ids(l) {
-			if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
-				n.rests(id, whyServes)
-			}
+	for _, id := range named {
+		if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
+			n.rests(id, whyServes)
 		}
 	}
 	if len(n.On) > 0 {

@@ -72,7 +72,7 @@ func TestARunReadsTheSettingsOnce(t *testing.T) {
 		}
 		return n
 	}
-	if one, many := reads(1), reads(20); one == 0 || many != one {
+	if one, many := reads(1), reads(20); one > 1 || many != one {
 		t.Errorf("%d reads for one file and %d for 20", one, many)
 	}
 }

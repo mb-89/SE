@@ -210,8 +210,7 @@ func (o *Owner) ahead() {
 		o.mu.Unlock()
 		return
 	}
-	t := newRun(o.x)
-	t.project = o.project
+	t := o.run()
 	needs := t.needs()
 	o.mu.Unlock()
 	got := t.ahead(ps, needs)
@@ -289,12 +288,15 @@ func (o *Owner) leave() error {
 	return err
 }
 
-// layers gives the settings in force in the project, as the owner read them last.
-func (o *Owner) layers() state.Layers {
+// run gives a run with what the owner knows of the project.
+func (o *Owner) run() *checkRun {
 	t := newRun(o.x)
 	t.project = o.project
-	return t.layers("")
+	return t
 }
+
+// layers gives the settings in force in the project, as the owner read them last.
+func (o *Owner) layers() state.Layers { return o.run().layers("") }
 
 // judge makes the trace again when a node changed, and keeps what the rules of the graph find in it, when that is not what
 // was kept last. It reads no file, and asks Git nothing. The caller holds o.mu.
@@ -303,21 +305,11 @@ func (o *Owner) judge() error {
 		return nil
 	}
 	g := newGraph(o.nodes())
-	t := newRun(o.x)
-	t.project = o.project
-	g.inModule = t.inModule
+	g.inModule = o.run().inModule
 	found := g.judged()
 	now := atLevel(o.layers(), found)
 	if o.kept == nil || !slices.Equal(o.kept, now) {
-		fs, err := graphChanges(o.x, graphIDs(), now)
-		if err != nil {
-			return err
-		}
-		ks, err := keptGraph(graphIDs(), fs)
-		if err == nil && len(ks) > 0 {
-			err = keepAll(o.x, ks, false)
-		}
-		if err != nil {
+		if err := keepGraph(o.x, graphIDs(), now); err != nil {
 			return err
 		}
 	}
@@ -351,9 +343,7 @@ func (o *Owner) look() error {
 	texts := revs + " " + hashOf(string(wants))
 	open, still := []Look(nil), true
 	if o.still != texts {
-		t := newRun(o.x)
-		t.project = o.project
-		if open, still, err = looks(t, g); err != nil {
+		if open, still, err = looks(o.run(), g); err != nil {
 			return err
 		}
 	}
@@ -366,15 +356,7 @@ func (o *Owner) look() error {
 			open = nil
 		}
 	}
-	fs, err := graphChanges(o.x, []string{lookRule}, now)
-	if err != nil {
-		return err
-	}
-	ks, err := keptGraph([]string{lookRule}, fs)
-	if err == nil && len(ks) > 0 {
-		err = keepAll(o.x, ks, false)
-	}
-	if err == nil {
+	if err = keepGraph(o.x, []string{lookRule}, now); err == nil {
 		err = publishTrace(o.x, g, open)
 	}
 	if err == nil {
@@ -626,8 +608,8 @@ func (o *Owner) linked(p string) {
 // that is only due for new bytes and has the old ones. A file that cannot be read does not stop the others: bad keeps
 // why. An error is one that stops the check of every file. The caller holds o.mu.
 func (o *Owner) check(ps []string) error {
-	t := newRun(o.x)
-	t.project, t.early = o.project, o.early
+	t := o.run()
+	t.early = o.early
 	var run []string
 	now := map[string]followed{}
 	for _, p := range ps {
@@ -833,8 +815,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 
 // findings gives the findings of ps at the levels in force in the chat. The caller holds o.mu.
 func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
-	t := newRun(o.x)
-	t.project = o.project
+	t := o.run()
 	if !maps.Equal(levelsIn(t.layers(chat)), levelsIn(t.layers(""))) { // in this order: the project keeps its own levels
 		res, err = t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
 		res.fold()

@@ -13,6 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks/shape"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -79,7 +80,7 @@ func Imports(fsys fs.FS) ([]msg.Finding, error) {
 	var out []msg.Finding
 	err := walkGo(fsys, "the import check", func(fset *token.FileSet, p string, f *ast.File) {
 		for _, h := range breaks(fset, f, p, module) {
-			out = append(out, newFinding(ImportRule, p, h.line, "", h.cause, h.expectation, h.remedy))
+			out = append(out, shape.New(ImportRule, "error", p, h.line, "", h.cause, h.expectation, h.remedy))
 		}
 	})
 	return out, err
@@ -176,18 +177,7 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 // outside things it leads to and its files that may run git), and the reason of each outside thing with no door.
 func DoorTable(fsys fs.FS) (leads map[string][]string, noDoor, git map[string]string, err error) {
 	leads, noDoor, git = map[string][]string{}, map[string]string{}, map[string]string{}
-	for _, f := range resolve.Files(fsys) {
-		b, err := fs.ReadFile(fsys, f)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		var m struct {
-			Door    *resolve.Door              `yaml:"door"`
-			Outside map[string]resolve.Outside `yaml:"outside"`
-		}
-		if err := yaml.Unmarshal(b, &m); err != nil {
-			return nil, nil, nil, fmt.Errorf("%s: %w", f, err)
-		}
+	err = manifests(fsys, func(f string, m manifest) {
 		if m.Door != nil && strings.HasPrefix(f, DoorFolder) {
 			door := path.Base(path.Dir(f))
 			leads[door] = m.Door.Leads
@@ -200,8 +190,30 @@ func DoorTable(fsys fs.FS) (leads map[string][]string, noDoor, git map[string]st
 				noDoor[thing] = o.NoDoor
 			}
 		}
+	})
+	return leads, noDoor, git, err
+}
+
+// manifest is what the door map reads of a module.yaml.
+type manifest struct {
+	Door    *resolve.Door              `yaml:"door"`
+	Outside map[string]resolve.Outside `yaml:"outside"`
+}
+
+// manifests reads each module.yaml of the module at fsys and hands it to each, with its path.
+func manifests(fsys fs.FS, each func(f string, m manifest)) error {
+	for _, f := range resolve.Files(fsys) {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			return err
+		}
+		var m manifest
+		if err := yaml.Unmarshal(b, &m); err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+		each(f, m)
 	}
-	return leads, noDoor, git, nil
+	return nil
 }
 
 // Doors gives an error finding for each break of the door map (B5) of the module at fsys: a door folder with no
@@ -216,25 +228,13 @@ func Doors(fsys fs.FS) ([]msg.Finding, error) {
 }
 
 func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]msg.Finding, error) {
-	// the outside things: those of every module's module.yaml (MOD1.2)
-	var ports struct{ Outside map[string]any }
-	ports.Outside = map[string]any{}
-	where := map[string]string{} // an outside thing -> the module.yaml that names it
-	for _, f := range resolve.Files(fsys) {
-		b, err := fs.ReadFile(fsys, f)
-		if err != nil {
-			return nil, err
+	where := map[string]string{} // an outside thing (MOD1.2) -> the module.yaml that names it
+	if err := manifests(fsys, func(f string, m manifest) {
+		for thing := range m.Outside {
+			where[thing] = f
 		}
-		var m struct {
-			Outside map[string]any `yaml:"outside"`
-		}
-		if err := yaml.Unmarshal(b, &m); err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
-		}
-		for k, v := range m.Outside {
-			ports.Outside[k] = v
-			where[k] = f
-		}
+	}); err != nil {
+		return nil, err
 	}
 	es, err := fs.ReadDir(fsys, strings.TrimSuffix(DoorFolder, "/"))
 	if err != nil {
@@ -242,7 +242,7 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 	}
 	var out []msg.Finding
 	add := func(p, cause, remedy string) {
-		out = append(out, newFinding(ImportRule, p, 0, cause, cause,
+		out = append(out, shape.New(ImportRule, "error", p, 0, cause, cause,
 			"each door leads to outside things of the modules, and each outside thing has a door or a reason (AT1.5 B5)",
 			remedy))
 	}
@@ -264,18 +264,18 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 		}
 		for _, thing := range table[door] {
 			reached[thing] = true
-			if _, ok := ports.Outside[thing]; !ok {
+			if where[thing] == "" {
 				add(DoorFolder+door, "the door "+door+" leads to "+thing+", which no module names",
 					"name the outside thing in the outside: of its module's module.yaml, or fix the door's leads")
 			}
 		}
 	}
 	for _, thing := range slices.Sorted(maps.Keys(noDoor)) {
-		if _, ok := ports.Outside[thing]; !ok {
+		if where[thing] == "" {
 			add(here, "a nodoor: names "+thing+", which no module names", "remove the nodoor: or name the thing in outside:")
 		}
 	}
-	for _, thing := range slices.Sorted(maps.Keys(ports.Outside)) {
+	for _, thing := range slices.Sorted(maps.Keys(where)) {
 		if _, ok := noDoor[thing]; !reached[thing] && !ok {
 			add(where[thing], "the outside thing "+thing+" has no door", "give it a door in se/"+DoorFolder+
 				" with door: in its module.yaml, or its reason in nodoor: of the outside thing")

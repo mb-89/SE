@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -202,25 +201,11 @@ func unneededLines(us []Unneeded) []string {
 				}
 			}
 		}
-		file.Gone, file.On = once(file.Gone), once(file.On)
+		file.Gone, file.On = with(nil, file.Gone...), with(nil, file.On...)
 		out = append(out, "  "+name+" "+file.why())
 	}
 	if len(out) == 0 {
 		return nil
 	}
-	if n := len(out) - shownReqs; n > 0 {
-		out = append(out[:shownReqs], fmt.Sprintf("  %d more", n))
-	}
-	return append([]string{"no requirement needs any more:"}, out...)
-}
-
-// once gives each of ids once, in their order.
-func once(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		if !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
+	return append([]string{"no requirement needs any more:"}, capped(out, shownReqs, "  %d more")...)
 }

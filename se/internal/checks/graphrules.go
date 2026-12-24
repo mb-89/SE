@@ -2,10 +2,10 @@ package checks
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -69,37 +69,23 @@ func atLevel(in state.Layers, fs []Finding) []Finding {
 	return out
 }
 
-// graphChanges gives what to keep and to close so that the rules ids have the findings now and no other: a closed one for
-// each file with an old or a new finding of a rule, then now.
-func graphChanges(x sio.IO, ids []string, now []Finding) ([]Finding, error) {
+// graphKept gives what to keep so that the rules ids have the findings now and no other: of each file with an old or a new finding of one
+// of them, those of now.
+func graphKept(x sio.IO, ids []string, now []Finding) (out []keptFile, err error) {
 	o, err := openAt(x, ids[0]) // the rules of the graph share one set
 	if err != nil {
 		return nil, err
 	}
-	var out []Finding
-	seen := map[[2]string]bool{}
-	for _, f := range slices.Concat(now, o.Findings) {
-		if at := [2]string{f.Rule, f.Path}; slices.Contains(ids, f.Rule) && !seen[at] {
-			seen[at] = true
-			out = append(out, api.Closed(f.Rule, f.Path))
+	by := map[string][]Finding{}
+	for _, f := range o.Findings {
+		if slices.Contains(ids, f.Rule) {
+			by[f.Path] = nil
 		}
 	}
-	return append(out, now...), nil
-}
-
-// keptGraph gives the changes fs of graphChanges as they are kept: of each file, the findings of the rules ids.
-func keptGraph(ids []string, fs []Finding) (out []keptFile, err error) {
-	by, order := map[string][]Finding{}, []string{}
-	for _, f := range fs {
-		if _, ok := by[f.Path]; !ok {
-			order = append(order, f.Path)
-		}
-		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			by[f.Path] = append(by[f.Path], f)
-		}
+	for _, f := range now {
+		by[f.Path] = append(by[f.Path], f)
 	}
-	slices.Sort(order)
-	for _, p := range order {
+	for _, p := range slices.Sorted(maps.Keys(by)) {
 		shaped, err := ShapeAll(by[p])
 		if err != nil {
 			return nil, err
@@ -107,6 +93,15 @@ func keptGraph(ids []string, fs []Finding) (out []keptFile, err error) {
 		out = append(out, keptFile{p: p, ids: ids, shaped: shaped})
 	}
 	return out, nil
+}
+
+// keepGraph keeps the findings now of the rules ids of the graph, and no other of them.
+func keepGraph(x sio.IO, ids []string, now []Finding) error {
+	ks, err := graphKept(x, ids, now)
+	if err != nil || len(ks) == 0 {
+		return err
+	}
+	return keepAll(x, ks, false)
 }
 
 // perFile gives one finding for each file of the nodes, in the order of the graph, at the line of its first node.
@@ -188,11 +183,7 @@ func testsWithoutRequirement(g *graph) []Finding {
 			}
 			said = append(said, s)
 		}
-		head := "1 test names"
-		if len(ns) > 1 {
-			head = fmt.Sprintf("%d tests name", len(ns))
-		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, head, few(said)),
+		return Finding{Cause: ns[0].Path + ": " + counted(len(ns), "1 test names", "%d tests name") + " no requirement: " + few(said),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
 }
@@ -227,11 +218,7 @@ func unserved(g *graph) []Finding {
 		for _, n := range ns {
 			ids = append(ids, n.ID)
 		}
-		head := "1 requirement has"
-		if len(ns) > 1 {
-			head = fmt.Sprintf("%d requirements have", len(ns))
-		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, head, few(ids)),
+		return Finding{Cause: ns[0].Path + ": " + counted(len(ns), "1 requirement has", "%d requirements have") + " no design, no code and no test: " + few(ids),
 			Remedy: "add serves: <id> to what serves it; or drop the requirement, or put it into the backlog"}
 	})
 }

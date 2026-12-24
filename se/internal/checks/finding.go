@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"se/internal/checks/shape"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -39,39 +40,6 @@ func setOf(rule string) string {
 		return FaultsName
 	}
 	return FindingsName
-}
-
-// ID gives the id of a finding: <rule>@<path>, then #<part> when a named part tells it apart (a section, a link
-// target), else :<line> when it has a line; <rule> alone with no path (K2). A part has no space and no @.
-func ID(rule, p string, line int, part string) string {
-	switch {
-	case p == "":
-		return rule
-	case part != "":
-		return rule + "@" + p + "#" + part
-	case line > 0:
-		return fmt.Sprintf("%s@%s:%d", rule, p, line)
-	}
-	return rule + "@" + p
-}
-
-// HelpLink gives the link of a finding of rule: the help entry that says why the rule exists (Q5.d).
-func HelpLink(rule string) string { return "se help " + rule }
-
-// New gives a finding in the one shape, with its id and link.
-func New(rule, severity, p string, line int, part, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{
-		Type: "finding", V: msg.Version("finding"),
-		ID:          ID(rule, p, line, part),
-		Rule:        rule,
-		Severity:    severity,
-		Path:        p,
-		Line:        line,
-		Cause:       cause,
-		Expectation: expectation,
-		Remedy:      remedy,
-		Link:        HelpLink(rule),
-	}
 }
 
 // Expectation gives what the rule id expects, as its entry in the register says, and false for a rule that says nothing.
@@ -105,9 +73,9 @@ func Shape(f Finding) (msg.Finding, error) {
 	}
 	remedy := f.Remedy
 	if strings.TrimSpace(remedy) == "" {
-		remedy = "see " + HelpLink(f.Rule)
+		remedy = "see " + shape.HelpLink(f.Rule)
 	}
-	return New(f.Rule, f.Severity, f.Path, f.Line, "", f.Cause, e, remedy), nil
+	return shape.New(f.Rule, f.Severity, f.Path, f.Line, "", f.Cause, e, remedy), nil
 }
 
 // ShapeAll shapes old findings and keeps each id once: a second finding at the same place gets the part of a hash
@@ -125,7 +93,7 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 		}
 		for n := 0; seen[s.ID]; n++ { // the line and a counter keep two seconds with one cause apart (MS1.1)
 			sum := sha256.Sum256([]byte(fmt.Sprintf("%d\x00%d\x00%s", f.Line, n, f.Cause)))
-			s.ID = ID(s.Rule, s.Path, 0, hex.EncodeToString(sum[:4]))
+			s.ID = shape.ID(s.Rule, s.Path, 0, hex.EncodeToString(sum[:4]))
 		}
 		seen[s.ID] = true
 		out = append(out, s)
@@ -144,7 +112,7 @@ func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.ChecksFindingTwice,
 				"two findings have the id "+f.ID,
 				name+" is a set keyed by id",
-				"give each finding its own id: a line or a part (checks.ID)")
+				"give each finding its own id: a line or a part (shape.ID)")
 		}
 		seen[f.ID] = true
 		ms = append(ms, &f)

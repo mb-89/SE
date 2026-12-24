@@ -499,7 +499,6 @@ func First(x sio.IO, most int) error {
 	return err
 }
 
-// known says whether a writer gave the set v.
 // known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 

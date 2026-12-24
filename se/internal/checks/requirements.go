@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -17,16 +18,13 @@ import (
 // requirement it checks in a comment line `serves: <id>`. The requirements themselves the Items element reads
 // (items.Requirements), which holds the one rule of what defines an ID.
 
-// Requirement is one requirement as the Items element reads it.
-type Requirement = items.Requirement
-
 // ServingTest is one test: its id as se test gives it ("<file>::<name>"), the ids its comments name, and the hash of
 // its own lines with the values and helpers of its file that it uses.
 type ServingTest struct {
-	ID, File, Name string
-	Line           int
-	Serves         []string
-	Hash           string
+	ID, Name string
+	Line     int
+	Serves   []string
+	Hash     string
 }
 
 func hashOf(s string) string {
@@ -55,8 +53,8 @@ func testsIn(p string, b []byte) []ServingTest {
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	marked := map[int][]string{} // line -> the ids it names
 	for i, l := range lines {
-		for _, v := range comments([]byte(l), "serves", "traces") {
-			marked[i] = append(marked[i], ids(v)...)
+		if ids := servedBy([]byte(l)); ids != nil {
+			marked[i] = ids
 		}
 	}
 	at := codefile.TestAt(p)
@@ -70,16 +68,16 @@ func testsIn(p string, b []byte) []ServingTest {
 	}
 	if len(tests) == 0 {
 		var all []string
-		for _, i := range sortedKeys(marked) {
+		for _, i := range slices.Sorted(maps.Keys(marked)) {
 			all = append(all, marked[i]...)
 		}
-		return []ServingTest{{ID: p, File: p, Serves: all, Hash: hashOf(string(b))}}
+		return []ServingTest{{ID: p, Serves: all, Hash: hashOf(string(b))}}
 	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
 	}
 	var file []string // the ids that stand outside every test: each test of the file serves them
-	for _, i := range sortedKeys(marked) {
+	for _, i := range slices.Sorted(maps.Keys(marked)) {
 		if !inTest(i) {
 			file = append(file, marked[i]...)
 		}
@@ -87,7 +85,7 @@ func testsIn(p string, b []byte) []ServingTest {
 	parts := chunks(lines, inTest)
 	var out []ServingTest
 	for _, s := range tests {
-		t := ServingTest{ID: p + "::" + s.name, File: p, Name: s.name, Line: s.from + 1, Serves: slices.Clone(file)}
+		t := ServingTest{ID: p + "::" + s.name, Name: s.name, Line: s.from + 1, Serves: slices.Clone(file)}
 		for i := s.from; i < s.end; i++ {
 			t.Serves = append(t.Serves, marked[i]...)
 		}
@@ -217,16 +215,6 @@ func solid(lines []string) string {
 		}
 	}
 	return strings.Join(out, "\n")
-}
-
-// sortedKeys gives the keys of m in order.
-func sortedKeys(m map[int][]string) []int {
-	var out []int
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }
 
 // ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,

@@ -8,6 +8,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/shape"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -173,7 +174,7 @@ func seed(t *testing.T, b *hub.Bus, n int) {
 	}
 	ms := make([]msg.Message, n)
 	for i := range ms {
-		f := checks.New("chk-031", "info", fmt.Sprintf("docs/%d.md", i/5), i+1, "", "c", "e", "r")
+		f := shape.New("chk-031", "info", fmt.Sprintf("docs/%d.md", i/5), i+1, "", "c", "e", "r")
 		ms[i] = &f
 	}
 	if err := p.Write(checks.FindingsName, ms...); err != nil {
