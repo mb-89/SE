@@ -5,8 +5,20 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 )
+
+// showCount counts the files that Git shows.
+type showCount struct {
+	sio.VersionControl
+	n int
+}
+
+func (s *showCount) Show(ref, p string) ([]byte, error) {
+	s.n++
+	return s.VersionControl.Show(ref, p)
+}
 
 // serves: F22.g
 // An overhaul proposes to drop each command that nobody ran for a long time, and the person decides. A kind of command that
@@ -40,7 +52,12 @@ func TestOverhaulProposesToDropWhatNobodyUses(t *testing.T) {
 		t.Errorf("no overhaul, and it asks: %+v", r.Report.Unused)
 	}
 	ask.Overhaul = true
+	shows := &showCount{VersionControl: g}
+	x.VCS = shows
 	r := mustRetro(t, x, ask)
+	if shows.n != 1 { // one file brought all the commands
+		t.Errorf("Git showed the file %d times; want 1", shows.n)
+	}
 	var got []string
 	for _, u := range r.Report.Unused {
 		got = append(got, u.Name)

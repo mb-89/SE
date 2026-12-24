@@ -51,9 +51,10 @@ type graph struct {
 
 // Bare is a bare repository in memory: the far side of a remote.
 type Bare struct {
-	Refs    map[string]string // branch -> commit
-	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
-	Notes   map[string]string // "<name> <commit>" -> the note
+	Refs    map[string]string     // branch -> commit
+	Tags    map[string]string     // tag -> commit: a pushed tag (git push <remote> <tag>)
+	Pulls   map[string][]sio.Pull // commit -> its pull requests, as GitHub has them
+	Notes   map[string]string     // "<name> <commit>" -> the note
 	refused bool
 	reason  string
 }
@@ -179,7 +180,7 @@ func (f *Fake) InitBare(url string) *Bare {
 }
 
 func (f *Fake) initBare(url string) *Bare {
-	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}}
+	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}, Pulls: map[string][]sio.Pull{}}
 	f.bares[path.Clean(url)] = b
 	return b
 }

@@ -16,7 +16,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
@@ -33,7 +33,7 @@ const Name = "pages/form"
 
 // Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the pages as files and
 // takes the forms that come back.
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
@@ -48,7 +48,7 @@ func Run(h module.Host) (func(), error) {
 		},
 			Files: x.Files, Clock: clock.Real{}, Style: sio.ObsStyle(h.Env), Temp: sio.Temp(h.Env)},
 			func(program string) bool { return programs.Real{}.OnPath(program, h.Env) })
-		stop, err := (&Workspace{Port: p, Files: x.Files, Clock: clock.Real{}, Build: build}).Serve()
+		stop, err := (&Workspace{Port: p, Files: x.Files, Clock: clock.Real{}, Build: build, Away: away(h.Env), Owners: files.Owners(owned.Items)}).Serve()
 		if err != nil {
 			return func() {}
 		}
@@ -68,17 +68,20 @@ func environ(env map[string]string) []string {
 
 // Workspace is what the pages of one workspace need.
 type Workspace struct {
-	Port  sio.HubPort
-	Files sio.Files
-	Clock sio.Clock
-	Build func(frame.Page) ([]byte, error) // makes the file of a page of notes
+	Port   sio.HubPort
+	Files  sio.Files
+	Clock  sio.Clock
+	Build  func(frame.Page) ([]byte, error) // makes the file of a page of notes
+	Owners files.Owners                     // who owns the files of the items; nil: nobody asks
+	Away   string                           // why the browser of the person does not reach this computer; "" when it does
 
-	mu    sync.Mutex     // one form at a time: a template of CUE is not for several goroutines at once
-	in    form.Input     // the templates of documents
-	items *sedoc.Service // the templates of items
+	mu    sync.Mutex       // one form at a time: a template of CUE is not for several goroutines at once
+	in    form.Input       // the templates of documents
+	items *sedoc.Service   // the templates of items
+	live  map[string]*live // the forms that a person has open, by the key of the address
 }
 
-// Serve answers pages/snapshot and pages/form until stop. The templates load at the first of them, so a workspace that
+// Serve answers pages/snapshot, pages/form and the requests of an open form until stop. The templates load at the first of them, so a workspace that
 // uses no form pays nothing.
 func (w *Workspace) Serve() (stop func(), err error) {
 	var stops []func()
@@ -87,11 +90,17 @@ func (w *Workspace) Serve() (stop func(), err error) {
 			s()
 		}
 	}
-	for name, answer := range map[string]func(r *msg.Request) ([]msg.Message, error){Name: w.take, data.SnapshotName: w.snapshot} {
+	gone := make(chan struct{}) // ends each wait for a person
+	stops = append(stops, sync.OnceFunc(func() { close(gone) }))
+	for name, answer := range map[string]func(r *msg.Request) ([]msg.Message, error){Name: w.take, data.SnapshotName: w.snapshot, ServedName: w.served,
+		FilledName: func(r *msg.Request) ([]msg.Message, error) { return w.filled(r, gone) }} {
 		s, err := w.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
 				return nil, msg.Refuse(errid.MsgType, name+" got a "+msg.NameOf(ask), "a request", "send a request on "+name)
+			}
+			if name == FilledName { // it waits for a person, and locks for itself
+				return answer(r)
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -246,11 +255,14 @@ func (i ignored) Exclude(dir string) error {
 	return i.files.Write(p, []byte("*\n"), pages.ModuleName)
 }
 
-// take answers pages/form: it reads the returned file, in the project or outside it.
+// take answers pages/form: it reads the returned file, in the project or outside it, or gives the form of what file names.
 func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 	file, _ := r.Args["file"].(string)
 	to, _ := r.Args["to"].(string)
 	b, err := w.Files.Read(file)
+	if page, item := w.asked(file, err == nil); page != "" || item != "" {
+		return w.show(r, page, item, to)
+	}
 	if err != nil {
 		return nil, msg.Refuse(errid.PagesFormNone, "the form cannot be read: "+err.Error(), "the file that came back", "check the path; it lies in the project, or in a folder of the person")
 	}
@@ -268,12 +280,11 @@ func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 // answer never gets into the project, so it is no open finding.
 func (r Result) Answer() *msg.Answer {
 	a := &msg.Answer{Text: r.Text(), Link: r.Item}
-	for i, p := range r.Problems {
-		if i == maxShown {
-			a.Lines = append(a.Lines, strconv.Itoa(len(r.Problems)-i)+" more")
-			break
-		}
+	for _, p := range r.Problems[:min(maxShown, len(r.Problems))] {
 		a.Lines = append(a.Lines, errid.PagesFormAnswer.String()+" "+shown(strings.TrimPrefix(p.Pointer, "/"))+": "+p.Text)
+	}
+	if more := len(r.Problems) - maxShown; more > 0 {
+		a.Lines = append(a.Lines, strconv.Itoa(more)+" more")
 	}
 	return a
 }

@@ -82,7 +82,7 @@ rules:
     level: warning
   - id: prc-008
     name: sentinel.unanswered
-    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
+    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent. SE counts such calls of the open sessions. se help limits of the sentinel says when.
     remedy: read what the calls changed; se status starts SE when it is down
     level: warning
   - id: prc-009
@@ -118,7 +118,7 @@ rules:
   - id: prc-016
     name: git.force-push
     doors: [command]
-    description: "A force push, and the deletion of a branch on the remote, are refused so that no worker loses another's work. An agent may delete a branch below work/ or provisional/ that is merged into the default branch."
+    description: "A force push is refused so that no worker loses another's work. A branch that an agent deleted with a reason comes back only with the commits that it had, in the clone that deleted it: another clone does not know it."
     level: block
     match:
       - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
@@ -173,7 +173,7 @@ rules:
     description: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
     level: block
     expects: only the person blesses, sends back, parks and marks urgent (F64)
-    remedy: "tell the person what waits: they do it in the cockpit, or in their own terminal"
+    remedy: "tell the person what waits: they bless, send back and park in the cockpit; to mark an issue urgent, they run node .flow/flow.html urgent <issue> in a terminal of their own"
   - id: prc-021
     name: git.flow-merge
     doors: [command]
@@ -205,7 +205,7 @@ rules:
     name: git.handover
     doors: [command]
     level: block
-    description: A handover is private. In version control it is a leak (HND1).
+    description: A handover is private. In version control it is a leak.
     expects: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
   - id: prc-024
@@ -225,7 +225,7 @@ rules:
   - id: prc-026
     name: tools.replaced
     doors: [command]
-    description: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
+    description: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool.
     level: block
     expects: a step that a tool replaces runs through the tool
     remedy: use the tool that the cause names
@@ -291,14 +291,14 @@ rules:
     name: card.direct-write
     doors: [command]
     level: block
-    description: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
+    description: A card that fails a check must not leave this machine. Its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first.
     expects: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
   - id: prc-036
     name: private.send
     doors: [command]
     level: block
-    description: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
+    description: Everybody can read what stands at a public host. So SE reads each text of a push, a pull request, an issue or a comment before it goes there.
     expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"
     remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - id: prc-037
@@ -315,6 +315,14 @@ rules:
     level: warning
     expects: a commit adds not more than process.file-limit-kb in all of generated and binary files
     remedy: "take them out (git rm --cached <file>) and write their path into .gitignore, or keep them in a cache outside Git"
+  - id: prc-039
+    name: git.delete-branch
+    doors: [command]
+    part-of: git.force-push
+    description: "An agent may delete a branch on the remote that nobody needs any more, whoever made it. Where its commits are on another branch too and no pull request has it, the deletion passes. Else SE stops it and says what goes with it: how many commits, who wrote them and how old they are. With a reason it passes, and SE keeps a note for you with the branch, the commit and the reason. The default branch, the release branch and the branch of an issue under way stay, and so does one with an open pull request. The branch of an issue whose pull request is no longer open, as after a squash merge, goes with a reason. SE judges a git push. It does not see a deletion through the API of GitHub or gh pr close --delete-branch, nor that another pull request wants to go into the branch. In a repository with Git hooks of its own, only a merged branch goes."
+    level: block
+    expects: no work goes from the remote without a reason that the person can read
+    remedy: "git -c se.why=\"<why>\" push <remote> --delete <branch>"
 help:
   - topic: SE works
     kind: topic
@@ -353,7 +361,7 @@ help:
     text: "A worker is an agent session that does one issue. The flow tool, se-flow, starts workers in a project that it manages. SE alone starts none."
   - topic: call listener
     kind: term
-    text: "It plays your microphone and the sound of the call into one recording device, on Windows only. Start it with se tool call-listener start. Your dictation app listens there, and the agent reads its text. On any other system, write the answers down, or say them to the agent afterwards."
+    text: With it your dictation app hears both sides of a call, and the agent reads its text. It runs on Windows only. Start it with se tool call-listener start. On any other system, write the answers down, or say them to the agent afterwards.
     see: [form]
   - topic: house rules
     kind: term
@@ -400,11 +408,11 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it. This stops slips and short cuts. It is no proof, for every program on your machine runs as you. Only a yes on GitHub is a proof, because you sign in there.
+    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it. This stops slips and short cuts. It is no proof, for every program on your machine runs as you. A yes on GitHub is stronger, but an agent that uses your sign-in there can write it too.
     see: [cockpit]
   - topic: limits of the sentinel
     kind: topic
-    text: "SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE starts again after a crash and is not back in that time, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. SE counts each call that passed, and the retro names each time."
+    text: 'SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE is not back in that time after a crash, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. SE counts the calls that passed, and the retro says when and how many.'
     see: [status, retro]
   - topic: DSM
     kind: term

@@ -73,7 +73,7 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 }
 
 // S-2 (the card, F29.a): the sentinel rule of a direct test command loads, names se test and matches the runners; the
-// sentinel's own tests refuse the commands.
+// sentinel's own tests judge the commands.
 func TestDirectTestCommandRule(t *testing.T) {
 	fsys, root := resolve.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
 	ms, err := resolve.Load(fsys, root)
@@ -86,7 +86,7 @@ func TestDirectTestCommandRule(t *testing.T) {
 			if r.Name != "tests.direct" {
 				continue
 			}
-			if m.Element != "sentinel" || r.Remedy != "se test" || r.Expects == "" || r.Level != "block" {
+			if m.Element != "sentinel" || r.Remedy != "se test" || r.Expects == "" || r.Level != "warning" {
 				t.Errorf("rule %+v of %s", r, m.Element)
 			}
 			for _, p := range r.Match {
@@ -251,6 +251,7 @@ func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 {"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
 `})
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b"}`}) // stopped at c's contract
+	p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: `{"GOVERSION": "go1.27.5"}`})
 	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Harness: harness.NewFake(nil)}
 	return x, tree, p

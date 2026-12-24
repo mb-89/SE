@@ -63,6 +63,9 @@ type Files interface {
 	// file. A link, a folder, a pipe or a device is refused: only a file has a size, and a pipe would never answer.
 	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
+	// Stamp tells one state of the file or the folder from another without reading it: a change of a file, also one that was put back, gives
+	// another one, and so does a name that comes into a folder or goes. An error where nobody can tell: nothing is there, or it changes just now.
+	Stamp(path string) (string, error)
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
@@ -179,7 +182,7 @@ type Cargo struct {
 var ErrTooMuch = errors.New("more text than the limit")
 
 // GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
-// with the ref of the remote, commit and merge with the branch here, record with the line of the message.
+// with the ref of the remote, delete as sentinel.deletes has it, commit and merge with the branch here, record with the line of the message.
 const GitHook = "git hook"
 
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
@@ -273,6 +276,10 @@ type VersionControl interface {
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
+	// Lost gives the commits of id that no branch of the remote has here, but for the branches gone, newest first and with no files: what
+	// goes when a push deletes those branches. A commit that is not in this clone gives ErrNotFound.
+	Lost(remote, id string, gone []string) ([]Commit, error)
+
 	// Carries gives what a push of the commit id to the remote brings, where far is the commit that the branch has there, "" or zeros for
 	// none: the files that the commits change which no branch of the remote has here, and not far. A text that the remote has under another
 	// name is not among them. Of a join these are the files that no parent has so. It reads the newest most commits. Where this clone does
@@ -345,6 +352,10 @@ type VersionControl interface {
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, at, message string) error
 
+	// Pulls gives the pull requests of the remote by the commit of their branch, as GitHub keeps them: refs/pull/<n>/head for each one, also when
+	// it is closed. One that has a refs/pull/<n>/merge is Open; an open one with a conflict has none. It asks the remote once, and fails when the
+	// answer does not come in some seconds. A remote that is not GitHub has none.
+	Pulls(remote string) (map[string][]Pull, error)
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
 	RemoteTags(url string) ([]Tag, error)
@@ -382,6 +393,12 @@ type Identity interface {
 	Identity() (name, email string, err error)
 	// SetIdentity saves name and email in Git's global settings (git config --global user.name, user.email).
 	SetIdentity(name, email string) error
+}
+
+// Pull is a pull request of a remote (VersionControl.Pulls). Open false: it is closed, or it has a conflict.
+type Pull struct {
+	Number int
+	Open   bool
 }
 
 // Tag is a tag and the commit it names (C37).

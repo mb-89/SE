@@ -29,6 +29,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sedoc/part"
 	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
@@ -38,10 +39,10 @@ import (
 )
 
 // The block list of a module: what an agent must not do by hand because a command of the module does it. Each command states
-// its part (by-hand in the manifest): the sentinel rules that refuse the act, or why no act is refused.
+// its part (by-hand in the manifest): the sentinel rules that judge the act, each at its own level, or why no rule does.
 
 // unstated gives the commands of the manifest m whose part of the block list is missing or wrong: no part, a rule of
-// another module, a rule that only warns, or one whose remedy does not name the command.
+// another module, a rule that neither refuses nor warns, or one whose remedy does not name the command.
 func unstated(m *resolve.Manifest) (out []string) {
 	rules := map[string]resolve.Rule{}
 	for _, r := range m.Rules {
@@ -56,8 +57,8 @@ func unstated(m *resolve.Manifest) (out []string) {
 			switch r, ok := rules[name]; {
 			case !ok:
 				out = append(out, c.Name+": "+name+" is no sentinel rule of "+m.Element)
-			case r.Level != resolve.LevelBlock:
-				out = append(out, c.Name+": "+name+" does not refuse: its level is "+r.Level)
+			case r.Level != resolve.LevelBlock && r.Level != "warning":
+				out = append(out, c.Name+": "+name+" neither refuses nor warns: its level is "+r.Level)
 			case !strings.Contains(strings.ReplaceAll(r.Remedy, "_", " "), "se "+c.Name) && !strings.Contains(r.Remedy, "/se:cfg set"): // a person types that one
 				out = append(out, c.Name+": the remedy of "+name+" does not name the command: "+r.Remedy)
 			}
@@ -87,7 +88,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no command")
 	}
-	sample := &resolve.Manifest{Element: "sample", Rules: []resolve.Rule{{Name: "a.hand", Level: "warning", Remedy: "se a"}, {Name: "b.hand", Level: "block", Remedy: "ask"}},
+	sample := &resolve.Manifest{Element: "sample", Rules: []resolve.Rule{{Name: "a.hand", Level: "off", Remedy: "se a"}, {Name: "b.hand", Level: "block", Remedy: "ask"}},
 		Commands: []resolve.Command{{Name: "none"}, {Name: "a", ByHand: &resolve.ByHand{RefusedBy: []string{"a.hand", "gone"}}},
 			{Name: "b", ByHand: &resolve.ByHand{RefusedBy: []string{"b.hand"}}}, {Name: "c", ByHand: &resolve.ByHand{Free: "it only reads"}}}}
 	if got := unstated(sample); len(got) != 4 {
@@ -98,7 +99,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
 func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := files.NewFake(files.Rules{Owners: part.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -151,9 +152,9 @@ func done(t *testing.T, a cli.Answer) {
 const matrix = "docs/transport.md"
 
 // document makes a document of SE.
-func document(t *testing.T, x sio.IO) *sedoc.Service {
+func document(t *testing.T, x sio.IO) *part.Service {
 	t.Helper()
-	s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
+	s := &part.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}
 	inst := map[string]any{"title": "Which pump?"}
 	if _, err := s.Create(&msg.Request{Kind: sedoc.CreateName, Actor: "agent",
 		Args: map[string]any{"template": "pugh", "path": matrix, "state": sedoc.Draft, "instance": inst}}); err != nil {
@@ -161,6 +162,9 @@ func document(t *testing.T, x sio.IO) *sedoc.Service {
 	}
 	return s
 }
+
+// judged says whether a rule refuses the act, or warns of it by its own level.
+func judged(a cli.Answer) bool { return a.Kind == cli.Refusal || len(a.Warnings) > 0 }
 
 func holds(t *testing.T, x sio.IO, p, text string) {
 	t.Helper()
@@ -170,8 +174,8 @@ func holds(t *testing.T, x sio.IO, p, text string) {
 }
 
 // serves: F26.e, F8.b
-// No refusal leaves an agent with no way: each rule of the block list refuses the act by hand, and the command that it
-// names does what the act did. A rule with no row here fails the test.
+// No refusal leaves an agent with no way: each rule of the block list judges the act by hand at its own level, and the command that it
+// names does what the act did. The rules that only warn are those of the list warns. A rule with no row here fails the test.
 func TestEachBlockedActHasItsWay(t *testing.T) {
 	schema := state.NewSchema(checks.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
 	report := ".se/retros/retro-1/retro.yaml"
@@ -215,7 +219,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			holds(t, x, vc.Ledger, ids[0])
 		}},
 		"docs.by-hand": {edit: matrix, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
-			if _, err := (&sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
+			if _, err := (&part.Service{Service: sedoc.Service{Files: x.Files, Std: std.FS}, Clock: x.Clock}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
 				Args: map[string]any{"path": matrix, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Which pump of the two?"}}}}); err != nil {
 				t.Fatal(err)
 			}
@@ -245,9 +249,16 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 	if rules = slices.Compact(rules); !slices.Equal(rules, slices.Sorted(maps.Keys(rows))) {
 		t.Fatalf("the block lists have the rules %q, the rows here %q: a blocked act needs a row that shows its way", rules, slices.Sorted(maps.Keys(rows)))
 	}
+	warns := []string{"docs.by-hand", "tests.direct"}
+	ids := map[string]string{}
+	for _, m := range builtin(t) {
+		for _, r := range m.Rules {
+			ids[r.Name] = r.ID
+		}
+	}
 	for name, r := range rows {
 		t.Run(name, func(t *testing.T) {
-			x, _, g := blocked(t)
+			x, tree, g := blocked(t)
 			document(t, x)
 			if name == "retro.report" {
 				x.Harness.(*harness.Fake).Chats = map[string][]string{"c1": { // a step that took all the time gives a decision
@@ -263,16 +274,45 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 					t.Fatalf("se retro --findings: %s", out.String())
 				}
 			}
-			a := cli.Answer{}
-			if r.line != "" {
-				a = bash(t, x, r.line)
-			} else {
-				a = byAgent(t, x, "Edit", map[string]any{"file_path": "/w/proj/" + r.edit, "old_string": "a", "new_string": "b"})
+			act := func() cli.Answer {
+				if r.line != "" {
+					return bash(t, x, r.line)
+				}
+				return byAgent(t, x, "Edit", map[string]any{"file_path": "/w/proj/" + r.edit, "old_string": "a", "new_string": "b"})
 			}
-			if a.Kind != cli.Refusal || a.Note.Remedy == "" {
-				t.Fatalf("the act by hand: %+v; want it refused with a remedy", a)
+			said := map[string]func(cli.Answer) bool{
+				"block": func(a cli.Answer) bool {
+					return a.Kind == cli.Refusal && strings.HasPrefix(a.Note.Cause, name+": ") && a.Note.Remedy != ""
+				},
+				"warning": func(a cli.Answer) bool {
+					return a.Kind == cli.Done && len(a.Warnings) == 1 && strings.Contains(a.Warnings[0].Cause, name) && strings.Contains(a.Warnings[0].Remedy, "se")
+				},
+				"off": func(a cli.Answer) bool { return a.Kind == cli.Done && len(a.Warnings) == 0 },
 			}
-			t.Logf("%s; remedy: %s", a.Note.Cause, a.Note.Remedy)
+			level := "block"
+			if slices.Contains(warns, name) {
+				level = "warning"
+			}
+			if a := act(); !said[level](a) {
+				t.Fatalf("the act by hand: %+v; want %s, with a remedy", a, level)
+			}
+			was, _ := x.Files.Read("se.yaml")
+			for level, says := range said { // the project sets each one alone
+				_ = tree.Seed("se.yaml", []byte("project: {}\nrule."+ids[name]+".level: {value: \""+level+"\", why: a test}\n"))
+				if a := act(); !says(a) {
+					t.Errorf("the project sets %s: %+v", level, a)
+				}
+			}
+			for other, id := range ids { // and no other rule moves it: git.push-dev follows the rule that it is a part of
+				if other == name || !slices.Contains(rules, other) {
+					continue
+				}
+				_ = tree.Seed("se.yaml", []byte("project: {}\nrule."+id+".level: {value: \"off\", why: a test}\n"))
+				if a := act(); !said[level](a) {
+					t.Errorf("the project sets %s to off: %+v; want %s for %s", other, a, level, name)
+				}
+			}
+			_ = tree.Seed("se.yaml", was)
 			if r.test != "" {
 				if b, err := os.ReadFile(r.test); err != nil || !strings.Contains(string(b), "go test") {
 					t.Errorf("%s does not show the way: %v", r.test, err)
@@ -349,13 +389,13 @@ func TestWhatTheToolCannotDoIsFree(t *testing.T) {
 		"the data and a word":    {"old_string": "title: Which pump?", "new_string": "title: Which valve?\n```\n\nWords.\n\n```se:pugh"},
 		"a second block of data": {"old_string": "\n```\n", "new_string": "\n```\n\n```se:pugh\ntitle: b\n```\n"},
 	} {
-		if a := edit("Edit", more); a.Kind != cli.Refusal {
-			t.Errorf("an edit of %s: %+v; want it refused", name, a)
+		if a := edit("Edit", more); !judged(a) {
+			t.Errorf("an edit of %s: %+v; want it judged", name, a)
 		}
 	}
 	for _, line := range []string{"rm " + matrix + "; cat a.txt > " + matrix, "mv " + matrix + " /tmp/se/t; sed s/a/b/ /tmp/se/t > " + matrix} {
-		if a := bash(t, x, line); a.Kind != cli.Refusal {
-			t.Errorf("%s: %+v; want it refused: the file is written again", line, a)
+		if a := bash(t, x, line); !judged(a) {
+			t.Errorf("%s: %+v; want it judged: the file is written again", line, a)
 		}
 	}
 	free("a read", byAgent(t, x, "Read", map[string]any{"file_path": "/w/proj/" + matrix}))
@@ -365,8 +405,8 @@ func TestWhatTheToolCannotDoIsFree(t *testing.T) {
 		"a comment in the data": strings.Replace(string(whole), "title:", "# the short one\ntitle:", 1),
 	} {
 		_ = tree.Seed(matrix, []byte(text))
-		if a := edit("Edit", map[string]any{"old_string": "title: Which pump?", "new_string": "title: Which valve?"}); a.Kind != cli.Refusal {
-			t.Errorf("an edit of the data beside %s: %+v; want it refused", name, a)
+		if a := edit("Edit", map[string]any{"old_string": "title: Which pump?", "new_string": "title: Which valve?"}); !judged(a) {
+			t.Errorf("an edit of the data beside %s: %+v; want it judged", name, a)
 		}
 		free("words beside "+name, edit("Write", map[string]any{"content": text + "\nMore.\n"}))
 	}
@@ -428,14 +468,14 @@ func TestTheBlockListReadsTheActAndNotTheWords(t *testing.T) {
 		program, rest, _ := strings.Cut(act, " ")
 		for _, line := range []string{act, "/usr/bin/" + act, "bash -c '" + act + "'", "true && " + act, "cd docs && cd .. && " + act, "echo a | xargs " + act,
 			"env A=1 " + act, "C=" + program + "; $C " + rest, "for i in 1; do " + act + "; done", "(" + act + ")"} {
-			if a := bash(t, x, line); a.Kind != cli.Refusal {
-				t.Errorf("%s: %+v; want it refused", line, a)
+			if a := bash(t, x, line); !judged(a) || strings.Contains(act, matrix) == (a.Kind == cli.Refusal) && !strings.HasPrefix(a.Note.Cause, "shell.nested: ") {
+				t.Errorf("%s: %+v; want it refused, or a warning for the document", line, a)
 			}
 		}
 	}
 	for _, line := range []string{"git.exe push origin work:main", "& git push origin work:main", "'x' > " + matrix} {
-		if a := byAgent(t, x, "PowerShell", map[string]any{"command": line}); a.Kind != cli.Refusal {
-			t.Errorf("PowerShell: %s: %+v; want it refused", line, a)
+		if a := byAgent(t, x, "PowerShell", map[string]any{"command": line}); !judged(a) {
+			t.Errorf("PowerShell: %s: %+v; want it judged", line, a)
 		}
 	}
 }
@@ -450,11 +490,11 @@ func TestTheBlockListOfAnotherProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree.Repos = map[string]bool{"/w/other": true, disk: true}
-	for line, refused := range map[string]bool{"sed -i s/a/b/ " + disk + "/" + matrix: true, "rm " + disk + "/" + matrix: false, "sed -i s/a/b/ " + disk + "/docs/a.md": false,
+	for line, want := range map[string]bool{"sed -i s/a/b/ " + disk + "/" + matrix: true, "rm " + disk + "/" + matrix: false, "sed -i s/a/b/ " + disk + "/docs/a.md": false,
 		"rm -r /w/other/.se/retros/retro-1": false, "rm /w/other/.se/ids.local": false,
 		"echo a > /w/other/.se/retros/retro-1/retro.yaml": true, "echo a >> /w/other/.se/ids.local": true, "cat /w/other/se.yaml": false} {
-		if a := bash(t, x, line); (a.Kind == cli.Refusal) != refused {
-			t.Errorf("%s: %+v; want refused %v", line, a, refused)
+		if a := bash(t, x, line); judged(a) != want {
+			t.Errorf("%s: %+v; want it judged: %v", line, a, want)
 		}
 	}
 }

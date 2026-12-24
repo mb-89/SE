@@ -18,8 +18,9 @@ type Slow struct {
 
 // Cost is what an act did.
 type Cost struct {
-	Starts         []string
-	Others, Missed int
+	Starts              []string
+	Opens, Stats, Lists map[string]int
+	Others, Missed      int
 }
 
 // Row gives the numbers of the act.

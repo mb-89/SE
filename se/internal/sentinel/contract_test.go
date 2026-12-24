@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/api"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -163,7 +163,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 		t.Fatalf("InForce on the default: %v", err)
 	}
 	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "block",
-		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "block"} {
+		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "warning"} {
 		if s := sw["rule."+ruleOf(g)+".level"]; s == nil || s.Value != want {
 			t.Errorf("%s in the default: %+v; want %s", g, s, want)
 		}
@@ -196,4 +196,4 @@ func TestContractSettingsRefusesNewer(t *testing.T) {
 }
 
 // ruleOf gives the ID of the rule name.
-func ruleOf(name string) string { return api.RuleID(name) }
+func ruleOf(name string) string { return register.RuleID(name) }

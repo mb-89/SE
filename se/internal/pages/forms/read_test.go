@@ -21,6 +21,7 @@ import (
 	"se/internal/pages/forms/widgets"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sedoc/part"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"se/std"
@@ -34,6 +35,7 @@ type world struct {
 	pages *Workspace
 	agent sio.HubPort // that of somebody who asks the pages
 	learn sio.HubPort // that of the notes
+	shell sio.HubPort // that of the command line
 }
 
 func newWorld(t *testing.T, project map[string]string) *world {
@@ -41,7 +43,7 @@ func newWorld(t *testing.T, project map[string]string) *world {
 	table := resolve.BuiltinTable()
 	owners := files.Owners(maps.Clone(table.Owners))
 	maps.Copy(owners, table.Items)
-	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(owners), Local: table.Local, Repo: "/r"})
+	tree := files.NewFake(files.Rules{Owners: part.Owners(owners), Local: table.Local, Repo: "/r"})
 	for p, s := range project {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
@@ -70,12 +72,12 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		}
 		return p
 	}
-	stop, err := (&sedoc.Service{Files: tree, Clock: now, Std: std.FS}).Serve(port(sedoc.ModuleName))
+	stop, err := (&part.Service{Service: sedoc.Service{Files: tree, Std: std.FS}, Clock: now}).Serve(port(sedoc.ModuleName))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}}
+	w := &world{t: t, tree: tree, agent: port("agent"), learn: port("learn"), shell: port("shell"), pages: &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}}
 	if err := w.pages.load(); err != nil {
 		t.Fatal(err)
 	}

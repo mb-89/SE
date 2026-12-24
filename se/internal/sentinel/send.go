@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
+	"se/internal/msg/toolwords"
 	"se/internal/private"
 	"se/internal/sentinel/line"
 )
@@ -25,7 +26,7 @@ const mostSent = 1 << 20
 
 // quietly gives the arguments of an action without its texts.
 func quietly(args []string) []string {
-	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, private.TextMark) })
+	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, toolwords.TextMark) })
 }
 
 // sends gives the entry of the rule private.send that the action meets at the place, or nil.
@@ -56,10 +57,10 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return nil
 	}
 	const github = "https://github.com"
-	if private.SendsTexts(a.Tool) {
+	if toolwords.SendsTexts(a.Tool) {
 		var texts []private.Text
 		for _, s := range a.Args {
-			if s, ok := strings.CutPrefix(s, private.TextMark); ok {
+			if s, ok := strings.CutPrefix(s, toolwords.TextMark); ok {
 				name, text, _ := strings.Cut(s, "=")
 				texts = append(texts, private.Text{At: name, Body: text})
 			}
@@ -289,7 +290,7 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 		err := private.Outgoing(g, l, remote, ref, mostSent)
 		if errors.Is(err, sio.ErrTooMuch) {
 			return again(fmt.Sprintf("the push of %s has more than %d MB of new text, too much to read before the call", ref, mostSent>>20),
-				"push fewer commits at once (git push "+remote+" <commit>:refs/heads/<branch>); or, in a project of SE, se push, which reads them all; or a person pushes it in a terminal")
+				"push fewer commits at once (git push "+sio.Quote(sio.NoLogin(remote))+" <commit>:refs/heads/<branch>); or, in a project of SE, se push, which reads them all; or a person pushes it in a terminal")
 		}
 		if err != nil {
 			return err

@@ -12,7 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 )
@@ -48,17 +48,29 @@ type Desk interface {
 
 // Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first
 // hook asks the sentinel, and closes first.
-func Run(c Commands, socket *localdoor.Socket) module.Part {
-	return func(h module.Host) (func(), error) {
+func Run(c Commands, socket *localdoor.Socket) host.Part {
+	return func(h host.Host) (func(), error) {
 		x := world.Installation(h.Env)
 		x.Refused = h.Refused
 		x = gate.For(agent.ModuleName, x)
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}
+		forms := &formDoor{Address: socket.PageAddr}
+		h.Each(func(_ string, hb sio.Hub) func() {
+			p, err := hb.Port(agent.ModuleName)
+			if err != nil {
+				return nil
+			}
+			stop, err := forms.Serve(p)
+			if err != nil {
+				return nil
+			}
+			return stop
+		})
 		h.Last(func() (func(), error) {
 			notes := c.bandNotes(h.Memory, h.Env, clock.Real{}, socket.Port, h.Refused)
-			stop, err := c.openDoor(h, socket, above, notes)
+			stop, err := c.openDoor(h, socket, above, notes, forms.Page)
 			band(h, notes, above) // after the door: the feed names the one that opened
 			return stop, err      // the socket stays open: after a crash of the hub the next one gets it (core.Revive)
 		})

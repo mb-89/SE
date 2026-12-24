@@ -47,18 +47,18 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
-| `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/item.go findOn: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
-| `items/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
-| `items/keep.go open: src.Close` | nothing wrong | It ends a watch. |
-| `items/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
-| `items/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
-| `items/watch.go run: src.Close, 2 times` | nothing wrong | It ends a watch. |
+| `items/index/findings.go NewReporter: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go NewReporter: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
+| `items/index/item.go put: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
+| `items/index/keep.go open: src.Close` | nothing wrong | It ends a watch. |
+| `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
+| `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
+| `items/index/watch.go run: src.Close` | nothing wrong | It ends a watch. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
@@ -93,6 +93,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
 | `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
 | `sentinel/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `sentinel/gone.go kept: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `sentinel/gone.go unhookedDeletes: at.VCS.Meet` | the branch is not merged | It is the strict side: the push stops. |
+| `sentinel/gone.go unhookedDeletes: at.VCS.Tip` | the branch is not merged | It is the strict side: the push stops. |
 | `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
 | `sentinel/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `sentinel/look.go texts: f.List` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
@@ -138,7 +141,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/config.go SizeNote: x.Files.Read` | nothing wrong | It is a hint that SE gives once. |
 | `state/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
-| `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/config.go Start: oplog.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
 | `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
 | `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
@@ -202,6 +205,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/leg.go leg: x.VCS.Head` | there is no such file | It is refused, with another cause. |
 | `testsel/list.go Checks: x.Files.Read` | nothing wrong | The check runs again. |
 | `testsel/list.go readers: listOf` | the list names no test | The run of the checks reads the same list, and stops. |
+| `testsel/listkept.go fromOutside: moduleDirs` | the module names a folder outside | It is the strict side: go is asked. |
 | `testsel/listkept.go fromOutside: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: s.beside, 2 times` | nothing wrong | Go is asked again, and its answer is not kept. |
@@ -216,6 +220,18 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/listkept.go remembered: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remembered: differ` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go write: x.Files.Write` | nothing wrong | Go is asked again. |
+| `testsel/golisted.go told: x.Files.Read` | the file says something else | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: goSettings` | the settings are others | It is the strict side: go is asked. |
+| `testsel/listkept.go listed: listReads` | go would read something else | It is the strict side: go is asked. |
+| `testsel/listkept.go saw: goSettings` | nobody knows the settings any more | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: goSettings` | nobody knows the settings | No push takes the list then: go is asked. |
+| `testsel/listkept.go watch: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
+| `testsel/listreads.go agrees: x.Files.List` | the list is not that of the folder | It is the strict side: go is asked. |
+| `testsel/listreads.go goSettings: x.Files.Rel` | the go.work is outside | It is the strict side: go is asked. |
+| `testsel/listreads.go one: r.x.Files.List, 2 times` | it is no folder | It is read as a file then, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Look` | it is no plain file | It is read as a folder, then as a file, and an error of that is told. |
+| `testsel/listreads.go one: r.x.Files.Read` | it is no plain file | The disk is asked what it is. |
+| `testsel/listreads.go still: x.Files.Stamp` | nobody can tell whether it changed | No push takes the list then: go is asked. |
 | `testsel/mutaterun.go Mutate: x.Files.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go chosen: w.x.VCS.Show` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go copyTree: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |

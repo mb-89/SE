@@ -10,7 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/learn"
+	"se/internal/learn/privacy"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/state"
@@ -23,7 +23,7 @@ func kept(x sio.IO, remote, ref, again string, more ...private.Text) *cli.Answer
 	if no := unproven(x, remote, ref, again); no != nil {
 		return no
 	}
-	list, err := learn.PrivateList(x)
+	list, err := privacy.PrivateList(x)
 	if err == nil {
 		err = private.Outgoing(x.VCS, list, remote, ref, 0, more...)
 	}

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"se/internal/api"
-	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -251,7 +251,7 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 			}
 		}
 	}
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		if !keys["rule."+e.ID.String()+".level"] {
 			t.Errorf("the level of %s is not resolved", e.ID)
 		}
@@ -286,7 +286,7 @@ func TestTheLevelOfARule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	es, err := register(manifests)
+	es, err := registered(manifests)
 	if err != nil {
 		t.Fatal(err)
 	}

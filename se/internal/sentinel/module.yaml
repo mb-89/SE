@@ -6,7 +6,7 @@ commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
     replaces: ["merge into the release branch, tag and push by hand"]
-    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. Where the flow tool is, an agent gets the text of an issue instead. Your bless of it is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
+    help: Merges the default branch into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. In a project with the flow tool, an agent gets the text of an issue instead. Your bless of that issue is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
     by-hand: {refused-by: [git.push-release, release.record]}
     places:
       shell: runs the release; it is refused while anything fails, then asks y/N
@@ -127,23 +127,23 @@ rules:
     expects: each test that a change reaches passes on its inputs now
   - id: chk-004
     name: test.flaky
-    description: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
+    description: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the results it kept, and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
     remedy: "read the test: something in it differs from run to run"
     level: info
     expects: a test gives one result for its inputs
   - id: chk-005
     name: boundary.import
-    description: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
+    description: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). Only test code imports test support. A main only wires doors. A finding names the file and line and the door to use.
     remedy: use the door that the finding names
     level: error
   - id: chk-006
     name: boundary.git
-    description: Only the version control port se/internal/io/vcs and the named doors run git. So every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere.
+    description: Only the version control port se/internal/io/vcs and the named doors run git. So every Git operation of SE goes through one port and its tests. A finding names the file and line that runs git elsewhere.
     remedy: call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go
     level: error
   - id: chk-007
     name: dep.tidy
-    description: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do.
+    description: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. A finding names the module and what go mod tidy would do; go mod tidy -diff shows it and writes nothing.
     remedy: run go mod tidy, or drop the import that is not needed
     level: error
   - id: chk-008
@@ -179,43 +179,43 @@ rules:
     fixed: no program checks this rule yet
   - id: chk-013
     name: prose.foreshadow
-    description: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text.
+    description: Prose gives a fact where the reader needs it. Words such as see below or as we will see point to later text.
     remedy: give the fact here, or link to it
     level: warning
   - id: chk-014
     name: prose.enumeration
-    description: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
+    description: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them.
     remedy: put the items in a list or a table
     level: warning
     fixed: no program checks this rule yet
   - id: chk-015
     name: prose.once
-    description: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
+    description: Each fact is written once. When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
     remedy: keep the sentence in one item, and link to it from the other
     level: warning
   - id: chk-016
     name: prose.bluf
-    description: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early.
+    description: A document gives its most important point first and the details after it, so that a reader can stop early.
     remedy: move the point to the top
     level: warning
   - id: chk-017
     name: prose.ste
-    description: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it.
+    description: Prose is simple technical English (ASD-STE100), so that every engineer can follow it.
     remedy: use common words, no idiom, no long cluster of nouns, and one instruction in each sentence
     level: warning
   - id: chk-018
     name: prose.shape
-    description: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d).
+    description: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them.
     remedy: move them out of the prose
     level: warning
   - id: chk-019
     name: prose.reader
-    description: A document names its reader, and holds only what that reader can act on or use (F32.e).
+    description: A document names its reader, and holds only what that reader can act on or use.
     remedy: name the reader, and take out the rest
     level: warning
   - id: chk-020
     name: prose.baseball
-    description: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f).
+    description: Prose holds no names of people, meetings or code names that its reader does not know, and no guess.
     remedy: say what the reader needs in plain words
     level: warning
   - id: chk-021
@@ -279,7 +279,7 @@ rules:
   - id: chk-031
     name: prose.table
     doors: [write]
-    description: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
+    description: Each table has a header row, so that a reader knows what a column holds. A table of keys and values names its columns Key and Value.
     remedy: write the header row that the finding names
     level: warning
     expects: each table has a header row (Key and Value on a key-value table)
@@ -652,7 +652,7 @@ rules:
     fixed: the part that answers cannot go on
   - id: chk-098
     name: datalang.other
-    description: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file. So there is one language to know (C10). A finding names the file and its language.
+    description: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file. So there is one language to know. A finding names the file and its language.
     remedy: write it as YAML; a file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml
     level: error
   - id: chk-099
@@ -789,8 +789,8 @@ rules:
   - id: chk-121
     name: tests.direct
     doors: [command]
-    level: block
-    description: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
+    level: warning
+    description: A test run by hand runs every test; se test runs only the tests that the change touches. The run goes through, and SE names the command that does it. At block SE refuses it. The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
@@ -814,11 +814,11 @@ rules:
 help:
   - topic: finding
     kind: term
-    text: A finding is what a check or a monitor reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
+    text: A finding is what a check reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
     see: [cfg get]
   - topic: lsp
     kind: topic
-    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it is offered the values that the template lists for a field. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it offers the values that the template lists for a field, and in se.yaml the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
   - topic: suspect
     kind: term
@@ -834,7 +834,7 @@ help:
     see: [release]
   - topic: issuerefs
     kind: topic
-    text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
+    text: The repository reads without the issues. The rules chk-021 and chk-022 warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
     see: [release]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
@@ -843,7 +843,7 @@ title: "Sentinel"
 note: "the language server is the one I/O module of the sentinel; the rest of it is pure"
 io: # each outside thing that the module reads or changes, and what for
   editor: the texts that the person edits now, to show findings on their lines
-  go: the tests of the project that a change touches, and whether se test can run them before it refuses a test by hand
+  go: the tests of the project that a change touches, and whether se test can run them before it warns of a test by hand, or refuses it
   programs: the tests of the project that are no Go tests
   project-files: the texts that it checks; it keeps the results of tests
   se-yaml read-only: whether this is a project of SE, and its settings
@@ -878,6 +878,7 @@ ports:
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
   log: {port: call log answer, name: log/append}
+  note: {port: call request answer, name: notes/add}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

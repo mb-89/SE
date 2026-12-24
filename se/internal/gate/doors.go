@@ -86,6 +86,9 @@ func (g git) Carries(remote, id, far string, most int) (sio.Cargo, error) {
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	return ask2(g.may, past("Outgoing", remote, ref), func() ([]string, []sio.Sent, error) { return g.VersionControl.Outgoing(remote, ref, most, wanted) })
 }
+func (g git) Lost(remote, id string, gone []string) ([]sio.Commit, error) {
+	return ask(g.may, past("Lost", remote, id), func() ([]sio.Commit, error) { return g.VersionControl.Lost(remote, id, gone) })
+}
 func (g git) Trailed(ref string, key string) ([]sio.Commit, []string, error) {
 	return ask2(g.may, past("Trailed", ref, key), func() ([]sio.Commit, []string, error) { return g.VersionControl.Trailed(ref, key) })
 }
@@ -164,6 +167,9 @@ func (g git) Tags() ([]sio.Tag, error) { return ask(g.may, reads("Tags"), g.Vers
 func (g git) Tag(name string, at string, message string) error {
 	return do(g.may, writes("Tag", name), func() error { return g.VersionControl.Tag(name, at, message) })
 }
+func (g git) Pulls(remote string) (map[string][]sio.Pull, error) {
+	return ask(g.may, reads("Pulls", remote), func() (map[string][]sio.Pull, error) { return g.VersionControl.Pulls(remote) })
+}
 func (g git) RemoteTags(url string) ([]sio.Tag, error) {
 	return ask(g.may, reads("RemoteTags", url), func() ([]sio.Tag, error) { return g.VersionControl.RemoteTags(url) })
 }
@@ -239,6 +245,9 @@ func (g files) Remove(p string, by string) error {
 }
 func (g files) Look(p string, most int) (int64, []byte, error) {
 	return ask2(g.may, Call{g.thing(p), "Look", false, []string{p}}, func() (int64, []byte, error) { return g.Files.Look(p, most) })
+}
+func (g files) Stamp(p string) (string, error) {
+	return ask(g.may, Call{g.thing(p), "Stamp", false, []string{p}}, func() (string, error) { return g.Files.Stamp(p) })
 }
 func (g files) RemoveAll(dir, by string) error {
 	return do(g.may, Call{g.thing(dir), "RemoveAll", true, []string{dir}}, func() error { return g.Files.RemoveAll(dir, by) })

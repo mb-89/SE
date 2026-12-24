@@ -47,10 +47,10 @@ func TestRequirementsOfAPage(t *testing.T) {
 // record as the index does. A page that is no page of requirements defines none with a line.
 func TestTheIndexKnowsTheRequirements(t *testing.T) {
 	page := "- R1: a line\n\n| Req | Text |\n|---|---|\n| R2 | a row |\n\n## R3 A section\n"
-	if got := parse("docs/requirements.md", []byte(page)).Parts; !slices.Equal(got, []string{"R1", "R2", "R3"}) {
+	if got := Parse("docs/requirements.md", []byte(page)).Parts; !slices.Equal(got, []string{"R1", "R2", "R3"}) {
 		t.Errorf("a page of requirements defines %v", got)
 	}
-	if got := parse("docs/notes.md", []byte(page)).Parts; len(got) != 0 {
+	if got := Parse("docs/notes.md", []byte(page)).Parts; len(got) != 0 {
 		t.Errorf("a page of notes defines %v", got)
 	}
 	other := "| ID | Text |\n|---|---|\n| F31 | trace |\n\n| F31 | T7 |\n|---|---|\n| F32 | T8 |\n"
@@ -74,7 +74,7 @@ func TestARequirementItemIsRead(t *testing.T) {
 		!slices.Equal(r.On, []string{"UC2", "UC10", "UC4"}) {
 		t.Errorf("%+v", r)
 	}
-	if got := parse("docs/F44.md", b).Parts; !slices.Equal(got, []string{"F44.a", "F44.d"}) {
+	if got := Parse("docs/F44.md", b).Parts; !slices.Equal(got, []string{"F44.a", "F44.d"}) {
 		t.Errorf("the page defines %v; want its two facets", got)
 	}
 	if other := Requirements("docs/F44.md", []byte(fmt.Sprintf(page, "a wrong field is a warning"))); other[0].Text == rs[0].Text {
@@ -126,7 +126,7 @@ func TestEveryPageReadsTheSameOnWindows(t *testing.T) {
 		}
 		n++
 		said := func(text string) string {
-			e := parse(p, []byte(text))
+			e := Parse(p, []byte(text))
 			j, _ := json.Marshal([]any{e.Fields, e.Body, uncoded(e.Body), Definitions(p, []byte(text))})
 			return string(j)
 		}

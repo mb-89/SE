@@ -56,7 +56,7 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
 		if v, ok := strings.CutPrefix(kv, againEnv+"="); ok {
 			for _, at := range strings.Split(v, ",") {
-				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)) < faultWindow {
+				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)).Abs() < faultWindow { // one far in the future is of a clock that was set back
 					past = append(past, at)
 				}
 			}
@@ -160,16 +160,11 @@ func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
 	k := stand
 	k.Handed, k.Values = true, map[string]map[string][]byte{}
 	for _, ws := range wss {
-		c, err := open(ws)
-		if err != nil {
-			continue // this workspace starts at the defaults, as after a crash
-		}
-		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+		withValues(open, ws, func(bk Bucket) {
 			if es, err := bk.All(); err == nil {
 				k.Values[ws] = es
 			}
-		}
-		c.Close()
+		})
 	}
 	return k
 }
@@ -177,15 +172,23 @@ func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
 // take writes the values that the last daemon left into the buckets of this one that nobody has opened yet.
 func (k Left) take(open func(ws string) (Conn, error)) {
 	for ws, es := range k.Values {
-		c, err := open(ws)
-		if err != nil {
-			continue
-		}
-		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+		withValues(open, ws, func(bk Bucket) {
 			if _, _, err := bk.Get(seedKey); errors.Is(err, sio.ErrNoKey) {
 				_ = putAll(bk, es)
 			}
-		}
-		c.Close()
+		})
+	}
+}
+
+// withValues runs fn on the bucket of the values of the workspace ws. One that does not open starts at the defaults, as
+// after a crash.
+func withValues(open func(ws string) (Conn, error), ws string, fn func(Bucket)) {
+	c, err := open(ws)
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+		fn(bk)
 	}
 }

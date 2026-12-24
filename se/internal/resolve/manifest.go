@@ -10,6 +10,7 @@ package resolve
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -150,17 +151,10 @@ type Names []string
 // UnmarshalYAML reads one name or a list.
 func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 	if v.Kind == yaml.SequenceNode {
-		var l []string
-		err := v.Decode(&l)
-		*n = l
-		return err
+		return v.Decode((*[]string)(n))
 	}
-	var one string
-	if err := v.Decode(&one); err != nil {
-		return err
-	}
-	*n = Names{one}
-	return nil
+	*n = Names{""}
+	return v.Decode(&(*n)[0])
 }
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
@@ -177,7 +171,7 @@ type Command struct {
 	// the shell only, in the process of the caller: it has no inputs and sends no request.
 	Words    string   `yaml:"words,omitempty" json:"words,omitempty"`
 	Replaces []string `yaml:"replaces,omitempty" json:"replaces,omitempty"`
-	// ByHand says what an agent may not do by hand because this command does it: the block list of the module.
+	// ByHand says what an agent does not do by hand because this command does it: the block list of the module.
 	ByHand *ByHand  `yaml:"by-hand,omitempty" json:"by_hand,omitempty"`
 	Needs  []string `yaml:"needs,omitempty" json:"needs,omitempty"`
 	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
@@ -188,8 +182,9 @@ type Command struct {
 	NeedsAgent bool `yaml:"needs-agent,omitempty" json:"needs_agent,omitempty"`
 }
 
-// ByHand is a command's part of the block list: the sentinel rules of its module that refuse the act by hand and name the
-// command, or why no act is refused. While the command cannot do the work (sentinel.Unless), its rules refuse nothing.
+// ByHand is a command's part of the block list: the sentinel rules of its module that judge the act by hand and name the
+// command, or why none does. Each rule refuses or warns by its own level, which a project sets with rule.<id>.level. While the command
+// cannot do the work (sentinel.Unless), its rules judge nothing.
 type ByHand struct {
 	RefusedBy []string `yaml:"refused-by,omitempty" json:"refused_by,omitempty"`
 	Free      string   `yaml:"free,omitempty" json:"free,omitempty"`
@@ -385,10 +380,9 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 var builtin = sync.OnceValues(func() ([]*Manifest, error) { return load(Builtin()) })
 
 func load(fsys fs.FS, root string) ([]*Manifest, error) {
-	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
-	for _, n := range names { // Files gives them sorted
+	for _, n := range Files(fsys) { // sorted
 		p := path.Join(root, n)
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
@@ -403,11 +397,8 @@ func load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		ms = append(ms, m)
 	}
-	if err := together(ms); err != nil {
-		errs = append(errs, err)
-	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+	if err := errors.Join(append(errs, together(ms))...); err != nil {
+		return nil, err
 	}
 	return ms, nil
 }
@@ -465,16 +456,10 @@ func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
 	for _, m := range ms {
 		c := *m
-		c.Commands = orEmpty(c.Commands)
-		c.Parameters = orEmpty(c.Parameters)
-		c.Rules = orEmpty(c.Rules)
+		c.Commands, c.Parameters, c.Rules = orEmpty(c.Commands), orEmpty(c.Parameters), orEmpty(c.Rules)
 		c.Help = []Entry{}
 		for _, cmd := range m.Commands {
-			text := cmd.Help
-			if text == "" {
-				text = cmd.Purpose
-			}
-			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: text})
+			c.Help = append(c.Help, Entry{Topic: cmd.Name, Kind: "command", Text: cmp.Or(cmd.Help, cmd.Purpose)})
 		}
 		for _, prm := range m.Parameters {
 			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
@@ -490,22 +475,13 @@ func Items(ms []*Manifest) []*msg.Item {
 		b, _ := json.Marshal(c) // plain data; it cannot fail
 		var fields map[string]any
 		_ = json.Unmarshal(b, &fields)
-		out = append(out, &msg.Item{
-			Type: "item", V: msg.Version("item"),
-			Path:     m.path,
-			Template: Template,
-			Hash:     m.hash,
-			Fields:   fields,
-		})
+		out = append(out, &msg.Item{Type: "item", V: msg.Version("item"), Path: m.path, Template: Template, Hash: m.hash, Fields: fields})
 	}
 	return out
 }
 
 func orEmpty[T any](s []T) []T {
-	if s == nil {
-		return []T{}
-	}
-	return s
+	return append([]T{}, s...)
 }
 
 // Value reads the manifests of fsys and gives the value registry/manifests.

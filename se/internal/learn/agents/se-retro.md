@@ -42,5 +42,7 @@ The findings are a YAML list:
 - Write in simple sentences. Put no private data into a finding.
 - Only the person decides. A decision that they answered stays as it is.
 
+After an overhaul, say that the prose review comes next, in the words of the answer of `se_retro`: the session starts it, not you.
+
 Answer with the link to the report and its bottom line. Add the classes with findings that have no issue yet, and the
 notes that are still open. Add each decision that waits for the person, with its number. You file no issue: the session does.
