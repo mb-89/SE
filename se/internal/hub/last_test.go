@@ -47,7 +47,7 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	checks := portOf(t, b, "checks")
+	checks := portOf(t, b, "sentinel")
 	if err := checks.Write(findingsSet, found("a.md", 1, "error")); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestAWatchThatDoesNotStartIsTriedAgain(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stop, err := portOf(t, b, "checks").Watch(clock.Name, func(sio.Value) { seen.Add(1) })
+	stop, err := portOf(t, b, "sentinel").Watch(clock.Name, func(sio.Value) { seen.Add(1) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestStoredRecordsOutlastTheHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	checks := portOf(t, b, "checks")
+	checks := portOf(t, b, "sentinel")
 	if err := checks.Write(findingsSet, found("a.md", 1, "error")); err != nil {
 		t.Fatal(err)
 	}

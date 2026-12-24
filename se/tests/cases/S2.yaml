@@ -221,7 +221,7 @@
     exit: 2
     stderr_contains: [chk-029]
     remedy: ""
-    unchanged: [.se, '{hub}/findings/checks']
+    unchanged: [.se, '{hub}/findings/sentinel']
     remote:
       origin/main: null
   status: ready
@@ -257,7 +257,7 @@
       refs/heads/main: 'SE-Push-Dev: '
     branch_log:
       main: ['work: add a note']
-    unchanged: [refs/heads/main, HEAD, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/main, HEAD, .se, '{hub}/findings/sentinel']
   status: ready
   note: 'No remote: the merge stays local (C18.e4); the case checks the default branch.'
   wave: 1

@@ -52,11 +52,11 @@ func TestStateAndHandoverNameWhatIsOpen(t *testing.T) {
 // The core reads project.name at the top of se.yaml, a module's key below its module (MOD1.13): a key of a module at the
 // top does not apply.
 func TestEachKeyIsReadAtItsPlace(t *testing.T) {
-	s := NewSchema(map[string]any{"project.name": "", "tests.quiet": 5, "guard.git.force-push": "block"})
+	s := NewSchema(map[string]any{"project.name": "", "tests.quiet": 5, "rule.prc-016.level": "block"})
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("project.name: rig\ncomponents: {se: {config: {checks: {tests.quiet: 9}, process: {guard.git.force-push: {value: warn, why: because}}}}}\n"))
+	_ = tree.Seed("se.yaml", []byte("project.name: rig\ncomponents: {se: {config: {sentinel: {tests.quiet: 9}, process: {rule.prc-016.level: {value: warning, why: because}}}}}\n"))
 	in := Read(x, s, "")
-	for k, want := range map[string]any{"project.name": "rig", "tests.quiet": 9, "guard.git.force-push": "warn"} {
+	for k, want := range map[string]any{"project.name": "rig", "tests.quiet": 9, "rule.prc-016.level": "warning"} {
 		if v, err := in.Get(k); err != nil || v.Value != want {
 			t.Errorf("%s: %+v %v; want %v", k, v, err, want)
 		}
@@ -83,7 +83,7 @@ func blocked(event, answer, line string) string {
 //
 // serves: F11.b
 func TestATypedSettingOutlastsTheMachine(t *testing.T) {
-	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
+	schema := NewSchema(schema, map[string]any{"rule.chk-122.level": "block"})
 	const fits = "learn.retro_every = 9 (session, person)"
 	h := hubkit.New(t, settings.ModuleName)
 	for name, c := range map[string]struct {
@@ -99,8 +99,8 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 		"for this session, before the key":    {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set --session learn.retro_every 9")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
 		"with quotes and a reason in the way": {[]string{blocked("UserPromptExpansion", fits, `/se:cfg  set 'learn.retro_every' "9" --why "a b" --scope session`)}, map[string]Value{"learn.retro_every": {9, "chat"}}},
 		"with a word that SE corrected":       {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --Scope Session")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
-		"a guard that is on again": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside off --why x"),
-			blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside block --session --why y")}, map[string]Value{"guard.files.outside": {"block", "chat"}}},
+		"a rule that is on again": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-122.level off --why x"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-122.level block --session --why y")}, map[string]Value{"rule.chk-122.level": {"block", "chat"}}},
 		"a pattern": {[]string{blocked("UserPromptExpansion", "two settings", "/se:cfg set learn.retro_* 6 --batch")}, map[string]Value{"learn.retro_every": {6, "chat"}}},
 		"taken back": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"), blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-035.level warning"),
 			blocked("UserPromptExpansion", "back", "/se:cfg reset learn.retro_every")}, map[string]Value{"learn.retro_every": {20, "default"}, "rule.chk-035.level": {"warning", "chat"}}},

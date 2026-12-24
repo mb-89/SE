@@ -17,9 +17,9 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// types is a manifest of the module checks with one parameter of each type and one guard.
+// types is a manifest of the module sentinel with one parameter of each type and one rule.
 func types() msg.Message {
-	return &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
+	return &msg.Item{Path: "m/sentinel.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "sentinel",
 		"parameters": []any{
 			map[string]any{"key": "finding.level", "schema": `"off" | "warn" | *"error"`},
 			map[string]any{"key": "rule.links.level", "schema": `string | *"error"`},
@@ -27,7 +27,7 @@ func types() msg.Message {
 			map[string]any{"key": "tests.on", "schema": "bool | *false"},
 			map[string]any{"key": "plan.deadline", "schema": `string | *""`},
 		},
-		"sentinel": []any{map[string]any{"name": "git.force-push", "level": "block"}}}}
+		"rules": []any{map[string]any{"id": "prc-016", "name": "git.force-push", "level": "block", "doors": []any{"command"}}}}}
 }
 
 // serving gives the owner of a project on the manifest types, serving, and its clock.
@@ -223,7 +223,7 @@ func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
 // The query forms of cfg get: a key, a key pattern, the short form of a filter and a Bases filter.
 func TestQueryForms(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})
-	for query, want := range map[string]string{"tests.quiet": "tests.quiet", "finding.*": "finding.level", "*.level": "finding.level rule.links.level",
+	for query, want := range map[string]string{"tests.quiet": "tests.quiet", "finding.*": "finding.level", "*.level": "finding.level rule.links.level rule.prc-016.level",
 		"source: session": "finding.level", `value == "warn"`: "finding.level"} {
 		ss, err := x.ask("s-1", GetName, map[string]any{"query": query})
 		var keys []string
@@ -258,7 +258,7 @@ func TestProjectSetKeepsTheFile(t *testing.T) {
 	if _, err := x.ask("", SetName, toProject("tests.quiet", "3")); err != nil {
 		t.Fatal(err)
 	}
-	want := "# the project\nproject.name: demo # short\nsteps: {}\ncomponents:\n  se:\n    config:\n      checks:\n" +
+	want := "# the project\nproject.name: demo # short\nsteps: {}\ncomponents:\n  se:\n    config:\n      sentinel:\n" +
 		"        tests.quiet: {value: 3, why: because, by: person}\n"
 	if got := x.file(ProjectFile); got != want {
 		t.Errorf("se.yaml:\n%s\nwant\n%s", got, want)
@@ -283,14 +283,14 @@ func TestChatsAreApart(t *testing.T) {
 	}
 }
 
-// C39: the agent changes no setting, and the refusal gives the command for the person. A guard needs its reason.
+// C39: the agent changes no setting, and the refusal gives the command for the person. A rule needs its reason.
 func TestOnlyThePersonSets(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
 	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "agent", Session: "s-1"})
 	refused(t, err, "/se:cfg set finding.level off")
-	_, err = x.ask("s-1", SetName, session("guard.git.force-push", "off"))
+	_, err = x.ask("s-1", SetName, session("rule.prc-016.level", "off"))
 	if err == nil {
-		t.Error("a guard goes off with no reason")
+		t.Error("a rule goes off with no reason")
 	}
 	if got := x.file(ChatFile("s-1")); got != "" {
 		t.Errorf("a refused set wrote %q", got)
@@ -316,7 +316,7 @@ func TestProjectSetThatWouldLoseSomething(t *testing.T) {
 }
 
 // The log has each change of a setting (F11.c): the key, the new value, who, the value before and the reason. It tells an
-// override of a guard from an ordinary change: the retro lists the overrides by it. The value before is the one of the layer
+// override of a rule from an ordinary change: the retro lists the overrides by it. The value before is the one of the layer
 // that changes, and a batch names it for each key.
 func TestSetIsLoggedByItsKind(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
@@ -327,18 +327,18 @@ func TestSetIsLoggedByItsKind(t *testing.T) {
 		want       string // session, kind and text of the line
 	}{
 		{"s-1", SetName, session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session, by person, was error)"},
-		{"s-1", SetName, with(session("guard.git.force-push", "off"), "why", "a spike"),
-			"s-1 override cfg set guard.git.force-push off (session, by person, was block): a spike"},
+		{"s-1", SetName, with(session("rule.prc-016.level", "off"), "why", "a spike"),
+			"s-1 override cfg set rule.prc-016.level off (session, by person, was block): a spike"},
 		{"", SetName, toProject("tests.quiet", "3"), "shell operation cfg set tests.quiet 3 (project, by person, was 5): because"},
 		{"", SetName, toProject("tests.quiet", "4"), "shell operation cfg set tests.quiet 4 (project, by person, was 3): because"},
 		{"", SetName, toProject("plan.deadline", "2027-03-01"),
 			`shell operation cfg set plan.deadline 2027-03-01 (project, by person, was ""): because`},
 		{"s-1", SetName, toProject("finding.level", "off"), "s-1 operation cfg set finding.level off (project, by person, was error): because"},
-		{"", SetName, with(toProject("*.level", "warn"), "batch", true),
-			"shell operation cfg set *.level warn (project, by person, finding.level was off, rule.links.level was error): because"},
+		{"", SetName, with(toProject("*s.level", "warn"), "batch", true),
+			"shell operation cfg set *s.level warn (project, by person, rule.links.level was error): because"},
 		{"", ResetName, toProject("tests.quiet", nil), "shell operation cfg reset tests.quiet (project, by person, was 4): because"},
-		{"", SetName, toProject("guard.git.force-push", "warn"),
-			"shell override cfg set guard.git.force-push warn (project, by person, was block): because"},
+		{"", SetName, toProject("rule.prc-016.level", "warning"),
+			"shell override cfg set rule.prc-016.level warning (project, by person, was block): because"},
 	} {
 		before := len(x.h.Made())
 		if _, err := x.ask(c.chat, c.name, c.args); err != nil {
@@ -403,7 +403,7 @@ func TestOwnerFollowsItsSources(t *testing.T) {
 		return fmt.Sprint(in["tests.quiet"].Value)
 	}
 	put := func(n int) {
-		x.put(t, ProjectFile, fmt.Sprintf("components: {se: {config: {checks: {tests.quiet: %d}}}}\n", n))
+		x.put(t, ProjectFile, fmt.Sprintf("components: {se: {config: {sentinel: {tests.quiet: %d}}}}\n", n))
 	}
 	put(7)
 	x.h.GivenMessages(filesName, &msg.State{Kind: "files", Values: map[string]any{"mark": "1.1"}})
@@ -449,7 +449,7 @@ func TestValueNotInForceIsAFinding(t *testing.T) {
 
 // A chat's value that is not in force names the chat's file, not only "the session".
 func TestAChatValueNotInForceNamesItsFile(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-1"): "guard.git.force-push: \"off\"\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-1"): "rule.prc-016.level: \"off\"\n"})
 	fs := x.h.Read(FindingsName).Messages
 	if len(fs) != 1 || !strings.Contains(fs[0].(*msg.Finding).Cause, ChatFile("s-1")) {
 		t.Errorf("%+v; want one finding that names %s", fs, ChatFile("s-1"))
@@ -510,7 +510,7 @@ func TestAnotherToolsSectionIsNoSetting(t *testing.T) {
 
 // C13: a project from before the key project: goes on, and one finding says what to add.
 func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "guard.git.force-push: {value: warn, why: x}\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "rule.prc-016.level: {value: warning, why: x}\n"})
 	var got []string
 	for _, m := range x.h.Read(FindingsName).Messages {
 		if f := m.(*msg.Finding); f.Rule == errid.SettingsNoMark.String() {
@@ -528,7 +528,7 @@ func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
 // se cfg reset takes the value out of its layer, so that the one below it holds again: of the chat, then of the project, also where
 // it stands in the entry of its module. What a person wrote beside it stays. It is refused as a set is.
 func TestResetGivesTheLayerBelow(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n",
+	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      sentinel:\n        tests.exit: \"on\"\n",
 		ChatFile("s-1"): "tests.exit: \"off\"\nproject.name: talk\n"})
 	x.serve(t)
 	reset := func(session, actor string, args map[string]any) ([]*msg.Settings, error) {
@@ -555,7 +555,7 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 	refused(t, err, "with --project")
 	_, err = reset("", "person", map[string]any{"key": key, "scope": "session"})
 	refused(t, err, "--project")
-	_, err = reset("s-1", "person", map[string]any{"key": "guard.files.outside", "scope": "session"})
+	_, err = reset("s-1", "person", map[string]any{"key": "rule.chk-122.level", "scope": "session"})
 	refused(t, err, "--why")
 	_, err = reset("s-1", "person", map[string]any{"key": "tests.*", "scope": "session"})
 	refused(t, err, "--batch")

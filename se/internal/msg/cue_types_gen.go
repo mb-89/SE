@@ -63,6 +63,8 @@ type Action struct {
 
 	Session string `json:"session,omitzero"`
 
+	Text string `json:"text,omitzero"`
+
 	Words bool `json:"words,omitzero"`
 }
 
@@ -85,7 +87,7 @@ type Verdict struct {
 
 	Reason string `json:"reason"`
 
-	Guard string `json:"guard,omitzero"`
+	Rule string `json:"rule,omitzero"`
 
 	Override string `json:"override,omitzero"`
 }

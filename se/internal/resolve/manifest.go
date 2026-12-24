@@ -10,7 +10,6 @@ package resolve
 
 import (
 	"bytes"
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -48,13 +47,12 @@ type Manifest struct {
 	Element    string      `yaml:"element" json:"element"`
 	Commands   []Command   `yaml:"commands" json:"commands"`
 	Parameters []Parameter `yaml:"parameters" json:"parameters"`
-	Sentinel   []Rule      `yaml:"sentinel" json:"sentinel"`
 	Help       []Entry     `yaml:"help" json:"help"`
 	// Short is the prefix of all that the module registers. No other module has it (ER1.7).
 	Short string `yaml:"short" json:"short"`
-	// Errors is the register of the module. Each entry has its help entry. Gone are the numbers that no entry has any more.
-	Errors []Error `yaml:"errors,omitempty" json:"errors,omitempty"`
-	Gone   []int   `yaml:"gone,omitempty" json:"gone,omitempty"`
+	// Rules is the register of the module. Each entry has its help entry. Gone are the numbers that no entry has any more.
+	Rules []Rule `yaml:"rules,omitempty" json:"rules"`
+	Gone  []int  `yaml:"gone,omitempty" json:"gone,omitempty"`
 	// From is the first number of the module; 0 is 1.
 	From int `yaml:"from,omitempty" json:"from,omitempty"`
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
@@ -175,7 +173,7 @@ type Command struct {
 }
 
 // ByHand is a command's part of the block list: the sentinel rules of its module that refuse the act by hand and name the
-// command, or why no act is refused. While the command cannot do the work (guard.Unless), its rules refuse nothing.
+// command, or why no act is refused. While the command cannot do the work (sentinel.Unless), its rules refuse nothing.
 type ByHand struct {
 	RefusedBy []string `yaml:"refused-by,omitempty" json:"refused_by,omitempty"`
 	Free      string   `yaml:"free,omitempty" json:"free,omitempty"`
@@ -207,11 +205,9 @@ type Parameter struct {
 	Project bool `yaml:"project,omitempty" json:"project,omitempty"`
 }
 
-// The levels of a sentinel rule (PS3.1). off lets the action through, warn lets it through and tells the agent why,
-// block refuses it.
+// The two ends of the scale of a rule's level (api.Levels): off lets it say nothing, block refuses the act.
 const (
 	LevelOff   = "off"
-	LevelWarn  = "warn"
 	LevelBlock = "block"
 )
 
@@ -225,21 +221,21 @@ func (p Parameter) Default() any {
 	return sc.Default()
 }
 
-// Levels gives the levels of a sentinel rule, weakest first.
-func Levels() []string { return []string{LevelOff, LevelWarn, LevelBlock} }
-
-// Rule is one sentinel rule a module brings: the actions it matches, the level it has when nobody sets
-// guard.<name>, and the texts of its verdict. A rule without match is checked by the code of its module (the shell
-// rules of SH1.1) or by a check before a push (a finding).
+// Rule is one entry of the register of a module (#Rule in manifest.cue): a rule that it checks, or, with Fixed, an error that ends its
+// own command. A rule with patterns looks before the act; the code of its module can do that too.
 type Rule struct {
-	Name  string    `yaml:"name" json:"name"`
-	Help  string    `yaml:"help" json:"help"`
-	Level string    `yaml:"level,omitempty" json:"level"`
-	Match []Pattern `yaml:"match,omitempty" json:"match"`
+	ID          string `yaml:"id" json:"id"`
+	Name        string `yaml:"name" json:"name"`
+	Description string `yaml:"description" json:"description"`
+	Remedy      string `yaml:"remedy" json:"remedy"`
+	Level       string `yaml:"level" json:"level"` // the default of rule.<id>.level
+	Fixed       string `yaml:"fixed,omitempty" json:"fixed,omitempty"`
+	Expects     string `yaml:"expects,omitempty" json:"expects,omitempty"`
+	// Doors are where the rule looks before the act: only there it can block. None: it sees what is done already.
+	Doors []string  `yaml:"doors,omitempty" json:"doors,omitempty"`
+	Match []Pattern `yaml:"match,omitempty" json:"match,omitempty"`
 	// Writes are the paths of the repository the rule guards against a write: a file, or a folder that ends in /.
-	Writes      []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
-	Expectation string    `yaml:"expectation" json:"expectation"`
-	Remedy      string    `yaml:"remedy" json:"remedy"`
+	Writes []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
 	// PartOf names the rule that held this one's patterns before: a project that set the level of that rule, and none of this one,
 	// keeps it here.
 	PartOf string `yaml:"part-of,omitempty" json:"part-of,omitempty"`
@@ -249,18 +245,18 @@ type Rule struct {
 
 // InFlow is the level (none: the rule's own) and the texts of a sentinel rule in a project that se-flow manages.
 type InFlow struct {
-	Level       string `yaml:"level,omitempty" json:"level,omitempty"`
-	Expectation string `yaml:"expectation" json:"expectation"`
-	Remedy      string `yaml:"remedy" json:"remedy"`
+	Level   string `yaml:"level,omitempty" json:"level,omitempty"`
+	Expects string `yaml:"expects" json:"expects"`
+	Remedy  string `yaml:"remedy" json:"remedy"`
 }
 
 // Pattern is one match pattern of a sentinel rule and the cause the verdict gives when it matches. The syntax is
-// that of se/internal/process/guards/line (Match): the program, then its words. The first word is the subcommand (after
+// that of se/internal/sentinel/line (Match): the program, then its words. The first word is the subcommand (after
 // git's own options); each later word comes in that order anywhere after it, case aside. `*` is any word that is no
 // option, `+*` one that starts with +, `*/<word>` one that ends in it. A long option also matches a start of it longer than half of it. `-c <key>`
 // before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables), and `<NAME>=` a variable that the line
 // empties for git. The program `*` is any program but one that only shows or searches its words. {dev} is the default branch and
-// {release} the release branch: the pattern matches when a push names it as its target. What Git itself does to a branch or a tag, its hooks tell (se/internal/guard/acts.go). In a cause or a
+// {release} the release branch: the pattern matches when a push names it as its target. What Git itself does to a branch or a tag, its hooks tell (se/internal/sentinel/acts.go). In a cause or a
 // remedy, {args} stands for the words of the command after those of the match. Remedy is the pattern's own remedy,
 // where the rule's does not fit.
 type Pattern struct {
@@ -272,27 +268,15 @@ type Pattern struct {
 	Edits bool `yaml:"edits,omitempty" json:"edits,omitempty"`
 }
 
-// Error is one entry of a module's register: an error that it gives, or a rule that it checks (#Error in manifest.cue).
-type Error struct {
-	ID          string `yaml:"id" json:"id"`
-	Name        string `yaml:"name" json:"name"`
-	Description string `yaml:"description" json:"description"`
-	Remedy      string `yaml:"remedy" json:"remedy"`
-	Level       string `yaml:"level" json:"level"`
-	Fixed       string `yaml:"fixed,omitempty" json:"fixed,omitempty"`
-	Expects     string `yaml:"expects,omitempty" json:"expects,omitempty"`
-	Was         string `yaml:"was,omitempty" json:"was,omitempty"`
-}
-
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
-// EX1.1 H7), or (in the published value) a command, a parameter, a guard or an error.
+// EX1.1 H7), or (in the published value) a command, a parameter, a rule or an error.
 type Entry struct {
 	Topic string   `yaml:"topic" json:"topic"`
 	Kind  string   `yaml:"kind" json:"kind"`
 	Text  string   `yaml:"text" json:"text"`
 	See   []string `yaml:"see,omitempty" json:"see,omitempty"`
-	// Was are the IDs that an entry of the register had before: se help <old ID> leads to the entry.
-	Was []string `yaml:"-" json:"was,omitempty"`
+	// Name is that of an entry of the register, which a refusal names: se help <name> leads to the entry.
+	Name string `yaml:"-" json:"name,omitempty"`
 }
 
 // Path gives the manifest's path in the repository.
@@ -326,7 +310,7 @@ const (
 	example     = "se/internal/resolve/testdata/example.yaml"
 )
 
-// decode reads one manifest strictly and checks no rule of #Module. A sentinel rule without level gets block.
+// decode reads one manifest strictly and checks no rule of #Module.
 func decode(path string, data []byte) (*Manifest, error) {
 	bad := func(cause, remedy string) (*Manifest, error) {
 		return nil, refuse(path, []broken{{field: "the file", cause: cause, remedy: remedy}})
@@ -347,9 +331,6 @@ func decode(path string, data []byte) (*Manifest, error) {
 	}
 	sum := sha256.Sum256(data)
 	m.path, m.hash = path, hex.EncodeToString(sum[:])[:12]
-	for i := range m.Sentinel {
-		m.Sentinel[i].Level = cmp.Or(m.Sentinel[i].Level, LevelBlock)
-	}
 	return &m, nil
 }
 
@@ -370,7 +351,7 @@ func Answers(p string, data []byte) ([]string, error) {
 }
 
 // Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a
-// parameter key, a sentinel rule or an error is declared once over all manifests, and each `see` names a command. root is the folder
+// parameter key or a rule is declared once over all manifests, and each `see` names a command. root is the folder
 // of fsys in the repository; it starts the path of each manifest.
 //
 // Load is for the manifests built into SE, so it leaves out the rules of #Module: a start of SE does not pay for them.
@@ -424,7 +405,7 @@ func together(ms []*Manifest) error {
 		if first, ok := owner[key]; ok {
 			errs = append(errs, msg.Refuse(errid.ResolveDeclaredTwice,
 				fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
-				"each element, short name, command, parameter, sentinel rule and error is declared in one manifest",
+				"each element, short name, command, parameter and rule is declared in one manifest",
 				fmt.Sprintf("keep the %s %q in one of the two manifests", what, name)))
 			return
 		}
@@ -441,12 +422,9 @@ func together(ms []*Manifest) error {
 		for _, prm := range m.Parameters {
 			clash(m, "key", prm.Key)
 		}
-		for _, r := range m.Sentinel {
-			clash(m, "key", "guard."+r.Name)
-		}
-		for _, e := range m.Errors {
-			clash(m, "error", e.ID)
-			clash(m, "error name", e.Name)
+		for _, e := range m.Rules {
+			clash(m, "rule", e.ID)
+			clash(m, "rule name", e.Name)
 		}
 	}
 	for _, m := range ms {
@@ -465,7 +443,7 @@ func together(ms []*Manifest) error {
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,
-// parameters, sentinel and help. help holds one entry per command, parameter, sentinel rule and error, then the manifest's
+// parameters, rules and help. help holds one entry per command, parameter and rule, then the manifest's
 // own entries. No list is null.
 func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
@@ -473,10 +451,7 @@ func Items(ms []*Manifest) []*msg.Item {
 		c := *m
 		c.Commands = orEmpty(c.Commands)
 		c.Parameters = orEmpty(c.Parameters)
-		c.Sentinel = orEmpty(slices.Clone(c.Sentinel))
-		for i := range c.Sentinel {
-			c.Sentinel[i].Match = orEmpty(c.Sentinel[i].Match)
-		}
+		c.Rules = orEmpty(c.Rules)
 		c.Help = []Entry{}
 		for _, cmd := range m.Commands {
 			text := cmd.Help
@@ -488,15 +463,12 @@ func Items(ms []*Manifest) []*msg.Item {
 		for _, prm := range m.Parameters {
 			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
 		}
-		for _, r := range m.Sentinel {
-			c.Help = append(c.Help, Entry{Topic: "guard." + r.Name, Kind: "guard", Text: r.Help})
-		}
-		for _, e := range m.Errors {
+		for _, e := range m.Rules {
 			kind := "rule"
 			if e.Fixed != "" {
 				kind = "error"
 			}
-			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + ".", Was: orEmpty(slices.DeleteFunc([]string{e.Name, e.Was}, func(s string) bool { return s == "" }))})
+			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + ".", Name: e.Name})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

@@ -65,7 +65,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 		return nil
 	})
 	// MOD1.2: the modules with only ports got their module.yaml too; MOD1.5: so did each door folder
-	want := []string{"internal/agent/module.yaml", "internal/checks/module.yaml", "internal/cli/module.yaml",
+	want := []string{"internal/agent/module.yaml", "internal/cli/module.yaml",
 		"internal/help/module.yaml", "internal/hub/module.yaml", "internal/install/module.yaml",
 		"internal/io/clock/module.yaml", "internal/io/files/module.yaml",
 		"internal/io/forge/module.yaml", "internal/io/harness/module.yaml", "internal/io/localdoor/module.yaml",
@@ -73,6 +73,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 		"internal/io/releases/module.yaml", "internal/io/statedir/module.yaml", "internal/io/vcs/module.yaml",
 		"internal/io/watch/module.yaml", "internal/items/module.yaml", "internal/learn/module.yaml",
 		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml", "internal/sedoc/module.yaml",
+		"internal/sentinel/module.yaml",
 		"internal/settings/module.yaml", "internal/toolfile/module.yaml", "internal/vc/module.yaml", "internal/work/module.yaml"}
 	if !slices.Equal(files, want) || root != "se" {
 		t.Errorf("files %v in %q; want %v in se", files, root, want)

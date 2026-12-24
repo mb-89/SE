@@ -95,12 +95,13 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 }
 
 // partsInOrder gives the modules of ms with a part, each after those that answer the requests of its call ports. In a
-// circle the module that comes first in ms is asked for first.
+// circle the module that comes first in ms is asked for first. A port with the name of a part of its own program (apart) sets no
+// order: that program answers it.
 func partsInOrder(ms []*Manifest) []string {
 	answers := map[string]*Manifest{}
 	for _, m := range ms {
-		for _, p := range m.Ports {
-			if strings.HasPrefix(p.Port, string(msg.DirAnswer)+" ") && len(p.Name) == 1 {
+		for local, p := range m.Ports {
+			if strings.HasPrefix(p.Port, string(msg.DirAnswer)+" ") && len(p.Name) == 1 && !slices.Contains(m.Apart, local) {
 				answers[p.Name[0]] = m
 			}
 		}

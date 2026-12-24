@@ -1,4 +1,4 @@
-# findings/checks of the brake test rig in iteration 2: two infos and one warning (work/state "se status").
+# findings/sentinel of the brake test rig in iteration 2: two infos and one warning (work/state "se status").
 - type: finding
   v: 1
   id: prose.long@docs/requirements.md:12

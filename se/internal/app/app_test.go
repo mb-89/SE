@@ -611,7 +611,7 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 }
 
 // Finding 1 of the CR-9 review (C13 error 1, CR-9 K1): the mode is SE only in a Git repository with se.yaml at its
-// root. The guard's own tests show that it passes each call of a foreign project.
+// root. The sentinel's own tests show that it passes each call of a foreign project.
 func TestNoRepositoryIsForeign(t *testing.T) {
 	for name, make := range places(t) {
 		x, _ := make()

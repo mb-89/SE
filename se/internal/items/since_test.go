@@ -16,7 +16,7 @@ import (
 // since asks files/since as a reader does, for the changes after mark.
 func (r *rig) since(mark string) Changes {
 	r.t.Helper()
-	ch, err := AskRecord[Changes](r.bus, "checks", "s-41", SinceName, map[string]any{FieldMark: mark})
+	ch, err := AskRecord[Changes](r.bus, "sentinel", "s-41", SinceName, map[string]any{FieldMark: mark})
 	if err != nil {
 		r.t.Fatal(err)
 	}

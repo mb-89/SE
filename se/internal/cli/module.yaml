@@ -54,7 +54,7 @@ commands:
       shell: prints one line for each route
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: cli-001
     name: se.unexpected
     description: SE met an error that no part of it names.
@@ -196,7 +196,7 @@ ports:
   doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}
   check: {port: call request item, name: checks/run}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

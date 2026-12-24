@@ -131,17 +131,17 @@ func TestPortChoice(t *testing.T) {
 	if StartAt("alice") != a {
 		t.Error("the start of one user changes")
 	}
-	if p, err := Choose("alice", func(int) bool { return false }); err != nil || p != a {
+	if p, err := Choose(a, func(int) bool { return false }); err != nil || p != a {
 		t.Errorf("all free: %d, %v; want %d", p, err, a)
 	}
 	taken := map[int]bool{}
 	for p := a; p <= Last; p++ {
 		taken[p] = true
 	}
-	if p, err := Choose("alice", func(p int) bool { return taken[p] }); a != First && (err != nil || p != First) {
+	if p, err := Choose(a, func(p int) bool { return taken[p] }); a != First && (err != nil || p != First) {
 		t.Errorf("the top of the range taken: %d, %v; want the walk round to %d", p, err, First)
 	}
-	_, err := Choose("alice", func(int) bool { return true })
+	_, err := Choose(a, func(int) bool { return true })
 	var r *msg.Refusal
 	if !errors.As(err, &r) || r.ID != errid.HubPortNone || r.Remedy == "" {
 		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, errid.HubPortNone)
@@ -180,24 +180,48 @@ func (l *stubListener) Close() error {
 }
 func (l *stubListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: l.port} }
 
-// H-6: a taken port: Open gives no error, the door stays closed, and the refusal hub.port.taken names its remedy.
+// H-6: another program holds the port of hook.json: the door opens on the next free one, and hook.json and the hooks of Claude Code
+// name it, with the token as it was. The person hears that open sessions still ask the old port.
 func TestPortTaken(t *testing.T) {
+	const hooks = "/h/.claude/skills/se/hooks/hooks.json"
+	fs := memFiles{"/cfg/se/hook.json": Config{Port: 27190, Token: "t"}.Bytes(), hooks: []byte(`"http://127.0.0.1:27190/hook/claude"`)}
+	var got []*msg.Refusal
+	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h", Read: fs.read, Write: fs.write,
+		Listen: func(a string) (net.Listener, error) {
+			if a == "127.0.0.1:27190" || a == "127.0.0.1:27191" {
+				return nil, errors.New("address already in use")
+			}
+			return &stubListener{port: 27192, closed: make(chan struct{})}, nil
+		},
+		Refuse: func(r *msg.Refusal) { got = append(got, r) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	if c, err := Decode(fs["/cfg/se/hook.json"]); err != nil || c != (Config{Port: 27192, Token: "t"}) {
+		t.Errorf("hook.json names %+v (%v); want the port 27192 with the same token", c, err)
+	}
+	if s := string(fs[hooks]); s != `"http://127.0.0.1:27192/hook/claude"` {
+		t.Errorf("the hooks ask %s; want the port 27192", s)
+	}
+	if len(got) != 1 || got[0].ID != errid.HubPortTaken || !strings.Contains(got[0].Cause, "27190") || !strings.Contains(got[0].Cause, "27192") {
+		t.Errorf("told %+v; want one %s with both ports", got, errid.HubPortTaken)
+	}
+}
+
+// H-6: with no free port in the whole range the hub runs on with no door, and the refusal names the remedy.
+func TestNoPortFree(t *testing.T) {
 	fs := memFiles{"/cfg/se/hook.json": Config{Port: 27190, Token: "t"}.Bytes()}
 	var got []*msg.Refusal
-	var addr string
-	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h",
-		Read: fs.read, Write: fs.write, Rand: bytes.NewReader(make([]byte, 64)),
-		Listen: func(a string) (net.Listener, error) { addr = a; return nil, errors.New("address already in use") },
+	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h", Read: fs.read, Write: fs.write,
+		Listen: func(string) (net.Listener, error) { return nil, errors.New("address already in use") },
 		Refuse: func(r *msg.Refusal) { got = append(got, r) }})
 	if err != nil {
 		t.Fatalf("Open: %v; want the hub to run on", err)
 	}
 	stop()
-	if addr != "127.0.0.1:27190" {
-		t.Errorf("listened on %q; want the loopback address and the port of hook.json", addr)
-	}
-	if len(got) != 1 || got[0].ID != errid.HubPortTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
-		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, errid.HubPortTaken)
+	if len(got) != 1 || got[0].ID != errid.HubPortNone || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
+		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, errid.HubPortNone)
 	}
 }
 

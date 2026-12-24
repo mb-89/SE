@@ -37,7 +37,7 @@ type Fault struct {
 
 // acts are the reserved acts of F64.a with their requests. The verdict on a gate is the bless of its issue (PS5.2).
 func acts() [][2]string {
-	return [][2]string{{"project setting", "cfg/set"}, {"guard override", "cfg/set"}, {"bless", "work/bless"},
+	return [][2]string{{"project setting", "cfg/set"}, {"sentinel override", "cfg/set"}, {"bless", "work/bless"},
 		{"plan bless", "plan/bless"}}
 }
 

@@ -24,7 +24,7 @@
   note: 'The house rules of the project: a date is day.month.year, and a commit message starts with pump:. SE writes no file of its own there. The words of the bar are a test of its module.'
 - id: S4.u1.e2
   source: stories/story-04-work-on-a-foreign-project.md
-  text: 'shell: cd someone-elses-repo && claude --agent se # expect: findings are advice only: the counts show, and no guard refuses'
+  text: 'shell: cd someone-elses-repo && claude --agent se # expect: findings are advice only: the counts show, and the sentinel refuses nothing'
   serves: [S4.r1]
   level: system
   kind: installed
@@ -40,10 +40,10 @@
     stdout_contains: ['checked 2 files: 1 finding', 'remedy: fix the link', '## main...origin/main', 'pump: 3 hours on 5.3.2026']
     stdout_not_contains: [ahead, behind]
   status: ready
-  note: 'The findings come from se check, on the person''s ask: SE keeps no counts in a project that is not its own. The force push, which a guard of SE refuses, goes through.'
+  note: 'The findings come from se check, on the person''s ask: SE keeps no counts in a project that is not its own. The force push, which the sentinel refuses, goes through.'
 - id: S4.u2.e1
   source: stories/story-04-work-on-a-foreign-project.md
-  text: 'shell: git rm se.yaml && git commit -m "leave SE" / git push # expect: no guard refuses; SE still recommends'
+  text: 'shell: git rm se.yaml && git commit -m "leave SE" / git push # expect: the sentinel refuses nothing; SE still recommends'
   serves: [S4.r2]
   level: system
   kind: installed
@@ -66,4 +66,4 @@
       - 'pump: SE is out'
     stdout_not_contains: [ahead, behind]
   status: ready
-  note: 'Turn 4 shows the guard at work while the marker file is there; turn 6 the same push without it. What SE recommends: se next, and the findings with their remedies.'
+  note: 'Turn 4 shows the sentinel at work while the marker file is there; turn 6 the same push without it. What SE recommends: se next, and the findings with their remedies.'

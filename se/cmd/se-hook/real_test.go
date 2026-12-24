@@ -30,7 +30,7 @@ import (
 	"se/internal/testkit/real"
 )
 
-// R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as guard/check says, a
+// R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as sentinel/check says, a
 // SessionStart through the built forwarder names SE and reaches session/events, and the forwarder runs under 5 ms,
 // counted in instructions under Callgrind (DEC-U38). The daemon's own cost per call is TestRouteCost.
 func TestRealCallCost(t *testing.T) {
@@ -122,7 +122,7 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // realRig is the built se and se-hook with a real daemon in a runtime folder of the test (SE_HUB_DIR): its door
-// takes a random port and writes hook.json there. The daemon starts the sentinel as the responder of guard/check
+// takes a random port and writes hook.json there. The daemon starts the sentinel as the responder of sentinel/check
 // (PS3.7); the test process holds a watcher of session/events.
 type realRig struct {
 	t         *testing.T

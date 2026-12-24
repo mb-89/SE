@@ -63,7 +63,7 @@ func TestPushTakesTheScripts(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {checks: {rule.all.level: error}}}}\n"))
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {sentinel: {rule.all.level: error}}}}\n"))
 	long := strings.Repeat("a sentence that has very many words in it and that does not end ", 9) + ".\n"
 	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n"} {
 		_ = tree.Seed("docs/scripts/work/"+p, []byte(s))

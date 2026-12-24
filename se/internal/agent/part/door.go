@@ -142,7 +142,7 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
 // count too, for se status lists a finding with its remedy only.
 func unanswered(n int) msg.Finding {
-	const id = string(errid.GuardUnanswered)
+	const id = string(errid.SentinelUnanswered)
 	return msg.Finding{ID: id, Rule: id, Severity: "warning",
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",

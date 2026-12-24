@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -99,8 +100,8 @@ func newMemory(t *testing.T) *memory {
 }
 
 // hubFindings is the name under which a case reads the open findings of the hub: a files want
-// "{hub}/findings/checks" checks their JSON (CK1.5).
-const hubFindings = "{hub}/findings/checks"
+// "{hub}/findings/sentinel" checks their JSON (CK1.5).
+const hubFindings = "{hub}/findings/sentinel"
 
 // seeder is the case folder as a setup step writes it: by the case's author, not by an element of SE, so the owner
 // table of the files fake does not apply (as for the file step; SB1 S11).
@@ -157,7 +158,7 @@ func (m *memory) answer(x sio.IO) {
 		app.On(settings.ModuleName, func(_ sio.HubPort, x sio.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
 		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
 		app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
-		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
+		if a.Module == sentinel.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}
 		if stop, err := a.Serve(x); err == nil {

@@ -328,7 +328,7 @@ func TestOnlyTheLocalDoorListens(t *testing.T) {
 
 // The rule has its help entry (Interfaces: se help chk-005).
 func TestImportRuleHasHelp(t *testing.T) {
-	b, err := os.ReadFile(module(t) + "/internal/checks/module.yaml")
+	b, err := os.ReadFile(module(t) + "/internal/sentinel/module.yaml")
 	if err != nil || !strings.Contains(string(b), "id: "+ImportRule+"\n") {
 		t.Errorf("no entry %s in the register of checks: %v", ImportRule, err)
 	}

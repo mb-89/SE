@@ -164,7 +164,7 @@ func checker(t *testing.T) *contract.Checker {
 	return ck
 }
 
-// seed writes n open findings as findings/checks, five for each file.
+// seed writes n open findings as findings/sentinel, five for each file.
 func seed(t *testing.T, b *hub.Bus, n int) {
 	t.Helper()
 	p, err := b.Port(checks.Instance)

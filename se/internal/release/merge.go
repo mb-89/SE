@@ -6,9 +6,9 @@ package release
 
 import (
 	"fmt"
+	"se/internal/sentinel"
 	"strings"
 
-	"se/internal/checks"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -16,7 +16,7 @@ import (
 
 // The names of the instance checks in the wiring.
 const (
-	Instance     = checks.ModuleName
+	Instance     = sentinel.ModuleName
 	StartName    = "release/start"
 	StatusName   = "release/status"
 	SettingsName = "settings/effective"

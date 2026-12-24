@@ -11,7 +11,6 @@ import (
 	"maps"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -49,7 +48,7 @@ func skipped() []string { return []string{"steps", "template", "components", "ru
 type Param struct {
 	Key    string
 	Schema string
-	Guard  bool // a sentinel rule's key guard.<name>: a value above the default needs a reason
+	Rule   bool // the level of a rule at block: a value above the default needs a reason
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
@@ -100,9 +99,9 @@ type Entry struct {
 	Module string
 }
 
-// Params gives the registered parameters: those of the manifests (parameters, guard.<name> for each sentinel rule, and
-// rule.<id>.level for each rule of the register), then one component.<name> for each installed component that no manifest declares, and
-// for each of own, the components that the project names. The switch of those counts for the project: the setup reads it (On).
+// Params gives the registered parameters: those of the manifests (parameters, and rule.<id>.level for each rule of the register), then
+// one component.<name> for each installed component that no manifest declares, and for each of own, the components that the project
+// names. The switch of those counts for the project: the setup reads it (On).
 func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 	var out []Param
 	seen := map[string]bool{}
@@ -131,20 +130,7 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 			if _, err := schemas.Compile(text(p["schema"])); err != nil {
 				return nil, schemaRefusal(key, err)
 			}
-			add(Param{Key: key, Schema: text(p["schema"]), Guard: IsGuard(key),
-				Module: text(it.Fields["element"]), Core: core, Project: project})
-		}
-		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
-			r, _ := raw.(map[string]any)
-			name := text(r["name"])
-			if name == "" {
-				continue
-			}
-			def := text(r["level"])
-			if def == "" {
-				def = "block"
-			}
-			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"])})
+			add(Param{Key: key, Schema: text(p["schema"]), Module: text(it.Fields["element"]), Core: core, Project: project})
 		}
 	}
 	es, err := register(manifests)
@@ -168,20 +154,6 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 		add(Param{Key: "component." + name, Schema: `*"on" | "off"`, Project: true})
 	}
 	return out, nil
-}
-
-// levelSchema is the schema of a guard.<name> key: the levels of a sentinel rule, with the rule's level as default (T5).
-func levelSchema(def string) string {
-	var alts []string
-	for _, l := range resolve.Levels() {
-		if l == def {
-			l = "*" + strconv.Quote(l)
-		} else {
-			l = strconv.Quote(l)
-		}
-		alts = append(alts, l)
-	}
-	return strings.Join(alts, " | ")
 }
 
 // schemaRefusal is the refusal of a parameter whose schema is not usable: it names the key and CUE's message.
@@ -415,7 +387,7 @@ func Closest(keys []string, name string) []string {
 const setCommand = "se cfg set"
 
 // take checks a value of a layer against the parameter's schema and gives it in its type, or a refusal that names
-// what the schema allows. A guard away from its default needs a reason.
+// what the schema allows. A rule away from its default needs a reason.
 func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	p, r := p.compile(resolve.NewCompiler())
 	if r != nil {
@@ -431,23 +403,20 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 		}
 		return nil, msg.Refuse(errid.SettingsValue, fmt.Sprintf("%s sets %s to %v", where, p.Key, v), p.Key+" takes "+want, remedy)
 	}
-	if NeedsReason(p.Key, got, sc.Default(), why) {
+	if NeedsReason(got, sc.Default(), why) {
 		return nil, msg.Refuse(errid.SettingsNoReason,
-			where+" sets the guard "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
-			"a guard away from its default comes with a reason (why)",
+			where+" sets the sentinel "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
+			"a rule away from its default comes with a reason (why)",
 			"write it as "+p.Key+": {value: "+fmt.Sprint(got)+", why: <the reason>} in "+ProjectFile+
-				", or give --why to se cfg set; until then the guard stays "+fmt.Sprint(sc.Default()))
+				", or give --why to se cfg set; until then the sentinel stays "+fmt.Sprint(sc.Default()))
 	}
 	return got, nil
 }
 
-// IsGuard says whether key is the level of a sentinel rule: guard.<name>.
-func IsGuard(key string) bool { return strings.HasPrefix(key, "guard.") }
-
-// NeedsReason says whether the value v of a layer does not apply because it has no reason: a guard away from its
-// default def comes with one.
-func NeedsReason(key string, v, def any, why string) bool {
-	return IsGuard(key) && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
+// NeedsReason says whether the value v of a layer does not apply because it has no reason: a rule that blocks by its default def
+// comes with one, when somebody turns it down.
+func NeedsReason(v, def any, why string) bool {
+	return def == resolve.LevelBlock && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
 }
 
 // scalar gives a YAML scalar as text: a date as YYYY-MM-DD, a number or a bool as written.

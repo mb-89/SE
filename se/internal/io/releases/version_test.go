@@ -36,7 +36,7 @@ func TestTheVersionStandsOnce(t *testing.T) {
 			return nil
 		// The versions of others: Go's modules, and PowerShell
 		case slices.Contains([]string{"go.mod", "go.sum", "internal/io/releases/VERSION", "internal/msg/kit/fixtures/item/an-update-is-out.yaml"}, rel),
-			strings.HasPrefix(rel, "internal/process/guards/shell/"), !d.Type().IsRegular():
+			strings.HasPrefix(rel, "internal/sentinel/shell/"), !d.Type().IsRegular():
 			return nil
 		}
 		b, err := os.ReadFile(p)

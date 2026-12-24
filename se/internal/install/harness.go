@@ -31,11 +31,7 @@ func Agent(h string) string {
 // (CLAUDE_CONFIG_DIR, else ~/.claude). Claude Code loads a plugin there at user scope as se@skills-dir, on a
 // machine and in a cloud session alike (AB1.1), with no settings to write.
 func pluginDir(x sio.IO) string {
-	dir := x.Home + "/.claude"
-	if d := x.Env["CLAUDE_CONFIG_DIR"]; d != "" {
-		dir = strings.TrimSuffix(d, "/")
-	}
-	return dir + "/skills/" + plugin.Name + "/"
+	return strings.TrimSuffix(localdoor.HooksPath(x.Env, x.Home), "hooks/hooks.json")
 }
 
 // agentDir is the folder of the agent files of a harness that has no plugin of SE (Copilot).
@@ -110,7 +106,7 @@ func ensureDoor(x sio.IO, renew bool) error {
 	if user == "" {
 		user = x.Home
 	}
-	port, err := localdoor.Choose(user, func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
+	port, err := localdoor.Choose(localdoor.StartAt(user), func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
 	if err != nil {
 		return err
 	}

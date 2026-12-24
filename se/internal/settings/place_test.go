@@ -23,7 +23,7 @@ func placeOf(t *testing.T, yaml string) ([]*msg.Settings, []*msg.Refusal) {
 
 // T1 (card, MOD1.13): a module's key under components.se.config.<module> is read; its source is the project.
 func TestCfgGetFromNewPlace(t *testing.T) {
-	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n")
+	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      sentinel:\n        tests.exit: \"on\"\n")
 	if len(probs) > 0 {
 		t.Fatalf("problems %v", probs)
 	}
@@ -55,13 +55,30 @@ func TestTheLevelOfARuleThatIsGone(t *testing.T) {
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
 	ss, probs := placeOf(t, "tests.exit: \"on\"\nproject.name: demo\n")
-	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.checks") {
-		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, errid.SettingsKeyMoved)
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.sentinel") {
+		t.Fatalf("problems %v; want one %s naming components.se.config.sentinel", probs, errid.SettingsKeyMoved)
 	}
 	if s := find(t, ss, "tests.exit"); s.Source != "default" {
 		t.Errorf("the moved value applies: %+v", s)
 	}
 	if s := find(t, ss, "project.name"); s.Value != "demo" {
 		t.Errorf("project.name: %+v; want demo", s)
+	}
+}
+
+// An update leaves se.yaml as the person wrote it, and a warning names each key of an older SE that no longer counts. So a rule that
+// the project made stricter does not fall back in silence.
+func TestAnOldKeyIsNamed(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "project:\n  name: a\nguard.git.dev-branch: block\nrule.chk-009.level: block\n"})
+	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
+	if err := x.s.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	fs := x.h.Read(FindingsName).Messages
+	if len(fs) != 1 {
+		t.Fatalf("%d findings; want one, on the old key", len(fs))
+	}
+	if f := fs[0].(*msg.Finding); f.Severity != "warning" || !strings.Contains(f.Cause, "se.yaml sets guard.git.dev-branch, which no element registers") {
+		t.Errorf("%+v; want a warning that names the old key", f)
 	}
 }

@@ -154,6 +154,12 @@ type Added struct {
 	Text string
 }
 
+// Carried is a file as one commit of a push has it: the commit adds it, or changes it.
+type Carried struct {
+	Commit, Path string
+	Size         int64
+}
+
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
 
@@ -251,6 +257,14 @@ type VersionControl interface {
 	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
+	// Carries gives the files that a push of the commit id to the remote sends, each as each commit has it, newest commit first: those
+	// of the commits that no branch of the remote has here, and none of the commits has holds. Of a merge these are the files that no parent
+	// has so. It reads the newest most commits; all says whether these are all.
+	Carries(remote, id string, has []string, most int) (files []Carried, all bool, err error)
+
+	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
+	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
+	Object(name string, most int) (size int64, start []byte, err error)
 
 	// Branch.
 
@@ -296,10 +310,10 @@ type VersionControl interface {
 
 	// Exchange.
 
-	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
-	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
-	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
-	SetHook(name, script string) (other string, err error)
+	// SetHooks makes script each of the named hooks of Git (githooks(5)) in the repository, for all its working trees. It replaces only
+	// a hook that SE wrote, which its second line tells. others gives what the repository has in place of a name, and that
+	// stays: a hook of its own, or a folder of hooks that its settings name. An error stops at that hook.
+	SetHooks(script string, names ...string) (others map[string]string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
@@ -474,7 +488,7 @@ type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
-	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the rules.
 	Within bool
 }
 
@@ -512,10 +526,10 @@ type Harness interface {
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
-	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
+	// and ~/.claude); the sentinel lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string
 	// WorkFolders gives the folders the person added to the session as working folders under env (Claude Code:
-	// permissions.additionalDirectories of its settings files); the guard lets the agent write there (#2943).
+	// permissions.additionalDirectories of its settings files); the sentinel lets the agent write there (#2943).
 	WorkFolders(env map[string]string) []string
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
 	// hook event named, or ""), else from env, or "" when the harness does not say (C25, CR-7 G6). It starts no program.
@@ -623,7 +637,7 @@ type IO struct {
 	Own []string
 	// Modules is the folder of the installed modules beside SE's own (resolve.ReadInstalled); nil where the caller hands none.
 	Modules fs.FS
-	Env     map[string]string // the process environment: the harness module reads it, the guard expands it
+	Env     map[string]string // the process environment: the harness module reads it, the sentinel expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string

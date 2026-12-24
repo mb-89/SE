@@ -242,7 +242,7 @@ func TestRealOpenSessionHoldsTheHub(t *testing.T) {
 // R1 (HUB1.11, card, SE_REAL=1 SE_PAID=1): a real Claude Code terminal session stays quiet past the hub's idle time; the
 // next git push -f of the agent is still refused by the sentinel through the hook. Skipped where claude or
 // python3 with pyte is missing.
-func TestRealQuietSessionStillGuarded(t *testing.T) {
+func TestRealQuietSessionStillJudged(t *testing.T) {
 	claude := real.PaidAgent(t)
 	if err := exec.Command("python3", "-c", "import pyte").Run(); err != nil {
 		t.Skip("no python3 with pyte: the screen test is not run (pip install pyte)")

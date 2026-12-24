@@ -13,6 +13,6 @@ package msg
 	examples: "the port of the local door is taken": {
 		member: "findings/hub"
 		outside: "local-door": {port: 27190, taken: true}
-		then: "hub.port.taken": #Q5Finding & {rule: "hub.port.taken", severity: "critical", remedy: "RUNME setup install --new-port"}
+		then: "hub.port.taken": #Q5Finding & {rule: "hub.port.taken", severity: "critical", remedy: "start each open session again"}
 	}
 }

@@ -19,7 +19,7 @@ import (
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
 // check finds in a push to a public host (WQ4.4). SE's hook of Git asks it, once a person switched it on in the clone.
 
-// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (guard/hook.sh) reads it.
+// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (state/githook.sh) reads it.
 const OnKey = "se.pre-push"
 
 // PrePushUsage names the forms of se pre-push.
@@ -130,6 +130,20 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
 		if isBranch {
+			taken, all, err := checks.PushTakes(x, remote, f[1], checks.RemoteHas(x, remote, f[3]), "")
+			if err != nil {
+				return unchecked(err)
+			}
+			stop, warns := goesOut(x, taken, "", "; commit, then push again")
+			if len(stop) > 0 {
+				return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", stop)
+			}
+			if !all {
+				said = said.Warn(checks.Unread())
+			}
+			for _, w := range warns {
+				said = said.Warn(w.Cause, w.Remedy)
+			}
 			a := losses(x, remote, main, f[1], f[3], branch != main && branch != release)
 			if a.Kind != cli.Done {
 				return a
@@ -271,8 +285,8 @@ func Machinery(x sio.IO) error {
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
 func hookOn(x sio.IO, release string) cli.Answer {
-	moved := state.AdoptHooks(x, release)
-	if missing := state.SetHooks(x, release); missing != "" {
+	moved, missing := state.StartHooks(x, release)
+	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}
 	if err := x.VCS.SetConfig(OnKey, "true"); err != nil {

@@ -23,20 +23,22 @@ parameters:
   - key: echo.prefix
     schema: string | *">"
     help: what stands before the text
-sentinel:
-  - name: echo.loud
-    help: Echo is quiet, so that a test of SE disturbs nobody.
-    match:
-      - {pattern: se echo --loud, cause: --loud disturbs the others}
-    expectation: echo says a text once, and quietly
-    remedy: run se echo without --loud
-errors:
+rules:
   - id: ech-001
-    name: echo.loud
+    name: echo.asked-loud
     description: Echo was asked to be loud, and it is never loud.
     remedy: run se echo without --loud
     level: error
     fixed: echo does not do what was asked
+  - id: ech-002
+    name: echo.loud
+    doors: [command]
+    level: block
+    description: Echo is quiet, so that a test of SE disturbs nobody.
+    match:
+      - {pattern: se echo --loud, cause: --loud disturbs the others}
+    expects: echo says a text once, and quietly
+    remedy: run se echo without --loud
 help:
   - topic: echo module
     kind: topic

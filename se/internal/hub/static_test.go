@@ -58,7 +58,7 @@ func TestStaticRequestTimeout(t *testing.T) {
 	b := staticBus(t, NewStatic(clock.Real{}), Options{Wait: 20 * time.Millisecond})
 	release := make(chan struct{})
 	defer close(release)
-	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+	stop, err := portOf(t, b, "sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 		<-release
 		return nil, nil
 	})
@@ -68,12 +68,12 @@ func TestStaticRequestTimeout(t *testing.T) {
 	defer stop()
 	done := make(chan error, 1)
 	go func() {
-		_, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		_, err := portOf(t, b, "agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
 		done <- err
 	}()
 	select {
 	case err := <-done:
-		refusal(t, err, "the responder of guard/check did not answer", "may still do the request", "look whether")
+		refusal(t, err, "the responder of sentinel/check did not answer", "may still do the request", "look whether")
 	case <-time.After(5 * time.Second):
 		t.Fatal("the call hangs with its responder")
 	}

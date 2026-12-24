@@ -35,15 +35,15 @@ package msg
 	}
 }
 
-#requests: "guard/check": {
+#requests: "sentinel/check": {
 	examples: "a force push by the agent": {
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 		ask:    {actor: "agent", via: "hook", tool: "git", args: ["push", "--force", "origin", "main"], paths: []}
-		answer: {allow: false, guard: "git.force-push", expectation: =~"se push", remedy: =~"se push"}
+		answer: {allow: false, rule: "git.force-push", expectation: =~"se push", remedy: =~"se push"}
 	}
 	examples: "a bless by the agent": {
 		ask:    {actor: "agent", via: "hook", tool: "se", args: ["work", "bless"], paths: [], act: "work/bless"}
-		answer: {allow: false, guard: "acts.reserved", expectation: =~"only a person", remedy: =~"press \"Bless\""}
+		answer: {allow: false, rule: "acts.reserved", expectation: =~"only a person", remedy: =~"press \"Bless\""}
 	}
 	errors: "an unknown actor or a missing proof": {
 		ask:            {actor: "robot", via: "hook", tool: "git", args: ["push"], paths: []}

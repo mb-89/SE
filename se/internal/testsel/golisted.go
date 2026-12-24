@@ -5,13 +5,13 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
+	"se/internal/sentinel"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/module"
@@ -114,7 +114,7 @@ func since(x sio.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
 		return items.Changes{}, sio.ErrNotFound
 	}
-	return items.AskRecord[items.Changes](x.Hub, checks.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
+	return items.AskRecord[items.Changes](x.Hub, sentinel.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
 }
 
 // files gives each file that a package or its tests are built from, with its package.

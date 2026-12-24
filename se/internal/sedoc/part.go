@@ -41,7 +41,7 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub) func
 
 // permitted asks the sentinel for the action a, and gives its refusal.
 func permitted(p sio.HubPort, a *msg.Action) error {
-	ms, err := p.Call("guard/check", a)
+	ms, err := p.Call("sentinel/check", a)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func permitted(p sio.HubPort, a *msg.Action) error {
 			return msg.Refuse(errid.ProcessPersonOnly, v.Cause, v.Expectation, v.Remedy)
 		}
 	}
-	return errors.New("guard/check gave no verdict")
+	return errors.New("sentinel/check gave no verdict")
 }
 
 // changed asks vc for the files that differ from the last commit: a new file that is not among them is ignored.

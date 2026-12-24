@@ -24,7 +24,7 @@ commands:
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [11, 12, 13, 14, 15]
-errors:
+rules:
   - id: itm-001
     name: items.link-missing
     description: Every link names an item that exists, so that a reader and the trace reach what the link promises.
@@ -150,7 +150,7 @@ errors:
 title: "Items"
 io: ["project-files", "state-folder"]
 outside:
-  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [checks, toolfile]}
+  project-files: {what: "the files of the project's working tree, except se.yaml", readers: [sentinel, toolfile]}
   state-folder: {what: "the user's state folder: machine state, outside the repository", readers: [log]}
 ports:
   changed: {port: out item, name: items/changed}

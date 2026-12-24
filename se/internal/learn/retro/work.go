@@ -159,16 +159,16 @@ func OpLines(lines []string, since time.Time) []OpLine {
 	return out
 }
 
-// Guard is what one guard did: how often, and what it said of one call, or the call.
-type Guard struct {
+// Rule is what one rule did: how often, and what it said of one call, or the call.
+type Rule struct {
 	Name, Sample string
 	Count        int
 }
 
-// Guards gives the refusals, the overrides and the calls that no guard could read, each by guard, most first. The
+// Rules gives the refusals, the overrides and the calls that no rule could read, each by rule, most first. The
 // chats show the refusals of the agent's calls. The operation log shows those of the person's commands, and those of
 // the agent's calls only when no chat can be read.
-func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
+func Rules(chats []Chat, op []OpLine) (refusals, overrides, unseen []Rule) {
 	r, o, u := tally{}, tally{}, tally{}
 	for _, c := range chats {
 		for _, k := range c.Calls {
@@ -186,7 +186,7 @@ func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
 			}
 			r.add(short(name, 60), l.Op)
 		case l.Result == "allowed" && len(l.Details) > 0:
-			if g, _, ok := strings.Cut(l.Details[0], " off: "); ok && strings.HasPrefix(g, "guard.") {
+			if g, _, ok := strings.Cut(l.Details[0], " off: "); ok && strings.HasPrefix(g, "sentinel.") {
 				o.add(g, l.Op)
 			}
 			if w, ok := strings.CutPrefix(l.Details[0], "unguarded: "); ok {
@@ -201,10 +201,10 @@ func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
 	return r.sorted(), o.sorted(), u.sorted()
 }
 
-// Unchecked is the result of a line of the operation log that says how many tool calls passed with no verdict of the guard, and why.
+// Unchecked is the result of a line of the operation log that says how many tool calls passed with no verdict of the sentinel, and why.
 const Unchecked = "unchecked"
 
-// Passed gives the times at which tool calls passed with no verdict of the guard, and how many calls that were.
+// Passed gives the times at which tool calls passed with no verdict of the sentinel, and how many calls that were.
 func Passed(op []OpLine) (times []OpLine, calls int) {
 	for _, l := range op {
 		if l.Result == Unchecked && len(l.Details) > 1 {
@@ -215,26 +215,26 @@ func Passed(op []OpLine) (times []OpLine, calls int) {
 	return times, calls
 }
 
-// Worth is what the refusals of one guard cost, and whether they changed what the agent did.
+// Worth is what the refusals of one rule cost, and whether they changed what the agent did.
 type Worth struct {
 	Name     string
 	Refusals int
 	Same     int           // refused calls that ran later in the same chat in the same words: the refusal kept nothing away
-	Again    int           // refusals of a chat whose next call the same guard refused: the agent did not learn from it
+	Again    int           // refusals of a chat whose next call the same rule refused: the agent did not learn from it
 	Lost     time.Duration // the time from the refused call to the start of the next one
 }
 
-// Costs says whether the guard costs more than it saves: it refused often, and at least half of the refused calls ran
-// later all the same. A guard is never switched off for it: its pattern takes too much, or its state comes too late.
+// Costs says whether the rule costs more than it saves: it refused often, and at least half of the refused calls ran
+// later all the same. A rule is never switched off for it: its pattern takes too much, or its state comes too late.
 func (w Worth) Costs() bool { return w.Refusals >= RepeatMin && w.Same*2 >= w.Refusals }
 
-// Worths gives for each guard what its refusals of the agent's calls cost, the dearest first. The permission check of the
+// Worths gives for each rule what its refusals of the agent's calls cost, the dearest first. The permission check of the
 // harness is none of SE's, and a person can have said yes after it, so it is left out.
 func Worths(chats []Chat) []Worth {
 	by := map[string]*Worth{}
 	for _, c := range chats {
 		ran := map[string]bool{} // the calls that ran after the one at hand, by their words
-		next := ""               // the guard that refused the call after it
+		next := ""               // the rule that refused the call after it
 		for _, k := range slices.Backward(c.Calls) {
 			if k.Refused == "" {
 				ran[k.Text], next = true, ""
@@ -266,26 +266,26 @@ func Worths(chats []Chat) []Worth {
 	return out
 }
 
-type tally map[string]*Guard
+type tally map[string]*Rule
 
 func (t tally) add(name, sample string) {
 	if t[name] == nil {
-		t[name] = &Guard{Name: name, Sample: sample}
+		t[name] = &Rule{Name: name, Sample: sample}
 	}
 	t[name].Count++
 }
 
-func (t tally) sorted() []Guard {
-	var out []Guard
+func (t tally) sorted() []Rule {
+	var out []Rule
 	for _, k := range slices.Sorted(maps.Keys(t)) {
 		out = append(out, *t[k])
 	}
-	slices.SortStableFunc(out, func(a, b Guard) int { return b.Count - a.Count })
+	slices.SortStableFunc(out, func(a, b Rule) int { return b.Count - a.Count })
 	return out
 }
 
 // total counts the calls of gs.
-func total(gs []Guard) int {
+func total(gs []Rule) int {
 	n := 0
 	for _, g := range gs {
 		n += g.Count

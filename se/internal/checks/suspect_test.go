@@ -235,7 +235,7 @@ func TestTraceExitCode(t *testing.T) {
 	if got := code(); got != 0 {
 		t.Errorf("off: exit %d", got)
 	}
-	write("se.yaml", "components: {se: {config: {checks: {tests.exit: \"on\"}}}}\n")
+	write("se.yaml", "components: {se: {config: {sentinel: {tests.exit: \"on\"}}}}\n")
 	if got := code(); got != 1 {
 		t.Errorf("on, a suspect: exit %d", got)
 	}

@@ -1,8 +1,8 @@
-# findings/checks, example "a link that names no item"; the message of the MSG1 design input.
+# findings/sentinel, example "a link that names no item"; the message of the MSG1 design input.
 type: finding
 v: 1
 at: "2026-12-14T09:12:03.120Z"
-source: checks
+source: sentinel
 id: chk-002@docs/plan.md:14
 rule: chk-002
 severity: error

@@ -226,14 +226,14 @@ func TestOldPlaceNotRead(t *testing.T) {
 	}
 }
 
-// A guard away from its default needs a reason, in the chat and in the project: the owner of settings/effective applies none without
+// A rule away from its default needs a reason, in the chat and in the project: the owner of settings/effective applies none without
 // it (settings.take), so this reader applies none either. The two give one value.
-func TestGuardNeedsItsReason(t *testing.T) {
+func TestALevelNeedsItsReason(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
-	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {process: {guard.files.outside: {value: warn, why: r}}}}}\n"))
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: \"off\"\n"))
-	if v, err := Read(x, schema, "c1").Get("guard.files.outside"); v.Value != "warn" || err == nil {
+	schema := NewSchema(schema, map[string]any{"rule.chk-122.level": "block"})
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {process: {rule.chk-122.level: {value: warning, why: r}}}}}\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-122.level: \"off\"\n"))
+	if v, err := Read(x, schema, "c1").Get("rule.chk-122.level"); v.Value != "warning" || err == nil {
 		t.Errorf("a value with no reason: %+v %v; want the project's, and an error", v, err)
 	}
 }

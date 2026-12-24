@@ -15,7 +15,7 @@ As a user, I want SE to learn from its own work, so that steps we repeat become 
 | Work as usual | Logs every step with its time and the commands it ran |
 | Say "make a note of this", at any time | Writes the note in your words, with where it came from, and goes on |
 | Let a worker finish its package | Wraps the worker's notes into a field report. Both pass the private check first, so nothing private leaves the session. The notes of your own sessions stay private, in a notes artifact or on your machine, until a gate or a retro collects them |
-| Read the retro, which comes every few iterations, or when you ask for it | Shows where the time went, what repeated, which guards were overridden, and the notes and field reports since the last retro. Proposes tools and changes for the costliest steps |
+| Read the retro, which comes every few iterations, or when you ask for it | Shows where the time went, what repeated, which rules of the sentinel were overridden, and the notes and field reports since the last retro. Proposes tools and changes for the costliest steps |
 | Answer the decisions of the retro on its issue | Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on |
 | Every few retros, read the overhaul at the start of the retro | Runs the overhaul first, and the retro report includes it: guidance, tools or guardrails to switch off |
 
@@ -37,7 +37,7 @@ A worker writes its field report when its work is done, after the private check.
 ### Read the retro, which comes every few iterations, or when you ask for it
 ```session
 /se:retro
-# expect: writes the retro report: where the time went, what repeated, which guards were overridden, the notes and
+# expect: writes the retro report: where the time went, what repeated, which rules of the sentinel were overridden, the notes and
 # expect: field reports since the last retro, and proposals for the costliest steps; gives the link to the report
 ```
 The retro is agent-led, so it has no shell form.

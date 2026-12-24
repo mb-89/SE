@@ -22,7 +22,7 @@ func TestRealACheckSeesTheSettingOfNow(t *testing.T) {
 		}
 	}
 	level := func(l string) {
-		put("se.yaml", "project:\n  name: proj\ncomponents: {se: {config: {checks: {rule.chk-001.level: "+l+"}}}}\n")
+		put("se.yaml", "project:\n  name: proj\ncomponents: {se: {config: {sentinel: {rule.chk-001.level: "+l+"}}}}\n")
 	}
 	put("docs/need.md", "# Need\n\n## Checks\n\n- R1: It holds the pressure. Check: look whether the rig holds the pressure.\n")
 	level("warning")

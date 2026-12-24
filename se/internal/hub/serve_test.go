@@ -103,7 +103,7 @@ func TestRealValuesComeOverTwice(t *testing.T) {
 		d.Runs = next
 		_, _, end = served(t, dir, time.Second, d)
 	}
-	if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || !v.Provided {
+	if v, err := portOf(t, b, "sentinel").Read(clock.Name); err != nil || !v.Provided {
 		t.Errorf("after two handovers: %+v %v; want the value of the first hub", v, err)
 	}
 	b.Close()
@@ -194,13 +194,13 @@ func TestRealAPartThatCameBackIsLeftAlone(t *testing.T) {
 		}
 		return p
 	}
-	if _, err := port("process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+	if _, err := port("sentinel").Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) {
 		time.Sleep(3500 * time.Millisecond) // the guard is stuck after 3 s
 		return nil, errors.New("late")
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = port("agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+	_, _ = port("agent").Call("sentinel/check", one(t, "action/a-force-push-by-the-agent.yaml"))
 	stuckAs := func(severity string) func() bool {
 		return func() bool {
 			v, err := port("work").Read("findings/*")
@@ -416,10 +416,10 @@ func TestRealAHandoverReachesTheHubThatStands(t *testing.T) {
 	if err := Serve(dir, time.Second, nil, late, ""); !HubRuns(err) {
 		t.Fatalf("the second hub ended with %v; want another hub runs", err)
 	}
-	if v, err := portOf(t, openOn(t, m, "a", embedded(t)), "checks").Read(clock.Name); err != nil || !v.Provided {
+	if v, err := portOf(t, openOn(t, m, "a", embedded(t)), "sentinel").Read(clock.Name); err != nil || !v.Provided {
 		t.Errorf("a workspace with no values: %+v %v; want the values of the handover", v, err)
 	}
-	if v, err := portOf(t, used, "checks").Read(clock.Name); err != nil || v.Provided {
+	if v, err := portOf(t, used, "sentinel").Read(clock.Name); err != nil || v.Provided {
 		t.Errorf("a workspace in use: %+v %v; want its own values", v, err)
 	}
 	if v, err := portOf(t, used, "work").Read("findings/*"); err != nil || len(v.Messages) != 0 {

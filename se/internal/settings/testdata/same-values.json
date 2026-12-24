@@ -1,12 +1,5 @@
 [
  {
-  "Key": "guard.no-example",
-  "Value": "warn",
-  "Source": "project",
-  "By": "project",
-  "Why": "the old requirements have no examples yet"
- },
- {
   "Key": "learn.retro_every",
   "Value": 9,
   "Source": "session",
@@ -40,6 +33,13 @@
   "Source": "project",
   "By": "project",
   "Why": ""
+ },
+ {
+  "Key": "rule.chk-120.level",
+  "Value": "warning",
+  "Source": "project",
+  "By": "project",
+  "Why": "the old requirements have no examples yet"
  },
  {
   "Key": "tests.background",
