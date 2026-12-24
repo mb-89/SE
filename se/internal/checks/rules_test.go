@@ -224,7 +224,7 @@ func TestContractLines(t *testing.T) {
 // After a tool call the trace and contract checks do not run: they read the whole tree (Q1: hook 0.2 s).
 func TestAfterSkipsTreeRules(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"src/b.go": "package src\n"})
-	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
+	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil, nil)
 	if strings.Contains(a.Result, "chk-028") {
 		t.Fatal(a.Result)
 	}

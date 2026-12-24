@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/vc"
@@ -45,17 +46,67 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		if onDev {
 			add(devRule, "a merge moved "+branch+", the default branch, by hand", "git reset --keep ORIG_HEAD takes it back; then se push on the work branch")
 		}
+	case "blessed": // the second net: a hook that did not run at the commit cannot stop it there
+		add(flowActs, "the push sends a commit whose message has the yes of the person: "+ref, "tell the person: they push it, when the yes is theirs")
+	case "delete":
+		add("git.force-push", "the push deletes "+strings.TrimPrefix(ref, "refs/heads/")+" on the remote, and work that is nowhere else goes with it",
+			"leave the branch, and tell the person; an agent deletes only a branch below work/ or provisional/ that is merged into the default branch")
 	case "force":
 		add("git.force-push", "the push overwrites "+path.Base(ref)+" on the remote", "")
 	case "push":
 		switch tag, isTag := strings.CutPrefix(ref, "refs/tags/"); {
 		case onDev:
 			add("git.push-dev", "a push writes "+branch+", the default branch, by hand", "")
+			if len(a.Args) > 2 { // the remote: se push goes to one, and the act by hand is the way to another (Unless)
+				out[len(out)-1].Line = "git push " + a.Args[2] + " HEAD:" + branch
+			}
 			add("git.flow-merge", "a push into "+branch+", the default branch, past the flow", "")
 		case isTag:
 			add(relRule, "a push of the tag "+tag+" by hand", "")
 		case isBranch && at.Release != nil && branch == at.Release():
 			add(relRule, "a push writes "+branch+", the release branch, by hand", "")
+		}
+	}
+	return out
+}
+
+// unhooked gives the entries of the pushes and the commits that the line names, where no hook of SE judges them: the repository has
+// hooks of its own. A branch is taken as the line finds it.
+func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at Place) []line.Entry {
+	if at.VCS == nil {
+		return nil
+	}
+	var out []line.Entry
+	act := func(what, ref string) { out = append(out, e.acts(&msg.Action{Args: []string{what, ref}}, at)...) }
+	on, _ := at.VCS.Branch()
+	if rd.Commits {
+		act("commit", "refs/heads/"+on)
+	}
+	for _, r := range rd.Ran {
+		p, ok := r.Pushed()
+		if _, in := rel(cmpDot(r.Dir)); !ok || !in || r.Astray {
+			continue
+		}
+		tags, _ := at.VCS.Tags()
+		if p.Tags && len(tags) > 0 {
+			act("push", "refs/tags/"+tags[0].Name)
+		}
+		if p.All {
+			if dev, _, err := at.VCS.DefaultBranch(); err == nil {
+				act("push", "refs/heads/"+dev)
+			}
+		}
+		for _, to := range p.To {
+			switch {
+			case to == "HEAD":
+				to = "refs/heads/" + on
+			case strings.HasPrefix(to, "refs/"):
+			case slices.ContainsFunc(tags, func(t sio.Tag) bool { return t.Name == to }):
+				to = "refs/tags/" + to
+			default:
+				to = "refs/heads/" + to
+			}
+			act("push", to)
 		}
 	}
 	return out

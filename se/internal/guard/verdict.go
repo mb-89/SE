@@ -90,6 +90,8 @@ type Place struct {
 	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
 	// patch can change; nil: none is.
 	Document func(top, p string) bool
+	// Unhooked says that not each hook of SE stands in the repository, so the words of a line are judged in their place.
+	Unhooked bool
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
 	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
@@ -160,6 +162,7 @@ const (
 	home     = "templates.home"
 	flowActs = "acts.flow"
 	record   = "git.record"
+	noVerify = "git.no-verify"
 	document = "docs.by-hand"
 	unparsed = "shell.unparsed"
 	replaced = "tools.replaced"
@@ -264,7 +267,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	if a.Tool == sio.GitHook {
 		var found []*msg.Verdict
 		for _, x := range e.acts(a, at) {
-			found = append(found, e.refusal(x, at))
+			if x.Line == "" || !e.free(x, a, at) {
+				found = append(found, e.refusal(x, at))
+			}
 		}
 		return e.answer(a, found, at), nil
 	}
@@ -440,16 +445,22 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, r := range runs {
 		for _, c := range e.commands {
 			if x, ok := c.Meets(r.Words, r.Vars); ok && !seen[c.Rule] {
-				if e.instead != nil {
-					if l := e.instead(c.Rule, r.Words, at); l != "" {
-						x.Remedy = l
-					}
+				if l := e.ready(a, runs, r, c, at); l != "" {
+					x.Remedy = l
 				}
 				add(x)
 			}
 		}
 		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
 			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
+		}
+		if line.SkipsHooks(r.Words) {
+			add(line.Entry{Rule: noVerify, Cause: "git commit -n skips the hooks of Git that judge a commit"})
+		}
+		for _, l := range line.Records(r.Words, r.Line, at.Unhooked) {
+			for _, x := range e.acts(&msg.Action{Args: []string{"record", l}}, at) {
+				add(x)
+			}
 		}
 	}
 	for _, x := range e.read(a, at) {

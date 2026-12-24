@@ -75,7 +75,7 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 }
 
 // SE_REAL=1: the few harsh rules do not depend on the sentinel. While it is dead, a call passes and says that nobody checked it, and the
-// hook of Git judges the act by itself: the push to main, the forced one and the one that deletes the release branch are stopped.
+// hook of Git judges the act by itself: the push to main, the forced one and the ones that delete a branch are stopped.
 func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	r := newFaultRig(t)
 	far := filepath.Join(filepath.Dir(r.proj), "far.git")
@@ -107,7 +107,8 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	}()
 	defer func() { close(end); <-ended }()
 	time.Sleep(100 * time.Millisecond)
-	for line, rule := range map[string]string{"git push -q origin HEAD:main": "git.push-dev", "git push -q -f origin work": "git.force-push", "git push -q origin :release": "git.push-release"} {
+	for line, rule := range map[string]string{"git push -q origin HEAD:main": "git.push-dev", "git push -q -f origin work": "git.force-push", "git push -q origin :release": "git.push-release",
+		"git push -q origin --delete work": "git.force-push"} {
 		if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": line}); !strings.Contains(got, "not checked") {
 			t.Errorf("%s with a dead sentinel: %.300s; want it to pass with the word that nobody checked it", line, got)
 		}
@@ -123,7 +124,7 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: a program that no reader of a line knows changes the settings, and the hook after the call puts them back; the call that
+// SE_REAL=1: a program that no reader of a line knows changes the settings, and the hook after the call tells it; after a call that
 // failed too.
 func TestRealTheLookAfterACall(t *testing.T) {
 	r := newFaultRig(t)
@@ -138,8 +139,11 @@ func TestRealTheLookAfterACall(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := r.post(r.proj, event, "Bash", in)
-		if b, _ := os.ReadFile(p); string(b) != string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, ".se/refused/se.yaml") {
+		if b, _ := os.ReadFile(p); string(b) == string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, "tell the person") {
 			t.Errorf("%s: %s; se.yaml: %s", event, got, b)
+		}
+		if err := os.WriteFile(p, was, 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
 	o := real.NewOpens(t, r.proj) // a call that names the file and changes nothing opens it no more: its size and time are enough

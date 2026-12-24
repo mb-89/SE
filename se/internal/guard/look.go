@@ -11,10 +11,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/process"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
-	"se/internal/settings"
 )
 
 // The reader of lines knows the common programs that write a file. For any other one, the guarded files themselves tell what a call
@@ -22,9 +20,6 @@ import (
 
 // After is the act of an action that tells the end of a tool call which the sentinel let through.
 const After = "after the call"
-
-// refusedFolder keeps the text of each change that SE took back, so that no work is lost.
-const refusedFolder = ".se/refused/"
 
 // looks are the calls that may still run and whose line names a guarded file, by their session and line, each with the texts before it.
 type looks struct {
@@ -49,17 +44,7 @@ func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
 	}
 	var out []line.Entry
 	for _, w := range e.writes {
-		in := func(text string) bool { // the first part of the path is enough: rm -rf .se
-			for i, n := 0, strings.Split(w.Match, "/")[0]; ; i += len(n) {
-				j := strings.Index(text[i:], n)
-				if j < 0 {
-					return false
-				}
-				if i += j; i+len(n) == len(text) || !strings.ContainsRune(nameRunes, rune(text[i+len(n)])) {
-					return true
-				}
-			}
-		}
+		in := func(text string) bool { return names(text, w.Match) }
 		if !slices.ContainsFunc(slices.Collect(maps.Keys(lines)), in) {
 			continue
 		}
@@ -78,6 +63,30 @@ func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
 		}
 	}
 	return out
+}
+
+// names says whether the text names the guarded path p, something in it, or a folder above it as a whole: rm -rf .se. Another path
+// in that folder, such as .se/scratch/x.py, is none.
+func names(text, p string) bool {
+	parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
+	for k := range parts {
+		n := strings.Join(parts[:k+1], "/")
+		for i := 0; ; i += len(n) {
+			j := strings.Index(text[i:], n)
+			if j < 0 {
+				break
+			}
+			i += j
+			rest := text[i+len(n):]
+			if k+1 < len(parts) {
+				rest = strings.TrimPrefix(rest, "/")
+			}
+			if rest == "" || !strings.ContainsRune(nameRunes, rune(rest[0])) && (k+1 == len(parts) || rest[0] != '.') {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nameRunes are the characters that go on with the name of a file.
@@ -134,8 +143,9 @@ func (e *Element) before(a *msg.Action, runs []shell.Run, at Place) {
 	e.looks.open[callOf(a)] = was
 }
 
-// after looks at the guarded files that the call a named, now that it ended. A change is refused at the level of its rule: SE then
-// puts the text of before back, keeps the refused one, and says both.
+// after looks at the guarded files that the call a named, now that it ended, and tells what changed at the level of the rule. It puts
+// nothing back: the person can have changed the file while the call ran, by se cfg or in an editor. A text that HEAD has is Git's,
+// which brought another branch.
 func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	pass := &msg.Verdict{Allow: true, Reason: "the call changed no guarded file"}
 	e.looks.mu.Lock()
@@ -145,12 +155,16 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	if !ok || at.Files == nil {
 		return pass
 	}
-	runs := simple(a, at.Env)
+	gits := func(p string, is []byte) bool {
+		if at.VCS == nil {
+			return false
+		}
+		b, err := at.VCS.Show("HEAD", p)
+		return err == nil && bytes.Equal(b, is)
+	}
 	var found []*msg.Verdict
-	back := map[string][]byte{} // what to put back; nil: the file was not there
-	for _, w := range e.named(a, runs) {
+	for _, w := range e.named(a, simple(a, at.Env)) {
 		is := texts(at.Files, w)
-		own := func(p string) bool { return p == w.Match || strings.HasPrefix(p, w.Match) }
 		unread := func(p string) bool {
 			return slices.ContainsFunc([]map[string][]byte{was, is}, func(m map[string][]byte) bool {
 				one, there := m[p]
@@ -158,59 +172,26 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 				return there && one == nil || folder && all == nil
 			})
 		}
+		var changed []string
 		for _, p := range slices.Sorted(maps.Keys(is)) {
-			if b, there := was[p]; !unread(p) && (!there || !bytes.Equal(b, is[p])) {
-				back[p] = b
+			if b, there := was[p]; !unread(p) && (!there || !bytes.Equal(b, is[p])) && !gits(p, is[p]) {
+				changed = append(changed, p)
 			}
 		}
-		for p, b := range was {
-			if _, there := is[p]; own(p) && !there && !unread(p) {
-				back[p] = b
+		for _, p := range slices.Sorted(maps.Keys(was)) {
+			if _, there := is[p]; !there && !unread(p) && (p == w.Match || strings.HasPrefix(p, w.Match)) {
+				changed = append(changed, p)
 			}
 		}
-		for _, p := range slices.Sorted(maps.Keys(back)) {
-			if own(p) {
-				found = append(found, e.refusal(w.At(p), at))
-				break
-			}
+		if len(changed) == 0 {
+			continue
 		}
+		v := e.refusal(w.At(changed[0]), at)
+		v.Cause += "; " + strings.Join(changed, ", ") + " changed while the call ran, and stays so: tell the person, who may have made the change"
+		found = append(found, v)
 	}
 	if len(found) == 0 {
 		return pass
 	}
-	v := e.answer(a, found, at)[0].(*msg.Verdict)
-	if v.Allow {
-		return v
-	}
-	var told []string
-	for _, p := range slices.Sorted(maps.Keys(back)) {
-		told = append(told, e.putBack(at.Files, p, back[p]))
-	}
-	v.Cause += "; " + strings.Join(told, "; ")
-	return v
-}
-
-// putBack gives the guarded file p its text of before, nil for no file, and says so. The refused text stays in refusedFolder.
-func (e *Element) putBack(f sio.Files, p string, was []byte) string {
-	kept := ""
-	b, err := f.Read(p)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return "SE cannot read the refused text (" + err.Error() + "), so " + p + " stays as the call left it: tell the person"
-	}
-	if err == nil {
-		to := refusedFolder + path.Base(p)
-		if err := f.Write(to, b, process.ModuleName); err != nil {
-			return "SE cannot keep the refused text (" + err.Error() + "), so " + p + " stays as the call left it: tell the person"
-		}
-		kept = ", and the refused text is in " + to
-	}
-	if was == nil {
-		err = f.Remove(p, settings.ModuleName)
-	} else {
-		err = f.Write(p, was, settings.ModuleName)
-	}
-	if err != nil {
-		return "SE cannot put " + p + " back (" + err.Error() + "): tell the person" + kept
-	}
-	return "SE put " + p + " back as it was before the call" + kept
+	return e.answer(a, found, at)[0].(*msg.Verdict)
 }

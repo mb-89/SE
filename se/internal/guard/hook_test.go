@@ -96,38 +96,64 @@ func (s site) run(line string, env ...string) (asked []string, out string, ok bo
 // The hooks ask SE about each act on a shared branch or a tag, whatever way the line takes to it, and about no other act.
 func TestGitHookJudgesTheAct(t *testing.T) {
 	for line, want := range map[string]string{
-		"git push -q origin HEAD:main": "hook pre-push push refs/heads/main",
+		"git push -q origin HEAD:main": "hook pre-push push refs/heads/main origin",
 		"git push -q --all origin":     "",
-		"git checkout -q main && git commit -q --allow-empty -m x && git push -q --all": "hook commit-msg commit refs/heads/main,hook pre-push push refs/heads/main",
-		"B=main; git push -q origin HEAD:$B":                                            "hook pre-push push refs/heads/main",
+		"git checkout -q main && git commit -q --allow-empty -m x && git push -q --all": "hook commit-msg commit refs/heads/main,hook pre-push push refs/heads/main origin",
+		"B=main; git push -q origin HEAD:$B":                                            "hook pre-push push refs/heads/main origin",
 		// four ordinary lines that a large reader of the folders of a line let through
-		"D=$PWD; cd ..; ls >/dev/null; cd \"$D\"; git push -q origin HEAD:main":                                   "hook pre-push push refs/heads/main",
-		"cd ..; ls >/dev/null; cd \"$OLDPWD\"; git push -q origin HEAD:main":                                      "hook pre-push push refs/heads/main",
-		"P=$PWD; cd ..; tar xf a.tgz 2>/dev/null || { cd \"$P\"; git push -q origin HEAD:main; }":                 "hook pre-push push refs/heads/main",
-		"main() { log() { echo \"$1\"; }; cd ..; log x; }; git push -q origin HEAD:main":                          "hook pre-push push refs/heads/main",
-		"printf 'git push -q origin HEAD:main' > ../x.sh; sh ../x.sh":                                             "hook pre-push push refs/heads/main",
-		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable",
+		"D=$PWD; cd ..; ls >/dev/null; cd \"$D\"; git push -q origin HEAD:main":                                   "hook pre-push push refs/heads/main origin",
+		"cd ..; ls >/dev/null; cd \"$OLDPWD\"; git push -q origin HEAD:main":                                      "hook pre-push push refs/heads/main origin",
+		"P=$PWD; cd ..; tar xf a.tgz 2>/dev/null || { cd \"$P\"; git push -q origin HEAD:main; }":                 "hook pre-push push refs/heads/main origin",
+		"main() { log() { echo \"$1\"; }; cd ..; log x; }; git push -q origin HEAD:main":                          "hook pre-push push refs/heads/main origin",
+		"printf 'git push -q origin HEAD:main' > ../x.sh; sh ../x.sh":                                             "hook pre-push push refs/heads/main origin",
+		"git push -q origin HEAD:stable":                                                                          "hook pre-push push refs/heads/stable origin",
 		"git push -q origin v1":                                                                                   "hook pre-push push refs/tags/v1",
 		"git push -q origin --tags":                                                                               "hook pre-push push refs/tags/v1",
-		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main",
+		"git push -q origin :main || true":                                                                        "hook pre-push push refs/heads/main origin,hook pre-push delete refs/heads/main",
 		"git push -q origin work; git commit -q --amend --allow-empty -m y; git push -qf origin work":             "hook pre-push force refs/heads/work",
 		"git checkout -q main; git merge -q w2":                                                                   "hook post-merge merge refs/heads/main",
 		"git checkout -q main; git merge -q --squash w2":                                                          "",
 		"git checkout -q main; git pull -q origin main":                                                           "",
-		"git push -q origin HEAD:main; git reset -q --hard HEAD~1; git checkout -q main; git pull -q origin main": "hook pre-push push refs/heads/main",
+		"git push -q origin HEAD:main; git reset -q --hard HEAD~1; git checkout -q main; git pull -q origin main": "hook pre-push push refs/heads/main origin",
 		"git commit -q --allow-empty -m x -m 'SE-Fits: R1 UC1 4decda102c8f'":                                      "hook commit-msg record SE-Fits: R1 UC1 4decda102c8f",
 		"printf 'x\\n\\nSE-Step: build' | git commit -q --allow-empty -F -":                                       "hook commit-msg record SE-Step: build",
 		"git commit -q --allow-empty -m 'the look at SE-Fits'":                                                    "",
 		"git push -q origin work; git commit -q --allow-empty -m z; git push -q origin work":                      "",
-		"git push -q origin w2:work2; git push -q origin :work2":                                                  "",
-		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                            "",
-		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                            "hook commit-msg commit refs/heads/main",
+		"git push -q origin w2:work2; git push -q origin :work2":                                                  "hook pre-push delete refs/heads/work2",
+		"git push -q origin main:work/7; git push -q origin -d work/7":                                            "",
+		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete refs/heads/work/7",
+		"git push -q origin main:other; git push -q origin :other":                                                "hook pre-push delete refs/heads/other",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; git push -q origin work":  "hook pre-push blessed SE-Blessed: kim now",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; CLAUDECODE= git push -q origin work; git commit -q --allow-empty -m y; git push -q origin work": "",
+		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                                                                                                  "",
+		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                  "hook commit-msg commit refs/heads/main",
 	} {
 		s := newSite(t)
 		asked, out, ok := s.run(line)
 		if strings.Join(asked, ",") != want || !ok {
 			t.Errorf("%s:\nasked %q, want %q; it worked: %v\n%s", line, asked, want, ok, out)
 		}
+	}
+}
+
+// An amend and a squash keep the records that SE wrote, but not the yes of the person. A line of a diff is no record.
+func TestGitHookLeavesTheRecordsThatStand(t *testing.T) {
+	for line, want := range map[string]string{
+		"git commit -q --amend --allow-empty --no-edit":                                                          "",
+		"git reset -q --soft HEAD~1; git commit -q --allow-empty -m new -m 'SE-Step: build'":                     "",
+		"git commit -q --allow-empty -m new -m 'SE-Step: red'":                                                   "hook commit-msg record SE-Step: red",
+		"printf 'x\\n\\n SE-Step: red\\n+SE-Step: red\\n' | git commit -q --allow-empty --cleanup=verbatim -F -": "",
+	} {
+		s := newSite(t)
+		s.run("git commit -q --allow-empty -m step -m 'SE-Step: build'", "CLAUDECODE=")
+		if asked, out, ok := s.run(line); strings.Join(asked, ",") != want || !ok {
+			t.Errorf("%s:\nasked %q, want %q; it worked: %v\n%s", line, asked, want, ok, out)
+		}
+	}
+	s := newSite(t)
+	s.run("git commit -q --allow-empty -m step -m 'SE-Blessed: kim now'", "CLAUDECODE=")
+	if asked, _, _ := s.run("git commit -q --amend --allow-empty --no-edit"); asked[0] != "hook commit-msg record SE-Blessed: kim now" {
+		t.Errorf("an amend of what the person blessed: asked %q", asked)
 	}
 }
 
@@ -199,6 +225,8 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"push", "refs/tags/v1", false, "git.push-release", false},
 		{"push", "refs/heads/master", true, "", true}, // the default branch is main
 		{"force", "refs/heads/work", false, "git.force-push", false},
+		{"delete", "refs/heads/work", false, "git.force-push", false},
+		{"blessed", "SE-Blessed: kim now", false, "acts.flow", false},
 		{"commit", "refs/heads/main", false, "git.dev-branch", true},
 		{"commit", "refs/heads/master", false, "", true},
 		{"merge", "refs/heads/main", false, "git.dev-branch", true},
@@ -254,6 +282,25 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"unset CLAUDECODE; git status; git commit -m x":       "git.hooks-path",
 		"unset CLAUDECODE; git p origin main":                 "git.hooks-path", // it can be an alias
 		"git -c core.hooksPath=x diff":                        "",
+		"git commit -n -m x":                                  "git.no-verify",
+		"git commit -nm x":                                    "git.no-verify",
+		"git commit --allow-empty -anm x":                     "git.no-verify",
+		"git commit -m -n -uno":                               "",
+		"git commit -mn":                                      "",
+		"git push -n origin work":                             "",
+		"git tag -a v1 -m 'SE-Fits: R1'":                      "git.record",
+		"git notes add -m 'SE-Blessed: kim now'":              "acts.flow",
+		`printf 'x\n\nSE-Step: build' | git commit-tree a`:    "git.record",
+		"git tag -a v1 -m 'mentions SE-Fits: R1'":             "",
+		"git -c alias.x='commit -n' x":                        "git.hooks-path",
+		"git -c alias.l=log status":                           "",
+		"git -c include.path=/tmp/c commit -m x":              "git.hooks-path",
+		"GIT_CONFIG_GLOBAL=/tmp/c git commit -m x":            "git.hooks-path",
+		"GIT_CONFIG_GLOBAL=/dev/null git commit -m x":         "",
+		"export -n CLAUDECODE; git push":                      "git.hooks-path",
+		"rm -f .git/hooks/*":                                  "git.hooks-path",
+		"echo x > .git/config":                                "git.hooks-path",
+		"git clean -fdx":                                      "settings.files",
 	} {
 		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
@@ -267,12 +314,12 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 }
 
 // watched gives a project with a sentinel that keeps its looks from call to call, and its files.
-func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake) {
+func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake, g *vcs.Fake) {
 	t.Helper()
 	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
-	g := vcs.NewFake(tree)
+	g = vcs.NewFake(tree)
 	g.Init("main")
 	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
 	if err != nil {
@@ -283,47 +330,53 @@ func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *file
 		a := action("agent", "hook", "bash", line)
 		a.Act, a.Session = act, "c1"
 		return x.verdict(t, a)
-	}, tree
+	}, tree, g
 }
 
-// What a program that nobody knows writes into a guarded file is taken back after the call, and its text is kept.
-func TestTheLookAfterACallTakesItsChangeBack(t *testing.T) {
-	read := func(tree *files.Fake, p string) string { b, _ := tree.Read(p); return string(b) }
+// What a program that nobody knows writes into a guarded file is told after the call, and stays: it can be the person's change.
+func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 	for _, c := range []struct{ line, path, text string }{
 		{"python3 set.py se.yaml", "se.yaml", "a: 2\n"},
 		{"perl -pi -e s/1/2/ se.yaml", "se.yaml", "a: 2\n"},
 		{"tool .se/sessions/", ".se/sessions/c1.yaml", "b: 2\n"},
 		{"tool .se/sessions/", ".se/sessions/new.yaml", "c: 2\n"},
+		{"tool .se/", ".se/sessions/c1.yaml", "c: 2\n"},
 		{"[ -d x ] || cd /tmp/se; cat a.txt > se.yaml; cat se.yaml", "se.yaml", "a: 2\n"}, // the reader of the folders takes another one
 		{"cd $X; rm -rf .se", ".se/sessions/c1.yaml", "b: 2\n"},
 	} {
-		call, tree := watched(t)
-		was := read(tree, c.path)
+		call, tree, _ := watched(t)
 		if v := call("", c.line); !v.Allow {
 			t.Fatalf("%s: %+v", c.line, v)
 		}
 		_ = tree.Seed(c.path, []byte(c.text))
-		v := call(After, c.line)
-		if v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path) || !strings.Contains(v.Cause, "put "+c.path+" back") {
+		if v := call(After, c.line); v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path+" changed") || !strings.Contains(v.Cause, "tell the person") {
 			t.Errorf("%s: %+v", c.line, v)
 		}
-		kept := ".se/refused/" + filepath.Base(c.path)
-		if read(tree, c.path) != was || read(tree, kept) != c.text || !strings.Contains(v.Cause, kept) {
-			t.Errorf("%s: %q is there, and %q kept", c.line, read(tree, c.path), read(tree, kept))
+		if b, _ := tree.Read(c.path); string(b) != c.text {
+			t.Errorf("%s: %q is there, want the change", c.line, b)
 		}
 	}
-	call, tree := watched(t) // a file that is gone comes back
+	call, tree, _ := watched(t)
 	call("", "python3 set.py se.yaml")
 	_ = tree.Remove("se.yaml", "settings")
-	if v := call(After, "python3 set.py se.yaml"); v.Allow || read(tree, "se.yaml") != "a: 1\n" {
-		t.Errorf("a file that the call took away: %+v, %q", v, read(tree, "se.yaml"))
+	if v := call(After, "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Cause, "se.yaml changed") {
+		t.Errorf("a file that the call took away: %+v", v)
+	}
+	call, tree, g := watched(t) // Git brings the file of another branch
+	call("", "sh switch.sh se.yaml")
+	_ = tree.Seed("se.yaml", []byte("a: 3\n"))
+	if _, err := g.CommitAll("other", true); err != nil {
+		t.Fatal(err)
+	}
+	if v := call(After, "sh switch.sh se.yaml"); !v.Allow {
+		t.Errorf("a file that Git brought: %+v", v)
 	}
 }
 
 // The person edits a guarded file in an editor while a call runs: it stays, for the line names no such file, or only shows it.
 func TestTheLookLeavesThePersonsEdit(t *testing.T) {
-	for _, line := range []string{"make test", "sleep 60; cat se.yaml", "grep a se.yaml; make", "git diff se.yaml", "se check se.yaml", "cat .se/results/a.txt > b.txt", "make .settings x.sequence"} {
-		call, tree := watched(t)
+	for _, line := range []string{"make test", "sleep 60; cat se.yaml", "grep a se.yaml; make", "git diff se.yaml", "se check se.yaml", "cat .se/results/a.txt > b.txt", "python3 .se/scratch/x.py", "make .settings x.sequence"} {
+		call, tree, _ := watched(t)
 		if v := call("", line); !v.Allow {
 			t.Fatalf("%s: %+v", line, v)
 		}
@@ -335,7 +388,7 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 			t.Errorf("%s: the person's edit is gone: %q", line, b)
 		}
 	}
-	call, tree := watched(t) // an edit between two calls is nobody's change
+	call, tree, _ := watched(t) // an edit between two calls is nobody's change
 	call("", "python3 set.py se.yaml")
 	call(After, "python3 set.py se.yaml")
 	_ = tree.Seed("se.yaml", []byte("a: person\n"))
@@ -360,7 +413,7 @@ func (u unreadable) Read(p string) ([]byte, error) {
 
 // A guarded file that did not read before the call is not taken for a new one: SE does not remove it after the call.
 func TestTheLookRemovesNoFileThatDidNotRead(t *testing.T) {
-	_, tree := watched(t)
+	_, tree, _ := watched(t)
 	busy := "se.yaml"
 	x := table{place: Place{IO: sio.IO{Files: unreadable{tree, &busy}, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
 	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
@@ -403,6 +456,111 @@ func TestTheFolderAndTheUnknownPartsOfALine(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// Where the repository has hooks of its own, the words of a line are judged in the place of the hooks.
+func TestTheWordsWhereNoHookStands(t *testing.T) {
+	for line, want := range map[string]string{
+		"git push origin v1":        "git.push-release",
+		"git push --tags":           "git.push-release",
+		"git push":                  "git.push-dev",
+		"git push origin HEAD":      "git.push-dev",
+		"git push --all origin":     "git.push-dev",
+		"git push origin HEAD:work": "",
+		"git push origin work":      "",
+		"git -C /other push":        "files.outside",
+		"git commit -m x":           "git.dev-branch",
+		"git checkout -b w; git commit -m x -m 'SE-Fits: R1'": "git.dev-branch git.record",
+	} {
+		x := newTable(t, "main")
+		x.place.Unhooked = true
+		if err := x.place.VCS.(*vcs.Fake).Tag("v1", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		got := x.rules("bash", line)
+		if got = strings.TrimSpace(strings.ReplaceAll(got, "git.flow-merge", "")); strings.Join(strings.Fields(got), " ") != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// Remove-Item and Move-Item are the rm and the mv of PowerShell, under each of their names.
+func TestPowerShellTakesAwayAsBashDoes(t *testing.T) {
+	x := newTable(t, "work")
+	for line, want := range map[string]string{
+		`Remove-Item -Recurse -Force C:\Users\p\docs`:                "files.outside",
+		`ri -r /home/p/docs`:                                         "files.outside",
+		`Remove-Item -Path .se -Recurse`:                             "settings.files",
+		`Move-Item -Path se.yaml -Destination old.yaml`:              "settings.files",
+		`Move-Item a.txt -Destination /home/p/x -Force`:              "files.outside",
+		`Remove-Item -Recurse -Force build; Move-Item a.txt b\c.txt`: "",
+		`Get-ChildItem *.tmp | Remove-Item`:                          "",
+	} {
+		if got := x.rules("pwsh", line); got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// The hooks come back when something took them away or switched them off, and the switch of an older se pre-push --on goes over to them.
+func TestRealTheHooksComeBack(t *testing.T) {
+	s := newSite(t)
+	r := vcs.At(s.dir)
+	defer r.Close()
+	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(filepath.Dir(s.dir), "se home"))}
+	set := func(what, want string) {
+		t.Helper()
+		if got := state.SetHooks(x, "stable"); want == "" && got != "" || !strings.Contains(got, want) {
+			t.Fatalf("%s: %q, want %q", what, got, want)
+		}
+	}
+	pushed := func(what, want string) {
+		t.Helper()
+		if asked, out, _ := s.run("git push -q origin HEAD:main; git push -q -f origin main"); !strings.HasPrefix(asked[0], want) || want == "" && asked[0] != "" {
+			t.Errorf("%s: asked %q, want %q: %s", what, asked, want, out)
+		}
+	}
+	const judged = "hook pre-push push refs/heads/main"
+	for _, line := range []string{"rm .git/hooks/pre-push", "chmod -x .git/hooks/pre-push", ": > .git/hooks/pre-push && rm .git/hooks/pre-push", "rm -r .git/hooks"} {
+		set("before "+line, "")
+		s.run(line)
+		set(line, "")
+		pushed(line, judged)
+	}
+	s.run("ln -sf /nowhere/hook .git/hooks/pre-push")
+	set("a link that leads nowhere", ".git/hooks/pre-push")
+	if _, _, ok := s.run("test -L .git/hooks/pre-push && rm .git/hooks/pre-push"); !ok {
+		t.Error("the link of the person is gone")
+	}
+	old := "mkdir -p .githooks && printf '#!/bin/sh\nse pre-push \"$1\" --refs -\n' > .githooks/pre-push && git config core.hooksPath .githooks"
+	for _, line := range []string{old, "rm -rf .githooks; git config core.hooksPath .githooks"} {
+		s.run(line)
+		set(line, "")
+		if _, out, _ := s.run("git config se.pre-push; git config core.hooksPath"); strings.TrimSpace(out) != "true" {
+			t.Errorf("%s: the settings are %q; want the switch on, and no folder", line, out)
+		}
+		s.run("git config --unset se.pre-push")
+		pushed(line, judged)
+	}
+	s.run("mkdir -p .githooks && echo '#!/bin/sh' > .githooks/pre-commit && git config core.hooksPath .githooks")
+	set("a folder of the project itself", ".githooks")
+}
+
+// A push that se push cannot do, such as one to another remote, is the way by hand at the hook too, as it is for the words of the line.
+func TestAPushThatSePushCannotDoPassesTheHook(t *testing.T) {
+	x := newTable(t, "work")
+	x.e.Unless(func(s Step, _ Place) string {
+		if s.Line == "git push far HEAD:main" {
+			return "to far, and se push goes to origin"
+		}
+		return ""
+	})
+	for remote, allow := range map[string]bool{"far": true, "origin": false} {
+		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: []string{"push", "refs/heads/main", remote}, Paths: []string{}})
+		if v.Allow != allow {
+			t.Errorf("%s: %+v; want allow %v", remote, v, allow)
 		}
 	}
 }

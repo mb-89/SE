@@ -158,12 +158,12 @@ func TestRealACallAboveProjectsIsOfItsProject(t *testing.T) {
 			t.Errorf("in %s, %s: %s; want denied %v", c.cwd, c.line, got, c.denied)
 		}
 	}
-	for _, cwd := range []string{folder, r.proj} {
+	for cwd, gone := range map[string]string{folder: "REQ-CCCCC", r.proj: "REQ-DDDDD"} { // a chat hears the same finding once
 		p := filepath.Join(folder, "rig", "b.md")
-		if err := os.WriteFile(p, []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"), 0o600); err != nil {
+		if err := os.WriteFile(p, []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: "+gone+"\n---\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got := r.post(cwd, "PostToolUse", "Write", map[string]any{"file_path": p, "content": "x"}); !strings.Contains(got, "REQ-CCCCC") {
+		if got := r.post(cwd, "PostToolUse", "Write", map[string]any{"file_path": p, "content": "x"}); !strings.Contains(got, gone) {
 			t.Errorf("a session in %s writes a file of rig with an error: %s; want its finding", cwd, got)
 		}
 	}

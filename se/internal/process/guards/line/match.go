@@ -113,7 +113,7 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 
 // hookless says whether the command sub of git runs none of SE's hooks. One that the guard does not know can be an alias of a push.
 func hookless(sub string) bool {
-	return oneOf("add blame branch cat-file check-ignore checkout describe diff fetch for-each-ref grep log ls-files ls-remote ls-tree merge-base remote reset restore rev-list rev-parse shortlog show status switch version", sub)
+	return gitReads(sub) || oneOf("add branch checkout fetch remote reset restore switch", sub)
 }
 
 // shows says whether the program of args only shows or searches the words it gets, so that a word there does nothing.
@@ -153,15 +153,17 @@ func wordIs(w, a string) bool {
 }
 
 // configured says whether git gets the setting key for the command: by -c or --config-env (configs, as gitSub gives
-// them), or by the variables GIT_CONFIG_KEY_<n> and GIT_CONFIG_PARAMETERS. Keys ignore case.
+// them), or by the variables GIT_CONFIG_KEY_<n> and GIT_CONFIG_PARAMETERS. Keys ignore case. An alias, an included file and
+// another file of settings can hold each key, and the guard opens none of them.
 func configured(key string, configs []string, vars map[string]string) bool {
 	for _, c := range configs {
-		if k, _, _ := strings.Cut(c, "="); strings.EqualFold(k, key) {
+		if k, _, _ := strings.Cut(c, "="); strings.EqualFold(k, key) || oneOf("alias include includeif", strings.ToLower(strings.Split(k, ".")[0])) {
 			return true
 		}
 	}
 	for n, v := range vars {
 		if strings.HasPrefix(n, "GIT_CONFIG_KEY_") && strings.EqualFold(v, key) ||
+			oneOf("GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM", n) && v != "" && v != "/dev/null" ||
 			n == "GIT_CONFIG_PARAMETERS" && strings.Contains(strings.ToLower(v), strings.ToLower(key)) {
 			return true
 		}

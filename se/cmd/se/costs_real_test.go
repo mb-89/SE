@@ -38,8 +38,8 @@ func TestRealCostOfADay(t *testing.T) {
 		"a second session in the project":      {3, 20, 4, 260},
 		"ten seconds with no work":             {0, 5, 2, 130},
 		"the first prompt":                     {0, 5, 2, 110},
-		// The sentinel sets the hooks of Git at the first call that it judges.
-		"the first shell call":     {0, 3, 2, 80},
+		// The sentinel looks at each call whether the hooks of Git stand.
+		"the first shell call":     {0, 3, 2, 95},
 		"the first edit of a text": {0, 6, 2, 235},
 		// The look at a fresh clone can fall in here, when git did not see each file at the start.
 		"the first edit of a Go file": {5, 1400, 8, 16500},
@@ -53,7 +53,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first se push": {23, 570, 23, 9800},
 		// The look of the hub at what the push made can fall in here; the first prompt has none.
 		"the second prompt":             {1, 22, 3, 190},
-		"the second shell call":         {0, 3, 2, 55},
+		"the second shell call":         {0, 3, 2, 95},
 		"the second edit of a text":     {0, 6, 2, 240},
 		"the second edit of a Go file":  {3, 60, 4, 710},
 		"the second se status":          {2, 13, 2, 75},

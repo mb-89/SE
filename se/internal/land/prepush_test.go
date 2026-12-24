@@ -193,6 +193,9 @@ func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
 	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
 		t.Errorf("%+v", a)
 	}
+	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
+		t.Errorf("again: %+v", a)
+	}
 	for _, own := range []string{"core.hooksPath", "hook.pre-push"} {
 		x, _, g = world(t)
 		x.Install = "/se"

@@ -726,7 +726,7 @@ func (rd *Reading) guarded(written, back, astray []string, trees []tree) {
 		for _, e := range rd.paths {
 			in := inside(e)
 			folder := strings.HasSuffix(e.Match, "/")
-			if !e.Edits && reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) { // a removal is no edit
+			if !e.Edits && reaches(p, in) && tr.takes(path.Base(in)) && (folder && !strings.HasPrefix(e.Match, ".git/") || !tr.untracked) { // a removal is no edit
 				add(e, e.Match, tr.dir)
 			}
 		}

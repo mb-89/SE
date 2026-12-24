@@ -118,7 +118,7 @@ rules:
   - id: prc-016
     name: git.force-push
     doors: [command]
-    description: A force push is refused so that no worker loses another's work.
+    description: "A force push, and the deletion of a branch on the remote, are refused so that no worker loses another's work. An agent may delete a branch below work/ or provisional/ that is merged into the default branch."
     level: block
     match:
       - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
@@ -133,7 +133,7 @@ rules:
   - id: prc-017
     name: git.no-verify
     doors: [command]
-    description: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. A project that needs it lowers the level to warning or off.
+    description: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. What you type after ! in a session of Claude Code counts as the agent's. A project that needs it lowers the level to warning or off.
     level: block
     match:
       - {pattern: "* --no-verify", cause: --no-verify skips the hooks of Git that judge a commit and a push}
@@ -142,7 +142,7 @@ rules:
     flow: {expects: every commit and every push runs the hooks of Git, remedy: *flow}
   - id: prc-018
     name: git.hooks-path
-    doors: [command]
+    doors: [write, command]
     description: Another hooks folder skips the tracked hooks and the pre-push checks.
     level: block
     match:
@@ -152,6 +152,9 @@ rules:
       - {pattern: git CLAUDECODE=, cause: without the variable CLAUDECODE the hooks take the agent for the person and judge nothing}
       - {pattern: git config se.pre-push *, cause: only the person switches the check of their own pushes}
       - {pattern: git send-pack, cause: git send-pack pushes past the pre-push hook}
+    writes:
+      - {pattern: .git/hooks/, cause: SE's hooks of Git stand there and judge a commit and a push}
+      - {pattern: .git/config, cause: a setting there can switch the hooks off}
     expects: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expects: git runs the tracked hooks of the project, remedy: *flow}
@@ -432,7 +435,6 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/refused/", local: true}
   - {path: "AGENTS.md"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}

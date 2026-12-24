@@ -162,8 +162,8 @@ func TestANewTestWaitsForItsFirstRun(t *testing.T) {
 	}
 	Test(x, nil, nil)
 	_ = tree.Seed("b/b.go", []byte("package b\n\n// B changed.\n"))
-	if got := names(); len(runs) != 1 || !slices.Contains(got, "TestB") {
-		t.Errorf("after the run %q: %q; want the old test again", runs, got)
+	if got := names(); len(runs) != 1 || !slices.Equal(slices.Sorted(slices.Values(got)), []string{"TestB", "TestBNew"}) {
+		t.Errorf("after the run %q: %q; want the old test again, and the new one, which ran and did not pass", runs, got)
 	}
 }
 

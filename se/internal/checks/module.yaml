@@ -821,7 +821,7 @@ rules:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
       - {pattern: npx jest, cause: "npx jest by hand, a test run outside SE's test tool"}
-    expects: tests run through se test, which runs only the tests the change touches
+    expects: tests run through se test, which runs only the tests the change touches; se test --all runs every test
     remedy: se test
   - id: chk-122
     name: files.outside

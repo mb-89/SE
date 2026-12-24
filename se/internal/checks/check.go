@@ -479,7 +479,9 @@ const maxMore = 5
 //
 // more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
 // with no pass, F27, and their background run, F30).
-func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
+//
+// said remembers what the chat heard: each finding is told whole once, and again when it was gone in between (nil: at each change).
+func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -506,10 +508,18 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
-	if len(found) == 0 {
-		return cli.Result(line)
+	fresh, open := said.sift(ev.Chat, p, found)
+	var out []string
+	if len(fresh) > 0 {
+		out = append(out, summary(fresh))
 	}
-	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
+	if open != "" {
+		out = append(out, open)
+	}
+	if line != "" {
+		out = append(out, line)
+	}
+	return cli.Result(strings.Join(out, "\n"))
 }
 
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
