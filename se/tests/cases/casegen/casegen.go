@@ -3,7 +3,8 @@
 // test of ch6/i2/integration.yaml gives one. A new case is pending: its run is the call "pending", which no element
 // registers, so the runner sees it red for the right reason ("not implemented") until the package that turns it
 // green writes its setup, run and want. A written case is kept while its text stays the same; a changed line puts
-// it back to pending, and a line that is gone removes it. The tables on disk hold the written cases only: the pending
+// it back to pending, and a line that is gone removes it. A line that Go tests hold already names them in "proof", in
+// place of setup, run and want: the runner does not get it, so no test runs twice. The tables on disk hold the written cases only: the pending
 // ones are made from their lines at each run (Tables), so no copy of them is kept.
 //
 //	go run ./tests/cases/casegen/write          writes the tables in se/tests/cases/i2 (run it in se/)
@@ -323,8 +324,40 @@ func OnDisk(tables map[string][]byte, gone []string) (map[string][]byte, []strin
 	return out, gone, nil
 }
 
-// All reads the tables with every case, the pending ones too: a Reader of the folder TablesDir for the runner.
+// All reads the tables with every case that runs, the pending ones too: a Reader of the folder TablesDir for the runner.
 type All map[string][]byte
+
+// Proven gives the Go tests that hold the line of a case, as "internal/work::TestX" from se/; none for a case that runs.
+func Proven(c *yaml.Node) []string {
+	var x struct{ Proof []string }
+	_ = c.Decode(&x) // a case that does not read is the runner's to name
+	return x.Proof
+}
+
+// proofs gives an error for each proof in the table p that is no Go test.
+func proofs(r Reader, p string, table []byte) error {
+	var cs []yaml.Node
+	if err := yaml.Unmarshal(table, &cs); err != nil {
+		return err
+	}
+	var errs []error
+	for i := range cs {
+		for _, proof := range Proven(&cs[i]) {
+			dir, name, _ := strings.Cut(proof, "::")
+			names, err := r.List("se/" + dir)
+			if !slices.ContainsFunc(names, func(f string) bool {
+				if !strings.HasSuffix(f, "_test.go") {
+					return false
+				}
+				b, err := r.Read("se/" + dir + "/" + f)
+				return err == nil && bytes.Contains(b, []byte("\nfunc "+name+"(t *testing.T)"))
+			}) {
+				errs = append(errs, fmt.Errorf("%s:%d: %s is no Go test (%v)", p, cs[i].Line, proof, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
 
 // List gives the names of the tables.
 func (a All) List(string) ([]string, error) {
@@ -342,7 +375,17 @@ func (a All) Read(p string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s: %w", p, sio.ErrNotFound)
 	}
-	return b, nil
+	var cs []yaml.Node
+	if err := yaml.Unmarshal(b, &cs); err != nil {
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	runs := []*yaml.Node{}
+	for i := range cs {
+		if len(Proven(&cs[i])) == 0 {
+			runs = append(runs, &cs[i])
+		}
+	}
+	return encode(runs)
 }
 
 // Reader reads the sources and the tables; files.Real fits it.
@@ -398,6 +441,9 @@ func Tables(r Reader) (tables map[string][]byte, gone []string, rep Report, err 
 			return nil, nil, rep, err
 		}
 		b, one, err := Merge(by[t], old)
+		if err == nil {
+			err = proofs(r, p, b)
+		}
 		if err != nil {
 			return nil, nil, rep, fmt.Errorf("%s: %w", p, err)
 		}

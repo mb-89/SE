@@ -14,3 +14,49 @@
     stdout_contains: ['review/form-se-std-pugh-', 'it loads 0 files of others']
   status: ready
   note: 'The form of a document is its review copy: one file that loads nothing from elsewhere.'
+- id: S15.u2.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: bring back the review copies in my downloads # expect: each comment sits at its place in the source as a review comment; no text is changed'
+  serves: [S15.r2]
+  proof:
+    - internal/pages/forms::TestADocumentGoesOutAndItsCommentsComeBack
+  note: 'obs-html makes the copy of a document, and a walk has none'
+- id: S15.u2.e2
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: bring back the review copies in my downloads # expect: one comment on a deleted paragraph is listed with the nearest place'
+  serves: [S15.r2]
+  proof:
+    - internal/pages/forms::TestADocumentGoesOutAndItsCommentsComeBack
+  note: 'obs-html makes the copy of a document, and a walk has none'
+- id: S15.u3.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: work in the clear comments # expect: a proposed answer for each; you take it or change it'
+  serves: [S15.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-15-share-for-review-and-discuss-in-a-call
+    look:
+      - told: 3
+      - says: 5
+      - ran: 6
+  want:
+    stdout_contains: ['The 200 bar pump has no margin', 'I propose', 'Shall I write it in?']
+  status: ready
+  note: 'SE gives the agent the comment, and nothing changes before a yes. A recorded agent proves the way, not the words.'
+- id: S15.u8.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: yes to all three # expect: the agent works the answers in and closes the three review comments'
+  serves: [S15.r8]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-15-share-for-review-and-discuss-in-a-call
+    look:
+      - ran: 8
+  want:
+    stdout_contains: ['none', 'weight: 5']
+  status: ready
+  note: 'The agent changes the document and closes the comment, each with a command of SE.'

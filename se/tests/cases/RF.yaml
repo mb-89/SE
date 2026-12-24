@@ -3357,7 +3357,7 @@
   text: 'Test: each step and tool has a command; one step runs from start to end with no agent'
   serves: [F34.v, C28.u2]
   claims:
-    - 'F34.v: each step and tool has a command: se --list names the tools and the steps of the project''s process model'
+    - 'F34.v: each step and tool has a command: se state names the steps of the project''s process model'
   level: system
   reqs: [F34]
   needs: [E4]
@@ -3375,13 +3375,13 @@
           }
     - commit: process model
   run:
-    cmd: se --list
+    cmd: se state
   want:
     exit: 0
-    stdout_contains: [state, check, checkpoint, test, push, retro, trace, Step a, Step b]
+    stdout_contains: ['no steps done; to do: a, b; next: a Step a']
     unchanged: [.se]
   status: ready
-  todo: 'RG1.2: se --list went; se -h lists the commands of the manifests and no steps. The package that shows the steps (PS) ports this case.'
+  note: That each tool has a command is TestEachCommandAndToolAnswers in se/tests/stories, on the installed program.
   wave: 3
 - id: F34.vb
   source: F34.v

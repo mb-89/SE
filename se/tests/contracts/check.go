@@ -29,6 +29,9 @@ func Known(list []byte) (out []string) {
 	return out
 }
 
+// ofTool says that the page of a line, such as "flow: open the file", is that of a tool of its own: its acts reach no name of SE.
+func ofTool(at string) bool { return strings.HasPrefix(at, "flow: ") }
+
 // Fault is what a check finds. A warning is told and stops nothing.
 type Fault struct {
 	Text    string
@@ -151,7 +154,7 @@ func listen(s Source) told {
 		for _, m := range pages.FindAllStringSubmatch(text, -1) {
 			for _, l := range strings.Split(m[1], "\n") {
 				at := strings.TrimSpace(l)
-				if at == "" || comment(l) {
+				if at == "" || comment(l) || ofTool(at) {
 					continue
 				}
 				_, action, ok := strings.Cut(l, ": ")

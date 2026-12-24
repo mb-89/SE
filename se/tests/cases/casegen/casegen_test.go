@@ -396,3 +396,59 @@ func TestTables(t *testing.T) {
 		t.Errorf("%d cases; want at least one per expect line (%d) and per integration test (%d)", n, expects, its)
 	}
 }
+
+// A line that Go tests hold names them, and the runner does not get it. A changed line is open again. A name that no Go test
+// has is an error, so a proof cannot get lost.
+func TestAProofStandsInPlaceOfARun(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	put := func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := TablesDir + "/integration.yaml"
+	line := func(then string) {
+		put(Integration, "tests:\n  IT1: {serves: C1.a, given: a, when: b, then: "+then+"}\n  IT2: {serves: C1.b, given: a, when: b, then: c}\n")
+	}
+	proof := func(name string) {
+		put(p, "- id: IT1\n  text: 'IT1 (C1.a): given a; when b; then c'\n  proof: ['"+name+"']\n")
+	}
+	run := func() []string {
+		t.Helper()
+		tables, _, _, err := Tables(tree)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := All(tables).Read("cases/i2/integration.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, c := range read(t, b) {
+			var h struct{ ID string }
+			_ = c.Decode(&h)
+			ids = append(ids, h.ID)
+		}
+		return ids
+	}
+	put(StoriesDir+"/story-02-start.md", story)
+	put("se/internal/work/a_test.go", "package work\n\nfunc TestTheCap(t *testing.T) {\n}\n")
+	put("se/internal/work/a.go", "package work\n\nfunc TestNoTest(t *testing.T) {\n}\n")
+	line("c")
+	proof("internal/work::TestTheCap")
+	if got := run(); !slices.Equal(got, []string{"IT2"}) {
+		t.Errorf("the runner gets %v; want IT2 alone", got)
+	}
+	line("d")
+	if got := run(); !slices.Equal(got, []string{"IT1", "IT2"}) {
+		t.Errorf("after a change of the line the runner gets %v; want IT1 again", got)
+	}
+	line("c")
+	for _, name := range []string{"internal/work::TestTheCa", "internal/work::TestNoTest", "internal/none::TestTheCap", "TestTheCap"} {
+		proof(name)
+		if _, _, _, err := Tables(tree); err == nil || !strings.Contains(err.Error(), p+":1: "+name+" is no Go test") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

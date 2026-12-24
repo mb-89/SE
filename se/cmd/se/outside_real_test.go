@@ -20,6 +20,7 @@ import (
 // through a check, the state, the next step, a note, a refused setting and a push to the remote. Outside the project and the hub's folder no file is new or changed,
 // but the empty lock files of the files door in the temp folder and the person's own logs and notes, which stay
 // out of the repository (LOG1 D1, LOG1.3 N1); in the project only .se/ is, and Git sees no change.
+// serves: Q3.a
 func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the built se and its daemon: SE_REAL=1")

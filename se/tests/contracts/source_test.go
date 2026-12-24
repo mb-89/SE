@@ -136,7 +136,7 @@ func TestCheckFindsEachFault(t *testing.T) {
 		want      []string
 	}{
 		"a command of a story reaches no name":     {then: story("`se nothing`"), want: []string{`story-01.md: the command "nothing" reaches no name`}},
-		"a page action reaches no name":            {then: story("```page\nPage: dance\n```\n"), want: []string{`story-01.md: the page action "Page: dance" reaches no name`}},
+		"a page action reaches no name":            {then: story("```page\nPage: dance\nflow: open the file\n```\n"), want: []string{`story-01.md: the page action "Page: dance" reaches no name`}},
 		"a story line has no example":              {then: story("```shell\nse status --all\n```\n"), want: []string{`item/changed: the story line "se status --all" (story-01) has no example or error case`}},
 		"a command is in no story":                 {then: func(s *Source) { s.Stories["story-01"] = strings.Replace(s.Stories["story-01"], "se bless\n", "", 1) }, want: []string{`the command "bless" (work/bless) is in no story`, `work/bless example "a bless": from "se bless" (story-01) is no story line that reaches work/bless`}},
 		"an act is not reserved":                   {cue: swap("reserved: true", "reserved: false"), want: []string{"reserved act bless: work/bless is not marked reserved"}},

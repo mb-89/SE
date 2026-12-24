@@ -54,6 +54,7 @@ func f() ([]byte, error) { return os.ReadFile("x") }
 `
 
 // I-1, the card: a module outside the doors that imports os gets one error with its path and line.
+// serves: Q11.d
 func TestPlantedOsImportIsError(t *testing.T) {
 	f := one(t, imports(t, map[string]string{"internal/plant/p.go": osPlant}), "internal/plant/p.go", 3)
 	if f.ID != "chk-005@internal/plant/p.go:3" || f.Link != "se help chk-005" {
@@ -203,6 +204,7 @@ func TestBrokenFileIsAnError(t *testing.T) {
 
 // I-5, B5: each door folder leads to outside things of the modules (module.yaml), and each outside thing has its door or the
 // reason it has none.
+// serves: Q11.d
 func TestEachDoorHasAnOutsideThing(t *testing.T) {
 	ports := "outside:\n  clock: {what: c}\n  vcs: {what: g}\n"
 	good := map[string]string{
@@ -246,6 +248,7 @@ func TestEachDoorHasAnOutsideThing(t *testing.T) {
 }
 
 // I-6: SE's own module keeps the rules, with no exception.
+// serves: Q11.d
 func TestTodaysTree(t *testing.T) {
 	fsys := os.DirFS(module(t))
 	fs, err := Imports(fsys)

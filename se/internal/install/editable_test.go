@@ -242,6 +242,7 @@ func TestEditableSE(t *testing.T) {
 }
 
 // IT32 (Q17.c): when tool is removed, SE names it with echo, which needs it; and again when echo is got ready.
+// serves: Q17.c
 func TestMissingNamesBoth(t *testing.T) {
 	p := editableWorld(t, echoList)
 	p.write("/h/echo/se.yaml", "components:\n  tool: {version: \"^1.0\"}\nrunme:\n  run: $here/.build/echo\n")
