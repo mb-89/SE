@@ -145,8 +145,7 @@ Each of these must say one day that something was not checked.
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
-| `state/githooks.go AdoptHooks: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go AdoptHooks: x.VCS.SetHook` | nothing is to move | SetHooks makes the same call right after it, and tells the error. |
+| `state/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
 | `state/githooks.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
 | `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
 | `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |

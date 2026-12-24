@@ -44,7 +44,7 @@ func TestOnlyTheFolderOfSEIsTakenOver(t *testing.T) {
 			_ = tree.Seed(".githooks/"+n, []byte(text))
 		}
 		x := sio.IO{VCS: g, Files: tree, Install: "/h/.se"}
-		says := AdoptHooks(x, "release")
+		says, missing := StartHooks(x, "release")
 		if !strings.HasPrefix(says, c.says) || c.says == "" && says != "" || c.says != "" && !strings.Contains(says, "Tell the person.") {
 			t.Errorf("%s: %q, want %q", name, says, c.says)
 		}
@@ -52,7 +52,7 @@ func TestOnlyTheFolderOfSEIsTakenOver(t *testing.T) {
 		if on != c.moved || (folder == "") != (c.moved || c.folder == "") {
 			t.Errorf("%s: the folder is %q now, and the check is on: %v", name, folder, on)
 		}
-		if missing := SetHooks(x, "release"); (missing == "") != (c.moved || c.folder == "") {
+		if (missing == "") != (c.moved || c.folder == "") {
 			t.Errorf("%s: missing %q", name, missing)
 		}
 	}

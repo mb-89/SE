@@ -21,29 +21,42 @@ func ours(hook string) bool {
 	return strings.HasPrefix(rest, mark)
 }
 
-// SetHook: see sio.VersionControl. Without a folder of hooks in the settings, Git runs those of the folder that all
-// working trees share. The file is replaced in one step: a Git of the same moment runs the old or the new one. A hook that stands
-// as r left it is not opened again.
-func (r *Real) SetHook(name, script string) (string, error) {
+// SetHooks: see sio.VersionControl. Without a folder of hooks in the settings, Git runs those of the folder that all
+// working trees share.
+func (r *Real) SetHooks(script string, names ...string) (map[string]string, error) {
 	h, err := r.where()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	c, err := r.config()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if dir := c.get("core.hookspath"); dir != "" {
-		return dir, nil
+	others := map[string]string{}
+	for _, n := range names {
+		other := c.get("core.hookspath")
+		if other == "" {
+			if other, err = r.setHook(filepath.Join(h.common, "hooks", n), script); err != nil {
+				return others, err
+			}
+		}
+		if other != "" {
+			others[n] = other
+		}
 	}
-	at := filepath.Join(h.common, "hooks", name)
+	return others, nil
+}
+
+// setHook makes script the hook at the path at. The file is replaced in one step: a Git of the same moment runs the old or the new one. A
+// hook that stands as r left it is not opened again.
+func (r *Real) setHook(at, script string) (other string, err error) {
 	is, err := os.Lstat(at)
 	if err == nil && !is.Mode().IsRegular() { // a link is the hand of somebody else, also one that leads nowhere
 		return filepath.ToSlash(at), nil
 	}
 	r.hooks.Lock()
 	defer r.hooks.Unlock()
-	if k := r.hooks.set[name]; err == nil && k.script == script && k.info.ModTime().Equal(is.ModTime()) && k.info.Size() == is.Size() && k.info.Mode() == is.Mode() {
+	if k := r.hooks.set[at]; err == nil && k.script == script && k.info.ModTime().Equal(is.ModTime()) && k.info.Size() == is.Size() && k.info.Mode() == is.Mode() {
 		return "", nil
 	}
 	keep := func() {
@@ -51,7 +64,7 @@ func (r *Real) SetHook(name, script string) (string, error) {
 			if r.hooks.set == nil {
 				r.hooks.set = map[string]hook{}
 			}
-			r.hooks.set[name] = hook{script, i}
+			r.hooks.set[at] = hook{script, i}
 		}
 	}
 	was, err := files.ReadWhole(at)
@@ -93,20 +106,24 @@ type hook struct {
 	info   os.FileInfo
 }
 
-// SetHook: see sio.VersionControl. The hooks stand in the settings of the double as hook.<name>.
-func (f *Fake) SetHook(name, script string) (string, error) {
+// SetHooks: see sio.VersionControl. The hooks stand in the settings of the double as hook.<name>.
+func (f *Fake) SetHooks(script string, names ...string) (map[string]string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return "", ErrNoRepo
+		return nil, ErrNoRepo
 	}
-	if dir := f.config["core.hooksPath"]; dir != "" {
-		return dir, nil
+	others := map[string]string{}
+	for _, n := range names {
+		switch was := f.config["hook."+n]; {
+		case f.config["core.hooksPath"] != "":
+			others[n] = f.config["core.hooksPath"]
+		case was != "" && !ours(was):
+			others[n] = ".git/hooks/" + n
+		default:
+			f.config["hook."+n] = script
+		}
 	}
-	if was := f.config["hook."+name]; was != "" && !ours(was) {
-		return ".git/hooks/" + name, nil
-	}
-	f.config["hook."+name] = script
-	return "", nil
+	return others, nil
 }
 
 // SetConfig: see sio.VersionControl.
