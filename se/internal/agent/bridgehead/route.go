@@ -320,10 +320,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 		return []Place{p}
 	}
 	ev.Kind = "pre-tool"
-	a, ok := doors.Action(ev)
-	if !ok {
-		return []Place{p}
-	}
+	a, _ := doors.Action(ev)
 	where := sentinel.Where(a, env)
 	if sentinel.Crowded(a, where) { // no look at any: the sentinel refuses it
 		return []Place{p}
@@ -332,34 +329,28 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	var tops []string
 	own := false
 	last := "" // the repository that the call works in; the last one, when there are several
-	defer func() {
-		if b.Above != nil && last != "" && ev.Chat != "" {
-			b.Above.Take(ev.Chat, last)
-		}
-	}()
 	for _, abs := range where {
-		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
-			own, last = true, p.Top
-			continue
+		h, ok := sio.Holder{Top: p.Top}, true
+		if p.Top == "" || !strings.HasPrefix(abs+"/", p.Top+"/") || !p.project() { // else no look at the disk
+			h, ok = b.Holder(abs)
 		}
-		h, ok := b.Holder(abs)
 		if ok && h.Top != "" {
 			last = h.Top
 		}
 		if !ok || !h.SE || h.Top == p.Top {
 			own = true
-			continue
+		} else if !slices.Contains(tops, h.Top) {
+			tops = append(tops, h.Top)
+			q, ok := b.At(h.Top)
+			if ok && q.Top != "" && q.Top == p.Top { // the session's own project: Windows and git can write its name in two ways
+				own = true
+			} else if ok {
+				out = append(out, q)
+			}
 		}
-		if slices.Contains(tops, h.Top) {
-			continue
-		}
-		tops = append(tops, h.Top)
-		switch q, ok := b.At(h.Top); {
-		case ok && q.Top != "" && q.Top == p.Top: // the session's own project: Windows and git can write its name in two ways
-			own = true
-		case ok:
-			out = append(out, q)
-		}
+	}
+	if b.Above != nil && last != "" && ev.Chat != "" {
+		b.Above.Take(ev.Chat, last)
 	}
 	if own || len(out) == 0 {
 		out = append([]Place{p}, out...)

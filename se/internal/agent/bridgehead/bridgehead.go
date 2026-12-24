@@ -353,19 +353,12 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).
 func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
-	var event string
-	switch ev.Kind {
-	case "session-start":
-		event = "start"
-		if src := source(ev); src == "resume" || src == "compact" {
-			event = "resume"
-		}
-	case "pre-compact":
-		event = "compaction"
-	case "session-end":
-		event = "end"
-	default:
+	event, ok := map[string]string{"session-start": "start", "pre-compact": "compaction", "session-end": "end"}[ev.Kind]
+	if !ok {
 		return nil, false
+	}
+	if src := source(ev); event == "start" && (src == "resume" || src == "compact") {
+		event = "resume"
 	}
 	role := "main"
 	if env["SE_ROLE"] == "worker" {

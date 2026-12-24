@@ -69,10 +69,7 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 	if words, project, ok := toolOf(ev); ok {
 		return b.toolActs(ev, words, project)
 	}
-	a, ok := doors.Action(ev)
-	if !ok {
-		return nil, ev
-	}
+	a, _ := doors.Action(ev)
 	last := b.Above.Last(ev.Chat)
 	cs := sentinel.Calls(a, env)
 	of := map[int]string{} // the project to put into the line, by the call
