@@ -284,11 +284,8 @@ func TestReportOncePerChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	writes := rep.n
-	x.mu.RLock()
-	k, kept := x.states[stateFindings]
-	x.mu.RUnlock()
-	if !kept || k.gen != x.generation() {
-		t.Errorf("the index findings are not kept for this generation: %v %+v", kept, k)
+	if x.found.gen != x.generation() {
+		t.Errorf("the index findings are not kept for this generation: %d %+v", x.found.gen, x.found.val)
 	}
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)

@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/errid"
 	"se/internal/items"
 	"se/internal/msg"
 )
@@ -23,9 +22,9 @@ func (s *Server) requirements(r *msg.Request) ([]msg.Message, error) {
 	if err := args(r, nil, []string{"filter", "json"}); err != nil {
 		return nil, err
 	}
-	filter, isText := r.Args["filter"].(string)
-	if v, given := r.Args["filter"]; given && !isText {
-		return nil, msg.Refuse(errid.ItemsAsk, fmt.Sprintf("%s has the filter %v, which is no text", RequirementsName, v), "the contract of "+RequirementsName+" takes filter as a text", "give filter as a text")
+	filter, err := text(r, "filter")
+	if err != nil {
+		return nil, err
 	}
 	all, err := s.matches(items.KindRequirement, "")
 	if err != nil {

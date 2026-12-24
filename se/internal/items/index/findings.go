@@ -1,40 +1,38 @@
 package index
 
 // This file gives the Items element's own findings (IT1.5, F31.e): a wiki link that reaches no item, a link by a
-// file name that several files have, and front matter that is not YAML. It holds the one writer of findings/items,
-// which also writes the put findings of IT1.3.
+// file name that several files have, and front matter that is not YAML. It holds the one writer of findings/items, which
+// also writes what the check of the fields finds (items.CheckItem).
 //
 // The findings are msg.Finding, the hub's message. CK1.1 (one finding shape) is to give every check one way to
 // build them; until then this file builds them itself (finding).
 
 import (
+	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/settings"
 	"se/std"
 )
 
-// The parts of findings/items: the links and front matter of the index (IT1.5), the template check of each item
-// (PS2.2), and the version of its template (PS2.3).
-const (
-	partIndex    = "index"
-	partTemplate = "template"
-	partVersion  = "version"
-)
-
-// stateFindings is the key of the index findings in Index.State.
-const stateFindings = "items: findings"
-
-// Reporter is the one writer of findings/items. It holds the findings in parts and writes their union, sorted by
-// id, when the union changed (union). Its calls are safe at the same time.
+// Reporter is the one writer of findings/items. It writes the findings of the last report, sorted by id, when they changed.
+// It writes nothing before the first report: until then the hub gives the default, unknown. Its calls are safe at the same time.
 type Reporter struct {
-	*union
+	port sio.HubPort
+
+	mu    sync.Mutex    // the writes: one at a time
+	found []msg.Finding // the findings of the last report; nil before the first
+	last  string        // what the last write wrote, as JSON; "" before the first
+	n     int           // the writes so far, for the tests
 
 	tmu     sync.Mutex             // the template check: one at a time
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
@@ -49,12 +47,19 @@ type checkedItem struct {
 	fs  []msg.Finding
 }
 
-// NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
-// first Set: the hub gives the default, unknown, until then. Each report checks every item that names a
+// NewReporter gives the writer of findings/items on the port of the instance items. Each report checks every item that names a
 // template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5).
 // An item is checked again only when its file or its template changed.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{union: newUnion(p), docs: &sedoc.Service{Std: std.FS}}
+	r := &Reporter{port: p, docs: &sedoc.Service{Std: std.FS}}
+	_, _ = p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.found != nil {
+			_ = r.write()
+		}
+	})
+	return r
 }
 
 // Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
@@ -64,16 +69,68 @@ func (r *Reporter) Tree(f sio.Files) {
 	r.tmu.Unlock()
 }
 
-// Index reports the findings of the index x. They are computed once per change of the index (Index.State).
+// Index reports the findings of the index x: of its links and front matter (IT1.5), of the version of each template (PS2.3) and
+// of the fields (PS2.2). The next report writes again what a failed write left out.
 func (r *Reporter) Index(x *Index) error {
-	fs := x.State(stateFindings, func() any { return IndexFindings(x) }).([]msg.Finding)
-	if err := r.Set(partIndex, fs); err != nil {
+	r.tmu.Lock()
+	fs := slices.Concat(IndexFindings(x), r.versionFindings(x), r.templateFindings(x))
+	r.tmu.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.found = append([]msg.Finding{}, fs...)
+	return r.write()
+}
+
+// mostFindings is how many bytes of findings a write takes: the hub carries 8 MB in one message, and it adds its stamps to each.
+const mostFindings = 4 << 20
+
+// bounded gives as many of ms as a write takes, and their JSON. Where some are left out, one finding more says so: the
+// items must not go without an index because their findings are too many.
+func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
+	size, all := 0, len(ms)
+	for i, m := range ms {
+		b, err := json.Marshal(m)
+		if err != nil {
+			return nil, nil, err
+		}
+		if size += len(b) + 1; size > mostFindings {
+			f := items.NewFinding(items.RuleTooMany, items.RuleTooMany+"@", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
+				"the findings of the items fit into one message", "repair those that are shown; the others come then")
+			f.Severity = "warning"
+			ms = append(ms[:i:i], &f)
+			break
+		}
+	}
+	b, err := json.Marshal(ms)
+	return ms, b, err
+}
+
+// write writes the findings, at the levels that the person set, when they changed.
+func (r *Reporter) write() error {
+	levels, _ := r.port.Read(settings.Name) // not to be read: the levels as they were found
+	byID := map[string]*msg.Finding{}
+	for _, f := range api.Leveled(r.found, levels) {
+		if byID[f.ID] == nil {
+			byID[f.ID] = &f
+		}
+	}
+	ms := make([]msg.Message, 0, len(byID))
+	for _, id := range slices.Sorted(maps.Keys(byID)) {
+		ms = append(ms, byID[id])
+	}
+	ms, b, err := bounded(ms)
+	if err != nil {
 		return err
 	}
-	if err := r.Set(partVersion, r.versionFindings(x)); err != nil {
+	if r.last == string(b) {
+		return nil
+	}
+	if err := r.port.Write(FindingsName, ms...); err != nil {
 		return err
 	}
-	return r.Set(partTemplate, r.templateFindings(x))
+	r.last = string(b)
+	r.n++
+	return nil
 }
 
 // templatesRestOn says whether the findings on the templates rest on the file p: it holds the versions of the project's
@@ -85,8 +142,6 @@ func templatesRestOn(p string) bool {
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
 // (PS2.3).
 func (r *Reporter) versionFindings(x *Index) []msg.Finding {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
 	var out []msg.Finding
 	asked := map[string]sedoc.Version{}
 	for _, e := range x.All() {
@@ -132,19 +187,13 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 // one for a template that there is not. A file without `template:` or with unreadable front matter is not
 // checked.
 func (r *Reporter) templateFindings(x *Index) []msg.Finding {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
-	if r.cache == nil {
-		r.cache = map[string]checkedItem{}
-	}
 	var out []msg.Finding
 	own := r.docs.Own() // a changed template of the project counts from this report on
-	seen := map[string]bool{}
+	cache := map[string]checkedItem{}
 	for _, e := range x.All() {
 		if e.Template == "" || e.Problem != "" {
 			continue
 		}
-		seen[e.Path] = true
 		t, err := r.docs.ItemTemplate(e.Template)
 		key := e.Hash + "|" + own
 		if t != nil {
@@ -154,15 +203,11 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 		if !ok || c.key != key {
 			r.checked++
 			c = checkedItem{key: key, fs: items.CheckItem(r.docs, e, t, err)}
-			r.cache[e.Path] = c
 		}
+		cache[e.Path] = c
 		out = append(out, c.fs...)
 	}
-	for p := range r.cache {
-		if !seen[p] {
-			delete(r.cache, p)
-		}
-	}
+	r.cache = cache
 	return out
 }
 
@@ -175,6 +220,10 @@ func ofATool(p string) bool { return strings.HasPrefix(p, ".") && strings.Contai
 func IndexFindings(x *Index) []msg.Finding {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
+	return x.found.of(x.gen, x.findings)
+}
+
+func (x *Index) findings() []msg.Finding {
 	byID := map[string]msg.Finding{}
 	for p, e := range x.entries {
 		if e.Problem != "" && !ofATool(p) {

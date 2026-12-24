@@ -45,9 +45,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
-| `items/index/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/index/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/index/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go NewReporter: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go NewReporter: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/findings.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/index/item.go findOn: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
 | `items/index/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
 | `items/index/keep.go open: src.Close` | nothing wrong | It ends a watch. |

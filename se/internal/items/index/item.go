@@ -84,6 +84,14 @@ func (s *Server) on(p sio.HubPort) {
 	}
 }
 
+// asks gives the answer of each request of the element.
+func asks() map[string]func(*Server, *msg.Request) ([]msg.Message, error) {
+	return map[string]func(*Server, *msg.Request) ([]msg.Message, error){
+		GetName: (*Server).get, PutName: (*Server).put, QueryName: (*Server).query,
+		RequirementsName: (*Server).requirements, items.IDsName: (*Server).ids, items.SinceName: (*Server).since,
+	}
+}
+
 // answerAll answers each request of the element on p with ask.
 func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (stop func(), err error) {
 	var stops []func()
@@ -92,7 +100,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for _, name := range []string{GetName, PutName, QueryName, RequirementsName, items.IDsName, items.SinceName} {
+	for name := range asks() {
 		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
@@ -121,21 +129,10 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 				"an answer from the index is the answer of the files", "check the files and Git as the cause says, then ask again")
 		}
 	}
-	switch r.Kind {
-	case GetName:
-		return s.get(r)
-	case PutName:
-		return s.put(r)
-	case QueryName:
-		return s.query(r)
-	case RequirementsName:
-		return s.requirements(r)
-	case items.IDsName:
-		return s.ids(r)
-	case items.SinceName:
-		return s.since(r)
+	if answer, ok := asks()[r.Kind]; ok {
+		return answer(s, r)
 	}
-	return nil, msg.Refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/requirements, items/ids and files/since",
+	return nil, msg.Refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers "+strings.Join(slices.Sorted(maps.Keys(asks())), ", "),
 		"ask the element that answers "+r.Kind)
 }
 
@@ -174,11 +171,25 @@ func args(r *msg.Request, texts, others []string) error {
 		}
 	}
 	for _, k := range texts {
-		if v, ok := r.Args[k].(string); !ok || v == "" {
-			return msg.Refuse(errid.ItemsAsk, r.Kind+" has no text "+k, contract+" takes "+k+" as a text", "give "+k+" as a text")
+		if v, _ := r.Args[k].(string); v == "" {
+			return noText(r, k)
 		}
 	}
 	return nil
+}
+
+// text gives the arg k of an ask, "" where it has none.
+func text(r *msg.Request, k string) (string, error) {
+	v, given := r.Args[k]
+	s, ok := v.(string)
+	if given && !ok {
+		return "", noText(r, k)
+	}
+	return s, nil
+}
+
+func noText(r *msg.Request, k string) error {
+	return msg.Refuse(errid.ItemsAsk, r.Kind+" has no text "+k, "the contract of "+r.Kind+" takes "+k+" as a text", "give "+k+" as a text")
 }
 
 // put answers items/put: the owner check, the write through the files port, the index, the template check.
@@ -312,7 +323,9 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	m := doc.Content[0]
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
 		if fields[k] == nil && source == "pages" { // an answer that the person cleared
-			dropKey(m, k)
+			if i := keyAt(m, k); i >= 0 {
+				m.Content = slices.Delete(m.Content, i, i+2)
+			}
 			continue
 		}
 		if err := setKey(m, k, fields[k]); err != nil {
@@ -337,7 +350,7 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	if f.Head = string(h); head == "" { // it has no line end to go by
 		f.Head = keep.Like(f.Open, f.Head)
 	}
-	if text, given := body.(string); hasBody && given && text != keep.LF(f.Body) {
+	if text, given := body.(string); given && text != keep.LF(f.Body) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
@@ -355,25 +368,23 @@ func setKey(m *yaml.Node, k string, v any) error {
 	if err := n.Encode(v); err != nil {
 		return err
 	}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == k {
-			n.LineComment = m.Content[i+1].LineComment
-			m.Content[i+1] = &n
-			return nil
-		}
+	if i := keyAt(m, k); i >= 0 {
+		n.LineComment = m.Content[i+1].LineComment
+		m.Content[i+1] = &n
+		return nil
 	}
 	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, &n)
 	return nil
 }
 
-// dropKey takes k out of the mapping m.
-func dropKey(m *yaml.Node, k string) {
+// keyAt gives the place of the key k in the mapping m, or -1.
+func keyAt(m *yaml.Node, k string) int {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if m.Content[i].Value == k {
-			m.Content = slices.Delete(m.Content, i, i+2)
-			return
+			return i
 		}
 	}
+	return -1
 }
 
 // findOn reports the findings of the index after a put of p, through the one writer of findings/items (IT1.5).

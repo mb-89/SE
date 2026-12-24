@@ -6,8 +6,6 @@ package index
 // derive, and the items that changed are written to items/changed. What changed is kept for files/since (since.go).
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -320,23 +318,24 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	paths, also := map[string]bool{}, map[string]bool{}
 	follow := func(p string) bool { return w.o.Also != nil && w.o.Also(p) }
 	var others []string // the paths that are no Markdown
-	for p := range pending {
-		if strings.HasPrefix(p, ".git/") {
-			continue
-		}
+	take := func(p string, told bool) {
 		if markdown(p) {
 			paths[p] = true
-			continue
+			return
 		}
 		others = append(others, p)
-		if follow(p) {
+		if told && follow(p) {
 			also[p] = true
+		}
+	}
+	for p := range pending {
+		if !strings.HasPrefix(p, ".git/") {
+			take(p, true)
 		}
 	}
 	w.x.mu.RLock()
 	base := w.x.base
-	working := slices.Collect(maps.Keys(w.x.working))
-	known := slices.Collect(maps.Keys(w.x.journal.paths))
+	known := slices.AppendSeq(slices.Collect(maps.Keys(w.x.working)), maps.Keys(w.x.journal.paths))
 	w.x.mu.RUnlock()
 	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
 	changedAtBase := func() map[string]bool {
@@ -348,21 +347,10 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	if lost {
 		b.Rescan = true
 		for p := range changedAtBase() {
-			if markdown(p) {
-				paths[p] = true
-				continue
-			}
-			others = append(others, p)
-			if follow(p) {
-				also[p] = true
-			}
+			take(p, true)
 		}
-		for _, p := range append(working, known...) {
-			if markdown(p) {
-				paths[p] = true
-			} else {
-				others = append(others, p)
-			}
+		for _, p := range known {
+			take(p, false)
 		}
 		for p := range w.seen { // a file that is as in the base again is in no list of Git
 			if !markdown(p) {
@@ -416,7 +404,7 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	}
 
 	var apply []items.Entry
-	var items []msg.Message
+	var tells []msg.Message
 	for _, e := range put {
 		if h, ok := w.x.Hash(e.Path); !ok || h != e.Hash {
 			apply = append(apply, e)
@@ -426,19 +414,18 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 		}
 		w.seen[e.Path] = e.Hash
 		b.Changed = append(b.Changed, e.Path)
-		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
+		tells = append(tells, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	for _, p := range slices.Sorted(maps.Keys(also)) {
 		data, err := tree.Read(p) // a file that is gone has the hash of no bytes
-		h := sha256.Sum256(data)
-		at := hex.EncodeToString(h[:])
+		at := items.HashOf(append([]byte{}, data...))
 		if err == nil && w.seen[p] == at {
 			continue
 		}
 		if w.seen[p] = at; err != nil {
 			delete(w.seen, p) // its next text is a change, an empty one too
 		}
-		items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
+		tells = append(tells, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
 	}
 	w.x.apply(apply, b.Gone)
 	w.x.mu.Lock()
@@ -457,8 +444,8 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
 		}
 	}
-	if len(items) > 0 {
-		if err := w.o.Port.Write(ChangedName, items...); err != nil {
+	if len(tells) > 0 {
+		if err := w.o.Port.Write(ChangedName, tells...); err != nil {
 			fail(fmt.Errorf("items: write %s: %w", ChangedName, err))
 		}
 	}
@@ -505,34 +492,6 @@ func (x *Index) apply(es []items.Entry, gone []string) {
 		x.drop(p)
 		x.working[p] = true
 	}
-}
-
-// kept is a derived value and the generation of the index it was computed at.
-type kept struct {
-	gen uint64
-	val any
-}
-
-// State gives the derived value of key (Q21.e). compute runs when the index changed since the value was kept, or
-// when no value is kept; else the kept value comes back. compute reads the index; it must not change it.
-func (x *Index) State(key string, compute func() any) any {
-	x.mu.RLock()
-	gen := x.gen
-	k, ok := x.states[key]
-	x.mu.RUnlock()
-	if ok && k.gen == gen {
-		return k.val
-	}
-	v := compute()
-	x.mu.Lock()
-	if x.states == nil {
-		x.states = map[string]kept{}
-	}
-	if x.gen == gen { // a change during compute: do not keep a value of the old index
-		x.states[key] = kept{gen, v}
-	}
-	x.mu.Unlock()
-	return v
 }
 
 // pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.

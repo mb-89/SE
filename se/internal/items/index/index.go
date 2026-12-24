@@ -18,7 +18,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -90,18 +89,21 @@ type Index struct {
 	base    string
 	working map[string]bool
 	entries map[string]*items.Entry
-	byID    lookup          // id to the paths that have it
-	byName  lookup          // file name without .md to the paths that have it
-	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
-	kinds   lookup          // the letters of an ID (Letters) to the paths that hold one with them
-	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
-	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
-	counts  map[string]int  // the number of used by prefix
-	others  map[string]bool // the IDs in the names of files that are no Markdown
-	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
-	states  map[string]kept // the kept derived states, by key (watch.go)
-	lazy    lazy            // what a query makes on first use (lazy.go)
-	journal journal         // what changed since the start (since.go)
+	byID    lookup                  // id to the paths that have it
+	byName  lookup                  // file name without .md to the paths that have it
+	ids     lookup                  // an ID as written, of an item or of a part of a page, to the paths that hold it
+	kinds   lookup                  // the letters of an ID (Letters) to the paths that hold one with them
+	items   lookup                  // an item's ID in its normal form to the paths that name it (ids.go)
+	used    map[string]bool         // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
+	counts  map[string]int          // the number of used by prefix
+	others  map[string]bool         // the IDs in the names of files that are no Markdown
+	gen     uint64                  // the number of changes: what was made of another generation is old (lazy.go)
+	paths   made[[]string]          // the paths in order (lazy.go)
+	back    made[map[string][]Link] // path to the links that reach it (lazy.go)
+	trace   made[*trace]            // se.downstreamOf and se.upstreamOf (query.go)
+	found   made[[]msg.Finding]     // the findings of the links and the front matter (findings.go)
+	texts   sync.Map                // *items.Entry to its lower-case text, which a search reads (lazy.go)
+	journal journal                 // what changed since the start (since.go)
 }
 
 func newIndex() *Index {
@@ -207,13 +209,9 @@ func (c *client) load() (*Index, Stats, error) {
 	x.names(moved)
 	x.begin(moved)
 	x.base = sv.Base
-	again := markdownOf(append(moved, sv.Working...))
 	var s Stats
-	for _, p := range slices.Sorted(maps.Keys(again)) {
-		if err := c.fromTree(x, p); err != nil {
-			return nil, s, err
-		}
-		s.Read++
+	if err := c.fill(x, slices.Concat(moved, sv.Working), &s); err != nil {
+		return nil, s, err
 	}
 	x.working = markdownOf(moved)
 	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
@@ -258,13 +256,7 @@ func (c *client) build(s *Stats) (*Index, error) {
 	x.base, x.working = base, markdownOf(moved)
 	x.names(slices.Concat(all, moved))
 	x.begin(moved)
-	for _, p := range slices.Sorted(maps.Keys(markdownOf(append(all, moved...)))) {
-		if err := c.fromTree(x, p); err != nil {
-			return nil, err
-		}
-		s.Read++
-	}
-	return x, nil
+	return x, c.fill(x, slices.Concat(all, moved), s)
 }
 
 // refusedWith says whether err is the refusal id.
@@ -285,18 +277,20 @@ func (x *Index) names(ps []string) {
 // at gives the ref that names the base; HEAD in a repository with no commit.
 func at(base string) string { return cmp.Or(base, "HEAD") }
 
-// fromTree reads p from the working tree into x; a file that is gone leaves x.
-func (c *client) fromTree(x *Index, p string) error {
-	b, err := c.o.Tree.Read(p)
-	if errors.Is(err, sio.ErrNotFound) {
-		delete(x.entries, p)
-		return nil
+// fill reads the Markdown files of ps from the working tree into x; a file that is gone leaves x.
+func (c *client) fill(x *Index, ps []string, s *Stats) error {
+	for _, p := range slices.Sorted(maps.Keys(markdownOf(ps))) {
+		b, err := c.o.Tree.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			delete(x.entries, p)
+		} else if err != nil {
+			return fmt.Errorf("items: read %s: %w", p, err)
+		} else {
+			e := items.Parse(p, b)
+			x.entries[p] = &e
+		}
+		s.Read++
 	}
-	if err != nil {
-		return fmt.Errorf("items: read %s: %w", p, err)
-	}
-	e := items.Parse(p, b)
-	x.entries[p] = &e
 	return nil
 }
 
@@ -310,53 +304,31 @@ func (c *client) save(x *Index) error {
 	return c.o.Store.Write(File, data)
 }
 
-// read asks vc/read and gives its item.
-func (c *client) read(args map[string]any) (*msg.Item, error) {
-	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: args, Actor: "agent", Session: c.o.Session})
-	if err != nil {
-		return nil, err
+// read asks vc/read for op at ref and gives the field of its answer that has the name of op.
+func read[T any](c *client, op, ref string) (v T, err error) {
+	f, err := items.AskOn[map[string]json.RawMessage](c.o.Port, c.o.Session, "vc/read", map[string]any{"op": op, "ref": ref})
+	if err == nil && f[op] != nil {
+		err = json.Unmarshal(f[op], &v)
 	}
-	if len(ms) != 1 {
-		return nil, fmt.Errorf("vc/read %v gave %d messages, not one item", args["op"], len(ms))
-	}
-	it, ok := ms[0].(*msg.Item)
-	if !ok {
-		return nil, fmt.Errorf("vc/read %v gave a %s, not an item", args["op"], msg.NameOf(ms[0]))
-	}
-	return it, nil
+	return v, err
 }
 
 // head gives the id of the head commit (vc/read head, whose cost does not grow with the history).
 func (c *client) head() (string, error) {
-	it, err := c.read(map[string]any{"op": "head", "ref": "HEAD"})
-	if err != nil {
-		return "", err
+	head, err := read[struct{ ID string }](c, "head", "HEAD")
+	if err == nil && head.ID == "" {
+		err = errors.New("vc/read head gave a commit with no id")
 	}
-	head, _ := it.Fields["head"].(map[string]any)
-	id, _ := head["id"].(string)
-	if id == "" {
-		return "", errors.New("vc/read head gave a commit with no id")
-	}
-	return id, nil
+	return head.ID, err
 }
 
 // list gives the paths of vc/read files or changed at ref.
 func (c *client) list(op, ref string) ([]string, error) {
-	it, err := c.read(map[string]any{"op": op, "ref": ref})
-	if err != nil {
-		return nil, err
+	ps, err := read[[]string](c, op, ref)
+	if err == nil && ps == nil {
+		err = fmt.Errorf("vc/read %s gave no list of paths", op)
 	}
-	raw, ok := it.Fields[op].([]any)
-	if !ok {
-		return nil, fmt.Errorf("vc/read %s gave no list of paths", op)
-	}
-	out := make([]string, 0, len(raw))
-	for _, r := range raw {
-		if p, ok := r.(string); ok {
-			out = append(out, p)
-		}
-	}
-	return out, nil
+	return ps, err
 }
 
 func markdown(p string) bool { return strings.HasSuffix(p, ".md") }
@@ -445,6 +417,7 @@ func (x *Index) drop(p string) {
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
 	delete(x.entries, p)
+	x.texts.Delete(e)
 }
 
 // derive makes the lookups of every entry again.
@@ -483,10 +456,9 @@ func (x *Index) All() []items.Entry {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	out := make([]items.Entry, 0, len(x.entries))
-	for _, e := range x.entries {
-		out = append(out, *e)
+	for _, p := range x.sorted() {
+		out = append(out, *x.entries[p])
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
 }
 

@@ -299,12 +299,10 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 func traceOf(x *Index) *trace {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	k, ok := x.states[traceKey]
-	if !ok || k.gen != x.gen {
+	if x.trace.gen != x.gen {
 		return nil
 	}
-	tr, _ := k.val.(*trace)
-	return tr
+	return x.trace.val
 }
 
 // entries parses a project.

@@ -463,8 +463,11 @@ func TestStateComputesOnce(t *testing.T) {
 	w.commit()
 	r := newRig(t, w)
 	n := 0
-	state := func() any {
-		return r.x.State("step 6.3", func() any { n++; h, _ := r.x.Hash("docs/F12.md"); return h })
+	var kept made[string]
+	state := func() string {
+		r.x.mu.RLock()
+		defer r.x.mu.RUnlock()
+		return kept.of(r.x.gen, func() string { n++; return r.x.entries["docs/F12.md"].Hash })
 	}
 	a, b := state(), state()
 	if n != 1 || a != b {
@@ -481,8 +484,9 @@ func TestStateComputesOnce(t *testing.T) {
 	if c := state(); n != 2 || c == a {
 		t.Errorf("after an edit: %d computes, value %v; want 2 and the new hash", n, c)
 	}
-	if other := r.x.State("another", func() any { return 7 }); other != 7 {
-		t.Errorf("another key gives %v", other)
+	var other made[int]
+	if got := other.of(r.x.gen, func() int { return 7 }); got != 7 {
+		t.Errorf("another value is %v", got)
 	}
 }
 
