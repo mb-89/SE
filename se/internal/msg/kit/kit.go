@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -176,14 +175,10 @@ func inSomeFixture(t T, name, f string) bool {
 	})
 }
 
-// compiled holds the contracts that SE is built with, compiled once for all tests of a package: a compile takes tens of
-// milliseconds. They are a part of the binary, so nothing makes them old.
-var compiled = sync.OnceValues(contract.New)
-
-// contracts gives the compiled contracts.
+// contracts compiles the contracts SE is built with.
 func contracts(t T) *contract.Checker {
 	t.Helper()
-	c, err := compiled()
+	c, err := contract.New()
 	if err != nil {
 		t.Fatalf("kit: %v", err)
 	}
@@ -191,18 +186,19 @@ func contracts(t T) *contract.Checker {
 }
 
 // Check checks messages against the rules of their types in contracts.cue, as every receiver does (MSG1.4). It
-// gives the first refusal, or nil.
+// gives the first refusal, or nil. It compiles the contracts once per call.
 func Check(t T, ms ...msg.Message) error {
 	t.Helper()
+	check := Checker(t)
 	for _, m := range ms {
-		if err := Checker(t)(m); err != nil {
+		if err := check(m); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// Checker gives a check of one message against contracts.cue, for a test that checks many messages.
+// Checker gives a check of one message against contracts.cue that compiles the contracts once: for a test that checks many messages.
 func Checker(t T) func(msg.Message) error {
 	t.Helper()
 	c := contracts(t)

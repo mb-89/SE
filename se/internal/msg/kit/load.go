@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"path"
 	"sort"
-	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -24,9 +23,8 @@ var store embed.FS
 // change of a module.yaml would change that file too, and two branches that do so could not merge.
 const manifests = "item/manifests-built-into-se.yaml"
 
-// built gives the messages of the fixture manifests, made from the module.yaml files. Those are a part of the binary, so one
-// read does for all tests of a package.
-var built = sync.OnceValues(func() (raws [][]byte, err error) {
+// built gives the messages of the fixture manifests, made from the module.yaml files.
+func built() (raws [][]byte, err error) {
 	items, err := resolve.Value(resolve.Builtin())
 	for _, it := range items {
 		b, err := msg.Encode(it)
@@ -36,7 +34,7 @@ var built = sync.OnceValues(func() (raws [][]byte, err error) {
 		raws = append(raws, b)
 	}
 	return raws, err
-})
+}
 
 // Fixtures gives the path of every fixture, sorted, in the form "<type>/<name>.yaml".
 func Fixtures() []string {
