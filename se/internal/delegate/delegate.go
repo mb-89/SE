@@ -21,18 +21,11 @@ type Order struct {
 	DoneWhen string   `json:"done_when"`
 }
 
-// Depth checks the spawn depth the harness gives (C39) before a start: an error when it is lower than SE needs.
-func Depth(x sio.IO) error {
-	if d, setting := x.Harness.SpawnDepth(x.Env); d < NeedDepth {
-		return fmt.Errorf("subagent depth is %d; SE needs %d (%s)", d, NeedDepth, setting)
-	}
-	return nil
-}
-
-// Delegate starts a worker for the order (C20). Only the depth check is built.
+// Delegate starts a worker for the order (C20). Only the check before it is built: an error when the harness gives a lower
+// spawn depth than SE needs (C39).
 func Delegate(x sio.IO, o Order) (any, error) {
-	if err := Depth(x); err != nil {
-		return nil, err
+	if d, setting := x.Harness.SpawnDepth(x.Env); d < NeedDepth {
+		return nil, fmt.Errorf("subagent depth is %d; SE needs %d (%s)", d, NeedDepth, setting)
 	}
 	return nil, fmt.Errorf("E5.delegate: %w", api.ErrNotImplemented)
 }

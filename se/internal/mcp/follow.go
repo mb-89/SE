@@ -29,8 +29,24 @@ const ready = 20 * time.Second
 // behind is one server: this process's own, or a program behind it.
 type behind struct {
 	in    *io.PipeWriter
-	first chan []byte // the answer to the client's initialize when it is sent again; nil: every line goes to the client
+	first chan []byte // the answer to the client's initialize when it is sent again
 	ended chan error
+}
+
+// lines gives each line of r that holds something to do, until r ends.
+func lines(r io.Reader, do func(line []byte)) error {
+	for b := bufio.NewReader(r); ; {
+		line, err := b.ReadBytes('\n')
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			do(line)
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 // Serve serves the client on in and out until in ends. own is the server of this process.
@@ -44,58 +60,35 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 	start := func(serve func(io.Reader, io.Writer) error, again bool) *behind {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
-		b := &behind{in: inW, ended: make(chan error, 1)}
-		if again {
-			b.first = make(chan []byte, 1)
-		}
+		b := &behind{in: inW, first: make(chan []byte, 1), ended: make(chan error, 1)}
 		go func() {
 			err := serve(inR, outW)
 			_ = inR.CloseWithError(io.ErrClosedPipe) // a write to a server that ended does not wait
-			_ = outW.CloseWithError(io.EOF)
+			_ = outW.Close()
 			b.ended <- err
 		}()
 		go func() {
-			for r, held := bufio.NewReader(outR), again; ; {
-				line, err := r.ReadBytes('\n')
-				if line = bytes.TrimSpace(line); len(line) > 0 {
-					if held {
-						b.first <- bytes.Clone(line)
-						held = false
-					} else {
-						say(line)
-					}
+			held := again
+			_ = lines(outR, func(line []byte) {
+				if held {
+					held = false
+					b.first <- line
+				} else {
+					say(line)
 				}
-				if err != nil {
-					return
-				}
-			}
+			})
 		}()
 		return b
 	}
-	lines, read := make(chan []byte), make(chan error, 1)
-	go func() {
-		r := bufio.NewReader(in)
-		for {
-			line, err := r.ReadBytes('\n')
-			if line = bytes.TrimSpace(line); len(line) > 0 {
-				lines <- line
-			}
-			if err != nil {
-				if err == io.EOF {
-					err = nil
-				}
-				read <- err
-				return
-			}
-		}
-	}()
+	asked, read := make(chan []byte), make(chan error, 1)
+	go func() { read <- lines(in, func(line []byte) { asked <- line }) }()
 	now := start(own, false)
 	runs := f.Runs
 	var hello [][]byte // the client's initialize and its notification that it is ready: a new server gets them again
 	look := f.Clock.After(f.Every)
 	for {
 		select {
-		case line := <-lines:
+		case line := <-asked:
 			if m := method(line); m == "initialize" || m == "notifications/initialized" {
 				hello = append(hello, line)
 			}

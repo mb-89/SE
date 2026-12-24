@@ -44,15 +44,14 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 	if step == "" {
 		return "", nil, nil
 	}
-	in := map[string]any{"step": step, "found": false}
 	steps, err := p.Read(StepsName)
 	if err != nil {
 		return "", nil, err
 	}
+	in := map[string]any{"step": step, "found": false}
 	for _, m := range steps.Messages {
 		if s, ok := m.(*msg.Step); ok && s.ID == step {
-			in["found"] = true
-			in["guidance"], in["tools"] = nonNil(s.Guidance), nonNil(s.Tools)
+			in = map[string]any{"step": step, "found": true, "guidance": append([]string{}, s.Guidance...), "tools": append([]string{}, s.Tools...)}
 			if s.Model != nil {
 				in["model"] = s.Model
 			}
@@ -62,37 +61,23 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 			break
 		}
 	}
-	lines, err = guidanceLines(in)
+	lines, err = Lines("guidance.cue", guidanceRule, in)
 	return step, lines, err
 }
 
-// guidanceLines gives out.lines of the step context rule for in, the JSON input of guidance.cue (its field in).
-func guidanceLines(in any) ([]string, error) {
+// Lines gives out.lines of a rule in CUE for in, the JSON input that the rule holds in its field in. file is the name of the rule.
+func Lines(file, rule string, in any) (lines []string, err error) {
 	b, err := json.Marshal(in)
 	if err != nil {
 		return nil, err
 	}
 	ctx := cuecontext.New()
-	r := ctx.CompileString(guidanceRule, cue.Filename("guidance.cue"))
-	if r.Err() != nil {
-		return nil, fmt.Errorf("guidance.cue: %w", r.Err())
-	}
+	r := ctx.CompileString(rule, cue.Filename(file)) // a value that does not compile gives its error at the end
 	data := ctx.CompileBytes(b, cue.Filename("in.json"))
-	if data.Err() != nil {
-		return nil, data.Err()
-	}
-	var lines []string
 	if err := r.FillPath(cue.ParsePath("in"), data).LookupPath(cue.ParsePath("out.lines")).Decode(&lines); err != nil {
-		return nil, fmt.Errorf("guidance.cue: %w", err)
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	return lines, nil
-}
-
-func nonNil(xs []string) []string {
-	if xs == nil {
-		return []string{}
-	}
-	return xs
 }
 
 // Guide gives the step context to the chats of one workspace, and remembers per chat the step it gave last. The

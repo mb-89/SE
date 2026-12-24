@@ -25,10 +25,10 @@ type rpcError struct {
 // JSON, -32600 for JSON that is not one request object (a batch, no method, an id that is not a string or a
 // number, a jsonrpc other than "2.0"), -32602 for params that are not an object.
 func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
+	var o map[string]json.RawMessage
 	if !json.Valid(line) {
 		return m, true, &rpcError{-32700, "parse error"}
 	}
-	var o map[string]json.RawMessage
 	if json.Unmarshal(line, &o) != nil {
 		return m, true, &rpcError{-32600, "invalid request: not one JSON-RPC object (batches are not supported)"}
 	}
@@ -38,7 +38,7 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 	}
 	m.ID, m.Params = o["id"], o["params"]
 	var id any
-	if m.ID != nil && (json.Unmarshal(m.ID, &id) != nil || !isID(id)) {
+	if m.ID != nil && (json.Unmarshal(m.ID, &id) != nil || !is[string](id) && !is[float64](id)) { // null is no id in MCP
 		m.ID = nil
 		return m, true, &rpcError{-32600, "invalid request: the id must be a string or a number"}
 	}
@@ -56,15 +56,6 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 		return m, true, &rpcError{-32602, "invalid params: params must be an object"}
 	}
 	return m, true, nil
-}
-
-// isID says whether a decoded id is one MCP allows: a string or a number, never null.
-func isID(id any) bool {
-	switch id.(type) {
-	case string, float64:
-		return true
-	}
-	return false
 }
 
 // reply is the JSON-RPC answer to the request id: the result, or the error. An error to a message whose id could
