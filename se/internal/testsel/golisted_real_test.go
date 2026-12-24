@@ -93,7 +93,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 		Programs: startsOf{programs.Real{Dir: top}, &starts}, Clock: clock.Real{}, Hub: h}
 	compare := func(what string) (started bool) {
 		t.Helper()
-		was, k := starts, new(Kept)
+		was, k := starts, new(Listings)
 		var got, want listing
 		var gotErr, wantErr error
 		got, gotErr = k.packages(x, ".", nil)
@@ -227,8 +227,8 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	put("a/made.go", "package a\n")
 	put("go.mod", "module m\n\ngo 1.24\n")
 	for range 2 {
-		k := new(Kept)
-		if _, err := new(Kept).packages(x, ".", nil); err != nil {
+		k := new(Listings)
+		if _, err := new(Listings).packages(x, ".", nil); err != nil {
 			t.Fatal(err)
 		}
 		k.saving.Wait()

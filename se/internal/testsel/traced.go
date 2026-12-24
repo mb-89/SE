@@ -114,7 +114,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	}
 	var open []string // the Go tests whose pass can hold for their inputs
 	ask := func(id string) {
-		if out[id] == "" && language(fileOf(id)) == "go" && !slices.Contains(open, id) {
+		if out[id] == "" && Language(fileOf(id)) == "go" && !slices.Contains(open, id) {
 			open = append(open, id)
 		}
 	}
@@ -214,7 +214,7 @@ func held(x sio.IO, now []Result) []string {
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
 			file := fileOf(t.ID)
-			if known[t.ID] || language(file) != "python" {
+			if known[t.ID] || Language(file) != "python" {
 				continue
 			}
 			known[t.ID] = true

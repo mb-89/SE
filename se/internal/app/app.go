@@ -36,6 +36,7 @@ import (
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel"
+	"se/internal/testsel/edits"
 	side "se/internal/tools"
 )
 
@@ -176,7 +177,7 @@ func benchUses() []learn.Use {
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
-				answer(x, ev, new(testsel.Kept), nil) // the answer is timed, not used
+				answer(x, ev, new(edits.Kept), nil) // the answer is timed, not used
 			}
 			return err
 		}},
@@ -501,7 +502,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	}
 	a := spoken(func(told func(error)) cli.Answer { // the module agent answers a hook event
 		x.Refused = told
-		return answer(gate.For("agent", x), ev, new(testsel.Kept), nil)
+		return answer(gate.For("agent", x), ev, new(edits.Kept), nil)
 	})
 	if ev.Kind == "session-start" {
 		a.Result = strings.Trim(a.Result+"\n"+new(Desk).restored(x, ev).Notice, "\n")
@@ -510,7 +511,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 }
 
 // answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
-func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
+func answer(x sio.IO, ev sio.Event, kept *edits.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
 		a := state.Start(x, schema(), ev)
@@ -542,7 +543,7 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 type Desk struct {
 	turn  host.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
-	kept  testsel.Kept
+	kept  edits.Kept
 	late  later
 	said  checks.Said // what each chat heard of the findings
 	back  sync.Map    // the chats whose settings are there, or were restored
@@ -578,7 +579,7 @@ type later struct {
 // lateOf is the edit that a late text is of: the agent of the chat, "" for the one of the session, and the file. The last word on a file counts.
 type lateOf struct{ agent, path string }
 
-// edited gives what the tests say to the change of the file p (testsel.Kept.Soon); what comes late waits for Late.
+// edited gives what the tests say to the change of the file p (edits.Kept.Soon); what comes late waits for Late.
 func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]checks.Finding, string) {
 	return d.kept.Soon(x, p, func(found []checks.Finding, line string) {
 		tell := checks.Late(x, chat, p, found, line)

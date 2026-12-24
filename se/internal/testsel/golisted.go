@@ -23,35 +23,12 @@ import (
 // answer holds as long as none of them has another package, import, build line or embedded file. The answer stays on this
 // machine when SE stops: then Git says which files changed since. A run of the tests asks go each time.
 
-// Kept keeps the listing of each module of one project between two edits.
-type Kept struct {
-	turn host.Turn  // go starts for one edit at a time
-	by   sync.Map   // the folder of a module -> its listing; an edit that waited too long for its turn reads and writes beside another
-	look sync.Mutex // held by view
-	seen sio.Files  // the files as the last edit saw them (view)
-	mark string     // of the index, before seen
+// Listings keeps the listing of each module of one project between two edits.
+type Listings struct {
+	turn host.Turn // go starts for one edit at a time
+	by   sync.Map  // the folder of a module -> its listing; an edit that waited too long for its turn reads and writes beside another
 
 	saving sync.WaitGroup // the listings on their way to the disk
-}
-
-// view gives the files of x after the edit of the file p, for one look at the tests that it affects. The packages build from
-// most of the code, and each look would ask the disk for each file of it. The index names what changed since the last
-// look: only these are asked for again. Without an index each file is.
-func (k *Kept) view(x sio.IO, p string) sio.Files {
-	k.look.Lock()
-	defer k.look.Unlock()
-	c, err := since(x, k.mark)
-	if err != nil {
-		k.seen, k.mark = nil, ""
-		return sio.Still(x.Files)
-	}
-	if k.seen == nil || c.New || c.All {
-		k.seen = sio.Still(x.Files)
-	} else {
-		sio.Forget(k.seen, append(c.Paths, p)...)
-	}
-	k.mark = c.Mark
-	return k.seen
 }
 
 // ListTurn is how long an edit waits for the go list of the one before: longer than the first list takes on a slow machine,
@@ -69,11 +46,11 @@ type listing struct {
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
 // keeps does not hold.
-func (k *Kept) packages(x sio.IO, m string, edited []string) (l listing, err error) {
+func (k *Listings) packages(x sio.IO, m string, edited []string) (l listing, err error) {
 	defer k.turn.Take(x.Clock, ListTurn)()
 	was, ok := k.by.Load(m)
 	l, _ = was.(listing)
-	c, err := since(x, l.mark)
+	c, err := Since(x, l.mark)
 	if err != nil { // no index tells what changed
 		return goPackages(x, m)
 	}
@@ -107,8 +84,8 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (l listing, err err
 	return l, nil
 }
 
-// since asks the index of the workspace what changed after mark.
-func since(x sio.IO, mark string) (items.Changes, error) {
+// Since asks the index of the workspace what changed after mark.
+func Since(x sio.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
 		return items.Changes{}, sio.ErrNotFound
 	}

@@ -148,7 +148,7 @@ func (l listing) remember(x sio.IO, m, head, mark string) {
 	if err != nil {
 		return
 	}
-	during, err := since(x, mark) // what changed while go looked, also when it is as in the commit again
+	during, err := Since(x, mark) // what changed while go looked, also when it is as in the commit again
 	if err != nil || during.New || during.All {
 		return
 	}

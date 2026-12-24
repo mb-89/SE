@@ -1,4 +1,4 @@
-package testsel
+package edits
 
 import (
 	"slices"

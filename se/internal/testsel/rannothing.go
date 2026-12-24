@@ -25,11 +25,11 @@ func tools() map[string]string { return map[string]string{"python": "pytest", "j
 
 // testFile says whether the file p of the project holds tests: by its name or its folder, or a Rust file with a test in it.
 func testFile(x sio.IO, p string) bool {
-	if language(p) == "" {
+	if Language(p) == "" {
 		return false
 	}
 	b, err := x.Files.Read(p)
-	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
+	return !errors.Is(err, sio.ErrNotFound) && (checks.IsTest(p) || Language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
@@ -72,7 +72,7 @@ func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 
 // HasTestFile says whether one of the files holds tests of the language; "" for any.
 func HasTestFile(x sio.IO, files []string, lang string) bool {
-	return slices.ContainsFunc(files, func(p string) bool { return (lang == "" || language(p) == lang) && testFile(x, p) })
+	return slices.ContainsFunc(files, func(p string) bool { return (lang == "" || Language(p) == lang) && testFile(x, p) })
 }
 
 // exit gives the exit code of a run with no failed test, with tests.exit on.

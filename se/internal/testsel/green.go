@@ -179,7 +179,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 	for i := range found {
 		found[i].Cause += ", at green point " + Brief(points)
 	}
-	if slices.ContainsFunc(files, func(p string) bool { return language(p) != "go" }) {
+	if slices.ContainsFunc(files, func(p string) bool { return Language(p) != "go" }) {
 		now, err := tellNow(x)
 		if err != nil {
 			return nil, nil, err
@@ -282,7 +282,7 @@ func usesOf(v, prefix string) []string {
 
 // isCode says whether p is a file in a language that SE knows.
 func isCode(p string) bool {
-	return language(p) != "" && path.Ext(p) != ".mod" && path.Ext(p) != ".sum"
+	return Language(p) != "" && path.Ext(p) != ".mod" && path.Ext(p) != ".sum"
 }
 
 // besides says whether p is no code of the program: test data, a library that was copied in, a hidden folder of a tool, or
@@ -307,7 +307,7 @@ func generated(x sio.IO, p string) bool {
 // goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the
 // push learned from go list; with none, it asks go.
 func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
-	if !slices.ContainsFunc(files, func(p string) bool { return language(p) == "go" }) {
+	if !slices.ContainsFunc(files, func(p string) bool { return Language(p) == "go" }) {
 		return nil, nil
 	}
 	if len(listed) == 0 {

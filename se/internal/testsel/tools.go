@@ -229,7 +229,7 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 	var out []string
 	for _, n := range a.Names {
 		file := fileOf(n)
-		if l := language(file); l == lang || l == "" && path.Ext(file) == "" {
+		if l := Language(file); l == lang || l == "" && path.Ext(file) == "" {
 			out = append(out, n)
 		}
 	}

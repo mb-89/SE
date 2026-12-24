@@ -143,11 +143,11 @@ func greenKey(code, command string) []byte { return []byte(code + " " + command 
 // SetCommand is the line that the person sends in the chat to declare it.
 const SetCommand = `/se:cfg set tests.command "<command>" --project --why "<why>"`
 
-// Unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
+// unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
 // for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code
 // changed. Each push says it: a check that did not run must not look like one that passed.
-func (o Outcome) Unproven(changed []string) string {
-	if !slices.ContainsFunc(changed, func(p string) bool { return language(p) != "" }) || o.Total > 0 && o.silent() == "" {
+func (o Outcome) unproven(changed []string) string {
+	if !slices.ContainsFunc(changed, func(p string) bool { return Language(p) != "" }) || o.Total > 0 && o.silent() == "" {
 		return ""
 	}
 	var why []string
@@ -189,7 +189,7 @@ func (o Outcome) suiteLeft() string {
 	return fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test"))
 }
 
-// Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.
-func (o Outcome) Quiet() []cli.Note {
+// quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.
+func (o Outcome) quiet() []cli.Note {
 	return slices.DeleteFunc(slices.Clone(o.Notes), func(n cli.Note) bool { return strings.Contains(n.Cause, " tests not run: ") })
 }

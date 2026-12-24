@@ -1,4 +1,4 @@
-package testsel
+package edits
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/msg"
+	"se/internal/testsel"
 )
 
 // settingsOf gives a value of settings/effective with the pairs key, value, source.
@@ -111,7 +112,7 @@ func TestNoOpenTestsNoRun(t *testing.T) {
 	w.p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
 	})
-	if Test(w.b.x, nil, nil); len(pending(new(Kept), w.b.x, "c/c.go")) != 0 {
+	if testsel.Test(w.b.x, nil, nil); len(testsel.Open(w.b.x, []string{"c/c.go"})) != 0 {
 		t.Fatal("se test kept no pass for TestB")
 	}
 	if at := w.minutes(on, 0, 7, nil); len(at) != 0 {

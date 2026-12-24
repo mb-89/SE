@@ -37,7 +37,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	p := programs.NewFake()
 	x.Programs = p
 	list := namedList()
-	starts, kept := 0, new(Kept)
+	starts, kept := 0, new(Listings)
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if programs.Line("go", args) != programs.Line("go", goListArgs()) {
 			return sio.Result{Exit: 2, Stderr: "unexpected: go " + strings.Join(args, " ")}
@@ -111,9 +111,9 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("a change of a text that the index names", "a/a.go", "package a\n", 0, "docs/a.md")
 	start, moved = "s2", [][]string{nil}
 	edit("another start of SE", "a/a.go", "package a\n", 0) // the listing stayed on the disk, and Git says what changed
-	kept = new(Kept)
+	kept = new(Listings)
 	edit("another start, and a file came meanwhile", "c/new.go", "package c\n", 1)
-	kept, x.Env = new(Kept), map[string]string{"GOFLAGS": "-tags=x"}
+	kept, x.Env = new(Listings), map[string]string{"GOFLAGS": "-tags=x"}
 	edit("another start, and other settings of go", "a/a.go", "package a\n", 1)
 	tree.Delete("c/new.go") // the taught list never had it
 	before := starts
@@ -141,7 +141,7 @@ func TestAGoListThatHangsCostsOneHook(t *testing.T) {
 		}
 		return sio.Result{Stdout: goList}
 	})
-	kept, first := new(Kept), make(chan bool)
+	kept, first := new(Listings), make(chan bool)
 	go func() { defer close(first); pending(kept, x, "b/b.go") }()
 	<-hangs
 	next := make(chan int, 1)
@@ -164,28 +164,9 @@ func TestAGoListThatHangsCostsOneHook(t *testing.T) {
 	<-first
 }
 
-// With no go to start, the hook says that it did not look; a tree that go cannot list, as in the middle of an edit, is
-// no reason to speak.
-func TestAnEditWithNoGoSaysSo(t *testing.T) {
-	x, _, _, _ := goWorld(t)
-	p := programs.NewFake()
-	x.Programs = p
-	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "a.go:1: expected package"} })
-	if found, line := new(Kept).AfterChange(x, "", "a/a.go"); len(found) != 0 || line != "" {
-		t.Errorf("a tree that go cannot list: %v, %q; want nothing", found, line)
-	}
-	p.Missing("go")
-	if _, line := new(Kept).AfterChange(x, "", "a/a.go"); !strings.Contains(line, "a/a.go") || !strings.Contains(line, "go is not installed; remedy: ") {
-		t.Errorf("no go: %q; want a warning with a remedy", line)
-	}
-	if _, line := new(Kept).AfterChange(x, "", "a.md"); line != "" {
-		t.Errorf("a text: %q; want nothing", line)
-	}
-}
-
 // pending gives the findings of k for the changed file p.
-func pending(k *Kept, x sio.IO, p string) []api.Finding {
-	found, _ := k.pending(x, p)
+func pending(k *Listings, x sio.IO, p string) []api.Finding {
+	found, _ := k.AfterEdit(x, x.Files, p)
 	return found
 }
 

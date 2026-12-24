@@ -17,7 +17,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	sentinelpart "se/internal/sentinel/part"
-	"se/internal/testsel"
+	"se/internal/testsel/edits"
 )
 
 // lateWorld gives a project whose first edit of b/b.go was answered before go was ready, by the agent with the id agent; says sends an event of
@@ -81,7 +81,7 @@ func lateWorld(t *testing.T, agent string) (x sio.IO, says func(chat, event stri
 				t.Errorf("the edit hears %s; want that nobody looked yet", a)
 			}
 		case <-time.After(20 * time.Millisecond):
-			x.Clock.(*clock.Fake).Advance(testsel.EditWait)
+			x.Clock.(*clock.Fake).Advance(edits.EditWait)
 		}
 	}
 	return x, says, func() {

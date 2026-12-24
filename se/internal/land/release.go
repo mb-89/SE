@@ -580,18 +580,7 @@ func report(version, kind, branch, main string, since []sio.Commit, suite testse
 		passes += ": " + strings.Join(each, ", ")
 	}
 	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to %s", version, kind, branch, pushes, plural, main), passes}
-	if suite.Selected > 0 {
-		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
-	}
-	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
-		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
-	}
-	if len(suite.NotRun) > 0 { // only when the person switched chk-042 off
-		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
-	}
-	if suite.Skips != "" {
-		items = append(items, suite.Skips)
-	}
+	items = append(items, suite.Lines()...)
 	items = append(items,
 		"project settings off default: "+orNone(settings, "; "),
 		"chat settings: ignored, checks run again with project settings",
@@ -635,32 +624,12 @@ func orNone(items []string, sep string) string {
 // refuseRelease refuses a release with open findings, or a suite that failed or did not end, else answers Done. Failed suite-only tests
 // are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
 func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
-	var a cli.Answer
-	ids := suite.FailedIDs()
-	switch {
-	case len(open) > 0:
+	a := suite.Refuses()
+	if len(open) > 0 {
 		a = cli.Refuse(errid.LandReleaseFindings, findingsCause(open), strings.Join(remedies(open), "; ")+"; then se release").Log(fmt.Sprintf("findings=%d", len(open)))
-	case len(ids) > 0:
-		a = cli.Refuse(errid.TestselRed, fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
-			"make them pass on a work branch, se push, then se release")
-	case len(suite.OverTime) > 0:
-		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
-	default:
-		return cli.Result("")
 	}
-	if only := suiteOnlyFailed(suite); len(only) > 0 {
+	if only := suite.SuiteOnlyFailed(); a.Kind != cli.Done && len(only) > 0 {
 		a = a.Log("suite-only=" + strings.Join(only, ","))
 	}
 	return a
-}
-
-// suiteOnlyFailed gives the failed tests that run only in the release suite.
-func suiteOnlyFailed(suite testsel.Outcome) []string {
-	var only []string
-	for _, id := range suite.FailedIDs() {
-		if slices.Contains(suite.SuiteOnly, id) {
-			only = append(only, id)
-		}
-	}
-	return only
 }

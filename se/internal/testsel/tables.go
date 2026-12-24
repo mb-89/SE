@@ -51,7 +51,7 @@ func (r reader) reads(test, table string) bool {
 		return true
 	}
 	from := []string{file}
-	if language(file) == "go" { // the package shares its code
+	if Language(file) == "go" { // the package shares its code
 		from = goFiles(r.x, dir)
 	}
 	for _, p := range from {

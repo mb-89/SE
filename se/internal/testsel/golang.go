@@ -216,17 +216,17 @@ func (g goPkg) runs(suite string) bool {
 	return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == suite })
 }
 
-// noStart is the error of a program that did not start: another tree would not help.
-type noStart struct{ error }
+// NoStart is the error of a program that did not start: another tree would not help.
+type NoStart struct{ error }
 
-func (e noStart) Unwrap() error { return e.error }
+func (e NoStart) Unwrap() error { return e.error }
 
 // goPackages reads `go list` of the module in the folder m. Of what a package builds from it takes the packages of the project only: those of
 // go itself are most of them, and nobody asks for them.
 func goPackages(x sio.IO, m string) (l listing, err error) {
 	r, err := GoList(x, m)
 	if err != nil {
-		return l, noStart{err}
+		return l, NoStart{err}
 	}
 	if r.Exit != 0 {
 		return l, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))

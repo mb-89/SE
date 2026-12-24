@@ -21,7 +21,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/module/host"
 	"se/internal/state"
 )
 
@@ -38,9 +37,9 @@ func languages() map[string]string {
 	}
 }
 
-// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
+// Language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
 // is no code of the project.
-func language(p string) string {
+func Language(p string) string {
 	if strings.HasPrefix(p, sio.ScriptsDir) {
 		return ""
 	}
@@ -64,7 +63,7 @@ type selection struct {
 	passed                       map[pass]bool
 	walk                         map[string]bool // the test files that walk a folder in which a changed file came or went (treeTests)
 	progress                     io.Writer       // the progress lines of a long run (C43 use 8); nil: none
-	kept                         *Kept           // the answers of go list to use again; nil: go is asked
+	kept                         *Listings       // the answers of go list to use again; nil: go is asked
 	treeSum                                      // of the tree before the run; none in a dry run
 	extra
 }
@@ -209,7 +208,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		skipped = append(skipped, skip{l, noRunnerFor + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
-		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
+		i := slices.IndexFunc(files, func(p string) bool { return Language(p) == s.lang })
 		o.NotRun = append(o.NotRun, s.lang)
 		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
 			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
@@ -221,7 +220,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 // split gives the languages of the files that have an adapter, and those that have none, each once.
 func split(files []string) (langs, none []string) {
 	for _, p := range files {
-		l := language(p)
+		l := Language(p)
 		_, ok := adapters()[l]
 		switch {
 		case l == "" || slices.Contains(langs, l) || slices.Contains(none, l):
@@ -594,90 +593,31 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 	return renewed, o, now, err
 }
 
-// AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
-// findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
-// (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
-func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
-	found, line, _ := k.afterChange(x, p)
-	return found, line
-}
-
-// afterChange is AfterChange, with the error of a tree that go cannot list. In the middle of an edit that is no reason to speak.
-func (k *Kept) afterChange(x sio.IO, p string) ([]api.Finding, string, error) {
-	found, err := k.pending(x, p)
-	if no := (noStart{}); errors.As(err, &no) { // the daemon knows the PATH of a session from its start only
-		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
-			"; when go is there: start a new session, which gives SE its PATH)", nil
-	}
-	return found, effectiveMode(x).Line(len(found)), err
-}
-
-// EditWait is how long the answer to an edit waits for the tests that the edit affects. Go says it in tens of
-// milliseconds as a rule, but its first list can take half a minute on a machine that looks at each file it opens.
-const EditWait = time.Second
-
-// Soon is AfterChange for the daemon, which lives on after the hook. An answer that is not there within EditWait does not
-// hold the agent: the line says that it comes, and late gets it then, once. It is looked up anew before that, for the
-// agent can have run the tests since.
-func (k *Kept) Soon(x sio.IO, p string, late func(found []api.Finding, line string)) ([]api.Finding, string) {
-	type said struct {
-		found []api.Finding
-		line  string
-		err   error
-	}
-	look := func() (s said) {
-		if broke := host.Caught(func() { s.found, s.line, s.err = k.afterChange(x, p) }); broke != nil {
-			s.err = broke
-		}
-		return s
-	}
-	got := make(chan said, 1)
-	go func() { got <- look() }()
-	select {
-	case s := <-got:
-		return s.found, s.line
-	case <-x.Clock.After(EditWait):
-	}
-	go func() {
-		<-got
-		s := look()
-		if s.err != nil {
-			s.line = "SE cannot say which tests the change of " + p + " affects (" + s.err.Error() + "); remedy: se test, which runs them"
-		}
-		late(s.found, s.line)
-	}()
-	return nil, "[SE] not checked yet: which tests the change of " + p + " affects. SE looks on, and says it with one of your next calls"
-}
-
-// effectiveMode reads the mode from settings/effective on the hub as the instance checks.
-func effectiveMode(x sio.IO) Mode {
-	if x.Hub != nil {
-		if port, err := x.Hub.Port(sentinelname.ModuleName); err == nil {
-			if v, err := port.Read(SettingsName); err == nil {
-				return ReadMode(v)
-			}
-		}
-	}
-	return ReadMode(sio.Value{Name: SettingsName})
-}
-
-// pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run. A test
+// AfterEdit gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
+// inputs (F27): the PostToolUse hook reports them. look are the files as the edits before saw them, which it reads the packages from. None outside an SE project, and with the error when go does not run. A test
 // that the work adds has none until it ran once: whoever writes it can have no pass yet. se push runs it in any case.
-func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
-	if language(p) != "go" || state.Mode(x) != "SE" {
+func (k *Listings) AfterEdit(x sio.IO, look sio.Files, p string) ([]api.Finding, error) {
+	if Language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
 	last := runs(x.Files)
-	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last), kept: k}
 	y := x
-	y.Files = k.view(x, p)
-	r, err := goTests(y, s)
+	y.Files = look
+	r, err := goTests(y, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last), kept: k})
 	if err != nil {
 		return nil, err
 	}
 	r.Tests = slices.DeleteFunc(r.Tests, func(t Result) bool { return !ranIn(last, t.ID) && added(x, t.ID) })
 	return slices.DeleteFunc(leveled(x, findings(r.Tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
+}
+
+// Open gives the ids of the Go tests that the changed files affect and that have no pass kept for their inputs now.
+func Open(x sio.IO, changed []string) []string {
+	r, err := goTests(x, selection{changed: changed, fresh: true, work: true, dry: true, passed: passed(x.Files)})
+	if err != nil {
+		return nil
+	}
+	return slices.Compact(slices.Sorted(slices.Values(r.ids("pending"))))
 }
 
 // ranIn says whether one of the runs has a result of the test id.

@@ -88,7 +88,7 @@ func TestFailedSuiteTestOpensUsers(t *testing.T) {
 func TestPendingSkipsClosedUser(t *testing.T) {
 	x, runs := keptSuitePass(t, map[string]bool{})
 	n := len(*runs)
-	if f := pending(new(Kept), x, "c/c.go"); len(f) != 0 || len(*runs) != n {
+	if f := pending(new(Listings), x, "c/c.go"); len(f) != 0 || len(*runs) != n {
 		t.Fatalf("%+v %q", f, (*runs)[n:])
 	}
 }
@@ -127,7 +127,7 @@ func TestContractChangeSelectsBothSides(t *testing.T) {
 			t.Errorf("module.yaml %v: %+v %v\n%s", manifest, o, err, all)
 		}
 		// The hook after an edit opens no test of a user: it says what the edited file itself touches.
-		if f := pending(new(Kept), x, "c/contract_test.go"); len(f) > 1 {
+		if f := pending(new(Listings), x, "c/contract_test.go"); len(f) > 1 {
 			t.Errorf("module.yaml %v: the hook opened %+v", manifest, f)
 		}
 	}

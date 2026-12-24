@@ -123,7 +123,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 		x, tree, _, fail := broken(t)
 		clear(fail)
 		_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
-		if err := checks.Apply(x, pending(new(Kept), x, "b/b.go")); err != nil {
+		if err := checks.Apply(x, pending(new(Listings), x, "b/b.go")); err != nil {
 			t.Fatal(err)
 		}
 		if got := openTests(t, x); !strings.Contains(got, "TestB has no pass") {

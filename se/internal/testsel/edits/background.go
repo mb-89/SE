@@ -1,4 +1,4 @@
-package testsel
+package edits
 
 // background.go is CK3.3: the owner of the findings, which runs while checks.background is on, and background runs of
 // the open tests (F29.d). SE runs an open test by itself only when the
@@ -8,6 +8,7 @@ package testsel
 // the open tests of the quiet files whose other inputs are quiet too.
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"maps"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/testsel"
 )
 
 // The settings of background runs (manifest of Checks) and the names the element reads (the wiring: checks.clock,
@@ -130,7 +132,7 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	}
 	now := b.x.Clock.Now()
 	var quiet, busy []string
-	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return language(p) != "go" })
+	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return testsel.Language(p) != "go" })
 	b.look(changed, gos, now)
 	for _, p := range gos {
 		if now.Sub(b.seen[p].at) >= m.Quiet {
@@ -142,9 +144,9 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	if len(quiet) == 0 {
 		return nil, nil
 	}
-	ids := b.open(quiet)
+	ids := testsel.Open(b.x, quiet)
 	if len(busy) > 0 {
-		held := b.open(busy)
+		held := testsel.Open(b.x, busy)
 		ids = slices.DeleteFunc(ids, func(id string) bool { return slices.Contains(held, id) })
 	}
 	state := stateOf(b.seen)
@@ -163,15 +165,6 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	return ids, nil
 }
 
-// open gives the ids of the open tests that the files ps affect: no pass kept for their inputs now.
-func (b *Background) open(ps []string) []string {
-	r, err := goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passed(b.x.Files)})
-	if err != nil {
-		return nil
-	}
-	return slices.Compact(slices.Sorted(slices.Values(r.ids("pending"))))
-}
-
 // look forgets the files seen that are no longer changed, and notes for each of ps its content and when that content
 // was first seen.
 func (b *Background) look(changed, ps []string, now time.Time) {
@@ -183,7 +176,7 @@ func (b *Background) look(changed, ps []string, now time.Time) {
 	for _, p := range ps {
 		h := "gone"
 		if data, err := b.x.Files.Read(p); err == nil {
-			h = hash(data)
+			h = fmt.Sprintf("%x", sha256.Sum256(data))
 		}
 		if b.seen[p].hash != h { // a file not seen yet has no hash
 			b.seen[p] = touch{hash: h, at: now}
@@ -191,13 +184,13 @@ func (b *Background) look(changed, ps []string, now time.Time) {
 	}
 }
 
-// stateOf is one hash of the changed files seen, with their hashes: the state of the inputs.
+// stateOf is the changed files seen, with their hashes: the state of the inputs.
 func stateOf(seen map[string]touch) string {
 	var b strings.Builder
 	for _, p := range slices.Sorted(maps.Keys(seen)) {
 		fmt.Fprintf(&b, "%s %s\n", p, seen[p].hash)
 	}
-	return hash([]byte(b.String()))
+	return b.String()
 }
 
 // Start runs the element on its port (instance checks): at the start and at each clock/minute it reads

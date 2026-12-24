@@ -12,6 +12,7 @@ import (
 	"se/internal/module/world"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/testsel"
+	"se/internal/testsel/edits"
 )
 
 // Run is the part of the Checks module (MOD1.9.2 H2): its background work in each workspace (CK3.3 L1, L2). In
@@ -53,7 +54,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	}
 	x.Files = files.Patient(x.Files) // it reads the whole project, in the background
 	x = gate.For(sentinelname.ModuleName, x)
-	b := testsel.NewBackground(x)
+	b := edits.NewBackground(x)
 	var stopOwner func()
 	b.Checks = func(on bool) {
 		switch {

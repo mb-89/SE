@@ -127,7 +127,7 @@ func TestAffectedNoPassThenCloses(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "pass"))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-	found := pending(new(Kept), x, "c/c.go")
+	found := pending(new(Listings), x, "c/c.go")
 	if len(found) != 1 || found[0].Rule != AffectedRule || found[0].Severity != "error" || found[0].Path != "b/b_test.go" {
 		t.Fatalf("pending: %+v", found)
 	}
@@ -152,7 +152,7 @@ func TestANewTestWaitsForItsFirstRun(t *testing.T) {
 	p.TeachProgram("go", sequence(&runs, "fail"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n\nfunc TestBNew(t *testing.T) {}\n"))
 	names := func() (out []string) {
-		for _, f := range pending(new(Kept), x, "b/b_test.go") {
+		for _, f := range pending(new(Listings), x, "b/b_test.go") {
 			name, _, _ := strings.Cut(f.Cause, " ")
 			out = append(out, name)
 		}
@@ -260,13 +260,13 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 		of := func(rule, level string) msg.Message {
 			return &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: "rule." + rule + ".level", Value: level, Source: "project", By: "person", Why: "x"}
 		}
-		if err := port.Write(SettingsName, of(AffectedRule, c.pending), of(FlakyRule, c.flaky)); err != nil {
+		if err := port.Write("settings/effective", of(AffectedRule, c.pending), of(FlakyRule, c.flaky)); err != nil {
 			t.Fatal(err)
 		}
 		var runs []string
 		p.TeachProgram("go", sequence(&runs, "fail", "pass"))
 		_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-		if err := checks.Apply(x, pending(new(Kept), x, "c/c.go")); err != nil {
+		if err := checks.Apply(x, pending(new(Listings), x, "c/c.go")); err != nil {
 			t.Fatal(err)
 		}
 		if got := openOf(t, x, AffectedRule); !slices.Equal(got, c.want[0]) {

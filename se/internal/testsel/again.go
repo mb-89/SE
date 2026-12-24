@@ -39,7 +39,7 @@ func (o *Outcome) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
 		file := fileOf(id)
-		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || language(file) != lang || o.has(id) || settled(o.Left[id]) {
+		if _, err := x.Files.Read(file); errors.Is(err, sio.ErrNotFound) || Language(file) != lang || o.has(id) || settled(o.Left[id]) {
 			continue
 		}
 		if lang != "go" { // pytest stops at a name that is gone, and Jest takes files

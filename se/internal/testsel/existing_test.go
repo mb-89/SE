@@ -61,7 +61,7 @@ func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 		if n := o.Notes[0]; !strings.HasPrefix(n.Cause, "javascript tests not run: jest ") || !strings.Contains(n.Remedy, command) {
 			t.Errorf("%+v; want a warning that names jest, with the test command as its remedy", n)
 		}
-		if why := o.Unproven([]string{"web/a.test.js"}); !strings.HasPrefix(why, "the tests did not run: jest does not start: ") && !strings.HasPrefix(why, "the tests did not run: jest is the batch file ") {
+		if why := o.unproven([]string{"web/a.test.js"}); !strings.HasPrefix(why, "the tests did not run: jest does not start: ") && !strings.HasPrefix(why, "the tests did not run: jest is the batch file ") {
 			t.Errorf("a push says %q; want the name of the tool", why)
 		}
 	})

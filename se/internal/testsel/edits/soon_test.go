@@ -1,4 +1,4 @@
-package testsel
+package edits
 
 import (
 	"strings"
@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/programs"
+	"se/internal/testsel"
 )
 
 // told is what an edit hears, at once or late.
@@ -60,13 +61,11 @@ func TestAnEditDoesNotWaitForASlowGo(t *testing.T) {
 			x, _, _, clk := goWorld(t)
 			p := programs.NewFake()
 			x.Programs = p
-			var runs []string
-			passes := goPasses(&runs, nil)
 			hang, hangs := make(chan bool), make(chan bool)
 			var lists atomic.Int32
 			p.TeachProgram("go", func(args []string, dir string) sio.Result {
 				if args[0] != "list" {
-					return passes(args, dir)
+					return goAnswers(args, dir)
 				}
 				if lists.Add(1) == 1 {
 					close(hangs)
@@ -94,7 +93,7 @@ func TestAnEditDoesNotWaitForASlowGo(t *testing.T) {
 				t.Errorf("%d starts of go list and %d late answers before the first one ended; want 1 and 0", n, len(late))
 			}
 			if c.ran {
-				if a := Test(x, []string{"--all"}, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "3 passed") {
+				if a := testsel.Test(x, []string{"--all"}, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "3 passed") {
 					t.Fatalf("se test: %+v", a)
 				}
 			}
