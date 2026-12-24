@@ -33,6 +33,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
@@ -555,7 +556,7 @@ func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
 		return out
 	}
-	lost, err := state.Restored(x, ev.Chat)
+	lost, err := state.Restored(x, ev.Chat, settings.Replay)
 	switch {
 	case err == nil:
 		d.back.Store(ev.Chat, true)

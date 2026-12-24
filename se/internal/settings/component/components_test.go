@@ -1,6 +1,7 @@
-package settings
+package component
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -36,7 +37,7 @@ func newWorld(t *testing.T, seYAML string) *world {
 		}
 	}
 	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, VCS: g}}
-	w.write(ProjectFile, seYAML)
+	w.write(sio.ProjectFile, seYAML)
 	return w
 }
 
@@ -52,7 +53,7 @@ func (w *world) write(p, s string) {
 func (w *world) release(owner, name, version, deps string) string {
 	fs := map[string]string{MarkFile: "name: " + name + "\nhelp: the " + name + " component\n"}
 	if deps != "" {
-		fs[ProjectFile] = deps
+		fs[sio.ProjectFile] = deps
 	}
 	return w.g.Release("/srv/"+owner+"/"+name+".git", "v"+version, fs)
 }
@@ -61,7 +62,7 @@ func (w *world) release(owner, name, version, deps string) string {
 func (w *world) workingCopy(dir, name, deps string) {
 	w.write("/w/"+dir+"/"+MarkFile, "name: "+name+"\n")
 	if deps != "" {
-		w.write("/w/"+dir+"/"+ProjectFile, deps)
+		w.write("/w/"+dir+"/"+sio.ProjectFile, deps)
 	}
 }
 
@@ -190,6 +191,52 @@ func TestNoMarkIsNoComponent(t *testing.T) {
 	}
 }
 
+// C-4: only v<major>.<minor>.<patch> is the tag of a release, so no two tags are of one version.
+func TestOnlyTheTagOfAReleaseCounts(t *testing.T) {
+	w := newWorld(t, "components:\n  obs: {version: \"^4.0\"}\n")
+	id := w.release("a", "obs", "4.2.3", "")
+	w.g.Release("/srv/a/obs.git", "vv4.2.3", map[string]string{"README.md": "no mark\n"})
+	w.release("a", "obs", "v4.9.0", "")
+	p := w.plan()
+	clean(t, p)
+	if it, _ := planned(p, "obs"); it.Version != "4.2.3" || it.Commit != id {
+		t.Fatalf("obs %+v, want 4.2.3 of the tag v4.2.3", it)
+	}
+}
+
+// second is the files of a clone where another setup writes its own tag right after the first write here.
+type second struct {
+	sio.Files
+	done bool
+}
+
+func (f *second) Write(p string, b []byte, by string) error {
+	err := f.Files.Write(p, b, by)
+	if err == nil && p == LocalFile && !f.done {
+		f.done = true
+		err = f.Files.Write(p, []byte("components:\n  obs: {editable: ../obs}\n  vale: {editable: ../vale}\n"), by)
+	}
+	return err
+}
+
+// A refused tag goes again alone: the tag that another setup wrote meanwhile stays, and so does the one that was there before.
+func TestARefusedTagGoesAlone(t *testing.T) {
+	for before, want := range map[string]string{"": "map[vale:../vale]", "components:\n  obs: {editable: ../old}\n": "map[obs:../old vale:../vale]"} {
+		w := newWorld(t, "components:\n  style: {version: \"^1.0\"}\n") // it names no obs
+		w.workingCopy("obs", "obs", "")
+		if before != "" {
+			w.write(LocalFile, before)
+		}
+		w.x.Files = &second{Files: w.tree}
+		if _, r := SetEditable(w.x, root, "/w/obs", "../obs"); r == nil {
+			t.Fatal("obs, which no list names, is tagged")
+		}
+		if tags, _ := Tags(w.x); fmt.Sprint(tags) != want {
+			t.Errorf("the tags %v, want %s", tags, want)
+		}
+	}
+}
+
 // C-5: one version per name. Pins with no common release are refused, naming both paths and pins; pins with one
 // get it.
 func TestPinsWithNoCommonRelease(t *testing.T) {
@@ -279,7 +326,7 @@ func TestLockMetIsNotResolvedAgain(t *testing.T) {
 	if p := w.pin(); w.lock().Components["obs"].Commit != id {
 		t.Fatalf("lock moved to %+v; the pin ^4.0 met 4.0.0 already", p.Items)
 	}
-	w.write(ProjectFile, "components:\n  obs: {version: \"^4.1\"}\n")
+	w.write(sio.ProjectFile, "components:\n  obs: {version: \"^4.1\"}\n")
 	w.pin()
 	if got := w.lock().Components["obs"]; got.Version != "4.2.0" || got.Commit != newer {
 		t.Fatalf("lock %+v, want 4.2.0: the new pin ^4.1 does not admit 4.0.0", got)
@@ -390,15 +437,15 @@ func TestEditableOnlyInLocalFile(t *testing.T) {
 		want            []string
 	}{
 		{name: "editable in se.yaml", se: "components:\n  obs: {version: \"^4.0\", editable: ../obs}\n",
-			want: []string{ProjectFile, "editable", LocalFile}},
+			want: []string{sio.ProjectFile, "editable", LocalFile}},
 		{name: "another key in se.local.yaml", local: "rule:\n  links: off\n",
-			want: []string{LocalFile, "rule", ProjectFile}},
+			want: []string{LocalFile, "rule", sio.ProjectFile}},
 		{name: "another field in se.local.yaml", local: "components:\n  obs: {editable: ../obs, version: \"^5\"}\n",
 			want: []string{LocalFile, "version"}},
 		{name: "tracked se.local.yaml", local: "components:\n  obs: {editable: ../obs}\n", commit: true,
 			want: []string{LocalFile, "git rm --cached"}},
 		{name: "a name outside the tree", local: "components:\n  vale: {editable: ../vale}\n",
-			want: []string{"vale", ProjectFile}},
+			want: []string{"vale", sio.ProjectFile}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			se := c.se
@@ -448,13 +495,19 @@ func TestSEEditableInItsOwnClone(t *testing.T) {
 // The pin syntax of old SE (docs/modules.md): caret, tilde, a partial version, an exact one, and a list of bounds.
 func TestPinSyntax(t *testing.T) {
 	for pin, cases := range map[string]map[string]bool{
-		"^4.0":     {"4.0.0": true, "4.9.9": true, "5.0.0": false, "3.9.9": false},
-		"^0.4":     {"0.4.0": true, "0.4.9": true, "0.5.0": false},
-		"~1.4.2":   {"1.4.2": true, "1.4.9": true, "1.5.0": false, "1.4.1": false},
-		"~4.1":     {"4.1.0": true, "4.2.0": false},
-		"1.4":      {"1.4.0": true, "1.4.7": true, "1.5.0": false},
-		"1.4.2":    {"1.4.2": true, "1.4.3": false},
-		">=1.2,<2": {"1.2.0": true, "1.9.9": true, "2.0.0": false, "1.1.9": false},
+		"^4.0":      {"4.0.0": true, "4.9.9": true, "5.0.0": false, "3.9.9": false},
+		"^0.4":      {"0.4.0": true, "0.4.9": true, "0.5.0": false},
+		"~1.4.2":    {"1.4.2": true, "1.4.9": true, "1.5.0": false, "1.4.1": false},
+		"~4.1":      {"4.1.0": true, "4.2.0": false},
+		"1.4":       {"1.4.0": true, "1.4.7": true, "1.5.0": false},
+		"1.4.2":     {"1.4.2": true, "1.4.3": false},
+		">=1.2,<2":  {"1.2.0": true, "1.9.9": true, "2.0.0": false, "1.1.9": false},
+		">1.2":      {"1.2.0": false, "1.2.1": true, "2.0.0": true, "1.1.9": false},
+		"<=1.4":     {"1.4.0": true, "1.4.1": false, "0.0.1": true},
+		"=1.4.2":    {"1.4.2": true, "1.4.3": false, "1.4.1": false},
+		"=1.4":      {"1.4.0": true, "1.4.1": false},
+		"^1.2,<1.5": {"1.2.0": true, "1.4.9": true, "1.5.0": false, "1.1.9": false},
+		"<1.5,>1.2": {"1.2.0": false, "1.2.1": true, "1.4.9": true, "1.5.0": false},
 	} {
 		r, err := parsePin(pin)
 		if err != nil {
@@ -495,7 +548,7 @@ func TestLockFileShape(t *testing.T) {
 
 // TF2: an entry with a hash is a tool file, which the module toolfile reads: it is no component to install and no fault.
 func TestAToolFileIsNoComponentToInstall(t *testing.T) {
-	list, probs := readList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), ProjectFile)
+	list, probs := ReadList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), sio.ProjectFile)
 	if len(probs) != 0 || len(list) != 1 || list[0].Name != "a" {
 		t.Errorf("%+v %v; want a alone, and no problem", list, probs)
 	}

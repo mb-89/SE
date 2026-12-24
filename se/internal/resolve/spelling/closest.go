@@ -7,10 +7,10 @@ func Closest(name string, names []string) []string {
 	best, out := -1, []string(nil)
 	for _, n := range names {
 		d := Distance(name, n)
-		switch {
-		case best < 0 || d < best:
-			best, out = d, []string{n}
-		case d == best:
+		if best < 0 || d < best {
+			best, out = d, nil
+		}
+		if d == best {
 			out = append(out, n)
 		}
 	}

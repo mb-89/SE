@@ -1,4 +1,4 @@
-package settings
+package component
 
 import (
 	"errors"
@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/settings/settingsfile"
 )
 
 // This file writes the editable tags of se.local.yaml (ST1.7, F11.j): which folder of this machine stands for a component
@@ -20,110 +21,93 @@ import (
 // is the path as the tag shows it. A folder with no mark, a component that no list of the project names, and a
 // se.local.yaml that Git tracks are refused, and nothing changes then.
 func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
-	remedy := "name the folder of a component, with its " + MarkFile + " (name: <its name>)"
-	b, err := x.Files.Read(path + "/" + MarkFile)
-	var mark struct {
-		Name string `yaml:"name"`
+	bad := func(cause, exp string) (string, *msg.Refusal) {
+		return "", msg.Refuse(errid.SettingsComponentCopy, cause, exp, "name the folder of a component, with its "+MarkFile+" (name: <its name>)")
 	}
+	b, err := x.Files.Read(path + "/" + MarkFile)
+	name := marked(b)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
-		return "", msg.Refuse(errid.SettingsComponentCopy, written+" holds no "+MarkFile, "the folder of a component on this machine", remedy)
+		return bad(written+" holds no "+MarkFile, "the folder of a component on this machine")
 	case err != nil:
-		return "", msg.Refuse(errid.SettingsComponentCopy, written+" cannot be read: "+err.Error(), "a folder that SE can read", remedy)
-	case yaml.Unmarshal(b, &mark) != nil || mark.Name == "":
-		return "", msg.Refuse(errid.SettingsComponentCopy, MarkFile+" of "+written+" gives no name", "a "+MarkFile+" with name: <name>", remedy)
+		return bad(written+" cannot be read: "+err.Error(), "a folder that SE can read")
+	case name == "":
+		return bad(MarkFile+" of "+written+" gives no name", "a "+MarkFile+" with name: <name>")
 	}
-	old, probs := readLocal(x)
+	old, probs := Tags(x)
 	if len(probs) > 0 {
 		return "", probs[0]
 	}
-	before, had := old[mark.Name]
-	if err := writeTag(x, mark.Name, written); err != nil {
-		return "", unwritten(err)
+	if r := writeTag(x, name, written); r != nil {
+		return "", r
 	}
 	for _, p := range Editable(x, root).Refused {
-		if had {
-			_ = writeTag(x, mark.Name, before)
-		} else {
-			_ = writeTag(x, mark.Name, "")
-		}
+		_ = writeTag(x, name, old[name])           // its own tag alone: another setup can have written one meanwhile
 		if p.ID == errid.SettingsComponentUnused { // the tag went again, so the refusal does not send anybody to it
-			p = msg.Refuse(p.ID, ProjectFile+" does not name "+mark.Name, "the project names each component that it uses",
-				"write this line under components: in "+ProjectFile+", yourself in an editor, for no agent may:   "+mark.Name+`: {version: "^1.0"}; then the same command again`)
+			p = msg.Refuse(p.ID, sio.ProjectFile+" does not name "+name, "the project names each component that it uses",
+				"write this line under components: in "+sio.ProjectFile+", yourself in an editor, for no agent may:   "+name+`: {version: "^1.0"}; then the same command again`)
 		}
 		return "", p
 	}
-	return mark.Name, nil
+	return name, nil
 }
 
 // DropEditable takes the tag of the component name out of se.local.yaml. It says whether there was one. A file with no tag
 // left goes.
 func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
-	tags, probs := readLocal(x)
+	tags, probs := Tags(x)
 	if len(probs) > 0 {
 		return false, probs[0]
 	}
 	if _, ok := tags[name]; !ok {
 		return false, nil
 	}
-	if err := writeTag(x, name, ""); err != nil {
-		return false, unwritten(err)
-	}
-	return true, nil
+	r := writeTag(x, name, "")
+	return r == nil, r
 }
-
-// Tags gives the editable tags of the clone: the name of each component, with its folder as the tag writes it.
-func Tags(x sio.IO) (map[string]string, []*msg.Refusal) { return readLocal(x) }
 
 // On says whether the project has the component name switched on: the setting component.<name>.
 func On(x sio.IO, name string) bool {
-	b, _ := x.Files.Read(ProjectFile)
-	es, _ := ParseProject(b)
+	b, _ := x.Files.Read(sio.ProjectFile)
+	es, _ := settingsfile.ParseProject(b)
 	v := es["component."+name].Value
 	return v != "off" && v != false
 }
 
-func unwritten(err error) *msg.Refusal {
-	return msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be written: "+err.Error(), LocalFile+" at the top of the project can be written",
-		"check the rights of the folder, then the same command again")
-}
-
-// writeTag writes the tag of the component name; an empty path takes it out.
-func writeTag(x sio.IO, name, written string) error {
-	tags, _ := readLocal(x)
-	if tags == nil {
-		tags = map[string]string{}
-	}
-	tags[name] = written
-	entries := map[string]map[string]string{}
+// writeTag writes the tag of the component name beside the others that are there now; an empty path takes it out. With no tag the file goes.
+func writeTag(x sio.IO, name, written string) *msg.Refusal {
+	entries := map[string]map[string]string{name: {"editable": written}}
+	tags, _ := Tags(x)
 	for n, p := range tags {
-		if p != "" {
+		if n != name {
 			entries[n] = map[string]string{"editable": p}
 		}
 	}
-	if len(entries) == 0 {
-		err := x.Files.Remove(LocalFile, Owner)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil
-		}
-		return err
+	if written == "" {
+		delete(entries, name)
 	}
 	b, err := yaml.Marshal(map[string]any{"components": entries})
-	if err != nil {
-		return err
+	if err == nil && len(entries) > 0 {
+		err = x.Files.Write(LocalFile, b, settingsfile.ModuleName)
+	} else if err == nil {
+		err = x.Files.Remove(LocalFile, settingsfile.ModuleName)
 	}
-	return x.Files.Write(LocalFile, b, Owner)
+	if err == nil || len(entries) == 0 && errors.Is(err, sio.ErrNotFound) {
+		return nil
+	}
+	return msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be written: "+err.Error(), LocalFile+" at the top of the project can be written",
+		"check the rights of the folder, then the same command again")
 }
 
 // RunOf gives the program and its first words that start the component in the folder dir, absolute, from the line run: of its
 // section runme:, as its RUNME.cmd reads it. ok is false for a folder with no such section: it has only content.
 func RunOf(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) {
-	b, err := x.Files.Read(dir + "/" + ProjectFile)
+	b, err := x.Files.Read(dir + "/" + sio.ProjectFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, false, nil
 	}
 	bad := func(cause, remedy string) ([]string, bool, *msg.Refusal) {
-		return nil, true, msg.Refuse(errid.SettingsComponentCopy, ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
+		return nil, true, msg.Refuse(errid.SettingsComponentCopy, sio.ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
 	}
 	var top struct {
 		Runme *struct {

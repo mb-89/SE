@@ -14,15 +14,14 @@ import (
 // none. The language server (CK6.1) offers them in the editor.
 func Complete(p Project, names msg.Names, modules []*Manifest, key string) []string {
 	mod, local, _ := strings.Cut(key, ".")
-	var spec msg.Port
-	found := false
+	var port Port
 	for _, m := range modules {
-		if pt, ok := m.Ports[local]; ok && m.Element == mod {
-			s, cause := msg.ParsePort(pt.Port, pt.Relies)
-			spec, found = s, cause == ""
+		if m.Element == mod {
+			port = m.Ports[local]
 		}
 	}
-	if !found {
+	spec, cause := msg.ParsePort(port.Port, port.Relies)
+	if cause != "" {
 		return nil
 	}
 	value := spec.Dir == msg.DirOut || spec.Dir == msg.DirIn

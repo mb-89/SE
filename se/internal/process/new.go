@@ -9,7 +9,7 @@ import (
 	"se/internal/keep"
 	"se/internal/msg"
 	registry "se/internal/resolve"
-	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 )
 
 // Module gives the starter of se new --module (state.Starter, PS6.1). A module is an SE project whose se.yaml has the
@@ -38,7 +38,7 @@ func Module(name string) (func(f sio.Files) ([]string, error), error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := keep.Replace(f, sio.ProjectFile, settings.ModuleName, b, now); err != nil {
+		if err := keep.Replace(f, sio.ProjectFile, settingsfile.ModuleName, b, now); err != nil {
 			return nil, err
 		}
 		const skills = "skills/.gitkeep"
