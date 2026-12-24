@@ -102,11 +102,8 @@ func decodeEntry(kind string, b []byte) (entry, error) {
 	return e, nil
 }
 
-// file gives the overlay as obs's overlay file; no overlay gives nothing.
+// file gives the overlay as obs's overlay file.
 func (o *overlay) file() []byte {
-	if o == nil {
-		return nil
-	}
 	of := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
 	for _, e := range o.entries {
 		of[e.kind] = append(of[e.kind], e.raw)

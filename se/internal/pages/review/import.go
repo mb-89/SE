@@ -107,7 +107,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (rep Report, err error) {
 		return rep, refuse("no copy was taken (%s); expected saved copies of %s; remedy: give the copies of this page, as the browser saved them",
 			strings.Join(why, "; "), p.Name)
 	}
-	stored, err := in.stored()
+	sets, err := in.stored()
 	if err != nil {
 		return rep, err
 	}
@@ -115,29 +115,26 @@ func (in *Intake) Import(p Page, copies [][]byte) (rep Report, err error) {
 	if err != nil {
 		return rep, err
 	}
-	owner := map[string]string{}
-	for pr, o := range stored {
+	owner, old, files := map[string]string{}, map[string]entry{}, map[string][]byte{} // the store as it was
+	for pr, o := range sets {
+		files[pr] = o.file()
 		for _, e := range o.entries {
-			owner[e.id] = pr
+			owner[e.id], old[e.id] = pr, e
 		}
 	}
 
-	// Place each comment, then add the entries to their authors' stored sets.
-	final := map[string]*overlay{}
+	// Place each comment, then add the entries to their authors' sets.
+	came := map[string]bool{}
 	for _, id := range order {
 		it := merged[id]
 		pr := fileNameForm(it.author)
 		if o, ok := owner[id]; ok && o != pr {
 			return rep, refuse("the entry %s is %s's; expected only entries of %s; remedy: give a new entry a new id", id, o, pr)
 		}
-		o := final[pr]
-		if o == nil {
-			o = &overlay{principal: pr}
-			if s := stored[pr]; s != nil {
-				o.names, o.entries = slices.Clone(s.names), slices.Clone(s.entries)
-			}
-			final[pr] = o
+		if came[pr] = true; sets[pr] == nil {
+			sets[pr] = &overlay{principal: pr}
 		}
+		o := sets[pr]
 		at := slices.IndexFunc(o.entries, func(e entry) bool { return e.id == id })
 		if at >= 0 && entryTime(o.entries[at].raw).After(entryTime(it.raw)) {
 			continue // the stored version is later
@@ -162,26 +159,18 @@ func (in *Intake) Import(p Page, copies [][]byte) (rep Report, err error) {
 			o.entries = append(o.entries, e)
 		}
 	}
-	all := maps.Clone(stored)
-	maps.Copy(all, final)
-	var files [][]byte
-	for _, o := range all {
+	var together [][]byte
+	for _, o := range sets {
 		o.sort()
-		files = append(files, o.file())
+		together = append(together, o.file())
 	}
-	if err := check.CheckSets(files); err != nil {
+	if err := check.CheckSets(together); err != nil {
 		return rep, err
 	}
 
-	comments, principals := commentsOf(all), slices.Sorted(maps.Keys(final))
+	comments, principals := commentsOf(sets), slices.Sorted(maps.Keys(came))
 	for _, pr := range principals {
-		old := map[string]entry{}
-		if stored[pr] != nil {
-			for _, e := range stored[pr].entries {
-				old[e.id] = e
-			}
-		}
-		for _, e := range final[pr].entries {
+		for _, e := range sets[pr].entries {
 			before, known := old[e.id]
 			if known && same(before, e) {
 				rep.Same++
@@ -205,7 +194,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (rep Report, err error) {
 		}
 	}
 	for _, pr := range principals {
-		if b := final[pr].file(); !bytes.Equal(b, stored[pr].file()) {
+		if b := sets[pr].file(); !bytes.Equal(b, files[pr]) {
 			if err := in.Store.Write(fileName(pr), b); err != nil {
 				return rep, err
 			}
