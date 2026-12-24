@@ -41,9 +41,10 @@ func TestRealCostOfADay(t *testing.T) {
 		// The sentinel looks at each call whether the hooks of Git stand.
 		"the first shell call":     {0, 3, 2, 95},
 		"the first edit of a text": {0, 6, 2, 235},
-		// The look at a fresh clone can fall in here, when git did not see each file at the start.
+		// The look at a fresh clone can fall in here, when git did not see each file at the start: then git reads each file once more, in no
+		// start more. The five: go env, go list, git status, the lasting reader of Git, go env again.
 		// Go is asked for its packages and its settings, and SE notes what it read before and after: a push saves that later.
-		"the first edit of a Go file": {6, 1400, 8, 18500},
+		"the first edit of a Go file": {5, 1400, 8, 18500},
 		"the first se status":         {2, 13, 2, 75},
 		// The lasting reader of Git rests after a minute with no ask, and its new start, with 11 reads, can fall in here.
 		"the first se check of a file": {2, 30, 3, 165},
@@ -120,9 +121,16 @@ func newDay(t *testing.T, from string) day {
 	}
 	put(filepath.Join(tmp, "home", ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n")
 	r.env = slices.DeleteFunc(r.env, func(kv string) bool { return strings.HasPrefix(kv, "GIT_") }) // of the machine of this test
-	r.env = append(r.env, "GOFLAGS=", "GOTELEMETRY=off")
+	r.env = append(r.env, "GOFLAGS=")
 	for _, k := range []string{"GOCACHE", "GOMODCACHE"} { // a person's cache is warm
 		r.env = append(r.env, k+"="+strings.TrimSpace(output(t, "go", "env", k)))
+	}
+	// Once a day go starts itself for its telemetry, and that start is not SE's. Go takes the mode from its folder of settings only: a
+	// variable GOTELEMETRY changes nothing.
+	off := exec.Command("go", "telemetry", "off")
+	off.Env = r.env
+	if out, err := off.CombinedOutput(); err != nil {
+		t.Fatalf("go telemetry off: %v %s", err, out)
 	}
 	code, text := "a/a.go", "docs/d003.md"
 	if from != "" {

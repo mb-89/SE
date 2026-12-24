@@ -210,7 +210,7 @@ func (r *Real) look(index string) (tree, error) {
 	f, what := r.facts(), strings.Join(append([]string{index}, r.Local...), "\x00")
 	alone := func() (tree, error) {
 		began := r.begin(index)
-		git, _, done := r.ownIndex(index)
+		git, _, done := r.ownIndex(index, true)
 		defer done()
 		t, err := r.now(git)
 		if err == nil && t.sure && began != nil {
