@@ -446,9 +446,15 @@ func (e *Element) breaks(a *msg.Action, at Place) (out []line.Entry) {
 	sw, _ := e.switches(a.Session)
 	names := map[string]string{}
 	for name, r := range e.rules {
+		if slices.Contains(r.Doors, "command") { // it has its reader above, and its level can ask Git
+			continue
+		}
 		if l, _ := e.level(name, sw, at); l == resolve.LevelBlock {
 			names[r.ID] = name
 		}
+	}
+	if len(names) == 0 {
+		return nil
 	}
 	for _, x := range at.Breaks(at.Path(a.Paths[0]), a.Text, slices.Sorted(maps.Keys(names))) {
 		x.Rule = names[x.Rule]
