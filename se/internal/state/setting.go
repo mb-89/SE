@@ -153,7 +153,7 @@ func (s Schema) parse(key, text string) (any, error) {
 // settings/effective says.
 func (s Schema) value(key, text, why string) (any, error) {
 	v, err := s.parse(key, text)
-	if err == nil && settings.NeedsReason(key, v, s[key], why) {
+	if err == nil && settings.NeedsReason(v, s[key], why) {
 		return nil, fmt.Errorf("the guard %s is %s with no reason, so the layer below applies", key, text)
 	}
 	return v, err

@@ -403,7 +403,7 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 		}
 		return nil, msg.Refuse(errid.SettingsValue, fmt.Sprintf("%s sets %s to %v", where, p.Key, v), p.Key+" takes "+want, remedy)
 	}
-	if NeedsReason(p.Key, got, sc.Default(), why) {
+	if NeedsReason(got, sc.Default(), why) {
 		return nil, msg.Refuse(errid.SettingsNoReason,
 			where+" sets the guard "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
 			"a guard away from its default comes with a reason (why)",
@@ -415,7 +415,7 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 
 // NeedsReason says whether the value v of a layer does not apply because it has no reason: a rule that blocks by its default def
 // comes with one, when somebody turns it down.
-func NeedsReason(key string, v, def any, why string) bool {
+func NeedsReason(v, def any, why string) bool {
 	return def == resolve.LevelBlock && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
 }
 

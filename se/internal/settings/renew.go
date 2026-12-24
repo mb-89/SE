@@ -16,6 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // RenewName is the request that renews the old keys of the project.
@@ -42,7 +43,7 @@ func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool
 		old, part = rest[:i], rest[i+1:]
 	}
 	for _, x := range es {
-		if before && !x.Doors {
+		if before && !x.Doors || finding && !before && x.Level == resolve.LevelBlock { // one that refuses had never the key of a finding
 			continue
 		}
 		if (old == "" || old != x.Was && old != x.Name) && (finding || old != x.ID.String() || x.Fixed == "" && part != "on") {

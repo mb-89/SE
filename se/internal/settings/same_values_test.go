@@ -17,10 +17,6 @@ const sampleProject = `components:
         tests:
           quiet: 7
           background: "on"
-        guard:
-          no-example:
-            value: warn
-            why: the old requirements have no examples yet
       work:
         plan:
           deadline: "2027-01-31"
@@ -32,6 +28,10 @@ project:
 rule:
   chk-009:
     level: error
+  chk-120:
+    level:
+      value: warning
+      why: the old requirements have no examples yet
 `
 
 const sameValuesGolden = "testdata/same-values.json"

@@ -21,14 +21,14 @@ rule.dep-001.on: false
 rule.chk-020.on: false # a rule of now, too
 rule.chk-021.on: true
 rule.doc-003.level: {value: error, why: a page for customers, by: person}
-rule.chk-120.level: {value: "off", why: a spike, by: person}
+guard.no-example: {value: "off", why: a spike, by: person}
 my.own: 3 # nobody knows it
 components:
   se:
     config:
       checks:
         finding.prose.bluf: info
-        rule.prc-023.level: warning
+        guard.git.handover: warn
 `})
 	x.serve(t)
 	ms, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "person", Proof: "typed command"})
@@ -42,6 +42,7 @@ components:
 		"# the first release has no examples\nrule.chk-001.level: warning\n",
 		"rule.chk-002.level: {value: warning, why: old notes, by: person}\n",
 		"rule.chk-035.level: {value: \"off\", why: no tests yet, by: person}\n",
+		"rule.chk-120.level: {value: \"off\", why: a spike, by: person}\n", "rule.prc-023.level: warning\n",
 		"rule.chk-007.level: off\n", "rule.chk-016.level: info\n",
 		"rule.chk-020.level: off # a rule of now, too\n",
 		"rule.chk-009.level: {value: error, why: a page for customers, by: person}\n",
@@ -52,7 +53,7 @@ components:
 			t.Errorf("se.yaml has no %q:\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, "finding") || strings.Contains(got, "rule.chk-021") {
+	if strings.Contains(got, "finding") || strings.Contains(got, "guard") || strings.Contains(got, "rule.chk-021") {
 		t.Errorf("an old key stays:\n%s", got)
 	}
 	if a.Text != "renewed 10 of 11 old keys in se.yaml" || a.Lines[len(a.Lines)-1] != "my.own stays: SE has no key for it" {

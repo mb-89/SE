@@ -19,7 +19,7 @@ func params() []Param {
 		{Key: "plan.deadline", Schema: `string | *""`},
 		{Key: "workers.cap", Schema: `int | *2`},
 		{Key: "rule.links.level", Schema: `string | *"error"`},
-		{Key: "rule.chk-120.level", Schema: `*"on" | "off"`, Guard: true},
+		{Key: "rule.chk-120.level", Schema: `*"block" | "off"`, Guard: true},
 	}
 }
 
@@ -178,11 +178,11 @@ func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
 // T5: a guard above the default needs a reason; without one it stays where it was.
 func TestGuardNeedsWhy(t *testing.T) {
 	ss, probs := Resolve(params(), nil, project(t, "rule.chk-120.level: \"off\"\n"), nil)
-	if s := find(t, ss, "rule.chk-120.level"); s.Value != "on" || s.Source != "default" || len(probs) != 1 {
-		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Source, len(probs))
+	if s := find(t, ss, "rule.chk-120.level"); s.Value != "block" || s.Source != "default" || len(probs) != 1 {
+		t.Errorf("a guard off without why: %v (%s) with %d problems; want block (default) with 1", s.Value, s.Source, len(probs))
 	}
-	ss, probs = Resolve(params(), nil, project(t, `guard:
-  no-example:
+	ss, probs = Resolve(params(), nil, project(t, `rule:
+  chk-120.level:
     value: "off"
     why: the old requirements have no examples yet
 `), nil)
@@ -242,20 +242,22 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 			}
 		}
 		for _, g := range m.Rules {
+			if g.Fixed != "" {
+				continue
+			}
 			n++
-			if g.Fixed == "" && !keys["rule."+g.ID+".level"] {
-				t.Errorf("the sentinel rule %s of %s is not resolved", g.Name, m.Element)
+			if !keys["rule."+g.ID+".level"] {
+				t.Errorf("the rule %s of %s is not resolved", g.Name, m.Element)
 			}
 		}
 	}
 	for _, e := range errid.Rules() {
-		n++
 		if !keys["rule."+e.ID.String()+".level"] {
 			t.Errorf("the level of %s is not resolved", e.ID)
 		}
 	}
 	if n == 0 || len(ss) != n {
-		t.Errorf("%d settings for %d parameters, sentinel rules and rules of the register", len(ss), n)
+		t.Errorf("%d settings for %d parameters and rules", len(ss), n)
 	}
 	for _, key := range []string{"private.list"} { // PC1 reads it
 		if !keys[key] {
@@ -276,7 +278,7 @@ func TestComponentsKeyIsSkipped(t *testing.T) {
 // ER1.7: the person sets the level of each rule of the register, also of a module from outside SE. A setting with the ID of
 // before is refused with the new key, and one of an entry that is fixed with the reason why.
 func TestTheLevelOfARule(t *testing.T) {
-	outside := &msg.Item{Type: "item", V: 1, Path: "m/module.yaml", Template: "manifest/1", Fields: map[string]any{"element": "pump", "errors": []any{
+	outside := &msg.Item{Type: "item", V: 1, Path: "m/module.yaml", Template: "manifest/1", Fields: map[string]any{"element": "pump", "rules": []any{
 		map[string]any{"id": "pmp-001", "name": "pump.dry", "level": "warning", "was": "dry"},
 		map[string]any{"id": "pmp-002", "name": "pump.gone", "level": "error", "fixed": "there is no pump"}}}}
 	manifests := sio.Value{Messages: []msg.Message{outside}}
