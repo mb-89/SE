@@ -211,12 +211,12 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	// a form that comes back is asked for in the name of whoever sent it
 	_ = w.tree.Seed("back/form.html", append(w.requirement("", map[string]any{}, aRequirement("F2")), `<textarea id="se-comment">Too slow.</textarea>`...))
 	form := &msg.Request{Kind: Name, Actor: "person", Proof: "typed command", Session: "s-7", Args: map[string]any{"file": "back/form.html", "to": f1}}
-	if _, err := w.agent.Call(Name, form); err != nil || from.Session != "s-7" || from.Actor != "person" || from.Proof != "typed command" {
+	if ms, err := w.agent.Call(Name, form); err != nil || ms[0].(*msg.Answer).Link != f1 || from.Session != "s-7" || from.Actor != "person" || from.Proof != "typed command" {
 		t.Errorf("the comment of a form: %+v %v", from, err)
 	}
 	for _, bad := range []string{"docs/none.md", "../out.md"} {
-		if _, err := w.agent.Call(data.SnapshotName, &msg.Request{Kind: data.SnapshotName, Actor: "agent", Args: map[string]any{"page": bad}}); err == nil {
-			t.Errorf("%s goes out", bad)
+		if _, err := w.agent.Call(data.SnapshotName, &msg.Request{Kind: data.SnapshotName, Actor: "agent", Args: map[string]any{"page": bad}}); err == nil || !strings.Contains(err.Error(), bad) {
+			t.Errorf("%s goes out: %v", bad, err)
 		}
 	}
 }

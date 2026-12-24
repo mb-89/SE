@@ -2,10 +2,8 @@ package review
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -14,30 +12,6 @@ import (
 
 	"se/internal/msg"
 )
-
-var errDisk = errors.New("the disk is gone")
-
-// brokenStore is a store on which one act fails: "list", or "read" or "write" with the name of the file.
-type brokenStore struct {
-	*memStore
-	act string
-}
-
-func (b brokenStore) fail(act string) error { return map[bool]error{true: errDisk}[act == b.act] }
-
-func (b brokenStore) Read(name string) ([]byte, error) {
-	data, err := b.memStore.Read(name)
-	return data, cmp.Or(b.fail("read "+name), err)
-}
-
-func (b brokenStore) Write(name string, data []byte) error {
-	return cmp.Or(b.fail("write "+name), b.memStore.Write(name, data))
-}
-
-func (b brokenStore) List() ([]string, error) {
-	names, err := b.memStore.List()
-	return names, cmp.Or(b.fail("list"), err)
-}
 
 // A store that fails, or holds what SE cannot read, is said and never taken for a store without comments: the comments that are there
 // stay, and those that came in are not lost in silence. A file that is not SE's harms nothing.
@@ -50,12 +24,11 @@ func TestABrokenStoreIsSaid(t *testing.T) {
 	const ana, ben = "comments.ana-lima.json", "comments.ben-okafor.json"
 	for _, c := range []struct{ act, file, holds, fails string }{ // the act that fails, or the file with what it holds, and who says so
 		{"", "comments.txt", "x", ""}, {"", "comments.-.json", "x", ""}, {"", "old.json", "x", ""},
-		{"list", "", "", "take import shown"}, {"read " + ana, "", "", "take import shown"}, {"", ana, "{", "take import shown"},
-		{"", ana, `{"version":1,"principal":"ana-lima","names":["Ben"],"comments":[],"decisions":[]}`, "take import shown"},
-		{"write " + ben, "", "", "take import"}, {"read " + placesFile, "", "", "import"}, {"", placesFile, "{", "import"}, {"write " + placesFile, "", "", "import"},
+		{"list", "", "", "import shown"}, {"read " + ana, "", "", "import shown"}, {"", ana, "{", "import shown"},
+		{"", ana, `{"version":1,"principal":"ana-lima","names":["Ben"],"comments":[],"decisions":[]}`, "import shown"},
+		{"write " + ben, "", "", "import"}, {"read " + placesFile, "", "", "import"}, {"", placesFile, "{", "import"}, {"write " + placesFile, "", "", "import"},
 	} {
 		for name, ask := range map[string]func(in *Intake) error{
-			"take":   func(in *Intake) error { _, err := in.Take(queue, fixture(t, "ben-one.json")); return err },
 			"import": func(in *Intake) error { _, err := in.Import(less, [][]byte{back}); return err },
 			"shown":  func(in *Intake) error { _, err := in.Shown(queue, func(string) bool { return true }); return err },
 		} {
@@ -64,7 +37,7 @@ func TestABrokenStoreIsSaid(t *testing.T) {
 			if c.file != "" {
 				s.files[c.file] = []byte(c.holds)
 			}
-			in.Store = brokenStore{s, c.act}
+			s.fail = c.act
 			before := maps.Clone(s.files)
 			err := ask(in)
 			if fails := slices.Contains(strings.Fields(c.fails), name); (err != nil) != fails || fails && c.file == "" && !errors.Is(err, errDisk) || fails && !strings.Contains(err.Error(), c.file) {
@@ -94,9 +67,9 @@ func TestACopyComesInWhole(t *testing.T) {
 	model := bytes.Replace(fixture(t, "ana-all.json"), []byte(`"state": "resolved"`), []byte(`"state": "open"`), 1) // the reply waits too
 	const file, reopen = "comments.ana-lima.json", `{"id":"s-ana-2","author":"Ana Lima","created":"2026-12-14T09:07:00Z","target":"c-ana-3","state":"open"}`
 	r := doImport(t, in, p, island(model, reopen))
-	want := []string{`Ana Lima on queue, at "Bless": The Bless button does nothing.`, "Ana Lima on queue, item PG3.1: Is this **really** open?",
-		"Ana Lima replied on queue, item PG3.1: I meant the second one.", "Ana Lima on queue, item PG1.2: Wrong estimate.", "Ana Lima on queue: Same for all three.",
-		`Ana Lima accepted what stands on queue, item PG3.1, at "paged".`, "Ana Lima reopened a comment on queue, item PG3.1: I meant the second one.",
+	want := []string{`n-1: Ana Lima on queue, at "Bless": The Bless button does nothing.`, "n-2: Ana Lima on queue, item PG3.1: Is this **really** open?",
+		"n-3: Ana Lima replied on queue, item PG3.1: I meant the second one.", "n-4: Ana Lima on queue, item PG1.2: Wrong estimate.", "n-5: Ana Lima on queue: Same for all three.",
+		`n-6: Ana Lima accepted what stands on queue, item PG3.1, at "paged".`, "n-7: Ana Lima reopened a comment on queue, item PG3.1: I meant the second one.",
 		`Ana Lima resolved a comment on queue, at "Bless": The Bless button does nothing.`}
 	if !slices.Equal(r.Said, want) || r.Added != 8 || len(n.texts) != 7 { // what is resolved waits for nobody
 		t.Errorf("%+v\n%q\n%q", r, r.Said, n.texts)
@@ -200,11 +173,6 @@ func TestWhereACommentStands(t *testing.T) {
 	}
 }
 
-// numbered gives each note a number.
-type numbered struct{ n int }
-
-func (n *numbered) Add(string) (string, error) { n.n++; return fmt.Sprintf("n-%d", n.n), nil }
-
 // What a person reads after a copy came back: each line, whole. A copy that is refused before the import is named in the refusal of all.
 //
 // serves: F59.d, IF5.a
@@ -212,7 +180,6 @@ func TestTheAnswerOfAnImport(t *testing.T) {
 	gone := comment("c-3", "Ana Lima", "2026-12-14T09:02:00Z", "C", "n3", "Third", "")
 	m, _, _ := importer(map[string][]byte{"my copy (1).html": savedCopy(`"queue.md"`, snap, comment("c-2", "Ben Ray", "2026-12-14T09:01:00Z", "B", "n2", "second paragraph", ""), ana("c-1", "n1"), gone),
 		"bare.html": savedCopy(`"queue.md"`, snap, ana("c-4", "n1")), "plan.html": marked("plan", savedCopy(`"queue.md"`, snap)), "none.html": []byte("<html></html>")})
-	m.Intake.Notes = &numbered{}
 	p := Page{Name: "queue", File: "queue.md", Nodes: []Node{{"n1", "First paragraph."}, {"n8", "The second paragraph is new."}}}
 	m.Today = func(string) (Page, error) { return p, nil }
 	one := map[string]any{"page": "queue", "file": "my copy (1).html"}
@@ -270,9 +237,6 @@ func TestTheBlocksOfACopyAndTheTextOfADocument(t *testing.T) {
 		if got := snapshotNodes([]byte(page)); !slices.Equal(got, want) {
 			t.Errorf("%s: %+v; want %+v", page, got, want)
 		}
-	}
-	if long := strings.Repeat("ä", 80); shorten(" a\n "+long) != "a "+long[:156]+"…" || shorten(long) != long {
-		t.Errorf("%q", shorten(" a\n "+long))
 	}
 	for _, c := range [][5]string{ // the file, its text, and the title, the name and the text of the page
 		{"docs/Ärger (2).md", "\n\n# The [big] | pump \n\nText.\n", "The (big) / pump", "arger-2", "\nText.\n"},

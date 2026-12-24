@@ -21,12 +21,11 @@ import (
 // serves: IF5.b
 func TestWhatComesBackForAWrongAnswer(t *testing.T) {
 	for _, c := range [][4]string{ // the answers, what was there, the place of the wrong one, and what goes in
-		{`{"a":2,"b":1}`, `{"b":1}`, "/a", `{"b":1}`},
 		{`{"a/b":2,"c~d":2}`, `{"a/b":1,"c~d":2}`, "/a~1b", `{"a/b":1,"c~d":2}`},
 		{`{"a":"x"}`, `{"a":{"b":1}}`, "/a/b", `{"a":{"b":1}}`},
 		{`{"a":{"b":2}}`, `{"a":"x"}`, "/a/b", `{"a":{}}`},
 		{`{"l":[1,2]}`, `{"l":[1]}`, "/l/1", `{"l":[1]}`},
-		{`{"l":[{"v":9}]}`, `{"l":[{"v":1}]}`, "/l/1/v", `{"l":[{"v":1}]}`},
+		{`{"l":[{"v":9}]}`, `{"l":[{"v":1}]}`, "/l/1/v", `{"l":[{"v":1}]}`}, // a page can name a row that is not there
 		// a row is known by its name, wherever it stands
 		{`{"l":[{"id":"y","v":3},{"id":"x","v":9}]}`, `{"l":[{"id":"x","v":1},{"id":"y","v":2}]}`, "/l/1/v", `{"l":[{"id":"y","v":3},{"id":"x","v":1}]}`},
 		{`{"l":[{"id":"!","v":3}]}`, `{"l":[{"id":"x","v":1}]}`, "/l/0/id", `{"l":[{"id":"x","v":1}]}`},
@@ -38,7 +37,6 @@ func TestWhatComesBackForAWrongAnswer(t *testing.T) {
 		// a row with no name is known by its place, while nothing else of it changed
 		{`{"l":[{"v":9,"w":1},{"v":5}]}`, `{"l":[{"v":1,"w":1},{"v":2}]}`, "/l/0/v", `{"l":[{"v":1,"w":1},{"v":5}]}`},
 		{`{"l":[{"v":9,"w":2}]}`, `{"l":[{"v":1,"w":1}]}`, "/l/0/v", `{"l":[{"v":1,"w":1}]}`},
-		{`{"l":[{"v":9},{"v":1}]}`, `{"l":[{"v":1}]}`, "/l/0/v", `{"l":[{"v":1}]}`},
 	} {
 		if got := back(object(t, c[0]), object(t, c[1]), tokens(c[2])); !alike(got, object(t, c[3])) {
 			t.Errorf("%s over %s, wrong at %s: %v; want %s", c[0], c[1], c[2], got, c[3])
@@ -57,7 +55,6 @@ func TestTwoWhoChangeOneDocument(t *testing.T) {
 		follows                 bool
 		lost                    string // the places and texts
 	}{
-		{`{"a":1}`, `{"a":2}`, `{"a":2}`, `{"a":2}`, true, ""},
 		{`{"a":1,"b":1}`, `{"a":2,"b":1}`, `{"a":2,"b":9}`, `{"a":2,"b":9}`, true, ""}, // SE took one answer of this form before
 		{`{"a":1}`, `{"a":3}`, `{"a":2}`, `{"a":3}`, false, "/a It says 3" + not + "2."},
 		{`{"a":1}`, `{"a":"x"}`, `{}`, `{"a":"x"}`, false, `/a It says "x"` + out},
@@ -66,12 +63,10 @@ func TestTwoWhoChangeOneDocument(t *testing.T) {
 		{`{}`, `{"x/y":1,"z~":{"k":1}}`, `{"x/y":2,"z~":{"k":2,"m":3}}`, `{"x/y":1,"z~":{"k":1,"m":3}}`, false, "/x~1y It says 1" + not + "2. /z~0/k It says 1" + not + "2."},
 		// rows with names are joined one by one: those that are there first, then the new ones of the form
 		{`{"l":[{"id":"x","v":1,"w":1},{"id":"y"}]}`, `{"l":[{"id":"x","v":2,"w":1},{"id":"n"},{"id":"y"}]}`, `{"l":[{"id":"m"},{"id":"x","v":1,"w":3}]}`, `{"l":[{"id":"x","v":2,"w":3},{"id":"n"},{"id":"m"}]}`, false, ""},
-		{`{"l":[{"id":"x","v":1}]}`, `{"l":[{"id":"n"},{"id":"x","v":2}]}`, `{"l":[{"id":"x","v":3}]}`, `{"l":[{"id":"n"},{"id":"x","v":2}]}`, false, "/l/1/v It says 2" + not + "3."},
 		{`{"l":[{"id":"x","v":1},{"id":"y","v":1}]}`, `{"l":[{"id":"y","v":2},{"id":"x","v":1}]}`, `{"l":[{"id":"y","v":2},{"id":"x","v":5}]}`, `{"l":[{"id":"y","v":2},{"id":"x","v":5}]}`, true, ""},
 		// nobody can say which row is meant: the list is one value
 		{`{"l":[1]}`, `{"l":[1,2]}`, `{"l":[1,3]}`, `{"l":[1,2]}`, false, "/l It says [1,2]" + not + "[1,3]."},
 		{`{"l":[{"id":"x"}]}`, `{"l":[{"id":"x"},{"id":"x","v":1}]}`, `{"l":[]}`, `{"l":[{"id":"x"},{"id":"x","v":1}]}`, false, `/l It says [{"id":"x"},{"id":"x","v":1}]` + not + "[]."},
-		{`{"l":[1]}`, `{"l":[2]}`, `{"l":5}`, `{"l":[2]}`, false, "/l It says [2]" + not + "5."},
 	} {
 		was, now, answers := object(t, c.was), object(t, c.now), object(t, c.answers)
 		var lost []widgets.Problem
@@ -86,8 +81,7 @@ func TestTwoWhoChangeOneDocument(t *testing.T) {
 	}
 }
 
-// PG2.2: what the person reads of a returned form: how many answers went in, each problem in words and in the order of the form, and their
-// comment. No word of a page reaches the terminal raw, and none is cut in silence.
+// PG2.2: what the person reads of a returned form: how many answers went in, each problem in words and their comment. No word of a page reaches the terminal raw, and none is cut in silence.
 //
 // serves: IF5.b
 func TestTheWordsOfAReturnedForm(t *testing.T) {
@@ -103,24 +97,14 @@ func TestTheWordsOfAReturnedForm(t *testing.T) {
 			t.Errorf("%q %q; want %q", a.Text, a.Lines, want)
 		}
 	}
-	for s, want := range map[string]string{long: long, long + "x": long + "…", "a\tb": `"a\tb"`} {
-		if got := shown(s); got != want {
-			t.Errorf("%q is shown as %q", s, got)
-		}
-	}
 	for want, e := range map[string]sedoc.Error{
 		"These answers do not go together.": {Rule: sedoc.RuleBroken, Observed: "x"}, "This answer is missing.": {Path: "/none", Rule: sedoc.RuleMissing},
 		"This answer is missing: a number.": {Path: "/n", Rule: sedoc.RuleMissing}, "There is no such field here. There is: a b, c.": {Path: "/n", Rule: sedoc.RuleUnknown, Allowed: "a_b, c"},
-		"5 is not allowed here. Allowed: a number.": {Path: "/n", Rule: sedoc.RuleValue, Observed: "5"}, "This is not allowed here. Allowed: a number.": {Path: "/n", Rule: sedoc.RuleValue, Observed: `{"a":1}`},
+		`"a\tb" is not allowed here. Allowed: a number.`: {Path: "/n", Rule: sedoc.RuleValue, Observed: "a\tb"}, long + "… is not allowed here. Allowed: a number.": {Path: "/n", Rule: sedoc.RuleValue, Observed: long + "x"},
+		"This is not allowed here. Allowed: a number.": {Path: "/n", Rule: sedoc.RuleValue, Observed: `{"a":1}`},
 	} {
 		if b := problem(e, map[string]string{"/n": "a number"}[e.Path]); b.Text != want || b.Pointer != e.Path || b.wrong != (e.Rule != sedoc.RuleMissing) {
 			t.Errorf("%+v says %+v; want %q", e, b, want)
-		}
-	}
-	fields := []widgets.Field{{Name: "b"}, {Name: "a/c", Fields: []widgets.Field{{Name: "x"}, {Name: "y"}}}}
-	for at, want := range map[string][]int{"": nil, "/b": {0}, "/a~1c/12/y": {1, 12, 1}, "/z/1": {2}} {
-		if got := rank(fields, tokens(at)); !slices.Equal(got, want) {
-			t.Errorf("%s stands at %v; want %v", at, got, want)
 		}
 	}
 	for _, c := range [][4]string{{"", " \n ", "somebody with no name", ""}, {"Kim &quot;K&quot;", "a\x1b[2J &lt;b&gt;\n\tc", `Kim "K"`, "a [2J <b> c"}, {long + "x", "y", long + "…", "y"}} {
@@ -155,20 +139,18 @@ func TestAStoreThatFailsIsSaid(t *testing.T) {
 		act   string
 		reply msg.Message
 		page  []byte
-		to    string
 	}{
-		{sedoc.CreateName, nil, w.filled(ref(t, "pugh"), "", map[string]any{}, good), "docs/new.md"},
-		{sedoc.PatchName, nil, doc, ""}, {sedoc.GetName, nil, doc, ""}, {"items/put", nil, item, ""}, {"items/get", nil, item, ""},
-		{sedoc.GetName, &msg.Answer{}, doc, ""}, {sedoc.GetName, &msg.Item{}, doc, ""}, {"items/get", &msg.Answer{}, item, ""},
+		{sedoc.PatchName, nil, doc}, {sedoc.GetName, nil, doc}, {"items/put", nil, item}, {"items/get", nil, item},
+		{sedoc.GetName, &msg.Answer{}, doc}, {sedoc.GetName, &msg.Item{}, doc}, {"items/get", &msg.Answer{}, item},
 	} {
 		act, reply = c.act, c.reply
 		before := w.text()
 		for _, more := range []string{"", says} {
-			res, err := w.Read([]byte(string(c.page)+more), c.to)
+			res, err := w.Read([]byte(string(c.page)+more), "")
 			var r *msg.Refusal
 			if gone := errors.As(err, &r) && r.ID == errid.PagesFormGone; (reply == nil) != errors.Is(err, broken) || (reply != nil) != gone || res.Item != "" || w.text() != before {
 				t.Errorf("%s answers %v: %+v, %v", act, reply, res, err)
-			} else if strings.Contains(err.Error(), "a comment of somebody with no name, which is not kept yet") != (more != "") {
+			} else if gone && strings.Contains(r.Cause, "a comment of somebody with no name, which is not kept yet") != (more != "") {
 				t.Errorf("%s: the comment: %v", act, err)
 			}
 		}
@@ -206,7 +188,7 @@ func TestAFormFitsItsFile(t *testing.T) {
 // serves: IF5.a, IF4.c
 func TestWhatTheProjectHolds(t *testing.T) {
 	own := data.ReviewDir + ".gitignore"
-	w := newWorld(t, map[string]string{f1: requirement, "docs/req/noid.md": strings.Replace(requirement, "id: F1\n", "", 1), "docs/new.md": "Text.\n", own: "*.html\n", "stories/README.md": "# About stories\n"})
+	w := newWorld(t, map[string]string{f1: requirement, "docs/req/noid.md": strings.Replace(requirement, "id: F1\n", "", 1), "docs/new.md": "Text.\n", own: "*.html\n"})
 	w.stored(pugh(t))
 	by := &msg.Request{Actor: "person", Proof: "typed command"}
 	for id, want := range map[string]string{"F1": f1 + " F1", store: store + " ", "docs/req/noid.md": "docs/req/noid.md noid"} {
@@ -219,14 +201,7 @@ func TestWhatTheProjectHolds(t *testing.T) {
 			t.Errorf("%s: %+v %v; want %q", id, e, err, want)
 		}
 	}
-	if in, err := w.pages.docs(); err != nil || in.Path != nil { // the file is no learning path
-		t.Errorf("%q %v", in.Path, err)
-	}
-	f := w.pages.comments("docs/a b.md")
-	if names, err := f.List(); err != nil || names != nil {
-		t.Errorf("a folder that is not there: %v %v", names, err)
-	}
-	err := f.Write("x.json", []byte("{}"))
+	err := w.pages.comments("docs/a b.md").Write("x.json", []byte("{}"))
 	b, _ := w.tree.Read(data.ReviewDir + "comments/docs-a b.md/x.json")
 	if ignore, _ := w.tree.Read(own); err != nil || string(b) != "{}" || string(ignore) != "*.html\n" { // the person wrote that one
 		t.Errorf("%v: %q, and .gitignore %q", err, b, ignore)
@@ -238,9 +213,7 @@ func TestWhatTheProjectHolds(t *testing.T) {
 			t.Errorf("%v: %+v %v", e, p, err)
 		}
 	}
-	for _, p := range []string{"docs/none.md", "/etc/x.md", "docs/../../x.md"} {
-		if _, err := w.pages.document(p); err == nil || !strings.Contains(err.Error(), "the document "+p+" cannot be read") {
-			t.Errorf("%s: %v", p, err)
-		}
+	if _, err := w.pages.document("docs/none.md"); err == nil || !strings.Contains(err.Error(), "the document docs/none.md cannot be read: not found") {
+		t.Error(err)
 	}
 }

@@ -3,6 +3,7 @@ package review
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -19,12 +20,18 @@ import (
 type memStore struct {
 	files  map[string][]byte
 	writes int
+	fail   string // the act that fails: "list", or "read" or "write" with the name of the file
 }
+
+var errDisk = errors.New("the disk is gone")
 
 func newStore() *memStore { return &memStore{files: map[string][]byte{}} }
 
 func (m *memStore) Read(name string) ([]byte, error) {
 	b, ok := m.files[name]
+	if m.fail == "read "+name {
+		return nil, errDisk
+	}
 	if !ok {
 		return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
 	}
@@ -32,12 +39,18 @@ func (m *memStore) Read(name string) ([]byte, error) {
 }
 
 func (m *memStore) Write(name string, data []byte) error {
+	if m.fail == "write "+name {
+		return errDisk
+	}
 	m.writes++
 	m.files[name] = append([]byte(nil), data...)
 	return nil
 }
 
 func (m *memStore) List() ([]string, error) {
+	if m.fail == "list" {
+		return nil, errDisk
+	}
 	var out []string
 	for k := range m.files {
 		out = append(out, k)
@@ -57,7 +70,7 @@ func (n *notes) Add(text string) (string, error) {
 		return "", errors.New("the notes store is gone")
 	}
 	n.texts = append(n.texts, text)
-	return "", nil
+	return fmt.Sprintf("n-%d", len(n.texts)), nil
 }
 
 func fixture(t *testing.T, name string) []byte {
