@@ -112,8 +112,7 @@ func (k *keeper) open(r *run) (err error) {
 		return err
 	}
 	srv := NewServer(x, k.o.Tree)
-	srv.rep = NewReporter(k.o.Port)
-	srv.rep.Tree(k.o.Tree)
+	srv.rep = NewReporter(k.o.Port, k.o.Tree)
 	w, err := Watch(x, WatchOptions{KeepOptions: k.o, Door: src, Reporter: srv.rep, Moved: func() { k.try(openWait, true) }})
 	if err != nil {
 		return err

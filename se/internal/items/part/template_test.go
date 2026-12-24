@@ -54,7 +54,7 @@ func withRequirement(t *testing.T, rep *Reporter, mark string) {
 func templateRig(t *testing.T, w *world) (*rig, *Reporter) {
 	t.Helper()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, nil)
 	withRequirement(t, rep, "?")
 	return watchWith(t, w, x, rep), rep
 }
@@ -66,7 +66,7 @@ func TestItemFindingsPerField(t *testing.T) {
 	w.seed("docs/F1.md", "---\nid: F1\ntitle: 7\ncolor: red\ntemplate: requirement\n---\nBody.\n")
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, nil)
 	withRequirement(t, rep, "!")
 	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
@@ -233,7 +233,7 @@ func TestCardItemChecksThroughTheGate(t *testing.T) {
 		"in: []\ndo: Write the shapes.\nout: templates\nwhere: [se/x/]\ntest: it checks\nestimate_min: 30\n---\n")
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, nil)
 	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
 	want := []string{"itm-005@docs/PS2.6.md#kind", "itm-006@docs/PS2.6.md#color", "itm-007@docs/PS2.6.md#estimate_min"}
@@ -269,7 +269,7 @@ func TestCheckTextIsTheReportersCheck(t *testing.T) {
 	}
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, nil)
 	withRequirement(t, rep, "!")
 	fs, _ := watchWith(t, w, x, rep).findings()
 	n := 0
@@ -319,7 +319,7 @@ func TestFacetsOfARequirement(t *testing.T) {
 			c.facets+"why: w\ntraces: [UC1]\n---\n")
 		w.commit()
 		x, _ := w.start()
-		rep := NewReporter(w.port)
+		rep := NewReporter(w.port, nil)
 		fs, _ := watchWith(t, w, x, rep).findings()
 		var want []string
 		if c.at != "" {

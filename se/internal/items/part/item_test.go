@@ -42,7 +42,7 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, revi
 	h := hubkit.New(t, "items")
 	s := NewServer(x, tree)
 	if review {
-		rep := NewReporter(h.Port())
+		rep := NewReporter(h.Port(), nil)
 		withTemplate(t, rep, "review", reviewSrc)
 		s.rep = rep
 	}

@@ -64,8 +64,7 @@ func (r *Reporter) checks() int {
 // Serve answers items/get, items/put, items/query and items/ids on the port of the instance items until stop.
 func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
 	if s.rep == nil {
-		s.rep = NewReporter(p)
-		s.rep.Tree(s.tree)
+		s.rep = NewReporter(p, s.tree)
 	}
 	return answerAll(p, s.Ask)
 }

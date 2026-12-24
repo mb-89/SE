@@ -17,7 +17,7 @@ const badYAMLFixture = "finding/bad-yaml-in-f12.yaml"
 // openReporter gives a reporter whose requirement template allows each item: these tests are about the links and the YAML.
 func openReporter(t *testing.T, w *world) *Reporter {
 	t.Helper()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, nil)
 	withTemplate(t, rep, "requirement", "template: {name: \"item/requirement\", version: \"1.0.0\", ancestry: [], home: \"front-matter\"}\n\n#Requirement: {...}\n")
 	return rep
 }
@@ -235,7 +235,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	w.seed("docs/F13.md", "---\nid: F13\n---\n")
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
+	rep := NewReporter(w.port, nil)
 	withTemplate(t, rep, "review", reviewSrc)
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)

@@ -442,7 +442,7 @@ func TestFindingsThatWereNotWrittenComeWithTheNextChange(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	port := &fullPort{HubPort: w.port, full: true}
-	r := watchWith(t, w, x, NewReporter(port))
+	r := watchWith(t, w, x, NewReporter(port, nil))
 	if v, _ := r.findings(); len(v) != 0 || x.Len() != 1 {
 		t.Fatalf("a write that failed gives %v, with %d items", ids(v), x.Len())
 	}
@@ -479,7 +479,7 @@ func TestTooManyFindingsCostNoIndex(t *testing.T) {
 	}
 	w.commit()
 	x, _ := w.start()
-	r := watchWith(t, w, x, NewReporter(w.port))
+	r := watchWith(t, w, x, NewReporter(w.port, nil))
 	v, _ := r.findings()
 	more := v[RuleTooMany+"@"]
 	if x.Len() != 60 || len(v) < 1000 || more == nil || more.Severity != "warning" || !strings.Contains(more.Cause, "24000 findings, and SE shows the first "+strconv.Itoa(len(v)-1)) {

@@ -34,8 +34,7 @@ func TestVersionFindings(t *testing.T) {
 	w.seed("docs/bare.md", "---\nid: B1\ntemplate: finding\n---\n")
 	w.commit()
 	x, _ := w.start()
-	rep := NewReporter(w.port)
-	rep.Tree(w.tree)
+	rep := NewReporter(w.port, w.tree)
 	r := watchWith(t, w, x, rep)
 	missing := RuleTemplateVersionMissing + "@docs/gone.md"
 	fs, _ := r.findings()

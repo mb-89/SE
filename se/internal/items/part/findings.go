@@ -70,9 +70,10 @@ type checkedItem struct {
 
 // NewReporter gives the writer of findings/items on the port of the instance items. Each report checks every item that names a
 // template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5).
-// An item is checked again only when its file or its template changed.
-func NewReporter(p sio.HubPort) *Reporter {
-	r := &Reporter{port: p, cache: map[string]checkedItem{}, docs: &sedoc.Service{Std: std.FS}}
+// An item is checked again only when its file or its template changed. tree has the kept versions of the templates (PS2.3); nil: only
+// the templates that SE brings.
+func NewReporter(p sio.HubPort, tree sio.Files) *Reporter {
+	r := &Reporter{port: p, cache: map[string]checkedItem{}, docs: &sedoc.Service{Std: std.FS, Files: tree}}
 	_, _ = p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -81,13 +82,6 @@ func NewReporter(p sio.HubPort) *Reporter {
 		}
 	})
 	return r
-}
-
-// Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
-func (r *Reporter) Tree(f sio.Files) {
-	r.tmu.Lock()
-	r.docs = &sedoc.Service{Std: std.FS, Files: f}
-	r.tmu.Unlock()
 }
 
 // Index reports the findings of the index x.
