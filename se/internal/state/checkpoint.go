@@ -35,10 +35,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if a := formFaults(x, step); a != nil { // before all: it writes in the files of the step
 		return *a
 	}
-	var end Ending
-	if len(with) > 0 {
-		end = with[0]
-	}
+	end := append(with, Ending{})[0]
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -158,17 +155,14 @@ func says(x sio.IO, model []place.Step, step place.Step) *cli.Answer {
 		left, _, err = dropped(x, model, step)
 		missing = append(missing, left...)
 	}
-	if err != nil {
-		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-		return &a
+	switch {
+	case err != nil:
+		return new(cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again"))
+	case len(missing) > 0:
+		return new(cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
+			"write what is missing, then se "+step.ID))
 	}
-	if len(missing) == 0 {
-		return nil
-	}
-	a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
-		"write what is missing, then se "+step.ID)
-
-	return &a
+	return nil
 }
 
 // testLines is how many lines of a test run's output an answer shows.
@@ -178,8 +172,7 @@ const testLines = 12
 // build must pass. It gives the trailer that records the run, or the refusal.
 func runTests(x sio.IO, step place.Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
-		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
-		return nil, &a
+		return nil, new(cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID))
 	}
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
 	switch {
@@ -262,7 +255,7 @@ func after(x sio.IO) []string {
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
 	}
-	if ToForm(x.Files, *st.Next) {
+	if toForm(x.Files, *st.Next) {
 		return append(out, "next: "+st.Next.Label()+": se "+st.Next.ID+" makes its file from the form "+st.Next.Form)
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)

@@ -48,19 +48,16 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 	}
 	var out []string
 	switch {
-	case from == nil:
+	case from == nil, from.Kind == yaml.MappingNode && len(from.Content) == 0:
 		add, err := lines(to, 0, t.eol)
 		if err != nil {
 			return nil, err
 		}
-		out = append(slices.Clone(t.lines), add...)
-	case from.Kind == yaml.MappingNode && len(from.Content) == 0: // {}: as an empty file
-		add, err := lines(to, 0, t.eol)
-		if err != nil {
-			return nil, err
+		out = slices.Clone(t.lines)
+		if from != nil { // {}: as an empty file
+			out = slices.Replace(out, from.Line-1, from.Line, t.left(from.Line-1, from.Line, 0)...)
 		}
-		at := from.Line - 1
-		out = slices.Concat(t.lines[:at], t.left(at, at+1, 0), t.lines[at+1:], add)
+		out = append(out, add...)
 	case !deep(from) || from.Kind != yaml.MappingNode || to.Kind != yaml.MappingNode:
 		return nil, Lost{Cause: "the text is no YAML map with a line for each key"}
 	default:
@@ -414,7 +411,7 @@ func render(key, val *yaml.Node, col int, eol string) ([]string, error) {
 
 // lines gives a value as YAML lines at the column col.
 func lines(n *yaml.Node, col int, eol string) ([]string, error) {
-	s, err := Text(unsaid(n))
+	s, err := Text(changed(n, unsaid))
 	if err != nil {
 		return nil, err
 	}
@@ -428,17 +425,22 @@ func lines(n *yaml.Node, col int, eol string) ([]string, error) {
 	return out, nil
 }
 
-// unsaid gives n without the comments of the nodes that were read from a text: they stand there already.
-func unsaid(n *yaml.Node) *yaml.Node {
+// changed gives a copy of n where each node is changed by change.
+func changed(n *yaml.Node, change func(*yaml.Node)) *yaml.Node {
 	c := *n
-	if n.Line > 0 {
-		c.HeadComment, c.LineComment, c.FootComment = "", "", ""
-	}
+	change(&c)
 	c.Content = make([]*yaml.Node, len(n.Content))
 	for i, e := range n.Content {
-		c.Content[i] = unsaid(e)
+		c.Content[i] = changed(e, change)
 	}
 	return &c
+}
+
+// unsaid takes the comments of a node that was read from a text: they stand there already.
+func unsaid(n *yaml.Node) {
+	if n.Line > 0 {
+		n.HeadComment, n.LineComment, n.FootComment = "", "", ""
+	}
 }
 
 // Text gives a value as YAML with an indent of two. It reads as the same value: a text of several lines that begins with a
@@ -447,20 +449,14 @@ func Text(n *yaml.Node) (string, error) {
 	var b bytes.Buffer
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
-	err := errors.Join(enc.Encode(quoted(n)), enc.Close())
+	err := errors.Join(enc.Encode(changed(n, quoted)), enc.Close())
 	return b.String(), err
 }
 
-func quoted(n *yaml.Node) *yaml.Node {
-	c := *n
+func quoted(n *yaml.Node) {
 	if n.Kind == yaml.ScalarNode && (strings.Contains(n.Value, "\n") && strings.TrimLeft(n.Value, " \t\r\n") != n.Value || strings.ContainsAny(n.Value, "\r\u0085\u2028\u2029")) {
-		c.Style = yaml.DoubleQuotedStyle
+		n.Style = yaml.DoubleQuotedStyle
 	}
-	c.Content = make([]*yaml.Node, len(n.Content))
-	for i, e := range n.Content {
-		c.Content[i] = quoted(e)
-	}
-	return &c
 }
 
 // end gives the line behind the last line of an entry's own: the empty lines and the comments behind it are not its own.

@@ -18,8 +18,8 @@ import (
 // This file is the use of a form by its step (TPL1): the step makes its file from the form when it starts, and its end asks
 // the gate of the documents whether the form is complete. A step that has a file already goes on with it, form or not.
 
-// ToForm says whether the step s makes its file from a form now: it has a form, and nothing is written in its folder.
-func ToForm(f sio.Files, s place.Step) bool {
+// toForm says whether the step s makes its file from a form now: it has a form, and nothing is written in its folder.
+func toForm(f sio.Files, s place.Step) bool {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return false
 	}
@@ -27,8 +27,12 @@ func ToForm(f sio.Files, s place.Step) bool {
 	return err == nil && len(docs) == 0 && !other
 }
 
-// MakeForm makes the file of the step s from its form, as a draft. It gives the path and what the form asks, a line each.
+// MakeForm makes the file of the step s from its form, as a draft. It gives the path, and what the form and the step ask, a line each. ""
+// for a step that takes no form now (toForm).
 func MakeForm(x sio.IO, s place.Step) (file string, asks []string, err error) {
+	if !toForm(x.Files, s) {
+		return "", nil, nil
+	}
 	tp, err := sedoc.Standard(s.Form)
 	if err != nil {
 		return "", nil, err
@@ -57,11 +61,11 @@ func MakeForm(x sio.IO, s place.Step) (file string, asks []string, err error) {
 	if h.Skip {
 		asks = append(asks, `to leave the step out: remove `+file+` with its history, and write "Skipped: <why>" in `+h.In+"skipped.md")
 	}
-	return file, asks, nil
+	return file, append(asks, traces(s)...), nil
 }
 
-// Traces gives what the output of the step must have beside its form: the items that it names, and its tests.
-func Traces(s place.Step) []string {
+// traces gives what the output of the step must have beside its form: the items that it names, and its tests.
+func traces(s place.Step) []string {
 	var left []msg.Hold
 	for i, h := range s.Holds {
 		if i == 0 {
@@ -130,15 +134,12 @@ func closeForm(x sio.IO, p string) error {
 // formFaults refuses the end of a step whose form is not complete, or nil.
 func formFaults(x sio.IO, step place.Step) *cli.Answer {
 	refused, err := closeForms(x, step)
-	var a cli.Answer
 	switch {
 	case err != nil:
-		a = cli.Fail(errid.StateRead, "cannot read the form of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return new(cli.Fail(errid.StateRead, "cannot read the form of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again"))
 	case len(refused) > 0:
-		a = cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(refused, "; "),
-			"answer these questions of the form with se doc patch, then se "+step.ID)
-	default:
-		return nil
+		return new(cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(refused, "; "),
+			"answer these questions of the form with se doc patch, then se "+step.ID))
 	}
-	return &a
+	return nil
 }

@@ -92,22 +92,22 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 		log  []string
 		want map[string]place.Value
 	}{
-		"/se:cfg set": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9")}, map[string]place.Value{"learn.retro_every": {9, "chat"}}},
+		"/se:cfg set": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9")}, map[string]place.Value{"learn.retro_every": {Value: 9, Scope: "chat"}}},
 		"with a reason of several words": {[]string{blocked("UserPromptExpansion", "rule.chk-035.level = warning", `/se:cfg set --why "not in this chat" rule.chk-035.level warning`)},
-			map[string]place.Value{"rule.chk-035.level": {"warning", "chat"}}},
+			map[string]place.Value{"rule.chk-035.level": {Value: "warning", Scope: "chat"}}},
 		"the last one holds": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"),
-			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 4")}, map[string]place.Value{"learn.retro_every": {4, "chat"}}},
-		"for this session, in a short word":   {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --session")}, map[string]place.Value{"learn.retro_every": {9, "chat"}}},
-		"for this session, before the key":    {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set --session learn.retro_every 9")}, map[string]place.Value{"learn.retro_every": {9, "chat"}}},
-		"with quotes and a reason in the way": {[]string{blocked("UserPromptExpansion", fits, `/se:cfg  set 'learn.retro_every' "9" --why "a b" --scope session`)}, map[string]place.Value{"learn.retro_every": {9, "chat"}}},
-		"with a word that SE corrected":       {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --Scope Session")}, map[string]place.Value{"learn.retro_every": {9, "chat"}}},
+			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 4")}, map[string]place.Value{"learn.retro_every": {Value: 4, Scope: "chat"}}},
+		"for this session, in a short word":   {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --session")}, map[string]place.Value{"learn.retro_every": {Value: 9, Scope: "chat"}}},
+		"for this session, before the key":    {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set --session learn.retro_every 9")}, map[string]place.Value{"learn.retro_every": {Value: 9, Scope: "chat"}}},
+		"with quotes and a reason in the way": {[]string{blocked("UserPromptExpansion", fits, `/se:cfg  set 'learn.retro_every' "9" --why "a b" --scope session`)}, map[string]place.Value{"learn.retro_every": {Value: 9, Scope: "chat"}}},
+		"with a word that SE corrected":       {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --Scope Session")}, map[string]place.Value{"learn.retro_every": {Value: 9, Scope: "chat"}}},
 		"a rule that is on again": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-122.level off --why x"),
-			blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-122.level block --session --why y")}, map[string]place.Value{"rule.chk-122.level": {"block", "chat"}}},
-		"a pattern": {[]string{blocked("UserPromptExpansion", "two settings", "/se:cfg set learn.retro_* 6 --batch")}, map[string]place.Value{"learn.retro_every": {6, "chat"}}},
+			blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-122.level block --session --why y")}, map[string]place.Value{"rule.chk-122.level": {Value: "block", Scope: "chat"}}},
+		"a pattern": {[]string{blocked("UserPromptExpansion", "two settings", "/se:cfg set learn.retro_* 6 --batch")}, map[string]place.Value{"learn.retro_every": {Value: 6, Scope: "chat"}}},
 		"taken back": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"), blocked("UserPromptExpansion", fits, "/se:cfg set rule.chk-035.level warning"),
-			blocked("UserPromptExpansion", "back", "/se:cfg reset learn.retro_every")}, map[string]place.Value{"learn.retro_every": {20, "default"}, "rule.chk-035.level": {"warning", "chat"}}},
+			blocked("UserPromptExpansion", "back", "/se:cfg reset learn.retro_every")}, map[string]place.Value{"learn.retro_every": {Value: 20, Scope: "default"}, "rule.chk-035.level": {Value: "warning", Scope: "chat"}}},
 		"the command of before": {[]string{blocked("UserPromptSubmit", fits, "/se-config set learn.retro_every 9"),
-			`{"type":"user","message":{"role":"user","content":"/se-config set learn.retro_every 9"}}`}, map[string]place.Value{"learn.retro_every": {20, "default"}}},
+			`{"type":"user","message":{"role":"user","content":"/se-config set learn.retro_every 9"}}`}, map[string]place.Value{"learn.retro_every": {Value: 20, Scope: "default"}}},
 		"no change": {[]string{
 			blocked("UserPromptExpansion", "se: refused: set-012: no", "/se:cfg set learn.retro_every 9"),
 			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --project --why r"),
@@ -123,7 +123,7 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 			`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"UserPromptExpansion operation blocked by hook:\nx\n\nOriginal prompt: /se:cfg set learn.retro_every 9"}]}}`,
 			blocked("UserPromptExpansion", "k = v (project: r\n\nOriginal prompt: /se:cfg set learn.retro_every 9 --why \"z)", "/se:cfg get k"),
 			blocked("UserPromptSubmit", "x", "look at this:\n\nOriginal prompt: /se:cfg set learn.retro_every 9"),
-		}, map[string]place.Value{"learn.retro_every": {20, "default"}}},
+		}, map[string]place.Value{"learn.retro_every": {Value: 20, Scope: "default"}}},
 	} {
 		x, _, _ := project(t, "work")
 		x.Harness.(*harness.Fake).Chats["c1"] = c.log

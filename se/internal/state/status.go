@@ -167,19 +167,14 @@ func outputFindings(st Status) []api.Finding {
 			continue
 		}
 		at := s.Holds[0].In
-		if slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Is(in, "out of date") || st.Is(in, "unknown") }) {
+		missing := st.Missing[s.ID]
+		switch waits := slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Is(in, "out of date") || st.Is(in, "unknown") }); {
+		case waits, len(missing) == 0 && st.Is(s.ID, "green"):
 			out = append(out, api.Closed(OutputRule, at))
-			continue
+		case len(missing) > 0:
+			out = append(out, api.Finding{Rule: OutputRule, Path: at, Severity: "error",
+				Cause: "step " + s.ID + " is not done: " + strings.Join(missing, "; "), Remedy: "write what is missing, then se " + s.ID})
 		}
-		if len(st.Missing[s.ID]) == 0 {
-			if slices.Contains(st.Green, s.ID) {
-				out = append(out, api.Closed(OutputRule, at))
-			}
-			continue
-		}
-		out = append(out, api.Finding{Rule: OutputRule, Path: at, Severity: "error",
-			Cause:  "step " + s.ID + " is not done: " + strings.Join(st.Missing[s.ID], "; "),
-			Remedy: "write what is missing, then se " + s.ID})
 	}
 	return out
 }
@@ -289,23 +284,18 @@ func (st Status) ranges(ids []string) string {
 		return ""
 	}
 	var out []string
-	for i := 0; i < len(st.Model); {
-		s := st.Model[i]
-		if !slices.Contains(ids, s.ID) {
-			i++
+	first, last := "", "" // the ends of the run that goes on
+	for _, s := range st.Model {
+		switch in := slices.Contains(ids, s.ID); {
+		case !in:
+			last = ""
 			continue
+		case last != "" && chapter(s.ID) != "" && chapter(s.ID) == chapter(last):
+			out[len(out)-1] = first + "-" + s.ID
+		default:
+			out, first = append(out, s.ID), s.ID
 		}
-		j := i
-		for j+1 < len(st.Model) && slices.Contains(ids, st.Model[j+1].ID) && chapter(s.ID) != "" &&
-			chapter(st.Model[j+1].ID) == chapter(s.ID) {
-			j++
-		}
-		if j > i {
-			out = append(out, s.ID+"-"+st.Model[j].ID)
-		} else {
-			out = append(out, s.ID)
-		}
-		i = j + 1
+		last = s.ID
 	}
 	return strings.Join(out, ", ")
 }

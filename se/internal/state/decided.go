@@ -87,14 +87,12 @@ func decidedThis(x sio.IO, s place.Step) (bool, error) {
 func yes(s place.Step, with Ending) *cli.Answer {
 	switch {
 	case s.End != process.EndYes && len(with.Said) > 0:
-		a := cli.Refuse(errid.CliUsage, "step "+s.ID+" does not end with a yes in the chat; nothing committed", "se "+s.ID)
-		return &a
+		return new(cli.Refuse(errid.CliUsage, "step "+s.ID+" does not end with a yes in the chat; nothing committed", "se "+s.ID))
 	case s.End != process.EndYes, with.Own, len(with.Said) > 0:
 		return nil
 	}
-	a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" waits for the yes of the person; nothing committed",
-		"show them the output and name what they decide; then "+YesForm(s))
-	return &a
+	return new(cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" waits for the yes of the person; nothing committed",
+		"show them the output and name what they decide; then "+YesForm(s)))
 }
 
 // YesForm is the command that ends a step with the yes of the person.
@@ -170,13 +168,12 @@ func withRows(page []byte, rows []string) []byte {
 }
 
 // Said reads the pairs --decided "<what>" --yes "<their words>"; false for any other form.
-func Said(args []string) ([]Decision, bool) {
-	var out []Decision
+func Said(args []string) (end Ending, ok bool) {
 	for ; len(args) >= 4 && args[0] == "--decided" && args[2] == "--yes"; args = args[4:] {
 		if slices.ContainsFunc([]string{args[1], args[3]}, func(s string) bool { return strings.TrimSpace(s) == "" }) {
-			return nil, false
+			return end, false
 		}
-		out = append(out, Decision{What: args[1], Words: args[3]})
+		end.Said = append(end.Said, Decision{What: args[1], Words: args[3]})
 	}
-	return out, len(args) == 0
+	return end, len(args) == 0
 }

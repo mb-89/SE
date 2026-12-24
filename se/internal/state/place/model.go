@@ -127,14 +127,6 @@ func steps(f sio.Files, m *process.Model) []Step {
 	return out
 }
 
-// Item is one node of the trace (C30): its id, kind, gate (a decision only), file and the ids it rests on, a part of an item
-// as it names it (F1.a). A code file and a test are items too.
-type Item struct {
-	ID, Kind, Gate, Path string
-	Title, State, Reason string // State is "backlogged" for an item in the backlog, with its Reason
-	Traces               []string
-}
-
 // ChapterSteps gives the steps of the chapter that the gate closes, without the gate and its preparation, whose text is
 // written anew each time.
 func ChapterSteps(model []Step, gate Step) []Step {

@@ -227,18 +227,12 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	} else if err != nil {
 		return nil, err
 	}
-	var junk []string
 	old, err := f.Read(".gitignore")
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	have := strings.Split(strings.ReplaceAll(string(old), "\r\n", "\n"), "\n")
+	have := strings.Split(keep.LF(string(old)), "\n")
 	var lack []string
-	if fresh { // a new project: no test run of it may stand in the way of a checkpoint
-		for _, d := range wstate.Junk() {
-			junk = append(junk, d+"/")
-		}
-	}
 	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
 		if !slices.Contains(have, l) {
 			lack = append(lack, l)
@@ -250,8 +244,8 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 			text += "\n"
 		}
 		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
-		if len(junk) > 0 {
-			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
+		if fresh { // a new project: no test run of it may stand in the way of a checkpoint
+			text += "# files that a build or a test run makes\n" + strings.Join(wstate.Junk(), "/\n") + "/\n"
 		}
 		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
 			return nil, err
