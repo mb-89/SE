@@ -336,3 +336,86 @@ func TestForwardRefusesAnotherInstance(t *testing.T) {
 		t.Errorf("the refused write came through: %+v %v", v.Counts, err)
 	}
 }
+
+// A client that comes while the module host still starts, as the first command after the hub ended, reads what its parts
+// write at their start: the hub gives it the workspace only then. A call waits for the parts by itself, and a read does not.
+func TestTheFirstReadAfterAStartFindsTheParts(t *testing.T) {
+	r := newRig(t, Record{}, nil)
+	r.f.ModuleHost = []string{hostBin, module.HostName, "clock"}
+	at := time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC)
+	parts := map[string]module.Part{"clock": func(host module.Host) (func(), error) {
+		host.Each(func(_ string, h sio.Hub) func() {
+			if p, err := h.Port("clock"); err != nil || p.Write(clock.Name, clock.Message(at)) != nil {
+				t.Error("the part cannot write its value")
+			}
+			return func() {}
+		})
+		return func() {}, nil
+	}}
+	gate, asked := make(chan struct{}), make(chan struct{})
+	r.procs.Program(hostBin, func(p *FakeProc) int {
+		<-gate
+		return module.RunHost(p.Sys(), parts, p.Args[1:], nil)
+	})
+	go func() { // the program is there only when the client has asked for its workspace
+		<-asked
+		time.Sleep(50 * time.Millisecond)
+		close(gate)
+	}()
+	r.start()
+	close(asked)
+	b, err := open(r.f, r.c, Workspace("/work/a"), "/work/a", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub, _ := r.f.running()
+	defer func() { // the end in order: a hub that is killed waits for its parts
+		b.Close()
+		hub.killing.Do(func() { close(hub.done) })
+		<-hub.ended
+	}()
+	if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || !v.Provided {
+		t.Errorf("the first read: %+v %v; want the value that the part wrote at its start", v, err)
+	}
+}
+
+// A module host that hangs at its start holds the first clients for a while. A client that must answer soon, as a hook, says how long it
+// can wait, and once the host had its time nobody waits for it.
+func TestAModuleHostThatHangsHoldsNoClientForEver(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.gate = make(chan struct{})
+	r.start()
+	wait := func(name string, most time.Duration) time.Duration {
+		from, waited := r.c.Now(), make(chan time.Duration, 1)
+		go func() { r.sup.Await(name, hostUpWait, most); waited <- r.c.Now().Sub(from) }()
+		for {
+			select {
+			case took := <-waited:
+				return took
+			case <-time.After(time.Millisecond): // the wait may not have begun yet
+				r.c.Advance(100 * time.Millisecond)
+			}
+		}
+	}
+	if took := wait("nobody", hostUpWait); took >= time.Second { // the clock moves by itself while the machine is busy
+		t.Errorf("a name that nobody starts: %v", took)
+	}
+	if took := wait("echo", time.Second); took < time.Second || took >= hostUpWait-time.Second {
+		t.Errorf("a client with one second waited %v", took)
+	}
+	if took := wait("echo", hostUpWait); took < 2*time.Second || took > hostUpWait {
+		t.Errorf("a client with time waited %v; want what is left of %v", took, hostUpWait)
+	}
+	if took := wait("echo", hostUpWait); took >= time.Second {
+		t.Errorf("a client after that time waited %v", took)
+	}
+}
+
+// The register says how long the client can wait: half of the time that it has left.
+func TestTheRegisterSaysHowLongTheClientCanWait(t *testing.T) {
+	for ask, want := range map[string]time.Duration{`{}`: hostUpWait, `{"wait":"800ms"}`: 800 * time.Millisecond, `{"wait":"soon"}`: hostUpWait, `{"wait":"0s"}`: 0} {
+		if got := waitIn([]byte(ask)); got != want {
+			t.Errorf("%s: %v; want %v", ask, got, want)
+		}
+	}
+}

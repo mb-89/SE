@@ -230,6 +230,12 @@ rules:
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: lrn-024
+    name: learn.raid.unread
+    description: SE cannot read an entry of the register of risks, a file such as raid/R1.md. A release reads the high risks back to you, so it stops when it could miss one.
+    remedy: correct the entry that the line names
+    level: error
+    fixed: SE cannot read what it needs
+  - id: lrn-025
     name: retro.report
     doors: [write, command]
     level: block
@@ -238,7 +244,7 @@ rules:
       - {pattern: ".se/retros/retro-*/", edits: true, cause: only SE writes the report of a retro}
     expects: an answer of the person goes into the report through se_retro_answer
     remedy: call the tool se_retro_answer with the number of the issue where the person answered; without se-flow, with the words of the person
-  - id: lrn-025
+  - id: lrn-026
     name: git.retro
     doors: [command]
     level: block

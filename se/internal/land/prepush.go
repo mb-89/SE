@@ -139,9 +139,11 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		if !isBranch || branch != main && branch != release {
 			continue
 		}
-		if a := verdict(x, branch, branch == release && branch != main, f[1], f[3]); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		a := verdict(x, branch, branch == release && branch != main, f[1], f[3])
+		if a.Kind != cli.Done {
 			return a
 		}
+		said.Warnings = append(said.Warnings, a.Warnings...) // a warning ends nothing: the next line can hold what stops the push
 	}
 	return said
 }
@@ -208,7 +210,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	var stop []checks.Finding
 	var run checks.Result
 	if release {
-		if run, err = checks.Whole(x, "", files); err != nil {
+		if run, err = checks.Release(x, files); err != nil {
 			return unchecked(err)
 		}
 		o, err := checks.Open(x)

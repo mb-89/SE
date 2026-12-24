@@ -102,6 +102,7 @@ func stops(t *testing.T) map[string]func(x sio.IO, g *vcs.Fake) sio.IO {
 		},
 		"a join that lost an item": func(x sio.IO, g *vcs.Fake) sio.IO {
 			lostJoin(t, x, g)
+			x.Hub = indexHub(t, x.Files, g) // the join brings an item: without an index the push stops for that alone
 			return x
 		},
 	}
@@ -115,8 +116,10 @@ func redCommand() *programs.Fake {
 }
 
 // faulty runs the command with each fault, once and for good.
-func faulty(t *testing.T, run func(d *faults.Doors)) {
-	faults.Each(t, run)
+func faulty(t *testing.T, run func(t *testing.T, d *faults.Doors)) {
+	faults.Each(t, func(d *faults.Doors) { // a test of its own closes its hub at its end: hundreds of them take gigabytes
+		t.Run("once", func(t *testing.T) { run(t, d) })
+	}, inLand)
 	faults.Lasting(t, run)
 }
 
@@ -138,7 +141,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 		if a := Push(x, schema(), ""); a.Kind != cli.Refusal {
 			t.Fatalf("%s, with no fault: %+v", name, a)
 		}
-		faulty(t, func(d *faults.Doors) {
+		faulty(t, func(t *testing.T, d *faults.Doors) {
 			x, _, g := world(t)
 			b := far(t, g)
 			x = stop(x, g)
@@ -154,7 +157,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 // So it is with the push of the default branch itself, and with that of a card: nothing goes, and no other branch moves.
 func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 	for name, stop := range some(t, "a rule that the project made an error", "a join that lost an item") {
-		faults.Lasting(t, func(d *faults.Doors) {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, _, g := world(t)
 			b := far(t, g)
 			x = stop(x, g)
@@ -175,7 +178,7 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 	cards := some(t, "a test command of the process that fails", "a join that lost an item")
 	cards[good] = func(x sio.IO, _ *vcs.Fake) sio.IO { return x }
 	for name, stop := range cards {
-		faults.Lasting(t, func(d *faults.Doors) {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := world(t)
 			_ = tree.Seed(state.FlowTool, []byte("the flow tool\n"))
 			if _, err := g.Commit("the flow", nil, []string{state.FlowTool}); err != nil {
@@ -201,7 +204,7 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 			if branch == "work" && !strings.Contains(name, "join") {
 				continue // the checks are for the default branch and the release branch
 			}
-			faults.Lasting(t, func(d *faults.Doors) {
+			faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 				x, _, g := world(t)
 				far(t, g)
 				x = stop(x, g)
@@ -254,7 +257,7 @@ func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
 			}, &result)
 		},
 	} {
-		faulty(t, func(d *faults.Doors) {
+		faulty(t, func(t *testing.T, d *faults.Doors) {
 			x, _, g, _ := releaseWorld(t)
 			x = stop(x, g)
 			b := far(t, g)
@@ -291,7 +294,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	}
 }
 
-// While the item index does not answer, the rules on the IDs check nothing: such a tree is not released, and the report names them.
+// While the item index does not answer, the rules on the IDs check nothing: such a tree is not released, and the refusal names them.
 func TestNoReleaseWhileTheIndexIsSilent(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	commit(t, tree, g, "docs/F1.md", "feat: an item")
@@ -300,14 +303,14 @@ func TestNoReleaseWhileTheIndexIsSilent(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, said := release(x, "y\n")
-	if tags, _ := g.Tags(); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not checked: the item index (") || !strings.Contains(said, "not checked: the item index (") || len(tags) > 0 {
+	if tags, _ := g.Tags(); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "needs the item index (") || len(tags) > 0 {
 		t.Errorf("%+v, said %q, tags %v", a, said, tags)
 	}
 }
 
 // A branch that raised the version, and whose push stopped, raises it no second time when Git does not answer.
 func TestNoFaultRaisesTheVersionTwice(t *testing.T) {
-	faults.Lasting(t, func(d *faults.Doors) {
+	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 		x, tree, g := versionWorld(t)
 		put(t, tree, g, "ch6/contracts.json", noUsers)
 		if a := Push(x, versioned(), "patch"); a.Kind != cli.Refusal {

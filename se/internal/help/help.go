@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -160,6 +161,9 @@ func Answer(es []Entry, question string) *msg.Answer {
 		a := one(hit[:1])
 		a.Text = "This is " + hit[0].Topic + ". " + a.Text
 		return a
+	}
+	if i := slices.IndexFunc(cli.Gone(), func(g cli.GoneCommand) bool { return g.Name == strings.TrimPrefix(low, "se ") }); i >= 0 {
+		return &msg.Answer{Text: "se " + cli.Gone()[i].Name + " is gone. In its place: " + cli.Gone()[i].Do}
 	}
 
 	qw := words(q)

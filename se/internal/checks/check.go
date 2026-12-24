@@ -272,6 +272,7 @@ type Result struct {
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
 	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Lost   string    `json:"lost,omitempty"`  // why the first look of the owner at the project failed, for an ask with looks
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
@@ -671,8 +672,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 			found = append(found, f)
 		}
 	}
-	if t.se() {
-		err = t.keep(p, ids, alone(found))
+	if t.se() { // what a rule that did not check found before stays open
+		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
 }

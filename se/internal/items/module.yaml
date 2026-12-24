@@ -140,6 +140,11 @@ rules:
     remedy: run the command again; it reads the document as it is now
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: itm-027
+    name: items.too-many
+    description: The documents of the project have more findings than SE can show at once. The first ones are shown.
+    remedy: repair those that you see; the others come then
+    level: warning
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"

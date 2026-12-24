@@ -246,6 +246,15 @@ func TestHelpOfAName(t *testing.T) {
 	}
 }
 
+// A question for a command that SE had gives what to do in its place, as the command itself does.
+func TestHelpOfACommandThatIsGone(t *testing.T) {
+	for _, q := range []string{"raid", "se benchmark", "cfg renew", "change"} {
+		if a := Answer(builtin(t), q); !strings.HasPrefix(a.Text, "se "+strings.TrimPrefix(q, "se ")+" is gone. In its place: ") {
+			t.Errorf("se help %s: %+v", q, a)
+		}
+	}
+}
+
 // What help says of each entry: the way to it, by each place of a command and for the value of a key, and what to read next; and of a
 // template and its fields what a person may write there, and nothing where the template says nothing.
 // serves: F8.g

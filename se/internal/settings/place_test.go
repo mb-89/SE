@@ -43,11 +43,19 @@ func TestKeyOfNoCandidate(t *testing.T) {
 	}
 }
 
+// The level of a rule that is gone names no other rule: none is what it meant.
+func TestTheLevelOfARuleThatIsGone(t *testing.T) {
+	_, probs := placeOf(t, "rule.itm-013.level: warning\n")
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyUnknown || !strings.Contains(probs[0].Cause, "a rule that SE does not have") || probs[0].Remedy != "remove rule.itm-013.level from se.yaml" {
+		t.Errorf("%v; want that the rule is gone, and no other one", probs)
+	}
+}
+
 // T3 (MOD1.13): a module's key at the top of se.yaml is refused with settings.key.moved, which names the new place;
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
 	ss, probs := placeOf(t, "tests.exit: \"on\"\nproject.name: demo\n")
-	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Expectation, "components.se.config.checks") || !strings.Contains(probs[0].Remedy, "components.se.config.checks") {
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.checks") {
 		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, errid.SettingsKeyMoved)
 	}
 	if s := find(t, ss, "tests.exit"); s.Source != "default" {

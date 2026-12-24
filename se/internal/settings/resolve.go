@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -327,22 +328,26 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 		return nil
 	}
 	where := "components.se.config." + p.Module
+	there := "take it out there, and write " + p.Key + ": <value> under " + where + ", whole as it is here"
 	switch {
 	case e.Module == "" && !p.Core:
 		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
-			"a module's key sits under "+where, "move the key under "+where)
+			"a module's key sits under "+where, there)
 	case e.Module != "" && p.Core:
 		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
-			"a key of the core sits at the top of "+ProjectFile, "move the key to the top of "+ProjectFile)
+			"a key of the core sits at the top of "+ProjectFile, "move "+p.Key+" to the top of "+ProjectFile+" by hand")
 	case e.Module != "" && e.Module != p.Module:
 		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
 			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
-		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, "move the key under "+where)
+		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, there)
 	}
 	return nil
 }
+
+// ruleLevel is the key of the level of a rule by its ID.
+var ruleLevel = regexp.MustCompile(`^rule\.[a-z]{3}-[0-9]{3}\.level$`)
 
 // unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
 func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
@@ -350,6 +355,10 @@ func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
 		return r
 	}
 	remedy := "remove " + key + " from " + where
+	if ruleLevel.MatchString(key) { // the level of a rule that is gone: no other rule is what it meant
+		return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", the level of a rule that SE does not have",
+			"the ID of a rule of SE (se help <ID> says what a rule is)", remedy)
+	}
 	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}

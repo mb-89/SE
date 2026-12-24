@@ -446,7 +446,7 @@ func blob(id string) string {
 }
 
 // Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
-// A full ID is the one of a commit: Git is asked for it only when it has no answer.
+// A full ID is the one of a commit: Git is asked for it only when it has no answer, and when both are the same one.
 func (r *Real) Meet(a, b string) (string, error) {
 	named := func(ref string) (string, error) {
 		if isID(ref) {
@@ -459,6 +459,9 @@ func (r *Real) Meet(a, b string) (string, error) {
 		return "", err
 	}
 	y, err := named(b)
+	if err == nil && x == y && isID(a) && isID(b) { // nobody has read that it is there
+		return r.Tip(x)
+	}
 	if err != nil || x == y {
 		return x, err
 	}
@@ -485,9 +488,9 @@ func (r *Real) childOf(id, up string) bool {
 }
 
 // bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
-// that the next act of a day reads no commit again: it changes only with where the history is cut.
+// that the next act of a day reads no commit again: it changes only with the history that Git shows (seen).
 func (r *Real) bases(ids ...string) ([]string, error) {
-	cut, err := r.Cut()
+	cut, err := r.seen()
 	if err != nil {
 		return nil, err
 	}
@@ -538,7 +541,7 @@ func (r *Real) within(ref string, args []string) (string, bool) {
 	if err != nil || !isRange || a == b {
 		return "", false
 	}
-	cut, err := r.Cut()
+	cut, err := r.seen()
 	if err != nil {
 		return "", false
 	}
@@ -956,6 +959,50 @@ func (r *Real) Cut() (string, error) {
 		return "", nil
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
+}
+
+// seen gives a mark of what makes Git show another history than its commits tell: where a shallow clone is cut, the objects
+// that others stand for (git replace), and the older file of grafts. "" for a repository with none of them. What Git says of
+// an ID stands only as long as the mark does.
+func (r *Real) seen() (string, error) {
+	h, err := r.where()
+	if err != nil {
+		return "", err
+	}
+	var is []string
+	add := func(name string, b []byte, err error) error {
+		if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+			return nil
+		}
+		is = append(is, name+" "+string(b))
+		return err
+	}
+	for _, name := range []string{"shallow", "info/grafts", "reftable/tables.list"} { // the last one holds the refs, where no files do
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
+		if err := add(name, b, err); err != nil {
+			return "", err
+		}
+	}
+	const replaced = "refs/replace/"
+	es, _ := os.ReadDir(filepath.Join(h.common, filepath.FromSlash(replaced)))
+	for _, e := range es {
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(replaced), e.Name()))
+		if err := add(replaced+e.Name(), b, err); err != nil {
+			return "", err
+		}
+	}
+	packed, err := r.read(filepath.Join(h.common, "packed-refs"))
+	if err == nil && bytes.Contains(packed, []byte(replaced)) {
+		for line := range bytes.Lines(packed) {
+			if bytes.Contains(line, []byte(replaced)) {
+				is = append(is, string(line))
+			}
+		}
+	}
+	if len(is) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(is, "\x00")))), nil
 }
 
 // DefaultBranch: see sio.VersionControl.

@@ -50,6 +50,7 @@ func lostJoin(t *testing.T, x sio.IO, g *vcs.Fake) string {
 func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	x, _, g := world(t)
 	main := lostJoin(t, x, g)
+	x.Hub = indexHub(t, x.Files, g)
 	const want = "lost the item F1, which its parent "
 	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("by hand: %+v", a)

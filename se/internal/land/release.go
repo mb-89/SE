@@ -178,7 +178,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
-	run, err := checks.Whole(x, "", files)
+	run, err := checks.Release(x, files)
 	if err != nil {
 		return stopped(err, "check the release tree")
 	}
@@ -247,9 +247,6 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		fmt.Fprintln(t.Out, l)
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
-	if i := slices.IndexFunc(run.Missed, checks.Missed.Unanswered); i >= 0 {
-		return cli.Refuse(errid.ChecksInput, "no tag: "+strings.Join(run.Missed[i].Rules, ", ")+" "+run.Missed[i].Error(), run.Missed[i].Remedy+", then se release")
-	}
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
 	}
