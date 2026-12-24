@@ -283,12 +283,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 
 // stay says which notes are open, and how one closes.
 func stay(ns []retro.Noted) string {
-	var ids []string
-	for _, n := range ns {
-		if n.Became == "" {
-			ids = append(ids, n.ID)
-		}
-	}
+	ids := retro.Each(retro.Those(ns, retro.Noted.Open), func(n retro.Noted) string { return n.ID })
 	if len(ids) == 0 {
 		return "each note has its answer, and none is open"
 	}
@@ -355,12 +350,7 @@ func commitsSince(g sio.VersionControl, from time.Time) (log []sio.Commit, whole
 // readLogs reads the sessions' transcripts, the lines of the operation log and the step measures since the last retro. Each log
 // that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text.
 func readLogs(x sio.IO, r *retro.Report, ops []string, clean func(string) string) map[string][]string {
-	r.OpLog = len(ops) > 0
-	said := make([]string, len(ops))
-	for i, l := range ops {
-		said[i] = clean(l)
-	}
-	r.Ops = retro.OpLines(said, r.Since)
+	r.Ops = retro.OpLines(retro.Each(ops, clean), r.Since)
 
 	newest := ""
 	if ps := oplog.Transcripts(ops); len(ps) > 0 {
@@ -602,11 +592,7 @@ func neverFired(x sio.IO, rules, ops []string) []string {
 func overBudget(x sio.IO) []string {
 	var open []struct{ Path, Cause string }
 	_ = oplog.Into(x, "E6.open_findings", `{"rule": "`+errid.TestBudget.String()+`"}`, &open)
-	var out []string
-	for _, f := range open {
-		out = append(out, f.Path+": "+f.Cause)
-	}
-	return out
+	return retro.Each(open, func(f struct{ Path, Cause string }) string { return f.Path + ": " + f.Cause })
 }
 
 // releasesDir holds the release records (C41 release/1, E8's): each names the tests the impact check missed.
@@ -717,12 +703,10 @@ func readable(p string) bool {
 
 // changes gives the commits as the hotspots read them.
 func changes(log []sio.Commit) []retro.Change {
-	var out []retro.Change
-	for _, c := range log {
+	return retro.Each(log, func(c sio.Commit) retro.Change {
 		subject, _, _ := strings.Cut(c.Message, "\n")
-		out = append(out, retro.Change{ID: c.ID, Subject: subject, Files: c.Files, Texts: c.Texts, Cut: c.Cut})
-	}
-	return out
+		return retro.Change{ID: c.ID, Subject: subject, Files: c.Files, Texts: c.Texts, Cut: c.Cut}
+	})
 }
 
 // packages lists the Go packages of the modules that the commits of the window touched: no other module can hold a
@@ -822,14 +806,9 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	}
 	page, how := buildPage(x, out.Dir)
 	out.Page = page
-	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil, Facts: clean(retro.Facts(r))}
-	for _, c := range retro.Classes(r) {
-		doc.Classes = append(doc.Classes, c.Each(clean))
-	}
-	for _, d := range retro.Decisions(r) {
-		doc.Decisions = append(doc.Decisions, d.Each(clean))
-	}
-	doc.Notes = r.Noted
+	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil, Facts: clean(retro.Facts(r)), Notes: r.Noted,
+		Classes:   retro.Each(retro.Classes(r), func(c retro.Class) retro.Class { return c.Each(clean) }),
+		Decisions: retro.Each(retro.Decisions(r), func(d retro.Decision) retro.Decision { return d.Each(clean) })}
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
@@ -890,7 +869,7 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 			i := slices.IndexFunc(last.Notes, func(o retro.Noted) bool { return o.ID == c.ID })
 			out = append(out, Outcome{ID: c.ID, Title: "Note " + strconv.Itoa(i+1), Text: "Closed: " + last.Notes[i].Became})
 		}
-		if !slices.ContainsFunc(last.Notes, func(o retro.Noted) bool { return o.Became == "" }) {
+		if !slices.ContainsFunc(last.Notes, retro.Noted.Open) {
 			rest = retro.Numbered(last.Decisions, rest)
 		}
 		said = []retro.Said{{Body: rest, At: said[0].At}}

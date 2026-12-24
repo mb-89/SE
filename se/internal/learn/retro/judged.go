@@ -95,7 +95,7 @@ const choiceMark = "[["
 
 // Each gives the class with f done to each of its texts.
 func (c Class) Each(f func(string) string) Class {
-	c.Name, c.Findings = f(c.Name), each(c.Findings, func(x Finding) Finding { return x.Each(f) })
+	c.Name, c.Findings = f(c.Name), Each(c.Findings, func(x Finding) Finding { return x.Each(f) })
 	return c
 }
 

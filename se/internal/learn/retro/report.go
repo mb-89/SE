@@ -17,10 +17,8 @@ type Report struct {
 	Since  time.Time // the last retro; zero: none
 	// NoIssues says that the project has no issues that SE knows of: no finding waits for one.
 	NoIssues bool
-	Window   int // the days of history read when there is no last retro
 	Chats    []Chat
 	Ops      []OpLine
-	OpLog    bool // the operation log was there
 	Steps    []StepMeasure
 	Commits  int
 	Repo     Repo
@@ -71,6 +69,9 @@ type Noted struct {
 	Became  string `yaml:"became,omitempty"`
 }
 
+// Open says whether nothing says yet what became of the note.
+func (n Noted) Open() bool { return n.Became == "" }
+
 // Overhaul is what the overhaul adds.
 type Overhaul struct {
 	Why        string // why this retro is an overhaul
@@ -82,7 +83,7 @@ type Overhaul struct {
 
 // of gives the hotspots of the kind.
 func (o Overhaul) of(kind string) []Hotspot {
-	return those(o.Hotspots, func(h Hotspot) bool { return h.Kind == kind })
+	return Those(o.Hotspots, func(h Hotspot) bool { return h.Kind == kind })
 }
 
 // The most rows of a table on the page. The file of the table holds them all.
@@ -263,7 +264,7 @@ func Facts(r Report) string {
 // live is the chapter of the live tests: each with its result, what it measured and its limit.
 func (b *book) live(ts []live.Test) note {
 	n := map[string]int{}
-	rows := each(ts, func(t live.Test) []string {
+	rows := Each(ts, func(t live.Test) []string {
 		n[t.Result]++
 		record := "-" // a test that did not start has none
 		if t.Record != "" {
@@ -286,16 +287,12 @@ func (b *book) live(ts []live.Test) note {
 // each one whole.
 func (b *book) noted(ns []Noted) note {
 	var rows [][]string
-	open := 0
+	flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
 	for i, n := range ns {
-		if n.Became == "" {
-			open++
-		}
-		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
 		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
 	}
 	says := " here, and each has its answer."
-	if open > 0 {
+	if open := len(Those(ns, Noted.Open)); open > 0 {
 		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
 	}
 	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
@@ -312,7 +309,7 @@ func (b *book) actions(facts string, cs []Class) note {
 	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
 		"This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]].\n")
 	for _, c := range cs {
-		rows := each(c.Findings, func(f Finding) []string {
+		rows := Each(c.Findings, func(f Finding) []string {
 			return []string{cell(f.What), cell(f.Evidence), cell(f.Action) + where(f.Issue)}
 		})
 		s.WriteString("\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
@@ -345,16 +342,16 @@ func (b *book) overhaul(o Overhaul) []note {
 	fmt.Fprintf(&s, "A file is central when %d %% of the packages rebuild after a change and %d cards changed it in %d days. "+
 		"Two files are copies when %d %% of their lines or names are the same. A commit of %d files or more counts for no file.\n",
 		o.Limits.ReachPct, o.Limits.Cards, o.Limits.Days, o.Limits.CopyPct, Bulk)
-	central := each(o.of(Central), func(h Hotspot) []string { // its reach and its cards make it central; a copy or an old name is one at any reach
+	central := Each(o.of(Central), func(h Hotspot) []string { // its reach and its cards make it central; a copy or an old name is one at any reach
 		return []string{code(h.File), fmt.Sprintf("%.0f %%", h.Reach*100), fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding}
 	})
 	s.WriteString("\n## Central files\n\n" + b.list("No file is central.", "central-files", []string{"File", "Reach", "Commits", "Cards", "Finding"}, central))
 	row := func(h Hotspot) []string { return []string{code(h.File), h.Finding} }
-	s.WriteString("\n## Copies\n\n" + b.list("No file is a copy.", "copies", []string{"File", "Finding"}, each(o.of(Copy), row)))
-	s.WriteString("\n## Old names\n\n" + b.list("No name is old.", "old-names", []string{"File", "Finding"}, each(o.of(Old), row)))
+	s.WriteString("\n## Copies\n\n" + b.list("No file is a copy.", "copies", []string{"File", "Finding"}, Each(o.of(Copy), row)))
+	s.WriteString("\n## Old names\n\n" + b.list("No name is old.", "old-names", []string{"File", "Finding"}, Each(o.of(Old), row)))
 	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
 	if len(o.NeverFired) > 0 {
-		rows := each(o.NeverFired, func(id string) []string { return []string{cell(ruleWords(id)), code(id)} })
+		rows := Each(o.NeverFired, func(id string) []string { return []string{cell(ruleWords(id)), code(id)} })
 		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
 			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
 			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
@@ -382,7 +379,7 @@ func (b *book) time(r Report) note {
 	}
 	fmt.Fprintf(&s, "These shares are of the working time of %s. ", of)
 	fmt.Fprintf(&s, "The sessions also waited for a message in %s of their whole time. When calls run side by side, the one that started first gets the time.\n\n", percent(wait))
-	rows := each(shares, func(x Share) []string {
+	rows := Each(shares, func(x Share) []string {
 		if x.Runs == 0 {
 			return []string{mark(x.What), percent(x.Part), "", ""}
 		}
@@ -390,7 +387,7 @@ func (b *book) time(r Report) note {
 	})
 	s.WriteString(b.table("time", []string{"Work", "Share", "Runs", "Failed or refused"}, rows))
 	s.WriteString("\n## The slowest steps\n\nA shell line with several commands is named by the one that takes its time.\n\n")
-	rows = each(Slowest(r.Chats, 10), func(x Slow) []string {
+	rows = Each(Slowest(r.Chats, 10), func(x Slow) []string {
 		return []string{code(short(x.Text, 110)), took(x.Took), percent(x.Part), x.Chat[:min(8, len(x.Chat))]}
 	})
 	s.WriteString(b.list("No step has a start and an end.", "", []string{"Step", "Time", "Share", "Session"}, rows))
@@ -400,7 +397,7 @@ func (b *book) time(r Report) note {
 		for _, m := range r.Steps {
 			all += m.Duration
 		}
-		rows = each(r.Steps, func(m StepMeasure) []string {
+		rows = Each(r.Steps, func(m StepMeasure) []string {
 			tokens := "?"
 			if m.Tokens >= 0 {
 				tokens = fmt.Sprint(m.Tokens)
@@ -424,7 +421,7 @@ func mark(what string) string {
 func (b *book) repeats(r Report) note {
 	n := note{slug: "repeats", title: "What repeated"}
 	same, seqs := Repeats(r.Chats, RepeatMin)
-	often := each(those(seqs, func(q Sequence) bool { return q.Count >= RepeatMin }), func(q Sequence) []string { return []string{sequence(q), fmt.Sprint(q.Count)} })
+	often := Each(Those(seqs, func(q Sequence) bool { return q.Count >= RepeatMin }), func(q Sequence) []string { return []string{sequence(q), fmt.Sprint(q.Count)} })
 	if len(same) == 0 && len(often) == 0 {
 		n.body = bluf("Nothing repeated three times or more.")
 		return n
@@ -433,7 +430,7 @@ func (b *book) repeats(r Report) note {
 	s.WriteString(bluf(fmt.Sprintf("%s ran three times or more in the same words, and %s of steps came back as often.",
 		count(len(same), "command", "commands"), count(len(often), "sequence", "sequences"))))
 	if len(same) > 0 {
-		rows := each(same, func(a Again) []string {
+		rows := Each(same, func(a Again) []string {
 			return []string{code(short(a.Text, 110)), fmt.Sprint(a.Runs), fmt.Sprint(a.Failed), percent(a.Part)}
 		})
 		s.WriteString("## The same words again\n\n" + b.table("same-command", []string{"Command", "Runs", "Failed", "Share"}, rows) + "\n")
@@ -455,7 +452,7 @@ func (b *book) rules(r Report) note {
 		if what == "Program" { // its name says it all
 			head = head[:2]
 		}
-		rows := each(gs, func(g Rule) []string {
+		rows := Each(gs, func(g Rule) []string {
 			return []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 120))}[:len(head)]
 		})
 		s.WriteString("## " + title + "\n\n" + b.list(none, file, head, rows) + "\n")
@@ -466,7 +463,7 @@ func (b *book) rules(r Report) note {
 	}
 	if ws := Worths(r.Chats); len(ws) > 0 {
 		s.WriteString("## What the refusals cost\n\nThe time lost goes from the refused call to the start of the next one. A refused call that ran later in the same words was not kept away.\n\n")
-		rows := each(ws, func(w Worth) []string {
+		rows := Each(ws, func(w Worth) []string {
 			return []string{code(w.Name), fmt.Sprint(w.Refusals), took(w.Lost), fmt.Sprint(w.Same), fmt.Sprint(w.Again)}
 		})
 		s.WriteString(b.table("refusal-cost", []string{"Rule", "Refused", "Time lost", "Ran later unchanged", "Refused again at once"}, rows) + "\n")
@@ -474,7 +471,7 @@ func (b *book) rules(r Report) note {
 	list("Overrides", "overrides", "Rule", "The operation log holds no override.", overrides)
 	if times, calls := Passed(r.Ops); calls > 0 {
 		s.WriteString("## Calls that passed with no check\n\nThe sentinel was down, or gave no verdict in time. Read what these calls did.\n\n")
-		rows := each(times, func(l OpLine) []string { return []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]} })
+		rows := Each(times, func(l OpLine) []string { return []string{l.At.Format(time.DateTime), l.Details[0], l.Details[1]} })
 		s.WriteString(b.table("unchecked", []string{"Seen at", "Calls", "Why"}, rows) + "\n")
 	}
 	list("Calls that the sentinel could not read", "unread", "Program", "The sentinel read every call.", unseen)
@@ -496,7 +493,7 @@ func (b *book) sessions(r Report) note {
 		for _, c := range r.Chats {
 			work += c.Work()
 		}
-		rows := each(r.Chats, func(c Chat) []string {
+		rows := Each(r.Chats, func(c Chat) []string {
 			return []string{c.ID, percent(float64(c.Work()) / float64(max(work, 1))), fmt.Sprint(len(c.Calls)), fmt.Sprint(c.Entries), cmp.Or(c.Version, "?")}
 		})
 		s.WriteString("## Sessions\n\n" + b.table("sessions", []string{"Session", "Share of the working time", "Calls", "Lines", "Harness"}, rows) + "\n")
@@ -524,7 +521,7 @@ func repository(r Repo) string {
 }
 
 func (b *book) missing(ms []Missing, none string) string {
-	return b.list(none, "", []string{"What", "Why", "What helps"}, each(ms, func(m Missing) []string { return []string{m.What, m.Why, m.Remedy} }))
+	return b.list(none, "", []string{"What", "Why", "What helps"}, Each(ms, func(m Missing) []string { return []string{m.What, m.Why, m.Remedy} }))
 }
 
 func (b *book) unchecked(r Report) note {
@@ -568,7 +565,7 @@ func sources(r Report) string {
 }
 
 // subagents counts the chats of subagents.
-func subagents(chats []Chat) int { return len(those(chats, Chat.Sub)) }
+func subagents(chats []Chat) int { return len(Those(chats, Chat.Sub)) }
 
 // list is a table, or the sentence none when it has no row.
 func (b *book) list(none, file string, head []string, rows [][]string) string {

@@ -64,7 +64,7 @@ func at[T any](by map[string]*T, key string) *T {
 
 // ranked gives what by holds in the order of less; the equal ones stand in the order of their keys.
 func ranked[T any](by map[string]*T, less func(a, b T) int) []T {
-	out := each(slices.Sorted(maps.Keys(by)), func(k string) T { return *by[k] })
+	out := Each(slices.Sorted(maps.Keys(by)), func(k string) T { return *by[k] })
 	slices.SortStableFunc(out, less)
 	return out
 }
@@ -99,7 +99,6 @@ func Slowest(chats []Chat, n int) []Slow {
 // Again is one command that ran several times in the same words.
 type Again struct {
 	Text         string
-	Verb         string
 	Runs, Failed int
 	Part         float64 // of the working time
 }
@@ -121,7 +120,7 @@ func Repeats(chats []Chat, atLeast int) (same []Again, seqs []Sequence) {
 			}
 			a := at(by, k.Text)
 			if a.Runs == 0 {
-				a.Text, a.Verb = k.Text, k.Verb
+				a.Text = k.Text
 				order = append(order, k.Text)
 			}
 			a.Runs++

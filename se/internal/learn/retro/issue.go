@@ -47,7 +47,7 @@ func Rows(retro int, ds []Decision) string {
 	var s strings.Builder
 	s.WriteString("| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 	for number, d := range waiting(ds) {
-		found := each(d.Findings, func(f Finding) string { return f.What })
+		found := Each(d.Findings, func(f Finding) string { return f.What })
 		fmt.Fprintf(&s, "| OP%d | %s | Found: %s. The retro names it %s. | decision | The retro only proposes; what SE changes is the person's to decide. | %s | |\n",
 			number, cell.Replace(d.Title), cell.Replace(strings.Join(found, ", ")), d.Ref(retro), cell.Replace(strings.Join(append([]string{d.Says}, d.ways()...), " ")))
 	}
@@ -56,7 +56,7 @@ func Rows(retro int, ds []Decision) string {
 
 // Asks gives the text that asks every decision of ds, decided or not: that of a chat, which has no issue.
 func Asks(retro int, ds []Decision) string {
-	return strings.Join(each(ds, func(d Decision) string { return d.Ref(retro) }), "\n")
+	return strings.Join(Each(ds, func(d Decision) string { return d.Ref(retro) }), "\n")
 }
 
 // Open gives a line for each decision that still waits, with the number by which the person names it.
@@ -84,7 +84,7 @@ func Questions(ds []Decision) string {
 
 // ways gives the options of the decision in words.
 func (d Decision) ways() []string {
-	return each(d.Options, func(o Option) string {
+	return Each(d.Options, func(o Option) string {
 		if o.ID == d.Suggest {
 			return o.ID + ": " + o.Text + " (recommended)"
 		}
@@ -97,7 +97,7 @@ func (d Decision) ways() []string {
 func NoteQuestions(ns []Noted) string {
 	var open []string
 	for i, n := range ns {
-		if n.Became == "" {
+		if n.Open() {
 			open = append(open, fmt.Sprintf("note %d (%s)", i+1, n.ID))
 		}
 	}
@@ -124,7 +124,7 @@ func OnNotes(ns []Noted, words string) (became map[string]string, rest string) {
 				i = n - 1
 			}
 		}
-		if i < 0 || ns[i].Became != "" {
+		if i < 0 || !ns[i].Open() {
 			left = append(left, l)
 			continue
 		}

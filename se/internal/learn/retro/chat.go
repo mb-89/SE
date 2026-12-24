@@ -15,7 +15,6 @@ type Chat struct {
 	ID, Version string
 	Entries     int   // without those that another chat holds, too
 	Bad         []int // the lines that are not JSON
-	Start, End  time.Time
 	Calls       []Call
 	Think, Wait time.Duration // the agent thinks and writes; nothing runs until the next message
 }
@@ -87,7 +86,7 @@ func ReadChats(chats map[string][]string, clean func(string) string) []Chat {
 			var bs []block
 			_ = json.Unmarshal([]byte(l), &e)
 			_ = json.Unmarshal(e.Message.Content, &bs)
-			ks := those([]string{e.UUID, e.From.Entry}, func(k string) bool { return k != "" }) // what tells an entry from its copy in another transcript
+			ks := Those([]string{e.UUID, e.From.Entry}, func(k string) bool { return k != "" }) // what tells an entry from its copy in another transcript
 			if e.From.Entry != "" {
 				copied[id]++
 			}
@@ -224,9 +223,7 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 	var open []int
 	for i, m := range ms {
-		if i == 0 {
-			c.Start = m.at
-		} else if d := m.at.Sub(ms[i-1].at); d > 0 {
+		if d := m.at.Sub(ms[max(i-1, 0)].at); d > 0 {
 			switch {
 			case len(open) > 0:
 				c.Calls[open[0]].Share += d
@@ -236,7 +233,6 @@ func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 				c.Think += d
 			}
 		}
-		c.End = m.at
 		switch m.kind {
 		case atStart:
 			if _, ok := done[m.call]; ok {
@@ -256,7 +252,7 @@ func resultText(raw json.RawMessage) string {
 	}
 	var bs []struct{ Text string }
 	_ = json.Unmarshal(raw, &bs)
-	return strings.Join(each(bs, func(b struct{ Text string }) string { return b.Text }), "\n")
+	return strings.Join(Each(bs, func(b struct{ Text string }) string { return b.Text }), "\n")
 }
 
 // hookError is the head of a hook's refusal in Claude Code: "PreToolUse:Bash hook error: <rule>: <cause>".

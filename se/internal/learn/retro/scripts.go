@@ -110,5 +110,5 @@ func (d Disposed) finding() Finding { return plan(code(d.Path), d.Reason, d.acti
 
 // moving gives the scripts that a yes of the person changes: one that stays as it is asks nobody.
 func moving(scripts []Script) []Finding {
-	return each(those(Dispositions(scripts), func(d Disposed) bool { return d.Disposition != Freeze }), Disposed.finding)
+	return Each(Those(Dispositions(scripts), func(d Disposed) bool { return d.Disposition != Freeze }), Disposed.finding)
 }

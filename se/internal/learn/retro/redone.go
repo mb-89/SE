@@ -112,7 +112,7 @@ func back(before []step, s step) []step {
 
 // costly gives those that the retro asks the person about: of the ones that it tells one by one, those that cost something.
 func costly(ds []Redone) []Finding {
-	return each(those(first(mostTold, ds), Redone.Costs), Redone.finding)
+	return Each(Those(first(mostTold, ds), Redone.Costs), Redone.finding)
 }
 
 // mostPlaces is the most commits that a finding names; the count says how many there are.

@@ -445,7 +445,7 @@ func (g groups) rows() [][2]string {
 		if fs[0] != p {
 			continue
 		}
-		others := each(fs[1:min(4, len(fs))], func(f string) string { return "`" + f + "`" })
+		others := Each(fs[1:min(4, len(fs))], func(f string) string { return "`" + f + "`" })
 		out = append(out, [2]string{p, "same as " + strings.Join(others, ", ") + more(len(fs)-4) + " (" + g[p].how + ")"})
 	}
 	return out

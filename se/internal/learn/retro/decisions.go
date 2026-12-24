@@ -97,9 +97,9 @@ func Decisions(r Report) []Decision {
 // Each gives the decision with f done to each of its texts.
 func (d Decision) Each(f func(string) string) Decision {
 	d.Title, d.Says, d.Today = f(d.Title), f(d.Says), f(d.Today)
-	d.Findings = each(d.Findings, func(x Finding) Finding { return x.Each(f) })
-	d.Criteria = each(d.Criteria, func(k Criterion) Criterion { k.Label = f(k.Label); return k })
-	d.Options = each(d.Options, func(o Option) Option { o.Text = f(o.Text); return o })
+	d.Findings = Each(d.Findings, func(x Finding) Finding { return x.Each(f) })
+	d.Criteria = Each(d.Criteria, func(k Criterion) Criterion { k.Label = f(k.Label); return k })
+	d.Options = Each(d.Options, func(o Option) Option { o.Text = f(o.Text); return o })
 	return d
 }
 

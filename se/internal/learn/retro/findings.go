@@ -78,52 +78,52 @@ func Classes(r Report) []Class {
 	said := func(evidence, action string) func(string) Finding {
 		return func(t string) Finding { return plan(t, evidence, action) }
 	}
-	add("Live tests that failed", each(those(r.Live, func(t live.Test) bool { return t.Result == live.Fail }), func(t live.Test) Finding {
+	add("Live tests that failed", Each(Those(r.Live, func(t live.Test) bool { return t.Result == live.Fail }), func(t live.Test) Finding {
 		return plan(t.Name+": "+cell(t.Cause), "limit: "+t.Limit+"; the event stream is "+code(t.Record), "repair what the cause names, then run "+code("se bench --live"))
 	}))
 	if r.Overhaul != nil { // the overhaul comes first (LN2.6)
 		out = append(out, overhaulClasses(*r.Overhaul)...)
 	}
-	add("Risks that came true", each(r.CameTrue, said("its check says so", "do its fallback")))
-	add("Tests that the impact check missed", each(r.MissedTests, said("it failed at a release only", "add the missing input to the test's impact")))
-	costly := those(shares, func(s Share) bool { return s.What != Thinking && s.Part >= CostlyAt })
-	add("Costly steps", each(first(TopSteps, costly), func(s Share) Finding {
+	add("Risks that came true", Each(r.CameTrue, said("its check says so", "do its fallback")))
+	add("Tests that the impact check missed", Each(r.MissedTests, said("it failed at a release only", "add the missing input to the test's impact")))
+	costly := Those(shares, func(s Share) bool { return s.What != Thinking && s.Part >= CostlyAt })
+	add("Costly steps", Each(first(TopSteps, costly), func(s Share) Finding {
 		return plan(code(s.What), fmt.Sprintf("%s of the working time in %s", percent(s.Part), count(s.Runs, "run", "runs")), "make it faster, or run it less often")
 	}))
-	failing := those(same, func(a Again) bool { return a.Failed*2 >= a.Runs })
-	add("Commands that failed again and again", each(first(mostTold, failing), func(a Again) Finding {
+	failing := Those(same, func(a Again) bool { return a.Failed*2 >= a.Runs })
+	add("Commands that failed again and again", Each(first(mostTold, failing), func(a Again) Finding {
 		return plan(code(short(a.Text, 90)), fmt.Sprintf("%d runs in the same words, %d failed", a.Runs, a.Failed), "find why it fails, and say it in the refusal or the guidance")
 	}))
-	often := those(seqs, func(s Sequence) bool { return s.Count >= RepeatMin && toolable(s) })
-	add(stepsRepeat, each(first(mostTold, often), func(s Sequence) Finding {
+	often := Those(seqs, func(s Sequence) bool { return s.Count >= RepeatMin && toolable(s) })
+	add(stepsRepeat, Each(first(mostTold, often), func(s Sequence) Finding {
 		return plan(sequence(s), count(s.Count, "time", "times"), "build one tool for it")
 	}))
-	add("rules that refuse again and again", each(those(refusals, func(g Rule) bool { return g.Count >= RepeatMin }), func(g Rule) Finding {
+	add("rules that refuse again and again", Each(Those(refusals, func(g Rule) bool { return g.Count >= RepeatMin }), func(g Rule) Finding {
 		return plan(code(g.Name), count(g.Count, "refusal", "refusals"), "tell the agent the rule before the call; when the refusal is wrong, make it a test")
 	}))
-	add("rules that cost more than they save", each(those(Worths(r.Chats), Worth.Costs), func(w Worth) Finding {
+	add("rules that cost more than they save", Each(Those(Worths(r.Chats), Worth.Costs), func(w Worth) Finding {
 		return plan(code(w.Name), fmt.Sprintf("%d of %s ran later in the same words; %s lost", w.Same, count(w.Refusals, "refused call", "refused calls"), took(w.Lost)),
 			"narrow its pattern, with these calls as its tests; leave it on")
 	}))
-	add("rules that were overridden", each(overrides, func(g Rule) Finding {
+	add("rules that were overridden", Each(overrides, func(g Rule) Finding {
 		return plan(code(g.Name), count(g.Count, "override", "overrides"), "fix the rule, or switch it on again")
 	}))
-	add("Rules that are switched off", each(each(r.SwitchedOff, code), said("switched off in this project", "fix the rule, or remove it")))
-	add(scriptsClass, each(Dispositions(r.Scripts), Disposed.finding))
-	add("Corrections without a rule", each(r.Corrections, said("you said it, and nothing checks it", "make it a rule")))
-	add(redoneClass, each(first(mostTold, r.Redone), Redone.finding))
+	add("Rules that are switched off", Each(Each(r.SwitchedOff, code), said("switched off in this project", "fix the rule, or remove it")))
+	add(scriptsClass, Each(Dispositions(r.Scripts), Disposed.finding))
+	add("Corrections without a rule", Each(r.Corrections, said("you said it, and nothing checks it", "make it a rule")))
+	add(redoneClass, Each(first(mostTold, r.Redone), Redone.finding))
 	add(unusedClass, dropping(r.Unused))
 	branches := func(evidence, flag string) func(string) Finding {
 		return func(b string) Finding { return plan(code(b), evidence, code("git branch "+flag+" "+b)) }
 	}
-	add(leftBranches, append(each(r.Leftover, branches("every commit of it is on the default branch", "-d")),
-		each(r.Squashed, branches("its content is on the default branch, without its commits", "-D"))...)) // -d refuses it, as its commits are on no other branch
-	add(missingLogs, each(r.Missing, func(m Missing) Finding { return plan(m.What, m.Why, m.Remedy) }))
+	add(leftBranches, append(Each(r.Leftover, branches("every commit of it is on the default branch", "-d")),
+		Each(r.Squashed, branches("its content is on the default branch, without its commits", "-D"))...)) // -d refuses it, as its commits are on no other branch
+	add(missingLogs, Each(r.Missing, func(m Missing) Finding { return plan(m.What, m.Why, m.Remedy) }))
 	return out
 }
 
-// each gives f of each x.
-func each[T, R any](xs []T, f func(T) R) []R {
+// Each gives f of each x.
+func Each[T, R any](xs []T, f func(T) R) []R {
 	var out []R
 	for _, x := range xs {
 		out = append(out, f(x))
@@ -131,8 +131,8 @@ func each[T, R any](xs []T, f func(T) R) []R {
 	return out
 }
 
-// those gives the xs that ok says yes to.
-func those[T any](xs []T, ok func(T) bool) []T {
+// Those gives the xs that ok says yes to.
+func Those[T any](xs []T, ok func(T) bool) []T {
 	return slices.DeleteFunc(slices.Clone(xs), func(x T) bool { return !ok(x) })
 }
 
@@ -146,7 +146,7 @@ func overhaulClasses(o Overhaul) []Class {
 			out = append(out, Class{name, fs})
 		}
 	}
-	add("Central files", each(first(mostTold, o.of(Central)), func(h Hotspot) Finding {
+	add("Central files", Each(first(mostTold, o.of(Central)), func(h Hotspot) Finding {
 		return plan(code(h.File), fmt.Sprintf("%.0f %% of the packages rebuild; %s changed it", h.Reach*100, count(h.Cards, "card", "cards")), "split it by owner")
 	})...)
 	if n := len(o.of(Copy)); n > 0 {
@@ -155,7 +155,7 @@ func overhaulClasses(o Overhaul) []Class {
 	if n := len(o.of(Old)); n > 0 {
 		add("Old names", plan(count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old"))
 	}
-	add("Budgets that are exceeded", each(o.OverBudget, func(w string) Finding {
+	add("Budgets that are exceeded", Each(o.OverBudget, func(w string) Finding {
 		return plan(w, "the note of its test", "one work item: make it cheaper, or change the budget and say why")
 	})...)
 	if n := len(o.NeverFired); n > 0 {
@@ -180,7 +180,7 @@ func ruleWords(id string) string {
 // toolable says whether one tool could do the sequence: at least two of its steps run a program. The agent's own
 // file tools alone are its normal work.
 func toolable(s Sequence) bool {
-	return len(those(s.Verbs, func(v string) bool { return strings.Contains(v, " ") })) >= 2 // else a tool of the harness, or a quick program
+	return len(Those(s.Verbs, func(v string) bool { return strings.Contains(v, " ") })) >= 2 // else a tool of the harness, or a quick program
 }
 
-func sequence(s Sequence) string { return strings.Join(each(s.Verbs, code), " → ") }
+func sequence(s Sequence) string { return strings.Join(Each(s.Verbs, code), " → ") }
