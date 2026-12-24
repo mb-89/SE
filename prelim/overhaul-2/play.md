@@ -38,7 +38,8 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **These stay and grow, by the owner's word:** the web server for forms (it comes back), the findings while somebody types in the editor (the language server), and a module
   that SE builds from a folder of the owner. No entry wins lines there.
 - **Say what a cut takes away from the trace.** Whoever deletes code names each requirement, story and use case that loses a design or a test by it, and whether it was the
-  last one. Run `lost.py <before> <after>` beside this page: it says so mechanically. The owner's lesson: "If we delete something, the system should tell us what we lose mechanically."
+  last one. Run `lost.py <before> <after>` beside this page: it says so mechanically. And run `places.py <before> <after>`: it names each page, such as the plan, that still points to a
+  place which you moved. Correct the ones that tell of today, and leave the records of the past. The owner's lesson: "If we delete something, the system should tell us what we lose mechanically."
 - **Contracts that force rework.** The owner's word: a change in a module stays in it. A contract that many use and that often breaks costs most; a wide one that never changes costs
   nothing. `connections.md` has the list. Open a circle of modules where your folders hold one of its links, and part a package where different users need different halves of it.
 - You found a feature that should go? One paragraph for the list of the owner. Leave it in.
