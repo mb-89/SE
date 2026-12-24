@@ -174,7 +174,12 @@ func (l *lasting) join() (err error) {
 		was := l.at()
 		var conn Conn
 		if conn, err = l.dial(until); err == nil {
-			l.conn, l.url = conn, l.at()
+			l.conn = conn
+			if c, ok := conn.(interface{ At() string }); ok { // it knows its hub: the standing file can be the next one's by now
+				l.url = c.At()
+			} else {
+				l.url = l.at()
+			}
 			return nil
 		}
 		if was == "" || l.at() == was {

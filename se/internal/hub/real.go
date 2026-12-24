@@ -237,16 +237,20 @@ func dial(url, token string, o ...nats.Option) (Conn, error) {
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc: nc, ended: ended}, nil
+	return natsConn{nc: nc, url: url, ended: ended}, nil
 }
 
 // natsConn is a Conn over a NATS connection.
 type natsConn struct {
 	nc    *nats.Conn
+	url   string        // where its hub listens; "": a connection of the hub's own
 	ended chan struct{} // closes with the connection; nil: nobody asked for it (Dial)
 	// services are what the hub answers on this connection of its own; nil: a client's connection, which answers nothing.
 	services *services
 }
+
+// At gives where the hub of the connection listens.
+func (c natsConn) At() string { return c.url }
 
 // Ended gives a channel that closes when the connection ended for good.
 func (c natsConn) Ended() <-chan struct{} { return c.ended }
