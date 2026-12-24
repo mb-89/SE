@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -40,11 +41,13 @@ type Item struct {
 }
 
 // Passage is a sentence, or a part of one, of what was said. N counts from 1. Why says how it came to its item: the person
-// named the item, its words are those of the item, or it follows a passage of the item.
+// named the item, its words are those of the item, or it follows a passage of the item. Also has the other items that it names: a
+// passage goes to the one named last.
 type Passage struct {
-	N    int    `json:"n"`
-	Text string `json:"text"`
-	Why  string `json:"why,omitempty"`
+	N    int      `json:"n"`
+	Text string   `json:"text"`
+	Why  string   `json:"why,omitempty"`
+	Also []string `json:"also,omitempty"`
 }
 
 // The ways a passage comes to an item.
@@ -106,7 +109,7 @@ func Run(args []string, stdin io.Reader, stdout io.Writer) (silent bool, err err
 	return len(m.Silent) > 0, e.Encode(m)
 }
 
-// Map gives each passage of the transcript to one item: the one it names, else the one with which it shares the most words,
+// Map gives each passage of the transcript to one item: the one it names last, else the one with which it shares the most words,
 // two at least, else the one of the passage before it.
 func Map(items []Item, transcript string) Mapping {
 	m := Mapping{Items: []Said{}, Silent: []string{}, Unmapped: []Passage{}}
@@ -118,8 +121,8 @@ func Map(items []Item, transcript string) Mapping {
 	now := -1 // the item that the talk is about
 	for n, text := range split(transcript) {
 		p := Passage{N: n + 1, Text: text}
-		if i := namedItem(items, text); i >= 0 {
-			now, p.Why = i, named
+		if i, also := namedItem(items, text); i >= 0 {
+			now, p.Why, p.Also = i, named, also
 		} else if i := likest(content, contentWords(text), now); i >= 0 {
 			now, p.Why = i, byWords
 		} else if now >= 0 {
@@ -213,33 +216,92 @@ func contentWords(text string) map[string]bool {
 	return out
 }
 
-// namedItem gives the item that a passage names by its ID, however it is spoken ("RC 1", "R C 1"), or by its place in the
-// list ("comment two", "Punkt 2"); -1 for none.
-func namedItem(items []Item, text string) int {
+// bareNumber is the least number of digits of an ID that counts without a word such as "comment" before it: smaller numbers are
+// in many sentences.
+const bareNumber = 3
+
+// namedItem gives the item that a passage names, -1 for none; of several the last one, and in also the IDs of the others, each
+// once. A passage names an item by its ID, however it is spoken ("RC 1", "R C 1", "#2626"), or by its place in the list
+// ("comment two", "Punkt 2"). After a word such as "comment" an ID comes before a place.
+func namedItem(items []Item, text string) (last int, also []string) {
 	words := fold(text)
+	var met []int
+	for from := 0; from < len(words); {
+		i, n := idAt(items, words[from:])
+		if n == 0 && from+1 < len(words) && !(from > 0 && slices.Contains(pointers(), words[from-1])) {
+			if i, n = afterReference(items, words[from], words[from+1]); n > 0 {
+				n = 2
+			}
+		}
+		if n == 0 {
+			from++
+			continue
+		}
+		met, from = append(met, i), from+n
+	}
+	if len(met) == 0 {
+		return -1, nil
+	}
+	last = met[len(met)-1]
+	for _, i := range met {
+		if i != last && !slices.Contains(also, items[i].ID) {
+			also = append(also, items[i].ID)
+		}
+	}
+	return last, also
+}
+
+// idAt gives the item whose ID the words begin with, and how many words the ID takes, 0 for none; of two the longer one, so
+// "RC 1 2" is RC12. A bare number, or a short word such as A, is in many sentences and is no ID here.
+func idAt(items []Item, words []string) (item, taken int) {
 	for i, it := range items {
+		if n := idNumber(it.ID); n != "" {
+			if len(n) >= bareNumber && words[0] == n && taken == 0 {
+				item, taken = i, 1
+			}
+			continue
+		}
 		id := strings.Join(fold(it.ID), "")
 		if !strings.ContainsFunc(id, unicode.IsLetter) || !strings.ContainsFunc(id, unicode.IsDigit) && len(id) < 4 {
-			continue // a bare number, or a short word such as A, is in many sentences
+			continue
 		}
-		for from := range words {
-			joined := ""
-			for _, w := range words[from:] {
-				if joined += w; joined == id {
-					return i
-				}
-				if !strings.HasPrefix(id, joined) {
-					break
-				}
+		joined := ""
+		for n, w := range words {
+			if joined += w; joined == id && n+1 > taken {
+				item, taken = i, n+1
+			}
+			if !strings.HasPrefix(id, joined) {
+				break
 			}
 		}
 	}
-	for i := 0; i+1 < len(words); i++ {
-		if slices.Contains(referenceWords(), words[i]) {
-			if n := number(words[i+1]); n >= 1 && n <= len(items) {
-				return n - 1
-			}
+	return item, taken
+}
+
+// idNumber gives the number of an ID that is one, such as 2626, #2626 or owner/name#2626; "" for any other ID.
+func idNumber(id string) string {
+	n := strings.TrimSpace(id[strings.LastIndex(id, "#")+1:])
+	if n == "" || strings.ContainsFunc(n, func(r rune) bool { return r < '0' || r > '9' }) {
+		return ""
+	}
+	return n
+}
+
+// afterReference gives the item that the word next names after the word before it: by its ID, else by its place in the list.
+// taken is 0 for none.
+func afterReference(items []Item, word, next string) (item, taken int) {
+	place := slices.Contains(referenceWords(), word)
+	if !place && !slices.Contains(issueWords(), word) {
+		return 0, 0
+	}
+	n := number(next)
+	for i, it := range items {
+		if id := idNumber(it.ID); id != "" && (id == next || n > 0 && id == strconv.Itoa(n)) || id == "" && strings.Join(fold(it.ID), "") == next {
+			return i, 1
 		}
 	}
-	return -1
+	if place && n >= 1 && n <= len(items) {
+		return n - 1, 1
+	}
+	return 0, 0
 }

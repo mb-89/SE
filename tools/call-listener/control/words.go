@@ -13,6 +13,14 @@ import (
 // referenceWords stand before the number of an item.
 func referenceWords() []string { return []string{"comment", "item", "point", "kommentar", "punkt"} }
 
+// issueWords stand before the number of an issue. That is an ID, and no place in the list.
+func issueWords() []string { return []string{"issue", "ticket"} }
+
+// pointers stand before a word such as "point" that names no item: "at this point one could".
+func pointers() []string {
+	return []string{"this", "that", "some", "any", "diesem", "dieser", "diesen", "jedem", "jeder"}
+}
+
 // number gives the number that the word is, 0 for none.
 func number(w string) int {
 	if n, err := strconv.Atoi(w); err == nil {
