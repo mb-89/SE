@@ -1,6 +1,7 @@
 package review
 
 import (
+	"cmp"
 	"fmt"
 	"html"
 	"regexp"
@@ -46,6 +47,12 @@ func CopyPage(b []byte) string {
 // reader, so that a node id of a copy and of today's page match (I3).
 func TodayNodes(built []byte) []Node { return snapshotNodes(built) }
 
+// copyFile is one copy that the ask names: what it holds, or why it is refused.
+type copyFile struct {
+	path, refusal string
+	data          []byte
+}
+
 // Answer is the answer of pages/form for a copy of a document (I1, I6, I7): the ask names one copy in file, or more in files.
 func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
@@ -64,102 +71,78 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 			"name the saved copies of the page")
 	}
 
-	type copyFile struct {
-		path, refusal string
-		data          []byte
-	}
 	var all []*copyFile
-	named := map[string]bool{}
+	var named []string
 	for _, p := range paths {
 		c := &copyFile{path: p}
 		all = append(all, c)
-		b, err := m.Read(p)
-		if err != nil {
+		var err error
+		if c.data, err = m.Read(p); err != nil {
 			c.refusal = "cannot be read: " + err.Error()
-			continue
-		}
-		c.data = b
-		if pg := CopyPage(b); pg != "" {
-			named[pg] = true
+		} else if pg := CopyPage(c.data); pg != "" && !slices.Contains(named, pg) {
+			named = append(named, pg)
 		}
 	}
-	if name == "" {
-		switch len(named) {
-		case 1:
-			for pg := range named {
-				name = pg
-			}
-		case 0:
-			return nil, msg.Refuse(errid.PagesCopies, "no copy names its page", "a copy that SE made, or the page named",
-				"name the page of the copies")
-		default:
-			return nil, msg.Refuse(errid.PagesCopies, "the copies name more than one page", "copies of one page",
-				"name the page of the copies, or import the copies of each page apart")
-		}
+	switch {
+	case name != "":
+	case len(named) == 1:
+		name = named[0]
+	case len(named) == 0:
+		return nil, msg.Refuse(errid.PagesCopies, "no copy names its page", "a copy that SE made, or the page named",
+			"name the page of the copies")
+	default:
+		return nil, msg.Refuse(errid.PagesCopies, "the copies name more than one page", "copies of one page",
+			"name the page of the copies, or import the copies of each page apart")
 	}
 	page, err := m.Today(name)
 	if err != nil {
 		return nil, err
 	}
 	var datas [][]byte
-	var taken []*copyFile
+	var given []*copyFile
+	var lines, early, authors []string
 	for _, c := range all {
-		if c.refusal == "" {
-			if pg := CopyPage(c.data); pg != "" && pg != name {
-				c.refusal = "is a copy of " + pg + "; expected a copy of " + name
-			}
+		if pg := CopyPage(c.data); pg != "" && pg != name {
+			c.refusal = "is a copy of " + pg + "; expected a copy of " + name
 		}
-		if c.refusal == "" {
-			datas = append(datas, c.data)
-			taken = append(taken, c)
+		if c.refusal != "" {
+			early = append(early, c.path+": "+c.refusal)
+			continue
 		}
+		datas, given = append(datas, c.data), append(given, c)
 	}
 	rep, err := m.Intake.Import(page, datas)
-	if err != nil {
-		ref, ok := err.(*sio.Refused)
-		if !ok { // a wrapped one is of the store: no copy that came is wrong
-			return nil, err
-		}
-		var early []string
-		for _, c := range all {
-			if c.refusal != "" {
-				early = append(early, c.path+": "+c.refusal)
-			}
-		}
+	if ref, ok := err.(*sio.Refused); ok { // a wrapped one is of the store: no copy that came is wrong
 		return nil, refusalOf(ref.Msg, early)
 	}
-	for i, cr := range rep.Copies {
-		if cr.Refusal != "" {
-			taken[i].refusal = cr.Refusal
-		}
-	}
-
-	var lines, authors []string
-	for _, c := range all {
-		if c.refusal != "" {
-			lines = append(lines, "refused "+c.path+": "+c.refusal)
-		}
+	if err != nil {
+		return nil, err
 	}
 	took := 0
 	for i, cr := range rep.Copies {
-		if cr.Refusal != "" {
-			continue
-		}
-		took++
-		lines = append(lines, "taken "+taken[i].path+": "+strings.Join(cr.Authors, ", "))
-		for _, a := range cr.Authors {
-			if !slices.Contains(authors, a) {
-				authors = append(authors, a)
+		if given[i].refusal = cr.Refusal; cr.Refusal == "" {
+			took++
+			lines = append(lines, "taken "+given[i].path+": "+strings.Join(cr.Authors, ", "))
+			for _, a := range cr.Authors {
+				if !slices.Contains(authors, a) {
+					authors = append(authors, a)
+				}
 			}
 		}
 	}
+	var refused []string
+	for _, c := range all {
+		if c.refusal != "" {
+			refused = append(refused, "refused "+c.path+": "+c.refusal)
+		}
+	}
+	lines = append(refused, lines...)
 	lines = append(lines, fmt.Sprintf("added %d, changed %d, same %d", rep.Added, rep.Changed, rep.Same))
 	lines = append(lines, rep.Said...)
 	for _, p := range rep.Moved {
-		if p.Quote == p.Near {
-			continue // the words are the same: there is nothing to look at
+		if p.Quote != p.Near { // the same words: there is nothing to look at
+			lines = append(lines, fmt.Sprintf("moved, the comment of %s on %q: it stands now at %q", p.Author, p.Quote, p.Near))
 		}
-		lines = append(lines, fmt.Sprintf("moved, the comment of %s on %q: it stands now at %q", p.Author, p.Quote, p.Near))
 	}
 	for _, p := range rep.Gone {
 		near := "the top of the page"
@@ -168,23 +151,14 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 		}
 		lines = append(lines, fmt.Sprintf("place gone, of the comment of %s on %q; the nearest place is %s", p.Author, p.Quote, near))
 	}
-	waiting := len(rep.Said) > 0
-	if m.Number != nil {
-		number, err := m.Number()
-		if err != nil {
-			return nil, err
-		}
-		var open []Waiting
-		if number != nil {
-			if open, err = m.Intake.Open(page, number); err != nil {
-				return nil, err
-			}
-		}
-		said := strings.Join(lines, "\n")
-		for _, o := range open {
-			if !strings.Contains(said, o.ID) { // the ones of this copy stand above
-				lines, waiting = append(lines, "still open, "+o.ID+": "+o.Text), true
-			}
+	open, err := m.open(page)
+	if err != nil {
+		return nil, err
+	}
+	waiting, said := len(rep.Said) > 0, strings.Join(lines, "\n")
+	for _, o := range open {
+		if !strings.Contains(said, o.ID) { // the ones of this copy stand above
+			lines, waiting = append(lines, "still open, "+o.ID+": "+o.Text), true
 		}
 	}
 	if waiting {
@@ -192,6 +166,18 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	text := fmt.Sprintf("took %d of %d copies of %s; authors: %s", took, len(all), name, strings.Join(authors, ", "))
 	return []msg.Message{&msg.Answer{Text: text, Lines: lines}}, nil
+}
+
+// open gives the comments of the page that still wait; none where nobody knows the numbers of the notes.
+func (m *Importer) open(page Page) ([]Waiting, error) {
+	if m.Number == nil {
+		return nil, nil
+	}
+	number, err := m.Number()
+	if err != nil || number == nil {
+		return nil, err
+	}
+	return m.Intake.Open(page, number)
 }
 
 // refusalOf makes the module's refusal text, "cause; expected X; remedy: Y", the three parts of Q5. The copies that
@@ -205,11 +191,6 @@ func refusalOf(text string, early []string) *msg.Refusal {
 	if len(early) > 0 {
 		cause += " (" + strings.Join(early, "; ") + ")"
 	}
-	if exp == "" {
-		exp = "saved copies of the page"
-	}
-	if remedy == "" {
-		remedy = "give the copies as the browser saved them"
-	}
-	return msg.Refuse(errid.PagesCopies, cause, exp, remedy)
+	return msg.Refuse(errid.PagesCopies, cause, cmp.Or(exp, "saved copies of the page"),
+		cmp.Or(remedy, "give the copies as the browser saved them"))
 }

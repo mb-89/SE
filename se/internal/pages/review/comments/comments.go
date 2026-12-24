@@ -10,9 +10,13 @@ package comments
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,27 +35,17 @@ var obsSchema string
 //go:embed comments.cue
 var rules string
 
-// Form is the form a comment set is checked as.
-type Form int
+// Form is the form a comment set is checked as. Its text says what a refusal expected.
+type Form string
 
 const (
 	// FormIsland is the comment island of a saved copy: every author's entries; names, if any, the reader's.
-	FormIsland Form = iota
+	FormIsland Form = "obs-html's comment island, version 1"
 	// FormReturned is one reader's set, as obs-html extracts or posts it (PG3.1's intake).
-	FormReturned
+	FormReturned Form = "one reader's comments in obs's returned form, version 1"
 	// FormOverlay is obs's overlay file of one principal, as SE's store keeps it.
-	FormOverlay
+	FormOverlay Form = "obs's overlay file of one principal, version 1"
 )
-
-func (f Form) expected() string {
-	switch f {
-	case FormIsland:
-		return "obs-html's comment island, version 1"
-	case FormReturned:
-		return "one reader's comments in obs's returned form, version 1"
-	}
-	return "obs's overlay file of one principal, version 1"
-}
 
 const remedy = "remedy: send the comments as obs-html writes them (obs's comments.schema.json)"
 
@@ -64,16 +58,26 @@ type Island struct {
 
 // Comment is one comment or reply of an island. Target is nil for a reply.
 type Comment struct {
-	ID, Author, Created, Modified, State, MediaType, Text, InReplyTo string
-	Target                                                           json.RawMessage
-	Raw                                                              json.RawMessage // the entry as obs wrote it, compact
+	ID, Author, State, InReplyTo string
+	Body                         `json:"body"`
+	Target                       json.RawMessage
+	Raw                          json.RawMessage // the entry as obs wrote it
+}
+
+// Body is the text of a comment.
+type Body struct{ MediaType, Text string }
+
+// UnmarshalJSON reads the entry, and keeps it whole.
+func (c *Comment) UnmarshalJSON(b []byte) error {
+	type fields Comment // without this method
+	c.Raw = bytes.Clone(b)
+	return json.Unmarshal(b, (*fields)(c))
 }
 
 // Checker holds obs's schema and SE's rules, compiled by CUE once. Build it with New and keep it: compiling takes
 // longer than a check.
 type Checker struct {
 	ctx     *cue.Context
-	schema  cue.Value
 	forms   map[Form]cue.Value
 	setForm cue.Value
 }
@@ -89,8 +93,8 @@ func New() (*Checker, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CUE cannot read obs's comment schema: %w", err)
 	}
-	c.schema = c.ctx.BuildFile(f)
-	r := c.ctx.CompileString(rules, cue.Filename("comments.cue"), cue.Scope(c.schema))
+	schema := c.ctx.BuildFile(f)
+	r := c.ctx.CompileString(rules, cue.Filename("comments.cue"), cue.Scope(schema))
 	if err := r.Err(); err != nil {
 		return nil, fmt.Errorf("comments.cue: %w", err)
 	}
@@ -99,7 +103,7 @@ func New() (*Checker, error) {
 	c.forms = map[Form]cue.Value{
 		FormIsland:   def("#Island"),
 		FormReturned: def("#Returned"),
-		FormOverlay:  c.schema.Unify(def("#Authored")).Unify(def("#Own")),
+		FormOverlay:  schema.Unify(def("#Authored")).Unify(def("#Own")),
 	}
 	for _, v := range c.forms {
 		if err := v.Err(); err != nil {
@@ -110,15 +114,12 @@ func New() (*Checker, error) {
 }
 
 func refuse(f Form, cause string) error {
-	return &sio.Refused{Msg: cause + "; expected " + f.expected() + "; " + remedy}
+	return &sio.Refused{Msg: cause + "; expected " + string(f) + "; " + remedy}
 }
 
 // Check checks one comment set as the form f. A set that obs's schema or SE's rules refuse gives *io.Refused with
 // its cause, the expectation and the remedy.
 func (c *Checker) Check(f Form, b []byte) error {
-	if !json.Valid(b) {
-		return refuse(f, "the comments are not JSON")
-	}
 	if err := c.unify(c.forms[f], b); err != nil {
 		return refuse(f, err.Error())
 	}
@@ -129,20 +130,15 @@ func (c *Checker) Check(f Form, b []byte) error {
 // answers a comment and a state names a comment of all of them, a reviewer decides a target once, and no reply
 // chain loops.
 func (c *Checker) CheckSets(sets [][]byte) error {
-	var all struct {
-		Comments  []json.RawMessage `json:"comments"`
-		Decisions []json.RawMessage `json:"decisions"`
-		States    []json.RawMessage `json:"states"`
-	}
-	all.Comments, all.Decisions, all.States = []json.RawMessage{}, []json.RawMessage{}, []json.RawMessage{}
+	all := map[string][]json.RawMessage{"comments": {}, "decisions": {}, "states": {}}
 	for _, b := range sets {
 		var s struct{ Comments, Decisions, States []json.RawMessage }
 		if err := json.Unmarshal(b, &s); err != nil {
 			return refuse(FormOverlay, "the comments are not JSON")
 		}
-		all.Comments = append(all.Comments, s.Comments...)
-		all.Decisions = append(all.Decisions, s.Decisions...)
-		all.States = append(all.States, s.States...)
+		all["comments"] = append(all["comments"], s.Comments...)
+		all["decisions"] = append(all["decisions"], s.Decisions...)
+		all["states"] = append(all["states"], s.States...)
 	}
 	b, err := json.Marshal(all)
 	if err != nil {
@@ -160,64 +156,57 @@ func (c *Checker) unify(v cue.Value, b []byte) error {
 	if err != nil {
 		return fmt.Errorf("the comments are not JSON")
 	}
-	err = v.Unify(c.ctx.BuildExpr(expr)).Validate(cue.Concrete(true))
-	if err == nil {
-		return nil
+	if err = v.Unify(c.ctx.BuildExpr(expr)).Validate(cue.Concrete(true)); err != nil {
+		return errors.New(plain(cueerrors.Errors(err)))
 	}
-	return fmt.Errorf("%s", plain(cueerrors.Errors(err)))
+	return nil
 }
 
-// ruleText gives the text of SE's rule, named by its hidden field in comments.cue, for the key under it.
-func ruleText(rule, k string) (string, bool) {
+const twice = " is used twice"
+
+// ruleText gives the text of SE's rule, named by its hidden field in comments.cue, for the key under it; "" for no rule.
+func ruleText(rule string) string {
 	switch rule {
 	case "_unique":
-		return "the id " + k + " is used twice", true
+		return "the id %s" + twice
 	case "_inNames":
-		return k + " is by an author not in names", true
+		return "%s is by an author not in names"
 	case "_answers":
-		return "the reply " + k + " answers no comment of the set", true
+		return "the reply %s answers no comment of the set"
 	case "_stateOf":
-		return "the state " + k + " names no comment of the set", true
+		return "the state %s names no comment of the set"
 	case "_decided":
-		if i := strings.Index(k, " ["); i >= 0 {
-			k = k[:i]
-		}
-		return k + " decides one target twice", true
+		return "%s decides one target twice"
 	}
-	return "", false
+	return ""
 }
 
 // plain gives one error of CUE's list as a cause. obs's schema goes first: a rule of SE's may fail only because
 // the schema did. A rule of SE's is given by its text; else the place and CUE's message in plain words.
 func plain(errs []cueerrors.Error) string {
-	if len(errs) == 0 {
-		return "the comments do not match"
-	}
-	var rule string
+	rule := ""
 	for _, e := range errs {
 		if r := ruleOf(e.Path()); r == "" {
 			return schemaCause(e)
-		} else if rule == "" || strings.HasSuffix(r, " is used twice") && !strings.HasSuffix(rule, " is used twice") {
+		} else if rule == "" || strings.HasSuffix(r, twice) && !strings.HasSuffix(rule, twice) {
 			rule = r // an id that is there twice breaks the other rules too
 		}
 	}
-	return rule
+	return cmp.Or(rule, "the comments do not match")
 }
 
 // ruleOf gives the text of SE's rule that the path is under, or "".
 func ruleOf(p []string) string {
-	for i, el := range p {
-		if i+1 < len(p) {
-			key, err := strconv.Unquote(p[i+1])
-			if err != nil {
-				key = p[i+1]
-			}
-			if text, ok := ruleText(el, key); ok {
-				return text
-			}
-		}
+	i := slices.IndexFunc(p, func(el string) bool { return ruleText(el) != "" })
+	if i < 0 || i+1 == len(p) {
+		return ""
 	}
-	return ""
+	key := p[i+1]
+	if bare, err := strconv.Unquote(key); err == nil {
+		key = bare
+	}
+	key, _, _ = strings.Cut(key, " [") // the key of a decision is its reviewer and its target
+	return fmt.Sprintf(ruleText(p[i]), key)
 }
 
 // schemaCause says where obs's schema refused the value and why.
@@ -283,71 +272,24 @@ func loops(f Form, sets [][]byte) error {
 	return nil
 }
 
+// script is one script element with its attributes and its text.
+var script = regexp.MustCompile(`(?is)<script([^>]*)>(.*?)</script`)
+
 // Read takes the one comment island out of a saved copy and checks it as FormIsland (C6). It walks the script
 // elements only, as SP5's reader does, so the island's tag inside a script's code is never taken for the island.
-func (c *Checker) Read(page []byte) (Island, error) {
+func (c *Checker) Read(page []byte) (is Island, err error) {
 	var found [][]byte
-	lower := bytes.ToLower(page)
-	for at := 0; ; {
-		start := bytes.Index(lower[at:], []byte("<script"))
-		if start < 0 {
-			break
+	for _, m := range script.FindAllSubmatch(page, -1) {
+		if bytes.Contains(m[1], []byte(`id="obs-comments"`)) && bytes.Contains(m[1], []byte("data-comment-island")) {
+			found = append(found, m[2])
 		}
-		start += at
-		end := bytes.IndexByte(page[start:], '>')
-		if end < 0 {
-			break
-		}
-		tag, body := page[start:start+end], start+end+1
-		stop := bytes.Index(lower[body:], []byte("</script"))
-		if stop < 0 {
-			break
-		}
-		if bytes.Contains(tag, []byte(`id="obs-comments"`)) && bytes.Contains(tag, []byte("data-comment-island")) {
-			found = append(found, bytes.TrimSpace(page[body:body+stop]))
-		}
-		at = body + stop
 	}
 	if len(found) != 1 {
-		return Island{}, &sio.Refused{Msg: fmt.Sprintf("the file holds %d comment islands; expected one island, as "+
+		return is, &sio.Refused{Msg: fmt.Sprintf("the file holds %d comment islands; expected one island, as "+
 			"obs-html saves it; remedy: send the file as the browser saved it", len(found))}
 	}
 	if err := c.Check(FormIsland, found[0]); err != nil {
-		return Island{}, err
+		return is, err
 	}
-	var raw struct {
-		Files, Names      []string
-		Comments          []json.RawMessage
-		Decisions, States []json.RawMessage
-	}
-	if err := json.Unmarshal(found[0], &raw); err != nil {
-		return Island{}, err
-	}
-	is := Island{Files: raw.Files, Names: raw.Names, Decisions: raw.Decisions, States: raw.States}
-	for _, entry := range raw.Comments {
-		var c struct {
-			ID, Author, Created, Modified, State, InReplyTo string
-			Body                                            struct{ MediaType, Text string }
-			Target                                          json.RawMessage
-		}
-		if err := json.Unmarshal(entry, &c); err != nil {
-			return Island{}, err
-		}
-		var whole bytes.Buffer
-		if err := json.Compact(&whole, entry); err != nil {
-			return Island{}, err
-		}
-		var target json.RawMessage
-		if len(c.Target) > 0 {
-			var buf bytes.Buffer
-			if err := json.Compact(&buf, c.Target); err != nil {
-				return Island{}, err
-			}
-			target = buf.Bytes()
-		}
-		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: c.Author, Created: c.Created, Modified: c.Modified,
-			State: c.State, MediaType: c.Body.MediaType, Text: c.Body.Text, InReplyTo: c.InReplyTo, Target: target,
-			Raw: whole.Bytes()})
-	}
-	return is, nil
+	return is, json.Unmarshal(found[0], &is)
 }
