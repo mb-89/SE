@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"path"
 	"path/filepath"
 	"slices"
@@ -32,8 +33,6 @@ const (
 	LockFile = "se.lock"
 	// MarkFile marks a release, or a working copy, as a component.
 	MarkFile = "component.yaml"
-	// Owner is the element that writes se.lock.
-	Owner = settingsfile.ModuleName
 	// self is SE: an entry of every tree, so SE's own clone can run SE from its working tree (Story 9).
 	self = "se"
 )
@@ -74,20 +73,19 @@ func Components(x sio.IO, root string) Plan {
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
 	}
-	tags, probs := readLocal(x)
-	r.editable = tags
-	plan := r.run()
-	plan.Refused = append(probs, plan.Refused...)
-	return plan
+	return r.tagged()
 }
 
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
-func Editable(x sio.IO, root string) Plan {
-	tags, probs := readLocal(x)
-	r := &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), editable: tags, here: true}
+func Editable(x sio.IO, root string) Plan { return (&resolver{x: x, root: root, here: true}).tagged() }
+
+// tagged resolves the root's list with the editable tags.
+func (r *resolver) tagged() Plan {
+	tags, probs := Tags(r.x)
+	r.editable = tags
 	plan := Plan{}
-	if len(tags) > 0 {
+	if len(tags) > 0 || !r.here {
 		plan = r.run()
 	}
 	plan.Refused = append(probs, plan.Refused...)
@@ -108,7 +106,7 @@ func Pin(x sio.IO, root string) (Plan, error) {
 			l.Components[it.Name] = Locked{Version: it.Version, Commit: it.Commit, Remote: it.Remote}
 		}
 		b, _ := yaml.Marshal(l)
-		if err := x.Files.Write(LockFile, b, Owner); err != nil {
+		if err := x.Files.Write(LockFile, b, settingsfile.ModuleName); err != nil {
 			return Plan{}, err
 		}
 	}
@@ -139,75 +137,58 @@ func ReadLock(f sio.Files) (Lock, error) {
 	return l, nil
 }
 
-// Spec is one entry of a components list.
+// Spec is one entry of a components list. Rest has the fields that are not of the list.
 type Spec struct {
-	Name, Version string
-	Optional, Dev bool
+	Name     string `yaml:"-"`
+	Version  string
+	Optional bool
+	Dev      bool
+	Rest     map[string]any `yaml:",inline"`
 }
 
 // ReadList reads the components list of a se.yaml. where names the file in a problem. A field the list does not
 // take is a problem, and the entry is skipped.
-func ReadList(data []byte, where string) ([]Spec, []*msg.Refusal) {
-	var raw struct {
-		Components map[string]map[string]any `yaml:"components"`
+func ReadList(data []byte, where string) (out []Spec, probs []*msg.Refusal) {
+	var file struct{ Components map[string]Spec }
+	bad := func(cause string) {
+		probs = append(probs, msg.Refuse(errid.SettingsComponentList, where+": "+cause,
+			"components: {<name>: {version: <pin>, optional: <bool>, dev: <bool>}}", "fix the components list of "+where))
 	}
-	var typed struct {
-		Components map[string]struct {
-			Version  string `yaml:"version"`
-			Optional bool   `yaml:"optional"`
-			Dev      bool   `yaml:"dev"`
-		} `yaml:"components"`
+	if err := yaml.Unmarshal(data, &file); err != nil {
+		bad(phrase.YAMLCause(err))
+		return nil, probs
 	}
-	bad := func(cause string) []*msg.Refusal {
-		return []*msg.Refusal{msg.Refuse(errid.SettingsComponentList, where+": "+cause,
-			"components: {<name>: {version: <pin>, optional: <bool>, dev: <bool>}}",
-			"fix the components list of "+where)}
-	}
-	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return nil, bad(phrase.YAMLCause(err))
-	}
-	if err := yaml.Unmarshal(data, &typed); err != nil {
-		return nil, bad(phrase.YAMLCause(err))
-	}
-	var out []Spec
-	var probs []*msg.Refusal
-	for _, name := range slices.Sorted(maps.Keys(raw.Components)) {
-		if name == self { // SE's own ports and settings, and no component that the project asks for
+	for _, name := range slices.Sorted(maps.Keys(file.Components)) {
+		e := file.Components[name]
+		// SE's own ports and settings are no component that the project asks for; a tool file the module toolfile reads
+		if _, file := e.Rest["sha256"]; file || name == self {
 			continue
 		}
-		if _, file := raw.Components[name]["sha256"]; file { // a tool file, which the module toolfile reads
-			continue
-		}
-		ok := true
-		for _, f := range slices.Sorted(maps.Keys(raw.Components[name])) {
+		before := len(probs)
+		for _, f := range slices.Sorted(maps.Keys(e.Rest)) {
 			switch f {
-			case "version", "optional", "dev":
 			case "remote", "path", "trust": // of a module with templates (sedoc.Component)
 			case "editable":
-				ok = false
-				probs = append(probs, msg.Refuse(errid.SettingsLocalEditable,
-					where+" tags "+name+" editable",
+				probs = append(probs, msg.Refuse(errid.SettingsLocalEditable, where+" tags "+name+" editable",
 					"the editable tag is per clone: it goes into "+LocalFile+", which Git never takes",
 					"move editable of "+name+" from "+where+" to "+LocalFile))
 			default:
-				ok = false
-				probs = append(probs, bad("the entry "+name+" has the field "+f)...)
+				bad("the entry " + name + " has the field " + f)
 			}
 		}
-		e := typed.Components[name]
-		if ok && e.Version == "" {
-			ok = false
-			probs = append(probs, bad("the entry "+name+" has no version (its pin)")...)
+		if len(probs) == before && e.Version == "" {
+			bad("the entry " + name + " has no version (its pin)")
 		}
-		if ok {
-			out = append(out, Spec{Name: name, Version: e.Version, Optional: e.Optional, Dev: e.Dev})
+		if len(probs) == before {
+			e.Name = name
+			out = append(out, e)
 		}
 	}
 	return out, probs
 }
 
-// readLocal reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
-func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
+// Tags reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
+func Tags(x sio.IO) (map[string]string, []*msg.Refusal) {
 	data, err := x.Files.Read(LocalFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -281,7 +262,6 @@ type choice struct {
 type resolver struct {
 	x        sio.IO
 	root     string
-	name     string       // the root's name: the base of its folder
 	remotes  []sio.Remote // origin first, then the others in Git's order
 	lock     Lock
 	editable map[string]string // name to the path as written; nil for se.lock's run
@@ -303,21 +283,15 @@ func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
 		return nil, msg.Refuse(errid.SettingsComponentRemotes, "the remotes cannot be read: "+firstLine(err),
 			"a clone with Git remotes: components are found on them", "run setup in a Git clone")
 	}
-	slices.SortStableFunc(rs, func(a, b sio.Remote) int {
-		switch {
-		case a.Name == "origin" && b.Name != "origin":
-			return -1
-		case b.Name == "origin" && a.Name != "origin":
-			return 1
-		}
-		return 0
-	})
+	if i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" }); i > 0 {
+		rs = slices.Insert(slices.Delete(slices.Clone(rs), i, i+1), 0, rs[i])
+	}
 	lock, err := ReadLock(x.Files)
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsComponentLock, firstLine(err), LockFile+" as Pin writes it",
 			"remove "+LockFile+" and run setup again: it chooses each release again")
 	}
-	return &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), remotes: rs, lock: lock,
+	return &resolver{x: x, root: root, remotes: rs, lock: lock,
 		tags: map[string]tagsOf{}, extra: map[string][]use{}}, nil
 }
 
@@ -331,7 +305,7 @@ func (r *resolver) run() Plan {
 	list, probs := ReadList(data, sio.ProjectFile)
 	for range 20 { // each start again adds a pin to a name, so it ends; 20 is far above a real tree
 		r.chosen, r.plan = map[string]*choice{}, Plan{}
-		if !r.walk(list, []string{r.name}, true) {
+		if !r.walk(list, []string{r.name()}, true) {
 			break
 		}
 	}
@@ -386,13 +360,13 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 		c := &choice{uses: []use{u}, item: Item{Name: s.Name, Dev: s.Dev, Optional: s.Optional, Via: u.via}}
 		r.chosen[s.Name] = c
 		pins := append([]use{u}, r.extra[s.Name]...)
-		if l, ok := r.lock.Components[s.Name]; ok && admitsAll(pins, l.Version) {
-			c.item.Version, c.item.Commit, c.item.Remote = l.Version, l.Commit, l.Remote
+		l := r.lock.Components[s.Name]
+		if v, ok := parseVersion("v" + l.Version); ok && admitsAll(pins, v) {
+			c.v, c.item.Version, c.item.Commit, c.item.Remote = v, l.Version, l.Commit, l.Remote
 		} else if !r.find(c, pins) {
 			c.missing = true
 			continue
 		}
-		c.v, _ = parseVersion("v" + c.item.Version)
 		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, sio.ProjectFile)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+sio.ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
@@ -434,25 +408,27 @@ func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
 
 // checkWorkingCopy checks that the path holds the mark of the component name (C15). There is no quiet release.
 func (r *resolver) checkWorkingCopy(name, written, abs string) bool {
-	remedy := "fix the path of " + name + " in " + LocalFile + ", or remove its tag there to use the release"
-	b, err := r.x.Files.Read(abs + "/" + MarkFile)
-	var mark struct {
-		Name string `yaml:"name"`
+	refuse := func(cause, exp string) bool {
+		r.refuse(errid.SettingsComponentCopy, name+" is editable from "+written+", "+cause, exp,
+			"fix the path of "+name+" in "+LocalFile+", or remove its tag there to use the release")
+		return false
 	}
-	switch {
+	switch b, err := r.x.Files.Read(abs + "/" + MarkFile); {
 	case errors.Is(err, sio.ErrNotFound):
-		r.refuse(errid.SettingsComponentCopy, name+" is editable from "+written+", which holds no "+MarkFile+" (the folder is missing, or it is no component)",
-			"the working copy of "+name+" at the path, with its "+MarkFile, remedy)
+		return refuse("which holds no "+MarkFile+" (the folder is missing, or it is no component)", "the working copy of "+name+" at the path, with its "+MarkFile)
 	case err != nil:
-		r.refuse(errid.SettingsComponentCopy, name+" is editable from "+written+", which cannot be read: "+err.Error(),
-			"a working copy that SE can read", remedy)
-	case yaml.Unmarshal(b, &mark) != nil || mark.Name != name:
-		r.refuse(errid.SettingsComponentCopy, name+" is editable from "+written+", whose "+MarkFile+" names "+strconv.Quote(mark.Name),
-			"the working copy of "+name+": its "+MarkFile+" names "+name, remedy)
-	default:
-		return true
+		return refuse("which cannot be read: "+err.Error(), "a working copy that SE can read")
+	case marked(b) != name:
+		return refuse("whose "+MarkFile+" names "+strconv.Quote(marked(b)), "the working copy of "+name+": its "+MarkFile+" names "+name)
 	}
-	return false
+	return true
+}
+
+// marked gives the name of the component that the mark b names, "" for none.
+func marked(b []byte) string {
+	var mark struct{ Name string }
+	_ = yaml.Unmarshal(b, &mark)
+	return mark.Name
 }
 
 // tagsNotMet handles the editable tags that the tree did not reach: SE itself is an entry of every tree (C14);
@@ -463,7 +439,7 @@ func (r *resolver) tagsNotMet() {
 			continue
 		}
 		if name == self {
-			r.fromWorkingCopy(Spec{Name: self}, use{via: []string{r.name}}, r.editable[name])
+			r.fromWorkingCopy(Spec{Name: self}, use{via: []string{r.name()}}, r.editable[name])
 			continue
 		}
 		r.refuse(errid.SettingsComponentUnused, LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
@@ -471,6 +447,9 @@ func (r *resolver) tagsNotMet() {
 			"add "+name+" to the components of "+sio.ProjectFile+", or remove its tag from "+LocalFile)
 	}
 }
+
+// name is the root's name: the base of its folder.
+func (r *resolver) name() string { return filepath.Base(filepath.FromSlash(r.root)) }
 
 func (r *resolver) abs(written string) string {
 	p := filepath.ToSlash(written)
@@ -498,7 +477,7 @@ func (r *resolver) find(c *choice, pins []use) bool {
 			continue
 		}
 		if v, t, ok := r.best(url, name, ts, pins); ok {
-			c.item.Version, c.item.Commit, c.item.Remote = v, t.ID, url
+			c.v, c.item.Version, c.item.Commit, c.item.Remote = v, v.String(), t.ID, url
 			return true
 		}
 		tried = append(tried, rm.Name+" ("+url+"): no marked release fits "+pinsText(pins))
@@ -506,8 +485,7 @@ func (r *resolver) find(c *choice, pins []use) bool {
 	if len(tried) == 0 {
 		tried = append(tried, "the clone has no remote")
 	}
-	cause := name + " (" + pinsText(pins) + ", from " + strings.Join(append(slices.Clone(c.item.Via), name), " > ") +
-		") is found on no remote's owner: " + strings.Join(tried, "; ")
+	cause := name + " (" + pinsText(pins) + ", from " + pins[0].path(name) + ") is found on no remote's owner: " + strings.Join(tried, "; ")
 	exp := "a repository named " + name + " beside a remote's repository, with a release v<major>.<minor>.<patch> that holds " +
 		MarkFile + " and that the pin admits"
 	remedy := "git remote add <name> <the url of any repository of an owner that has " + name + ">"
@@ -534,28 +512,19 @@ func (r *resolver) common(name string, c *choice) bool {
 }
 
 // best gives the newest release of the tags that every pin admits and that carries the mark of name (C1, C4).
-func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (string, sio.Tag, bool) {
-	type rel struct {
-		v version
-		t sio.Tag
-	}
-	var rels []rel
+func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (version, sio.Tag, bool) {
+	fits := map[version]sio.Tag{}
 	for _, t := range ts {
-		if v, ok := parseVersion(t.Name); ok && admitsAll(pins, v.String()) {
-			rels = append(rels, rel{v, t})
+		if v, ok := parseVersion(t.Name); ok && admitsAll(pins, v) {
+			fits[v] = t
 		}
 	}
-	slices.SortFunc(rels, func(a, b rel) int { return slices.Compare(b.v[:], a.v[:]) })
-	for _, x := range rels {
-		b, err := r.x.VCS.ShowRemote(url, x.t.Name, MarkFile)
-		var mark struct {
-			Name string `yaml:"name"`
-		}
-		if err == nil && yaml.Unmarshal(b, &mark) == nil && mark.Name == name {
-			return x.v.String(), x.t, true
+	for _, v := range slices.SortedFunc(maps.Keys(fits), func(a, b version) int { return slices.Compare(b[:], a[:]) }) {
+		if b, err := r.x.VCS.ShowRemote(url, fits[v].Name, MarkFile); err == nil && marked(b) == name {
+			return v, fits[v], true
 		}
 	}
-	return "", sio.Tag{}, false
+	return version{}, sio.Tag{}, false
 }
 
 func (r *resolver) remoteTags(url string) ([]sio.Tag, error) {
@@ -571,9 +540,8 @@ func (r *resolver) refuse(id errid.ID, cause, exp, remedy string) {
 	r.plan.Refused = append(r.plan.Refused, msg.Refuse(id, cause, exp, remedy))
 }
 
-func admitsAll(pins []use, v string) bool {
-	sv, ok := parseVersion("v" + v)
-	return ok && !slices.ContainsFunc(pins, func(u use) bool { return !u.pin.admits(sv) })
+func admitsAll(pins []use, v version) bool {
+	return !slices.ContainsFunc(pins, func(u use) bool { return !u.pin.admits(v) })
 }
 
 func pinsText(pins []use) string {
@@ -634,71 +602,63 @@ func partial(s string) (version, int, error) {
 	return v, len(parts), nil
 }
 
-// bound is one comparison of a pin: op is one of >=, >, <=, <, =.
-type bound struct {
-	op string
-	v  version
-}
-
-// pin is a range of release versions: every bound holds (old SE's docs/modules.md, "version").
-type pin []bound
+// pin is a range of release versions: from from up to below, which it does not admit (old SE's docs/modules.md, "version").
+type pin struct{ from, below version }
 
 // parsePin reads ^1.4 (1.4.0 up to 2.0.0), ~1.4.2 (up to 1.5.0), 1.4 (any 1.4.x), 1.4.2 (exactly) and >=1.2,<2.
 func parsePin(s string) (pin, error) {
-	var out pin
+	all := pin{below: version{math.MaxInt}}
 	for _, part := range strings.Split(s, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			return nil, fmt.Errorf("an empty pin")
+			return pin{}, errors.New("an empty pin")
 		}
-		var op string
-		for _, o := range []string{">=", "<=", ">", "<", "=", "^", "~"} {
-			if rest, ok := strings.CutPrefix(part, o); ok {
-				op, part = o, rest
-				break
-			}
-		}
-		v, n, err := partial(part)
+		number := strings.TrimLeft(part, "<>=^~")
+		v, n, err := partial(number)
 		if err != nil {
-			return nil, err
+			return pin{}, err
 		}
 		next := func(i int) version { // the first version above v at the place i
-			w := v
+			var w version
+			copy(w[:], v[:i+1])
 			w[i]++
-			for j := i + 1; j < 3; j++ {
-				w[j] = 0
-			}
 			return w
 		}
-		switch op {
+		p := all
+		switch strings.TrimSuffix(part, number) {
 		case "^":
 			i := 0
 			for i < n-1 && v[i] == 0 {
 				i++
 			}
-			out = append(out, bound{">=", v}, bound{"<", next(i)})
+			p = pin{v, next(i)}
 		case "~":
-			out = append(out, bound{">=", v}, bound{"<", next(min(1, n-1))})
+			p = pin{v, next(min(1, n-1))}
 		case "":
-			if n == 3 {
-				out = append(out, bound{"=", v})
-			} else {
-				out = append(out, bound{">=", v}, bound{"<", next(n - 1)})
-			}
+			p = pin{v, next(n - 1)}
+		case "=":
+			p = pin{v, next(2)}
+		case ">=":
+			p.from = v
+		case ">":
+			p.from = next(2)
+		case "<=":
+			p.below = next(2)
+		case "<":
+			p.below = v
 		default:
-			out = append(out, bound{op, v})
+			return pin{}, fmt.Errorf("%q is no version", part)
+		}
+		if slices.Compare(p.from[:], all.from[:]) > 0 {
+			all.from = p.from
+		}
+		if slices.Compare(p.below[:], all.below[:]) < 0 {
+			all.below = p.below
 		}
 	}
-	return out, nil
+	return all, nil
 }
 
 func (p pin) admits(v version) bool {
-	for _, b := range p {
-		c := slices.Compare(v[:], b.v[:])
-		ok := map[string]bool{">=": c >= 0, ">": c > 0, "<=": c <= 0, "<": c < 0, "=": c == 0}[b.op]
-		if !ok {
-			return false
-		}
-	}
-	return len(p) > 0
+	return slices.Compare(p.from[:], v[:]) <= 0 && slices.Compare(v[:], p.below[:]) < 0
 }
