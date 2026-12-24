@@ -6,17 +6,24 @@ import (
 	"time"
 )
 
-// Fake is a repository host in memory, for the tests. It logs each write with the time of its clock.
+// Fake is a repository host in memory, for the tests. It logs each write with the time of its clock. What it has is by repository.
 type Fake struct {
 	mu     sync.Mutex
 	now    func() time.Time
-	issues map[string][]string // repo -> the state of each issue by number: open or closed
+	issues map[string][]string // the state of each issue by number: open or closed
 	log    []string
-	fs     *forgeState // pull requests, releases and pages (VC3.2)
+	pulls  map[string][]*fakePull // VC3.2, and what follows
+	tags   map[string][]string
+	rels   map[string][]*ReleaseRef
+	pages  map[string]Site
+	last   int64 // the id of the last release or file
 }
 
 // NewFake gives an empty host whose writes take the time of now.
-func NewFake(now func() time.Time) *Fake { return &Fake{now: now, issues: map[string][]string{}} }
+func NewFake(now func() time.Time) *Fake {
+	return &Fake{now: now, issues: map[string][]string{}, pulls: map[string][]*fakePull{}, tags: map[string][]string{},
+		rels: map[string][]*ReleaseRef{}, pages: map[string]Site{}, last: 5000}
+}
 
 // Add puts an open issue into the host, with the next number of its repository.
 func (f *Fake) Add(repo string) {

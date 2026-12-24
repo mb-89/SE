@@ -68,7 +68,7 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		args = append(args, "--not") // back to what counts
 	}
 	args = append(args, "--end-of-options", cmp.Or(ref, "HEAD"))
-	log, err := r.gitTo(&capped{most: most}, nil, plainNames, "", append(args, "--")...)
+	log, err := r.gitTo(&capped{most: most}, nil, plainNames(), "", append(args, "--")...)
 	if err != nil {
 		return addresses, nil, err
 	}
@@ -130,7 +130,7 @@ func (c config) plainURLs(remote string) []string {
 }
 
 // plainNames are the flags with which a patch has each name as it is.
-var plainNames = []string{"-c", "core.quotePath=false"}
+func plainNames() []string { return []string{"-c", "core.quotePath=false"} }
 
 var hunkHead = regexp.MustCompile(`^(@@+) .*\+(\d+)(?:,\d+)? @@`)
 

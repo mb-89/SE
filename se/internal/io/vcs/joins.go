@@ -20,7 +20,7 @@ func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 	if remote != "" {
 		args = append(args, "--not", "--remotes="+remote)
 	}
-	out, err := r.gitAt(nil, plainNames, "", append(args, "--")...)
+	out, err := r.gitAt(nil, plainNames(), "", append(args, "--")...)
 	if err != nil {
 		return nil, noCommit(from+".."+to, err)
 	}
