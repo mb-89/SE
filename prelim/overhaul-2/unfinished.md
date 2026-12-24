@@ -4,7 +4,7 @@
 18 are answered by the words about what SE no longer has. 31 stay with their reason, and 15 wait for one decision that is not built. The
 count was 97 and is now 50: four of the 18 stay on the list, with new words.
 
-Everything stands on the branch `provisional/unfinished`. Each part is a commit of its own, so a no to one takes back only that one. It joins after the sentinel.
+Everything stands on the branch `provisional/unfinished`. Decision 1 is one commit, and decision 2 has three, each with that name. A no takes back only those.
 
 | Answer | Entries | Built in |
 |---|---|---|
@@ -57,7 +57,8 @@ lines of story 3.2 wait for #2527 and #2528.
 | Benchmark | `stories/story-09-develop-and-release-se.md` | The release is any project's release (Story 5). The question comes from the benchmark component, a dev dependency of / SE. It is installed only in a clone of SE's own repository, so a customer's project gets no question (C12). | The release is any project's release (Story 5). |
 | Benchmark | `stories/story-09-develop-and-release-se.md` | The two parts of the usage: "Answer, or start the benchmark by hand at any time", and "Let it run in its own session, and read its report" | (gone) |
 | Benchmark | `stories/README.md` | They change it, release it and run the benchmark, while you work on. | They change it and release it, while you work on. |
-| Benchmark | `use-cases/README.md` | - [[UC13-benchmark-a-version\|UC13 Benchmark a version]] | (gone) |
+| Benchmark | `use-cases/README.md` | The link to UC13 in the list of the use cases | (gone) |
+| Benchmark | `ch6/i2/packages.yaml`, `packages.md`, `verification.md` | The parts of the plan name F55, F63 and IF7 | The parts stay, without these IDs. Four of them name no requirement now |
 | Benchmark | `requirements/F22.md` | Where the benchmark component is installed, the overhaul asks whether to run the benchmark (F55.a). | (gone) |
 | Benchmark | `requirements/IF4.md` | retro report, benchmark ask, documentation | retro report, documentation |
 | Benchmark * | `requirements/Q1.md` | Analysis of benchmark runs over a build and a few changes, at each overhaul (F22.g). | Analysis of the sessions since the last overhaul, at each overhaul (F22.g). |
