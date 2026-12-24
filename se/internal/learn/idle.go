@@ -54,17 +54,24 @@ func idle(x sio.IO, commands []Command, lines []string, now time.Time) (unused [
 }
 
 // there gives the function that says whether the project has a command since at: whether the first commit after it holds the text
-// that brought it.
+// that brought it. Git is asked for the commits once, and once for each file.
 func there(x sio.IO, at time.Time) func(Command) bool {
 	since := sync.OnceValues(func() ([]sio.Commit, error) { return x.VCS.LogSince("HEAD", at) })
+	texts := map[string]*string{} // nil: the file was not there
 	return func(c Command) bool {
 		log, err := since()
 		if err != nil || len(log) == 0 { // no change since: it is as old as the project
 			return err == nil
 		}
-		first := slices.MinFunc(log, func(a, b sio.Commit) int { return a.Date.Compare(b.Date) })
-		b, err := x.VCS.Show(first.ID, c.Source)
-		return err == nil && strings.Contains(string(b), c.Since)
+		text, ok := texts[c.Source]
+		if !ok {
+			first := slices.MinFunc(log, func(a, b sio.Commit) int { return a.Date.Compare(b.Date) })
+			if b, err := x.VCS.Show(first.ID, c.Source); err == nil {
+				text = new(string(b))
+			}
+			texts[c.Source] = text
+		}
+		return text != nil && strings.Contains(*text, c.Since)
 	}
 }
 

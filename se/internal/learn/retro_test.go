@@ -216,6 +216,14 @@ func TestRetroDue(t *testing.T) {
 	if due, _ := (&Pushes{}).RetroDue(x, 1); due {
 		t.Error("due right after a retro")
 	}
+	b, _ := tree.Read(".se/retros/retro-1/retro.yaml")
+	_ = tree.Seed(".se/retros/retro-2/retro.yaml", b)
+	reads := &readCount{Files: x.Files}
+	x.Files = reads
+	if due, err := (&Pushes{}).RetroDue(x, 1); due || err != nil || reads.n != 1 {
+		t.Errorf("two retros: due %v, %v, with %d records read; want the newest alone", due, err, reads.n)
+	}
+	x.Files = tree
 	var kept Pushes
 	for i, want := range []bool{false, false, true} {
 		if i == 2 {
@@ -230,6 +238,17 @@ func TestRetroDue(t *testing.T) {
 			t.Errorf("ask %d read the log %d times", i, logs.n)
 		}
 	}
+}
+
+// readCount counts the files that are read.
+type readCount struct {
+	sio.Files
+	n int
+}
+
+func (r *readCount) Read(p string) ([]byte, error) {
+	r.n++
+	return r.Files.Read(p)
 }
 
 // logCount counts the searches of the log.

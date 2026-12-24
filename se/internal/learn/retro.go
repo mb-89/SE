@@ -165,7 +165,7 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
 	}
-	last, _, _, err := lastRetros(x.Files)
+	last, err := lastAt(x.Files)
 	if err != nil {
 		return false, err
 	}
@@ -176,14 +176,26 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if c.ID != p.head || !last.At.Equal(p.last) || every != p.of {
+	if c.ID != p.head || !last.Equal(p.last) || every != p.of {
 		log, err := sio.WithTrailer(x.VCS, c.ID, "SE-Push-Dev", every)
 		if err != nil {
 			return false, err
 		}
-		*p = Pushes{c.ID, last.At, every, pushesAfter(log, last.At)}
+		*p = Pushes{c.ID, last, every, pushesAfter(log, last)}
 	}
 	return p.n >= every, nil
+}
+
+// lastAt gives the time of the newest retro whose record says one; zero: none. It reads one record, and of it the head alone.
+func lastAt(f sio.Files) (time.Time, error) {
+	ns, err := numbers(f)
+	for _, n := range ns {
+		var head struct{ At time.Time }
+		if b, err := f.Read(folder(n) + "/" + recordFile); err == nil && yaml.Unmarshal(b, &head) == nil && !head.At.IsZero() {
+			return head.At, nil
+		}
+	}
+	return time.Time{}, err
 }
 
 // pushesAfter counts the pushes to dev after the time: the commits with an `SE-Push-Dev:` trailer (C18).

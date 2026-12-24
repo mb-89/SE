@@ -13,6 +13,9 @@ whole retro for one function.
 **Fewer reads in one retro.** The operation log is read once and not three or four times. Git lists the files of the project once and not two or three times. An overhaul asks
 Git once for the commits of the last 90 days, and not once for each command that nobody ran.
 
+Git shows the file that brought a command once, and not once for each command of the file. The question whether a retro is due reads the newest record alone, and of
+it the head: before, it read back to the last overhaul. So a newest record with a broken end counts here, where it did not before: that retro did run.
+
 **The retros of the store** are read by one function (`records`), and the answers of a person and the judged findings are written by one (`save`). An error of the
 store that stops `se retro` has the same words. The question whether a retro is due now names the folder `.se/retros` in its error, too.
 
