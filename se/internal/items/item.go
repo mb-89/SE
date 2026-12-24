@@ -58,11 +58,11 @@ type Server struct {
 	remedies map[string]string // module -> the remedy of its refused put
 
 	mu   sync.Mutex  // one put at a time: the index and the findings change together
-	port sio.HubPort // the port of Serve; nil before Serve
+	port sio.HubPort // the port of the element; nil before on
 
 	// Fresh, when set, brings the index up to the working tree before a read (Watcher.Fresh).
 	Fresh func() error
-	rep   *Reporter // the one writer of findings/items (IT1.5); nil before Serve or Report
+	rep   *Reporter // the one writer of findings/items (IT1.5); nil before on
 }
 
 // NewServer gives the responder over the index x and the working tree. The template check of a put is the
@@ -70,12 +70,6 @@ type Server struct {
 func NewServer(x *Index, tree sio.Files) *Server {
 	t := resolve.BuiltinTable()
 	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
-}
-
-// Serve answers items/get, items/put, items/query and items/ids on the port of the instance items until stop.
-func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
-	s.on(p)
-	return answerAll(p, s.Ask)
 }
 
 // on makes p the port of the server and of its reporter.
@@ -106,17 +100,6 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 		stops = append(stops, stop)
 	}
 	return stopAll, nil
-}
-
-// Raw reads an ask strictly from JSON, as the hub does, and answers it. A newer version, an unknown field or
-// another type is refused with Q5 before anything is read or written. The ask's `source` is trusted as the hub's
-// stamp: only the hub hands bytes to Raw.
-func (s *Server) Raw(data []byte) ([]msg.Message, error) {
-	var r msg.Request
-	if err := msg.DecodeInto(data, &r); err != nil {
-		return nil, err
-	}
-	return s.Ask(&r)
 }
 
 // Ask answers one request of the items, by its name.

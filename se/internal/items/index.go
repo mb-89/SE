@@ -612,17 +612,6 @@ func (x *Index) Get(p string) (Entry, bool) {
 	return *e, true
 }
 
-// ByID gives the item with the id.
-func (x *Index) ByID(id string) (Entry, bool) {
-	x.mu.RLock()
-	ps := x.byID[id]
-	x.mu.RUnlock()
-	if len(ps) == 0 {
-		return Entry{}, false
-	}
-	return x.Get(ps[0])
-}
-
 // All gives every item, sorted by path.
 func (x *Index) All() []Entry {
 	x.mu.RLock()
@@ -639,21 +628,6 @@ func (x *Index) All() []Entry {
 func (x *Index) Hash(p string) (string, bool) {
 	e, ok := x.Get(p)
 	return e.Hash, ok
-}
-
-// Links gives the wiki links of the item at path, each with the path it reaches.
-func (x *Index) Links(p string) []Link {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	e, ok := x.entries[p]
-	if !ok {
-		return nil
-	}
-	out := make([]Link, 0, len(e.Links))
-	for _, t := range e.Links {
-		out = append(out, Link{From: p, Target: t, To: x.resolve(t)})
-	}
-	return out
 }
 
 // resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
@@ -675,32 +649,4 @@ func (x *Index) resolve(target string) string {
 		return ps[0]
 	}
 	return ""
-}
-
-// Broken gives every link that reaches no item, sorted by item.
-func (x *Index) Broken() []Link {
-	var out []Link
-	for _, e := range x.All() {
-		for _, l := range x.Links(e.Path) {
-			if l.To == "" {
-				out = append(out, l)
-			}
-		}
-	}
-	return out
-}
-
-// Search gives the paths of the items whose id, fields or body hold text, case ignored, sorted.
-func (x *Index) Search(text string) []string {
-	want := strings.ToLower(text)
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	var out []string
-	for p, e := range x.entries {
-		if strings.Contains(x.lower(e), want) {
-			out = append(out, p)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

@@ -230,7 +230,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	withTemplate(t, rep, "review", reviewSrc)
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)
-	s.Report(rep)
+	s.rep = rep
 	missing := "itm-001@docs/review/gate-6.md#F99"
 	put := func(answer string) {
 		t.Helper()

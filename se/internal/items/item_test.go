@@ -43,7 +43,7 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, revi
 	if review {
 		rep := NewReporter(h.Port())
 		withTemplate(t, rep, "review", reviewSrc)
-		s.Report(rep)
+		s.rep = rep
 	}
 	stop, err := s.Serve(h.Port())
 	if err != nil {

@@ -254,13 +254,6 @@ func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 	return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, e.Fields, e.Body), line), facetFindings(e)...)
 }
 
-// Report makes the server write the findings of the index through r after each put.
-func (s *Server) Report(r *Reporter) {
-	s.mu.Lock()
-	s.rep = r
-	s.mu.Unlock()
-}
-
 // finding builds one finding of the index (Q5: cause, expectation, remedy, link).
 func finding(rule, id, p, cause, expectation, remedy string) msg.Finding {
 	return msg.Finding{ID: id, Rule: rule, Severity: "error", Path: p, Cause: cause, Expectation: expectation,
@@ -318,11 +311,4 @@ func linkName(target string) string {
 		name = name[:i]
 	}
 	return strings.Trim(strings.TrimSpace(name), "/")
-}
-
-// checks gives the number of items the template check has checked so far.
-func (r *Reporter) checks() int {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
-	return r.checked
 }

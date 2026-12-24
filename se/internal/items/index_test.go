@@ -213,9 +213,6 @@ func TestColdStartIndexesEachMarkdownFile(t *testing.T) {
 			t.Errorf("%s is indexed", p)
 		}
 	}
-	if e, ok := x.ByID("F13"); !ok || e.Path != "docs/F13.md" {
-		t.Errorf("ByID(F13): %+v %v", e, ok)
-	}
 	ops := w.ops()
 	if !slices.Equal(ops, []string{"head", "files", "changed"}) {
 		t.Errorf("vc/read ops %v; want one head, files and changed: the files come from the working tree", ops)

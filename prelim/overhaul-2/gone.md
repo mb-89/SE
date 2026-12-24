@@ -33,6 +33,13 @@ No program called these parts, so nobody sees a change. The commits are on `prov
 | The three ways to show an item in a page: a page, a part and a table | #2564, open | Less weight, 6 |
 | Each comment of a returned copy becomes a note, in `pages/data`; `se form` does this in its own way | #2988, open | Less weight, 7 |
 | The import of comments by a request of its own, `pages/import`, and by one set of one author; `se form` keeps its import | #2562, closed | Less weight, 8 |
+| Ways to ask the index of the items beside the filter; a filter from a `.base` file, and a filter written back as text | #2655, closed | Less weight, 9 |
+
+Two things stay in the code though only tests call them:
+
+- **Work goes on after a stop.** Four functions of `internal/vc`. The open issue #2804 rewrites them and decides.
+- **The check of an item against its template when it is written over the hub.** The contract of `items/put` promises it, and no program switches it
+  on. Either a program does, or the promise goes. The editor checks the same items itself.
 
 ## Sentences that no longer hold
 

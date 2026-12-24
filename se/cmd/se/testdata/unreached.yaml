@@ -28,10 +28,14 @@ waiting:
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
+      - internal/vc.Commit
       - internal/vc.Decide
       - internal/vc.GateFinding
       - internal/vc.PushGate
       - internal/vc.ReadDecision
+      - internal/vc.Report.Lines
+      - internal/vc.Report.Short
+      - internal/vc.Resume
       - internal/work.Module.Raw
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"
@@ -52,24 +56,8 @@ waiting:
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
   - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
-  - card: "IT1.6 #2655"
-    parts:
-      - internal/items.Index.Backlinks
-      - internal/items.Index.Broken
-      - internal/items.Index.ByID
-      - internal/items.Index.Linked
-      - internal/items.Index.Search
-      - internal/items.Index.generation
-      - internal/items.Reporter.CheckItems
-      - internal/items.Reporter.checks
-      - internal/items.Server.Raw
-      - internal/items.Server.Report
-      - internal/items.Server.Serve
-      - internal/items/filter.Parse
-      - internal/items/filter.ParseYAML
-      - internal/items/filter.Run
-      - internal/items/filter.Shorthand
-      - internal/items/filter.String
+  # The contract of items/put promises the check of a put against its template. No program switches it on.
+  - {card: "none: the owner decides whether items/put checks the template", parts: [internal/items.Reporter.CheckItems]}
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "PS5.3 #2517", parts: [internal/learn/notes.Learn.Serve, internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
@@ -84,12 +72,6 @@ waiting:
       - internal/io/forge.Real.NewLabel
       - internal/io/forge.Real.Unlink
       - internal/io/forge.Real.Update
-  - card: "WQ1.5 #2580"
-    parts:
-      - internal/vc.Commit
-      - internal/vc.Report.Lines
-      - internal/vc.Report.Short
-      - internal/vc.Resume
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach

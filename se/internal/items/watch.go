@@ -537,13 +537,6 @@ func (x *Index) State(key string, compute func() any) any {
 	return v
 }
 
-// generation gives the number of derives so far.
-func (x *Index) generation() uint64 {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return x.gen
-}
-
 // pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.
 func (c *client) pathSet(op, ref string, fail func(error)) map[string]bool {
 	ps, err := c.list(op, ref)
