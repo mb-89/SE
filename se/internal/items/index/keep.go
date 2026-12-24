@@ -178,7 +178,7 @@ func (k *keeper) once(ask msg.Message) ([]msg.Message, *run, error) {
 			select {
 			case <-r.ready: // a clock that a test moved
 			default:
-				return nil, &run{}, refuse(errid.ItemsStarting, "SE still reads the project's items for the first time",
+				return nil, &run{}, msg.Refuse(errid.ItemsStarting, "SE still reads the project's items for the first time",
 					"the item index is there before it is asked", "wait some seconds, then run the command again")
 			}
 		}
@@ -186,7 +186,7 @@ func (k *keeper) once(ask msg.Message) ([]msg.Message, *run, error) {
 			continue
 		}
 		if r.err != nil {
-			return nil, &run{}, refuse(errid.ItemsIndex, "the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
+			return nil, &run{}, msg.Refuse(errid.ItemsIndex, "the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
 				"check the files and Git as the cause says, then run the command again")
 		}
 		out, err := r.s.Ask(ask)

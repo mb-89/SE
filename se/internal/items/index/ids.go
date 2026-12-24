@@ -58,7 +58,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 		}
 	}
 	if prefix == "" && asked == nil {
-		return nil, refuse(errid.ItemsAsk, items.IDsName+" names no IDs and no prefix", "the contract of "+items.IDsName+" takes ids, a list, or prefix",
+		return nil, msg.Refuse(errid.ItemsAsk, items.IDsName+" names no IDs and no prefix", "the contract of "+items.IDsName+" takes ids, a list, or prefix",
 			"give ids or prefix")
 	}
 	return items.Record(items.IDsName, s.x.IDs(prefix, asked))

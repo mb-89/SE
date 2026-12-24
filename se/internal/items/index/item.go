@@ -65,7 +65,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, refuse(errid.MsgType, "the ask is a "+msg.NameOf(ask)+", not a request", "items answers requests",
+		return nil, msg.Refuse(errid.MsgType, "the ask is a "+msg.NameOf(ask)+", not a request", "items answers requests",
 			"send a request")
 	}
 	if want := msg.Version("request"); r.V != 0 && r.V != want {
@@ -75,7 +75,7 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	}
 	if s.Fresh != nil && r.Kind != items.PutName {
 		if err := s.Fresh(); err != nil {
-			return nil, refuse(errid.ItemsIndex, "the item index cannot follow the working tree: "+err.Error(),
+			return nil, msg.Refuse(errid.ItemsIndex, "the item index cannot follow the working tree: "+err.Error(),
 				"an answer from the index is the answer of the files", "check the files and Git as the cause says, then ask again")
 		}
 	}
@@ -93,12 +93,8 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	case items.SinceName:
 		return s.since(r)
 	}
-	return nil, refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/requirements, items/ids and files/since",
+	return nil, msg.Refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/requirements, items/ids and files/since",
 		"ask the element that answers "+r.Kind)
-}
-
-func refuse(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
-	return msg.Refuse(id, cause, expectation, remedy)
 }
 
 // get answers items/get from the index.
@@ -109,7 +105,7 @@ func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
 	p := r.Args["path"].(string)
 	e, ok := s.x.Get(p)
 	if !ok {
-		return nil, refuse(errid.ItemsUnknown, p+" is no item in the index", "items/get reads an item that the warm index holds",
+		return nil, msg.Refuse(errid.ItemsUnknown, p+" is no item in the index", "items/get reads an item that the warm index holds",
 			"check the path; items/query lists the items")
 	}
 	return []msg.Message{answer(e)}, nil
@@ -131,7 +127,7 @@ func args(r *msg.Request, needed, texts []string, others ...string) error {
 	all := slices.Concat(needed, texts, others)
 	for _, k := range slices.Sorted(maps.Keys(r.Args)) {
 		if !slices.Contains(all, k) {
-			return refuse(errid.ItemsAsk, r.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(all, ", "),
+			return msg.Refuse(errid.ItemsAsk, r.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(all, ", "),
 				"leave out "+k)
 		}
 	}
@@ -139,7 +135,7 @@ func args(r *msg.Request, needed, texts []string, others ...string) error {
 		v, given := r.Args[k]
 		text, ok := v.(string)
 		if need := slices.Contains(needed, k); given && !ok || need && text == "" {
-			return refuse(errid.ItemsAsk, r.Kind+" has no text "+k, contract+" takes "+k+" as a text", "give "+k+" as a text")
+			return msg.Refuse(errid.ItemsAsk, r.Kind+" has no text "+k, contract+" takes "+k+" as a text", "give "+k+" as a text")
 		}
 	}
 	return nil
@@ -152,18 +148,18 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	}
 	fields, ok := r.Args["fields"].(map[string]any)
 	if !ok {
-		return nil, refuse(errid.ItemsAsk, "items/put has no map fields", "the contract of items/put takes the fields as a map",
+		return nil, msg.Refuse(errid.ItemsAsk, "items/put has no map fields", "the contract of items/put takes the fields as a map",
 			"give fields, {} for none")
 	}
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
 		if strings.HasPrefix(k, ownPrefix) {
-			return nil, refuse(errid.ItemsAsk, "the field "+k+" has a name of SE", "the names that start with "+ownPrefix+" are SE's own, for its queries", "leave out "+k)
+			return nil, msg.Refuse(errid.ItemsAsk, "the field "+k+" has a name of SE", "the names that start with "+ownPrefix+" are SE's own, for its queries", "leave out "+k)
 		}
 	}
 	body, hasBody := r.Args["body"].(string)
 	was, hasWas := r.Args["was"].(string)
 	if !hasWas && r.Source == "pages" {
-		return nil, refuse(errid.ItemsAsk, "items/put has no text was", "was is the hash of the file that the caller read, and \"\" for none; "+
+		return nil, msg.Refuse(errid.ItemsAsk, "items/put has no text was", "was is the hash of the file that the caller read, and \"\" for none; "+
 			"pages always gives it", "give was as items/get gave the hash")
 	}
 	p, template, source := r.Args["path"].(string), r.Args["template"].(string), r.Source
@@ -184,7 +180,7 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 			now = items.HashOf(old)
 		}
 		if hasWas && was != now {
-			return nil, refuse(errid.ItemsChanged, p+" is not as the caller read it", "a file that nobody else wrote in between", "read "+p+" again, then put")
+			return nil, msg.Refuse(errid.ItemsChanged, p+" is not as the caller read it", "a file that nobody else wrote in between", "read "+p+" again, then put")
 		}
 		b, err := merge(p, old, source, template, fields, body, hasBody)
 		written = b
@@ -194,12 +190,12 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	var said *msg.Refusal
 	switch {
 	case errors.As(err, &no):
-		return nil, refuse(errid.ItemsOwner, no.Msg, "a caller writes only the paths it owns",
+		return nil, msg.Refuse(errid.ItemsOwner, no.Msg, "a caller writes only the paths it owns",
 			"write a path that the files port gives to "+source)
 	case errors.As(err, &said):
 		return nil, said
 	case err != nil:
-		return nil, refuse(errid.StateWrite, "the write of "+p+" failed: "+err.Error(), p+" is written whole",
+		return nil, msg.Refuse(errid.StateWrite, "the write of "+p+" failed: "+err.Error(), p+" is written whole",
 			"fix the cause, then put again")
 	}
 	e := items.Parse(p, written)
@@ -214,12 +210,12 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 func clean(p string) error {
 	q := path.Clean(p)
 	if q != p || path.IsAbs(p) || q == ".." || strings.HasPrefix(q, "../") || strings.Contains(p, `\`) {
-		return refuse(errid.ItemsPath, p+" is not a clean path of the repository",
+		return msg.Refuse(errid.ItemsPath, p+" is not a clean path of the repository",
 			"items/put takes a relative path in the repository, with no . or .. part",
 			"give the path from the repository's root, as "+strings.TrimPrefix(path.Clean("/"+p), "/"))
 	}
 	if !markdown(p) {
-		return refuse(errid.ItemsPath, p+" is no Markdown file", "an item is a .md file", "give the path of a .md file")
+		return msg.Refuse(errid.ItemsPath, p+" is no Markdown file", "an item is a .md file", "give the path of a .md file")
 	}
 	return nil
 }
@@ -237,17 +233,17 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 	o := files.Owners(s.table.Items).Owner(p)
 	switch {
 	case len(mine) > 0 && o != source:
-		return "", refuse(errid.ItemsOwner, source+" does not own "+p, "a caller writes only the paths it owns",
+		return "", msg.Refuse(errid.ItemsOwner, source+" does not own "+p, "a caller writes only the paths it owns",
 			cmp.Or(s.table.Remedy[source], "write under "+strings.Join(mine, " or ")))
 	case len(mine) > 0:
 	case source != "pages":
-		return "", refuse(errid.ItemsOwner, cmp.Or(source, "an ask with no source")+" is no writer of items/put", "learn, pages and process write items",
+		return "", msg.Refuse(errid.ItemsOwner, cmp.Or(source, "an ask with no source")+" is no writer of items/put", "learn, pages and process write items",
 			"put through the element that owns the path")
 	case hasBody:
-		return "", refuse(errid.ItemsForm, "pages sends a body for "+p, "pages writes only the answer fields of a returned form",
+		return "", msg.Refuse(errid.ItemsForm, "pages sends a body for "+p, "pages writes only the answer fields of a returned form",
 			"send the answers as fields, without a body")
 	case o == "":
-		return "", refuse(errid.ItemsOwner, "pages does not own "+p, "a form lies in a path that an element owns",
+		return "", msg.Refuse(errid.ItemsOwner, "pages does not own "+p, "a form lies in a path that an element owns",
 			"answer a form under docs/")
 	}
 	return o, nil
@@ -266,7 +262,7 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	head := f.Head
 	doc := &yaml.Node{Kind: yaml.DocumentNode}
 	if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
-		return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
+		return nil, msg.Refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
 			"fix the front matter of "+p+", then put again")
 	}
 	if len(doc.Content) == 0 {
@@ -281,7 +277,7 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 			continue
 		}
 		if err := setKey(m, k, fields[k]); err != nil {
-			return nil, refuse(errid.ItemsAsk, "the field "+k+" of "+p+" is no YAML value: "+err.Error(),
+			return nil, msg.Refuse(errid.ItemsAsk, "the field "+k+" of "+p+" is no YAML value: "+err.Error(),
 				"fields hold YAML values", "give "+k+" a text, a number, a list or a map")
 		}
 	}
@@ -293,7 +289,7 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	h, err := keep.YAML([]byte(head), doc)
 	var lost keep.Lost
 	if errors.As(err, &lost) {
-		return nil, refuse(errid.ItemsFrontMatter, p+": "+lost.Below(1).Error(), "a put keeps what a person wrote around the fields",
+		return nil, msg.Refuse(errid.ItemsFrontMatter, p+": "+lost.Below(1).Error(), "a put keeps what a person wrote around the fields",
 			"change these lines of "+p+" by hand, then put again")
 	}
 	if err != nil {

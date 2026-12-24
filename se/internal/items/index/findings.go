@@ -29,7 +29,7 @@ type Reporter struct {
 	docs *sedoc.Service // the templates of the documents, and their kept versions (SET1.4, PS2.3)
 
 	mu      sync.Mutex
-	found   []msg.Finding          // of the last Index; nil before the first
+	found   []msg.Finding          // of the last Index
 	last    string                 // what the last write wrote, as JSON; "" before the first write
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	n       int                    // the writes so far, for the tests
@@ -52,7 +52,7 @@ func NewReporter(p sio.HubPort, tree sio.Files) *Reporter {
 	_, _ = p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if r.found != nil {
+		if len(r.found) > 0 {
 			_ = r.write()
 		}
 	})
@@ -65,7 +65,7 @@ func (r *Reporter) Index(x *Index) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	all := x.All()
-	r.found = slices.Concat([]msg.Finding{}, x.Findings(), r.versionFindings(all), r.templateFindings(all))
+	r.found = slices.Concat(x.Findings(), r.versionFindings(all), r.templateFindings(all))
 	return r.write()
 }
 
