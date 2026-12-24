@@ -8,6 +8,7 @@ package hub
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -140,9 +141,6 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	return c, nil
 }
 
-// Plan gives the wiring of c.
-func (c Contracts) Plan() *msg.Wiring { return c.Wiring }
-
 // Subject gives the hub subject of a standard name in workspace (MSG1 D5): se.<workspace>.<name>, with / as a dot.
 func Subject(workspace, name string) (string, error) {
 	if !workspaceForm.MatchString(workspace) {
@@ -221,10 +219,15 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, err := lastingOver(m, clock, func(until time.Time) (conn Conn, err error) {
+	return b.lasts(m, func(until time.Time) (conn Conn, err error) {
 		conn, b.token, err = startAt(m, clock, workspace, "", top, sooner(o.Until, until))
 		return conn, err
 	})
+}
+
+// lasts connects b to the hub of m that dial joins, and to each next one.
+func (b *Bus) lasts(m Machine, dial func(until time.Time) (Conn, error)) (*Bus, error) {
+	conn, err := lastingOver(m, b.clock, dial)
 	if err != nil {
 		return nil, err
 	}
@@ -255,18 +258,19 @@ type badWorkspace struct{ error }
 // prepare gives the bus of workspace with the names, the defaults and the wiring of the compiled contracts of c, not
 // yet connected. It refuses a wiring with a fault, then a workspace that is no subject part.
 func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
+	lacks, w := "", c.Wiring
 	if c.Checker == nil {
-		return nil, refused(errid.HubContractsNone, "the bus has no compiled contracts",
+		lacks = "compiled contracts"
+	} else if w == nil {
+		lacks = "wiring"
+	}
+	if lacks != "" {
+		return nil, refused(errid.HubContractsNone, "the bus has no "+lacks,
 			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	names, err := c.Checker.Names()
 	if err != nil {
 		return nil, err
-	}
-	w := c.Wiring
-	if w == nil {
-		return nil, refused(errid.HubContractsNone, "the bus has no wiring",
-			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	defaults := c.Checker.Defaults()
 	for _, f := range slices.Sorted(maps.Keys(defaults)) {
@@ -372,39 +376,35 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		return n, "", refused(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
 			"use the operation of a "+n.Kind)
 	}
-	if msg.IsFamily(name) {
-		if lead {
-			return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
-				"write the member of "+name+" that its module.yaml binds to "+p.instance)
-		}
-		if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-			return n, "", refused(errid.HubNameUnbound, p.instance+" reads "+name+", but no port of "+p.instance+" is bound to it",
-				"an instance reads only the names its ports are bound to in its module.yaml",
-				"bind a port of "+p.instance+" to "+name+" in its module.yaml")
-		}
-		return n, "", nil // a family has no subject: its members have
+	family, subject := msg.IsFamily(name), "" // a family has no subject: its members have
+	if family && lead {
+		return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
+			"write the member of "+name+" that its module.yaml binds to "+p.instance)
 	}
-	subject, err := Subject(p.b.workspace, name)
-	if err != nil {
-		return n, "", err
+	if !family {
+		var err error
+		if subject, err = Subject(p.b.workspace, name); err != nil {
+			return n, "", err
+		}
 	}
+	does := map[bool]map[string]string{true: {msg.KindValue: "writes", msg.KindRequest: "answers"},
+		false: {msg.KindValue: "reads", msg.KindRequest: "calls"}}[lead][kind]
 	l, _ := p.b.wiring.Lead(name)
-	if lead {
-		if l.Instance != p.instance {
-			what := map[string]string{msg.KindValue: "writes", msg.KindRequest: "answers"}[kind]
-			return n, "", refused(errid.HubNameLead, p.instance+" "+what+" "+name+", but the wiring names "+l.Instance,
-				"only "+l.Instance+" "+what+" "+name+" (one lead per name)",
-				"bind a port of "+p.instance+" to "+name+" in its module.yaml in place of "+l.String())
-		}
-		return n, subject, nil
+	if lead && l.Instance != p.instance {
+		return n, "", refused(errid.HubNameLead, p.instance+" "+does+" "+name+", but the wiring names "+l.Instance,
+			"only "+l.Instance+" "+does+" "+name+" (one lead per name)",
+			"bind a port of "+p.instance+" to "+name+" in its module.yaml in place of "+l.String())
 	}
-	if kind == msg.KindValue && l.Instance == p.instance {
+	if lead || kind == msg.KindValue && l.Instance == p.instance {
 		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
 	}
-	if !slices.ContainsFunc(p.b.wiring.Readers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
-		return n, "", refused(errid.HubNameUnbound, p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
-			"an instance "+what+" only the names its ports are bound to in its module.yaml",
+	bound := p.b.wiring.Readers
+	if family {
+		bound = p.b.wiring.Followers
+	}
+	if !slices.ContainsFunc(bound(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
+		return n, "", refused(errid.HubNameUnbound, p.instance+" "+does+" "+name+", but no port of "+p.instance+" is bound to it",
+			"an instance "+does+" only the names its ports are bound to in its module.yaml",
 			"bind a port of "+p.instance+" to "+name+" in its module.yaml")
 	}
 	return n, subject, nil
@@ -862,7 +862,7 @@ func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
 	if r.Refused != nil {
 		return nil, r.Refused
 	}
-	ms, err := b.decodeList(r.Answer, typ)
+	ms, err := decode(r.Answer, typ, b.checker.Check) // another party sent it
 	if err != nil {
 		return nil, causedBy("the answer on "+name+": ", err)
 	}
@@ -880,12 +880,6 @@ func causedBy(where string, err error) error {
 	return err
 }
 
-// decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
-// contracts: it reads what another party sent.
-func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
-	return decode(data, typ, b.checker.Check)
-}
-
 // again gives the check of a value that was read from the bucket. Its writer checked it, so it is checked again only
 // when a bus with other contracts opened the bucket too. Call it after the read: a writer opens the bucket first.
 func (b *Bus) again() func([]byte) error {
@@ -898,12 +892,10 @@ func (b *Bus) again() func([]byte) error {
 // decode reads one message or a JSON list of messages of type typ, strictly, and gives each to check.
 func decode(data []byte, typ string, check func([]byte) error) ([]msg.Message, error) {
 	var parts []json.RawMessage
-	if t := bytes.TrimSpace(data); len(t) > 0 && t[0] == '[' {
-		if err := json.Unmarshal(t, &parts); err != nil {
-			return nil, err
-		}
-	} else {
-		parts = []json.RawMessage{data}
+	if !written(data) {
+		parts = append(parts, data)
+	} else if err := json.Unmarshal(data, &parts); err != nil {
+		return nil, err
 	}
 	out := make([]msg.Message, 0, len(parts))
 	for _, p := range parts {
@@ -1008,10 +1000,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if !Off(env) && env[TokenEnv] == "" {
 		return open(m, clock, Workspace(top), top, c, o)
 	}
-	ws := env[WorkspaceEnv]
-	if ws == "" {
-		ws = Workspace(top)
-	}
+	ws := cmp.Or(env[WorkspaceEnv], Workspace(top))
 	b, err := prepare(clock, ws, c, o)
 	if bad := (badWorkspace{}); errors.As(err, &bad) {
 		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
@@ -1021,18 +1010,9 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		return nil, err
 	}
 	if Off(env) {
-		r := o.Static
-		if r == nil {
-			r = NewStatic(clock)
-		}
 		b.off = true
-		return b.connect(r.Conn())
+		return b.connect(cmp.Or(o.Static, NewStatic(clock)).Conn())
 	}
-	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
-	if err != nil {
-		return nil, err
-	}
-	conn.fill = b.fill
 	b.token = env[TokenEnv]
-	return b.connect(conn)
+	return b.lasts(m, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
 }

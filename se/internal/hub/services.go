@@ -6,6 +6,7 @@ package hub
 // client hear a request (auth.Check). So an answer looks nothing up.
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -50,8 +51,7 @@ type services struct {
 
 type service struct {
 	srv  micro.Service
-	ends map[string]*endpoint // by the subject
-	ids  sync.Map             // the same by the name in micro, which reads it at any time
+	ends sync.Map // the *endpoint of each subject: micro reads it at any time
 }
 
 // endpoint is an endpoint with its responder. Micro takes no single endpoint away, so one whose responder stopped stays,
@@ -67,7 +67,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 	defer s.mu.Unlock()
 	v := s.of[e.Service]
 	if v == nil {
-		v = &service{ends: map[string]*endpoint{}}
+		v = &service{}
 		if v.srv, err = micro.AddService(nc, micro.Config{Name: e.Service, Version: module.Semantic(s.version),
 			Description: "a module of SE", StatsHandler: v.counted}); err != nil {
 			return nil, err
@@ -77,17 +77,14 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 		}
 		s.of[e.Service] = v
 	}
-	end := v.ends[e.Subject]
-	if end == nil {
-		end = &endpoint{Endpoint: e}
-		id := strings.ReplaceAll(e.Name, "/", "-")
-		v.ids.Store(id, end)
-		if err := v.srv.AddEndpoint(id, end, micro.WithEndpointSubject(e.Subject),
+	x, there := v.ends.LoadOrStore(e.Subject, &endpoint{Endpoint: e})
+	end := x.(*endpoint)
+	if !there {
+		if err := v.srv.AddEndpoint(strings.ReplaceAll(e.Name, "/", "-"), end, micro.WithEndpointSubject(e.Subject),
 			micro.WithEndpointMetadata(map[string]string{"name": e.Name})); err != nil {
-			v.ids.Delete(id)
+			v.ends.Delete(e.Subject)
 			return nil, err
 		}
-		v.ends[e.Subject] = end
 	}
 	mine := &fn
 	end.fn.Store(mine)
@@ -96,7 +93,7 @@ func (s *services) answer(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (st
 
 // counted gives what SE counted of an endpoint.
 func (v *service) counted(e *micro.Endpoint) any {
-	if end, ok := v.ids.Load(e.Name); ok && end.(*endpoint).Stats != nil {
+	if end, ok := v.ends.Load(e.Subject); ok && end.(*endpoint).Stats != nil {
 		return end.(*endpoint).Stats()
 	}
 	return nil
@@ -120,7 +117,7 @@ func (e *endpoint) Handle(r micro.Request) {
 	b := (*fn)(r.Data())
 	switch {
 	case b == nil:
-	case strings.HasPrefix(string(b[:min(len(b), len(refusedStart))]), refusedStart):
+	case bytes.HasPrefix(b, []byte(refusedStart)):
 		_ = r.Error("refused", "the module refused the request", b) // counted as an error
 	default:
 		_ = r.Respond(b)
@@ -176,16 +173,11 @@ func (b *Bus) servedOf(name string) Served {
 // Services gives each request that a module answers on this bus, or answered, by module and name.
 func (b *Bus) Services() []Served {
 	b.mu.Lock()
-	names := map[string]bool{}
-	for n := range b.answering {
-		names[n] = true
-	}
-	for n := range b.served {
-		names[n] = true
-	}
+	names := slices.AppendSeq(slices.Collect(maps.Keys(b.answering)), maps.Keys(b.served))
 	b.mu.Unlock()
+	slices.Sort(names)
 	out := make([]Served, 0, len(names))
-	for _, n := range slices.Sorted(maps.Keys(names)) {
+	for _, n := range slices.Compact(names) {
 		s := b.servedOf(n)
 		l, _ := b.wiring.Lead(n)
 		s.Module = l.Instance
@@ -226,19 +218,14 @@ func ServeServices(b *Bus, version string, programs func() []Served) (stop func(
 func servicesText(ss []Served, version string) string {
 	var modules int
 	var lines []string
-	last := ""
-	for _, s := range ss {
-		if s.Module != last {
+	for i, s := range ss {
+		if i == 0 || s.Module != ss[i-1].Module {
 			modules++
-			last = s.Module
 			lines = append(lines, s.Module)
 		}
-		l := fmt.Sprintf("  %-18s", s.Name)
-		switch {
-		case s.Asks == 0:
-			l += " not asked yet"
-		default:
-			l += fmt.Sprintf(" %s, %s on average", asks(s.Asks), short(s.Took/time.Duration(s.Asks)))
+		l := fmt.Sprintf("  %-18s not asked yet", s.Name)
+		if s.Asks > 0 {
+			l = fmt.Sprintf("  %-18s %s, %s on average", s.Name, asks(s.Asks), short(s.Took/time.Duration(s.Asks)))
 		}
 		if s.Refused > 0 {
 			l += fmt.Sprintf(", %d refused", s.Refused)

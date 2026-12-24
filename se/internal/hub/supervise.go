@@ -69,13 +69,13 @@ type SuperviseConfig struct {
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
 	// Gone is called when a process of a module ended by itself, before the next one starts: what it served on the
-	// hub ends with it. nil: nothing to end.
+	// hub ends with it.
 	Gone func(name string)
 	// Down hears that a module ended by itself, with its exit text, or could not start. broken: it stays down for now.
 	Down func(name, text string, broken bool)
 	// Up hears that a module said hello: it serves, for the first time or again.
 	Up func(name string)
-	// Wait gives the wait that the contracts declare for a request, 0 for none; nil: no request declares one.
+	// Wait gives the wait that the contracts declare for a request, 0 for none.
 	Wait func(name string) time.Duration
 }
 
@@ -177,6 +177,7 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 	if err != nil {
 		return nil, err
 	}
+	m.conn = conn
 	_, err = conn.Subscribe(module.HelloSubject, func(b []byte) []byte { s.hello(m, b); return nil })
 	if err == nil { // the server knows it now: a module says hello once, and one that nobody hears is lost
 		err = conn.Flush()
@@ -185,7 +186,6 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 		conn.Close()
 		return nil, err
 	}
-	m.conn = conn
 	s.mods[key] = m
 	s.start(m)
 	return m, nil
@@ -237,9 +237,7 @@ func (s *Supervisor) Await(name string, up, most time.Duration) {
 
 // tellRefused tells that m stays down until the installer repairs it (s.mu held, so the word goes by itself).
 func (s *Supervisor) tellRefused(m *mod) {
-	if s.c.Down != nil {
-		go s.c.Down(m.comp.Name, m.refusal.Cause, true)
-	}
+	go s.c.Down(m.comp.Name, m.refusal.Cause, true)
 }
 
 // close closes ready once (s.mu held).
@@ -287,57 +285,45 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 	m.lastStart = s.c.Clock.Now().Sub(r.started)
 	r.close()
 	s.mu.Unlock()
-	if s.c.Up != nil {
-		s.c.Up(m.comp.Name)
-	}
+	s.c.Up(m.comp.Name)
 }
 
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the
 // module again, up to three faults within a minute (S13). A held copy (exit code 4) is no fault.
 func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
-	if down := s.ended(m, r, code, text); down != nil && s.c.Down != nil {
-		s.c.Down(m.comp.Name, *down, m.isBroken(s))
+	if text == "" {
+		text = "exit code " + strconv.Itoa(code)
+	}
+	if fault, broken := s.ended(m, r, code, text); fault {
+		s.c.Down(m.comp.Name, text, broken)
 	}
 }
 
-// isBroken says whether the hub waits before it starts m again.
-func (m *mod) isBroken(s *Supervisor) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.c.Clock.Now().Before(m.broken)
-}
-
-// ended does the work of exited and gives the exit text of a fault, or nil. The next process starts here, so the
-// word of the fault, which waits for the hub, comes after it.
-func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
+// ended does the work of exited, and says whether the exit was a fault and whether the hub now waits before it starts m again.
+// Else the next process starts here, so the word of the fault, which waits for the hub, comes after it.
+func (s *Supervisor) ended(m *mod, r *run, code int, text string) (fault, broken bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r.close()
 	close(r.gone)
 	if m.run != r || r.stopping || s.stopped {
-		return nil
+		return false, false
 	}
 	m.run = nil
-	if s.c.Gone != nil {
-		s.c.Gone(m.comp.Name)
-	}
+	s.c.Gone(m.comp.Name)
+	now := s.c.Clock.Now()
 	if code == module.ExitHeld {
 		m.held++
-		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
-		return nil
+		m.retry, m.next = true, now.Add(heldWait(m.held))
+		return false, false
 	}
-	now := s.c.Clock.Now()
-	if text == "" {
-		text = "exit code " + strconv.Itoa(code)
-	}
-	m.lastExit = text
-	m.faults = append(recent(m.faults, now), now)
+	m.lastExit, m.faults = text, append(recent(m.faults, now), now)
 	if len(m.faults) >= maxFaults {
 		m.broken = now.Add(brokenFor)
-		return &text
+		return true, true
 	}
 	s.start(m)
-	return &text
+	return true, false
 }
 
 // End ends the process of the module name, which is stuck with what it got at held: its exit is a fault, so the hub starts it again. first
@@ -361,13 +347,7 @@ func (s *Supervisor) End(name string, held time.Time, first func()) {
 
 // recent gives the times of ts within the fault window before now.
 func recent(ts []time.Time, now time.Time) []time.Time {
-	var out []time.Time
-	for _, t := range ts {
-		if now.Sub(t) < faultWindow {
-			out = append(out, t)
-		}
-	}
-	return out
+	return slices.DeleteFunc(slices.Clone(ts), func(t time.Time) bool { return now.Sub(t) >= faultWindow })
 }
 
 // Register answers the module names in workspace's account. modules is the folder of the workspace's own module
@@ -386,82 +366,49 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		}
 	}
 	s.mu.Lock()
-	if w, ok := s.wss[workspace]; ok && w.modules == modules && w.record == string(record) {
-		s.mu.Unlock()
+	old := s.wss[workspace]
+	s.mu.Unlock()
+	if old != nil && old.modules == modules && old.record == string(record) {
 		return nil
 	}
-	s.mu.Unlock()
-	comps := map[string]Component{}
-	var order []string
-	add := func(c Component) {
-		if !c.Hub {
-			return
-		}
-		if _, ok := comps[c.Name]; !ok {
-			order = append(order, c.Name)
-		}
-		comps[c.Name] = c
-	}
-	for _, c := range s.c.Record.Components {
-		add(c)
-	}
-	ours := map[string]bool{}
+	var own Record
 	if len(record) > 0 {
-		own, err := ReadRecord(record)
-		if err != nil {
+		var err error
+		if own, err = ReadRecord(record); err != nil {
 			return refused(errid.HubModulesBroken, "the record of "+modules+" is broken: "+err.Error(),
 				"an install record as the installer writes it", "RUNME setup install in the project builds its modules again")
-		}
-		for _, c := range own.Components {
-			ours[c.Key()] = c.Enabled // one that is off keeps no program alive
-			add(c)
 		}
 	}
 	conn, err := s.c.Dial(account)
 	if err != nil {
 		return err
 	}
-	w := &wsState{modules: modules, record: string(record), own: ours, conn: conn, names: map[string]*mod{}, served: map[string]*Served{}}
-	for _, name := range order {
-		comp := comps[name]
-		var m *mod
-		if comp.Enabled {
-			if m, err = s.ensure(comp); err != nil {
-				conn.Close()
-				return err
-			}
-		}
-		for _, n := range comp.Names {
-			subject, err := Subject(workspace, n)
-			if err != nil {
-				conn.Close()
-				return err
-			}
-			n := n
-			e := Endpoint{Service: comp.Name, Name: n, Subject: subject, Each: true} // one slow module does not hold the asks behind it
-			// An ask for a name before this one counts already.
-			w.mu.Lock()
-			w.names[n], w.served[n] = m, &Served{Module: comp.Name, Name: n}
-			w.mu.Unlock()
-			if _, err := conn.Answer(e, func(ask []byte) []byte {
-				from := s.c.Clock.Now()
-				b := s.forward(workspace, n, comp, m, ask)
-				w.mu.Lock()
-				defer w.mu.Unlock()
-				countAsk(w.served, comp.Name, n, s.c.Clock.Now().Sub(from), bytes.HasPrefix(b, []byte(refusedStart)))
-				return b
-			}); err != nil {
-				conn.Close()
-				return err
-			}
+	w := &wsState{modules: modules, record: string(record), own: map[string]bool{}, conn: conn, names: map[string]*mod{}, served: map[string]*Served{}}
+	for _, c := range own.Components {
+		w.own[c.Key()] = c.Enabled // one that is off keeps no program alive
+	}
+	var comps []Component // by name: the one of the workspace itself in place of the machine's
+	for _, c := range slices.Concat(s.c.Record.Components, own.Components) {
+		if i := slices.IndexFunc(comps, func(x Component) bool { return x.Name == c.Name }); c.Hub && i >= 0 {
+			comps[i] = c
+		} else if c.Hub {
+			comps = append(comps, c)
 		}
 	}
-	if err := conn.Flush(); err != nil { // the client asks on another connection: its first ask finds the names
+	for _, c := range comps {
+		if err == nil {
+			err = s.serve(w, workspace, c)
+		}
+	}
+	if err == nil { // the client asks on another connection: its first ask finds the names
+		err = conn.Flush()
+	}
+	if err != nil {
 		conn.Close()
 		return err
 	}
 	s.mu.Lock()
-	old := s.wss[workspace]
+	old = s.wss[workspace]
 	s.wss[workspace] = w
 	unused := s.unused(old)
 	s.mu.Unlock()
@@ -473,6 +420,38 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 			m.run.proc.Kill()
 		}
 		m.conn.Close()
+	}
+	return nil
+}
+
+// serve answers the names of comp in the workspace w, and starts its program when nobody did.
+func (s *Supervisor) serve(w *wsState, workspace string, comp Component) (err error) {
+	var m *mod
+	if comp.Enabled {
+		if m, err = s.ensure(comp); err != nil {
+			return err
+		}
+	}
+	for _, n := range comp.Names {
+		subject, err := Subject(workspace, n)
+		if err != nil {
+			return err
+		}
+		// An ask for a name before this one counts already.
+		w.mu.Lock()
+		w.names[n], w.served[n] = m, &Served{Module: comp.Name, Name: n}
+		w.mu.Unlock()
+		e := Endpoint{Service: comp.Name, Name: n, Subject: subject, Each: true} // one slow module does not hold the asks behind it
+		if _, err := w.conn.Answer(e, func(ask []byte) []byte {
+			from := s.c.Clock.Now()
+			b := s.forward(workspace, n, comp, m, ask)
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			countAsk(w.served, comp.Name, n, s.c.Clock.Now().Sub(from), bytes.HasPrefix(b, []byte(refusedStart)))
+			return b
+		}); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -529,40 +508,29 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 			"enable "+comp.Name+", or install it"))
 	}
 	s.mu.Lock()
-	r, ref, broken := m.run, m.refusal, s.c.Clock.Now().Before(m.broken)
+	r, broken := m.run, s.c.Clock.Now().Before(m.broken)
+	starts := r != nil && !r.done
 	s.mu.Unlock()
-	if ref != nil {
-		return refusedReply(ref)
-	}
-	if broken {
-		return refusedReply(s.brokenRefusal(m))
-	}
-	if r == nil {
-		return refusedReply(s.starting(m))
-	}
-	select {
-	case <-r.ready:
-	default:
+	if starts {
 		select {
 		case <-r.ready:
 		case <-s.c.Clock.After(startingWait):
-			return refusedReply(s.starting(m))
 		}
 	}
 	s.mu.Lock()
-	ref, hello := m.refusal, r.hello
+	ref, serves := m.refusal, r != nil && r.hello
 	s.mu.Unlock()
-	if ref != nil {
+	switch {
+	case ref != nil:
 		return refusedReply(ref)
-	}
-	if !hello {
+	case broken:
+		return refusedReply(s.brokenRefusal(m))
+	case !serves:
 		return refusedReply(s.starting(m))
 	}
-	most := wait
-	if s.c.Wait != nil {
-		most = max(most, s.c.Wait(name))
-	}
-	b, err := orGone(r.gone, func() ([]byte, error) { return m.conn.Request(module.Subject(workspace, name), ask, most) })
+	b, err := orGone(r.gone, func() ([]byte, error) {
+		return m.conn.Request(module.Subject(workspace, name), ask, max(wait, s.c.Wait(name)))
+	})
 	if err == nil {
 		return b
 	}
@@ -578,9 +546,8 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 // starting is the refusal of a module that has not said hello: ask again in its last start time, rounded up.
 func (s *Supervisor) starting(m *mod) *msg.Refusal {
 	s.mu.Lock()
-	n := int(math.Ceil(m.lastStart.Seconds()))
+	n := max(int(math.Ceil(m.lastStart.Seconds())), 1)
 	s.mu.Unlock()
-	n = max(n, 1)
 	return refused(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
 		"the hub answers at once; a module answers once it has said hello", fmt.Sprintf("ask again in %d s", n))
 }
@@ -646,11 +613,10 @@ func (s *Supervisor) Stop() {
 func (s *Supervisor) Faults(name, version string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m, ok := s.mods[name+"@"+version]
-	if !ok {
-		return 0
+	if m, ok := s.mods[name+"@"+version]; ok {
+		return len(recent(m.faults, s.c.Clock.Now()))
 	}
-	return len(recent(m.faults, s.c.Clock.Now()))
+	return 0
 }
 
 // idleWatch is the hub's idle stop (HUB1.1): only workspace connections count as clients (S14).
