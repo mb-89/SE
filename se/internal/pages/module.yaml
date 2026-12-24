@@ -161,9 +161,10 @@ part: true
 io: # each outside thing that the module reads or changes, and what for
   project-files: the documents that it makes a page of, and the forms that the person filled; it writes the pages
   se-yaml read-only: whether this is a project of SE
-  state-folder read-only: a filled form that comes back into the folder of the downloads
+  home-folder read-only: a filled form that comes back into the folder of the downloads
   vcs read-only: the address of the repository, for the link to its issues
   programs: obs, which makes the pages
+  installation read-only: the style of the pages
   obs: the notes that it makes a page of
   browser: what the person types into a page and saves
 proof: ["page button"]

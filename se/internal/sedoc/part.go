@@ -30,7 +30,7 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub) func
 	}
 	home := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	fs := gate.Files(ModuleName, files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
+	fs := gate.Files(ModuleName, env, files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
 		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem})
 	stop, err := (&Service{Files: fs, Top: top, Clock: clock.Real{}, Std: std.FS, Changed: func() ([]string, error) { return changed(p) },
 		Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)

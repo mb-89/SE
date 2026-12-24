@@ -76,7 +76,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		if !ok && top == "" {
 			return bridgehead.Place{}, false
 		}
-		fs := gate.Files(agent.ModuleName, world.Disk(h.Memory, env, top))
+		fs := gate.Files(agent.ModuleName, env, world.Disk(h.Memory, env, top))
 		x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
 			x := c.IO(h.Memory, env, top)
 			x.Hub = nil

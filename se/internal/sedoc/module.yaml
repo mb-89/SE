@@ -255,6 +255,7 @@ part: true
 note: "the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)"
 io: # each outside thing that the module reads or changes, and what for
   project-files: the templates and the documents of the project; it writes the documents, their history and their page
+  home-folder read-only: the templates of a component that the person has in a folder of their own
   se-yaml read-only: whether this is a project of SE
   se-documents: the documents of the project that SE keeps; it writes them with their history and their page
 outside:

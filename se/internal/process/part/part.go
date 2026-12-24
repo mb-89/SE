@@ -25,7 +25,7 @@ import (
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
-		x := gate.For(process.ModuleName, sio.IO{Files: world.Disk(h.Memory, h.Env, top), VCS: g})
+		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Files: world.Disk(h.Memory, h.Env, top), VCS: g})
 		steps := Steps(x.Files, x.VCS, hb)
 		project, _ := x.Files.Read(sio.ProjectFile) // none: SE's own
 		ms, _, _ := resolve.OfProject(world.Modules(h.Env), project)

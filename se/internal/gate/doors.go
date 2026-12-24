@@ -2,6 +2,7 @@ package gate
 
 import (
 	"io"
+	"path"
 	"time"
 
 	sio "se/internal/io"
@@ -119,7 +120,7 @@ func (g git) Joins(ref, remote string) (r0 []sio.Join, err error) {
 }
 
 func (g git) Deepen(remote string, by int, cut []string) (err error) {
-	if err = g.may(Call{"history", "Deepen", true}); err != nil {
+	if err = g.may(Call{"history", "Deepen", false}); err != nil {
 		return
 	}
 	return g.VersionControl.Deepen(remote, by, cut)
@@ -391,70 +392,92 @@ func (g git) SetHooks(dir string) (err error) {
 	return g.VersionControl.SetHooks(dir)
 }
 
+// Close ends the Git behind, where it has something to end.
+func (g git) Close() error {
+	if c, ok := g.VersionControl.(io.Closer); ok {
+		return c.Close()
+	}
+	return nil
+}
+
 type files struct {
 	sio.Files
 	may May
 	at  place
 }
 
-func (g files) Read(path string) (r0 []byte, err error) {
-	if err = g.may(Call{g.at.thing(path), "Read", false}); err != nil {
-		return
+// thing gives the outside thing of the path p. A project mostly lies in the home folder, so an absolute path of the project is
+// told first; a door that stands on the home folder itself has no project. It asks the disk only where the answer can differ.
+func (g files) thing(p string) string {
+	if at := g.at.thing(p); at != home && (at != project || path.Base(p) != sio.ProjectFile) || !path.IsAbs(p) && !sio.Drive(p) {
+		return at
 	}
-	return g.Files.Read(path)
+	if _, err := g.Files.Rel(g.at.home); g.at.home == "" || err != nil {
+		if in, err := g.Files.Rel(p); err == nil {
+			p = in
+		}
+	}
+	return g.at.thing(p)
 }
 
-func (g files) Write(path string, data []byte, by string) (err error) {
-	if err = g.may(Call{g.at.thing(path), "Write", true}); err != nil {
+func (g files) Read(p string) (r0 []byte, err error) {
+	if err = g.may(Call{g.thing(p), "Read", false}); err != nil {
 		return
 	}
-	return g.Files.Write(path, data, by)
+	return g.Files.Read(p)
 }
 
-func (g files) Update(path, by string, change func(old []byte) ([]byte, error)) (err error) {
-	if err = g.may(Call{g.at.thing(path), "Update", true}); err != nil {
+func (g files) Write(p string, data []byte, by string) (err error) {
+	if err = g.may(Call{g.thing(p), "Write", true}); err != nil {
 		return
 	}
-	return g.Files.Update(path, by, change)
+	return g.Files.Write(p, data, by)
 }
 
-func (g files) Append(path string, line string, by string) (err error) {
-	if err = g.may(Call{g.at.thing(path), "Append", true}); err != nil {
+func (g files) Update(p, by string, change func(old []byte) ([]byte, error)) (err error) {
+	if err = g.may(Call{g.thing(p), "Update", true}); err != nil {
 		return
 	}
-	return g.Files.Append(path, line, by)
+	return g.Files.Update(p, by, change)
 }
 
-func (g files) Head(path string, first string, by string) (r0 string, err error) {
-	if err = g.may(Call{g.at.thing(path), "Head", true}); err != nil {
+func (g files) Append(p string, line string, by string) (err error) {
+	if err = g.may(Call{g.thing(p), "Append", true}); err != nil {
 		return
 	}
-	return g.Files.Head(path, first, by)
+	return g.Files.Append(p, line, by)
 }
 
-func (g files) List(path string) (r0 []string, err error) {
-	if err = g.may(Call{g.at.thing(path), "List", false}); err != nil {
+func (g files) Head(p string, first string, by string) (r0 string, err error) {
+	if err = g.may(Call{g.thing(p), "Head", true}); err != nil {
 		return
 	}
-	return g.Files.List(path)
+	return g.Files.Head(p, first, by)
 }
 
-func (g files) Remove(path string, by string) (err error) {
-	if err = g.may(Call{g.at.thing(path), "Remove", true}); err != nil {
+func (g files) List(p string) (r0 []string, err error) {
+	if err = g.may(Call{g.thing(p), "List", false}); err != nil {
 		return
 	}
-	return g.Files.Remove(path, by)
+	return g.Files.List(p)
 }
 
-func (g files) Look(path string, most int) (int64, []byte, error) {
-	if err := g.may(Call{g.at.thing(path), "Look", false}); err != nil {
+func (g files) Remove(p string, by string) (err error) {
+	if err = g.may(Call{g.thing(p), "Remove", true}); err != nil {
+		return
+	}
+	return g.Files.Remove(p, by)
+}
+
+func (g files) Look(p string, most int) (int64, []byte, error) {
+	if err := g.may(Call{g.thing(p), "Look", false}); err != nil {
 		return 0, nil, err
 	}
-	return g.Files.Look(path, most)
+	return g.Files.Look(p, most)
 }
 
 func (g files) RemoveAll(dir, by string) error {
-	if err := g.may(Call{g.at.thing(dir), "RemoveAll", true}); err != nil {
+	if err := g.may(Call{g.thing(dir), "RemoveAll", true}); err != nil {
 		return err
 	}
 	return g.Files.RemoveAll(dir, by)

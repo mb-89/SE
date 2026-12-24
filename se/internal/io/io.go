@@ -799,8 +799,14 @@ type Value struct {
 func Deepened(g VersionControl, remote string, cut func() ([]string, error)) error {
 	for _, by := range []int{100, 400, 1600} {
 		ids, err := cut()
-		if err != nil || len(ids) == 0 || remote == "" || g.Deepen(remote, by, ids) != nil {
+		if err != nil || len(ids) == 0 || remote == "" {
 			return err
+		}
+		if err := g.Deepen(remote, by, ids); err != nil {
+			if r := (*msg.Refusal)(nil); errors.As(err, &r) { // SE itself did not let it ask: that is no answer of the remote
+				return err
+			}
+			return nil
 		}
 	}
 	_, err := cut()

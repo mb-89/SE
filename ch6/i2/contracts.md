@@ -2,7 +2,7 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 8 known errors, 15 warnings. 27 values, 50 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 8 known errors, 15 warnings. 27 values, 50 requests, 15 types, 18 instances, 18 outside things.
 
 Counts: 123 examples, 25 error cases, 778 generated tests (180 responder, 288 caller, 60 writer, 250 reader), and 145 checks that are always on.
 

@@ -40,7 +40,7 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		_ = g.Close()
 		return func() {}
 	}
-	x := gate.For(vc.ModuleName, sio.IO{Files: world.Disk(mem, env, top), VCS: g})
+	x := gate.For(vc.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: g})
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {

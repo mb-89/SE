@@ -98,7 +98,7 @@ func documents(x sio.IO) func(top, p string) bool {
 	return func(top, p string) bool {
 		f := x.Files
 		if top != "" {
-			f = gate.Files(process.ModuleName, files.Real{Root: top})
+			f = gate.Files(process.ModuleName, x.Env, files.Real{Root: top})
 		}
 		return checks.Patched(f, p)
 	}
@@ -136,7 +136,7 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 		if x.VCS != nil && dir == path.Clean(filepath.ToSlash(x.Dir)) {
 			return x.VCS
 		}
-		return gate.For(process.ModuleName, sio.IO{VCS: vcs.At(filepath.FromSlash(dir))}).VCS
+		return gate.For(process.ModuleName, sio.IO{Env: x.Env, VCS: vcs.At(filepath.FromSlash(dir))}).VCS
 	}
 }
 
