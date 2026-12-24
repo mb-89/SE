@@ -9,7 +9,7 @@ session and each worker. To add or change a rule, edit it here: there is no seco
 - **Gate conditions block.** Every condition of a gate is fixed before further work. A non-blocking condition needs a stated, good reason. No gate passes with tests that fail for the wrong reason.
 - **The bare host.** The only thing SE can rely on is the package manager (winget, apt). RUNME installs everything else, Git included. People who use Git know Git: the setup asks for the Git name and email only when Git has none.
 - **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
-- **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
+- **One process, two ways to it.** The MCP tools and the commands in the shell go to the same place. An agent takes the tool where there is one, else the shell; people use the shell or the chat. Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand.
 - **No special treatment** for single commands (such as `se push release`).
 - **Derive, do not store.** What can be derived from a source is never kept by hand in a file under version control.
   A tool writes such a file, or a function works it out. The function may keep its result outside version control. It
