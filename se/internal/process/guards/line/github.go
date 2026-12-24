@@ -2,6 +2,8 @@ package line
 
 import (
 	"strings"
+
+	"se/internal/vc"
 )
 
 // This file knows what a tool of a GitHub server does by the act in its own name. Each harness names a server as it likes
@@ -74,6 +76,32 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 		}
 		return nil, reads(name)
 	}
+}
+
+// recordArg names the record of SE that a text of a tool call holds. The door gives it in place of the text (RecordOf).
+const recordArg = "record="
+
+// RecordOf gives the argument that says which record of SE the texts of a tool call hold, or "". The texts themselves stay out of the
+// action, which the log holds.
+func RecordOf(texts ...string) string {
+	if n := vc.RecordIn(strings.Join(texts, "\n")); n != "" {
+		return recordArg + n
+	}
+	return ""
+}
+
+// Posted gives the name of the record of SE that the tool of a GitHub server writes into a commit or a text there, or "".
+func Posted(tool string, args []string) string {
+	i := strings.LastIndex(tool, "__")
+	if _, known := GitHub(tool, args); !known || reads(tool[i+2:]) {
+		return ""
+	}
+	for _, a := range args {
+		if n, ok := strings.CutPrefix(a, recordArg); ok {
+			return n
+		}
+	}
+	return ""
 }
 
 // reads says whether the name of a tool is that of one that only reads.

@@ -320,10 +320,8 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, x := range e.read(a, at) {
 		add(x)
 	}
-	if shell.Shell(a.Tool) {
-		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.file); n != "" {
-			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
-		}
+	if n := written(a, runs, at); n != "" {
+		add(line.Entry{Rule: record, Cause: "the call writes " + n + " by hand into a commit, or into a text on GitHub"})
 	}
 	return out
 }

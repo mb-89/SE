@@ -1,39 +1,34 @@
 package line
 
 import (
+	"cmp"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
 
 	"se/internal/process/guards/shell"
+	"se/internal/vc"
 )
 
-var (
-	// recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can
-	// be written as \n, for printf.
-	recordLine = regexp.MustCompile(`(?m)(?:^|\\n|^-[a-zA-Z]+|^--[a-z-]+=)[ \t"']*(SE-[A-Za-z][A-Za-z-]*)[ \t]*[:=]`)
-)
+// shortFile are short options of which the last one names the file of the message, as in -qaF msg.txt or -aFmsg.txt.
+var shortFile = regexp.MustCompile(`^-[aeinopqsvz]*[Ft](.*)$`)
 
 // messages gives the commands of Git that write a message.
 func messages() []string {
 	return []string{"commit", "commit-tree", "merge", "revert", "cherry-pick", "rebase", "am", "pull", "tag", "notes"}
 }
 
-// byHand is the trailer that a person or an agent writes: the decision of a retro that a commit builds.
-const byHand = "SE-Decision"
+// texts gives the acts of gh that write a text on GitHub. The text of a pull request goes into the commit of its merge.
+func texts() []string {
+	return []string{"create", "new", "edit", "merge", "comment", "review", "close", "reopen"}
+}
 
-// Record gives the name of the record of SE (SE-Fits, SE-Blessed, SE-Step) that a command of the line writes into the message
-// of a commit by hand, or "". SE reads such a line as its own word, or as the yes of the person. It looks at the words, at
-// the files that read can open, and at the whole line where the message comes on standard input.
+// Record gives the name of the record of SE (SE-Fits, SE-Blessed, SE-Step) that a command of the line writes by hand into the message
+// of a commit or into a text on GitHub, or "". SE reads such a line as its own word, or as the yes of the person. It looks at the
+// words, at the files that read can open, at the editor that the line sets, and at the whole line where the text comes on standard
+// input. Another program that starts git is not seen.
 func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) string {
-	in := func(s string) string {
-		for _, m := range recordLine.FindAllStringSubmatch(s, -1) {
-			if m[1] != byHand {
-				return m[1]
-			}
-		}
-		return ""
-	}
 	file := func(p string) string {
 		if p == "" || read == nil {
 			return ""
@@ -42,20 +37,37 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 		if err != nil {
 			return ""
 		}
-		return in(string(b))
+		return vc.RecordIn(string(b))
+	}
+	files := func(s string) string { // each word of s that is a file
+		for _, w := range strings.FieldsFunc(s, func(c rune) bool { return strings.ContainsRune(" \t\n<>|;&()\"'`$", c) }) {
+			if n := file(w); n != "" {
+				return n
+			}
+		}
+		return ""
 	}
 	for _, r := range runs {
-		if len(r.Words) == 0 || shell.Program(r.Words[0]) != "git" {
+		rest, editors, ok := writesText(r)
+		if !ok {
 			continue
 		}
-		sub, rest, _ := gitSub(r.Words[1:])
-		if !slices.Contains(messages(), sub) {
-			continue
-		}
-		piped := sub == "am"
-		for i, w := range rest {
-			if n := in(w); n != "" {
+		dir, _ := gitFolder("", r.Words) // of git -C
+		for _, e := range editors {
+			if n := cmp.Or(vc.RecordIn(e), files(e)); n != "" {
 				return n
+			}
+		}
+		piped := shell.Program(r.Words[0]) == "git" && slices.Contains(rest, "am")
+		for i, w := range rest {
+			_, value, _ := strings.Cut(w, "=") // gh api -f body=...
+			if n := cmp.Or(vc.RecordIn(w), vc.RecordIn(value)); n != "" {
+				return n
+			}
+			if strings.Contains(w, "$(") || strings.Contains(w, "`") || strings.Contains(w, "<(") { // what a command prints
+				if n := files(w); n != "" {
+					return n
+				}
 			}
 			before := ""
 			if i > 0 {
@@ -63,22 +75,16 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 			}
 			from, named := messageFile(before, w)
 			switch {
-			case named && (from == "-" || from == "/dev/stdin"):
+			case named && slices.Contains([]string{"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}, from):
 				piped = true
-			case named, sub == "am" && !strings.HasPrefix(w, "-"):
-				if n := file(from); n != "" {
+			case named, piped && !strings.HasPrefix(w, "-"):
+				if n := cmp.Or(file(from), file(path.Join(dir, from)), vc.RecordIn(text)); n != "" { // the line can write the file first
 					return n
 				}
 			}
 		}
-		if !piped {
-			continue
-		}
-		if n := in(text); n != "" { // a here-document, or the text of a printf
-			return n
-		}
-		for _, w := range strings.FieldsFunc(text, func(c rune) bool { return strings.ContainsRune(" \t\n<>|;&()\"'", c) }) {
-			if n := file(w); n != "" {
+		if piped {
+			if n := cmp.Or(vc.RecordIn(text), files(text)); n != "" { // a here-document, the text of a printf, or a file
 				return n
 			}
 		}
@@ -86,16 +92,54 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 	return ""
 }
 
-// messageFile gives the file that the word w names for a message, with before the word before it: -F x, -Fx, --file x,
-// --file=x, and the same for a template (-t).
+// writesText gives the words of a command of git or gh that writes a message or a text on GitHub, after the program, and the
+// editors that it gets; false for any other command.
+func writesText(r shell.Run) (rest, editors []string, ok bool) {
+	if len(r.Words) == 0 {
+		return nil, nil, false
+	}
+	for _, n := range []string{"GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GH_EDITOR", "VISUAL", "EDITOR"} {
+		editors = append(editors, r.Vars[n])
+	}
+	switch shell.Program(r.Words[0]) {
+	case "git":
+		sub, after, configs := gitSub(r.Words[1:])
+		for _, c := range configs {
+			if k, v, _ := strings.Cut(c, "="); strings.EqualFold(k, "core.editor") || strings.EqualFold(k, "sequence.editor") {
+				editors = append(editors, v)
+			}
+		}
+		return append([]string{sub}, after...), editors, slices.Contains(messages(), sub)
+	case "gh":
+		rest = r.Words[1:]
+		var acts []string
+		for _, w := range rest {
+			if !strings.HasPrefix(w, "-") {
+				acts = append(acts, w)
+			}
+		}
+		return rest, editors, len(acts) > 0 && acts[0] == "api" || len(acts) > 1 && slices.Contains(texts(), acts[1])
+	}
+	return nil, nil, false
+}
+
+// messageFile gives the file that the word w names for a message, with before the word before it: -F x, -Fx, -aF x, --file x,
+// --file=x, the same for a template (-t), and what gh has: --body-file, --notes-file, --input and -F body=@x.
 func messageFile(before, w string) (file string, ok bool) {
-	if slices.Contains([]string{"-F", "--file", "-t", "--template"}, before) {
+	long := []string{"--file", "--template", "--body-file", "--notes-file", "--input"}
+	if m := shortFile.FindStringSubmatch(before); m != nil && m[1] == "" || slices.Contains(long, before) {
+		if _, at, field := strings.Cut(w, "=@"); field {
+			return at, true
+		}
 		return w, true
 	}
-	for _, p := range []string{"--file=", "--template=", "-F", "-t"} {
-		if f, ok := strings.CutPrefix(w, p); ok && f != "" {
+	for _, p := range long {
+		if f, ok := strings.CutPrefix(w, p+"="); ok && f != "" {
 			return f, true
 		}
+	}
+	if m := shortFile.FindStringSubmatch(w); m != nil && m[1] != "" {
+		return m[1], true
 	}
 	return w, false
 }

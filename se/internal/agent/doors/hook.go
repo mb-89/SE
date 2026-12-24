@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 )
 
 // The pre-tool door (AB4.1, DEC-U84): the action that the hook route asks the hub about before each tool call.
@@ -32,6 +33,11 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		Method   any    `json:"method"`
 		Branch   any    `json:"branch"`
 		Ref      any    `json:"ref"`
+		Message  any    `json:"message"`
+		Commit   any    `json:"commit_message"`
+		Heading  any    `json:"commit_title"`
+		Title    any    `json:"title"`
+		Body     any    `json:"body"`
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
 	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
@@ -44,6 +50,15 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 			if s, ok := v.(string); ok && s != "" {
 				a.Args = append(a.Args, n+"="+s)
 			}
+		}
+		var texts []string
+		for _, v := range []any{in.Message, in.Commit, in.Heading, in.Title, in.Body} {
+			if s, ok := v.(string); ok {
+				texts = append(texts, s)
+			}
+		}
+		if r := line.RecordOf(texts...); r != "" {
+			a.Args = append(a.Args, r)
 		}
 		slices.Sort(a.Args)
 	}

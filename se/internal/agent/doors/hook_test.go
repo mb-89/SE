@@ -37,6 +37,10 @@ func TestTheAction(t *testing.T) {
 		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed", ""},
 		{"mcp__gh__issue_write", map[string]any{"state": 7}, "mcp__gh__issue_write", "", ""},
 		{"mcp__x__push_files", map[string]any{"branch": "main", "ref": "", "message": "a text"}, "mcp__x__push_files", "branch=main", ""},
+		{"mcp__x__merge_pull_request", map[string]any{"commit_title": "a title", "commit_message": "a text\n\nSE-Step: 5.2\nSE-Blessed: kim"}, "mcp__x__merge_pull_request", "record=SE-Blessed", ""},
+		{"mcp__x__create_pull_request", map[string]any{"title": "a title", "body": "SE-Fits: R1"}, "mcp__x__create_pull_request", "record=SE-Fits", ""},
+		{"mcp__x__create_pull_request", map[string]any{"title": "a title", "body": "what SE-Fits: means"}, "mcp__x__create_pull_request", "", ""},
+		{"mcp__x__create_or_update_file", map[string]any{"message": "a text", "content": "SE-Fits: R1"}, "mcp__x__create_or_update_file", "", ""},
 		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
 	} {
 		a, ok := Action(pre(t, c.tool, c.in))

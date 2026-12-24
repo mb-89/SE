@@ -1,7 +1,9 @@
 package vc
 
 import (
+	"cmp"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -25,6 +27,28 @@ const (
 	TrailerIssue   = "SE-Issue"   // owner/name#n
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
 )
+
+// recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can be written
+// as \n, for printf.
+var recordLine = regexp.MustCompile(`(?m)(?:^|\\n|^-[a-zA-Z]+|^--[a-z-]+=)[ \t"']*(SE-[A-Za-z][A-Za-z-]*)[ \t]*[:=]`)
+
+// byHand is the trailer that a person or an agent writes: the decision of a retro that a commit builds.
+const byHand = "SE-Decision"
+
+// RecordIn gives the name of the record of SE (SE-Fits, SE-Step) that a text holds at the start of a line, or "". The bless comes
+// first, for it is the gravest.
+func RecordIn(text string) string {
+	first := ""
+	for _, m := range recordLine.FindAllStringSubmatch(text, -1) {
+		if m[1] == TrailerBlessed {
+			return TrailerBlessed
+		}
+		if m[1] != byHand {
+			first = cmp.Or(first, m[1])
+		}
+	}
+	return first
+}
 
 // Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that
 // holds it. A squash drops the commits of a branch, so its message holds their checkpoints, oldest first, and then the bless.

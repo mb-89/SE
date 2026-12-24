@@ -141,6 +141,10 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 			{"push_files", `{"branch": "work/12", "files": []}`, "allow", "allow"},
 			{"get_file_contents", `{"ref": "main", "path": "a.md"}`, "allow", "allow"},
 			{"pull_request_read", `{"pullNumber": 12}`, "allow", "allow"},
+			{"merge_pull_request", `{"pullNumber": 12, "commit_message": "x\n\nSE-Blessed: kim"}`, "refuse", "refuse"},
+			{"create_pull_request", `{"title": "x", "body": "SE-Fits: R1 UC1"}`, "refuse", "refuse"},
+			{"push_files", `{"branch": "work/12", "message": "x\n\nSE-Step: 5.2", "files": []}`, "refuse", "refuse"},
+			{"issue_read", `{"title": "SE-Fits: R1 UC1"}`, "allow", "allow"},
 			{"add_issue_comment", `{"issue_number": 7, "body": "merge_pull_request into main"}`, "allow", "allow"},
 		} {
 			for managed, want := range map[bool]string{true: c.flow, false: c.plain} {
