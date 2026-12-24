@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -50,7 +51,7 @@ func realWorld(t *testing.T, texts map[string]string) (doorset.IO, func(name str
 	g := &vcs.Real{Dir: dir}
 	t.Cleanup(func() { _ = g.Close() })
 	return doorset.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: g,
-		Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}, do
+		Files: ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}, do
 }
 
 // survivors gives the breaks of the package a that no test sees, as "<Func> <what>".

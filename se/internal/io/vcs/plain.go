@@ -11,7 +11,8 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
+	"se/internal/io/files/wholefile"
 )
 
 // This file answers from Git's own files what needs no git program: where the repository is, the branch, the commit of a
@@ -103,7 +104,7 @@ func (r *Real) keepHome(h home) {
 // read gives the bytes of one of git's own files, which it opens when the file changed.
 func (r *Real) read(full string) ([]byte, error) {
 	if r.Memory == nil {
-		return files.ReadWhole(full)
+		return wholefile.ReadWhole(full)
 	}
 	return r.facts().disk.File(full)
 }
@@ -279,7 +280,7 @@ func (r *Real) settingsFiles() []string {
 func (r *Real) configNow() (config, error) {
 	person := r.person()
 	kept := r.keptFile()
-	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
+	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(ondisk.Real{Root: r.Dir, Memory: r.Memory}) {
 		kept = strings.TrimSuffix(kept, ".json") + configEnding
 		if c, ok := recalledConfig(kept); ok {
 			r.keepConfig(c)

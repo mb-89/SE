@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 )
 
@@ -217,7 +218,7 @@ func TestRealPlaces(t *testing.T) {
 	}
 	top := t.TempDir()
 	port := func(dir string) sio.Files {
-		return files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
+		return ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
 	}
 	folder := &Folder{"down", port(filepath.Join(top, "down"))}
 	url := filepath.Join(top, "far.git")

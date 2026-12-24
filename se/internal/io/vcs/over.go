@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 )
 
 // MergeOver makes the merge of the branch work, which is checked out, onto the commit base, and checks it out on no branch.
@@ -71,7 +71,7 @@ func (r *Real) asksOfAMerge() bool {
 		if strings.HasSuffix(e.Name(), ".sample") {
 			return false
 		}
-		text, err := files.ReadWhole(filepath.Join(dir, e.Name()))
+		text, err := wholefile.ReadWhole(filepath.Join(dir, e.Name()))
 		return err != nil || !ours(string(text)) // SE's own let the Git of SE through
 	})
 }

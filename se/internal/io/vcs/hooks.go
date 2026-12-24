@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -68,7 +68,7 @@ func (r *Real) setHook(at, script string) (other string, err error) {
 			r.hooks.set[at] = hook{script, i}
 		}
 	}
-	was, err := files.ReadWhole(at)
+	was, err := wholefile.ReadWhole(at)
 	switch {
 	case err == nil && string(was) == script && is.Mode()&0o100 != 0:
 		keep()

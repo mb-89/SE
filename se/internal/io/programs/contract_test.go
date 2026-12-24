@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -262,7 +263,7 @@ func TestRealGoAdapter(t *testing.T) {
 	}
 	g := &vcs.Real{Dir: dir}
 	t.Cleanup(func() { _ = g.Close() })
-	x := doorset.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: t.TempDir()}, Clock: clock.Real{}},
+	x := doorset.IO{Files: ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: t.TempDir()}, Clock: clock.Real{}},
 		VCS: g, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail\n        a_test.go:7: no\n", "1 suite-only test left",

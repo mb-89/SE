@@ -1,4 +1,4 @@
-package files
+package ondisk
 
 import (
 	"io/fs"

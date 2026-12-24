@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 )
 
 // repo is the repository, from se/tests/contracts.
-var repo = files.Real{Root: "../../.."}
+var repo = ondisk.Real{Root: "../../.."}
 
 func load(t *testing.T) Source {
 	t.Helper()

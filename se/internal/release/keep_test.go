@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 )
 
@@ -50,7 +51,7 @@ func TestRealAPersonsFolderStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := func(dir string) sio.Files {
-		return files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
+		return ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
 	}
 	down := filepath.Join(t.TempDir(), "down")
 	kept(t, port(home), port(down), "dev")
@@ -197,7 +198,7 @@ func TestRealAnIgnoredFileStopsTheRelease(t *testing.T) {
 		git(seed, "push", "-q", url, "pages")
 		dir := filepath.Join(top, "work")
 		g := vcs.Beside(top, dir)
-		b, err := OpenBranch("origin#pages", url, "pages", files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}, g)
+		b, err := OpenBranch("origin#pages", url, "pages", ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}, g)
 		if err != nil {
 			t.Fatal(err)
 		}

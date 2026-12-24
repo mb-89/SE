@@ -1,4 +1,4 @@
-package files
+package ondisk
 
 import (
 	"errors"
@@ -13,13 +13,16 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
+	"se/internal/resolve"
 	"time"
 )
 
 // The contract suite of C36: one set of cases, run against the fake always and against the real module when
 // SE_REAL=1 (C9). make returns a new empty module and the rules it was built with; link makes the absolute path
 // link a symbolic link to the absolute path target, as the world does.
-func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t *testing.T, f sio.Files, link, target string)) {
+func suite(t *testing.T, make func(t *testing.T) (sio.Files, files.Rules), link func(t *testing.T, f sio.Files, link, target string)) {
 	t.Run("write then read", func(t *testing.T) {
 		f, _ := make(t)
 		if err := f.Write("modules.yaml", []byte(`[]`), "sentinel"); err != nil {
@@ -114,7 +117,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			if _, err := f.Read(p); !errors.As(err, &r) {
 				t.Errorf("read %s: %v", p, err)
 			}
-			if err := f.Write(p, nil, Installer); !errors.As(err, &r) {
+			if err := f.Write(p, nil, files.Installer); !errors.As(err, &r) {
 				t.Errorf("write %s: %v", p, err)
 			}
 		}
@@ -125,7 +128,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err := f.Write(p, []byte("a"), "process"); err == nil {
 			t.Fatal("write by E3 into the installation was not refused")
 		}
-		if err := f.Write(p, []byte("a"), Installer); err != nil {
+		if err := f.Write(p, []byte("a"), files.Installer); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read(p); err != nil || string(b) != "a" {
@@ -138,7 +141,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err := f.Write(p, []byte("{}"), "work"); err == nil {
 			t.Fatal("write by E2 into the home folder was not refused")
 		}
-		if err := f.Write(p, []byte("{}"), Installer); err != nil {
+		if err := f.Write(p, []byte("{}"), files.Installer); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read(p); err != nil || string(b) != "{}" {
@@ -148,26 +151,26 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("remove: the file is gone; a missing file is no error; the same owners", func(t *testing.T) {
 		f, r := make(t)
 		p := r.Install + "/README.md"
-		if err := f.Write(p, []byte("x"), Installer); err != nil {
+		if err := f.Write(p, []byte("x"), files.Installer); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.Remove(p, "work"); err == nil {
 			t.Fatal("remove by E2 in the installation was not refused")
 		}
-		if err := f.Remove(p, Installer); err != nil {
+		if err := f.Remove(p, files.Installer); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.Read(p); !errors.Is(err, sio.ErrNotFound) {
 			t.Fatalf("read after remove: %v", err)
 		}
-		if err := f.Remove(p, Installer); err != nil {
+		if err := f.Remove(p, files.Installer); err != nil {
 			t.Fatalf("remove of a missing file: %v", err)
 		}
 	})
 	t.Run("remove all: the folder goes with all in it; the same owners; no folder of the repository, no home", func(t *testing.T) {
 		f, r := make(t)
 		for _, p := range []string{"/a/b.md", "/a/c/d.md", "/ab.md"} {
-			if err := f.Write(r.Install+p, []byte("x"), Installer); err != nil {
+			if err := f.Write(r.Install+p, []byte("x"), files.Installer); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -175,12 +178,12 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Error("the folder of the installation went by E2")
 		}
 		for _, dir := range []string{"docs", ".", r.Home, "/"} {
-			if err := f.RemoveAll(dir, Installer); err == nil {
+			if err := f.RemoveAll(dir, files.Installer); err == nil {
 				t.Errorf("remove all of %q was not refused", dir)
 			}
 		}
 		for range 2 { // a missing folder is no error
-			if err := f.RemoveAll(r.Install+"/a", Installer); err != nil {
+			if err := f.RemoveAll(r.Install+"/a", files.Installer); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -420,20 +423,20 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 }
 
 func TestFake(t *testing.T) {
-	suite(t, func(t *testing.T) (sio.Files, Rules) {
-		r := Rules{Owners: owned(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo", Home: "/home/p"}
-		return NewFake(r), r
-	}, func(t *testing.T, f sio.Files, link, target string) { f.(*Fake).Link(link, target) })
+	suite(t, func(t *testing.T) (sio.Files, files.Rules) {
+		r := files.Rules{Owners: owned(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo", Home: "/home/p"}
+		return files.NewFake(r), r
+	}, func(t *testing.T, f sio.Files, link, target string) { f.(*files.Fake).Link(link, target) })
 }
 
 func TestReal(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	suite(t, func(t *testing.T) (sio.Files, Rules) {
+	suite(t, func(t *testing.T) (sio.Files, files.Rules) {
 		d := t.TempDir()
 		root := filepath.Join(d, "repo")
-		r := Rules{Owners: owned(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
+		r := files.Rules{Owners: owned(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
 			Repo: filepath.ToSlash(root), Home: filepath.ToSlash(filepath.Join(d, "home"))}
 		return Real{Root: root, Rules: r}, r
 	}, func(t *testing.T, _ sio.Files, link, target string) {
@@ -449,7 +452,7 @@ func TestRealPrivateModes(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	if !ModesHold {
+	if !wholefile.ModesHold {
 		t.Skip("file modes do not guard files on this system")
 	}
 	dir := filepath.Join(t.TempDir(), "run")
@@ -469,7 +472,7 @@ func TestRealPrivateModes(t *testing.T) {
 	if err := f.Write("c", []byte("x"), "hub"); err == nil {
 		t.Error("a file nobody owns was written")
 	}
-	open := Real{Root: filepath.Join(filepath.Dir(dir), "project"), Rules: Rules{Owners: owned()}} // a file of the project is for all
+	open := Real{Root: filepath.Join(filepath.Dir(dir), "project"), Rules: files.Rules{Owners: owned()}} // a file of the project is for all
 	if err := open.Write("modules.yaml", nil, "sentinel"); err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +483,7 @@ func TestRealPrivateModes(t *testing.T) {
 
 // The fake has folders too: a write where a folder is fails, as on the disk.
 func TestFakeFolder(t *testing.T) {
-	f := NewFake(Rules{Owners: owned()})
+	f := files.NewFake(files.Rules{Owners: owned()})
 	_ = f.Mkdir(".se/op.log")
 	if err := f.Write(".se/op.log", []byte("x"), "learn"); err == nil {
 		t.Fatal("write onto a folder passed")
@@ -493,7 +496,7 @@ func TestRealWriteIsWhole(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	f := Real{Root: t.TempDir(), Rules: Rules{Owners: owned()}}
+	f := Real{Root: t.TempDir(), Rules: files.Rules{Owners: owned()}}
 	a, b := []byte(strings.Repeat("a", 1<<16)), []byte(strings.Repeat("b", 1<<17))
 	if err := f.Write("modules.yaml", a, "sentinel"); err != nil {
 		t.Fatal(err)
@@ -529,13 +532,13 @@ func TestRealLockByTheClock(t *testing.T) {
 	}
 	root := t.TempDir()
 	full := filepath.Join(root, "f")
-	a := Real{Root: root, Rules: Rules{Owners: owned()}}
+	a := Real{Root: root, Rules: files.Rules{Owners: owned()}}
 	unlockA, err := a.lock(full)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := clock.NewFake(time.Now().Add(time.Hour)) // an hour after the lock was taken
-	b := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: c}
+	b := Real{Root: root, Rules: files.Rules{Owners: owned()}, Clock: c}
 	if _, err := b.lock(full); err == nil || !strings.Contains(err.Error(), "locked for 30s") {
 		t.Fatalf("a held lock: %v", err)
 	}
@@ -553,7 +556,7 @@ func TestRealLockIsOneForEachTempFolder(t *testing.T) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	root := t.TempDir()
-	r := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: clock.NewFake(time.Now())}
+	r := Real{Root: root, Rules: files.Rules{Owners: owned()}, Clock: clock.NewFake(time.Now())}
 	t.Setenv("TMPDIR", t.TempDir())
 	unlock, err := r.lock(filepath.Join(root, "f"))
 	if err != nil {
@@ -565,3 +568,6 @@ func TestRealLockIsOneForEachTempFolder(t *testing.T) {
 		t.Fatalf("a shell with another temp folder: %v; want the lock held", err)
 	}
 }
+
+// owned gives the owners of the modules' owns: (MOD1.5), as se main hands them to the door.
+func owned() files.Owners { return files.Owners(resolve.BuiltinTable().Owners) }

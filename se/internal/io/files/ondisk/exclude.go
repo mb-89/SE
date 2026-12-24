@@ -1,4 +1,4 @@
-package files
+package ondisk
 
 import (
 	"errors"
@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 )
 
 // This file keeps Git away from what SE writes in a project for this machine only: the temp file of each write, and the
@@ -34,7 +37,7 @@ func (r Real) exclude(full string) {
 		return
 	}
 	defer unlock()
-	old, err := ReadWhole(list)
+	old, err := wholefile.ReadWhole(list)
 	if err != nil && !errors.Is(err, os.ErrNotExist) || os.MkdirAll(filepath.Dir(list), 0o755) != nil {
 		return
 	}
@@ -43,16 +46,16 @@ func (r Real) exclude(full string) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
-		_ = Replace(list, []byte(text+more), 0o644)
+		_ = wholefile.Replace(list, []byte(text+more), 0o644)
 	}
 }
 
 // read gives the bytes of the file full, from the memory while the file is the same; none for a file that does not read.
 func (r Real) read(full string) (b []byte) {
-	if r.Memory == nil {
-		b, _ = ReadWhole(full)
+	if m := r.memory(); m == nil {
+		b, _ = wholefile.ReadWhole(full)
 	} else {
-		b, _ = r.Memory.read(full, false)
+		b, _ = m.read(full, false)
 	}
 	return b
 }
@@ -61,8 +64,8 @@ func (r Real) read(full string) (b []byte) {
 func (r Real) lacks(list []byte) string {
 	have := strings.Split(strings.ReplaceAll(string(list), "\r\n", "\n"), "\n")
 	out := []string{excludeHead}
-	if !slices.Contains(have, tempNames) {
-		out = append(out, tempNames)
+	if !slices.Contains(have, files.TempNames) {
+		out = append(out, files.TempNames)
 	}
 	for _, l := range r.Local {
 		if l = "/" + l; !slices.Contains(have, l) {

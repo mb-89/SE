@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
+	"se/internal/io/files/wholefile"
 	"se/internal/resolve"
 )
 
@@ -31,7 +33,7 @@ func TestRealFullDisk(t *testing.T) {
 		return
 	}
 	root := t.TempDir()
-	f := files.Real{Root: root, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)}}
+	f := ondisk.Real{Root: root, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)}}
 	if err := f.Write("modules.yaml", []byte("old\n"), "sentinel"); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +49,7 @@ func TestRealFullDisk(t *testing.T) {
 		},
 		"Append": func() error { return f.Append(".se/op.log", big, "learn") },
 		"Head":   func() error { _, err := f.Head(".se/sessions/new.yaml", big, "settings"); return err },
-		"Create": func() error { return files.Create(filepath.Join(root, "new"), big, 0o600) },
+		"Create": func() error { return wholefile.Create(filepath.Join(root, "new"), big, 0o600) },
 	} {
 		if err := write(); err == nil {
 			t.Errorf("%s gives no error", name)

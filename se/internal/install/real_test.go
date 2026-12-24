@@ -12,6 +12,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/releases"
 	"se/internal/resolve"
 	"se/internal/testkit/real"
@@ -50,7 +51,7 @@ func TestRealPluginLoads(t *testing.T) {
 	x, _ := machine(t)
 	x.Home, x.Install = home, home+"/.se"
 	x.Env = map[string]string{"CLAUDE_CONFIG_DIR": home + "/.claude"}
-	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
+	x.Files = ondisk.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
 	x.Releases = built{bin}
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)

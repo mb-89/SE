@@ -11,7 +11,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/mcp"
@@ -26,7 +26,7 @@ func projectOf(x doorset.IO, name string, words []string, open map[string]mcp.Pr
 	if name != "" {
 		words = slices.Concat([]string{cli.InOption, name}, words)
 	}
-	act := cli.ActOf(words, x.Dir, sio.ProjectsBelow(x.Files), "", files.Same) // read at each call: the agent can make a project
+	act := cli.ActOf(words, x.Dir, sio.ProjectsBelow(x.Files), "", wholefile.Same) // read at each call: the agent can make a project
 	switch {
 	case act.Ask || len(act.Projects) > 1:
 		return mcp.Project{}, msg.Refuse(errid.CliProjectWhich, "this folder has the projects "+strings.Join(act.Projects, ", ")+", and the tool is for one of them", "",

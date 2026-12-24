@@ -1,4 +1,4 @@
-package files
+package wholefile
 
 import (
 	"errors"
@@ -30,10 +30,10 @@ func onlyMe() (*windows.SecurityAttributes, error) {
 	return sa, nil
 }
 
-// privateFolder makes the folder dir, which only this user opens (onlyMe), unless it is there. So another user puts no
+// PrivateFolder makes the folder dir, which only this user opens (onlyMe), unless it is there. So another user puts no
 // file of their own there, wherever SE_HUB_DIR leads. The list of a folder that is there is the person's: it stays, and
 // each private file in it has its own (createTemp).
-func privateFolder(dir string) error {
+func PrivateFolder(dir string) error {
 	if _, err := os.Stat(dir); err == nil {
 		return nil
 	}

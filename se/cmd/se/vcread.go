@@ -27,13 +27,13 @@ func vcPart(h module.Host) (func(), error) {
 }
 
 // gitOf gives the Git that answers vc/read for the workspace at top.
-func gitOf(mem *files.Memory, top string) *vcs.Real {
+func gitOf(mem files.Memory, top string) *vcs.Real {
 	return world.Git(mem, top)
 }
 
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
 // stop, which closes g.
-func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs, told func(error)) func() {
+func startVCRead(g *vcs.Real, mem files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs, told func(error)) func() {
 	p, err := h.Port(vc.ModuleName)
 	if err != nil {
 		_ = g.Close()

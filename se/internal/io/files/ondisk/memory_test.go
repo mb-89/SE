@@ -1,4 +1,4 @@
-package files
+package ondisk
 
 import (
 	"errors"
@@ -14,6 +14,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/testkit/real"
 )
 
@@ -205,7 +207,7 @@ func TestRealMemoryOutlivesTheProcess(t *testing.T) {
 		return fi
 	}
 	was := kept()
-	if was.Mode().Perm() != 0o600 && ModesHold {
+	if was.Mode().Perm() != 0o600 && wholefile.ModesHold {
 		t.Errorf("the kept memory has the mode %v", was.Mode())
 	}
 	stopC()
@@ -243,26 +245,26 @@ func TestRealMemoryIsShared(t *testing.T) {
 	if _, err := f.Read("a.md"); err != nil {
 		t.Fatal(err)
 	}
-	b := Share(f, []string{"a.md", "gone.md"})
-	forget := func() { delete(f.Memory.files, file) }
+	b := files.Share(f, []string{"a.md", "gone.md"})
+	forget := func() { delete(f.memory().files, file) }
 	opened := func() int {
-		was := f.Memory.grew
+		was := f.memory().grew
 		if _, err := f.Read("a.md"); err != nil {
 			t.Fatal(err)
 		}
-		return f.Memory.grew - was
+		return f.memory().grew - was
 	}
 	forget()
-	if Learn(f, b); opened() != 0 {
+	if files.Learn(f, b); opened() != 0 {
 		t.Error("a file that is learned was opened")
 	}
 	forget()
 	put(t, file, "two")
 	time.Sleep(2 * tick)
-	if Learn(f, b); opened() != 1 {
+	if files.Learn(f, b); opened() != 1 {
 		t.Error("the bytes of an older file were taken")
 	}
-	if Learn(f, b); opened() != 0 {
+	if files.Learn(f, b); opened() != 0 {
 		t.Error("an older share took the place of a newer read")
 	}
 	for p, n := range map[string]int{"big1": shareMost / 2, "big2": shareMost, "small": 9} {
@@ -275,17 +277,17 @@ func TestRealMemoryIsShared(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := slices.Sorted(slices.Values(Opened(f))); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
+	if got := slices.Sorted(slices.Values(files.Opened(f))); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
 		t.Errorf("this process opened %v", got)
 	}
-	b = Share(f, ps)
-	clear(f.Memory.files)
-	Learn(f, b)
-	if len(f.Memory.files) != 2 {
-		t.Errorf("a share holds %d files; want the two that fit in a message", len(f.Memory.files))
+	b = files.Share(f, ps)
+	clear(f.memory().files)
+	files.Learn(f, b)
+	if len(f.memory().files) != 2 {
+		t.Errorf("a share holds %d files; want the two that fit in a message", len(f.memory().files))
 	}
-	Learn(f, []byte("no share"))
-	if Share(f, []string{"gone.md"}) != nil || Share(NewFake(Rules{}), []string{"a.md"}) != nil {
+	files.Learn(f, []byte("no share"))
+	if files.Share(f, []string{"gone.md"}) != nil || files.Share(files.NewFake(files.Rules{}), []string{"a.md"}) != nil {
 		t.Error("a share of nothing")
 	}
 }
@@ -418,15 +420,15 @@ func TestRealMemoryRemovesTheRestOfASave(t *testing.T) {
 // A patient reader waits until the bytes of a file that changed just now stand for its stamp, so nobody opens it again.
 func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 	top, file := project(t)
-	f := Patient(Real{Root: top, Memory: NewMemory()}).(Real)
+	f := files.Patient(Real{Root: top, Memory: NewMemory()}).(Real)
 	put(t, file, "two")
 	for range 3 {
 		if b, err := f.Read("a.md"); err != nil || string(b) != "two" {
 			t.Fatalf("%q %v", b, err)
 		}
 	}
-	if f.Memory.grew != 1 {
-		t.Errorf("%d opens; want 1", f.Memory.grew)
+	if f.memory().grew != 1 {
+		t.Errorf("%d opens; want 1", f.memory().grew)
 	}
 }
 
@@ -434,7 +436,7 @@ func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 // for that read only: the next change in the same tick is not missed.
 func TestRealHurriedReaderWaitsForNothing(t *testing.T) {
 	top, file := project(t)
-	f := Hurried(Patient(Real{Root: top, Memory: NewMemory()})).(Real)
+	f := files.Hurried(files.Patient(Real{Root: top, Memory: NewMemory()})).(Real)
 	if f.patient {
 		t.Error("the hurried reader is patient")
 	}

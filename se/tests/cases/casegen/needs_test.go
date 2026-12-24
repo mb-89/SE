@@ -7,6 +7,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 )
 
 // A test is due once each package it needs has its design record: the needs of the plan and those that
@@ -52,7 +53,7 @@ func TestEachNeedCanBeMet(t *testing.T) {
 		"story-03.3-let-the-flow-go-on":          "no package made it: each of its cases runs",
 		"story-16-use-a-tool-with-or-without-se": "no package of packages.yaml serves F65 to F67 yet",
 	}
-	disk := files.Real{Root: "../../../.."}
+	disk := ondisk.Real{Root: "../../../.."}
 	open, err := Open(disk)
 	if err != nil {
 		t.Fatal(err)

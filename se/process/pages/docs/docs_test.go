@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 	"se/internal/pages/frame"
 	"se/internal/sedoc"
@@ -182,7 +183,7 @@ func TestRealDocsOffline(t *testing.T) {
 	es := shipped(t)
 	dir := t.TempDir()
 	f := frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
-		Files: files.Real{Rules: files.Rules{Temp: os.TempDir()}}, Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), Style: style, Temp: dir}
+		Files: ondisk.Real{Rules: files.Rules{Temp: os.TempDir()}}, Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), Style: style, Temp: dir}
 	out := filepath.Join(dir, "docs.html")
 	if err := f.Build(content(t, Input{Entries: es, Path: b}), out); err != nil {
 		t.Fatal(err)

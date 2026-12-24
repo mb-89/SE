@@ -11,7 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/state"
 	"se/internal/work"
 )
@@ -44,7 +44,7 @@ func below(x doorset.IO, in string, args []string) (ps []part, alone bool, why s
 	if in != "" {
 		words = slices.Concat([]string{cli.InOption, in}, args)
 	}
-	act := cli.ActOf(words, x.Dir, all, "", files.Same)
+	act := cli.ActOf(words, x.Dir, all, "", wholefile.Same)
 	if act.Ask {
 		first := act.Projects[0]
 		return refuse("this folder has the projects ", act.Projects, "cd "+first+" && se "+args[0]+", with the folder of the one you mean")

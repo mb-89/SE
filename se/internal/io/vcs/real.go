@@ -35,7 +35,7 @@ type Real struct {
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
 	// Memory is the memory of the process, when it has one: each Real of the same folder shares what git said (shared.go).
-	Memory *files.Memory
+	Memory files.Memory
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool

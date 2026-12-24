@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"se/internal/io/doorset"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
@@ -110,8 +111,8 @@ func main() {
 
 // newMemory gives the memory of this process. It keeps what git said, for the next process (vcs.Keep): in the state folder,
 // or for a test or development hub in the folder of that one.
-func newMemory(env map[string]string) *files.Memory {
-	mem := files.NewMemory()
+func newMemory(env map[string]string) *ondisk.Memory {
+	mem := ondisk.NewMemory()
 	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
 	if env[hub.DirEnv] == "" {
 		dir, err = statedir.Root(osdoor.Real{}, "git")
@@ -159,7 +160,7 @@ func hookEnd(args []string, now time.Time) time.Time {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) doorset.IO {
+func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem files.Memory, until time.Time) doorset.IO {
 	vc := vcs.In(mem, dir)
 	top := vc.Dir
 	home := sio.Home(env)
@@ -170,10 +171,11 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static, mem, until)
 	if folder, err := indexFolder(env, top); err == nil {
-		mem.Recall(folder, memoryFile, top, owned.Local)
+		m, _ := mem.(*ondisk.Memory)
+		m.Recall(folder, memoryFile, top, owned.Local)
 	}
 	return doorset.IO{
-		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
+		Files: ondisk.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}, Memory: mem},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{Dir: top},
@@ -191,11 +193,11 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Temp:     os.TempDir(),
 		At:       func(d string) doorset.IO { return modules(d, env, opened, static, mem, until) },
 		Folder: func(d string) sio.Files {
-			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
+			return ondisk.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
 		},
 		Repository: func(d string) vcport.VersionControl { return vcs.Beside(top, d) },
 		Copy:       copyDir,
-		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
+		CopyFiles: ondisk.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
 		Forge:   forge.Ask(forge.API, clock.Real{}.Now),
 		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
@@ -216,7 +218,7 @@ func seCopy() string {
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
 // a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
 // and joins no hub: the bus runs on static, the one static router of the process (HUB1.3). until is hub.Options.Until.
-func seHub(env map[string]string, top string, static *hub.Static, mem *files.Memory, until time.Time) *hub.Lazy {
+func seHub(env map[string]string, top string, static *hub.Static, mem files.Memory, until time.Time) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
 		c, err := hub.With(resolve.ReadInstalled(world.Modules(env)))
 		if err != nil {
@@ -224,7 +226,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		}
 		// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and
 		// any error stops the start (MOD1.2)
-		if b, err := (files.Real{Root: top, Memory: mem}).Read(settings.ProjectFile); err == nil {
+		if b, err := (ondisk.Real{Root: top, Memory: mem}).Read(settings.ProjectFile); err == nil {
 			if c, err = c.ForProject(b); err != nil {
 				return nil, err
 			}
@@ -284,7 +286,7 @@ func updatesPart(h module.Host, looked func()) (func(), error) {
 
 // disk is, for the module, the files port of the repository at top, or of no repository when top is "". told hears each
 // refusal of the gate; nil in a process with no daemon.
-func disk(module string, mem *files.Memory, env map[string]string, top string, told func(error)) sio.Files {
+func disk(module string, mem files.Memory, env map[string]string, top string, told func(error)) sio.Files {
 	return gate.Files(module, env, world.Disk(mem, env, top), told)
 }
 

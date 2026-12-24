@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/watch"
 )
 
@@ -19,7 +20,7 @@ import (
 func followed(t *testing.T) (r *Real, dir string, got func() []string) {
 	t.Helper()
 	first, dir := indexRepo(t)
-	r = real(t, &Real{Dir: dir, Env: first.Env, Local: []string{".se/log"}, Memory: files.NewMemory()})
+	r = real(t, &Real{Dir: dir, Env: first.Env, Local: []string{".se/log"}, Memory: ondisk.NewMemory()})
 	src, err := watch.Open(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func TestALookCountsUntilSomethingChanges(t *testing.T) {
 	if look(r); len(n()) > 0 {
 		t.Error("a local file of SE, which no look sees, made git look again")
 	}
-	door := files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: "x"}}}
+	door := ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: "x"}}}
 	if err := door.Write(".se/log", []byte("y"), "x"); err != nil { // through a temp file beside it
 		t.Fatal(err)
 	}

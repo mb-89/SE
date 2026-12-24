@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -22,7 +23,7 @@ import (
 // the elements. The program that runs the part gives them.
 type Commands struct {
 	// IO gives the I/O modules of the workspace at top, as a command there has them.
-	IO func(mem *files.Memory, env map[string]string, top string) doorset.IO
+	IO func(mem files.Memory, env map[string]string, top string) doorset.IO
 	// Desk gives the desk of a project.
 	Desk func() Desk
 	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of
@@ -52,7 +53,7 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 		x := world.Installation(h.Env)
 		x.Refused = h.Refused
 		x = gate.For(agent.ModuleName, x)
-		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
+		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: wholefile.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
 			News: socket.News}
 		h.Last(func() (func(), error) {

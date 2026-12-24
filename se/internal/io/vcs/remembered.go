@@ -14,6 +14,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
+	"se/internal/io/files/wholefile"
 )
 
 // This file keeps answers of git over the end of a program: where a repository is, its settings, and what the history says of
@@ -28,7 +30,7 @@ const (
 )
 
 // Keep makes each Real of the memory mem keep in the folder dir where its repository is. dir is SE's own, for this user.
-func Keep(mem *files.Memory, dir string) { mem.Beside(keptHomes, func() any { return dir }) }
+func Keep(mem files.Memory, dir string) { mem.Beside(keptHomes, func() any { return dir }) }
 
 // keptHome is one answer of git, in a file of its own.
 type keptHome struct {
@@ -50,7 +52,7 @@ func keptPlaceOf(p place) (k keptPlace, ok bool) {
 	if p.dir == nil {
 		return k, false
 	}
-	k = keptPlace{files.Number(p.dir), p.owner, p.config}
+	k = keptPlace{ondisk.Number(p.dir), p.owner, p.config}
 	return k, k.Folder != 0
 }
 
@@ -128,11 +130,11 @@ func (r *Real) remember(file string, h home) {
 	var ok, yes bool
 	k.At, ok = keptPlaceOf(h.at)
 	k.Tree, yes = keptPlaceOf(h.tree)
-	if !ok || !yes || h.top == "" || !between(k.Dir, k.Top) || !sio.IsProject(files.Real{Root: h.top, Memory: r.Memory}) {
+	if !ok || !yes || h.top == "" || !between(k.Dir, k.Top) || !sio.IsProject(ondisk.Real{Root: h.top, Memory: r.Memory}) {
 		return
 	}
 	if b, err := json.Marshal(k); err == nil {
-		_ = files.WritePrivate(file, b)
+		_ = wholefile.WritePrivate(file, b)
 	}
 }
 
@@ -170,14 +172,14 @@ func (c config) remember(file string) {
 		}
 	}
 	if b, err := json.Marshal(keptConfig{keptVersion, c.values, c.files, time.Now()}); err == nil {
-		_ = files.WritePrivate(file, b)
+		_ = wholefile.WritePrivate(file, b)
 	}
 }
 
 // toldFile gives the file of the answer to asked (asking); "" where nothing is kept: with no memory, and of a folder that is
 // no SE project.
 func (r *Real) toldFile(asked string) string {
-	if r.Memory == nil || !sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
+	if r.Memory == nil || !sio.IsProject(ondisk.Real{Root: r.Dir, Memory: r.Memory}) {
 		return ""
 	}
 	home := r.keptFile() // it is of this repository, and of the variables with settings
@@ -207,11 +209,11 @@ func readTold(file, asked string) (said string, ok bool) {
 func writeTold(file, asked, said string) {
 	text := asked + "\x00\x00" + said
 	sum := sha256.Sum256([]byte(text))
-	_ = files.WritePrivate(file, append(sum[:], text...)) // else the next program asks git
+	_ = wholefile.WritePrivate(file, append(sum[:], text...)) // else the next program asks git
 }
 
 // Tidy removes the answers that Keep keeps for mem and that nobody wrote for some weeks.
-func Tidy(mem *files.Memory, now time.Time) {
+func Tidy(mem files.Memory, now time.Time) {
 	dir, _ := mem.Beside(keptHomes, nil).(string)
 	if dir == "" {
 		return

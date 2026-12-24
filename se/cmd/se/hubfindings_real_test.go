@@ -11,7 +11,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
@@ -52,7 +52,7 @@ func startWorld(t *testing.T) daemonWorld {
 	d.env = append(d.env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+d.cfg, "HOME="+d.home,
 		"APPDATA="+d.cfg, "USERPROFILE="+d.home, "LOCALAPPDATA="+filepath.Join(d.home, ".local", "state")) // as on Linux
 	t.Cleanup(func() { // the daemon of this test only
-		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
+		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
 			real.StopHub(st.Pid)

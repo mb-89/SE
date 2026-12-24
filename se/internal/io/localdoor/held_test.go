@@ -12,7 +12,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/io/localdoor/hookport"
 )
 
@@ -42,7 +42,7 @@ func (s started) serve(t *testing.T, env map[string]string, name string) func() 
 		t.Fatal(err)
 	}
 	socket := &Socket{File: d}
-	stop, err := OpenReal(env, socket, files.WritePrivate, map[string]Route{"hook": func(string, []byte, func(string) string) []byte {
+	stop, err := OpenReal(env, socket, wholefile.WritePrivate, map[string]Route{"hook": func(string, []byte, func(string) string) []byte {
 		return []byte(strconv.Quote(name))
 	}}, nil, nil)
 	if err != nil {
@@ -68,7 +68,7 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	env := map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}
 	got := make(chan started, 1)
 	hold := func(f *os.File) *Held {
-		return Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(env map[string]string) bool { return env["M"] == "host" },
+		return Hold(&Held{Env: env, Write: wholefile.WritePrivate, Runs: func(env map[string]string) bool { return env["M"] == "host" },
 			Modules: func(door *os.File) sio.Procs { return starter{door, got} }}, f)
 	}
 	h := hold(nil)
@@ -160,7 +160,7 @@ func (failing) Start(string, []string, map[string]string, func(int, string)) (si
 // A program that does not start serves nobody: the port stays, and a tool call hears that nobody checked it.
 func TestAStartThatFailsRefusesNoCall(t *testing.T) {
 	env := map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}
-	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true }, after: 20 * time.Millisecond,
+	h := Hold(&Held{Env: env, Write: wholefile.WritePrivate, Runs: func(map[string]string) bool { return true }, after: 20 * time.Millisecond,
 		Modules: func(*os.File) sio.Procs { return failing{} }}, nil)
 	if _, err := h.Start("se", nil, nil, func(int, string) {}); err == nil {
 		t.Fatal("the program started")
@@ -210,7 +210,7 @@ func (h hangs) Start(_ string, _ []string, _ map[string]string, exited func(int,
 func held(t *testing.T, x hangs, moved *atomic.Int64) (h *Held, call func(), said *string) {
 	t.Helper()
 	said = new(string)
-	h = &Held{Env: map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+	h = &Held{Env: map[string]string{sio.HubDirEnv: filepath.ToSlash(t.TempDir())}, Write: wholefile.WritePrivate, Runs: func(map[string]string) bool { return true },
 		Modules: func(*os.File) sio.Procs { return x }, after: 50 * time.Millisecond, now: func() time.Time { return time.Unix(moved.Load(), 0) }}
 	if _, err := h.Start("se", nil, nil, func(_ int, text string) { *said = text }); err != nil {
 		t.Fatal(err)

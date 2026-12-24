@@ -37,7 +37,7 @@ func Checker(io func(top string) (doorset.IO, bool), start func(top string, x do
 
 // workspaceIO gives the I/O modules of the workspace at top that the element needs, and whether it is an SE
 // project.
-func workspaceIO(mem *files.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
+func workspaceIO(mem files.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	x.Programs, x.Refused = programs.Real{Dir: top}, told
 	x.Calls = doorset.Calls{"E7.io_stale": testsel.IOStaleCall}

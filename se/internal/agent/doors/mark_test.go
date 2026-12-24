@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/testkit/toolcall"
@@ -132,7 +133,7 @@ func TestAnAgentCannotSetTheMark(t *testing.T) {
 // The same on the disk, in a folder with a space, with the absolute paths that the harness gives.
 func TestTheMarkOnTheDisk(t *testing.T) {
 	top := filepath.Join(t.TempDir(), "my lamp")
-	tree := files.Real{Root: top}
+	tree := ondisk.Real{Root: top}
 	for p, s := range map[string]string{"docs/F12.md": open, "docs/D4.md": strings.ReplaceAll(parked, "\n", "\r\n")} {
 		if err := tree.Write(p, []byte(s), ""); err != nil {
 			t.Fatal(err)

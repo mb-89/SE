@@ -17,6 +17,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 	"se/internal/module/world"
 	"se/internal/msg"
@@ -250,7 +251,7 @@ func TestABlockedRuleStopsANewBreak(t *testing.T) {
 	}
 	br, _ := liveIn(t, tree, "project:\n  name: proj\nrule.chk-009.level: block\n")
 	at, _ := br.At("")
-	if err := os.WriteFile(filepath.Join(at.Files.(files.Real).Root, "a.md"), []byte("# A\n\nOld: "+long+"\nShort.\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(at.Files.(ondisk.Real).Root, "a.md"), []byte("# A\n\nOld: "+long+"\nShort.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -296,7 +297,7 @@ func TestABlockedRuleReadsThePathInTheProject(t *testing.T) {
 		"docs/decisions/d1.md": {"# D1\n\nWe take it.\n", true}, // a new file has no old break, though an empty text would have this one
 		"elsewhere/raid.md":    {"---\nid: 7\n---\n", false},
 	} {
-		for _, name := range []string{p, filepath.Join(at.Files.(files.Real).Root, filepath.FromSlash(p))} { // an agent names it either way
+		for _, name := range []string{p, filepath.Join(at.Files.(ondisk.Real).Root, filepath.FromSlash(p))} { // an agent names it either way
 			if d, reason, _ := decision(t, br.Route("claude", toolCall("Write", map[string]any{"file_path": name, "content": c.text}), noHeader)); (d == "deny") != c.deny {
 				t.Errorf("%s: decision %q, reason %q; want a refusal: %v", name, d, reason, c.deny)
 			}
@@ -315,7 +316,7 @@ func TestALineWithTooManyPlacesPassesAtNoLevel(t *testing.T) {
 		}
 		for _, act := range []string{"git push --force origin main", "sed -i s/a/b/ se.yaml", "echo x > /etc/passwd", "true"} {
 			call := bash("touch " + strings.Join(many, " ") + "; " + act)
-			call = append([]byte(`{"cwd":"`+filepath.ToSlash(at.Files.(files.Real).Root)+`",`), call[1:]...)
+			call = append([]byte(`{"cwd":"`+filepath.ToSlash(at.Files.(ondisk.Real).Root)+`",`), call[1:]...)
 			if d, reason, _ := decision(t, br.Route("claude", call, noHeader)); d != "deny" || !strings.Contains(reason, "places") {
 				t.Errorf("shell.unparsed at %s, %s: decision %q, reason %q; want a refusal", level, act, d, reason)
 			}

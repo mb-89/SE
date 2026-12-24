@@ -11,20 +11,20 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 	"se/tests/contracts"
 )
 
 func main() {
-	disk := files.Real{Root: ".."} // the repository, from se/
+	disk := ondisk.Real{Root: ".."} // the repository, from se/
 	if err := run(disk, strings.Join(os.Args[1:], " ")); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(disk files.Real, page string) error {
+func run(disk ondisk.Real, page string) error {
 	s, err := contracts.Load(disk)
 	if err != nil {
 		return err

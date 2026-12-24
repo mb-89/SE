@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/tests/runner"
 )
 
@@ -300,7 +301,7 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 
 // G7: the tables in se/tests/cases/i2 are what the generator gives from the stories and integration.yaml now.
 func TestTablesAreCurrent(t *testing.T) {
-	disk := files.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen
+	disk := ondisk.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen
 	all, old, rep, err := Tables(disk)
 	if err != nil {
 		t.Fatal(err)
@@ -382,7 +383,7 @@ func TestThePendingCasesAreNotKept(t *testing.T) {
 // TestTables checks the counts of the generated tables against the sources: one case per expect line, per prose
 // usage and per integration test.
 func TestTables(t *testing.T) {
-	disk := files.Real{Root: "../../../.."}
+	disk := ondisk.Real{Root: "../../../.."}
 	tables, _, _, err := Tables(disk)
 	if err != nil {
 		t.Fatal(err)

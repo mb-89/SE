@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"strings"
 	"testing"
 	"time"
@@ -119,7 +120,7 @@ func TestRealFramePage(t *testing.T) {
 	style := real.Obs(t)
 	f := frame.Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
-		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},
+		Files:    ondisk.Real{Rules: files.Rules{Temp: os.TempDir()}},
 		Style:    style,
 	}
 	f.Clock = clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))

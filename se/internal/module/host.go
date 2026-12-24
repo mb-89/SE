@@ -48,9 +48,12 @@ type Host struct {
 	Last func(start func() (stop func(), err error))
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
-	// Memory is what the process remembers of the files of the projects; nil: nothing.
-	Memory *files.Memory
+	// Memory is what the process remembers of the files of the projects.
+	Memory files.Memory
 }
+
+// IsProject says whether top holds an SE project (C13), by what the process remembers of its files.
+func (h Host) IsProject(top string) bool { return sio.IsProject(h.Memory.Files(top)) }
 
 // Refused keeps what the gate refused a part (gate.For) as a finding of the machine: a part has no answer that a person reads.
 func (h Host) Refused(err error) {
@@ -61,11 +64,6 @@ func (h Host) Refused(err error) {
 	what, _, _ := strings.Cut(r.Cause, ", ")
 	h.Finding(msg.Finding{ID: r.ID.String() + "@" + strings.ReplaceAll(what, " ", "-"), Rule: r.ID.String(), Severity: "warning",
 		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
-}
-
-// IsProject says whether top holds an SE project (C13), by what the process remembers of its files.
-func (h Host) IsProject(top string) bool {
-	return sio.IsProject(files.Real{Root: top, Memory: h.Memory})
 }
 
 // Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.

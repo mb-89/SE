@@ -63,7 +63,7 @@ func both(ps ...module.Part) module.Part {
 
 // startAnswers runs the answers a on the bus h of the workspace at top, over the real modules of the workspace, and gives
 // the stop. Answers that do not start leave their requests with no responder: the caller is told so.
-func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hub, a app.Answerer, told func(error)) func() {
+func startAnswers(mem files.Memory, env map[string]string, top string, h sio.Hub, a app.Answerer, told func(error)) func() {
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads
 	x := modules(top, env, &opened, nil, mem, time.Time{})
 	x.Hub, x.Refused = h, told

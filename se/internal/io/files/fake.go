@@ -21,7 +21,7 @@ type Fake struct {
 	links map[string]string // absolute link path to its absolute target: Link
 	base  string            // the folder of the repository in the map ("" for the root): At
 	mu    *sync.Mutex       // Update's lock; its change may call the fake
-	disk  *sync.RWMutex     // guards m, dirs and links for the time of one look or change; at and canWrite take it
+	disk  *sync.RWMutex     // guards m, dirs and links for the time of one look or change; at and CanWrite take it
 	// Repos are the other repositories on the disk, by their absolute top folder: true for an SE project (Holder). The test
 	// sets them before the first call.
 	Repos map[string]bool
@@ -32,7 +32,7 @@ type Fake struct {
 func NewFake(r Rules) *Fake {
 	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{},
 		disk: &sync.RWMutex{}}
-	f.real = f.resolve
+	f.Links = f.resolve
 	return f
 }
 
@@ -106,15 +106,8 @@ func (f *Fake) At(dir string) (*Fake, error) {
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
 
-func (f *Fake) Rel(p string) (string, error) { return f.rel(p) }
-
-// Owner gives the module that owns p by the rules, or "".
-func (f *Fake) Owner(p string) string { return f.Owners.Owner(p) }
-
-func (f *Fake) Within(p string, dirs []string) bool { return f.within(p, dirs) }
-
 func (f *Fake) Holder(p string) (sio.Holder, bool) {
-	return f.holder(p, func(dir string) (bool, bool) {
+	return f.HolderOf(p, func(dir string) (bool, bool) {
 		se, ok := f.Repos[dir]
 		return ok, se
 	})
@@ -155,7 +148,7 @@ func (f *Fake) Look(p string, most int) (int64, []byte, error) {
 }
 
 func (f *Fake) Write(p string, data []byte, by string) error {
-	q, err := f.canWrite(p, by)
+	q, err := f.CanWrite(p, by)
 	if err != nil {
 		return err
 	}
@@ -164,7 +157,7 @@ func (f *Fake) Write(p string, data []byte, by string) error {
 
 // Update changes the file under a lock that every Update of the fake shares.
 func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) error {
-	q, err := f.canWrite(p, by)
+	q, err := f.CanWrite(p, by)
 	if err != nil {
 		return err
 	}
@@ -182,9 +175,9 @@ func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) err
 }
 
 func (f *Fake) Append(p, line, by string) error {
-	q, err := f.canWrite(p, by)
+	q, err := f.CanWrite(p, by)
 	if err == nil {
-		err = oneLine(p, line)
+		err = OneLine(p, line)
 	}
 	if err != nil {
 		return err
@@ -198,9 +191,9 @@ func (f *Fake) Append(p, line, by string) error {
 }
 
 func (f *Fake) Head(p, first, by string) (string, error) {
-	q, err := f.canWrite(p, by)
+	q, err := f.CanWrite(p, by)
 	if err == nil {
-		err = oneLine(p, first)
+		err = OneLine(p, first)
 	}
 	if err != nil {
 		return "", err
@@ -300,7 +293,7 @@ func (f *Fake) Mkdir(p string) error {
 
 // Remove removes the file or the empty folder, as Write checks the owner.
 func (f *Fake) Remove(p, by string) error {
-	if _, err := f.canWrite(p, by); err != nil {
+	if _, err := f.CanWrite(p, by); err != nil {
 		return err
 	}
 	k, _ := f.at(p)
@@ -319,7 +312,7 @@ func (f *Fake) Remove(p, by string) error {
 
 // RemoveAll removes the folder dir and all in it.
 func (f *Fake) RemoveAll(dir, by string) error {
-	k, err := f.whole(dir, by)
+	k, err := f.Whole(dir, by)
 	if err != nil {
 		return err
 	}

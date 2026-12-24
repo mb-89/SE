@@ -10,7 +10,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
@@ -72,7 +72,7 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 		}
 	}
 	env = append(env, "HOME="+home, "USERPROFILE="+home, hub.DirEnv+"="+run)
-	r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	r := hub.Real{Dir: run, Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	t.Cleanup(func() {
 		if st, err := r.Standing(); err == nil {
 			real.StopHub(st.Pid)

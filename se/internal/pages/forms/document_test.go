@@ -12,6 +12,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages/data"
@@ -68,7 +69,7 @@ func annComment(t *testing.T, page string) string {
 func TestRealReviewCopyComesBack(t *testing.T) {
 	style := real.Obs(t)
 	w := newWorld(t, map[string]string{"docs/shape.md": shape})
-	disk := files.Real{Rules: files.Rules{Temp: os.TempDir()}}
+	disk := ondisk.Real{Rules: files.Rules{Temp: os.TempDir()}}
 	w.pages.Build = builder(frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
 		Files: disk, Clock: w.pages.Clock, Style: style, Temp: t.TempDir()}, func(string) bool { return true })
 	copyOf := func() string {

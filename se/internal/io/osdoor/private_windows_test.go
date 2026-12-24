@@ -8,6 +8,8 @@ import (
 	"golang.org/x/sys/windows"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
+	"se/internal/io/files/wholefile"
 )
 
 // The hub's folder is the user's own also below a folder that everybody opens: each file in it has an access list for the
@@ -46,7 +48,7 @@ func TestFilesDoorClosesAPrivateFolder(t *testing.T) {
 		return out
 	}
 	owners := map[string]string{"run/hub.json": "hub", "run/sub/a": "hub", "run/lock": "hub", "hub.json": "hub", "lock": "hub", "log": "hub"}
-	shared := files.Real{Root: open, Rules: files.Rules{Owners: map[string]string{"hook.json": "hub", "hub.json": "hub"}}}
+	shared := ondisk.Real{Root: open, Rules: files.Rules{Owners: map[string]string{"hook.json": "hub", "hub.json": "hub"}}}
 	for _, p := range []string{"hook.json", "hub.json"} {
 		if err := shared.Write(p, []byte("{}"), "hub"); err != nil {
 			t.Fatal(err)
@@ -55,7 +57,7 @@ func TestFilesDoorClosesAPrivateFolder(t *testing.T) {
 			t.Fatalf("the folder is open to everybody, and a file in it only to %v: this test proves nothing", got)
 		}
 	}
-	f := files.Private(open, owners)
+	f := ondisk.Private(open, owners)
 	for _, p := range []string{"run/hub.json", "run/sub/a", "hub.json"} {
 		if err := f.Write(p, []byte("{}"), "hub"); err != nil {
 			t.Fatal(err)
@@ -69,7 +71,7 @@ func TestFilesDoorClosesAPrivateFolder(t *testing.T) {
 	if err := f.Append("log", "one", "hub"); err != nil {
 		t.Fatal(err)
 	}
-	if err := files.WritePrivate(filepath.Join(open, "hook.json"), []byte("{}")); err != nil { // as the local door does
+	if err := wholefile.WritePrivate(filepath.Join(open, "hook.json"), []byte("{}")); err != nil { // as the local door does
 		t.Fatal(err)
 	}
 	for _, p := range []string{"run", "run/hub.json", "run/lock", "run/sub", "run/sub/a", "hub.json", "lock", "log", "hook.json"} {

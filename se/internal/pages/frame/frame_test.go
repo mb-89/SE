@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 )
 
@@ -130,7 +131,7 @@ func TestBadSlugIsRefused(t *testing.T) {
 
 // tempFiles is the real files door with the system's temp folder, where the tests put the style, the vault and
 // the page.
-func tempFiles() sio.Files { return files.Real{Rules: files.Rules{Temp: os.TempDir()}} }
+func tempFiles() sio.Files { return ondisk.Real{Rules: files.Rules{Temp: os.TempDir()}} }
 
 func styleDir(t *testing.T, files ...string) string {
 	t.Helper()

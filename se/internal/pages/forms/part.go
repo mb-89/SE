@@ -16,6 +16,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 	"se/internal/module"
 	"se/internal/msg"
@@ -42,7 +43,7 @@ func Run(h module.Host) (func(), error) {
 			return func() {}
 		}
 		// a form comes back into the folder of downloads or of uploads: in the home folder, or in the temp folder
-		x := gate.For(pages.ModuleName, doorset.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
+		x := gate.For(pages.ModuleName, doorset.IO{Refused: h.Refused, Home: home, Install: home + "/.se", Files: ondisk.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 			Temp: sio.Temp(h.Env), Install: home + "/.se", Home: home}}})
 		build := builder(frame.Frame{Programs: func(env []string) frame.Runner {
 			return gate.For(pages.ModuleName, doorset.IO{Refused: h.Refused, Programs: programs.Real{Dir: top, Env: append(environ(h.Env), env...)}}).Programs

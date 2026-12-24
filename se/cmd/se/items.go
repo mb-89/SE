@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
@@ -40,12 +41,12 @@ func indexFolder(env map[string]string, top string) (string, error) {
 	return items.Folder(osdoor.Real{}, hub.Workspace(top))
 }
 
-// memoryFile is the name of the kept memory of the files in that folder (files.Keep).
+// memoryFile is the name of the kept memory of the files in that folder (ondisk.Memory.Keep).
 const memoryFile = "files.gob"
 
 // remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
-// only when the file changed (files.Keep). name is the file: two programs never write one.
-func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
+// only when the file changed (ondisk.Memory.Keep). name is the file: two programs never write one.
+func remembers(mem *ondisk.Memory, name string) func(module.Part) module.Part {
 	var mu sync.Mutex
 	stops := map[string]func(){} // by the top folder
 	return func(p module.Part) module.Part {
@@ -85,7 +86,7 @@ func remembers(mem *files.Memory, name string) func(module.Part) module.Part {
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. With watches the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
-func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, watches bool, told func(error)) func() {
+func startItems(mem files.Memory, env map[string]string, top string, h sio.Hub, watches bool, told func(error)) func() {
 	p, err := h.Port(items.ModuleName)
 	if err != nil {
 		return func() {}

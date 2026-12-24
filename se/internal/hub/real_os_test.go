@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 	"se/internal/io/programs"
 )
 
@@ -32,7 +32,7 @@ func TestRealDaemonLeadsItsOwnSession(t *testing.T) {
 // Only the user reads the hub's files: the standing file holds the admin token, the book the workspace tokens.
 func TestRealFilesArePrivate(t *testing.T) {
 	x := realMachine(t)
-	if !files.ModesHold {
+	if !wholefile.ModesHold {
 		t.Skip("no such modes on Windows: a test of the files door reads its access lists")
 	}
 	conn, _, err := Start(x.m, x.c, "ws-one")

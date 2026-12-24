@@ -19,6 +19,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 )
 
 // Root gives the state folder of a workspace: $XDG_STATE_HOME/se/<workspace>, else $HOME/.local/state/se/<workspace>;
@@ -60,7 +61,7 @@ func Outside(dir, repo, what string) error {
 	if err := outside(filepath.Clean(dir), filepath.Clean(repo), what); err != nil {
 		return err
 	}
-	return outside(files.RealPath(filepath.Clean(dir)), files.RealPath(filepath.Clean(repo)), what)
+	return outside(wholefile.RealPath(filepath.Clean(dir)), wholefile.RealPath(filepath.Clean(repo)), what)
 }
 
 func outside(dir, repo, what string) error {
@@ -112,7 +113,7 @@ func (r *Real) Read(n string) ([]byte, error) {
 	if err := name(n); err != nil {
 		return nil, err
 	}
-	b, err := files.ReadWhole(filepath.Join(r.dir, n))
+	b, err := wholefile.ReadWhole(filepath.Join(r.dir, n))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}
@@ -127,7 +128,7 @@ func (r *Real) Write(n string, data []byte) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return files.Replace(filepath.Join(r.dir, n), data, 0o600)
+	return wholefile.Replace(filepath.Join(r.dir, n), data, 0o600)
 }
 
 // Delete removes the file name, or gives sio.ErrNotFound.

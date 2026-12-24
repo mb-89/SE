@@ -11,6 +11,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -362,7 +363,7 @@ func TestAFileAsInItsCheckpointOnTheRealGit(t *testing.T) {
 			}
 			done := func(what string, want bool) {
 				t.Helper()
-				st, err := Read(steps, g, files.Real{Root: filepath.Join(dir, "p")})
+				st, err := Read(steps, g, ondisk.Real{Root: filepath.Join(dir, "p")})
 				if err != nil || (len(st.Done) == 1) != want {
 					t.Errorf("%s: done %v, changed %v, %v; want done: %v", what, st.Done, st.Changed, err, want)
 				}

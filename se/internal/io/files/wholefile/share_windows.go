@@ -1,4 +1,4 @@
-package files
+package wholefile
 
 import (
 	"errors"

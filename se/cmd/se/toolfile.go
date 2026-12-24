@@ -10,6 +10,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/module"
@@ -28,11 +29,11 @@ func toolFiles() module.Part {
 }
 
 // seHas says whether this SE has a side tool with the name.
-func seHas(name string) bool { return side.Has(files.Real{Root: seCopy()}, name) }
+func seHas(name string) bool { return side.Has(ondisk.Real{Root: seCopy()}, name) }
 
 // toolDoor is the real door to the tool files of the project at top.
 type toolDoor struct {
-	mem  *files.Memory
+	mem  files.Memory
 	env  map[string]string
 	top  string
 	told func(error)

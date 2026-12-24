@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	sfiles "se/internal/io/files"
+	"se/internal/io/files/ondisk"
 	"se/internal/io/programs"
 	"strings"
 	"testing"
@@ -68,7 +69,7 @@ func snapshot(t *testing.T, style string) string {
 	}
 	f := frame.Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
-		Files:    sfiles.Real{Rules: sfiles.Rules{Temp: os.TempDir()}},
+		Files:    ondisk.Real{Rules: sfiles.Rules{Temp: os.TempDir()}},
 		Style:    style,
 	}
 	f.Clock = clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))

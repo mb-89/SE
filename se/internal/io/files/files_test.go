@@ -1,7 +1,6 @@
 package files
 
 import (
-	"path/filepath"
 	"testing"
 
 	"se/internal/resolve"
@@ -29,19 +28,6 @@ func TestDefaultOwnsNoCodeFolders(t *testing.T) {
 	} {
 		if got := o.Owner(p); got != want {
 			t.Errorf("%s: owner %q, want %q", p, got, want)
-		}
-	}
-}
-
-// A write goes through a temp file: a watcher of the files must know its name.
-func TestATempFileIsKnownByItsName(t *testing.T) {
-	name, err := tempFile(filepath.Join(t.TempDir(), "status.json"), "x", 0o600)
-	if err != nil || !IsTemp(filepath.ToSlash(name)) {
-		t.Errorf("%q, %v: want a temp name", name, err)
-	}
-	for _, p := range []string{".se/status.json", "a.tmp-1", ".tmp-1", ".a.tmp-x", "notes/.a.tmp-1/b"} {
-		if IsTemp(p) {
-			t.Errorf("%s is no temp name", p)
 		}
 	}
 }

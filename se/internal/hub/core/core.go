@@ -16,6 +16,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
+	"se/internal/io/files/wholefile"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -50,9 +52,9 @@ func Machine(se, dir string, env map[string]string) (hub.Real, error) {
 // it, detached, on first use.
 func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
-	runs := p.stamp()                                                                                       // first: a new install can take the file at any time
-	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
+	runs := p.stamp()                                                                                           // first: a new install can take the file at any time
+	b, handle, _ := programs.Process{}.Left()                                                                   // what the daemon left whose place this one takes (hub.HandsOver)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: wholefile.WritePrivate, Modules: programs.WithDoor, // the module host serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
@@ -75,7 +77,7 @@ func Serve(p Program) int {
 	doors.Left = left
 	doors.Store = hubStore(env)
 	doors.Procs = door
-	mem := files.NewMemory()
+	mem := ondisk.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	table := resolve.BuiltinTable()
 	doors.ModuleHost, doors.Apart = append([]string{start, HostCommand}, table.Parts...), table.Apart
@@ -195,18 +197,18 @@ func hubStore(env map[string]string) string {
 // se, and se-hub beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
 // would show no change.
 func doorsOf(se string, env map[string]string) hub.Doors {
-	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+	return hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
 		Program: func() string { return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se))) },
-		Gone:    func() bool { return files.Gone(se) }}
+		Gone:    func() bool { return wholefile.Gone(se) }}
 }
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, the installed modules that the project
 // names, and the time at which git made the
 // repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
 // of a linked worktree and of a submodule. The daemon asks it all the time, so the answer opens no file that it knows.
-func folderStamp(mem *files.Memory, top string) string {
+func folderStamp(mem files.Memory, top string) string {
 	if programs.StampOf(top) == "" {
 		return ""
 	}
@@ -215,6 +217,6 @@ func folderStamp(mem *files.Memory, top string) string {
 	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
 		made = programs.StampOf(git)
 	}
-	project, _ := files.Real{Root: top, Memory: mem}.Read(sio.ProjectFile)
-	return fmt.Sprint(sio.IsProject(files.Real{Root: top, Memory: mem}), " ", resolve.Named(project), " ", made)
+	project, _ := ondisk.Real{Root: top, Memory: mem}.Read(sio.ProjectFile)
+	return fmt.Sprint(sio.IsProject(ondisk.Real{Root: top, Memory: mem}), " ", resolve.Named(project), " ", made)
 }

@@ -1,4 +1,4 @@
-package files
+package ondisk
 
 // This file is the memory of the process: the bytes of the project files that it read, each with the stamp that the
 // file had. A read of a file with the same stamp opens nothing. On a machine whose virus scanner looks at each open,
@@ -30,6 +30,8 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/files/wholefile"
 )
 
 const (
@@ -115,21 +117,8 @@ func (m *Memory) Beside(name string, make func() any) any {
 	return m.other[name]
 }
 
-// Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
-// for the kept memory at a start, and for a file that changed just now.
-func Patient(f sio.Files) sio.Files { return waits(f, true) }
-
-// Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
-// changed just now, and the next reader opens it once more.
-func Hurried(f sio.Files) sio.Files { return waits(f, false) }
-
-func waits(f sio.Files, patient bool) sio.Files {
-	if r, ok := f.(Real); ok {
-		r.patient = patient
-		return r
-	}
-	return f
-}
+// Waits gives r for a reader that has time, or for one in a hurry (files.Patient, files.Hurried).
+func (r Real) Waits(patient bool) sio.Files { r.patient = patient; return r }
 
 // place is where the memory of one project is kept.
 type place struct {
@@ -167,7 +156,7 @@ var errNoFile = errors.New("no regular file")
 func (m *Memory) read(full string, patient bool) ([]byte, error) {
 	b, err := m.readFile(full, patient)
 	if errors.Is(err, errNoFile) {
-		return ReadWhole(full)
+		return wholefile.ReadWhole(full)
 	}
 	return b, err
 }
@@ -187,7 +176,7 @@ func (m *Memory) readFile(full string, patient bool) ([]byte, error) {
 		if fi, err := os.Stat(full); err == nil && !fi.Mode().IsRegular() && !fi.IsDir() { // else it is too large to keep, or the open says what is wrong
 			return nil, errNoFile
 		}
-		return ReadWhole(full)
+		return wholefile.ReadWhole(full)
 	}
 	k, was := m.get(full)
 	if !was && (m.await(full, patient) || m.recall()) {
@@ -203,7 +192,7 @@ func (m *Memory) readFile(full string, patient bool) ([]byte, error) {
 		time.Sleep(rest + time.Millisecond)
 		return m.readFile(full, false)
 	}
-	b, err := ReadWhole(full)
+	b, err := wholefile.ReadWhole(full)
 	if err == nil && int64(len(b)) == s.Size {
 		m.mu.Lock()
 		m.files[full] = Known{Stamp: s, At: at, Data: slices.Clone(b)}
@@ -268,33 +257,37 @@ func (p place) stamp() Stamp {
 // shareMost is the most bytes of one share: it goes in a message of the hub, which holds 8 MB, as text.
 const shareMost = 4 << 20
 
-// Opened gives the files of f that this process opened itself, for Share.
-func Opened(f sio.Files) (ps []string) {
-	r, ok := f.(Real)
-	if !ok || r.Memory == nil {
+// memory gives the Memory of r; nil: it has none.
+func (r Real) memory() *Memory {
+	m, _ := r.Memory.(*Memory)
+	return m
+}
+
+// Opened: see files.Opened.
+func (r Real) Opened() (ps []string) {
+	m := r.memory()
+	if m == nil {
 		return nil
 	}
-	r.Memory.mu.Lock()
-	defer r.Memory.mu.Unlock()
-	for full, k := range r.Memory.files {
-		if rel, in := strings.CutPrefix(full, r.Root+string(filepath.Separator)); in && k.At >= r.Memory.born {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for full, k := range m.files {
+		if rel, in := strings.CutPrefix(full, r.Root+string(filepath.Separator)); in && k.At >= m.born {
 			ps = append(ps, filepath.ToSlash(rel))
 		}
 	}
 	return ps
 }
 
-// Share gives what this process remembers of the files ps of f, for another process that reads them now (Learn): a file
-// that changed is opened once on the machine, and not once in each process. It leaves out what no longer fits in a
-// message; nil: nothing.
-func Share(f sio.Files, ps []string) []byte {
-	r, ok := f.(Real)
-	if !ok || r.Memory == nil {
+// Share: see files.Share.
+func (r Real) Share(ps []string) []byte {
+	m := r.memory()
+	if m == nil {
 		return nil
 	}
 	out, size := map[string]Known{}, 0
 	for _, p := range ps {
-		if k, ok := r.Memory.get(r.full(p, repo)); ok && k.holds() {
+		if k, ok := m.get(r.full(p, true)); ok && k.holds() {
 			if size+len(k.Data) <= shareMost {
 				out[p] = k
 				size += len(k.Data)
@@ -311,20 +304,18 @@ func Share(f sio.Files, ps []string) []byte {
 	return b.Bytes()
 }
 
-// Learn takes in what another process shared of the files of f. A read still asks for the stamp of the file, so a share
-// that comes late does no harm.
-func Learn(f sio.Files, share []byte) {
-	r, ok := f.(Real)
-	in := map[string]Known{}
-	if !ok || r.Memory == nil || len(share) == 0 || gob.NewDecoder(bytes.NewReader(share)).Decode(&in) != nil {
+// Learn: see files.Learn.
+func (r Real) Learn(share []byte) {
+	m, in := r.memory(), map[string]Known{}
+	if m == nil || len(share) == 0 || gob.NewDecoder(bytes.NewReader(share)).Decode(&in) != nil {
 		return
 	}
-	r.Memory.mu.Lock()
-	defer r.Memory.mu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for p, k := range in {
-		if full := r.full(p, repo); k.At > r.Memory.files[full].At {
-			r.Memory.files[full] = k
-			r.Memory.grow()
+		if full := r.full(p, true); k.At > m.files[full].At {
+			m.files[full] = k
+			m.grow()
 		}
 	}
 }
@@ -371,7 +362,7 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 		default:
 		}
 		rel, in := strings.CutPrefix(full, p.top+string(filepath.Separator))
-		if rel = filepath.ToSlash(rel); !in || !k.holds() || IsLocal(p.local, rel) || IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
+		if rel = filepath.ToSlash(rel); !in || !k.holds() || files.IsLocal(p.local, rel) || files.IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
 			continue
 		}
 		if s, ok, _ := stamp(full); ok && s == k.Stamp {
@@ -418,7 +409,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+TempMark) {
+		if files.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+files.TempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}

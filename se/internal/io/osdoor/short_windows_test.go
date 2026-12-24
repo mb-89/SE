@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 )
 
 // shortName asks Windows for the short 8.3 name of the existing path p.
@@ -32,7 +33,7 @@ func TestFilesDoorReadsShortNamesAsLong(t *testing.T) {
 		t.Skipf("the volume of %s keeps no 8.3 names; the Windows runner of GitHub does (RUNNER~1)", home)
 	}
 	for _, c := range []struct{ root, p string }{{home, short}, {short, home}} {
-		f := files.Real{Root: t.TempDir(), Rules: files.Rules{Temp: filepath.ToSlash(c.root)}}
+		f := ondisk.Real{Root: t.TempDir(), Rules: files.Rules{Temp: filepath.ToSlash(c.root)}}
 		if !f.Within(filepath.Join(c.p, "not-written-yet.txt"), nil) {
 			t.Errorf("a file under %s is not within %s; want the same folder", c.p, c.root)
 		}

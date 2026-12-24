@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/io/files/ondisk"
 )
 
 // SE writes beside the person's git add. git lists the files first and opens them then, and it fails for one that went
@@ -33,7 +34,7 @@ func TestAGitAddBesideAWriteOfSESucceeds(t *testing.T) {
 	}
 	git(r.Dir, "worktree", "add", "-q", "-b", "wt", linked)
 	for _, dir := range []string{linked, r.Dir} {
-		fs := files.Real{Root: dir, Memory: files.NewMemory(), Rules: files.Rules{Local: []string{".se/results/", "se.local.yaml"}}}
+		fs := ondisk.Real{Root: dir, Memory: ondisk.NewMemory(), Rules: files.Rules{Local: []string{".se/results/", "se.local.yaml"}}}
 		write := func(p string) {
 			if err := fs.Write(p, []byte(p), ""); err != nil {
 				t.Error(err)
