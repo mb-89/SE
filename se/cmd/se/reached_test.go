@@ -30,6 +30,7 @@ type unreached struct {
 	Waiting   []struct {
 		Card  string
 		Parts []string // a package (internal/items) or a function (internal/vc.Commit)
+		More  int      // what the card adds to Most
 	}
 	Names []struct {
 		Card  string
@@ -456,6 +457,9 @@ func readList(t *testing.T) unreached {
 	if err := yaml.Unmarshal(b, &l); err != nil {
 		t.Fatal(err)
 	}
+	for _, w := range l.Waiting {
+		l.Most += w.More
+	}
 	return l
 }
 
@@ -471,8 +475,8 @@ func TestEveryPartIsReached(t *testing.T) {
 		t.Error(f)
 	}
 	if waiting != l.Most {
-		t.Errorf("%d functions have no caller, and most: says %d; call a new one from a program or delete it, "+
-			"and set most: to the number once it is lower", waiting, l.Most)
+		t.Errorf("%d functions have no caller, and most: and the more: of the entries give %d; call a new one from a program or delete it, "+
+			"and lower most: by the difference once the number is lower", waiting, l.Most)
 	}
 	for _, f := range c.asksGitHub() {
 		t.Error(f)
