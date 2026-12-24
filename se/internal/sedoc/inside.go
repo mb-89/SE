@@ -81,31 +81,14 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 // walkList walks each element of the list v. false: v is no list, or its elements are right and the list is not.
 func walkList(v, tmpl cue.Value, at []any, add func([]any, string)) bool {
 	found := false
-	for i, e := range elements(v) {
+	for i := 0; ; i++ {
+		e := v.LookupPath(cue.MakePath(cue.Index(i)))
+		if !e.Exists() {
+			return found
+		}
 		walk(e, place.At(tmpl, []any{i}), append(slices.Clone(at), any(i)), func(p []any, m string) {
 			found = true
 			add(p, m)
 		})
 	}
-	return found
-}
-
-// elements gives the elements of the list v; none for any other value. A list with a wrong element is an error for CUE,
-// and then its elements come as fields.
-func elements(v cue.Value) []cue.Value {
-	var out []cue.Value
-	if it, err := v.List(); err == nil {
-		for it.Next() {
-			out = append(out, it.Value())
-		}
-		return out
-	}
-	it, err := v.Fields()
-	for err == nil && it.Next() {
-		if it.Selector().LabelType() != cue.IndexLabel {
-			return nil
-		}
-		out = append(out, it.Value())
-	}
-	return out
 }
