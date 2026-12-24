@@ -1,9 +1,9 @@
-# The circle of modules is open, but for three links of `work`
+# The circle of modules is open
 
-**In one line:** nine of the twelve links are out, each with no copy, and a test keeps them out. A person notices nothing, but for one text (below).
+**In one line:** no folders of the code need each other in a circle any more. Nine of the twelve links went here, each with no copy, and three in the review of
+`work`. A test keeps them out. A person notices nothing, but for the texts below.
 
-**Next:** the session of `work` takes out `work -> checks`, `work -> process` and `work -> state`. Then no circle is left. Each link that goes must also come off
-the list `circle:` in `se/tests/modules/testdata/between.yaml`. The test says so.
+**Next:** nothing. The list `circle:` in `se/tests/modules/testdata/between.yaml` is empty, and stays so.
 
 ## How each link went
 
@@ -38,6 +38,7 @@ round and what to do. A link on the list `circle:` that closes nothing any more 
 - **`agent`:** the two arguments of `part.Run`, and `date` through `bandNotes`, `notesOf` and `readNotes`.
 - **`checks`:** no `document.go`, no `Views`, and `line.ManyName` in `big.go` and `handover.go`. The names of the checks stand in `contract.cue` there.
 - **`testsel`:** nothing. No line of it changed.
+- **`checks` with `checks/takes`:** when that package leaves the folder of `checks`, `sentinel/part` can call it. Then `views.go`, `line.ManyName` and the argument `takes` go.
 - **All:** `msg.Wiring` and its kin are in `msg/wiring`, and the table of the open points is in `msg/openpoint`. A test that uses the fixture of the built-in manifests with the
   kit alone calls `hubkit.Load`.
 
@@ -48,7 +49,7 @@ round and what to do. A link on the list `circle:` that closes nothing any more 
 
 ## Proposal: join neither of the two pairs
 
-Each pair was joined on trial and measured with `fair.py`. The reach of all of SE is 35.4 % with this branch.
+Each pair was joined on trial and measured with `fair.py`. The reach of all of SE was 35.4 % with this branch then, before the join with `work`.
 
 | Pair | Reach when joined | Why it costs |
 |---|---|---|
