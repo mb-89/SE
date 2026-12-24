@@ -4,7 +4,7 @@
 18 are answered by the words about what SE no longer has. 31 stay with their reason, and 15 wait for one decision that is not built. The
 count was 97 and is now 50: four of the 18 stay on the list, with new words.
 
-Everything stands on the branch `provisional/unfinished`. Decision 1 is one commit, and decision 2 has three, each with that name. A no takes back only those.
+Everything stands on the branch `provisional/unfinished`. Decision 1 is one commit, and decision 2 has four, each with that name. A no takes back only those, the newest first.
 
 | Answer | Entries | Built in |
 |---|---|---|
@@ -29,7 +29,13 @@ Only sentences about a feature that is gone changed. Two hold a choice, marked w
 lines of story 3.2 wait for #2527 and #2528.
 
 - C11.b: the sentence loses its link to F63. Whether SE should store derivations at all stays open.
-- Q1: it was proven by benchmark runs. Now the overhaul looks at the sessions, without a comparison to a plain agent.
+- **A late idea is weaker kept than before.** The change request was a file in Git, which stayed and which all could read. A note is private and
+  outside Git, and is deleted once somebody says what became of it (F54.b). So an idea that waits longer than the next gate becomes an issue. SE
+  does not make that issue: you or the flow tool does. Until the gate, only you see the idea. The story, F37, UC11, the answer to `se change` and
+  the texts of chapters 6 and 7 all say this now.
+- Q1: it was proven by benchmark runs over a build and a few changes. Now the overhaul looks at the sessions, and compares with a plain agent by one
+  number only: the time of a small task, which `se bench --agent` measures. It costs tokens, so somebody has to start it. Nothing compares
+  the quality or the effort with a plain agent any more.
 - UC11 and F37: the "delta review" stays in the text. It went in part, and nobody asked for its words yet.
 
 | Subject | Where | Before | After |
@@ -44,10 +50,23 @@ lines of story 3.2 wait for #2527 and #2528.
 | CR-4 | `stories/story-03.2-feed-forward-a-late-idea.md` | cockpit: open the trace, filter "iteration: 2 and downstream: CR-4" | cockpit: open the trace, filter "iteration: 2 and downstream: F3" |
 | CR-4 | `stories/story-03.2-feed-forward-a-late-idea.md` | # expect: only the items that changed in iteration 2 and lie downstream of CR-4 | # expect: only the items that changed in iteration 2 and lie downstream of F3, which the idea changed |
 | CR-4 | `stories/story-03.2-feed-forward-a-late-idea.md` | # expect: proposes the step in work again, with CR-4 in | # expect: proposes the step in work again, with the idea in |
-| CR-4 | `use-cases/UC11-feed-forward-a-late-idea.md` | the change request stays, closed or open. | its note stays open, or is closed with the reason. |
+| CR-4 | `use-cases/UC11-feed-forward-a-late-idea.md` | the change request stays, closed or open. | its note is closed with the reason, or it becomes an issue. |
 | CR-4 | `requirements/F37.md` | text: record it as a change request at once, without stopping the current work. | text: keep it as a note at once, without stopping the current work. |
-| CR-4 | `requirements/F37.md` | text: a dropped or deferred idea keeps its change request, closed or open. | text: a deferred idea keeps its note. The note of a dropped idea is closed, and the log keeps the reason. |
+| CR-4 | `requirements/F37.md` | text: a dropped or deferred idea keeps its change request, closed or open. | text: an idea that waits longer than the next gate becomes an issue, for its note is private and is deleted (F54.b). The note of a dropped idea is closed, and the log keeps the reason. |
 | CR-4 | `requirements/F37.md` | pass: 'Test: a dropped idea''s request is closed, not deleted' | pass: 'Test: the note of a dropped idea is closed, and the log keeps the reason' |
+| CR-4 | `stories/story-03.2-feed-forward-a-late-idea.md` | and a gate does not pass while a note has no disposition. | and a gate does not pass while a note has no disposition. An idea that waits longer becomes an issue, which all can read. |
+| CR-4 | the answer to `se change` | make an issue of the late idea, and say in it which requirement or chapter it touches | se note <text> keeps the late idea; make an issue of it when it waits longer than the next gate |
+| CR-4 | `ch6.cue` (guidance of chapter 6) | a gap is a change request. | A gap is a late idea: a note, and an issue when it waits (story 3.2). |
+| CR-4 | `ch6.cue` | The change requests from the read | The gaps from the read, as notes or issues |
+| CR-4 | `ch7.cue` (guidance of chapter 7) | a gap in an earlier chapter -> a change request (story 3.2). | a gap in an earlier chapter -> a late idea: a note, and an issue when it waits (story 3.2). |
+| CR-4 | `ch7.cue` | Change requests | Gaps in earlier chapters, as notes or issues |
+| CR-4 | `ch7.cue` | Chapters 3 to 6: change requests | Chapters 3 to 6: the gaps |
+| CR-4 | `ch7.cue` | Change requests and feed forward (story 3.2, F37) | Late ideas and feed forward (story 3.2, F37) |
+| CR-4 | `board-export/work.md`, the source of the two | the same six sentences | the same |
+| CR-4 | `board-export/work.md`, chapter 7 in short | a question for the person, a change request or a parked item | a question for the person, a late idea or a parked item |
+| CR-4 | `board-export/work.md` | (a change request goes back to chapter 6) | (a late idea goes back to chapter 6) |
+| CR-4 | `board-export/work.md` | each spike held or failed; a failed one is a change request | each spike held or failed; a failed one is a late idea (story 3.2) |
+| CR-4 | `board-export/work.md` | no test or contract changed during the work except through a change request | no test or contract changed during the work except through a late idea that was fed forward |
 | Named values * | `requirements/C11.md` | text: every other value is stored as its derivation from named values (F63), never as its result. | text: every other value is stored as its derivation, never as its result. |
 | Benchmark | `stories/story-09-develop-and-release-se.md` | As the developer of SE, I want to change SE, release it and measure each release against a plain agent. The goal is that I know SE gets better, not only bigger. | As the developer of SE, I want to change SE and release it. The goal is that SE gets better, not only bigger. |
 | Benchmark | `stories/story-09-develop-and-release-se.md` | Runs the release suite, then asks: run the benchmark on this version? | Runs the release suite, then asks for your yes |
@@ -61,7 +80,8 @@ lines of story 3.2 wait for #2527 and #2528.
 | Benchmark | `ch6/i2/packages.yaml`, `packages.md`, `verification.md` | The parts of the plan name F55, F63 and IF7 | The parts stay, without these IDs. Four of them name no requirement now |
 | Benchmark | `requirements/F22.md` | Where the benchmark component is installed, the overhaul asks whether to run the benchmark (F55.a). | (gone) |
 | Benchmark | `requirements/IF4.md` | retro report, benchmark ask, documentation | retro report, documentation |
-| Benchmark * | `requirements/Q1.md` | Analysis of benchmark runs over a build and a few changes, at each overhaul (F22.g). | Analysis of the sessions since the last overhaul, at each overhaul (F22.g). |
+| Benchmark * | `requirements/Q1.md` | Analysis of benchmark runs over a build and a few changes, at each overhaul (F22.g). | Analysis at each overhaul (F22.g): the sessions since the last one. The time of a small fixed task, with SE and with a plain agent, counts too (`se bench --agent`). |
+| Benchmark | `raid/R1.md` | an overhaul's benchmark lands in the zone "clear failure" of Q1 | an overhaul judges SE to be in the zone "clear failure" of Q1 |
 | Benchmark | `requirements/Q1.md` | traces: [UC13, Efficiency, I1] | traces: [UC9, Efficiency, I1] |
 | Benchmark | `requirements/IF1.md` | UC12, UC13, UC14 | UC12, UC14 |
 | Undo | `stories/story-15-share-for-review-and-discuss-in-a-call.md` | Undoes the last operation locally. Nothing is pushed | The agent takes the change back with Git. Nothing is pushed |
@@ -106,7 +126,9 @@ Two open issues rest on the change request and need a new design with a yes: #25
 ## What building it showed
 
 - **A test that stands already.** A line of the case tables names the Go tests that hold it, in `proof`. The runner leaves such a line out, so no test
-  runs twice. A changed line is open again, and a name that no Go test has is an error.
+  runs twice. A changed line is open again. A proof that no Go test has, that cannot fail, or that stands beside a run is an error.
+- **A proof must turn red.** The review broke five lines, and the tests they named stayed green. Each now names a test that turned red with the
+  fault in. Four lines have a clause that no test holds, and their notes say which: IT4, IT9, IT11 and IT32.
 - **Four wires were none.** An agent may not write a tool into `se.yaml`: the guard refuses it, and the person writes the line. The design of the
   tool files (#2936) says that you can ask the agent to write it. No test here presses Bless, and the three lines of story 10 need it. The flow tool's own tests press it.
 - **The count.** `debt.py` does not see the open issue of an integration test: it does not compare the requirement that the test serves. For
@@ -145,16 +167,16 @@ Each name also leaves the contracts, the examples and the lists of ports of the 
 | IT18, IT25, IT26 | Decision 3: sending back, the branch of a colleague and the issue on GitHub are the flow tool's |
 | IT19 | Decision 3: streams and their sync points are blockers and milestones of the flow tool |
 | IT33 | Out: Q2.v, Q2.vb, Q2.vc and Q2.vd measure the same three times |
-| IT4 | Wire: `TestRaidChecks`, `TestRetroNamesTheSessionsOfOtherMachines`. The clause on a session without a field report has no test |
-| IT5 | Wire: `TestTraceListsWhatEachPartServes` |
+| IT4 | Wire: `TestRaidChecks`, `TestRetroNamesTheSessionsOfOtherMachines`, and the case F22.vd for the list in the report. The clause on a session without a field report has no test |
+| IT5 | Wire: `TestTraceListsWhatEachPartServes`; `TestItems`, `TestTraceOfItems` and `TestASampleProjectShowsBothBranches` hold the links from code |
 | IT7 | Wire: `TestABreakingChangeIsUndone`, `TestAConflictGoesBackToTheLastGoodState` |
 | IT8 | Wire: `TestUndeclaredParameterRefused`, `TestDefinitionChangeTouchesEveryUse`, `TestDefinitionChangeMakesUsesOutOfDate` |
-| IT9 | Wire: `TestPushDevRefusesADerivedPage`, `TestGuardRefusesACommitOfADerivedPage`, `TestCheckpointTakesNoDerivedPage`. The part on the issue is the flow tool's |
+| IT9 | Wire: `TestPushDevRefusesADerivedPage`, `TestGuardRefusesACommitOfADerivedPage`, `TestCheckpointTakesNoDerivedPage`. The part on the issue is the flow tool's. The view, the form and the schema after a changed data field have no test |
 | IT10 | Wire: `TestItemFindingsPerField`, `TestRealTheLanguageServer`. The editor, `se status` and the hook name the same three faults |
-| IT11 | Wire: `TestAnAgentCannotSetTheMark`, `TestAPatchMovesNoMarkOfTheBacklog`. The button has no test, and #2985 says that there will be none |
+| IT11 | Wire: `TestAnAgentCannotSetTheMark`, `TestAPatchMovesNoMarkOfTheBacklog`, `TestClipRemovesBranch`. The button has no test, and #2985 says that there will be none |
 | IT20 | Wire: `TestOnlyThePersonAtTheTop` |
-| IT32 | Wire: `TestMissingNamesBoth`, which names IT32 already |
-| IT34 | Wire: `TestStoryCommandsAreInOneManifest`, `TestAgentRefusedEachAct` |
+| IT32 | Wire: `TestMissingNamesBoth`, which names IT32 already. An upgrade and the list stand for the use of B; no test starts B |
+| IT34 | Wire: `TestStoryCommandsAreInOneManifest`, `TestAgentRefusedEachAct`; `TestPersonActApplies`, `TestActWithProofAllowed` and `TestUnknownActorAndAct` for the act on the page |
 | IT35 | Wire: `TestRealCommandsChangeNothingOutside`, which names IT35 already. It runs on the real machine only |
 | IT3 | Stays: #2620, a system that the release was not tested on |
 | IT12 | Stays: #2517, the notes before a gate. The part of the retro has its test |
@@ -184,7 +206,7 @@ Each name also leaves the contracts, the examples and the lists of ports of the 
 | S7.u3 | Stays: #2905, the field report of a worker |
 | S7.u4.e2 | Stays: #2834 reads the field reports; #3014, in the backlog, names the costliest step |
 | S7.u5.e1 | Stays: #2614, an answer to the retro becomes an issue |
-| S9.u2.e1, S9.u3.e1 to e4, S9.u4.e1 to e3 | Decision 2: the benchmark. S9.u2.e1 is the release alone now, with `TestReleaseNeedsAPerson` and `TestReleaseTags` |
+| S9.u2.e1, S9.u3.e1 to e4, S9.u4.e1 to e3 | Decision 2: the benchmark. S9.u2.e1 is the release alone now, with `TestReleaseNeedsAPerson`, `TestReleaseTags`, `TestReleaseStopsAtAFailedTest` and `TestNoFaultLetsAStoppedReleaseThrough` |
 | S10.u4.e1, S10.u7.e1, S10.u7.e2 | Stays: a press on Bless or Send back in the page. The tests of the flow tool hold it, and no test here presses the button |
 | S11.u1.e1, S11.u1.e2, S11.u2.e1 | Decision 3: a bless of the architecture or of the whole plan |
 | S11.u4.e1 | Decision 3: the marks of 5 and 10 |

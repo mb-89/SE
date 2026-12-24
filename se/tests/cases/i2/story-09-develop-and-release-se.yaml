@@ -31,3 +31,5 @@
   proof:
     - internal/land::TestReleaseNeedsAPerson
     - internal/land::TestReleaseTags
+    - internal/land::TestReleaseStopsAtAFailedTest
+    - internal/land::TestNoFaultLetsAStoppedReleaseThrough

@@ -33,7 +33,7 @@ the rig also needs a cold start test
 ```
 Naming an idea is plain words; the agent writes the note. There is no `se idea`: an idea for later is a note. A note is
 the quick, mechanical dump for later: `/se:note` in a session, `se note` in the shell. It is picked up in a later
-session, and a gate does not pass while a note has no disposition.
+session, and a gate does not pass while a note has no disposition. An idea that waits longer becomes an issue, which all can read.
 
 ### Agree to feed it forward, now or at the next gate
 ```session
