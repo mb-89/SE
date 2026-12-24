@@ -1,6 +1,7 @@
 package sentinel
 
 import (
+	"cmp"
 	"path"
 	"slices"
 	"strings"
@@ -104,7 +105,7 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 	}
 	is := func(b string) bool { _, err := at.VCS.Head("refs/heads/" + b); return err == nil }
 	for _, r := range rd.Ran {
-		if _, in := rel(cmpDot(r.Dir)); !in || r.Astray {
+		if _, in := rel(cmp.Or(r.Dir, ".")); !in || r.Astray {
 			continue
 		}
 		if on = r.Branch(on, dev, is); r.Commits() {

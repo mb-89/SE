@@ -42,16 +42,13 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 		return &x
 	}
-	var list *private.List
+	given := sync.OnceValues(at.Private) // asked when something goes out, and once
 	check := func(address string, texts []private.Text) *line.Entry {
-		if list == nil {
-			l, err := at.Private()
-			if err != nil {
-				return refuse(err)
-			}
-			list = l
+		list, err := given()
+		if err == nil {
+			err = list.Send(address, texts)
 		}
-		if err := list.Send(address, texts); err != nil {
+		if err != nil {
 			return refuse(err)
 		}
 		return nil
@@ -73,8 +70,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			case err == nil:
 				texts = append(texts, private.Text{At: p, Body: string(b)})
 			case !errors.Is(err, sio.ErrNotFound): // the tool can read what the sentinel cannot
-				return refuse(msg.Refuse(errid.PrivateUnread, "the sentinel cannot read the file "+p+", which goes to "+github, readable,
-					"make the file readable, then send it again"))
+				return refuse(unread("the sentinel cannot read the file "+p+", which goes to "+github, "make the file readable, then send it again"))
 			}
 		}
 		return check(github, texts)
@@ -87,48 +83,44 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		if r.Astray || at.Repo == nil {
 			return nil
 		}
-		return at.Repo(at.Path(cmpDot(r.Dir)))
+		return at.Repo(at.Path(cmp.Or(r.Dir, ".")))
 	}
+	ran := line.Read(l, at.Env, nowhere, nil, nil).Ran
 	made := false
-	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran
 	from, each := map[string]bool{}, map[string]bool{} // the folders that something goes out of, and the pushes that differ
+	of := map[string][]func() error{}                  // the pushes that are read of each folder: one after a commit of the line is another one
+	read := map[string]bool{}
 	for _, r := range ran {
+		made = made || r.Makes()
 		p, pushes := r.Pushed()
-		if pushes {
-			each[fmt.Sprintf("%q %#v", r.Dir, p)] = true
-		}
 		if _, _, says := r.Says(); pushes || says {
 			from[r.Dir] = true
 		}
-	}
-	if len(from) > mostFolders {
-		return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the line sends from more than %d folders, too much to read before the call", mostFolders), readable,
-			"send from fewer folders in one call"))
-	}
-	if len(each) > mostPushes {
-		return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the line has more than %d different pushes, too much to read before the call", mostPushes), readable,
-			"push several branches with one git push, or make several calls"))
-	}
-	read, of := map[string]bool{}, map[string][]func() error{} // the pushes that are read, and those of each folder
-	for _, r := range ran {
-		if r.Makes() {
-			made = true
-		}
-		p, ok := r.Pushed()
-		key := fmt.Sprintf("%q %#v %t", r.Dir, p, made)
-		if !ok || read[key] {
+		if !pushes {
 			continue
 		}
-		read[key] = true
-		if list == nil {
-			given, err := at.Private()
-			if err != nil {
-				return refuse(err)
-			}
-			list = given
+		key := fmt.Sprintf("%q %#v", r.Dir, p)
+		each[key] = true
+		if key += fmt.Sprint(made); !read[key] {
+			read[key] = true
+			made := made
+			of[r.Dir] = append(of[r.Dir], func() error {
+				list, _ := given() // it is there: see below
+				return e.pushes(list, repo(r), p, made)
+			})
 		}
-		made := made
-		of[r.Dir] = append(of[r.Dir], func() error { return e.pushes(list, repo(r), p, made) })
+	}
+	if len(from) > mostFolders {
+		return refuse(unread(fmt.Sprintf("the line sends from more than %d folders, too much to read before the call", mostFolders), "send from fewer folders in one call"))
+	}
+	if len(each) > mostPushes {
+		return refuse(unread(fmt.Sprintf("the line has more than %d different pushes, too much to read before the call", mostPushes),
+			"push several branches with one git push, or make several calls"))
+	}
+	if len(of) > 0 {
+		if _, err := given(); err != nil {
+			return refuse(err)
+		}
 	}
 	if err := together(of); err != nil {
 		return refuse(err)
@@ -146,19 +138,13 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			address = "https://" + host
 		} else if g := repo(r); g != nil && r.Args[0] == "gh" {
 			if rs, err := g.Remotes(); err == nil && len(rs) > 0 {
-				address = rs[0].URL
-				for _, x := range rs {
-					if x.Name == "origin" {
-						address = x.URL
-					}
-				}
+				address = origin(rs).URL
 			}
 		}
 		var texts []private.Text
 		for _, s := range said {
 			if s.File == "-" {
-				texts = append(texts, private.Text{At: s.Name, Body: r.Line})
-				continue
+				s.Text, s.File = r.Line, ""
 			}
 			if s.Text != "" {
 				texts = append(texts, private.Text{At: s.Name, Body: s.Text})
@@ -176,8 +162,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			case err == nil:
 				texts = append(texts, private.Text{At: s.File, Line: 1, Body: string(b)})
 			case s.Text == "", gone == nil: // the option takes a file, and nothing else; or the word names one that is there
-				return refuse(msg.Refuse(errid.PrivateUnread, "the sentinel cannot read the file "+s.File+", which goes to "+address, readable,
-					"write the file first, and send it in a second call"))
+				return refuse(unread("the sentinel cannot read the file "+s.File+", which goes to "+address, "write the file first, and send it in a second call"))
 			}
 		}
 		if x := check(address, texts); x != nil {
@@ -217,13 +202,6 @@ func together(of map[string][]func() error) error {
 	return nil
 }
 
-func cmpDot(dir string) string {
-	if dir == "" {
-		return "."
-	}
-	return dir
-}
-
 // mostFolders is from how many folders one call may send: git starts three times for each, all at the same time.
 const mostFolders = 10
 
@@ -233,15 +211,23 @@ const mostPushes = 40
 // readable is what the sentinel expects of a send.
 const readable = "the sentinel reads each text before it goes to a public host"
 
+func unread(cause, remedy string) *msg.Refusal {
+	return msg.Refuse(errid.PrivateUnread, cause, readable, remedy)
+}
+
+// origin gives the remote origin of rs, else the first one.
+func origin(rs []sio.Remote) sio.Remote {
+	return rs[max(0, slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" }))]
+}
+
 // pushes gives why the push p from the repository g does not go out: what the private check finds, or what the sentinel cannot
 // read; nil when it may. made says that the line makes a commit first, which is not there yet.
 func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, made bool) error {
-	again := func(cause, remedy string) error { return msg.Refuse(errid.PrivateUnread, cause, readable, remedy) }
 	switch {
 	case g == nil:
-		return again("the sentinel cannot follow the line to the repository that it pushes from", "send the push as a call of its own, with the folder written out: git -C <folder> push ...")
+		return unread("the sentinel cannot follow the line to the repository that it pushes from", "send the push as a call of its own, with the folder written out: git -C <folder> push ...")
 	case p.Unread != "":
-		return again("the sentinel cannot read what the push sends: "+p.Unread, "write the remote and the branch out, with no variable and no setting of an address")
+		return unread("the sentinel cannot read what the push sends: "+p.Unread, "write the remote and the branch out, with no variable and no setting of an address")
 	}
 	remote := p.Remote
 	if remote == "" {
@@ -258,7 +244,7 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 			}
 		}
 		if remote == "" {
-			remote = rs[max(0, slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" }))].Name
+			remote = origin(rs).Name
 		}
 	}
 	refs := p.Refs
@@ -281,15 +267,17 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 		}
 	}
 	if made {
-		if goes, err := private.Goes(g, l, remote); err != nil || goes {
-			return cmp.Or(err, again("the line makes a commit and pushes it, and the sentinel cannot read a commit that is not there yet", "commit first, then push in a second call"))
+		if goes, err := private.Goes(g, l, remote); err != nil {
+			return err
+		} else if goes {
+			return unread("the line makes a commit and pushes it, and the sentinel cannot read a commit that is not there yet", "commit first, then push in a second call")
 		}
 		return nil
 	}
 	for _, ref := range refs {
 		err := private.Outgoing(g, l, remote, ref, mostSent)
 		if errors.Is(err, sio.ErrTooMuch) {
-			return again(fmt.Sprintf("the push of %s has more than %d MB of new text, too much to read before the call", ref, mostSent>>20),
+			return unread(fmt.Sprintf("the push of %s has more than %d MB of new text, too much to read before the call", ref, mostSent>>20),
 				"push fewer commits at once (git push "+remote+" <commit>:refs/heads/<branch>); or, in a project of SE, se push, which reads them all; or a person pushes it in a terminal")
 		}
 		if err != nil {
