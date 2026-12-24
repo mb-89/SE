@@ -61,8 +61,8 @@ Each of these must say one day that something was not checked.
 | `checks/check.go nearest: x.Files.Rel` | there is no file of a like name | Only the hint of a refusal rests on it. |
 | `checks/errs.go doorsIn: t.read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
-| `checks/example.go LevelOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
-| `checks/example.go LevelOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
+| `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
+| `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |

@@ -43,14 +43,15 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed             // the rules that could not do their work on the file in work
-	broken  error                // an input that is there and cannot be read: the run gives no answer
-	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
-	before  *before              // the files of the commit that this run is on; nil: those of now
-	headID  string               // the head commit, once past asked for it
-	listed  []string             // the files of the project (tree)
-	refs    issueRefsOf          // what issuerefs found in the last file
-	costs   *costs               // what each rule costs; nil: nobody asked (se check --cost)
+	missed  []Missed                                // the rules that could not do their work on the file in work
+	broken  error                                   // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun                    // the project at a commit of its past, by the commit (past)
+	before  *before                                 // the files of the commit that this run is on; nil: those of now
+	headID  string                                  // the head commit, once past asked for it
+	listed  []string                                // the files of the project (tree)
+	refs    issueRefsOf                             // what issuerefs found in the last file
+	levels  func(rule, given string) (string, bool) // of the settings, read once (level)
+	costs   *costs                                  // what each rule costs; nil: nobody asked (se check --cost)
 }
 
 // issueRefsOf is what issuerefs found in the text of one file, for the two rules that read it.
