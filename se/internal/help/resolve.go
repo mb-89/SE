@@ -90,7 +90,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts Templates, question string) (*ms
 	}
 	keys, firsts := names(ss, ts)
 	for _, w := range ws {
-		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, errid.Shown(w)) }) {
+		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, api.RuleID(w)) }) {
 			continue
 		}
 		first, rest, _ := strings.Cut(w, ".")

@@ -174,6 +174,9 @@ func Join(ms []*resolve.Manifest) (rules map[string]resolve.Rule, commands, writ
 	}
 	for _, m := range ms {
 		for _, r := range m.Rules {
+			if len(r.Doors) == 0 { // it looks at what is done already
+				continue
+			}
 			rules[r.Name] = r
 			for _, p := range r.Match {
 				commands = append(commands, entry(r, p))

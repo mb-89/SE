@@ -28,7 +28,7 @@ components:
     config:
       checks:
         finding.prose.bluf: info
-        rule.prc-023.level: warn
+        rule.prc-023.level: warning
 `})
 	x.serve(t)
 	ms, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "person", Proof: "typed command"})

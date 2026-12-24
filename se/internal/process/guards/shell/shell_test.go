@@ -91,7 +91,7 @@ func TestFailureCasesAreRefused(t *testing.T) {
 			t.Errorf("%s (%s): %q gives no verdict", f.from, f.tool, f.line)
 		case v.Allow:
 			t.Errorf("%s (%s): %q is allowed; want rule %s", f.from, f.tool, f.line, f.rule)
-		case v.Guard != "guard.shell."+f.rule:
+		case v.Guard != "shell."+f.rule:
 			t.Errorf("%s (%s): %q is refused by %s; want guard.shell.%s", f.from, f.tool, f.line, v.Guard, f.rule)
 		}
 	}

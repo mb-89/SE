@@ -243,7 +243,7 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 		}
 		for _, g := range m.Rules {
 			n++
-			if !keys["guard."+g.Name] {
+			if g.Fixed == "" && !keys["rule."+g.ID+".level"] {
 				t.Errorf("the sentinel rule %s of %s is not resolved", g.Name, m.Element)
 			}
 		}

@@ -12,6 +12,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
@@ -71,12 +72,21 @@ func like(pattern, key string) bool {
 var helpSource = regexp.MustCompile(`(?i)\bsource:\s*(?:chat|se)\b`)
 
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
-func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
+//
+// guard.<name> is the level of a rule that looks before the act, by its name: a person can type it, also with *.
+func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
 		return slices.DeleteFunc(slices.Clone(ss), func(s *msg.Settings) bool { return !ok(s) })
 	}
 	if out := pick(func(s *msg.Settings) bool { return s.Key == query }); len(out) > 0 {
 		return out, nil
+	}
+	if name, ok := strings.CutPrefix(query, "guard."); ok && keyChars(query) {
+		keys := map[string]bool{}
+		for _, e := range es {
+			keys[api.LevelKey(e.ID.String())] = e.Doors && (like(name, e.Name) || like(name, e.Was))
+		}
+		return pick(func(s *msg.Settings) bool { return keys[s.Key] }), nil
 	}
 	if keyChars(query) && strings.Contains(query, "*") {
 		return pick(func(s *msg.Settings) bool { return like(query, s.Key) }), nil
@@ -145,7 +155,7 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	}
 	ss, _ := l.in(r.Session)
 	query := strings.TrimSpace(fmt.Sprint(r.Args["query"]))
-	out, err := Match(ss, query)
+	out, err := Match(l.es, ss, query)
 	if err != nil {
 		return nil, err
 	}
@@ -201,11 +211,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	ss, _ := l.in(r.Session)
-	matched, err := Match(ss, key)
+	matched, err := Match(l.es, ss, key)
 	switch {
 	case err != nil:
 		return nil, err
-	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*"):
+	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*") && !strings.HasPrefix(key, "guard."):
 		return nil, notFound(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),

@@ -54,9 +54,9 @@ func TestStateAndHandoverNameWhatIsOpen(t *testing.T) {
 func TestEachKeyIsReadAtItsPlace(t *testing.T) {
 	s := NewSchema(map[string]any{"project.name": "", "tests.quiet": 5, "rule.prc-016.level": "block"})
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("project.name: rig\ncomponents: {se: {config: {checks: {tests.quiet: 9}, process: {rule.prc-016.level: {value: warn, why: because}}}}}\n"))
+	_ = tree.Seed("se.yaml", []byte("project.name: rig\ncomponents: {se: {config: {checks: {tests.quiet: 9}, process: {rule.prc-016.level: {value: warning, why: because}}}}}\n"))
 	in := Read(x, s, "")
-	for k, want := range map[string]any{"project.name": "rig", "tests.quiet": 9, "rule.prc-016.level": "warn"} {
+	for k, want := range map[string]any{"project.name": "rig", "tests.quiet": 9, "rule.prc-016.level": "warning"} {
 		if v, err := in.Get(k); err != nil || v.Value != want {
 			t.Errorf("%s: %+v %v; want %v", k, v, err, want)
 		}

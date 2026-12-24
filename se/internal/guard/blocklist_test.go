@@ -87,7 +87,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no command")
 	}
-	sample := &resolve.Manifest{Element: "sample", Sentinel: []resolve.Rule{{Name: "a.hand", Level: "warn", Remedy: "se a"}, {Name: "b.hand", Level: "block", Remedy: "ask"}},
+	sample := &resolve.Manifest{Element: "sample", Rules: []resolve.Rule{{Name: "a.hand", Level: "warning", Remedy: "se a"}, {Name: "b.hand", Level: "block", Remedy: "ask"}},
 		Commands: []resolve.Command{{Name: "none"}, {Name: "a", ByHand: &resolve.ByHand{RefusedBy: []string{"a.hand", "gone"}}},
 			{Name: "b", ByHand: &resolve.ByHand{RefusedBy: []string{"b.hand"}}}, {Name: "c", ByHand: &resolve.ByHand{Free: "it only reads"}}}}
 	if got := unstated(sample); len(got) != 4 {

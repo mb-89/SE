@@ -813,6 +813,7 @@ rules:
     expects: "each registered number stands for one thing"
   - id: chk-118
     name: git.push-release
+    doors: [command]
     level: block
     description: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
     match:
@@ -822,6 +823,7 @@ rules:
     remedy: se release
   - id: chk-119
     name: release.record
+    doors: [write, command]
     level: block
     description: The records in .se/releases/ say what a release checked and what the person confirmed. Only se release writes them.
     writes:
@@ -830,6 +832,7 @@ rules:
     remedy: se release
   - id: chk-120
     name: requirement.no-example
+    doors: [write, command]
     was: no-example
     level: block
     description: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
@@ -837,6 +840,7 @@ rules:
     remedy: add the example, or switch the rule off with se cfg set rule.chk-120.level off --project --why
   - id: chk-121
     name: tests.direct
+    doors: [command]
     level: block
     description: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets rule.chk-121.level to block.
     match:
@@ -847,12 +851,14 @@ rules:
     remedy: se test
   - id: chk-122
     name: files.outside
+    doors: [write, command]
     level: block
     description: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
     expects: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with rule.chk-122.level under components.se.config.checks in se.yaml
   - id: chk-123
     name: files.link-outside
+    doors: [write, command]
     level: block
     description: A link in the repository to a file outside it lets a later write leave the repository.
     expects: a link in the repository leads to a file of the repository

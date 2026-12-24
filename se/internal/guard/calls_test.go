@@ -678,7 +678,7 @@ func TestAPullOfAnotherUpstream(t *testing.T) {
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a git command that writes the default branch here is allowed with a warning naming
-// se push, or refused naming it, as rule.prc-019.level sets (default warn). A push to it is refused (git.push-dev,
+// se push, or refused naming it, as rule.prc-019.level sets (default warning). A push to it is refused (git.push-dev,
 // PS3.4). The default branch is found as se push finds it.
 func TestGuardPushDev(t *testing.T) {
 	for _, c := range devLines() {
@@ -714,11 +714,11 @@ func TestRawPushRefused(t *testing.T) {
 		{"git push", "main", nil, "refuse"},
 		{"git -C . push origin main", "work", nil, "refuse"},
 		{"git push origin work", "work", nil, "allow"},
-		{push, "work", []string{"git.push-dev", "warn"}, "warn"},
+		{push, "work", []string{"git.push-dev", "warning"}, "warn"},
 		{push, "work", []string{"git.push-dev", "off"}, "allow"},
 		// The push was a pattern of git.dev-branch before: a project that set that rule keeps its level for the push.
 		{push, "work", []string{"git.dev-branch", "off"}, "allow"},
-		{push, "work", []string{"git.dev-branch", "warn"}, "warn"},
+		{push, "work", []string{"git.dev-branch", "warning"}, "warn"},
 		{push, "work", []string{"git.dev-branch", "off", "git.push-dev", "block"}, "refuse"},
 	} {
 		got, a := guardPushDev(t, c.line, c.on, c.set...)
@@ -829,7 +829,7 @@ func TestGuardPushRelease(t *testing.T) {
 		{"git push origin HEAD:release", "", "refuse"},
 		{"git push origin stable", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "refuse"},
 		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
-		{"git push origin release", level("git.push-release", "warn"), "warn"},
+		{"git push origin release", level("git.push-release", "warning"), "warn"},
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))

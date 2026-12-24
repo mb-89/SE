@@ -12,7 +12,7 @@ func plantErr() map[string]string {
 	const head = "package plant\n\nimport (\n\t\"se/internal/cli\"\n\t\"se/internal/errid\"\n)\n\n"
 	return map[string]string{
 		"se/internal/plant/module.yaml": "template: manifest/1\nelement: plant\nshort: pla\ncode: [internal/plant]\n" +
-			"errors:\n  - {id: pla-001, name: plant.taken, description: d, remedy: r, level: error, fixed: f}\n",
+			"rules:\n  - {id: pla-001, name: plant.taken, description: d, remedy: r, level: error, fixed: f}\n",
 		"se/internal/plant/door.go":       head + "func no(id errid.ID, cause string) cli.Answer { return cli.Refuse(id, cause, \"r\") }\n",
 		"se/internal/plant/p.go":          head + "var a = no(errid.PlantTaken, \"\")\n",
 		"se/internal/plant/p_test.go":     head + "var b = cli.Refuse(errid.ID{}, \"c\", \"\")\n",

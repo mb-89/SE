@@ -623,7 +623,7 @@ func noHub(name string) *msg.Refusal {
 func VerdictLine(v *msg.Verdict) string {
 	id := errid.ProcessRefused.String()
 	if v.Guard != "" {
-		id = errid.Shown(v.Guard)
+		id = api.RuleID(v.Guard)
 	}
 	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }

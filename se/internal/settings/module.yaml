@@ -450,6 +450,7 @@ rules:
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-054
     name: settings.files
+    doors: [write, command]
     level: block
     description: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
     writes:
@@ -459,6 +460,7 @@ rules:
     remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
   - id: cfg-055
     name: settings.agent-change
+    doors: [command]
     level: block
     description: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:

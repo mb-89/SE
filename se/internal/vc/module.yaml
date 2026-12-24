@@ -236,6 +236,7 @@ rules:
     fixed: the command stopped here, and nothing after it ran
   - id: vc-039
     name: ids.ledger
+    doors: [write, command]
     level: block
     description: The file .se/ids.local names the IDs that SE gave on this machine, so that no ID comes twice. Only se id writes it.
     writes:

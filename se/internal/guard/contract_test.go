@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -163,8 +165,8 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 	}
 	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "block",
 		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "block"} {
-		if s := sw["guard."+g]; s == nil || s.Value != want {
-			t.Errorf("guard.%s in the default: %+v; want %s", g, s, want)
+		if s := sw["rule."+ruleOf(g)+".level"]; s == nil || s.Value != want {
+			t.Errorf("%s in the default: %+v; want %s", g, s, want)
 		}
 	}
 	if verdict(t, h, action("agent", "hook", "git", "push", "--force")).Allow {
@@ -193,3 +195,6 @@ func TestContractSettingsRefusesNewer(t *testing.T) {
 	_, err := msg.Decode(kit.Newer(t, "settings/a-session-setting.yaml"))
 	kit.Refused(t, err)
 }
+
+// ruleOf gives the ID of the rule name.
+func ruleOf(name string) string { return api.RuleID(name) }

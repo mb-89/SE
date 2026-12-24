@@ -21,6 +21,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn/retro"
+	"se/internal/resolve"
 	"se/internal/state"
 )
 
@@ -608,6 +609,9 @@ func level(in state.Layers, id, reported string) (string, bool) {
 		return "", false
 	}
 	if s, ok := v.Value.(string); ok && (reported == "" || v.Scope != "default") {
+		if s == resolve.LevelBlock { // what it did not stop is a finding of the highest level
+			s = "critical"
+		}
 		return s, true
 	}
 	return reported, true

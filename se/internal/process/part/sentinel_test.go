@@ -113,7 +113,7 @@ func TestHookNoVerifyRefused(t *testing.T) {
 		t.Errorf("--no-verify: decision %q, reason %q; want a deny by git.no-verify", d, reason)
 	}
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-	if err := tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        rule.prc-017.level: {value: warn, why: a test}\n"+
+	if err := tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        rule.prc-017.level: {value: warning, why: a test}\n"+
 		"        rule.prc-036.level: {value: off, why: no Git here tells what the push sends}\n")); err != nil {
 		t.Fatal(err)
 	}

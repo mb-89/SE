@@ -147,7 +147,7 @@ func TestAgentClosesNoIssue(t *testing.T) {
 			t.Errorf("%s %v: %+v; want allowed", a.Actor, a.Args, v)
 		}
 	}
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard." + Reserved, Value: "off", Source: "project", By: "person", Why: "a try"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-034.level", Value: "off", Source: "project", By: "person", Why: "a try"})
 	a := action("agent", "hook", "bash", "gh issue close 7")
 	if v := verdict(t, h, a); !v.Allow || v.Guard != Reserved {
 		t.Errorf("switched off: %+v; want it to pass", v)

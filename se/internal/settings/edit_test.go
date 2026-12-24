@@ -37,7 +37,7 @@ components:
 		{"a dotted key", func() ([]byte, error) { return SetKey([]byte(file), "", "project.name", one("arm")) }, "project.name: rig #", "project.name: arm #"},
 		{"a dotted key in a map", func() ([]byte, error) { return SetKey([]byte(file), "", "rule.chk-031.on", one("maybe")) }, "chk-031.on: false", "chk-031.on: maybe"},
 		{"a nested key", func() ([]byte, error) { return SetKey([]byte(file), "", "learn.x", one("four")) }, "x: 3", "x: four"},
-		{"a value with its reason", func() ([]byte, error) { return SetKey([]byte(file), "", "rule.prc-016.level", one("deny")) }, "value: warn", "value: deny"},
+		{"a value with its reason", func() ([]byte, error) { return SetKey([]byte(file), "", "rule.prc-016.level", one("deny")) }, "value: warning", "value: deny"},
 		{"a new key of a map", func() ([]byte, error) { return SetKey([]byte(file), "", "learn.y.z", one("new")) }, "  x: 3\n", "  x: 3\n  y.z: new\n"},
 		{"a key of a module", func() ([]byte, error) { return SetKey([]byte(file), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
 		{"a key of a module that stood at the top", func() ([]byte, error) { return SetKey([]byte(file+"c.d: old\n"), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},

@@ -121,19 +121,24 @@ func TestNewModuleRuleJoins(t *testing.T) {
 	m, err := resolve.Parse("mod/sample.yaml", []byte(`template: manifest/1
 element: sample
 short: sam
-sentinel:
-  - name: sample.no-delete
-    help: The sample never deletes an item.
+rules:
+  - id: sam-901
+    name: sample.no-delete
+    doors: [command]
+    level: block
+    description: The sample never deletes an item.
     match:
       - {pattern: rm -r *, cause: rm -r removes a folder}
-    expectation: items stay
+    expects: items stay
     remedy: move the folder to the scratch folder
-  - name: sample.loud
-    help: A loud command disturbs the others.
-    level: warn
+  - id: sam-902
+    name: sample.loud
+    doors: [command]
+    level: warning
+    description: A loud command disturbs the others.
     match:
       - {pattern: echo --loud, cause: echo --loud is loud}
-    expectation: quiet commands
+    expects: quiet commands
     remedy: leave out --loud
 `))
 	if err != nil {
@@ -164,7 +169,7 @@ sentinel:
 // serves: F51.b
 func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h := served(t, "")
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-017.level", Value: "warn", Source: "project", By: "person"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-017.level", Value: "warning", Source: "project", By: "person"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--no-verify", "origin", "work"))
 	r := registered(t, "git.no-verify")
 	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||
@@ -187,7 +192,7 @@ func TestLevelSettingOverrides(t *testing.T) {
 		allow      bool
 	}{
 		{"rule.prc-017.level", "block", []string{"push", "--no-verify"}, false},
-		{"rule.prc-016.level", "warn", []string{"push", "-f"}, true},
+		{"rule.prc-016.level", "warning", []string{"push", "-f"}, true},
 		{"rule.prc-017.level", "on", []string{"push", "--no-verify"}, false},
 	} {
 		h := served(t, "")
@@ -275,7 +280,7 @@ commands:
 			t.Errorf("%s: %+v; want refused: %t", line, v, refused)
 		}
 	}
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-026.level", Value: "warn", Source: "project", By: "person"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-026.level", Value: "warning", Source: "project", By: "person"})
 	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); !v.Allow || v.Remedy != "se vet-build" {
 		t.Errorf("at warn: %+v; want a warning with the tool as its remedy", v)
 	}

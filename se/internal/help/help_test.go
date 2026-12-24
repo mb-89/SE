@@ -51,12 +51,15 @@ parameters:
   - key: workers.cap
     schema: int | *4
     help: the most workers that run at once
-sentinel:
-  - name: git.force-push
-    help: A force push is refused.
+rules:
+  - id: wor-901
+    name: git.force-push
+    doors: [command]
+    level: block
+    description: A force push is refused.
     match:
       - {pattern: git push --force, cause: a force push overwrites the remote branch}
-    expectation: a push keeps the work of others
+    expects: a push keeps the work of others
     remedy: push without --force
 help:
   - topic: worker

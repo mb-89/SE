@@ -41,15 +41,7 @@ parameters:
   - key: sample.mode
     schema: '"off" | *"warn" | "error"'
     help: what a failed sample does
-sentinel:
-  - name: sample.no-delete
-    help: The sample never deletes an item, so that no work is lost.
-    level: block
-    match:
-      - {pattern: se sample run --delete, cause: --delete removes items}
-    expectation: items stay; a change goes through se sample run
-    remedy: run se sample run without --delete
-errors:
+rules:
   - id: smp-001
     name: sample.clean
     description: Each folder that the sample changed is clean again.
@@ -63,6 +55,15 @@ errors:
     remedy: name a folder that exists
     level: error
     fixed: there is nothing to run on
+  - id: smp-004
+    name: sample.no-delete
+    doors: [command]
+    level: block
+    description: The sample never deletes an item, so that no work is lost.
+    match:
+      - {pattern: se sample run --delete, cause: --delete removes items}
+    expects: items stay; a change goes through se sample run
+    remedy: run se sample run without --delete
 gone: [2] # its entry went, and no other gets the number
 help:
   - topic: sample

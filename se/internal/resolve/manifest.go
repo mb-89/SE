@@ -224,15 +224,17 @@ func (p Parameter) Default() any {
 // Rule is one entry of the register of a module (#Rule in manifest.cue): a rule that it checks, or, with Fixed, an error that ends its
 // own command. A rule with patterns looks before the act; the code of its module can do that too.
 type Rule struct {
-	ID          string    `yaml:"id" json:"id"`
-	Name        string    `yaml:"name" json:"name"`
-	Description string    `yaml:"description" json:"description"`
-	Remedy      string    `yaml:"remedy" json:"remedy"`
-	Level       string    `yaml:"level" json:"level"` // the default of rule.<id>.level
-	Fixed       string    `yaml:"fixed,omitempty" json:"fixed,omitempty"`
-	Expects     string    `yaml:"expects,omitempty" json:"expects,omitempty"`
-	Was         string    `yaml:"was,omitempty" json:"was,omitempty"`
-	Match       []Pattern `yaml:"match,omitempty" json:"match,omitempty"`
+	ID          string `yaml:"id" json:"id"`
+	Name        string `yaml:"name" json:"name"`
+	Description string `yaml:"description" json:"description"`
+	Remedy      string `yaml:"remedy" json:"remedy"`
+	Level       string `yaml:"level" json:"level"` // the default of rule.<id>.level
+	Fixed       string `yaml:"fixed,omitempty" json:"fixed,omitempty"`
+	Expects     string `yaml:"expects,omitempty" json:"expects,omitempty"`
+	Was         string `yaml:"was,omitempty" json:"was,omitempty"`
+	// Doors are where the rule looks before the act: only there it can block. None: it sees what is done already.
+	Doors []string  `yaml:"doors,omitempty" json:"doors,omitempty"`
+	Match []Pattern `yaml:"match,omitempty" json:"match,omitempty"`
 	// Writes are the paths of the repository the rule guards against a write: a file, or a folder that ends in /.
 	Writes []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
 	// PartOf names the rule that held this one's patterns before: a project that set the level of that rule, and none of this one,

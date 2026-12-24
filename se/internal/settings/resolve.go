@@ -273,6 +273,13 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 		p, ok := byKey[k]
 		if !ok {
 			probs = append(probs, unknown(keys, es, k, ProjectFile))
+			for _, now := range stillCounts(es, k) { // no rule gets weaker while the old key stands
+				if _, set := project[now]; !set {
+					e := project[k]
+					e.Value, e.Module = levelNow(e.Value), ""
+					project[now] = e
+				}
+			}
 			continue
 		}
 		if r := placed(p, project[k], modules); r != nil {
@@ -284,6 +291,12 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 	for _, o := range session {
 		if _, ok := byKey[o.Key]; !ok {
 			probs = append(probs, unknown(keys, es, o.Key, "the session"))
+			for _, now := range stillCounts(es, o.Key) {
+				if _, set := sess[now]; !set {
+					o.Value = levelNow(o.Value)
+					sess[now] = o
+				}
+			}
 			continue
 		}
 		sess[o.Key] = o

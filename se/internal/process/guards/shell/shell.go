@@ -27,7 +27,7 @@ type Rules struct {
 }
 
 // Guard is the guard id of the shell rules; a refusal names guard.shell.<rule>.
-const Guard = "shell"
+const Guard = "shell."
 
 // FileRoute is the remedy every refusal names (DEC-U28 rule 1).
 const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
@@ -411,7 +411,7 @@ func texts(rule string) (expectation, remedy, reason string) {
 func refuse(rule, cause string) *msg.Verdict {
 	expectation, remedy, reason := texts(rule)
 	return &msg.Verdict{Allow: false, Cause: cause, Expectation: expectation, Remedy: remedy, Reason: reason,
-		Guard: Guard + "." + rule}
+		Guard: Guard + rule}
 }
 
 // FromInstall reads the rules' inputs from a value of install/record: the installed pwsh version

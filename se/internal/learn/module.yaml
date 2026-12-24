@@ -261,6 +261,7 @@ rules:
     fixed: the command stopped here, and nothing after it ran
   - id: lrn-024
     name: retro.report
+    doors: [write, command]
     level: block
     description: The answers of the person stand in the report of the retro, and later steps read them there. se_retro_answer writes them whole and checks each one.
     writes:
@@ -269,6 +270,7 @@ rules:
     remedy: call the tool se_retro_answer with the number of the issue where the person answered; without se-flow, with the words of the person
   - id: lrn-025
     name: git.retro
+    doors: [command]
     level: block
     description: A retro and its times are private, so no commit adds a retro report.
     expects: a commit adds no retro report (F57.h)

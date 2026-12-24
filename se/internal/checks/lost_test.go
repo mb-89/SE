@@ -88,7 +88,7 @@ func TestAJoinThatLosesWork(t *testing.T) {
 	}{
 		"nothing is lost":         {theirs: map[string]string{"a_test.go": added}, want: ""},
 		"a test":                  {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old}, want: "test TestNew"},
-		"a guard rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "guard rule git.two"},
+		"a rule":            {theirs: map[string]string{"se/a/module.yaml": two}, result: map[string]string{"se/a/module.yaml": ruleOf}, want: "error git.two"},
 		"what both had":           {result: map[string]string{"a_test.go": "-"}, want: "test TestOld"},
 		"one side took it away":   {ours: map[string]string{"a_test.go": "-"}, want: ""},
 		"it moved":                {theirs: map[string]string{"a_test.go": added}, result: map[string]string{"a_test.go": old, "b_test.go": "package a\n\nfunc TestNew(t *testing.T) {}\n"}, want: ""},

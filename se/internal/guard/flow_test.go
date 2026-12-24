@@ -83,7 +83,7 @@ func TestGuardFlow(t *testing.T) {
 		}
 	}
 	// A setting of the person for the project holds, as for every rule (DEC-U6).
-	check("work", "git push origin HEAD:main", "warn", level("git.flow-merge", "warn"))
+	check("work", "git push origin HEAD:main", "warn", level("git.flow-merge", "warning"))
 }
 
 var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"}

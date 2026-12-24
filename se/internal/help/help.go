@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -161,7 +162,7 @@ func Answer(es []Entry, question string) *msg.Answer {
 		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
 		return a
 	}
-	if hit := named(errid.Shown(low)); len(hit) > 0 { // a refusal names the rule by its name (ER1.2)
+	if hit := named(api.RuleID(low)); len(hit) > 0 { // a refusal names the rule by its name (ER1.2)
 		return one(hit)
 	}
 

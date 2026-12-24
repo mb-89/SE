@@ -149,7 +149,7 @@
     look:
       - told: 8
   want:
-    stdout_contains: ['rule.prc-016.level = off (session, person: spike, thrown away tomorrow)']
+    stdout_contains: ['guard.git.force-push = off (session, person: spike, thrown away tomorrow)']
   status: ready
   note: 'Each guard has its line with the reason.'
 - id: S3.1.u4.e2
@@ -169,7 +169,7 @@
   note: 'The remedy names what the person types.'
 - id: S3.1.u4.e3
   source: stories/story-03.1-change-how-se-behaves.md
-  text: 'shell: se cfg set rule.chk-120.level off --project --why "the old requirements have no examples yet" # expect: the guard is off for the project; `se.yaml` and the log have who, when and why'
+  text: 'shell: se cfg set guard.no-example off --project --why "the old requirements have no examples yet" # expect: the guard is off for the project; `se.yaml` and the log have who, when and why'
   serves: [S3.1.r4]
   level: system
   kind: api

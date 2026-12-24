@@ -27,7 +27,7 @@ func types() msg.Message {
 			map[string]any{"key": "tests.on", "schema": "bool | *false"},
 			map[string]any{"key": "plan.deadline", "schema": `string | *""`},
 		},
-		"sentinel": []any{map[string]any{"name": "git.force-push", "level": "block"}}}}
+		"rules": []any{map[string]any{"id": "prc-016", "name": "git.force-push", "level": "block", "doors": []any{"command"}}}}}
 }
 
 // serving gives the owner of a project on the manifest types, serving, and its clock.
@@ -337,8 +337,8 @@ func TestSetIsLoggedByItsKind(t *testing.T) {
 		{"", SetName, with(toProject("*.level", "warn"), "batch", true),
 			"shell operation cfg set *.level warn (project, by person, finding.level was off, rule.links.level was error): because"},
 		{"", ResetName, toProject("tests.quiet", nil), "shell operation cfg reset tests.quiet (project, by person, was 4): because"},
-		{"", SetName, toProject("rule.prc-016.level", "warn"),
-			"shell override cfg set rule.prc-016.level warn (project, by person, was block): because"},
+		{"", SetName, toProject("rule.prc-016.level", "warning"),
+			"shell override cfg set rule.prc-016.level warning (project, by person, was block): because"},
 	} {
 		before := len(x.h.Made())
 		if _, err := x.ask(c.chat, c.name, c.args); err != nil {
@@ -510,7 +510,7 @@ func TestAnotherToolsSectionIsNoSetting(t *testing.T) {
 
 // C13: a project from before the key project: goes on, and one finding says what to add.
 func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "rule.prc-016.level: {value: warn, why: x}\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "rule.prc-016.level: {value: warning, why: x}\n"})
 	var got []string
 	for _, m := range x.h.Read(FindingsName).Messages {
 		if f := m.(*msg.Finding); f.Rule == errid.SettingsNoMark.String() {

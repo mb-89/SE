@@ -133,7 +133,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 		t.Errorf("off: the log has no line of the let-through: %q", log)
 	}
 
-	x, _ = outsideWorld(t, setting("warn"))
+	x, _ = outsideWorld(t, setting("warning"))
 	a := guardWrite(t, x, "Write", "/etc/hosts")
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "sentinel rule files.outside warns") ||
 		!strings.Contains(a.Warnings[0].Cause, "/etc/hosts is outside the repository") {
@@ -173,7 +173,7 @@ func TestGuardOutsideLevelOfTheChat(t *testing.T) {
 	}
 }
 
-// #2943: the checks manifest declares files.outside, so rule.chk-122.level is a setting with the levels off, warn
+// #2943: the checks manifest declares files.outside, so rule.chk-122.level is a setting with the levels off, warning
 // and block, default block.
 func TestOutsideIsASentinelRule(t *testing.T) {
 	fsys, root := resolve.Builtin()
