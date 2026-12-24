@@ -47,7 +47,8 @@ Tests run with `se test`, never with `go test`. The file of a module is `se/inte
 1. **The test.** In `se/internal/<module>/`, write a test that calls your answer. See it red.
    `se/internal/help/contract_test.go` shows how a test gets a hub (`hubkit.New`).
 2. **The manifest.** In `module.yaml`, add the command under `commands`. It needs `name`, `purpose`, `request` and one or more of the `places`
-   `shell`, `session` and `tool`. Each input stands under `inputs`. With the place `session`, add `needs-agent: true` when the
+   `shell`, `session` and `tool`. Each input stands under `inputs`, and one that the command needs has
+   `required: true`. The contract of step 3 must say the same. With the place `session`, add `needs-agent: true` when the
    agent must judge something.
    Under `ports`, add the request: `<word>: {port: answer request answer, name: <module>/<word>}`.
 3. **The contract.** In `se/internal/msg/contracts.cue`, add `#requests: "<module>/<word>": #Question & {...}`. Copy the one of `help/ask`: `does` says
@@ -55,7 +56,7 @@ Tests run with `se test`, never with `go test`. The file of a module is `se/inte
 4. **An example.** In `examples.cue` of the module, add the same name with `commands: ["<command>"]` and one entry of
    `examples`, with an `ask` and what the `answer` must have. `from` and `given` can be left out: they name a line of a story, and the
    values of other modules that the answer reads.
-5. **The code.** Answer the request on the port of the module, as `Serve` in `se/internal/help/help.go` does:
+5. **The code.** Do you want an error of your own? Then do step 7 first, for the code names its constant. Answer the request on the port of the module, as `Serve` in `se/internal/help/help.go` does:
    `p.Answer("<module>/<word>", <function>)`. The function is a `func(ask msg.Message) ([]msg.Message, error)`. The `ask` is a `*msg.Request`
    with its `Args`, and the result holds one `*msg.Answer` with its `Text`. Each `Answer` gives a `stop`: the one of the module calls them all.
 6. **The lists.** These tests go red until the list beside each has the new command:

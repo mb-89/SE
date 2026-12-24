@@ -32,9 +32,7 @@ func TestRealAMessageIsChecked(t *testing.T) {
 		out, _ := io.ReadAll(res.Body)
 		return string(out)
 	}
-	began := time.Now()
 	end := post(map[string]any{"hook_event_name": "Stop", "last_assistant_message": "The page utilizes a cache."})
-	t.Logf("the hook took %v", time.Since(began))
 	next := post(map[string]any{"hook_event_name": "UserPromptSubmit", "prompt": "go on"})
 	if end != "{}" || !strings.Contains(next, "chk-011") {
 		t.Errorf("the end of the turn: %s\nthe next prompt: %s\nwant no word, then the hint", end, next)

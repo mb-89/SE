@@ -26,6 +26,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/errs.go doorsIn: t.read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/findings.go Blocking: x.Files.Read` | the file is there | It is the strict side: its findings stop the push. |
+| `checks/findings.go WrongDocuments: x.VCS.Tip` | there is a commit | It asks only why the list of the files failed. Unless no commit is there yet, that first error is told. |
 | `checks/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
 | `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
@@ -46,7 +47,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
-| `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
 | `items/index/findings.go NewReporter: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/index/findings.go NewReporter: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/index/findings.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
@@ -93,6 +93,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
 | `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
 | `sentinel/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `sentinel/look.go ask: at.VCS.Show` | the last commit has no se.yaml | It is the strict side: the owner of the settings puts nothing back while the commit seems another one, and SE tells the change. |
+| `sentinel/look.go hold: e.ask` | nothing wrong | Nobody keeps the text then, and the look after the call tells the change, and puts nothing back. |
 | `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
 | `sentinel/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `sentinel/look.go texts: f.List` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
@@ -117,10 +119,12 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
 | `sentinel/place.go outside: at.Files.Rel, 2 times` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
+| `sentinel/send.go matched: at.Files.List` | no file fits the pattern | The pattern stands for the file then. It does not read, so the call is refused. |
 | `sentinel/send.go pushes: g.Branch` | no branch is checked out | The push counts for origin then, as Git does it. |
-| `sentinel/send.go sends: at.Files.Look` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go sends: at.Files.Look, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
 | `sentinel/send.go sends: at.Files.Read, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
 | `sentinel/send.go sends: g.Remotes` | the text goes to the public GitHub | It is the strict side: the text is read for private data. |
+| `sentinel/shows.go Shows: shell.Split` | the line looked at something | In doubt SE says nothing on the words of the agent. The rule shell.unparsed refuses such a line before the call. |
 | `sentinel/verdict.go breaks: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `sentinel/verdict.go log: e.port.Call` | nothing wrong | The log marks its own gap. A verdict does not wait for it. |
