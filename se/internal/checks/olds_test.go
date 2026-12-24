@@ -11,7 +11,7 @@ import (
 )
 
 // A rule that comes into a project with work in it finds faults that nobody touched. Those that stood there at the last push
-// are warnings, and the others stop the push. Each rule at the level error says so with its field places. err.shape has none:
+// are warnings, and the others stop the push. Each rule at the level error says so with its field places. chk-023 has none:
 // it reads the code of SE alone, which has no old place left.
 func TestANewRuleSparesTheOldPlaces(t *testing.T) {
 	for _, r := range fileRules(nil) {
@@ -30,7 +30,7 @@ func TestAnOldPlaceStopsNoPush(t *testing.T) {
 	}{
 		"nothing changed":          {use, "{}\n", 0},
 		"one more use":             {use + "import web \"net/http\"\n", "{}\n", 1},
-		"the person set the level": {use, "rule.mod-001.level: error\n", 1},
+		"the person set the level": {use, "rule.chk-033.level: error\n", 1},
 		"it is right now":          {"package s\n", "{}\n", 0},
 	} {
 		x := ruleWorld(t, map[string]string{p: use, "se.yaml": "{}\n", "modules.yaml": blocked})
@@ -48,7 +48,7 @@ func TestAnOldPlaceStopsNoPush(t *testing.T) {
 		}
 		n := 0
 		for _, f := range r.Blocking {
-			if f.Rule == "mod-001" {
+			if f.Rule == "chk-033" {
 				n++
 			}
 		}
@@ -113,21 +113,21 @@ func spares(t *testing.T, rule string, cases []pastWorld, set func(*sio.IO)) {
 	}
 }
 
-// des-004: a contract with no user that stood there is old, also beside a new one; one that lost its user now is new.
+// chk-029: a contract with no user that stood there is old, also beside a new one; one that lost its user now is new.
 func TestContractWithNoUserOldPlaces(t *testing.T) {
 	const p = "ch6/contracts.json"
 	start := map[string]string{p: `{"contracts": {"C1": {"users": []}, "C2": {"users": ["A"]}}}`}
-	spares(t, "des-004", []pastWorld{
+	spares(t, "chk-029", []pastWorld{
 		{"nothing changed", start, nil, map[string]string{p: "warning"}},
 		{"a new one with no user", start, map[string]string{p: `{"contracts": {"C1": {"users": []}, "C2": {"users": ["A"]}, "C3": {"users": []}}}`}, map[string]string{p: "warning error"}},
 		{"one lost its user", start, map[string]string{p: `{"contracts": {"C1": {"users": []}, "C2": {"users": []}}}`}, map[string]string{p: "warning error"}},
 	}, nil)
 }
 
-// se-002: a stored file with no format line that stood there is old, also with other words in it; one that lost the line now is new.
+// chk-038: a stored file with no format line that stood there is old, also with other words in it; one that lost the line now is new.
 func TestNoFormatOldPlaces(t *testing.T) {
 	const p, bare, good = "docs/raid.md", "# Raid\n", "---\nformat: raid/1\n---\n"
-	spares(t, "se-002", []pastWorld{
+	spares(t, "chk-038", []pastWorld{
 		{"nothing changed", map[string]string{p: bare}, nil, map[string]string{p: "warning"}},
 		{"other words", map[string]string{p: bare}, map[string]string{p: bare + "More.\n"}, map[string]string{p: "warning"}},
 		{"the line went", map[string]string{p: good}, map[string]string{p: bare}, map[string]string{p: "error"}},
@@ -135,11 +135,11 @@ func TestNoFormatOldPlaces(t *testing.T) {
 	}, nil)
 }
 
-// mod-001: a use of another module's own thing that stood there is old; one more in the same file is new.
+// chk-033: a use of another module's own thing that stood there is old; one more in the same file is new.
 func TestBlockUseOldPlaces(t *testing.T) {
 	const p, old = "s/s.go", "package s\nimport \"net/http\"\n"
 	start := map[string]string{p: old, "modules.yaml": blocked}
-	spares(t, "mod-001", []pastWorld{
+	spares(t, "chk-033", []pastWorld{
 		{"nothing changed", start, nil, map[string]string{p: "warning"}},
 		{"a line above it", start, map[string]string{p: "// about s\n" + old}, map[string]string{p: "warning"}},
 		{"one more use", start, map[string]string{p: old + "import web \"net/http\"\n"}, map[string]string{p: "warning error"}},
@@ -148,11 +148,11 @@ func TestBlockUseOldPlaces(t *testing.T) {
 	}, nil)
 }
 
-// tst-002: an entry of a contract that had no test is old; one whose test goes now, or that comes now, is new.
+// chk-035: an entry of a contract that had no test is old; one whose test goes now, or that comes now, is new.
 func TestUntestedOldPlaces(t *testing.T) {
 	const p, q = "ch6/contracts.json", "a_test.go"
 	start := map[string]string{p: `{"contracts": {"C1": {"uses": ["a", "b"], "users": ["A"]}}}`, q: "package a\n\n// serves: C1.u1\n"}
-	spares(t, "tst-002", []pastWorld{
+	spares(t, "chk-035", []pastWorld{
 		{"nothing changed", start, nil, map[string]string{p: "warning"}},
 		{"a new use", start, map[string]string{p: `{"contracts": {"C1": {"uses": ["a", "b", "c"], "users": ["A"]}}}`}, map[string]string{p: "warning error"}},
 		{"the test lost its line", start, map[string]string{q: "package a\n"}, map[string]string{p: "error warning"}},
@@ -160,7 +160,7 @@ func TestUntestedOldPlaces(t *testing.T) {
 	}, nil)
 }
 
-// tst-003: a module whose suite did not pass at the last push is old in each file that nobody touched, and new in one that
+// chk-036: a module whose suite did not pass at the last push is old in each file that nobody touched, and new in one that
 // changed; one that the change itself made stale is new.
 func TestStaleSuiteOldPlaces(t *testing.T) {
 	const p, q = "gitio/g.go", "gitio/h.go"
@@ -174,20 +174,20 @@ func TestStaleSuiteOldPlaces(t *testing.T) {
 			}}
 		}
 	}
-	spares(t, "tst-003", []pastWorld{
+	spares(t, "chk-036", []pastWorld{
 		{"nothing changed", start, nil, map[string]string{p: "warning", q: "warning"}},
 		{"one file changed", start, change, map[string]string{p: "error", q: "warning"}},
 	}, staleWhen("another text"))
-	spares(t, "tst-003", []pastWorld{{"stale by the change", start, change, map[string]string{p: "error", q: "error"}}}, staleWhen(start[p]))
+	spares(t, "chk-036", []pastWorld{{"stale by the change", start, change, map[string]string{p: "error", q: "error"}}}, staleWhen(start[p]))
 }
 
-// ids-001: two files with one ID that stood there are old; an ID that two files share only now is new, also where the finding
+// chk-025: two files with one ID that stood there are old; an ID that two files share only now is new, also where the finding
 // stands on the file that nobody touched.
 func TestDuplicateIDOldPlaces(t *testing.T) {
 	item := func(id string) string { return "---\nid: " + id + "\nkind: story\n---\n" }
 	both := map[string]string{"a.md": item("Story 1"), "b.md": item("Story 1")}
 	apart := map[string]string{"a.md": item("Story 1"), "b.md": item("Story 2")}
-	spares(t, "ids-001", []pastWorld{
+	spares(t, "chk-025", []pastWorld{
 		{"nothing changed", both, nil, map[string]string{"b.md": "warning"}},
 		{"other words", both, map[string]string{"b.md": item("Story 1") + "More.\n"}, map[string]string{"b.md": "warning"}},
 		{"one more", both, map[string]string{"c.md": item("Story 1")}, map[string]string{"b.md": "warning", "c.md": "error"}},

@@ -43,7 +43,10 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"lsp": func(sio.IO, []string, cli.Term) cli.Answer { // the program itself serves it, with no word after it (cmd/se/lsp.go)
+			return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
+		},
 		"mcp":         serveMCP,
 		"release-run": releaseRun,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
@@ -204,6 +207,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
+	}
+	if ps := below(x, args); len(ps) > 0 {
+		return each(args, ps, stdin, stdout, stderr, x)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -468,7 +474,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// Suspects tells the agent the open looks with the person's prompt (trc-002): the person changed a text by hand, and asks
+// Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks
 // for something else. "" for none.
 func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {

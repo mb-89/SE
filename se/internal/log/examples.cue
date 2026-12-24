@@ -4,7 +4,7 @@ package msg
 
 #requests: "log/append": {
 	examples: "an operation": {
-		ask: {session: "s-41", kind: "operation", text: "cfg set finding.no-example warn"}
+		ask: {session: "s-41", kind: "operation", text: "cfg set rule.chk-001.level warn"}
 	}
 }
 

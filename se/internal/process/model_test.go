@@ -114,7 +114,7 @@ func TestUndeclaredParameterRefused(t *testing.T) {
 		t.Fatalf("findings = %d, want 1: %+v", len(fs), fs)
 	}
 	f := fs[0]
-	if f.Rule != "process.param" || f.Severity != "error" || f.Path != "ch7/uses.cue" || f.Line != 3 {
+	if f.Rule != "prc-003" || f.Severity != "error" || f.Path != "ch7/uses.cue" || f.Line != 3 {
 		t.Errorf("finding = %+v", f)
 	}
 	if f.Cause != "ch7/gate sets reviewer, which Gate does not declare" {

@@ -45,8 +45,8 @@ const findingsSet = "findings/checks"
 
 // found gives a finding of severity on a line of path.
 func found(path string, line int, severity string) *msg.Finding {
-	return &msg.Finding{ID: fmt.Sprintf("doc-001@%s:%d", path, line), Rule: "doc-001", Severity: severity, Path: path,
-		Line: line, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help doc-001"}
+	return &msg.Finding{ID: fmt.Sprintf("chk-030@%s:%d", path, line), Rule: "chk-030", Severity: severity, Path: path,
+		Line: line, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help chk-030"}
 }
 
 // endsAfter is the bucket of a writer that ends after its next puts.

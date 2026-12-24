@@ -10,6 +10,7 @@ sedoc|doc patch|change an SE document by a JSON Patch, all or nothing|shell=appl
 sedoc|doc render|write the standalone HTML page of an SE document|shell=writes the page and prints its path;tool=writes the page and gives its path
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
+settings|cfg renew|write the old keys of se.yaml as SE names them now|shell=renews the keys and prints each one
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
 vc|id|take new unique IDs of a prefix, such as REQ or RSK|shell=prints the new IDs, one per line;tool=gives the agent new IDs of the prefix
 work|next|propose the next step toward the goal, with its reason|session=gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names;shell=prints the proposed step and its reason;tool=gives the agent the next step for its role; in a project that se-flow manages, the call that gives it

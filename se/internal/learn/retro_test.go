@@ -221,7 +221,7 @@ func TestOverhaulMeasuresTheRepository(t *testing.T) {
 		"PRINCIPLES.md":            "- **Pure functions.** x\n- **Be kind.** y\n",
 		"app/go.mod":               "module app\n",
 		"app/io/io.go":             "package io\n\ntype Files interface{ Read(p string) ([]byte, error) }\n",
-		"app/io/files/module.yaml": "template: manifest/1\nelement: files\ndoor:\n  leads: [files]\n",
+		"app/io/files/module.yaml": "template: manifest/1\nelement: files\nshort: fil\ndoor:\n  leads: [files]\n",
 		"app/run/run.go":           "package run\n\nimport \"app/io\"\n\nfunc Run(f io.Files, n int) {\n\tif n > 1 {\n\t\t_, _ = f.Read(\"a\")\n\t}\n}\n",
 		"app/legacy/x.go":          "package legacy\n",
 	}

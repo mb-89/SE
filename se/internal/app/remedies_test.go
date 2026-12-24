@@ -407,7 +407,7 @@ func TestSettingsRefusalShowsItsID(t *testing.T) {
 	daemon(t, x)
 	defer answering(t, x)()
 	code, _, errs := run(x, "", "cfg", "get", "no.such.key")
-	if want := "se: refused: settings.key.unknown: no setting has the key no.such.key"; code != 2 || !strings.HasPrefix(errs, want) {
+	if want := "se: refused: cfg-008: no setting has the key no.such.key"; code != 2 || !strings.HasPrefix(errs, want) {
 		t.Errorf("%d %q; want 2 and %q", code, errs, want)
 	}
 }

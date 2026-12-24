@@ -15,7 +15,7 @@ import (
 )
 
 // This is the SE release this build carries.
-const This = "7.3.0"
+const This = "7.4.0"
 
 // Real is the release this build carries, and the minimum version of each package it requires. Other releases
 // (GitHub) are not offered yet.
@@ -41,7 +41,7 @@ func (Real) Program(name string) ([]byte, error) {
 }
 
 // Fake offers the SE releases and the package versions a test names (C22 fake). With none named it offers SE
-// 7.3.0, the release of this build, and one version of each package SE installs.
+// 7.4.0, the release of this build, and one version of each package SE installs.
 type Fake struct {
 	Releases []string            // SE releases
 	Packages map[string][]string // package versions

@@ -2,7 +2,7 @@ package vc
 
 // The ID service (VC2.5, DEC-U85): unique IDs for a known prefix, atomic and offline. An ID is the prefix, a dash
 // and a random body in Crockford base32. It is checked against every ID the machine knows: the working tree and
-// all local branches. Two machines that never met can draw one ID; the check ids-001 finds it when they merge.
+// all local branches. Two machines that never met can draw one ID; the check chk-025 finds it when they merge.
 
 import (
 	"crypto/rand"
@@ -32,7 +32,7 @@ const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const MaxTake = 100
 
 // Ledger is the file of the IDs that Take gave on this machine (VC2.6 I5): one ID per line, machine-local. The rule
-// ids-002 finds an item ID of a known prefix that it does not hold.
+// chk-026 finds an item ID of a known prefix that it does not hold.
 const Ledger = ".se/ids.local"
 
 // ledgerHead is the first line of the ledger.

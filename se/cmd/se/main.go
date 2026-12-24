@@ -54,6 +54,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
 		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
 	}
+	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
+		os.Exit(serveLSP(env))
+	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
@@ -186,7 +189,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
-				for _, a := range app.Answerers() {
+				for _, a := range answerers() {
 					startAnswers(mem, env, top, b, a)
 				}
 				startItems(mem, env, top, b, false)
@@ -209,11 +212,11 @@ const IdleEnv = "SE_HUB_IDLE"
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
 	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
-	for _, a := range app.Answerers() {
+	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
 	}
 	x := installed(env)
-	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port,
+	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
 	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {

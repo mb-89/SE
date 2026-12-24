@@ -48,19 +48,19 @@ func TestRefusalLineHasID(t *testing.T) {
 		a    Answer
 		line string
 	}{
-		{Refuse(errid.ToolsNoGo, "c", "r"), "se: refused: tools.no-go: c; remedy: r\n"},
-		{Fail(errid.ToolsNoGo, "c", "r"), "se: critical: tools.no-go: c; remedy: r\n"},
+		{Refuse(errid.ToolsNoGo, "c", "r"), "se: refused: cli-003: c; remedy: r\n"},
+		{Fail(errid.ToolsNoGo, "c", "r"), "se: critical: cli-003: c; remedy: r\n"},
 		{Refuse(nil, "c", "r"), "se: refused: c; remedy: r\n"},
-		{RefuseAll(errid.LandPushBlocked, "stop it", "r", []Note{{ID: errid.ToolsNoGo, Cause: "c", Remedy: "r"}}), "se: refused: tools.no-go: c; remedy: r\n"},
+		{RefuseAll(errid.LandPushBlocked, "stop it", "r", []Note{{ID: errid.ToolsNoGo, Cause: "c", Remedy: "r"}}), "se: refused: cli-003: c; remedy: r\n"},
 		{RefuseAll(errid.LandPushBlocked, "stop it", "r", []Note{{ID: errid.ToolsNoGo, Cause: "c", Remedy: "r"}, {Cause: "d", Remedy: "s"}}),
-			"se: refused: land.push.blocked: 2 errors stop it; remedy: r\n  1. tools.no-go: c; remedy: r\n  2. d; remedy: s\n"},
+			"se: refused: chk-048: 2 errors stop it; remedy: r\n  1. cli-003: c; remedy: r\n  2. d; remedy: s\n"},
 	} {
 		var out, errs strings.Builder
 		if c.a.Write("x", &out, &errs); errs.String() != c.line {
 			t.Errorf("%q; want %q", errs.String(), c.line)
 		}
 	}
-	if e := Refuse(errid.ToolsNoGo, "c", "r").Event("pre-tool"); e.Reason != "se: refused: tools.no-go: c" || e.Remedy != "r" {
+	if e := Refuse(errid.ToolsNoGo, "c", "r").Event("pre-tool"); e.Reason != "se: refused: cli-003: c" || e.Remedy != "r" {
 		t.Errorf("the reason of the hook: %+v", e)
 	}
 }

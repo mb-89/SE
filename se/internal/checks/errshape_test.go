@@ -11,8 +11,8 @@ import (
 func plantErr() map[string]string {
 	const head = "package plant\n\nimport (\n\t\"se/internal/cli\"\n\t\"se/internal/errid\"\n)\n\n"
 	return map[string]string{
-		"se/internal/plant/module.yaml": "template: manifest/1\nelement: plant\ncode: [internal/plant]\n" +
-			"errors:\n  - {id: plant.taken, description: d, remedy: r}\n",
+		"se/internal/plant/module.yaml": "template: manifest/1\nelement: plant\nshort: pla\ncode: [internal/plant]\n" +
+			"errors:\n  - {id: pla-001, name: plant.taken, description: d, remedy: r, level: error, fixed: f}\n",
 		"se/internal/plant/door.go":       head + "func no(id errid.ID, cause string) cli.Answer { return cli.Refuse(id, cause, \"r\") }\n",
 		"se/internal/plant/p.go":          head + "var a = no(errid.PlantTaken, \"\")\n",
 		"se/internal/plant/p_test.go":     head + "var b = cli.Refuse(errid.ID{}, \"c\", \"\")\n",
@@ -55,7 +55,7 @@ func TestErrShapeIsARule(t *testing.T) {
 	}
 	x := ruleWorld(t, plantErr())
 	for p, want := range map[string]string{"se/internal/plant/p.go": "", "se/internal/plant/door.go": "", "se/internal/plant/p_test.go": "",
-		"se/internal/plant/testdata/x.go": "", "se/internal/plant/bare.go": "err.shape:no module registers the error errid.PlantNew"} {
+		"se/internal/plant/testdata/x.go": "", "se/internal/plant/bare.go": "chk-023:no module registers the error errid.PlantNew"} {
 		if got := errsOf([]string{rulesOf(t, x, p)}); got != want {
 			t.Errorf("%s: %q; want %q", p, got, want)
 		}
@@ -93,7 +93,7 @@ func TestGroupedTellsTheErrors(t *testing.T) {
 		fs = append(fs, Finding{Rule: ErrRule, Severity: "warning", Path: "a" + itoa(i) + ".go"})
 	}
 	got := grouped(append(fs, Finding{Rule: ErrRule, Severity: "error", Path: "b.go"}))
-	if !strings.Contains(got, itoa(maxListed+1)+" err.shape warning") || !strings.Contains(got, "1 err.shape error") {
+	if !strings.Contains(got, itoa(maxListed+1)+" chk-023 warning") || !strings.Contains(got, "1 chk-023 error") {
 		t.Errorf("%s", got)
 	}
 }

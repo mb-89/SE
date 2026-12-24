@@ -32,12 +32,12 @@ func TestFakedSystemNamesWhy(t *testing.T) {
 // tools.build-failed, each with a cause and a remedy.
 func TestToolIDsRenamed(t *testing.T) {
 	cases := map[string]func(r *rig) string{
-		"tools.not-built": func(r *rig) string { return "nothing" },
-		"tools.no-go": func(r *rig) string {
+		"cli-002": func(r *rig) string { return "nothing" },
+		"cli-003": func(r *rig) string {
 			r.programs.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "go: not found"} })
 			return "demo"
 		},
-		"tools.build-failed": func(r *rig) string { r.broken = "main.go:3: syntax error"; return "demo" },
+		"cli-004": func(r *rig) string { r.broken = "main.go:3: syntax error"; return "demo" },
 	}
 	for id, set := range cases {
 		r := newRig(t)

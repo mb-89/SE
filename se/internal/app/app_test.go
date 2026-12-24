@@ -15,6 +15,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,6 +26,8 @@ import (
 	"se/internal/items"
 	"se/internal/learn"
 	"se/internal/msg"
+	"se/internal/pages"
+	"se/internal/pages/data"
 	"se/internal/process"
 	"se/internal/settings"
 	"se/internal/state"
@@ -119,7 +122,9 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 	}
 	x.Hub = busOf(t, x)
 	var stops []func()
-	for _, a := range Answerers() {
+	for _, a := range append(Answerers(), // and those that the daemon adds
+		On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
 		s, err := a.Serve(x)
 		if err != nil {
 			t.Fatalf("the answers of %s: %v", a.Module, err)
@@ -211,7 +216,7 @@ func TestFindingsToTheAgent(t *testing.T) {
 		`"tool_input": {"file_path": "ch6/contracts.json", "content": "x"}}`
 	code, out, _ := run(x, ev, "hook", "PostToolUse")
 	if code != 0 || !strings.HasPrefix(out, `{"hookSpecificOutput":`) || !strings.Contains(out, `"additionalContext":"1 finding\n`) ||
-		!strings.Contains(out, "des-004") {
+		!strings.Contains(out, "chk-029") {
 		t.Fatalf("%d %q", code, out)
 	}
 }
@@ -246,18 +251,18 @@ func read(tree *files.Fake, p string) string {
 }
 
 // Finding 5 of the wave 2 review (C06 error 1, CR-6 E7): a setting set while the op log cannot be written is used and
-// raises no critical finding se-004; the se-003 finding keeps the time of the first unwritten line.
+// raises no critical finding se-004; the chk-039 finding keeps the time of the first unwritten line.
 func TestSetWhileTheOpLogFails(t *testing.T) {
 	x, tree := world(t, true)
 	if err := tree.Mkdir(".se/op.log"); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errs := typed(x, "set rule.tst-002.level warning"); code != 0 || !strings.Contains(out, "set for this chat") {
+	if code, out, errs := typed(x, "set rule.chk-035.level warning"); code != 0 || !strings.Contains(out, "set for this chat") {
 		t.Fatalf("set: %d %q %q", code, out, errs)
 	}
 	x.Clock = clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if _, out, errs := run(x, "", "config", "show"); !strings.Contains(out, "rule.tst-002.level = warning (chat") {
+	if _, out, errs := run(x, "", "config", "show"); !strings.Contains(out, "rule.chk-035.level = warning (chat") {
 		t.Fatalf("show: %q %q", out, errs)
 	}
 	f := findingsOf(x)
@@ -266,25 +271,25 @@ func TestSetWhileTheOpLogFails(t *testing.T) {
 	}
 }
 
-// Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the se-003 finding; a
+// Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the chk-039 finding; a
 // settings layer is read as it is on disk.
 func TestOpLogGapAfterRepair(t *testing.T) {
 	x, tree := world(t, true)
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
-	if err := checks.Apply(x, []api.Finding{{Rule: "se-003", Path: ".se/op.log", Severity: "critical",
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: \"warning\"\n"))
+	if err := checks.Apply(x, []api.Finding{{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
 		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
 	run(x, "", "mode")
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	_, out, errs := run(x, "", "config", "show")
-	if f := findingsOf(x); !strings.Contains(out, "rule.tst-002.level = warning (chat") ||
+	if f := findingsOf(x); !strings.Contains(out, "rule.chk-035.level = warning (chat") ||
 		strings.Contains(f, "se-00") {
 		t.Fatalf("show: %q %q; findings %s", out, errs, f)
 	}
 	// a hand edit applies at the next read, with no finding (C04 use 6)
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"info\"\n"))
-	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "rule.tst-002.level = info (chat") ||
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: \"info\"\n"))
+	if _, out, _ := run(x, "", "config", "show"); !strings.Contains(out, "rule.chk-035.level = info (chat") ||
 		strings.Contains(findingsOf(x), "se-00") {
 		t.Fatalf("hand edit: %q", out)
 	}
@@ -306,33 +311,33 @@ func TestHandCommittedSettings(t *testing.T) {
 	}
 }
 
-// Finding 18 of the wave 2 review (C05, CR-6 E3): SE's own rules se-001 to se-005 have rule.<id>.on and
+// Finding 18 of the wave 2 review (C05, CR-6 E3): SE's own rules chk-037 to chk-040 have rule.<id>.on and
 // rule.<id>.level settings. A break of the prose rules is a warning (CR-13 #829: SE checks them itself).
 func TestOwnRules(t *testing.T) {
 	s := schema()
-	for _, id := range []string{"se-001", "se-002", "se-003", "se-005", "se-006"} {
+	for _, id := range []string{"chk-037", "chk-038", "chk-039", "chk-040", "chk-041"} {
 		if s["rule."+id+".on"] != true || s["rule."+id+".level"] == nil {
 			t.Errorf("%s: no settings", id)
 		}
 	}
-	for id, want := range map[string]string{"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning", "se-006": "warning"} {
+	for id, want := range map[string]string{"chk-037": "warning", "chk-038": "error", "chk-039": "warning", "chk-040": "warning", "chk-041": "warning"} {
 		if got := s["rule."+id+".level"]; got != want {
 			t.Errorf("%s: level %v", id, got)
 		}
 	}
 	x, tree := world(t, true)
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nWe leverage it.\n"))
-	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "doc-003 warning") {
+	if code, out, errs := run(x, "", "check", "docs/a.md"); code != 0 || !strings.Contains(out, "chk-011 warning") {
 		t.Fatalf("prose: %d %q %q", code, out, errs)
 	}
 	if f := findingsOf(x); !strings.Contains(f, `"warning"`) || strings.Contains(f, "critical") {
 		t.Fatalf("findings: %s", f)
 	}
-	// the person's settings: se-001 off, se-003 at error
+	// the person's settings: chk-037 off, chk-039 at error
 	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	for _, kv := range [][2]string{{"rule.se-001.on", "false"}, {"rule.se-003.level", "error"}} {
+	for _, kv := range [][2]string{{"rule.chk-037.on", "false"}, {"rule.chk-039.level", "error"}} {
 		if code, _, errs := run(x, "", "config", "set", kv[0], kv[1], "--project", "--reason", "r"); code != 0 {
 			t.Fatalf("set %s: %q", kv[0], errs)
 		}
@@ -341,7 +346,7 @@ func TestOwnRules(t *testing.T) {
 	tree.Delete(".se/op.log")
 	_ = tree.Mkdir(".se/op.log")
 	run(x, "", "check", "docs/a.md")
-	if f := findingsOf(x); strings.Contains(f, "se-001") || !strings.Contains(f, `"se-003"`) ||
+	if f := findingsOf(x); strings.Contains(f, "chk-037") || !strings.Contains(f, `"chk-039"`) ||
 		!strings.Contains(f, `"error"`) {
 		t.Fatalf("with settings: %s", f)
 	}
@@ -368,7 +373,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	}
 	run(x, "", "state")
 	run(x, "", "config", "show")
-	if f := findingsOf(x); !strings.Contains(f, "se-005") {
+	if f := findingsOf(x); !strings.Contains(f, "chk-040") {
 		t.Fatalf("the commands did not report them: %s", f)
 	}
 	tree.Delete(".se/op.log")
@@ -376,11 +381,11 @@ func TestReadsKeepNoFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = learn.Log(x, "cli", "se mode", "ok")
-	if f := findingsOf(x); strings.Contains(f, "se-003") {
+	if f := findingsOf(x); strings.Contains(f, "chk-039") {
 		t.Fatalf("a log line kept a finding: %s", f)
 	}
 	run(x, "", "mode")
-	if f := findingsOf(x); !strings.Contains(f, "se-003") {
+	if f := findingsOf(x); !strings.Contains(f, "chk-039") {
 		t.Fatalf("the command did not report it: %s", f)
 	}
 }
@@ -400,7 +405,7 @@ func TestOneLogLinePerCommand(t *testing.T) {
 	}
 }
 
-// Finding 14 of the wave 2 review (C43 use 4, F10): SE failed -> exit 1 and a warning se-006 (CR-11 K8), which a
+// Finding 14 of the wave 2 review (C43 use 4, F10): SE failed -> exit 1 and a warning chk-041 (CR-11 K8), which a
 // release reads; the command that works again closes it. A folder where the register must be is such a failure; a model SE
 // cannot read is the file's fault, a refusal (finding 11 of the wave 3 review).
 func TestFailureKeepsAFinding(t *testing.T) {
@@ -409,11 +414,11 @@ func TestFailureKeepsAFinding(t *testing.T) {
 	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 1 || !strings.Contains(errs, "se: critical: ") {
 		t.Fatalf("%d %q", code, errs)
 	}
-	if f := findingsOf(x); !strings.Contains(f, `"se-006"`) || !strings.Contains(f, "se raid") {
+	if f := findingsOf(x); !strings.Contains(f, `"chk-041"`) || !strings.Contains(f, "se raid") {
 		t.Fatalf("findings: %s", f)
 	}
 	tree.Delete("docs/raid.md/x")
-	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(findingsOf(x), "se-006") {
+	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(findingsOf(x), "chk-041") {
 		t.Fatalf("again: %d %q; findings %s", code, errs, findingsOf(x))
 	}
 	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: {\n\t\"6.1\": #Step & {name: \"I\"}\n\tbad: \n}\n"))
@@ -469,11 +474,11 @@ func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
 	}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n\nSee [the plan](missing.md).\n"))
 	code, out, errs := run(x, "", "kickoff")
-	if code != 0 || !strings.Contains(out, "committed") || !strings.Contains(out, "ch6/goals.md:3: ") || !strings.Contains(out, "(doc-001)") ||
-		strings.Contains(out, "trc-001") {
+	if code != 0 || !strings.Contains(out, "committed") || !strings.Contains(out, "ch6/goals.md:3: ") || !strings.Contains(out, "(chk-030)") ||
+		strings.Contains(out, "chk-028") {
 		t.Errorf("se kickoff: %d %q %q; want the commit and the broken link", code, out, errs)
 	}
-	if got := findingsOf(x); !strings.Contains(got, "doc-001") {
+	if got := findingsOf(x); !strings.Contains(got, "chk-030") {
 		t.Errorf("the open findings: %s; want the broken link", got)
 	}
 }
@@ -700,7 +705,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		x, tree := places(t)[name]()
 		before := tree.Snapshot()
 		check := func(what string, code int, errs string) {
-			if code != 2 || !strings.HasPrefix(errs, "se: refused: state.foreign: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
+			if code != 2 || !strings.HasPrefix(errs, "se: refused: cfg-033: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
 				!strings.HasSuffix(errs, want+"\n") {
 				t.Errorf("%s, %s: %d %q", name, what, code, errs)
 			}
@@ -758,9 +763,9 @@ func TestCorrection(t *testing.T) {
 // CR-13 #815: a leading `--chat <id>` names the agent's chat as SE_CHAT does; after the command it is refused.
 func TestChatOption(t *testing.T) {
 	x, tree := world(t, true)
-	_ = tree.Seed(".se/sessions/c9.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
+	_ = tree.Seed(".se/sessions/c9.yaml", []byte("rule.chk-035.level: \"warning\"\n"))
 	if code, out, errs := run(x, "", "--chat", "c9", "config", "show"); code != 0 ||
-		!strings.Contains(out, "rule.tst-002.level = warning (chat") {
+		!strings.Contains(out, "rule.chk-035.level = warning (chat") {
 		t.Fatalf("leading: %d %q %q", code, out, errs)
 	}
 	if code, _, errs := run(x, "", "--chat", "c9", "config", "set", "rule.x.on", "false"); code != 2 ||

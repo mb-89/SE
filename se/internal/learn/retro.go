@@ -454,7 +454,7 @@ func setting(x sio.IO, key string) (value any, scope string) {
 	return v.Value, v.Scope
 }
 
-// switchedOff names each rule switched off in the project (F22): "rule.doc-003.on (project)".
+// switchedOff names each rule switched off in the project (F22): "rule.chk-031.on (project)".
 func switchedOff(x sio.IO, rules []string) []string {
 	var out []string
 	for _, id := range rules {

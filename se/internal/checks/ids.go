@@ -4,11 +4,12 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/vc"
 )
 
-// duplicateID is ids-001 (VC2.5 U5): two Markdown files of the project hold one ID. Two machines or branches that
+// duplicateID is chk-025 (VC2.5 U5): two Markdown files of the project hold one ID. Two machines or branches that
 // never met can draw one ID; the check finds it when their work meets. The finding is on the newer file, by its
 // first commit: that one gets a new ID. The item index says which files hold it.
 func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
@@ -16,7 +17,7 @@ func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if id == "" {
 		return nil
 	}
-	ps := t.same("ids-001", id)
+	ps := t.same(string(errid.IdTwice), id)
 	if len(ps) < 2 || ps[0] == p || !slices.Contains(ps, p) {
 		return nil
 	}
@@ -26,7 +27,7 @@ func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 			"), and change the links to it"}}
 }
 
-// notTaken is ids-002 (VC2.6 I5): an item ID of a known prefix that the ID service did not give on this machine.
+// notTaken is chk-026 (VC2.6 I5): an item ID of a known prefix that the ID service did not give on this machine.
 // It checks the files changed since HEAD only: a committed file was checked when it changed, and another machine's
 // IDs are in its own ledger. With no ledger (se id never ran here), nothing is checked.
 func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
@@ -40,7 +41,7 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	if ours, err := vc.TakenPrefix(x.Files, id); !ours {
-		t.miss("ids-002", err)
+		t.miss(string(errid.IdByHand), err)
 		return nil
 	}
 	pre, _, _ := strings.Cut(id, "-")
@@ -55,11 +56,11 @@ func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
 		t.idRead = true
 		var err error
 		if t.ledger, err = vc.Taken(x.Files); t.ledger == nil {
-			t.miss("ids-002", err)
+			t.miss(string(errid.IdByHand), err)
 			return nil, nil // nothing to check against, so Git is not asked what changed
 		}
 		ch, _, err := sinceHead(x.VCS)
-		t.miss("ids-002", err)
+		t.miss(string(errid.IdByHand), err)
 		t.changed = map[string]bool{}
 		for _, p := range ch {
 			t.changed[p] = true

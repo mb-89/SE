@@ -50,17 +50,16 @@ func TestItemFindingsPerField(t *testing.T) {
 	rep.Templates(requirementTemplates(t, "!"))
 	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
-	want := []string{"items.field-missing@docs/F1.md#verification", "items.field-unknown@docs/F1.md#color",
-		"items.field-value@docs/F1.md#title"}
+	want := []string{"itm-005@docs/F1.md#title", "itm-006@docs/F1.md#color", "itm-007@docs/F1.md#verification"}
 	if !slices.Equal(ids(fs), want) {
 		t.Fatalf("findings/items: %v; want %v", ids(fs), want)
 	}
-	for id, line := range map[string]int{want[1]: 4, want[2]: 3} {
+	for id, line := range map[string]int{want[1]: 4, want[0]: 3} {
 		if fs[id].Line != line {
 			t.Errorf("%s: line %d; want %d", id, fs[id].Line, line)
 		}
 	}
-	if f := fs[want[2]]; !strings.Contains(f.Cause, "7") || !strings.Contains(f.Cause, "string") {
+	if f := fs[want[0]]; !strings.Contains(f.Cause, "7") || !strings.Contains(f.Cause, "string") {
 		t.Errorf("the value finding: %q; want what the item has and what the template allows", f.Cause)
 	}
 	for _, f := range fs {
@@ -76,7 +75,7 @@ func TestUnknownTemplate(t *testing.T) {
 	w.commit()
 	r, _ := templateRig(t, w)
 	fs, _ := r.findings()
-	id := "items.template-unknown@docs/A1.md"
+	id := "itm-004@docs/A1.md"
 	if !slices.Equal(ids(fs), []string{id}) {
 		t.Fatalf("findings/items: %v; want %s", ids(fs), id)
 	}
@@ -94,7 +93,7 @@ func TestVersionedTemplateName(t *testing.T) {
 	w.commit()
 	r, _ := templateRig(t, w)
 	fs, _ := r.findings()
-	if want := []string{"items.field-value@docs/F2.md#title"}; !slices.Equal(ids(fs), want) {
+	if want := []string{"itm-005@docs/F2.md#title"}; !slices.Equal(ids(fs), want) {
 		t.Errorf("findings/items: %v; want %v", ids(fs), want)
 	}
 }
@@ -162,20 +161,61 @@ func TestCardItemChecksThroughTheGate(t *testing.T) {
 	w.commit()
 	r, _ := templateRig(t, w)
 	fs, _ := r.findings()
-	want := []string{"items.field-missing@docs/PS2.6.md#estimate_min", "items.field-unknown@docs/PS2.6.md#color",
-		"items.field-value@docs/PS2.6.md#kind"}
+	want := []string{"itm-005@docs/PS2.6.md#kind", "itm-006@docs/PS2.6.md#color", "itm-007@docs/PS2.6.md#estimate_min"}
 	if !slices.Equal(ids(fs), want) {
 		t.Fatalf("findings/items: %v; want %v", ids(fs), want)
 	}
-	for id, line := range map[string]int{want[1]: 12, want[2]: 5} {
+	for id, line := range map[string]int{want[1]: 12, want[0]: 5} {
 		if fs[id].Line != line {
 			t.Errorf("%s: line %d; want %d", id, fs[id].Line, line)
 		}
 	}
-	if f := fs[want[2]]; !strings.Contains(f.Cause, `"story"`) || !strings.Contains(f.Remedy, "kind") {
+	if f := fs[want[0]]; !strings.Contains(f.Cause, `"story"`) || !strings.Contains(f.Remedy, "kind") {
 		t.Errorf("the value finding: %q / %q; want what the item has, and a remedy", f.Cause, f.Remedy)
 	}
 	for _, f := range fs {
 		q5(t, f)
+	}
+}
+
+// L12 of CK6.1 (DEC-8b): what the editor checks of a text is what the Reporter finds of the file, for each kind of fault.
+func TestCheckTextIsTheReportersCheck(t *testing.T) {
+	texts := map[string]string{
+		"docs/F1.md": "---\nid: F1\ntitle: 7\ncolor: red\ntemplate: requirement\n---\nBody.\n",
+		"docs/F2.md": "---\nid: F2\ntitle: Pump\nverification: test\ntemplate: requirement\n---\n",
+		"docs/F3.md": "---\nid: [\n---\n",
+		"docs/F4.md": "---\nid: F4\ntemplate: pump\n---\n",
+		"docs/F5.md": "# No front matter\n",
+		"docs/F6.md": "---\nid: F6\ntemplate: se-std/none\n---\n",
+	}
+	w := newWorld(t)
+	for p, s := range texts {
+		w.seed(p, s)
+	}
+	w.commit()
+	x, _ := w.start()
+	set := requirementTemplates(t, "!")
+	rep := NewReporter(w.port)
+	rep.Templates(set)
+	fs, _ := watchWith(t, w, x, rep).findings()
+	n := 0
+	for p, s := range texts {
+		got := CheckText(p, []byte(s), set, nil)
+		n += len(got)
+		for _, f := range got {
+			o := fs[f.ID]
+			if o != nil { // the stamps of the hub
+				f.Type, f.V, f.At, f.Source = o.Type, o.V, o.At, o.Source
+			}
+			if o == nil || *o != f {
+				t.Errorf("%s\n the text says %+v\n the reporter %+v", p, f, fs[f.ID])
+			}
+		}
+		if p == "docs/F3.md" && len(CheckText(p, []byte(s), nil, nil)) != 1 || p == "docs/F1.md" && CheckText(p, []byte(s), nil, nil) != nil {
+			t.Errorf("%s with no set", p)
+		}
+	}
+	if n != len(fs) || n < 5 {
+		t.Errorf("the texts have %d findings, the reporter %d", n, len(fs))
 	}
 }
