@@ -52,7 +52,6 @@ func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
 		{"cfg/reset", "se cfg reset in a terminal"},
-		{"cfg/renew", "se cfg renew in a terminal"},
 		{"doc/trust", "se trust in a terminal"},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},

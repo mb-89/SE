@@ -271,6 +271,7 @@ type Result struct {
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
 	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Lost   string    `json:"lost,omitempty"`  // why the first look of the owner at the project failed, for an ask with looks
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
@@ -477,7 +478,9 @@ const maxMore = 5
 //
 // more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
 // with no pass, F27, and their background run, F30).
-func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
+//
+// said remembers what the chat heard: each finding is told whole once, and again when it was gone in between (nil: at each change).
+func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -504,10 +507,18 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
 	}
-	if len(found) == 0 {
-		return cli.Result(line)
+	fresh, open := said.sift(ev.Chat, p, found)
+	var out []string
+	if len(fresh) > 0 {
+		out = append(out, summary(fresh))
 	}
-	return cli.Result(strings.TrimSuffix(summary(found)+"\n"+line, "\n"))
+	if open != "" {
+		out = append(out, open)
+	}
+	if line != "" {
+		out = append(out, line)
+	}
+	return cli.Result(strings.Join(out, "\n"))
 }
 
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
@@ -566,7 +577,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecord), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
-		{id: string(errid.StoredEntry), reads: func(p string) bool { return stored()[p] != nil }, find: wrongStored, places: byText},
+		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
@@ -662,8 +673,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 			found = append(found, f)
 		}
 	}
-	if t.se() {
-		err = t.keep(p, ids, alone(found))
+	if t.se() { // what a rule that did not check found before stays open
+		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
 }

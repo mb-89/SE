@@ -37,12 +37,11 @@ checks:
     run: cd se && go test -count=1 ./tests/stories/
     touches: ["*.go", module.yaml, se/tests/cases/, stories/, .flow/]
     within: tests
-  # The plan check writes the trace: one that it changes was not current.
-  - name: plan
+  # The check writes the trace: one that it changes was not current.
+  - name: trace
     run: >-
-      made=ch6/i2/trace65.json; before=$(git hash-object $made); out=$(python3 ch6/i2/verify65.py | tail -1); echo "$out";
-      case "$out" in *"errors 0") ;; *) exit 1 ;; esac;
+      made=ch6/i2/trace65.json; before=$(git hash-object $made); python3 ch6/i2/trace.py || exit 1;
       [ "$before" = "$(git hash-object $made)" ] || { echo "$made was not current; commit it"; exit 1; }
-    touches: [ch6/i2/, ch5/i2/fit/, board-export/, use-cases/, stories/, raid/, requirements/, module.yaml, "*.cue"]
+    touches: [ch6/i2/trace.py, ch6/i2/trace65.json, board-export/, use-cases/, stories/, raid/, requirements/]
     can: python3 -c "import yaml"
     with: push

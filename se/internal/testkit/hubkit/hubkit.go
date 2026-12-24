@@ -1,4 +1,4 @@
-// Package hubkit is the hub of the contract tests (ch6/i2/contracts.md, "The rules"). An element's own suite runs the
+// Package hubkit is the hub of the contract tests ("The rules" of the page that tests/contracts writes). An element's own suite runs the
 // element as one instance of the wiring on it. Each kit has a hub of its own: the real daemon with its real NATS server,
 // in this process and with no port (hub.Local). The other elements are scripted: the kit gives the element its given
 // values, answers each call the element makes from a script, in order, and fails the test on any other call. It answers
@@ -47,7 +47,7 @@ func Open(t T, m *hub.Local, c sio.Clock) (*hub.Bus, error) {
 	return hub.Open(m, c, "test", Contracts(t), hub.Options{})
 }
 
-// logAppend is the call the kit answers for every caller (contracts.md, "The rules").
+// logAppend is the call the kit answers for every caller ("The rules").
 const logAppend = "log/append"
 
 // Call is one scripted call: the name, the ask it must match (nil: any ask), and the reply (#Reply). It has the
@@ -83,7 +83,7 @@ func New(t T, instance string) *Hub {
 		Fixtures: func(p string) ([]msg.Message, error) {
 			if !slices.Contains(kit.Fixtures(), p) {
 				t.Errorf("hubkit: the default fixture %s is not recorded in the kit; the package that owns the "+
-					"value records it (contracts.md, test data)", p)
+					"value records it (the rules of the contracts, test data)", p)
 				return nil, nil
 			}
 			return kit.Load(t, p), nil

@@ -80,7 +80,7 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	}
 	if _, dirty, err := local(x.VCS); err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again"))
-	} else if slices.Contains(dirty, p) { // the raise would write over it
+	} else if b, _ := x.Files.Read(p); slices.Contains(dirty, p) && string(b) != format(next)+"\n" { // the raise would write over it; its own number is of a push that was ended
 		return stop(cli.Refuse(errid.LandUncommitted, p+" has a change that is not committed", "commit it, or take it back, then se push --bump "+word))
 	}
 	// by "": it is a file of the project, and the door refuses one that belongs to a module of SE

@@ -42,8 +42,12 @@ func inOwn(t *testing.T, has func(p string) bool, fn func(p string, b []byte)) {
 // says for each what a test could check.
 func noTestYet() map[string]string {
 	return map[string]string{
+		"C11": "SE calculates no value of a document any more",
+		"F55": "SE has no benchmark any more",
 		"F58": "the flow tool makes the streams, and its tests are in the repository of se-flow",
-		"Q1":  "an analysis of benchmark runs, which cost money",
+		"F63": "SE has no named values any more",
+		"IF7": "SE has no benchmark any more",
+		"Q1":  "an analysis of benchmark runs, and SE has no benchmark any more",
 		"Q22": "no rewrite target names a package now",
 	}
 }

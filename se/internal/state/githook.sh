@@ -38,7 +38,7 @@ post-merge) # 1: --squash moved no branch
   [ "$1" != 1 ] && head && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${at#refs/heads/}" 2>/dev/null && ask merge "$at" ;;
 pre-push)
   while read -r _ new ref old; do
-    case $ref in '') continue ;; refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" ;; esac
+    case $ref in '') continue ;; refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" "$1" ;; esac
     none=0000000000000000000000000000000000000000 # 64 of them in a repository of sha256
     case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
     case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac

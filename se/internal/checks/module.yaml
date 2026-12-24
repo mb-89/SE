@@ -122,7 +122,7 @@ sentinel:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
       - {pattern: npx jest, cause: "npx jest by hand, a test run outside SE's test tool"}
-    expectation: tests run through se test, which runs only the tests the change touches
+    expectation: tests run through se test, which runs only the tests the change touches; se test --all runs every test
     remedy: se test
   - name: files.outside
     help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
@@ -830,10 +830,10 @@ errors:
     expects: "a join has what each parent added, or a message of the push names what goes"
   - id: chk-116
     name: stored.entry
-    description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
-    remedy: correct the entry as the finding says, or let se raid write it
+    description: An entry of the register of risks, a file such as raid/R1.md, holds what its template allows. A person writes it by hand, and the release and the retro read it. A finding names what is wrong in it.
+    remedy: correct the entry as the finding says
     level: error
-    expects: each entry of a stored file holds what its template allows
+    expects: each entry of the register of risks holds what its template allows
 help:
   - topic: finding
     kind: term

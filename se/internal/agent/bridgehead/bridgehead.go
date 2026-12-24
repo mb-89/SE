@@ -1,14 +1,12 @@
 // Package bridgehead is the far side of the hook bridgehead (AB1.5, DEC-U84): it runs in the daemon, behind the
 // local door's hook route. It turns one hook event into a hub message of the instance agent and the verdict into
 // the hook's answer. Its filter table names the events it catches; any other event passes at once. When SE cannot
-// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25). The route and the
-// benchmark's replay (BM1.1) both call Run, so the replay measures the logic that ships.
+// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25).
 package bridgehead
 
 import (
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -41,13 +39,8 @@ const (
 	GuardName  = doors.GuardName
 )
 
-// Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
-// code, standard output and standard error for the harness.
-func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunAt(stdin, env, Place{Hub: h, Files: fs})
-}
-
-// RunAt is Run at the place p: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
+// RunAt answers one hook event at the place p, its hub, files, notes, feed and guide: the exit code, standard output and standard error
+// for the harness. The guide (AB1.4) adds the step context at a
 // session start, and at a prompt whose step changed in that chat.
 func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	h, fs := p.Hub, p.Files
@@ -146,12 +139,6 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
-		if l, ok := seTest(a, v); ok {
-			if in, err := ad.Door(ev, line.WithChat(l, env, ev.Chat)); err == nil && in != "" {
-				out.Input, out.Context = in, "SE runs the tests here, so this call is now: "+l.Text+". It runs what the change touches; se test --all runs every test"
-				return ad.Answer(out)
-			}
-		}
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
@@ -163,23 +150,6 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
-}
-
-// plainTest is a call that is one go test with packages, -run, -v and -count=1, and nothing that a shell reads.
-var plainTest = regexp.MustCompile(`^go test( +(-v|-count=1|-run[= ][\w/]+|\.[\w./-]*))*$`)
-
-// seTest gives the line of se test that runs in place of the call which v refuses, false where the refusal stands: v is of another rule,
-// the call is more than one plain go test, or SE knows no line that does the same.
-func seTest(a *msg.Action, v *msg.Verdict) (line.Line, bool) {
-	l, ok := line.Of(a)
-	if !ok || l.Pwsh || v.Guard != "tests.direct" || !plainTest.MatchString(strings.TrimSpace(l.Text)) {
-		return line.Line{}, false
-	}
-	if v.Remedy != "se test" && !strings.HasPrefix(v.Remedy, "se test ") || strings.Contains(v.Remedy, ";") {
-		return line.Line{}, false
-	}
-	l.Text = v.Remedy
-	return l, true
 }
 
 // work gives the answer of the elements to the event (Place.Work).

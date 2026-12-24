@@ -168,11 +168,6 @@ func TestRecordsTakeIDs(t *testing.T) {
 	if got := readFile(t, tree, r.Path); !strings.Contains(got, "id: D-7K3MQ") {
 		t.Errorf("the record reads:\n%s", got)
 	}
-	w.Rand = first(body("7K3MQ")...)
-	cr, err := Request(w, ChangeRequest{Title: "x"})
-	if err != nil || cr.ID != "CR-7K3MQ" {
-		t.Errorf("Request: %+v, %v; want CR-7K3MQ: each prefix has its own IDs", cr, err)
-	}
 }
 
 // U-T5: an ID on another local branch is known; a draw of it is drawn again.

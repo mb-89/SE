@@ -65,7 +65,6 @@ func TestMissingFormatLine(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
-		"docs/raid.md":             "# RAID\n",
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
 		"modules.yaml":             "module: []\n",
 	} {
@@ -77,7 +76,6 @@ func TestMissingFormatLine(t *testing.T) {
 		}
 	}
 	for p, text := range map[string]string{
-		"docs/raid.md":             "---\nformat: raid/1\n---\n# RAID\n",
 		"docs/decisions/0001-a.md": "---\nformat: madr/4\nstatus: proposed\n---\n",
 		".se/op.log":               "# format: op-log/1\n",
 		"modules.yaml":             "format: modules/1\n",
@@ -193,7 +191,7 @@ func TestParallelFindings(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			errs <- ReportFinding(x, Finding{Rule: "chk-038", Path: fmt.Sprintf("docs/changes/c%d.md", i),
+			errs <- ReportFinding(x, Finding{Rule: "chk-038", Path: fmt.Sprintf("docs/decisions/c%d.md", i),
 				Severity: "error", Cause: "no format line", Remedy: "add it"})
 		}()
 		go func() {
@@ -219,24 +217,24 @@ func TestParallelFindings(t *testing.T) {
 func TestAfterAbsolutePath(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/repo"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
+	_ = tree.Seed("docs/decisions/c1.md", []byte("# Decision 1\n"))
 	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
-	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
-	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: chk-038 error") || len(a.Warnings) > 0 {
+	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/decisions/c1.md"}`}
+	if a := After(x, ev, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)
 	}
-	if open := openOf(x); len(open) != 1 || open[0].Path != "docs/changes/c1.md" {
+	if open := openOf(x); len(open) != 1 || open[0].Path != "docs/decisions/c1.md" {
 		t.Fatalf("%+v", open)
 	}
 	ev.Args = `{"file_path": "/etc/c1.md"}`
-	if a := After(x, ev, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+	if a := After(x, ev, nil, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Fatalf("outside: %+v", a)
 	}
 	// Finding 4 of the wave 3 review: the event names the repository through a symbolic link (macOS /var).
 	tree.Link("/var", "/private/var")
 	tree.Repo = "/private/var/repo"
-	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/changes/c1.md"}`
-	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: chk-038 error") {
+	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/decisions/c1.md"}`
+	if a := After(x, ev, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") {
 		t.Fatalf("through a link: %+v", a)
 	}
 }

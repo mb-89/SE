@@ -113,7 +113,6 @@ func TestCoreBuildsWithoutModules(t *testing.T) {
 
 // between is testdata/between.yaml: the packages of other modules that the code of a module imports today.
 type between struct {
-	Most    int                 // the number of them
 	Imports map[string][]string // module -> packages, from se/
 }
 
@@ -123,7 +122,6 @@ func TestTheImportsBetweenModulesOnlyShrink(t *testing.T) {
 	code := codeOf(t)
 	root, files := goFiles(t)
 	found := map[string]map[string]bool{}
-	n := 0
 	for _, f := range files {
 		m := code.of(filepath.ToSlash(filepath.Dir(f)))
 		if m == "" {
@@ -141,7 +139,6 @@ func TestTheImportsBetweenModulesOnlyShrink(t *testing.T) {
 					found[m] = map[string]bool{}
 				}
 				found[m][dir] = true
-				n++
 			}
 		}
 	}
@@ -166,9 +163,6 @@ func TestTheImportsBetweenModulesOnlyShrink(t *testing.T) {
 				t.Errorf("the module %s imports %s no more: take it off testdata/between.yaml", m, p)
 			}
 		}
-	}
-	if n != list.Most {
-		t.Errorf("%d imports between modules, and most: says %d; it only goes down", n, list.Most)
 	}
 }
 

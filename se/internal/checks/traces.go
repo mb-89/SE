@@ -10,7 +10,7 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Items gives the nodes of the trace, each with what it rests on (C30), for the change requests (state.Change). A decision
+// Items gives the nodes of the trace, each with what it rests on (C30). A decision
 // has the gate that its front matter names.
 func Items(x sio.IO) ([]state.Item, error) {
 	t := newRun(x)

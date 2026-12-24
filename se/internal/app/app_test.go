@@ -342,19 +342,19 @@ func TestReadsKeepNoFindings(t *testing.T) {
 }
 
 // Finding 14 of the wave 2 review (C43 use 4, F10): SE failed -> exit 1 and a warning chk-041 (CR-11 K8), which a
-// release reads; the command that works again closes it. A folder where the register must be is such a failure; a model SE
+// release reads; the command that works again closes it. A folder where the record must be is such a failure; a model SE
 // cannot read is the file's fault, a refusal (finding 11 of the wave 3 review).
 func TestFailureKeepsAFinding(t *testing.T) {
 	x, tree := world(t, true)
-	_ = tree.Seed("docs/raid.md/x", nil)
-	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 1 || !strings.Contains(errs, "se: critical: ") {
+	_ = tree.Seed(".se/bench/20261208T000000Z.json/x", nil)
+	if code, _, errs := run(x, "", "bench"); code != 1 || !strings.Contains(errs, "se: critical: ") {
 		t.Fatalf("%d %q", code, errs)
 	}
-	if f := findingsOf(x); !strings.Contains(f, `"chk-041"`) || !strings.Contains(f, "se raid") {
+	if f := findingsOf(x); !strings.Contains(f, `"chk-041"`) || !strings.Contains(f, "se bench") {
 		t.Fatalf("findings: %s", f)
 	}
-	tree.Delete("docs/raid.md/x")
-	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(findingsOf(x), "chk-041") {
+	tree.Delete(".se/bench/20261208T000000Z.json/x")
+	if code, _, errs := run(x, "", "bench"); code != 0 || strings.Contains(findingsOf(x), "chk-041") {
 		t.Fatalf("again: %d %q; findings %s", code, errs, findingsOf(x))
 	}
 	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: {\n\t\"6.1\": #Step & {name: \"I\"}\n\tbad: \n}\n"))
@@ -629,7 +629,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push"},
 		{"release"},
 		{"retro"},
-		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
 	}
 	for name, want := range map[string]string{
@@ -774,7 +773,7 @@ func TestNoStepLogWritten(t *testing.T) {
 	h.Chats["c1"] = []string{`{"type":"assistant","timestamp":"2026-12-08T10:01:00Z","message":{"role":"assistant",` +
 		`"usage":{"input_tokens":12,"output_tokens":3},"content":[{"type":"tool_use","name":"Bash",` +
 		`"input":{"command":"go vet ./..."}}]}}`}
-	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"}, nil)
+	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"}, nil, nil)
 	if _, err := tree.Read(".se/step.log"); err == nil {
 		t.Errorf("the agent's end wrote .se/step.log")
 	}

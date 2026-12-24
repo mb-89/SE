@@ -1,8 +1,0 @@
-{
-  "$id": "note",
-  "title": "Note",
-  "type": "object",
-  "properties": {
-    "summary": {"type": "string", "description": "One line on what the note says."}
-  }
-}

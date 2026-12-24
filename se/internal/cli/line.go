@@ -50,6 +50,9 @@ type Line struct {
 	Path func(path string) string
 	// Theirs says whether the call stands in a repository of somebody else (state.Theirs). nil: it does not.
 	Theirs func() bool
+	// Begun waits until the checks have looked at the project once since the hub started, and says whether they have; else why
+	// is what to tell. It says false at once, with nothing to tell, where nobody checks. nil: nobody waits.
+	Begun func() (begun bool, why string)
 	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
 	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
 	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
@@ -81,6 +84,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	name, ok := l.Find(args)
 	if !ok {
+		if no, was := goneRefusal(args); was {
+			return refuse(stderr, no), true
+		}
 		group := l.group(args)
 		if len(group) == 0 {
 			return 0, false
@@ -657,18 +663,9 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return refuse(stderr, err)
 	}
-	v, err := p.Read("work/state")
+	v, s, err := l.workState(p, stderr)
 	if err != nil {
 		return refuse(stderr, err)
-	}
-	var s *msg.State
-	for _, m := range v.Messages {
-		if st, ok := m.(*msg.State); ok {
-			s = st
-		}
-	}
-	if s == nil {
-		s = &msg.State{Values: map[string]any{}}
 	}
 	if err := wstate.Critical(p, s); err != nil {
 		return refuse(stderr, err)
@@ -699,6 +696,53 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
+}
+
+// The time that se status gives the counts of the checks to come into work/state, and the pause between two looks.
+const (
+	countsMost  = time.Second
+	countsPause = 20 * time.Millisecond
+)
+
+// workState reads work/state. After a start of the hub the checks look at the project first, so the counts that come from
+// them are not known for a moment: it waits for them, and shows ? only for what nobody can say.
+func (l Line) workState(p sio.HubPort, stderr io.Writer) (sio.Value, *msg.State, error) {
+	read := func() (sio.Value, *msg.State, error) {
+		s := &msg.State{Values: map[string]any{}}
+		v, err := p.Read(wstate.Name)
+		for _, m := range v.Messages {
+			if st, ok := m.(*msg.State); ok {
+				s = st
+			}
+		}
+		return v, s, err
+	}
+	v, s, err := read()
+	// With no value the part that writes it does not run, and the hub has waited for it: the checks would not answer either.
+	if err != nil || !v.Provided || l.Clock == nil || l.Begun == nil || s.Values["foreign"] != nil || !toCome(s) || l.Theirs != nil && l.Theirs() {
+		return v, s, err
+	}
+	begun, why := false, ""
+	_ = resolve.Progress(l.Clock, func(time.Duration) {
+		fmt.Fprintln(stderr, "se: progress: SE has just started and checks the project first")
+	}, func() error { begun, why = l.Begun(); return nil })
+	if !begun {
+		if why != "" {
+			fmt.Fprintln(stderr, "se: warning: ? marks what is not known: "+why)
+		}
+		return v, s, err
+	}
+	for until := l.Clock.Now().Add(countsMost); err == nil && toCome(s) && l.Clock.Now().Before(until); {
+		if v, s, err = read(); err == nil && toCome(s) {
+			<-l.Clock.After(countsPause)
+		}
+	}
+	return v, s, err
+}
+
+// toCome says whether a count of s that comes from the checks is not known.
+func toCome(s *msg.State) bool {
+	return slices.ContainsFunc([]string{"S", "I", "W", "E", "C"}, func(k string) bool { return at(s, k) == "?" })
 }
 
 // summary is the line of se status: where the work is, the seven counts, and what they lack: the age of Q ("": not

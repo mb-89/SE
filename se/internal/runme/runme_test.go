@@ -24,10 +24,12 @@ func TestShowcaseHelpInstallsNothing(t *testing.T) {
 	for _, c := range []struct {
 		words    []string
 		installs bool
+		says     string
 	}{
-		{[]string{"showcase", "-h"}, false},
-		{[]string{"showcase", "--help"}, false},
-		{[]string{"showcase"}, true},
+		{[]string{"showcase", "-h"}, false, "usage: se showcase"},
+		{[]string{"showcase", "--help"}, false, "usage: se showcase"},
+		{[]string{"showcase"}, true, ""},
+		{[]string{"version"}, false, releases.This()}, // every other word is a command of se
 	} {
 		fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners),
 			Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
@@ -45,8 +47,8 @@ func TestShowcaseHelpInstallsNothing(t *testing.T) {
 			names, _ := fs.List(dir)
 			home = append(home, names...)
 		}
-		if !c.installs && (code != 0 || !strings.HasPrefix(out.String(), "usage: se showcase") || errs.Len() != 0) {
-			t.Errorf("%v: exit %d, %q, %q; want the usage of showcase", c.words, code, out.String(), errs.String())
+		if !c.installs && (code != 0 || !strings.HasPrefix(out.String(), c.says) || errs.Len() != 0) {
+			t.Errorf("%v: exit %d, %q, %q; want %q", c.words, code, out.String(), errs.String(), c.says)
 		}
 		if installed := len(home) != 0 || !maps.Equal(had, o.Installed); installed != c.installs {
 			t.Errorf("%v: installed %v, want %v; the home holds %v, the packages are %v", c.words, installed, c.installs,

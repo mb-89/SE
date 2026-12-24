@@ -1884,10 +1884,34 @@
         path: trip.txt
         text: |
           the tripwire fired
+    - file:
+        path: raid/R1.md
+        text: |
+          ---
+          template: se-std/item/raid
+          type: risk
+          probability: 3
+          impact: 3
+          tripwire: trip.txt exists
+          check: test -f trip.txt
+          ---
+
+          APM changes its manifest
+    - file:
+        path: raid/R2.md
+        text: |
+          ---
+          template: se-std/item/raid
+          type: risk
+          probability: 2
+          impact: 2
+          tripwire: never
+          check: test -f none.txt
+          ---
+
+          Git drops a flag
   run:
     steps:
-      - cmd: se raid add risk "APM changes its manifest" --p 3 --i 3 --tripwire "trip.txt exists" --check "test -f trip.txt"
-      - cmd: se raid add risk "Git drops a flag" --p 2 --i 2 --tripwire "never" --check "test -f none.txt"
       - cmd: se retro
         stdin: |
           n
@@ -1898,7 +1922,7 @@
     files_not_contains:
       .se/retros/retro-1/what-we-change.md: R2
   status: ready
-  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.'
+  note: 'The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836).'
   wave: 3
 - id: F22.ve
   source: F22.v
@@ -2555,21 +2579,21 @@
       hook_event_name: PreToolUse
       tool_name: Bash
       tool_input:
-        command: go test -race ./...
+        command: go test ./...
       tool_use_id: toolu_test
   want:
     exit: 2
     remedy: se test
     unchanged: [.se]
   status: ready
-  note: 'Block is the default too. A plain go test runs as se test: F29.vb.'
+  note: 'Block is the default too: F29.vb.'
   wave: 3
 - id: F29.vb
   source: F29.v
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
-    - 'F29.a: a plain go test of an agent runs as se test, which runs the affected tests only (CK3.1)'
+    - 'F29.a: a direct test command is refused and names se test (CK3.1)'
   level: system
   reqs: [F29]
   needs: [E6]
@@ -2601,8 +2625,8 @@
         command: go test ./...
       tool_use_id: toolu_test
   want:
-    exit: 0
-    stdout_contains: ['"updatedInput"', 'se --chat c1 test', 'SE runs the tests here']
+    exit: 2
+    stderr_contains: [se test]
     unchanged: [.se]
   status: ready
   wave: 3

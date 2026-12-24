@@ -3,6 +3,7 @@ package comments_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,7 +54,12 @@ func snapshot(t *testing.T, style string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := in.Take(review.Page{Name: "queue"}, b); err != nil {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	saved := fmt.Sprintf(`<html><body><script id="obs-comments" type="application/json" data-comment-island>{"version":1,"files":[],"comments":%s,"decisions":[]}</script></body></html>`, m["comments"])
+	if _, err := in.Import(review.Page{Name: "queue"}, [][]byte{[]byte(saved)}); err != nil {
 		t.Fatal(err)
 	}
 	files, err := in.Shown(review.Page{}, func(string) bool { return true })

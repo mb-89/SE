@@ -10,8 +10,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // ErrChanged says that the file is no longer the one the change was made from.
@@ -124,48 +122,10 @@ func split(s string) []string { return slices.Collect(strings.Lines(s)) }
 
 func numbered(i int, line string) Line { return Line{i + 1, strings.TrimSpace(line)} }
 
-// Set gives the YAML map old with the texts set, each a key and its value. A key that is new comes behind the one set before it, the
-// first at the end.
-func Set(old []byte, texts ...[2]string) ([]byte, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(old, &doc); err != nil {
-		return nil, err
-	}
-	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, Lost{Cause: "the text is no YAML map"}
-	}
-	m := doc.Content[0]
-	at := len(m.Content)
-	for _, kv := range texts {
-		v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[1]}
-		i := 0
-		for i < len(m.Content) && m.Content[i].Value != kv[0] {
-			i += 2
-		}
-		if i < len(m.Content) {
-			m.Content[i+1], at = v, i+2
-			continue
-		}
-		m.Content = slices.Insert(m.Content, at, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: kv[0]}, v)
-		at += 2
-	}
-	return YAML(old, &doc)
-}
-
 // Fence follows the blocks of code of a Markdown text, line by line. The zero value stands outside one.
 type Fence struct {
 	mark string
 	in   int // where the text of the item begins on whose line the block opened: a text left of it ends the item, and the block with it
-	n    int // the lines taken
-	at   int // the line that opened the block
-}
-
-// Open gives the line, from 1, of the block that is open; 0 for none.
-func (f *Fence) Open() int {
-	if f.mark == "" {
-		return 0
-	}
-	return f.at
 }
 
 // bullets are the marks of a list before a text: a block of code can begin on their line.
@@ -174,7 +134,6 @@ var bullets = regexp.MustCompile(`^(?:(?:[-*+]|\d+[.)])[ \t]+)+`)
 // In takes the next line and says whether it belongs to a block of code, as its first and last line do. A line such as "```go test```
 // runs it" opens none: a block of ` has no more of them on its first line.
 func (f *Fence) In(line string) bool {
-	f.n++
 	line = strings.TrimRight(strings.TrimPrefix(line, BOM), " \t\r\n")
 	l := strings.TrimLeft(line, " \t")
 	in := len(line) - len(l) + 3*strings.Count(line[:len(line)-len(l)], "\t")
@@ -200,7 +159,7 @@ func (f *Fence) In(line string) bool {
 		return true
 	}
 	if n >= 3 && (c == '~' || !strings.Contains(l[n:], "`")) {
-		f.mark, f.in, f.at = l[:n], 0, f.n
+		f.mark, f.in = l[:n], 0
 		if bullet > 0 {
 			f.in = in + bullet
 		}

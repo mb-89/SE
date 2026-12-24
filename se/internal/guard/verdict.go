@@ -260,7 +260,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	if a.Tool == sio.GitHook {
 		var found []*msg.Verdict
 		for _, x := range e.acts(a, at) {
-			found = append(found, e.refusal(x, at))
+			if x.Line == "" || !e.free(x, a, at) {
+				found = append(found, e.refusal(x, at))
+			}
 		}
 		return e.answer(a, found, at), nil
 	}
@@ -434,10 +436,8 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, r := range runs {
 		for _, c := range e.commands {
 			if x, ok := c.Meets(r.Words, r.Vars); ok && !seen[c.Rule] {
-				if e.instead != nil {
-					if l := e.instead(c.Rule, r.Words, at); l != "" {
-						x.Remedy = l
-					}
+				if l := e.ready(a, runs, r, c, at); l != "" {
+					x.Remedy = l
 				}
 				add(x)
 			}

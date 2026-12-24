@@ -17,6 +17,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/std"
 )
@@ -26,6 +27,7 @@ const (
 	RuleLinkMissing   = string(errid.ItemsLinkMissing)
 	RuleLinkAmbiguous = string(errid.ItemsLinkAmbiguous)
 	RuleUnreadable    = string(errid.ItemsUnreadable)
+	RuleTooMany       = string(errid.ItemsTooMany) // a warning
 )
 
 // The rules of the template check (PS2.2). Each has the severity error.
@@ -60,7 +62,6 @@ type Reporter struct {
 	*union
 
 	tmu     sync.Mutex             // the template check: one at a time
-	on      bool                   // the template check runs
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	checked int                    // the items checked so far, for the tests
 	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
@@ -73,17 +74,10 @@ type checkedItem struct {
 	fs  []msg.Finding
 }
 
-// CheckItems switches the template check on: each report then checks every item that names a template through the gate of
-// the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5). An item is checked
-// again only when its file or its template changed.
-func (r *Reporter) CheckItems() {
-	r.tmu.Lock()
-	r.on = true
-	r.tmu.Unlock()
-}
-
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
-// first Set: the hub gives the default, unknown, until then.
+// first Set: the hub gives the default, unknown, until then. Each report checks every item that names a
+// template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5).
+// An item is checked again only when its file or its template changed.
 func NewReporter(p sio.HubPort) *Reporter {
 	return &Reporter{union: newUnion(p), docs: &sedoc.Service{Std: std.FS}}
 }
@@ -107,10 +101,10 @@ func (r *Reporter) Index(x *Index) error {
 	return r.Set(partTemplate, r.templateFindings(x))
 }
 
-// versionsRestOn says whether the version findings rest on the file p: it holds the versions of the project's modules, or
-// it is a kept version of a template.
-func versionsRestOn(p string) bool {
-	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/")
+// templatesRestOn says whether the findings on the templates rest on the file p: it holds the versions of the project's
+// modules, or it is a template of the project or a kept version of one.
+func templatesRestOn(p string) bool {
+	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/") || strings.HasPrefix(p, sedoc.ProjectDir+"/")
 }
 
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
@@ -165,10 +159,6 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
-	if !r.on {
-		r.cache = nil
-		return nil
-	}
 	if r.cache == nil {
 		r.cache = map[string]checkedItem{}
 	}
@@ -226,6 +216,33 @@ func unreadable(p, problem string) msg.Finding {
 		"the front matter of every item is YAML", "fix the front matter of "+p)
 }
 
+// meant gives the template that an item means with a name that no template has: one of SE or of the project that is a slip of the hand
+// away; "" for none. Other tools have a field template too, with names of their own.
+func meant(docs *sedoc.Service, ref string) string {
+	name := strings.ToLower(nameOf(ref))
+	most := 1
+	if len(name) > 5 {
+		most = 2
+	}
+	for _, n := range slices.Sorted(maps.Keys(docs.ItemTemplates())) {
+		if resolve.Distance(name, n) <= most {
+			return n
+		}
+	}
+	return ""
+}
+
+// asMade gives the fields of e as the writer of a document takes them, without the marks that it adds itself, and whether e is a draft.
+func asMade(t *sedoc.Template, e Entry) (fields map[string]any, draft bool) {
+	fields = maps.Clone(e.Fields)
+	draft = fields[sedoc.StateKey] == sedoc.Draft
+	delete(fields, sedoc.StateKey)
+	if !t.Has("template") {
+		delete(fields, "template")
+	}
+	return fields, draft
+}
+
 // checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
 // says why it has none.
 func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
@@ -233,11 +250,17 @@ func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 		if docs.Standing(e.Template).State == sedoc.VersionMissing {
 			return nil // versionFindings says it
 		}
-		name := nameOf(e.Template)
+		name, near := nameOf(e.Template), meant(docs, e.Template)
+		if errors.Is(err, sedoc.ErrNoTemplate) && near == "" && !strings.HasPrefix(e.Template, sedoc.Module+"/") {
+			return nil // another tool's
+		}
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
 			"the template "+name+" of "+e.Path+" is not in the project's templates",
 			"every item names a template that the project has",
 			"fix template: in "+e.Path+", or add the template "+name)
+		if near != "" {
+			f.Remedy = "write template: " + near + " in " + e.Path + ", or add the template " + name
+		}
 		if !errors.Is(err, sedoc.ErrNoTemplate) {
 			f.Cause = "the template " + e.Template + " of " + e.Path + " cannot be used: " + err.Error()
 		}
@@ -251,14 +274,18 @@ func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 		}
 		return e.Lines[top]
 	}
-	return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, e.Fields, e.Body), line), facetFindings(e)...)
-}
-
-// Report makes the server write the findings of the index through r after each put.
-func (s *Server) Report(r *Reporter) {
-	s.mu.Lock()
-	s.rep = r
-	s.mu.Unlock()
+	if IsRaid(e.Template) {
+		return nil // chk-116 says it, and stops a push
+	}
+	fields, draft := asMade(t, e)
+	if !draft {
+		return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, fields, e.Body), line), facetFindings(e)...)
+	}
+	fs := fieldFindings(e.Path, t.Def(), docs.CheckDraft(t, fields, e.Body), line)
+	for i := range fs {
+		fs[i].Severity = "warning" // nobody waits for a draft
+	}
+	return fs
 }
 
 // finding builds one finding of the index (Q5: cause, expectation, remedy, link).
@@ -282,7 +309,6 @@ func IndexFindings(x *Index) []msg.Finding {
 			f := unreadable(p, e.Problem)
 			byID[f.ID] = f
 		}
-		x.valueFindings(p, e, byID)
 		for _, t := range e.Links {
 			if x.resolve(t) != "" {
 				continue
@@ -319,11 +345,4 @@ func linkName(target string) string {
 		name = name[:i]
 	}
 	return strings.Trim(strings.TrimSpace(name), "/")
-}
-
-// checks gives the number of items the template check has checked so far.
-func (r *Reporter) checks() int {
-	r.tmu.Lock()
-	defer r.tmu.Unlock()
-	return r.checked
 }

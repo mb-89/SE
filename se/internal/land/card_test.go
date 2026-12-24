@@ -19,6 +19,7 @@ func TestPushNamesTheMark(t *testing.T) {
 		{"nothing", f12, f12, ""},
 	} {
 		x, tree, g := world(t)
+		x = withIndex(t, x)
 		if err := g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}

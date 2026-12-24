@@ -1,7 +1,6 @@
 package review
 
 import (
-	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,8 +40,8 @@ func queuePage() frame.Page {
 	}}}
 }
 
-// buildReal stores the fixtures, feeds them into the page in the view and builds it with obs.
-func buildReal(t *testing.T, f frame.Frame, view string, fixtures ...string) (string, *Intake) {
+// buildReal stores the fixtures, feeds them into the page and builds it with obs.
+func buildReal(t *testing.T, f frame.Frame, fixtures ...string) (string, *Intake) {
 	t.Helper()
 	in, s, _ := rig()
 	for _, name := range fixtures {
@@ -54,9 +53,6 @@ func buildReal(t *testing.T, f frame.Frame, view string, fixtures ...string) (st
 	}
 	p := queuePage()
 	p.Files = files
-	if p, err = View(p, view); err != nil {
-		t.Fatal(err)
-	}
 	out := filepath.Join(t.TempDir(), "queue.html")
 	if err := f.Build(p, out); err != nil {
 		t.Fatalf("obs refused the stored comments: %v", err)
@@ -67,13 +63,13 @@ func buildReal(t *testing.T, f frame.Frame, view string, fixtures ...string) (st
 // R-R1: the stored comments of every fixture pass obs's own check at the build.
 func TestRealFixturesPassObsSchema(t *testing.T) {
 	f := realFrame(t)
-	buildReal(t, f, "page", "ana-all.json", "ben-one.json")
+	buildReal(t, f, "ana-all.json", "ben-one.json")
 }
 
 // R-R2: the page carries the stored comments; obs-html extracts them, and the intake sees them as the same.
 func TestRealSnapshotCarriesComments(t *testing.T) {
 	f := realFrame(t)
-	out, in := buildReal(t, f, "page", "ana-all.json", "ben-one.json")
+	out, in := buildReal(t, f, "ana-all.json", "ben-one.json")
 	dir := t.TempDir()
 	res, err := exec.Command("obs-html", "--extract-comments", out, "--comments-output", filepath.Join(dir, "back.json")).CombinedOutput()
 	if err != nil {
@@ -84,24 +80,8 @@ func TestRealSnapshotCarriesComments(t *testing.T) {
 		if err != nil {
 			t.Fatalf("obs-html wrote no %s: %v\n%s", file, err, res)
 		}
-		got, err := in.Take(queue, b)
-		if err != nil || got != want {
-			t.Errorf("%s gives %+v, %v; want %+v", file, got, err, want)
-		}
-	}
-}
-
-// R-R3: the document view opens paged; the page view keeps the app layout.
-func TestRealDocumentView(t *testing.T) {
-	f := realFrame(t)
-	for view, want := range map[string]string{"document": `data-layout="paged"`, "page": `data-layout="app"`} {
-		out, _ := buildReal(t, f, view, "ana-one.json")
-		b, err := os.ReadFile(out)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Contains(b, []byte(want)) {
-			t.Errorf("view %s: the page lacks %s", view, want)
+		if got := take(t, in, b); got != want {
+			t.Errorf("%s gives %+v; want %+v", file, got, want)
 		}
 	}
 }

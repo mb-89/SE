@@ -187,7 +187,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	}
 	var stop []checks.Finding
 	if release {
-		if _, err := checks.Whole(x, "", files); err != nil {
+		if err := checks.Release(x, files); err != nil {
 			return unchecked(err)
 		}
 		o, err := checks.Open(x)

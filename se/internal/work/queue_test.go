@@ -188,3 +188,22 @@ func TestAForeignProjectHasNoQueue(t *testing.T) {
 		t.Errorf("Q %v, queued %v; want ? and no time", v["Q"], v["queued"])
 	}
 }
+
+// The first reader of work/state gets Q: the module has the saved queue before its workspace is open, also when the read of it takes a
+// moment. serves: F7.e
+func TestTheFirstReaderGetsQ(t *testing.T) {
+	x := newBus(t, newRig(t))
+	x.m.Queue = func() Waiting {
+		time.Sleep(20 * time.Millisecond)
+		return waitingIn([]byte(savedTwo))
+	}
+	stop, err := x.m.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	v, err := x.m.Port.Read("work/packages")
+	if err != nil || !v.Provided || len(v.Messages) != 2 {
+		t.Errorf("work/packages as the module is ready: %+v %v; want the 2 that wait", v, err)
+	}
+}
