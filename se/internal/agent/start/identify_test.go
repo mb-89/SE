@@ -242,11 +242,11 @@ func TestTheAgentLeadsWithThePoint(t *testing.T) {
 	}
 	text := strings.Join(strings.Fields(string(b)), " ")
 	for _, want := range []string{
-		"The first sentence of each answer is its point: the answer, the result or the verdict",
+		"The first sentence of each answer is its point: the answer to the question, the result or the verdict",
 		"Explain nothing that the person did not ask for",
 		"Short is the answer, not the check",
-		"What does not fit, or what you did not check, the person always needs",
-		"Do not ask what a file or a record answers, or what you can decide",
+		"What does not fit, or what you did not check, goes into one line, and only where it changes what the person does now",
+		"Ask nothing that the person has said, also earlier or in other words, that a file or a record answers, or that you can decide and take back",
 		"ask for an example of it: a sample, a sketch or a thing they like",
 		"A question stands at the very end",
 		"gets its meaning in half a sentence, or goes",
@@ -280,11 +280,10 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 	}
 	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	for _, want := range []string{
-		"When the person asks a question, the first sentence of your answer answers it",
 		"What you can do with a tool, you do",
 		"When work was interrupted, go on with it",
 		"Start no session, no worker and no other work that the person did not ask for",
-		"say in one or two sentences what happened and why. Repair the cause, and say what you changed",
+		"say in one or two sentences what happened and why, and not each finding. Repair the cause, and say what you changed",
 		"or two rules of the project differ, ask the person before you act on it",
 		// These stood there before.
 		"`se push` checks the committed work and pushes it to the remote",
@@ -297,14 +296,16 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 			t.Errorf("the agent file says %q %d times; want once", want, n)
 		}
 	}
-	_, section, _ := strings.Cut(string(b), "\nWhat you own, in every project:\n")
-	section, _, _ = strings.Cut(section, "\n\n")
-	if section == "" {
-		t.Fatal("the agent file has no section on what the agent owns")
-	}
-	for _, name := range []string{"Claude", "CLAUDE.md", "Copilot", "AGENTS.md", "Agent tool", "Bash"} {
-		if strings.Contains(section, name) {
-			t.Errorf("the section names %q, which is of one agent program", name)
+	for _, heading := range []string{"When you ask, in every project:", "What you say, in every project:"} {
+		_, section, _ := strings.Cut(string(b), "\n"+heading+"\n")
+		section, _, _ = strings.Cut(section, "\n\n")
+		if section == "" {
+			t.Fatalf("the agent file has no section %q", heading)
+		}
+		for _, name := range []string{"Claude", "CLAUDE.md", "Copilot", "AGENTS.md", "Agent tool", "Bash"} {
+			if strings.Contains(section, name) {
+				t.Errorf("the section %q names %q, which is of one agent program", heading, name)
+			}
 		}
 	}
 }
