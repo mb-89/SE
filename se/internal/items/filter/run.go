@@ -46,51 +46,45 @@ type (
 	seOf   struct{}
 )
 
-// Runner runs one checked tree over many records, one at a time. It reuses its memory between records.
+// Runner runs one checked tree over many records, one at a time. It reuses its memory between records: the functions, each
+// regular expression, and the path each link text reaches (the records of one runner share one index).
 type Runner struct {
-	n *Node
-	e env
-}
-
-// NewRunner gives the runner of a checked tree.
-func NewRunner(n *Node) *Runner {
-	return &Runner{n: n, e: env{funcs: functions(), regexps: map[*Node]*regexp.Regexp{}, reached: map[string]string{}}}
-}
-
-// Match runs the tree over one record. An error is a run error: the record does not match.
-func (u *Runner) Match(r Record) (ok bool, err error) {
-	defer func() {
-		if p := recover(); p != nil {
-			ok, err = false, fmt.Errorf("the filter cannot run on this item: %v", p)
-		}
-	}()
-	u.e.r, u.e.vars, u.e.stack, u.e.err = r, nil, u.e.stack[:0], nil
-	v := u.e.eval(u.n)
-	return u.e.err == nil && truthy(v), u.e.err
-}
-
-// env is one run: the record, the variables value, index and acc of filter, map and reduce, and the stack of the
-// args of the calls in progress. Kept for the records of one runner: the functions, each regular expression, and
-// the path each link text reaches (the records of one runner share one index).
-type env struct {
+	n       *Node
 	r       Record
-	err     error // the first error of the run; the values that come after it are thrown away
-	vars    map[string]any
-	stack   []any
+	err     error          // the first error of the run; the values that come after it are thrown away
+	vars    map[string]any // the variables value, index and acc of filter, map and reduce
+	stack   []any          // the args of the calls in progress
 	funcs   map[key]function
 	regexps map[*Node]*regexp.Regexp
 	reached map[string]string
 }
 
+// NewRunner gives the runner of a checked tree.
+func NewRunner(n *Node) *Runner {
+	return &Runner{n: n, funcs: functions(), regexps: map[*Node]*regexp.Regexp{}, reached: map[string]string{}}
+}
+
+// Match runs the tree over one record. An error is a run error: the record does not match.
+func (e *Runner) Match(r Record) (ok bool, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			ok, err = false, fmt.Errorf("the filter cannot run on this item: %v", p)
+		}
+	}()
+	e.r, e.vars, e.stack, e.err = r, nil, e.stack[:0], nil
+	v := e.eval(e.n)
+	return e.err == nil && truthy(v), e.err
+}
+
 // fail notes an error of the run, and gives no value.
-func (e *env) fail(at Pos, format string, a ...any) any {
+func (e *Runner) fail(at Pos, format string, a ...any) any {
 	if e.err == nil {
 		e.err = fmt.Errorf("column %d: "+format, append([]any{at.Column}, a...)...)
 	}
 	return nil
 }
 
-func (e *env) eval(n *Node) any {
+func (e *Runner) eval(n *Node) any {
 	switch n.Kind {
 	case "string":
 		return n.Text
@@ -153,7 +147,7 @@ func (e *env) eval(n *Node) any {
 	return kids // a list
 }
 
-func (e *env) binary(n *Node) any {
+func (e *Runner) binary(n *Node) any {
 	l := e.eval(n.Kids[0])
 	if n.Text == "&&" && !truthy(l) || n.Text == "||" && truthy(l) {
 		return l
@@ -199,7 +193,7 @@ func (e *env) binary(n *Node) any {
 }
 
 // member reads the field name of x.
-func (e *env) member(x any, name string, at Pos) any {
+func (e *Runner) member(x any, name string, at Pos) any {
 	var v any
 	switch x := x.(type) {
 	case nil:
@@ -227,7 +221,7 @@ func (e *env) member(x any, name string, at Pos) any {
 }
 
 // index reads x[k]: an element of a list or a text, or a field.
-func (e *env) index(x, k any, at Pos) any {
+func (e *Runner) index(x, k any, at Pos) any {
 	i, number := k.(float64)
 	if s, ok := k.(string); ok {
 		return e.member(x, s, at)
@@ -246,7 +240,7 @@ func (e *env) index(x, k any, at Pos) any {
 }
 
 // fileField is a field of the record's file.
-func (e *env) fileField(name string) any {
+func (e *Runner) fileField(name string) any {
 	if v, ok := e.r.File(name); ok {
 		return normal(v)
 	}
@@ -271,7 +265,7 @@ func pathField(p, name string) any {
 }
 
 // pathOf gives the path of a link, a file or a text.
-func (e *env) pathOf(v any) string {
+func (e *Runner) pathOf(v any) string {
 	switch v := v.(type) {
 	case Link:
 		return v.Path
@@ -286,7 +280,7 @@ func (e *env) pathOf(v any) string {
 }
 
 // reach gives the path a link, a file or a text reaches: the resolved path, else the text as written.
-func (e *env) reach(v any) string {
+func (e *Runner) reach(v any) string {
 	p := e.pathOf(v)
 	if r, ok := e.reached[p]; ok {
 		return r
@@ -301,7 +295,7 @@ func (e *env) reach(v any) string {
 
 // call runs a global function or a method from the table of functions. if() and the methods of a list that run an
 // expression per element take their args unrun. The other args are on the stack while the call runs.
-func (e *env) call(n *Node) any {
+func (e *Runner) call(n *Node) any {
 	fun, ns := n.Kids[0], n.Kids[1:]
 	var x any
 	recv := ""
@@ -344,7 +338,7 @@ func (e *env) call(n *Node) any {
 	return v
 }
 
-func (e *env) ifCall(ns []*Node, at Pos) any {
+func (e *Runner) ifCall(ns []*Node, at Pos) any {
 	switch {
 	case len(ns) < 2:
 		return e.fail(at, "if() needs a condition and a value")
@@ -357,7 +351,7 @@ func (e *env) ifCall(ns []*Node, at Pos) any {
 }
 
 // perElement runs filter, map or reduce: the expression runs once per element, with value, index and acc.
-func (e *env) perElement(l []any, name string, ns []*Node, at Pos) any {
+func (e *Runner) perElement(l []any, name string, ns []*Node, at Pos) any {
 	if len(ns) == 0 || name == "reduce" && len(ns) < 2 {
 		return e.fail(at, "%s() needs an expression, and reduce() a start value", name)
 	}
@@ -392,7 +386,7 @@ func (e *env) perElement(l []any, name string, ns []*Node, at Pos) any {
 }
 
 // equal is == with no change of type. Links and files are equal when they reach the same path.
-func (e *env) equal(a, b any) bool {
+func (e *Runner) equal(a, b any) bool {
 	switch a := a.(type) {
 	case Link, fileAt, fileOf:
 		switch b.(type) {

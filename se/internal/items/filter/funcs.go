@@ -23,12 +23,12 @@ type key struct{ recv, name string }
 // is any.
 type function struct {
 	least, most int
-	run         func(e *env, x any, a []any) any
+	run         func(e *Runner, x any, a []any) any
 }
 
 // on is a function of its receiver and its args alone. The table names it for receivers of the type T; T is any for each type.
 func on[T any](least, most int, run func(x T, a []any) any) function {
-	return function{least, most, func(_ *env, x any, a []any) any {
+	return function{least, most, func(_ *Runner, x any, a []any) any {
 		v, ok := x.(T)
 		if !ok && x != nil { // note and se are objects, and SE runs no method of theirs
 			return errors.New("SE runs no such method of note or se")
@@ -60,8 +60,8 @@ func functions() map[key]function {
 			return []any{a[0]}
 		}),
 		{"", "number"}: on(1, 1, func(_ any, a []any) any { return number(a[0]) }),
-		{"", "link"}:   {1, 2, func(e *env, x any, a []any) any { return Link{Path: e.pathOf(a[0]), Display: toString(arg(a, 1))} }},
-		{"", "file"}:   {1, -1, func(e *env, x any, a []any) any { return fileAt{e.pathOf(a[0])} }},
+		{"", "link"}:   {1, 2, func(e *Runner, x any, a []any) any { return Link{Path: e.pathOf(a[0]), Display: toString(arg(a, 1))} }},
+		{"", "file"}:   {1, -1, func(e *Runner, x any, a []any) any { return fileAt{e.pathOf(a[0])} }},
 		{"", "max"}:    on(1, -1, func(_ any, a []any) any { return best(a, 1) }),
 		{"", "min"}:    on(1, -1, func(_ any, a []any) any { return best(a, -1) }),
 
@@ -128,9 +128,9 @@ func functions() map[key]function {
 		{"number", "toFixed"}: on(0, 1, func(x float64, a []any) any { return strconv.FormatFloat(x, 'f', max(0, intArg(a, 0, 0)), 64) }),
 
 		// Lists; filter(), map() and reduce() run in call. An element is found with ==.
-		{"list", "contains"}:    {1, 1, holds(true, (*env).has)},
-		{"list", "containsAll"}: {0, -1, holds(true, (*env).has)},
-		{"list", "containsAny"}: {0, -1, holds(false, (*env).has)},
+		{"list", "contains"}:    {1, 1, holds(true, (*Runner).has)},
+		{"list", "containsAll"}: {0, -1, holds(true, (*Runner).has)},
+		{"list", "containsAny"}: {0, -1, holds(false, (*Runner).has)},
 		{"list", "flat"}: on(0, 0, func(x []any, a []any) any {
 			out := []any{}
 			for _, v := range x {
@@ -164,7 +164,7 @@ func functions() map[key]function {
 			}
 			return x
 		}),
-		{"list", "unique"}: {0, 0, func(e *env, x any, a []any) any {
+		{"list", "unique"}: {0, 0, func(e *Runner, x any, a []any) any {
 			out := []any{}
 			for _, v := range x.([]any) {
 				if !e.has(out, v) {
@@ -184,11 +184,11 @@ func functions() map[key]function {
 			return out
 		}),
 		{"regexp", "matches"}: on(1, 1, func(x *regexp.Regexp, a []any) any { return x.MatchString(toString(a[0])) }),
-		{"link", "linksTo"}:   {1, 1, func(e *env, x any, a []any) any { return slices.Contains(e.r.LinksOf(e.reach(x)), e.reach(a[0])) }},
-		{"link", "asFile"}:    {0, 0, func(e *env, x any, a []any) any { return fileAt{e.reach(x)} }},
+		{"link", "linksTo"}:   {1, 1, func(e *Runner, x any, a []any) any { return slices.Contains(e.r.LinksOf(e.reach(x)), e.reach(a[0])) }},
+		{"link", "asFile"}:    {0, 0, func(e *Runner, x any, a []any) any { return fileAt{e.reach(x)} }},
 
 		// The file of the record, and another file.
-		{"file", "hasTag"}: {0, -1, func(e *env, x any, a []any) any {
+		{"file", "hasTag"}: {0, -1, func(e *Runner, x any, a []any) any {
 			tags, _ := e.fileField("tags").([]any)
 			for _, want := range texts(a) {
 				w := strings.ToLower(strings.TrimPrefix(want, "#"))
@@ -201,7 +201,7 @@ func functions() map[key]function {
 			}
 			return false
 		}},
-		{"file", "hasLink"}: {1, 1, func(e *env, x any, a []any) any {
+		{"file", "hasLink"}: {1, 1, func(e *Runner, x any, a []any) any {
 			want := e.reach(a[0])
 			if h, ok := e.r.(LinkHolder); ok {
 				return h.HasLink(want)
@@ -209,22 +209,22 @@ func functions() map[key]function {
 			links, _ := e.fileField("links").([]any)
 			return slices.ContainsFunc(links, func(l any) bool { return e.reach(l) == want })
 		}},
-		{"file", "hasProperty"}: {1, 1, func(e *env, x any, a []any) any {
+		{"file", "hasProperty"}: {1, 1, func(e *Runner, x any, a []any) any {
 			_, ok := e.r.Property(toString(a[0]))
 			return ok
 		}},
-		{"file", "inFolder"}: {1, 1, func(e *env, x any, a []any) any {
+		{"file", "inFolder"}: {1, 1, func(e *Runner, x any, a []any) any {
 			f := strings.Trim(toString(a[0]), "/")
 			dir := pathField(e.pathOf(x), "folder").(string)
 			return f == "" || dir == f || strings.HasPrefix(dir, f+"/")
 		}},
-		{"file", "linksTo"}:        {1, 1, func(e *env, x any, a []any) any { return slices.Contains(e.r.LinksOf(e.pathOf(x)), e.reach(a[0])) }},
+		{"file", "linksTo"}:        {1, 1, func(e *Runner, x any, a []any) any { return slices.Contains(e.r.LinksOf(e.pathOf(x)), e.reach(a[0])) }},
 		{"file", "asLink"}:         {0, 1, asLink},
 		{"another file", "asLink"}: {0, 1, asLink},
 	}
 }
 
-func asLink(e *env, x any, a []any) any {
+func asLink(e *Runner, x any, a []any) any {
 	return Link{Path: e.pathOf(x), Display: toString(arg(a, 0))}
 }
 
@@ -235,19 +235,19 @@ func reversed[T any](l []T) []T {
 }
 
 // holds runs has(x, w) for each arg w: true when all hold (all) or when one holds (not all).
-func holds(all bool, has func(e *env, x, w any) bool) func(e *env, x any, a []any) any {
-	return func(e *env, x any, a []any) any {
+func holds(all bool, has func(e *Runner, x, w any) bool) func(e *Runner, x any, a []any) any {
+	return func(e *Runner, x any, a []any) any {
 		return slices.ContainsFunc(a, func(w any) bool { return has(e, x, w) != all }) != all
 	}
 }
 
 // textHas makes a test of two texts a test of a text receiver and a value.
-func textHas(test func(s, w string) bool) func(e *env, x, w any) bool {
-	return func(e *env, x, w any) bool { return test(x.(string), toString(w)) }
+func textHas(test func(s, w string) bool) func(e *Runner, x, w any) bool {
+	return func(e *Runner, x, w any) bool { return test(x.(string), toString(w)) }
 }
 
 // has tells whether the list l holds w.
-func (e *env) has(l, w any) bool {
+func (e *Runner) has(l, w any) bool {
 	return slices.ContainsFunc(l.([]any), func(v any) bool { return e.equal(v, w) })
 }
 
