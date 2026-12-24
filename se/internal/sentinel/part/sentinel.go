@@ -77,19 +77,32 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				if err != nil {
 					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
-				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
+				// the changed ones are staged or known; git add -f takes a file that Git ignores too
+				takes, _ := rd.Takes(o.untracked, nil)
+				known := slices.Concat(o.untracked, o.changed)
+				forced := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { return slices.Contains(known, p) })
+				return entries(checks.LineTakes(x, slices.Concat(takes, o.changed), forced, a.Session))
 			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
 				if err != nil {
 					return "", ""
 				}
-				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				takes, rest := rd.Takes(o.untracked, o.changed)
+				cause, remedy, _ = checks.Views(x, takes, rest) // Git that does not answer stops the commit itself
 				return cause, remedy
 			}
 		}
 		return p, done
 	}), nil
+}
+
+// entries gives what the look at a commit refuses as entries of the rules.
+func entries(taken []checks.Taken) (out []line.Entry) {
+	for _, t := range taken {
+		out = append(out, line.Entry{Rule: t.Rule, Cause: t.Cause, Remedy: t.Remedy})
+	}
+	return out
 }
 
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.

@@ -34,10 +34,7 @@ type Push struct {
 
 // Pushed reads the command as a git push; false: it is none, or it sends nothing (--delete, --dry-run).
 func (r Ran) Pushed() (Push, bool) {
-	if shell.Program(r.Args[0]) != "git" {
-		return Push{}, false
-	}
-	sub, rest, configs := gitSub(r.Args[1:])
+	sub, rest, configs := gitSub(r.Args)
 	if sub != "push" {
 		return Push{}, false
 	}
@@ -92,10 +89,7 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
-	if shell.Program(r.Args[0]) != "git" {
-		return false
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
+	sub, rest, _ := gitSub(r.Args)
 	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
 		oneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
 }
@@ -197,17 +191,14 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 
 // Commits says whether the command is a git commit.
 func (r Ran) Commits() bool {
-	sub, _, _ := gitSub(r.Args[1:])
-	return shell.Program(r.Args[0]) == "git" && sub == "commit"
+	sub, _, _ := gitSub(r.Args)
+	return sub == "commit"
 }
 
 // Branch gives the branch that is checked out after the command, where on was before it. is says whether a branch is there. A
 // branch that the sentinel cannot read is dev, the default branch.
 func (r Ran) Branch(on, dev string, is func(string) bool) string {
-	if shell.Program(r.Args[0]) != "git" {
-		return on
-	}
-	sub, rest, _ := gitSub(r.Args[1:])
+	sub, rest, _ := gitSub(r.Args)
 	c := grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(rest)
 	switch {
 	case sub == "symbolic-ref" && len(c.plain) > 1:

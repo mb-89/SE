@@ -5,8 +5,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-
-	"se/internal/sentinel/shell"
 )
 
 // Script is one ad hoc script (F22.i): one that came into the repository since the last retro, or one that a session ran again and
@@ -36,7 +34,7 @@ func script(w []string) string {
 	if len(w) == 0 {
 		return ""
 	}
-	if shell.IsScript(w[0]) {
+	if IsScript(w[0]) {
 		return strings.ReplaceAll(w[0], `\`, "/")
 	}
 	if !slices.Contains([]string{"sh", "bash", "zsh", "python", "python3", "py", "node", "ruby", "perl", "pwsh", "powershell"}, strings.TrimSuffix(w[0], ".exe")) {
@@ -48,13 +46,19 @@ func script(w []string) string {
 		case strings.HasPrefix(a, "-c") || a == "-e" || a == "-m" || a == "-" || strings.HasPrefix(a, "-C") || strings.HasPrefix(a, "-E"):
 			return "" // code, or a module
 		case strings.HasPrefix(a, "-"):
-		case shell.IsScript(a):
+		case IsScript(a):
 			return path.Clean(strings.ReplaceAll(a, `\`, "/"))
 		default:
 			return ""
 		}
 	}
 	return ""
+}
+
+// IsScript says whether the ending of the file name p is that of a script.
+func IsScript(p string) bool {
+	return slices.Contains(strings.Fields(".py .sh .bash .zsh .ps1 .js .mjs .cjs .ts .rb .pl .php .lua .go .r .jl .sql .awk .jq .bat .cmd"),
+		strings.ToLower(path.Ext(strings.ReplaceAll(p, `\`, "/"))))
 }
 
 // Disposition is what becomes of a script, once the person says yes.

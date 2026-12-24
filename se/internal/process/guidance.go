@@ -73,12 +73,7 @@ func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
 func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 	r := &Resolution{uses: map[string]Resolved{}}
 	ctx := cuecontext.New()
-	src, err := fs.ReadFile(processfiles.Schema, guidanceFile)
-	if err != nil {
-		return r, []msg.Finding{finding(ruleGuidance, guidanceFile, 0, "SE's guidance logic cannot be read: "+
-			err.Error(), "the program holds its guidance logic", "install SE again")}
-	}
-	base := ctx.CompileBytes(src, cue.Filename("se/process/"+guidanceFile))
+	base := ctx.CompileBytes(mustRead(guidanceFile), cue.Filename("se/process/"+guidanceFile))
 	tags := map[string]any{}
 	for _, u := range m.uses {
 		set := map[string]bool{}
@@ -115,7 +110,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		} `json:"notes"`
 		Drift []string `json:"drift"`
 	}
-	err = v.LookupPath(cue.ParsePath("notes")).Decode(&all)
+	err := v.LookupPath(cue.ParsePath("notes")).Decode(&all)
 	if err == nil {
 		err = v.LookupPath(cue.ParsePath("resolved")).Decode(&dec)
 	}

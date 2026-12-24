@@ -8,8 +8,8 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/errid"
-	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
 )
 
@@ -77,7 +77,7 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 // tests.direct. A door that the gate refuses says nothing of the project, so the rule holds.
 func ByHand(x sio.IO, match string) string {
 	if lang := runners()[match]; lang != "" {
-		if no := CanRun(x, lang); no != nil && !gate.Refused(no.err) {
+		if no := CanRun(x, lang); no != nil && !msg.Is(no.err, errid.ModuleDoorUnnamed) {
 			return "se test cannot run the " + lang + " tests here (" + no.Why + ")"
 		}
 	}

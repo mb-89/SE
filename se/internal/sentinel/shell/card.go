@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api/phrase"
 	"se/internal/msg"
 )
 
@@ -53,21 +52,10 @@ func (r Rules) cardWrite(c command, line string) *msg.Verdict {
 			continue
 		}
 		if cardMark.MatchString(text) {
-			expectation, remedy, reason := cardTexts()
-			return &msg.Verdict{Allow: false, Cause: "gh writes the body of a card (template: work-item) around its checks",
-				Expectation: expectation, Remedy: remedy, Reason: reason, Rule: CardGuard}
+			return refuse(CardGuard, "gh writes the body of a card (template: work-item) around its checks")
 		}
 	}
 	return nil
-}
-
-// cardTexts are the expectation, remedy and reason of card.direct-write; module.yaml registers the same texts.
-func cardTexts() (expectation, remedy, reason string) {
-	return "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing " +
-			"while a check fails (TR1)",
-		"write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); " +
-			"get flow.html from " + phrase.Cockpit,
-		"a card that fails a check must not leave the box"
 }
 
 // bodies gives the bodies a gh command writes to an issue: gh issue create or edit with --body or --body-file,

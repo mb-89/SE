@@ -184,14 +184,8 @@ func crowded(a *msg.Action, env map[string]string) *line.Entry {
 // Where gives the folders and files, absolute and each once, that the action a works in or writes, with the environment env. The
 // project that holds one of them judges the action.
 func Where(a *msg.Action, env map[string]string) []string {
-	var out []string
-	switch l, sh := line.Of(a); {
-	case sh:
-		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
-		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
-	case slices.Contains(writeTools(), a.Tool):
-		out = slices.Clone(a.Paths)
-	}
+	rd := reached(a, env)
+	out := slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	x := sio.IO{Dir: a.Cwd}
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
@@ -204,32 +198,35 @@ func Where(a *msg.Action, env map[string]string) []string {
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
-	if x := cmp.Or(crowded(a, at.Env), personAct(a, simple(a, at.Env), at)); x != nil { // the flow tool and gh work from any folder, also for another repository
-		v := e.refusal(*x, at)
-		v.Override = ""
-		return v
-	}
-	var writes, gone []string
-	switch l, sh := line.Of(a); {
-	case sh:
-		rd := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil)
-		writes, gone = rd.Targets, rd.Gone
-	case slices.Contains(writeTools(), a.Tool):
-		writes = a.Paths
-	}
-	for _, t := range writes {
-		if h, ok := at.Files.Holder(at.Path(t)); ok {
-			if x := e.held(at, h, slices.Contains(gone, t)); x != nil {
-				v := e.refusal(*x, at)
-				v.Override = ""
-				return v
+	x := cmp.Or(crowded(a, at.Env), personAct(a, simple(a, at.Env), at)) // the flow tool and gh work from any folder, also for another repository
+	if x == nil {
+		rd := reached(a, at.Env)
+		for _, t := range rd.Targets {
+			if h, ok := at.Files.Holder(at.Path(t)); ok {
+				x = e.held(at, h, slices.Contains(rd.Gone, t))
+			}
+			if x != nil {
+				break
 			}
 		}
 	}
-	if x := e.sends(a, at); x != nil {
-		v := e.refusal(*x, at)
-		v.Override = ""
-		return v
+	if x == nil {
+		x = e.sends(a, at)
 	}
-	return nil
+	if x == nil {
+		return nil
+	}
+	v := e.refusal(*x, at)
+	v.Override = ""
+	return v
+}
+
+// reached reads where the action a works and what it writes, with no repository to place a path in.
+func reached(a *msg.Action, env map[string]string) line.Reading {
+	if l, sh := line.Of(a); sh {
+		return line.Read(l, env, func(string) (string, bool) { return "", false }, nil, nil)
+	} else if slices.Contains(writeTools(), a.Tool) {
+		return line.Reading{Targets: a.Paths}
+	}
+	return line.Reading{}
 }

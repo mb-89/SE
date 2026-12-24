@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // Rules are the shell rules with what the install record tells them.
@@ -28,11 +29,6 @@ type Rules struct {
 
 // Prefix starts the name of each shell rule.
 const Prefix = "shell."
-
-// FileRoute is the remedy every refusal names (DEC-U28 rule 1).
-const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
-	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
-	"(git commit -F msg.txt, gh issue create --body-file b.md)"
 
 // dialect gives the dialect of a shell tool: "bash", "ps", "old" for a shell with the old argument passing, or ""
 // for a tool that is no shell.
@@ -313,12 +309,6 @@ func pwshValued(t string) bool {
 		func(full string) bool { return prefixOf(t, full, 4) })
 }
 
-// IsScript says whether the ending of the file name p is that of a script.
-func IsScript(p string) bool {
-	return slices.Contains(strings.Fields(".py .sh .bash .zsh .ps1 .js .mjs .cjs .ts .rb .pl .php .lua .go .r .jl .sql .awk .jq .bat .cmd"),
-		strings.ToLower(path.Ext(strings.ReplaceAll(p, `\`, "/"))))
-}
-
 // prefixOf is whether t is a prefix of the option full, at least n runes long (PowerShell takes abbreviations).
 func prefixOf(t, full string, n int) bool { return len(t) >= n && strings.HasPrefix(full, t) }
 
@@ -391,45 +381,21 @@ func old(v string) bool {
 	return err1 == nil && err2 == nil && (major < 7 || major == 7 && minor < 3)
 }
 
-// texts are the cause, expectation and remedy of each rule.
-func texts(rule string) (expectation, remedy, reason string) {
-	switch rule {
-	case "nested":
-		return "one shell, never a shell inside another shell (DEC-U28 rule 2)",
-			"run the command in this shell, or " + FileRoute,
-			"the outer shell changes the quotes and the $ variables of the inner script"
-	case "inline-code":
-		return "no code through a quoted argument (DEC-U28 rule 1)", FileRoute,
-			"the shell changes the quotes of code in an argument"
-	case "ps-expanding":
-		return "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)",
-			"use single quotes for literal text, or " + FileRoute,
-			"PowerShell expands $ and the backtick inside double quotes and changes the text"
-	case "here-string":
-		return "no expanding here-string in PowerShell (DEC-U28 rule 5)",
-			"use a single-quoted here-string (@'...'@), or " + FileRoute,
-			"an expanding here-string changes every $ and backtick of the text"
-	case "long-text":
-		return "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)",
-			FileRoute, "the shell changes line breaks, code spans and quotes of long text"
-	case "wrong-shell":
-		return "the syntax of the shell the call runs in (DEC-U28 rule 6)",
-			"use the syntax of this shell, or " + FileRoute,
-			"the other shell's syntax does something else here"
-	case "old-shell":
-		return "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)",
-			"run the call in pwsh 7.3 or later (install it with the setup), or " + FileRoute,
-			"the old shells pass arguments to programs as one string and break quotes and empty arguments"
-	}
-	return "a command line the sentinel can read (DEC-U28 rule 5)", FileRoute,
-		"the sentinel cannot see what the line runs"
-}
-
-// refuse gives the refusal of a rule with its cause.
+// refuse gives the refusal of a rule with its cause. The manifest of the rule holds its texts.
 func refuse(rule, cause string) *msg.Verdict {
-	expectation, remedy, reason := texts(rule)
-	return &msg.Verdict{Allow: false, Cause: cause, Expectation: expectation, Remedy: remedy, Reason: reason,
-		Rule: Prefix + rule}
+	v := &msg.Verdict{Cause: cause, Rule: Prefix + rule}
+	if rule == CardGuard {
+		v.Rule = rule
+	}
+	ms, _ := resolve.Load(resolve.Builtin())
+	for _, m := range ms {
+		for _, r := range m.Rules {
+			if r.Name == v.Rule {
+				v.Expectation, v.Remedy, v.Reason = r.Expects, r.Remedy, r.Description
+			}
+		}
+	}
+	return v
 }
 
 // FromInstall reads the rules' inputs from a value of install/record: the installed pwsh version

@@ -6,7 +6,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/resolve"
-	"se/internal/sentinel/shell"
 )
 
 // Each text that sends an agent to the scratch folder names the one folder.
@@ -28,7 +27,7 @@ func TestTextsNameTheScratchFolder(t *testing.T) {
 			}
 		}
 	}
-	if n < 8 || !strings.Contains(shell.FileRoute, sio.ScratchDir) {
+	if n < 8 {
 		t.Errorf("%d texts", n)
 	}
 }

@@ -55,7 +55,7 @@ func Match(m string, args []string, vars map[string]string) (ok bool, target str
 		_, rest = cli.Options(rest)
 	}
 	if shell.Program(args[0]) == "git" {
-		sub, after, configs := gitSub(rest)
+		sub, after, configs := gitSub(args)
 		if len(words) > 0 && (words[0] == "-c" || strings.HasSuffix(words[0], "=")) && hookless(sub) {
 			return false, "", nil
 		}

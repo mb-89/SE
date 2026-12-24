@@ -1,6 +1,7 @@
 package line
 
 import (
+	"regexp"
 	"strings"
 )
 
@@ -28,14 +29,7 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 	if !strings.HasPrefix(tool, "mcp__") || i <= len("mcp__") {
 		return nil, false
 	}
-	arg := func(name string) string {
-		for _, a := range args {
-			if v, ok := strings.CutPrefix(a, name+"="); ok {
-				return v
-			}
-		}
-		return ""
-	}
+	arg := func(name string) string { return given(args, name) }
 	push := func(ref string) []string { return []string{"git", "push", "origin", "HEAD:" + ref} }
 	switch name := tool[i+2:]; name {
 	case "merge_pull_request":
@@ -67,37 +61,28 @@ func GitHub(tool string, args []string) (words []string, known bool) {
 		}
 		return nil, true
 	default:
-		for _, f := range strings.Fields(free) {
-			if f == name {
-				return nil, true
-			}
-		}
-		return nil, reads(name)
+		return nil, oneOf(free, name) || reads.MatchString(name)
 	}
 }
 
 // Repository gives the repository that a tool of GitHub works on, as OWNER/REPO; "" where its input does not name both.
 func Repository(args []string) string {
-	of := func(name string) string {
-		for _, a := range args {
-			if v, ok := strings.CutPrefix(a, name+"="); ok {
-				return v
-			}
-		}
+	owner, repo := given(args, "owner"), given(args, "repo")
+	if owner == "" || repo == "" {
 		return ""
 	}
-	if of("owner") == "" || of("repo") == "" {
-		return ""
-	}
-	return of("owner") + "/" + of("repo")
+	return owner + "/" + repo
 }
 
-// reads says whether the name of a tool is that of one that only reads.
-func reads(name string) bool {
-	for _, p := range []string{"get_", "list_", "search_"} {
-		if strings.HasPrefix(name, p) {
-			return true
+// given gives the value that the input args of a tool has for name.
+func given(args []string, name string) string {
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, name+"="); ok {
+			return v
 		}
 	}
-	return strings.HasSuffix(name, "_read") || strings.HasSuffix(name, "_get") || strings.HasSuffix(name, "_list")
+	return ""
 }
+
+// reads is the name of a tool that only reads.
+var reads = regexp.MustCompile(`^(?:get|list|search)_|_(?:read|get|list)$`)

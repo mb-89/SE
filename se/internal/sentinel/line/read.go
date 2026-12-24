@@ -279,7 +279,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if len(args) > 1 && slices.Contains([]string{"git", "gh", "node"}, shell.Program(args[0])) {
 			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
 		}
-		if len(args) > 0 && shell.Program(args[0]) == "git" {
+		if isGit(args) {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
 				rd.Folders = append(rd.Folders, gitAt)
@@ -478,14 +478,14 @@ func (rd *Reading) git(at string, args []string, vars map[string]string) {
 			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}
-	sub, _, _ := gitSub(args[1:])
+	sub, _, _ := gitSub(args)
 	rd.Commits = rd.Commits || sub == "commit"
 }
 
 // adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
 // or all with --all and no path. A path that the sentinel cannot read is left out.
 func (rd *Reading) adds(at string, args []string) {
-	sub, rest, _ := gitSub(args[1:])
+	sub, rest, _ := gitSub(args)
 	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
 	switch sub {
 	case "add", "stage":
@@ -516,6 +516,23 @@ func (rd *Reading) adds(at string, args []string) {
 			}
 		}
 	}
+}
+
+// Takes gives what a commit after the line takes by its words, of the files untracked and changed that are not committed, and the rest of changed.
+func (rd Reading) Takes(untracked, changed []string) (takes, rest []string) {
+	for _, p := range untracked {
+		if Takes(rd.Adds, p) {
+			takes = append(takes, p)
+		}
+	}
+	for _, p := range changed {
+		if Takes(rd.Adds, p) || Takes(rd.Updates, p) {
+			takes = append(takes, p)
+		} else {
+			rest = append(rest, p)
+		}
+	}
+	return takes, rest
 }
 
 // Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
