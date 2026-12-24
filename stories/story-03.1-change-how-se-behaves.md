@@ -49,7 +49,7 @@ A project setting is a reserved act of yours (F11.d, F64). Type it in the chat, 
 /se:cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet"
 # expect: `se.yaml` holds the value with who and why
 ```
-If spike SP7 holds, SE catches this typed command before the model and applies it. The person typed it, so it counts
+SE catches this typed command before the model and applies it. The person typed it, so it counts
 as the person's act.
 
 ### Ask what is set
@@ -64,7 +64,7 @@ There is no list command: `get *` lists everything.
 ### Change any setting, also to override a rule of the sentinel, or every rule that stops a command at once
 ```session
 /se:cfg set sentinel.* off --batch --why "spike, thrown away tomorrow"
-# expect: with SP7: every rule that stops a command is off for this chat; the log has who, when, which rules and why
+# expect: every rule that stops a command is off for this chat; the log has who, when, which rules and why
 # expect: when the agent calls it: refused, and the person is told
 ```
 ```shell
@@ -72,8 +72,7 @@ se cfg set sentinel.no-example off --project --why "the old requirements have no
 # expect: the rule is off for the project; `se.yaml` and the log have who, when and why
 ```
 The level of a rule is a protected setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person
-must be able to switch rules off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
-is not enough.
+must be able to switch rules off in a live chat.
 
 ### Add a component for the project, or switch one off that it does not use
 Your own tool is a tool file: one HTML file in your repository, with an entry under `components` in `se.yaml`. Then

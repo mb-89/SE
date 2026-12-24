@@ -28,8 +28,8 @@ Assumes: your harness can load SE as an agent; today Claude Code.
 claude --agent se:se
 # expect: the status bar shows "SE 0", no findings, "no project here yet" and "?"
 ```
-Outside an SE project, `--agent se` picks SE; inside one, a plain `claude` does (Story 3). Without SP6, a start
-report says the same.
+Outside an SE project, this command picks SE; inside one, a plain `claude` does (Story 3). Where no status bar
+shows, the agent names SE in its first message.
 
 ### Describe your problem freely
 ```session

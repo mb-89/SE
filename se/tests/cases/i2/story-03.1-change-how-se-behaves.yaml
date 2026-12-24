@@ -96,7 +96,7 @@
   note: 'Each value has its source and who set it.'
 - id: S3.1.u4.e1
   source: stories/story-03.1-change-how-se-behaves.md
-  text: 'session: /se:cfg set sentinel.* off --batch --why "spike, thrown away tomorrow" # expect: with SP7: every rule that stops a command is off for this chat; the log has who, when, which rules and why'
+  text: 'session: /se:cfg set sentinel.* off --batch --why "spike, thrown away tomorrow" # expect: every rule that stops a command is off for this chat; the log has who, when, which rules and why'
   serves: [S3.1.r4]
   level: system
   kind: installed

@@ -11,7 +11,7 @@ phases: ['4', 5a]
 facets:
   - letter: a
     name: Chat
-    text: the agent's chat. The chat has the status bar (spike SP6; until it holds, a start report) and the next step. The chat also has refusals with cause and remedy (Q5), progress (Q15), commands (`/se:<command>`), help (`/se:help`), notes.
+    text: the agent's chat. The chat has the status bar and the next step. Where no status bar shows, the agent names SE once (F1.b). The chat also has refusals with cause and remedy (Q5), progress (Q15), commands (`/se:<command>`), help (`/se:help`), notes.
     verification:
       methods: [test]
       pass: Test per facet

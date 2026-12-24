@@ -48,7 +48,7 @@ The status bar above the prompt shows that SE runs; there is no start report. Fr
 A session with several repositories starts in the folder above them. There the counts are the sum over the projects one
 folder down. The state names its project, and goes to the next one every 10 seconds.
 
-The bar always has two lines; `[+]` opens the list under them. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
+The bar always has two lines; `[+]` opens the list under them.
 
 A plain `claude` starts SE in an SE project: the project's `.claude/settings.json` names SE as its agent. Outside a
 project, `claude --agent se:se` starts it.
