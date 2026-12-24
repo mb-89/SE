@@ -58,7 +58,7 @@ func readers() map[string]string {
 		"internal/state/status.go unpushed Meet":               "by itself: " + meet,
 		"internal/process/steps.go GoesOn Trailed":             steps,
 		"internal/work/state/state.go Read Trailed":            steps,
-		"internal/work/module.go upTo Trailed":                 steps + "; the hub reads the new commits only",
+		"internal/work/module.go history Trailed":              steps + "; the hub reads the new commits only",
 		"internal/work/module.go handover Trailed":             "a session start with a handover: the commits since it",
 		"internal/work/recover.go lastChange Log":              "a fault of the process: the newest commits, a fixed number",
 		"internal/work/recover.go goodBefore Trailed":          "a fault of the process: the last good checkpoint",

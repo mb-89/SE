@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"se/internal/checks"
 	sio "se/internal/io"
@@ -38,14 +39,8 @@ func Recovery(g History, f sio.Files, st state.States, steps []state.Step, fault
 	if f == nil {
 		return faults
 	}
-	asked, open := false, []string(nil)
-	unmerged := func(p string) bool { // Git is asked once, and only for a file with a marker
-		if !asked {
-			asked = true
-			open, _ = g.Unmerged() // no answer: the text alone decides
-		}
-		return slices.Contains(open, p)
-	}
+	open := sync.OnceValue(func() []string { ps, _ := g.Unmerged(); return ps }) // no answer: the text alone decides
+	unmerged := func(p string) bool { return slices.Contains(open(), p) }        // Git is asked once, and only for a file with a marker
 	for _, s := range steps {
 		faults = append(faults, conflicts(g, f, s, st.Changed[s.ID], unmerged)...)
 	}
@@ -95,12 +90,12 @@ func goodBefore(g History, id string) string {
 	if err != nil {
 		return ""
 	}
-	marks = trail.Marks(marks)
-	i := slices.IndexFunc(marks, func(c sio.Commit) bool { return c.ID != id })
-	if i < 0 {
-		return "; no checkpoint is older"
+	for _, c := range trail.Marks(marks) {
+		if c.ID != id {
+			return good(g, c)
+		}
 	}
-	return good(g, marks[i])
+	return "; no checkpoint is older"
 }
 
 // good names a checkpoint: its id, its step and its title.
@@ -124,10 +119,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 	if len(bad) == 0 {
 		return nil
 	}
-	marks, _, err := g.Trailed("HEAD", trail.TrailerStep)
-	if err != nil {
-		marks = nil
-	}
+	marks, _, _ := g.Trailed("HEAD", trail.TrailerStep) // no answer: no checkpoint is named
 	marks = slices.DeleteFunc(trail.Marks(marks), func(c sio.Commit) bool {
 		id := c.Trailers.Get(trail.TrailerStep)
 		return id != s.ID && !slices.Contains(s.RenamedFrom, id)
@@ -158,12 +150,9 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 
 // marker says whether a line of the text is a conflict marker of Git.
 func marker(b []byte) bool {
-	for _, m := range []string{"<<<<<<< ", ">>>>>>> "} {
-		if bytes.HasPrefix(b, []byte(m)) || bytes.Contains(b, []byte("\n"+m)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc([]string{"<<<<<<< ", ">>>>>>> "}, func(m string) bool {
+		return bytes.HasPrefix(b, []byte(m)) || bytes.Contains(b, []byte("\n"+m))
+	})
 }
 
 // whole says whether the text of the file p holds a conflict as Git writes it: its three marks in their order, each at the

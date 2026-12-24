@@ -32,14 +32,9 @@ func OneThing(v sio.Value, read time.Time) Need {
 		return Need{}
 	}
 	need := Need{known: true, Waiting: n, read: read}
-	for _, m := range v.Messages {
-		if p, ok := m.(*msg.Package); ok && n == 1 {
-			switch p.State {
-			case "input waiting":
-				need.what = "the design of " + p.Issue
-			case "output waiting":
-				need.what = "the output of " + p.Issue
-			}
+	for _, p := range of[*msg.Package](v) {
+		if part := map[string]string{"input waiting": "the design of ", "output waiting": "the output of "}[p.State]; part != "" {
+			need.what = part + p.Issue // Line says it when it is the only one
 		}
 	}
 	return need
@@ -56,7 +51,7 @@ func unknown(err error) Need {
 func (n Need) Line() string {
 	var l string
 	switch {
-	case !n.known && n.why != "":
+	case n.why != "":
 		return "need: not known: " + n.why
 	case !n.known:
 		return "need: none known, for this repository has no cards of se-flow"

@@ -76,11 +76,8 @@ func Next(st state.States, steps []state.Step) Answer {
 			Remedy: "take one input out of the cycle, so that no step reads from itself",
 		})
 	}
-	if len(a.Broken) > 0 {
+	if a.Done = len(a.Broken) == 0 && st.Next == ""; a.Done || len(a.Broken) > 0 {
 		return a
-	}
-	if st.Next == "" {
-		return Answer{Done: true}
 	}
 	a.Next, a.Reason = st.Next, reason(st, st.Next)
 	readers := readersOf(steps, st.Next)
@@ -161,18 +158,17 @@ const shownUnneeded = 10
 func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Line()), "\n") }
 
 func (a Answer) lines() []string {
-	var lines []string
+	var lines, broken []string
 	if a.Comments != "" {
 		lines = append(lines, a.Comments)
 	}
-	if a.Flow {
-		lines = append(lines, state.FlowNext, state.FlowRole)
-		for _, f := range a.Broken {
-			if !f.wait {
-				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
-			}
+	for _, f := range a.Broken {
+		if !a.Flow || !f.wait {
+			broken = append(broken, "broken: "+f.Cause, "remedy: "+f.Remedy)
 		}
-		return lines
+	}
+	if a.Flow {
+		return append(append(lines, state.FlowNext, state.FlowRole), broken...)
 	}
 	if a.Behind != "" { // first: what is next may be done there already
 		lines = append(lines, a.Behind)
@@ -181,10 +177,8 @@ func (a Answer) lines() []string {
 	case a.Foreign != "":
 		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
 			cmp.Or(a.Below, "remedy: se new makes this folder an SE project"))
-	case len(a.Broken) > 0:
-		for _, f := range a.Broken {
-			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
-		}
+	case len(broken) > 0:
+		lines = append(lines, broken...)
 	case a.Done:
 		lines = append(lines, "done: every step is green")
 	default:

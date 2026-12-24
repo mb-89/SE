@@ -27,13 +27,12 @@ func unneeded(p sio.HubPort) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, m := range v.Messages {
-		if tr, ok := m.(*msg.Trace); ok && v.Provided {
-			if len(tr.Suspects) > 0 {
-				return nil, nil
-			}
-			return tr.Orphans, nil
-		}
+	tr := of[*msg.Trace](v)
+	switch {
+	case !v.Provided || len(tr) == 0:
+		return nil, errors.New("the trace of the project is not read yet")
+	case len(tr[0].Suspects) > 0:
+		return nil, nil
 	}
-	return nil, errors.New("the trace of the project is not read yet")
+	return tr[0].Orphans, nil
 }

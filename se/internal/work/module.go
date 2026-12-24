@@ -70,6 +70,16 @@ type Merges interface {
 	Now() bool
 }
 
+// of gives the messages of v that are a T.
+func of[T msg.Message](v sio.Value) (out []T) {
+	for _, m := range v.Messages {
+		if x, ok := m.(T); ok {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // heard tells Merges the files of v; a write with none says that any file may have changed.
 func (m *Module) heard(v sio.Value) {
 	if m.Merges == nil {
@@ -78,10 +88,8 @@ func (m *Module) heard(v sio.Value) {
 	if len(v.Messages) == 0 {
 		m.Merges.Heard(pstate.UnderWayPath)
 	}
-	for _, x := range v.Messages {
-		if it, ok := x.(*msg.Item); ok {
-			m.Merges.Heard(it.Path)
-		}
+	for _, it := range of[*msg.Item](v) {
+		m.Merges.Heard(it.Path)
 	}
 }
 
@@ -195,10 +203,7 @@ func (m *Module) count(v sio.Value) {
 func (m *Module) touched(v sio.Value) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return len(v.Messages) == 0 || slices.ContainsFunc(v.Messages, func(x msg.Message) bool {
-		it, ok := x.(*msg.Item)
-		return ok && state.Owned(m.defs, it.Path)
-	})
+	return len(v.Messages) == 0 || slices.ContainsFunc(of[*msg.Item](v), func(it *msg.Item) bool { return state.Owned(m.defs, it.Path) })
 }
 
 // moved says whether the states of the last derivation are not of the history of now, or the last derivation gave none.
@@ -266,8 +271,8 @@ func (m *Module) project() string {
 	if err != nil || !v.Provided {
 		return ""
 	}
-	for _, x := range v.Messages {
-		if s, ok := x.(*msg.Settings); ok && s.Key == "project.name" {
+	for _, s := range of[*msg.Settings](v) {
+		if s.Key == "project.name" {
 			name, _ := s.Value.(string)
 			return name
 		}
@@ -278,18 +283,25 @@ func (m *Module) project() string {
 // history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
 // the last one, only the commits after that one are read. The caller holds the lock.
 func (m *Module) history() (readGit, error) {
-	g := HubGit{m.Port}
+	g, was := HubGit{m.Port}, m.past
 	at, err := g.tip()
-	if err != nil {
-		return readGit{}, err
-	}
-	if at == m.past.tip && m.past.between != nil {
-		return m.past, nil
+	if err != nil || at == was.tip && was.between != nil {
+		return was, err
 	}
 	now := readGit{HubGit: g, tip: at, between: map[string][]string{}, held: map[string]error{}}
+	if was.head != "" && at.head != "" && was.cut == at.cut { // else older commits came
+		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
+		// does the beginning, which counts while there is no checkpoint.
+		more, edge, err := g.Trailed(was.head+".."+at.head, trail.TrailerStep)
+		if err == nil && slices.Contains(edge, was.head) && (len(edge) == 1 || len(more) == 0 && len(was.marks) > 0) {
+			now.marks, now.from, now.held = append(more, was.marks...), was.from, was.held
+			m.past = now
+			return now, nil
+		}
+	}
 	if at.head != "" {
-		if now.marks, now.from, now.held, err = m.past.upTo(g, at); err != nil {
-			return readGit{}, err
+		if now.marks, now.from, err = g.Trailed(at.head, trail.TrailerStep); err != nil {
+			return now, err
 		}
 	}
 	m.past = now
@@ -305,21 +317,6 @@ type readGit struct {
 	from    []string
 	between map[string][]string
 	held    map[string]error // "<commit>:<path>" -> what Files said of it
-}
-
-// upTo gives the checkpoints of now from h, where its history begins, and what is known of its commits.
-func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, held map[string]error, err error) {
-	head := now.head
-	if g.head != "" && g.cut == now.cut { // else older commits came
-		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
-		// does the beginning, which counts while there is no checkpoint.
-		more, edge, err := h.Trailed(g.head+".."+head, trail.TrailerStep)
-		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0 && len(g.marks) > 0) {
-			return append(more, g.marks...), g.from, g.held, nil
-		}
-	}
-	marks, from, err = h.Trailed(head, trail.TrailerStep)
-	return marks, from, map[string]error{}, err
 }
 
 func (g readGit) Head(string) (sio.Commit, error) {
@@ -386,11 +383,9 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
 	if err != nil || !v.Provided {
 		return nil, false, err
 	}
-	for _, x := range v.Messages {
-		if s, ok := x.(*msg.Step); ok {
-			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
-		}
+	for _, s := range of[*msg.Step](v) {
+		steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
+			Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 	}
 	return steps, true, nil
 }
@@ -430,13 +425,7 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		free, _ := unneeded(m.Port) // with no trace, none is named
 		a.Unneeded = m.unneededText(free)
 		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
-		var open []*msg.Note
-		for _, x := range v.Messages {
-			if n, ok := x.(*msg.Note); ok {
-				open = append(open, n)
-			}
-		}
-		a.Comments = api.CommentsWait(open)
+		a.Comments = api.CommentsWait(of[*msg.Note](v))
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
