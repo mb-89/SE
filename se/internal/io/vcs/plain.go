@@ -56,11 +56,17 @@ func (r *Real) where() (home, error) {
 	if h.dir != "" && r.Memory != nil && time.Since(seen) < glance || holds(h) {
 		return h, nil
 	}
-	h, err := shared(r, "home", r.whereNow)
-	if err == nil && !holds(h) { // the answer to another part, from before the folder was another one
-		h, err = r.whereNow()
+	return newest(r, "home", holds, r.whereNow)
+}
+
+// newest gives the answer of ask to the question what, which other parts can ask too (shared). An answer to another part, from
+// before a change, does not hold.
+func newest[T any](r *Real, what string, holds func(T) bool, ask func() (T, error)) (T, error) {
+	said, err := shared(r, what, ask)
+	if err == nil && !holds(said) {
+		return ask()
 	}
-	return h, err
+	return said, err
 }
 
 // whereNow is where with no answer of before.
@@ -235,11 +241,7 @@ func (r *Real) config() (config, error) {
 	if c.holds() {
 		return c, nil
 	}
-	c, err := shared(r, "config", r.configNow)
-	if err == nil && !c.holds() { // the answer to another part, from before the change
-		c, err = r.configNow()
-	}
-	return c, err
+	return newest(r, "config", config.holds, r.configNow)
 }
 
 // environment is what git gets.

@@ -26,6 +26,31 @@ type sent struct {
 	changes []change
 }
 
+// changesOf reads what git log --raw -z writes of a commit: ":100644 100644 <was> <is> M" and the name, with one more ":", mode and
+// blob for each other parent. A file of the mode without has no blob.
+func changesOf(raw, without string) (cs []change, err error) {
+	words := strings.Split(raw, "\x00")
+	for i := 0; i < len(words); i++ {
+		w := strings.TrimSpace(words[i])
+		n := len(w) - len(strings.TrimLeft(w, ":"))
+		if n == 0 {
+			continue
+		}
+		f := strings.Fields(w[n:]) // the modes of the parents and of the commit, the blobs in the same order, and the letters
+		if i++; len(f) != 2*n+3 || i == len(words) {
+			return nil, fmt.Errorf("git log --raw gave the line %q", w)
+		}
+		blobs := f[n+1 : 2*n+2]
+		for k := range blobs {
+			if f[k] == "000000" || f[k] == without { // no file
+				blobs[k] = ""
+			}
+		}
+		cs = append(cs, change{words[i], blobs[:n], blobs[n]})
+	}
+	return cs, nil
+}
+
 // Carries: see sio.VersionControl. One git log names the files of all commits; the kept process gives the sizes.
 func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error) {
 	_, known, err := r.pushAddresses(remote)
@@ -48,39 +73,18 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	var line []sent
 	var there []string // the commits of the remote on which the push stands
 	for _, part := range strings.Split(log, "\x1e")[1:] {
-		words := strings.Split(part, "\x00")
-		names := strings.Fields(words[0][1:])
-		if words[0][0] == '-' {
+		head, raw, _ := strings.Cut(part, "\x00")
+		names := strings.Fields(head[1:])
+		if head[0] == '-' {
 			there = append(there, names[0])
 			continue
 		}
-		s := sent{id: names[0], parents: len(names) - 1}
-		for i := 1; i < len(words); i++ {
-			w := strings.TrimSpace(words[i])
-			n := len(w) - len(strings.TrimLeft(w, ":"))
-			if n == 0 {
-				continue
-			}
-			f := strings.Fields(w[n:]) // the modes of the parents and of the commit, the blobs in the same order, and the letters
-			if i++; len(f) != 2*n+3 || i == len(words) {
-				return c, fmt.Errorf("git log --raw gave the line %q", w)
-			}
-			ch := change{path: words[i]}
-			for k := range n + 1 {
-				blob := f[n+1+k]
-				if f[k] == "000000" || f[k] == "160000" { // no file, or a submodule
-					blob = ""
-				}
-				if k == n {
-					ch.now = blob
-				} else {
-					ch.was = append(ch.was, blob)
-				}
-			}
-			if !owns.IsLocal(r.Local, ch.path) {
-				s.changes = append(s.changes, ch)
-			}
+		changes, err := changesOf(raw, "160000") // a submodule brings no text
+		if err != nil {
+			return c, err
 		}
+		s := sent{id: names[0], parents: len(names) - 1}
+		s.changes = slices.DeleteFunc(changes, func(ch change) bool { return owns.IsLocal(r.Local, ch.path) })
 		line = append(line, s)
 	}
 	knows := len(line) == 0 || len(there) > 0
