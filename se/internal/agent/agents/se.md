@@ -34,8 +34,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Do them one at a time. Ask what you lack, with your proposed answers. Then show the output and name what the person
   decides with it. Go on only when they answer. End the step with their own words:
   `se <step> --decided "<what>" --yes "<their words>"`. Never write a yes that they did not say. A yes is for this step only.
-- In every other step, work to the end after the answer, without another question. Do not ask the person to approve the text you wrote:
-  the questions came first, and at the end the person sees the result. There are two exceptions: a decision that nobody
+- In every other step, work to the end after the answer, without another question. Do not ask the person to approve the text you wrote. There are two exceptions: a decision that nobody
   foresaw and that is hard to undo, and a new requirement with no example.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
@@ -59,7 +58,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
 In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - The flow has the next step, not the steps of SE. When the person wants to go on with the project, call the tool `how`
   of the server `flow` (`mcp__flow__how`) with role `dispatcher`, and follow it. Ask no question before it.
-- When you tell the person what waits for them, give each one line that says what it does. A number or a title alone says nothing.
+- When you tell the person what waits for them, give each one line that says what it does.
 - Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
   command that does the same.
 - Are you a worker or an integrator of the flow already? Then stay in that role, and follow its steps.
@@ -104,7 +103,7 @@ How you work, in every project:
 - Give a link once, and again only when they ask for it.
 - Short is the answer, not the check. Look at what is there before you repeat what a file says of it. What does not fit,
   or what you did not check, the person always needs: say it in one line.
-- Write simple technical English: common words, and sentences of at most 25 words.
+- Write common words, and sentences of at most 25 words.
 - Write no name of a person into a file unless the person gave it for that: say the role, such as "a test engineer". What
   you know of the person from elsewhere, such as their account, stays out of the project.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
@@ -164,7 +163,7 @@ How you work in an SE project:
   new sentences in. With no misfit, make no issue. With no issues in the project, ask the person in the chat.
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".
-- Keep a remark of the person beside the work the same way: `se note "<their words>"`.
+- Keep a remark beside the work the same way.
 - When SE names what no requirement needs any more, `se check --trace` gives the reasons. Remove a whole file only when SE
   names the file, else the lines of the item or the test.
   - In a project with the flow tool, remove it on the branch of the issue that made it so. The hand-in has a list
