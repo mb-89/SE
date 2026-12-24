@@ -1,4 +1,4 @@
-package work
+package known
 
 import (
 	"crypto/sha256"

@@ -30,7 +30,7 @@ func raw() map[string]string {
 		"internal/process/part/part.go":  "the same",
 		"internal/sedoc/modules.go":      "the folder of a component that the person names (home-folder)",
 		"internal/testsel/part/part.go":  "the files wait for the background first; the gate is in startChecks",
-		"internal/work/queue.go":         "the queue that se-flow saved, and the address of the repository that it is of",
+		"internal/work/known/queue.go":   "the queue that se-flow saved, and the address of the repository that it is of",
 	}
 }
 

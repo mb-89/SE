@@ -18,6 +18,7 @@ import (
 	pstate "se/internal/state"
 	"se/internal/tally"
 	"se/internal/vc"
+	"se/internal/work/known"
 	"se/internal/work/state"
 )
 
@@ -43,7 +44,7 @@ type Module struct {
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
-	Queue func() Waiting
+	Queue func() known.Waiting
 	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
 	Behind func() (string, error)
 	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
@@ -76,11 +77,19 @@ func (m *Module) heard(v sio.Value) {
 	if len(v.Messages) == 0 {
 		m.Merges.Heard(pstate.UnderWayPath)
 	}
+	for _, it := range each[*msg.Item](v) {
+		m.Merges.Heard(it.Path)
+	}
+}
+
+// each gives the messages of v that are a T.
+func each[T msg.Message](v sio.Value) (out []T) {
 	for _, x := range v.Messages {
-		if it, ok := x.(*msg.Item); ok {
-			m.Merges.Heard(it.Path)
+		if m, ok := x.(T); ok {
+			out = append(out, m)
 		}
 	}
+	return out
 }
 
 func (m *Module) merging() bool { return m.Merges != nil && m.Merges.Now() }
@@ -152,12 +161,12 @@ func (m *Module) takeQueue() {
 	w := m.Queue()
 	m.mu.Lock()
 	other := w.File != m.saved
-	known := w.Read.IsZero() || w.Read.Equal(m.queued) && !other
+	same := w.Read.IsZero() || w.Read.Equal(m.queued) && !other
 	if other && w.Read.IsZero() && m.counts != nil && m.counts["Q"] != "?" {
 		m.setQ("?", w)
 	}
 	m.mu.Unlock()
-	if known || m.foreign() || m.Port.Write(PackagesName, w.Packages...) != nil {
+	if same || m.foreign() || m.Port.Write(known.PackagesName, w.Packages...) != nil {
 		return
 	}
 	m.mu.Lock()
@@ -167,7 +176,7 @@ func (m *Module) takeQueue() {
 
 // setQ writes work/state with Q and the time of the queue w; the next minute writes it again. The caller holds the lock.
 // The watch does not bring this Q when work/packages holds the same as before.
-func (m *Module) setQ(q any, w Waiting) {
+func (m *Module) setQ(q any, w known.Waiting) {
 	m.saved, m.queued = w.File, w.Read
 	if m.counts != nil { // else refresh reads them
 		m.counts["Q"] = q
@@ -195,9 +204,8 @@ func (m *Module) count(v sio.Value) {
 func (m *Module) touched(v sio.Value) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return len(v.Messages) == 0 || slices.ContainsFunc(v.Messages, func(x msg.Message) bool {
-		it, ok := x.(*msg.Item)
-		return ok && state.Owned(m.defs, it.Path)
+	return len(v.Messages) == 0 || slices.ContainsFunc(each[*msg.Item](v), func(it *msg.Item) bool {
+		return state.Owned(m.defs, it.Path)
 	})
 }
 
@@ -266,8 +274,8 @@ func (m *Module) project() string {
 	if err != nil || !v.Provided {
 		return ""
 	}
-	for _, x := range v.Messages {
-		if s, ok := x.(*msg.Settings); ok && s.Key == "project.name" {
+	for _, s := range each[*msg.Settings](v) {
+		if s.Key == "project.name" {
 			name, _ := s.Value.(string)
 			return name
 		}
@@ -397,11 +405,9 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
 	if err != nil || !v.Provided {
 		return nil, false, err
 	}
-	for _, x := range v.Messages {
-		if s, ok := x.(*msg.Step); ok {
-			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
-		}
+	for _, s := range each[*msg.Step](v) {
+		steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
+			Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 	}
 	return steps, true, nil
 }
@@ -438,16 +444,10 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 				a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
 			}
 		}
-		names, _ := unneeded(m.Port) // while nobody knows the trace or the notes, none is named
+		names, _ := known.UnneededOn(m.Port) // while nobody knows the trace or the notes, none is named
 		a.Unneeded = m.unneededText(names)
 		v, _ := m.Port.Read("notes/open")
-		var open []*msg.Note
-		for _, x := range v.Messages {
-			if n, ok := x.(*msg.Note); ok {
-				open = append(open, n)
-			}
-		}
-		a.Comments = api.CommentsWait(open)
+		a.Comments = api.CommentsWait(each[*msg.Note](v))
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil

@@ -1,4 +1,4 @@
-package work
+package known
 
 import (
 	"cmp"
@@ -28,10 +28,10 @@ type Waiting struct {
 	File     string // the name of its file, one for each repository; "" with no GitHub origin
 }
 
-// waitingIn reads the queue from the file that se-flow writes beside its saved copy of GitHub's answers at each read of
+// WaitingIn reads the queue from the file that se-flow writes beside its saved copy of GitHub's answers at each read of
 // all cards (se-flow, contract/flow.cue: #Waiting). SE asks GitHub nothing: se-flow is the one reader. The cards are
 // those that se-flow's command waiting lists.
-func waitingIn(data []byte) Waiting {
+func WaitingIn(data []byte) Waiting {
 	var f struct {
 		Read    time.Time
 		Waiting []struct{ Card, State string }
@@ -88,7 +88,7 @@ func savedQueue(env map[string]string, settings func() string, origin func() (st
 		var w Waiting
 		if dir := copyFolder(env, runtime.GOOS); dir != "" && name != "" {
 			if b, err := (files.Real{Root: dir, Clock: clock.Real{}}).Read(name); err == nil {
-				w = waitingIn(b)
+				w = WaitingIn(b)
 			}
 		}
 		w.File = name
