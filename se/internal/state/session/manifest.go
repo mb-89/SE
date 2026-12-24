@@ -28,12 +28,9 @@ var listed = regexp.MustCompile(`^\s*- \[\[([^\]|#]+)`)
 var bare = regexp.MustCompile(`^- \[\[[^\]|]*\|[^\]]*\]\]( \(\[[^\]]*\]\(\S*\)\))?$`)
 
 // list writes the manifest anew at the end of the step, when the step has a document in docs/, and gives its path; "" when
-// there is nothing to change. A line of the person stays; a document that is not listed comes at the end, those of the
-// steps first; SE's line of a document that is gone goes. later are the changed files that this commit leaves out: the list
-// names none of them yet.
+// there is nothing to change. later are the changed files that this commit leaves out: the list names none of them yet.
 func list(x sio.IO, model []state.Step, step state.Step, later []string) (string, error) {
-	in := func(p string) bool { return strings.HasPrefix(p, docsDir) }
-	if !slices.ContainsFunc(step.Owns, in) {
+	if !slices.ContainsFunc(step.Owns, func(p string) bool { return strings.HasPrefix(p, docsDir) }) {
 		return "", nil
 	}
 	names, err := x.Files.List(strings.TrimSuffix(docsDir, "/"))
@@ -42,7 +39,23 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	} else if err != nil {
 		return "", err
 	}
-	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(later, docsDir+n) })
+	read, err := x.Files.Read(manifestPath)
+	old := string(read)
+	if errors.Is(err, sio.ErrNotFound) {
+		old = "---\ntitle: The documents of this project\n---\n\n"
+	} else if err != nil {
+		return "", err
+	}
+	text := withDocs(old, slices.DeleteFunc(names, func(n string) bool { return slices.Contains(later, docsDir+n) }), model)
+	if text == string(read) {
+		return "", nil
+	}
+	return manifestPath, keep.Replace(x.Files, manifestPath, owner, read, []byte(text))
+}
+
+// withDocs gives the manifest old with a line for each document of names, the files in docs/. A line of the person stays; a document that
+// is not listed comes at the end, those of the steps first; SE's line of a document that is gone goes.
+func withDocs(old string, names []string, model []state.Step) string {
 	docs := map[string]string{} // the link of a document -> its title
 	var order []string
 	add := func(name, title string) {
@@ -53,26 +66,18 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	}
 	for _, s := range model {
 		for _, p := range s.Owns {
-			if in(p) {
-				add(strings.TrimPrefix(p, docsDir), s.Name)
+			if name, in := strings.CutPrefix(p, docsDir); in {
+				add(name, s.Name)
 			}
 		}
 	}
 	for _, n := range names {
 		add(n, strings.TrimSuffix(n, ".md"))
 	}
-	old, err := x.Files.Read(manifestPath)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return "", err
-	}
-	read := old
-	if err != nil {
-		old = []byte("---\ntitle: The documents of this project\n---\n\n")
-	}
-	eol := keep.EOL(string(old))
+	eol := keep.EOL(old)
 	var out []string
 	var fence keep.Fence // a line in a block of code stays as it is; its document counts as listed all the same
-	for _, line := range strings.SplitAfter(string(old), "\n") {
+	for _, line := range strings.SplitAfter(old, "\n") {
 		l := strings.TrimRight(line, "\r\n")
 		code := fence.In(l)
 		if m := listed.FindStringSubmatch(l); m != nil {
@@ -104,11 +109,7 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	for i, d := range order {
 		order[i] = docLine(d, docs[d]) + eol
 	}
-	text := strings.Join(slices.Insert(out, at, order...), "")
-	if text == string(read) {
-		return "", nil
-	}
-	return manifestPath, keep.Replace(x.Files, manifestPath, owner, read, []byte(text))
+	return strings.Join(slices.Insert(out, at, order...), "")
 }
 
 // docLine is the line of the document doc in the manifest.

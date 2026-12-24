@@ -63,7 +63,7 @@ type Results struct {
 }
 
 // ResultsFor gives the results of the tree, kept in `.se/results/<tree>.json` (C41 results/1). A newer major is
-// refused (state.Newer); an older major, or a file with no format line, is read as it is.
+// refused (api.Newer); an older major, or a file with no format line, is read as it is.
 func ResultsFor(f sio.Files, tree string) (Results, error) {
 	p := resultsDir + tree + ".json"
 	b, err := f.Read(p)

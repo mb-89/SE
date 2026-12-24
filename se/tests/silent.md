@@ -9,7 +9,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
 | `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
 | `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
 | `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
@@ -29,7 +28,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
 | `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
-| `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
@@ -63,7 +61,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
 | `land/dev.go chatRules: in.Get` | nothing wrong | The push stopped before at settings that do not read. |
-| `land/prepush.go releaseBranch: Get` | release is the release branch | The caller warns that the settings do not read. |
 | `land/publish.go page: o.x.VCS.Remotes` | the page has no address | Only a line of the answer rests on it. |
 | `land/publish.go target: at.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
@@ -110,7 +107,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
 | `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
-| `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
 | `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
@@ -156,8 +152,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `state/session/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
 | `state/session/restored.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
 | `state/setting.go OffDefault: read` | the project changes no setting | A release asks each key too, and stops where the file does not read. |
+| `state/setting.go Text: Get` | the layer below counts: release is the release branch, the project names no language, a rule has its usual level | se push and se release stop at settings that do not read, and se pre-push warns. A large file stops a push then, and many small ones warn. |
 | `state/setting.go Who: s.find` | the default counts | The reader of the value has the error. |
-| `state/setting.go moduleKeys: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
+| `state/setting.go read: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
 | `state/session/restored.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
 | `state/session/status.go ReadStatus: g.Head` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
 | `state/session/status.go unpushed: g.Branch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |

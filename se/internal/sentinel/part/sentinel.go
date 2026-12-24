@@ -40,12 +40,11 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (sentinel.Place, func()) {
 		x, done := at(a.Cwd)
+		branch := func() string { return state.Text(x, keys, a.Session, release.BranchKey) }
 		var missing []string // the hooks of SE that do not stand
 		if a.Tool != sio.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
-			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-			branch, _ := v.Value.(string)
-			missing = githook.MissingHooks(x, branch)
+			missing = githook.MissingHooks(x, branch())
 		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
@@ -57,11 +56,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
 		})
 		p := sentinel.Place{IO: x, Unhooked: len(missing) > 0,
-			Release: func() string {
-				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-				branch, _ := v.Value.(string)
-				return branch
-			},
+			Release: branch,
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
 			Breaks:   func(p, text string, rules []string) []line.Entry { return breaks(x, p, text, rules) },

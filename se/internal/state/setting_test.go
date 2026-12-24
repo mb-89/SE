@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/resolve"
 )
 
 // schema is the key schema of the tests.
@@ -101,5 +103,32 @@ func TestEachKeyIsReadAtItsPlace(t *testing.T) {
 	}
 	if v, _ := Read(x, s, "").Get("project.name"); v.Value != "rig" {
 		t.Errorf("project.name at the top does not apply: %+v", v)
+	}
+}
+
+// A key that one module declares for itself and another as one of the core is a module's key, whichever manifest comes last.
+func TestAKeyIsAModulesWhereOneManifestSaysSo(t *testing.T) {
+	own := &resolve.Manifest{Parameters: []resolve.Parameter{{Key: "k"}}}
+	core := &resolve.Manifest{Parameters: []resolve.Parameter{{Key: "k", Core: true}, {Key: "c", Core: true}}}
+	for _, ms := range [][]*resolve.Manifest{{own, core}, {core, own}} {
+		if keys := moduleKeys(ms); !keys["k"] || keys["c"] {
+			t.Errorf("%v", keys)
+		}
+	}
+}
+
+// Text gives the text in force: the chat's, and that of the layer below where a value does not count.
+func TestTextIsTheTextInForce(t *testing.T) {
+	x, tree := project(t)
+	_ = tree.Seed("se.yaml", []byte("rule.chk-031.level: info\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-031.level: warning\n"))
+	_ = tree.Seed(".se/sessions/c2.yaml", []byte("rule.chk-031.level: none\n"))
+	for chat, want := range map[string]string{"": "info", "c1": "warning", "c2": "info"} {
+		if got := Text(x, schema, chat, "rule.chk-031.level"); got != want {
+			t.Errorf("chat %q: %q, want %q", chat, got, want)
+		}
+	}
+	if got := Text(x, schema, "", "learn.retro_every"); got != "" {
+		t.Errorf("a number is no text: %q", got)
 	}
 }

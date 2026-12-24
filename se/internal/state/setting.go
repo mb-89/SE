@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/errid"
 	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/resolve"
@@ -105,6 +104,13 @@ func (s Layers) Get(key string) (Value, error) {
 func (s Layers) Who(key string) (scope, by, why string) {
 	_, l, _ := s.find(key)
 	return l.scope, l.sets[key].by, l.sets[key].why
+}
+
+// Text is the text that key has in force in the chat, for a reader that needs no more: where a layer was skipped, that of the layer below.
+func Text(x sio.IO, schema Schema, chat, key string) string {
+	v, _ := Read(x, schema, chat).Get(key)
+	t, _ := v.Value.(string)
+	return t
 }
 
 // SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
@@ -214,11 +220,12 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	}
 	entries, probs := settingsfile.ParseProject(b)
 	if len(probs) > 0 {
-		return l, notYAML{p, probs[0].Cause}
+		return l, fmt.Errorf("%s is no settings YAML (%s)", p, probs[0].Cause)
 	}
 	mods := map[string]bool{}
 	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
-		mods = moduleKeys()
+		ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
+		mods = moduleKeys(ms)
 	}
 	for k, e := range entries {
 		if e.Value != nil && (e.Module != "" || !mods[k]) { // a key with nothing behind it sets nothing: the layer below applies
@@ -226,19 +233,6 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		}
 	}
 	return l, nil
-}
-
-// notYAML is a layer that is no settings YAML: it has no keys.
-type notYAML struct {
-	path  string
-	cause string
-}
-
-func (e notYAML) Error() string { return e.path + " is no settings YAML (" + e.cause + ")" }
-
-// Refusal is the refusal of a change of the layer (C43).
-func (e notYAML) Refusal() (id errid.ID, cause, remedy string) {
-	return errid.SettingsFileForm, e.Error(), "fix " + e.path + ", or undo the change"
 }
 
 // text gives a YAML value as a settings layer keeps it: a string as it is, a list as ["a", "b"], any other value
@@ -258,13 +252,13 @@ func text(v any) string {
 	return "[" + strings.Join(items, ", ") + "]"
 }
 
-// moduleKeys are the keys that a module of SE declares, from the manifests (MOD1.13): its parameters, without the keys of the core.
-func moduleKeys() map[string]bool {
+// moduleKeys are the keys that a module of SE declares, from the manifests ms (MOD1.13): its parameters, without those that each
+// manifest says are of the core.
+func moduleKeys(ms []*resolve.Manifest) map[string]bool {
 	out := map[string]bool{}
-	ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
 	for _, m := range ms {
 		for _, p := range m.Parameters {
-			out[p.Key] = !p.Core
+			out[p.Key] = out[p.Key] || !p.Core // each manifest counts, and not the last one
 		}
 	}
 	return out

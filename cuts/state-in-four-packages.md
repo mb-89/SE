@@ -14,7 +14,9 @@
 - **The harm** of the one package: a change of the end of a step, or of a hook of Git, reached the checks and all that stands on them, 27 % of SE. Now the end of a step reaches 5 % and a hook 4 %.
 - **The one rule:** who only asks what the project is imports `state`, and not what a session does with it.
 - **The push reads less:** for the notes of a release and the files that nobody ended, `land` asks `state.States`, what the Work queue derives. It asked for the whole
-  state before, with the look at the remote and at a push under way, and used neither.
+  state before, with whether the branch is pushed and whether a push is under way, and used neither. **It still stops where Git cannot say what the remote's default branch
+  has more** (`vc.Behind`), as before: the first version of this cut had lost that stop, and nothing later in a release found the failure.
+  `TestAReleaseStopsWhereTheRemoteDoesNotRead` holds it now. It is green on the start too.
 - **Lists that follow:** `between.yaml` has four lines more: `sentinel` names `state/githook` and `state/machinery`, `shell` names `state/githook` and `state/session`. Before,
   the one line `internal/state` stood for them, and no module needs a part that it did not need. `app/testdata/pending.yaml` names
   the two packages beside `state` for the same commands. **Both lists may only get shorter, so this is a doubt.**

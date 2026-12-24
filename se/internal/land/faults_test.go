@@ -394,3 +394,45 @@ func released(tag string) func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
 		return nil
 	}
 }
+
+// noFar is a Git that cannot say what the remote's default branch has: nobody knows then what the release leaves out.
+type noFar struct {
+	sio.VersionControl
+	log bool // the commits do not read, else the branch
+}
+
+func (g noFar) Head(ref string) (sio.Commit, error) {
+	if ref == "refs/remotes/origin/main" && !g.log {
+		return sio.Commit{}, errors.New("a broken ref")
+	}
+	return g.VersionControl.Head(ref)
+}
+
+func (g noFar) Log(rng string) ([]sio.Commit, error) {
+	if rng == "HEAD..refs/remotes/origin/main" && g.log {
+		return nil, errors.New("a broken object")
+	}
+	return g.VersionControl.Log(rng)
+}
+
+// A release stops where Git cannot say what the remote's default branch has more, before the question and before any tag.
+func TestAReleaseStopsWhereTheRemoteDoesNotRead(t *testing.T) {
+	for _, draft := range []bool{false, true} {
+		for _, log := range []bool{false, true} {
+			x, tree, g, _ := releaseWorld(t)
+			commit(t, tree, g, "notes/a.txt", "feat: a")
+			far(t, g)
+			if err := g.Push("origin", "main"); err != nil {
+				t.Fatal(err)
+			}
+			if draft {
+				_ = tree.Seed("docs/need.md", []byte("# Need\n"))
+			}
+			x.VCS = noFar{g, log}
+			a, said := release(x, "y\n")
+			if tags, _ := g.Tags(); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "a broken") || strings.Contains(said, "Push and tag?") || len(tags) > 0 {
+				t.Errorf("draft %v, log %v: %+v, said %q, tags %v", draft, log, a, said, tags)
+			}
+		}
+	}
+}

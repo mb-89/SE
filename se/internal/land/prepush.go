@@ -104,9 +104,7 @@ const none = "0000000000000000000000000000000000000000"
 
 // releaseBranch gives the release branch of the project.
 func releaseBranch(x sio.IO, schema state.Schema) string {
-	v, _ := state.Read(x, schema, "").Get("release.branch")
-	name, _ := v.Value.(string)
-	return name
+	return state.Text(x, schema, "", "release.branch")
 }
 
 // unchecked answers that SE has no verdict: the push goes on, so a broken SE keeps nobody from it.

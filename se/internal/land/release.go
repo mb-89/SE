@@ -411,7 +411,7 @@ func unkept(x sio.IO, untracked []string) ([]string, error) {
 	if len(untracked) == 0 {
 		return nil, nil
 	}
-	_, st, err := state.States(x, x.VCS)
+	st, err := asDerived(x)
 	if err != nil {
 		return nil, err
 	}
