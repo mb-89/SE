@@ -12,6 +12,7 @@ sentinel:
     remedy: se id <prefix>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [26, 27]
 errors:
   - id: vc-001
     name: vc.gate.no-remote
@@ -163,18 +164,6 @@ errors:
     remedy: check the ID in docs/decisions
     level: error
     fixed: what the command needs is not there
-  - id: vc-026
-    name: vc.change.incomplete
-    description: A request for a change needs a title, and a reason when you close it.
-    remedy: add what the line names
-    level: error
-    fixed: the request lacks what SE needs to do it
-  - id: vc-027
-    name: vc.change.other
-    description: The ID belongs to something else than a request for a change.
-    remedy: give an ID that starts with CR-
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: vc-028
     name: vc.create.exists
     description: This folder is a Git repository already, and SE does not make a second one.

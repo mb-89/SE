@@ -26,6 +26,7 @@ const (
 	RuleLinkMissing   = string(errid.ItemsLinkMissing)
 	RuleLinkAmbiguous = string(errid.ItemsLinkAmbiguous)
 	RuleUnreadable    = string(errid.ItemsUnreadable)
+	RuleTooMany       = string(errid.ItemsTooMany) // a warning
 )
 
 // The rules of the template check (PS2.2). Each has the severity error.
@@ -60,6 +61,7 @@ type Reporter struct {
 	*union
 
 	tmu     sync.Mutex             // the template check: one at a time
+	on      bool                   // the template check runs
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	checked int                    // the items checked so far, for the tests
 	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
@@ -72,10 +74,17 @@ type checkedItem struct {
 	fs  []msg.Finding
 }
 
+// CheckItems switches the template check on: each report then checks every item that names a template through the gate of
+// the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5). An item is checked
+// again only when its file or its template changed.
+func (r *Reporter) CheckItems() {
+	r.tmu.Lock()
+	r.on = true
+	r.tmu.Unlock()
+}
+
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
-// first Set: the hub gives the default, unknown, until then. Each report checks every item that names a
-// template through the gate of the documents (sedoc.Service), against the templates of se-std and those of the project (SET1.5).
-// An item is checked again only when its file or its template changed.
+// first Set: the hub gives the default, unknown, until then.
 func NewReporter(p sio.HubPort) *Reporter {
 	return &Reporter{union: newUnion(p), docs: &sedoc.Service{Std: std.FS}}
 }
@@ -99,10 +108,10 @@ func (r *Reporter) Index(x *Index) error {
 	return r.Set(partTemplate, r.templateFindings(x))
 }
 
-// templatesRestOn says whether the findings on the templates rest on the file p: it holds the versions of the project's
-// modules, or it is a template of the project or a kept version of one.
-func templatesRestOn(p string) bool {
-	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/") || strings.HasPrefix(p, sedoc.ProjectDir+"/")
+// versionsRestOn says whether the version findings rest on the file p: it holds the versions of the project's modules, or
+// it is a kept version of a template.
+func versionsRestOn(p string) bool {
+	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/")
 }
 
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
@@ -157,6 +166,10 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
+	if !r.on {
+		r.cache = nil
+		return nil
+	}
 	if r.cache == nil {
 		r.cache = map[string]checkedItem{}
 	}
@@ -214,17 +227,10 @@ func unreadable(p, problem string) msg.Finding {
 		"the front matter of every item is YAML", "fix the front matter of "+p)
 }
 
-// unchecked says whether an item names a kind of text that has no template of SE: a card, which se-flow checks, or a field
-// report, which SE writes itself (internal/learn/notes).
-func unchecked(template string) bool { return template == "work-item" || template == "finding" }
-
 // checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
 // says why it has none.
 func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
 	if err != nil {
-		if unchecked(e.Template) {
-			return nil
-		}
 		if docs.Standing(e.Template).State == sedoc.VersionMissing {
 			return nil // versionFindings says it
 		}

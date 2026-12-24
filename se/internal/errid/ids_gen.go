@@ -161,6 +161,7 @@ const ItemsStarting known = "itm-023"
 const ItemsTemplateOld known = "itm-008"
 const ItemsTemplateUnknown known = "itm-004"
 const ItemsTemplateVersionMissing known = "itm-009"
+const ItemsTooMany known = "itm-027"
 const ItemsUnknown known = "itm-017"
 const ItemsUnreadable known = "itm-003"
 const JoinLost known = "chk-115"
@@ -190,6 +191,7 @@ const LandVersionTagged known = "chk-105"
 const LandVersionUnreadable known = "chk-104"
 const LanguageNew known = "chk-109"
 const LearnBenchFailed known = "lrn-012"
+const LearnRaidUnread known = "lrn-024"
 const LearnReportIncomplete known = "lrn-001"
 const LearnRetroAnswer known = "lrn-019"
 const LearnRetroDecision known = "lrn-018"
@@ -418,8 +420,6 @@ const TrailerStep known = "chk-040"
 const VcAsk known = "vc-013"
 const VcBranchDefault known = "vc-011"
 const VcBranchNone known = "vc-010"
-const VcChangeIncomplete known = "vc-026"
-const VcChangeOther known = "vc-027"
 const VcConflict known = "vc-014"
 const VcCreateExists known = "vc-028"
 const VcCreateLocalFailed known = "vc-031"
@@ -542,6 +542,7 @@ func Rules() []Entry {
 		{ID: ItemsTemplateVersionMissing, Name: "items.template-version-missing", Level: "error"},
 		{ID: TemplatesFrozenEdited, Name: "templates.frozen-edited", Level: "error"},
 		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
+		{ID: ItemsTooMany, Name: "items.too-many", Level: "warning"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
 		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},
 		{ID: ProcessModel, Name: "process.model", Level: "error"},
@@ -836,6 +837,7 @@ func Errors() []Entry {
 		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroFinding, Name: "learn.retro.finding", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesUnknown, Name: "notes.unknown", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRaidUnread, Name: "learn.raid.unread", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -887,8 +889,6 @@ func Errors() []Entry {
 		{ID: VcIdLedger, Name: "vc.id.ledger", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcDecisionIncomplete, Name: "vc.decision.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: VcDecisionUnknown, Name: "vc.decision.unknown", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: VcChangeIncomplete, Name: "vc.change.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: VcChangeOther, Name: "vc.change.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcCreateExists, Name: "vc.create.exists", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
 		{ID: VcCreateNoToken, Name: "vc.create.no-token", Level: "error", Fixed: "only the person decides this"},
 		{ID: VcCreateNameTaken, Name: "vc.create.name-taken", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},

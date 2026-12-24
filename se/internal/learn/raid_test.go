@@ -95,6 +95,25 @@ func TestHighRisksOfTheRegister(t *testing.T) {
 	}
 }
 
+// An entry that SE cannot read as the template has it could be a high risk: the release names it, with and without a template line.
+func TestAnUnclearRiskIsNotLeftOut(t *testing.T) {
+	for text, want := range map[string]string{
+		"type: Risk\nimpact: 5":                                   `the type is "Risk"`,
+		"type: risk\nimpact: high":                                `the impact of the risk is "high"`,
+		"type: risk\nimpact: 9":                                   `the impact of the risk is "9"`,
+		"template: se-std/item/raid\ntype: risk\nse-state: draft": `the impact of the risk is ""`,
+		"type: issue":                                             "",
+	} {
+		_, tree := project()
+		_ = tree.Seed("raid/R1.md", []byte("---\n"+text+"\n---\n\nIt breaks\n"))
+		_ = tree.Seed("raid/notes.md", []byte("---\ntype: page\n---\n\nMine\n"))
+		_, err := HighRisks(tree)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), "raid/R1.md: "+want)) {
+			t.Errorf("%q: %v; want %q", text, err, want)
+		}
+	}
+}
+
 // The table of an older SE is read no more: the release and the retro say so, for no risk is left out in silence. A page of the
 // person at that path is none.
 func TestTheTableOfAnOlderSEIsNamed(t *testing.T) {
@@ -114,7 +133,7 @@ func TestRaidChecks(t *testing.T) {
 	x, tree := project()
 	progs := programs.NewFake()
 	x.Programs = progs
-	raids(tree, "R1: type: risk; check: test -f trip.txt | a", "R2: type: risk; check: test -f none.txt | b", "I1: type: issue | c", "R3: type: risk; check: 'true'; state: 'closed: gone' | d")
+	raids(tree, "R1: type: risk; impact: 3; check: test -f trip.txt | a", "R2: type: risk; impact: 3; check: test -f none.txt | b", "I1: type: issue | c", "R3: type: risk; check: 'true'; state: 'closed: gone' | d")
 	progs.Teach("sh -c test -f trip.txt", sio.Result{})
 	progs.Teach("sh -c test -f none.txt", sio.Result{Exit: 1})
 	entries, err := loadRaid(tree)

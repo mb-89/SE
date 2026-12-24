@@ -14,7 +14,6 @@ import (
 // raw are the files of the modules that open a door with no gate around the same call, each with its reason.
 func raw() map[string]string {
 	return map[string]string{
-		"tools/benchmark/replay/cmd/se-replay/main.go": "a program of its own for the measurement, which no person starts",
 		"cmd/se/items.go":               "the rules of the files are set first; the gate is two lines below",
 		"cmd/se/main.go":                "the command line opens the doors of every module and hands them out (app.doors)",
 		"cmd/se/toolfile.go":            "whether SE has a side tool of that name, and the start of a tool file",

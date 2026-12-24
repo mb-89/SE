@@ -57,6 +57,8 @@ waiting:
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
   - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
+  # The contract of items/put promises the check of a put against its template. No program switches it on.
+  - {card: "none: the owner decides whether items/put checks the template", parts: [internal/items.Reporter.CheckItems]}
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "PS5.3 #2517", parts: [internal/learn/notes.Learn.Serve, internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
