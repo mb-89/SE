@@ -14,6 +14,7 @@ import (
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 	"se/internal/process"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -298,7 +299,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 		}
 		ps, _ := wstate.Points(report)
 		for _, p := range ps {
-			if p.Chapter() != chapter {
+			if openpoint.Chapter(p) != chapter {
 				continue
 			}
 			named := regexp.MustCompile(`\b` + g.ID + `\b.*\b` + p.ID + `\b`)

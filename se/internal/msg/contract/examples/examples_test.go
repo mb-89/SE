@@ -13,6 +13,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/golden"
 )
@@ -126,7 +127,7 @@ func TestEveryNameHasItsExamples(t *testing.T) {
 				t.Errorf("%s: no example", n)
 			}
 			for k, e := range c.Examples {
-				if msg.IsFamily(n) != (e.Member != "") || (e.Member != "" && msg.Family(e.Member) != n) {
+				if wiring.IsFamily(n) != (e.Member != "") || (e.Member != "" && wiring.Family(e.Member) != n) {
 					t.Errorf("%s, example %q: the member %q", n, k, e.Member)
 				}
 				if _, ok := plan.Wiring.Lead(e.Member); e.Member != "" && !ok {

@@ -7,6 +7,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/module/host"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // Fault is a part that broke while it held an ask or a value: it panicked, or it is stuck.
@@ -24,11 +25,11 @@ const stuckWait = 30 * time.Second
 
 // stuckAfter gives how long the responder of n may take for one ask before it counts as stuck: the wait that the
 // contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
-func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
+func stuckAfter(n wiring.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
 
 // tend runs fn, which serves name, and gives a panic of it as an error. The bus's Fault hears of the panic, and of
 // an fn that has not come back within its limit. Go cannot end a goroutine, so Fault decides what ends with it.
-func (b *Bus) tend(name string, n msg.Name, fn func()) error {
+func (b *Bus) tend(name string, n wiring.Name, fn func()) error {
 	if b.o.Fault != nil {
 		limit, from := stuckAfter(n), b.clock.Now()
 		done := make(chan struct{})
@@ -55,7 +56,7 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 
 // watched gives the watcher fn of name under tend. With nobody to hear of a fault, a panic stays a panic: nothing
 // would tell of it.
-func (b *Bus) watched(name string, n msg.Name, fn func(sio.Value)) func(sio.Value) {
+func (b *Bus) watched(name string, n wiring.Name, fn func(sio.Value)) func(sio.Value) {
 	if b.o.Fault == nil {
 		return fn
 	}

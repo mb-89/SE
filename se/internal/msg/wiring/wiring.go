@@ -1,9 +1,8 @@
-package msg
-
-// The wiring (MSG1 D1, MOD1.2). Each module names its ports locally in its module.yaml, each with its standard
+// Package wiring joins the ports of the modules (MSG1 D1, MOD1.2). Each module names its ports locally in its module.yaml, each with its standard
 // names of the catalog; the resolver (se/internal/resolve) builds the declarations. The start refuses bad wiring: a
 // port with no name, a type mismatch, two writers or two responders on one name, a needed name with none. The shape, every fault at once, is
 // quackitect's (src/q/wiring.go).
+package wiring
 
 import (
 	"fmt"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/msg"
 )
 
 // FaultKind is the kind of a fault of the wiring. A test checks the kind, not the words.
@@ -49,7 +49,7 @@ const (
 type Fault struct {
 	Kind FaultKind
 	At   string
-	Refusal
+	msg.Refusal
 }
 
 func (f Fault) String() string { return f.At + ": " + f.Refusal.Error() }
@@ -199,7 +199,7 @@ const (
 func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 	var faults []Fault
 	fault := func(k FaultKind, at, cause, want, remedy string) {
-		faults = append(faults, Fault{Kind: k, At: at, Refusal: *Refuse(errid.ResolvePortBad, cause, want, remedy)})
+		faults = append(faults, Fault{Kind: k, At: at, Refusal: *msg.Refuse(errid.ResolvePortBad, cause, want, remedy)})
 	}
 	w := &Wiring{ports: map[PortRef]Port{}, names: map[PortRef][]string{}, lead: map[string]PortRef{},
 		followers: map[string][]PortRef{}}
@@ -315,7 +315,7 @@ func ParsePort(spec string, relies []string) (Port, string) {
 		return Port{}, "only a reader port names the fields it relies on"
 	}
 	for _, t := range f[1:] {
-		if Version(t) == 0 {
+		if msg.Version(t) == 0 {
 			return Port{}, "no message type " + t
 		}
 	}

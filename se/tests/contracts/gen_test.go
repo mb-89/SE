@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"se/internal/io/files"
-	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/msg/wiring"
 )
 
 // repo is the repository, from se/tests/contracts.
@@ -61,7 +61,7 @@ func TestFamilyReaderCases(t *testing.T) {
 	s := load(t)
 	got := map[string][]string{}
 	for _, c := range Generate(s) {
-		if !c.Always && msg.Family(c.Name) == "findings/*" || c.Name == "findings/*" {
+		if !c.Always && wiring.Family(c.Name) == "findings/*" || c.Name == "findings/*" {
 			got[c.Instance+" "+c.Name] = append(got[c.Instance+" "+c.Name], c.Text)
 		}
 	}

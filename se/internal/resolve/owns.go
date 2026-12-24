@@ -8,6 +8,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // Table is the merge of every module's owns: and door: (MOD1.5): the owner, format and local flag of each path, the
@@ -93,7 +94,7 @@ func partsInOrder(ms []*Manifest) []string {
 	answers := map[string]*Manifest{}
 	for _, m := range ms {
 		for local, p := range m.Ports {
-			if strings.HasPrefix(p.Port, string(msg.DirAnswer)+" ") && len(p.Name) == 1 && !slices.Contains(m.Apart, local) {
+			if strings.HasPrefix(p.Port, string(wiring.DirAnswer)+" ") && len(p.Name) == 1 && !slices.Contains(m.Apart, local) {
 				answers[p.Name[0]] = m
 			}
 		}
@@ -107,7 +108,7 @@ func partsInOrder(ms []*Manifest) []string {
 		}
 		seen[m.Element] = true
 		for _, local := range slices.Sorted(maps.Keys(m.Ports)) {
-			if p := m.Ports[local]; strings.HasPrefix(p.Port, string(msg.DirCall)+" ") && len(p.Name) == 1 {
+			if p := m.Ports[local]; strings.HasPrefix(p.Port, string(wiring.DirCall)+" ") && len(p.Name) == 1 {
 				visit(answers[p.Name[0]])
 			}
 		}

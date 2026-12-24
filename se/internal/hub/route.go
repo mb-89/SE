@@ -24,6 +24,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 )
 
@@ -52,7 +53,7 @@ const (
 // message the bus receives, and the wiring of the resolver's plan (MOD1.2).
 type Contracts struct {
 	Checker *contract.Checker
-	Wiring  *msg.Wiring
+	Wiring  *wiring.Wiring
 	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
 	// Installed are the modules beside SE's own that are in the catalog and the wiring; its Broken says why others are not.
 	Installed resolve.Installed
@@ -138,7 +139,7 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 }
 
 // Plan gives the wiring of c.
-func (c Contracts) Plan() *msg.Wiring { return c.Wiring }
+func (c Contracts) Plan() *wiring.Wiring { return c.Wiring }
 
 // Subject gives the hub subject of a standard name in workspace (MSG1 D5): se.<workspace>.<name>, with / as a dot.
 func Subject(workspace, name string) (string, error) {
@@ -176,8 +177,8 @@ type Bus struct {
 	workspace string
 	token     string // the workspace token, which the programs se starts get (PR1 P6); "" on a bus of NewBus
 	off       bool   // the bus runs on the static router: the hub is off (HUB1.3)
-	wiring    *msg.Wiring
-	names     msg.Names
+	wiring    *wiring.Wiring
+	names     wiring.Names
 	defaults  map[string]json.RawMessage
 	checker   *contract.Checker // checks each message the bus receives
 	o         Options
@@ -195,7 +196,7 @@ type Bus struct {
 	gone      chan struct{} // closed when the bus is
 }
 
-// Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
+// Open loads the wiring of c and refuses to start on a fault (a *wiring.WiringRefused). Then it starts or joins the
 // hub and gives the bus of workspace.
 func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
 	return open(m, clock, workspace, "", c, o)
@@ -261,7 +262,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 	}
 	defaults := c.Checker.Defaults()
 	for _, f := range slices.Sorted(maps.Keys(defaults)) {
-		if msg.IsFamily(f) { // each member with a writer is a value of its own (MOD1 D13)
+		if wiring.IsFamily(f) { // each member with a writer is a value of its own (MOD1 D13)
 			for _, m := range w.Members(f) {
 				defaults[m] = defaults[f]
 			}
@@ -307,13 +308,13 @@ func (b *Bus) onReset(fn func()) {
 }
 
 // Wiring gives the loaded wiring.
-func (b *Bus) Wiring() *msg.Wiring { return b.wiring }
+func (b *Bus) Wiring() *wiring.Wiring { return b.wiring }
 
 // Raw sends data as it is to the responder of name and gives the raw reply (#Reply). It is the entry point of the
 // contract test "refuses a newer major version" (hubkit.AskRaw): no port encodes or checks the ask.
 func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 	n, ok := b.names[name]
-	if !ok || n.Kind != msg.KindRequest {
+	if !ok || n.Kind != wiring.KindRequest {
 		return nil, refused(errid.HubNameUnknown, "no standard request "+name, "a request of "+msg.Contracts,
 			"use a request that contracts.cue defines")
 	}
@@ -348,7 +349,7 @@ type port struct {
 
 // role checks that the port's instance may act on name: as its writer or responder (lead), or as one of its
 // readers or callers. It gives the name and its subject.
-func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
+func (p *port) role(name, kind string, lead bool) (wiring.Name, string, error) {
 	n, ok := p.b.names.Of(name)
 	if !ok {
 		return n, "", refused(errid.HubNameUnknown, "no standard name "+name, "a name of "+msg.Contracts,
@@ -358,12 +359,12 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		return n, "", refused(errid.HubNameKind, name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
 			"use the operation of a "+n.Kind)
 	}
-	family := msg.IsFamily(name)
+	family := wiring.IsFamily(name)
 	if family && lead {
 		return n, "", refused(errid.HubNameFamily, p.instance+" writes the family "+name, "a writer writes one member of a family",
 			"write the member of "+name+" that its module.yaml binds to "+p.instance)
 	}
-	subject, l, bound := "", msg.PortRef{}, p.b.wiring.Followers // a family has no subject: its members have
+	subject, l, bound := "", wiring.PortRef{}, p.b.wiring.Followers // a family has no subject: its members have
 	if !family {
 		var err error
 		if subject, err = Subject(p.b.workspace, name); err != nil {
@@ -374,18 +375,18 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	}
 	if lead {
 		if l.Instance != p.instance {
-			what := map[string]string{msg.KindValue: "writes", msg.KindRequest: "answers"}[kind]
+			what := map[string]string{wiring.KindValue: "writes", wiring.KindRequest: "answers"}[kind]
 			return n, "", refused(errid.HubNameLead, p.instance+" "+what+" "+name+", but the wiring names "+l.Instance,
 				"only "+l.Instance+" "+what+" "+name+" (one lead per name)",
 				"bind a port of "+p.instance+" to "+name+" in its module.yaml in place of "+l.String())
 		}
 		return n, subject, nil
 	}
-	if !family && kind == msg.KindValue && l.Instance == p.instance {
+	if !family && kind == wiring.KindValue && l.Instance == p.instance {
 		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
 	}
-	if !slices.ContainsFunc(bound(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
-		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
+	if !slices.ContainsFunc(bound(name), func(r wiring.PortRef) bool { return r.Instance == p.instance }) {
+		what := map[string]string{wiring.KindValue: "reads", wiring.KindRequest: "calls"}[kind]
 		return n, "", refused(errid.HubNameUnbound, p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
 			"an instance "+what+" only the names its ports are bound to in its module.yaml",
 			"bind a port of "+p.instance+" to "+name+" in its module.yaml")
@@ -439,7 +440,7 @@ func (p *port) list(name, typ string, ms []msg.Message, single, answer bool) ([]
 }
 
 func (p *port) Write(name string, ms ...msg.Message) error {
-	n, _, err := p.role(name, msg.KindValue, true)
+	n, _, err := p.role(name, wiring.KindValue, true)
 	if err != nil {
 		return err
 	}
@@ -462,7 +463,7 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 //
 // A value is checked by its writer, and only here: a bad value would stay in the bucket, and no reader checks it
 // (MSG1.4). A record of old was checked when it was written, so a change of one record in a set costs one check.
-func (p *port) entry(name string, n msg.Name, old, ms []msg.Message) ([]byte, error) {
+func (p *port) entry(name string, n wiring.Name, old, ms []msg.Message) ([]byte, error) {
 	data, err := p.list(name, n.Type, ms, false, false)
 	if err != nil {
 		return nil, err
@@ -524,7 +525,7 @@ func (p *port) content(m msg.Message) string {
 }
 
 func (p *port) Read(name string, groups ...string) (sio.Value, error) {
-	n, _, err := p.role(name, msg.KindValue, false)
+	n, _, err := p.role(name, wiring.KindValue, false)
 	if err == nil && len(groups) > 0 {
 		err = grouped(name, n)
 	}
@@ -537,7 +538,7 @@ func (p *port) Read(name string, groups ...string) (sio.Value, error) {
 // each gives one(name), or for a family the value of all its members that have a writer, in name order (MOD1 D13).
 // It is provided when a member is provided, and unknown when none is provided and a member is unknown.
 func (p *port) each(name string, one func(member string) (sio.Value, error)) (sio.Value, error) {
-	if !msg.IsFamily(name) {
+	if !wiring.IsFamily(name) {
 		return one(name)
 	}
 	out := sio.Value{Name: name, Counts: map[string]int{}}
@@ -562,7 +563,7 @@ func (p *port) each(name string, one func(member string) (sio.Value, error)) (si
 }
 
 // value gives the value of name from the bucket: the last write, or the default, not provided.
-func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, error) {
+func (p *port) value(name string, n wiring.Name, groups ...string) (sio.Value, error) {
 	data, _, err := p.b.values.Get(name)
 	if errors.Is(err, sio.ErrNoKey) {
 		return sio.Value{}, refused(errid.HubValuesNone, "the hub's bucket holds no entry of "+name,
@@ -599,7 +600,7 @@ func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, erro
 }
 
 func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
-	n, _, err := p.role(name, msg.KindValue, false)
+	n, _, err := p.role(name, wiring.KindValue, false)
 	if err != nil {
 		return nil, err
 	}
@@ -623,10 +624,10 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 
 // watchCounts calls fn with the counts of the set in groups name after each write that changes the set; for a family,
 // a write of a member (MOD1 D13). It reads no member of the set.
-func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+func (p *port) watchCounts(name string, n wiring.Name, fn func(sio.Value)) (func(), error) {
 	fn = p.b.watched(name, n, fn)
 	sets := []string{name}
-	if msg.IsFamily(name) {
+	if wiring.IsFamily(name) {
 		sets = p.b.wiring.Members(name)
 	}
 	var stops []func()
@@ -658,10 +659,10 @@ func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(),
 
 // callWait gives how long a call of the request n waits for its answer: its own wait of contracts.cue when that is
 // longer than the bus's wait.
-func callWait(n msg.Name, bus time.Duration) time.Duration { return max(n.Wait, bus) }
+func callWait(n wiring.Name, bus time.Duration) time.Duration { return max(n.Wait, bus) }
 
 func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
-	n, subject, err := p.role(name, msg.KindRequest, false)
+	n, subject, err := p.role(name, wiring.KindRequest, false)
 	if err != nil {
 		return nil, err
 	}
@@ -707,7 +708,7 @@ func (b *Bus) askSelf(own func([]byte) []byte, data []byte, limit time.Duration)
 }
 
 func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
-	n, subject, err := p.role(name, msg.KindRequest, true)
+	n, subject, err := p.role(name, wiring.KindRequest, true)
 	if err != nil {
 		return nil, err
 	}
@@ -755,7 +756,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 }
 
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
-func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
+func (p *port) respond(name string, n wiring.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
 	refuse := func(err error) []byte { return refusedReply(asRefusal(err, name, p.instance)) }
 	ask, _ := msg.New(n.Type)
 	err := msg.DecodeInto(data, ask)

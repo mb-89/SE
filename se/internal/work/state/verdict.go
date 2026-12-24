@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io/port"
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 	"se/internal/vc"
 )
 
@@ -48,11 +49,11 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 // Points gives the open points of a report, from the table in its section "Open points", and what is wrong with the
 // section. A report with no such section has none: it was written before the reviews had one.
 func Points(text string) ([]msg.OpenPoint, []string) {
-	body, ok := section(text, msg.PointsHeading)
+	body, ok := section(text, openpoint.PointsHeading)
 	if !ok {
 		return nil, nil
 	}
-	return msg.Points(body)
+	return openpoint.Points(body)
 }
 
 // PointFaults gives what the open points of a review lack (PS2.12), for each hold with a verdict: each is whole, and a
@@ -68,20 +69,20 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := section(text, msg.PointsHeading); !ok {
-			out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, msg.PointsHeading, pointsSay))
+		if _, ok := section(text, openpoint.PointsHeading); !ok {
+			out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, openpoint.PointsHeading, pointsSay))
 			continue
 		}
 		ps, faults := Points(text)
 		for _, x := range faults {
-			out = append(out, fmt.Sprintf("%q of %s %s", msg.PointsHeading, h.In, x))
+			out = append(out, fmt.Sprintf("%q of %s %s", openpoint.PointsHeading, h.In, x))
 		}
 		v, _ := proposal(text)
 		for _, p := range ps {
-			for _, x := range p.Faults() {
+			for _, x := range openpoint.Faults(p) {
 				out = append(out, p.ID+" of "+h.In+" "+x)
 			}
-			if v.Word != Failed && !p.Settled() {
+			if v.Word != Failed && !openpoint.Settled(p) {
 				to := "name an issue, a later chapter or backlog as its Disposition, or ask the person"
 				if p.Disposition == "person" {
 					to = "ask the person, and write what they say as its Disposition: an issue, a later chapter or backlog"

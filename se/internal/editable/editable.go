@@ -1,5 +1,7 @@
 // Package editable reads which components of a project come from a folder of this machine (ST1.7, C11): the settings ask it for the install
 // plan, and the documents for the templates.
+//
+// serves: F11.j
 package editable
 
 import (

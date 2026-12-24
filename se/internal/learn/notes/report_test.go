@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 	"se/internal/private"
 	"se/internal/testkit/hubkit"
 )
@@ -242,7 +243,7 @@ func TestANoteThatStaysOpenIsAnOpenPoint(t *testing.T) {
 			t.Errorf("%s: %+v; want one finding of n-1 that says %q", what, fs, c.says)
 		}
 	}
-	if text := (Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: "dropped", Fields: map[string]string{"reason": "r"}}}}).Render(); strings.Contains(text, "## "+msg.PointsHeading) {
+	if text := (Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: "dropped", Fields: map[string]string{"reason": "r"}}}}).Render(); strings.Contains(text, "## "+openpoint.PointsHeading) {
 		t.Errorf("a report with no open point has the table: %s", text)
 	}
 }

@@ -15,13 +15,13 @@ import (
 	"se/internal/lsp"
 	"se/internal/module/host"
 	"se/internal/module/world"
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 )
 
 // catalog gives the standard names and the modules that the hub judges a connect value with: those of se, and those in the
 // folder installed.
-func catalog(installed fs.FS) (msg.Names, []*resolve.Manifest, error) {
+func catalog(installed fs.FS) (wiring.Names, []*resolve.Manifest, error) {
 	c, err := hub.With(resolve.ReadInstalled(installed))
 	if err != nil {
 		return nil, nil, err
@@ -39,7 +39,7 @@ const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
 func languageServer(h host.Host) *lsp.Server {
-	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
+	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (wiring.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
 			if !at.Known() { // git did not say in time

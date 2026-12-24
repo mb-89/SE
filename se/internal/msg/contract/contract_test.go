@@ -14,6 +14,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
 )
@@ -176,7 +177,7 @@ func TestRealWiringLoads(t *testing.T) {
 		t.Error("the wiring has no instance")
 	}
 	for n := range names {
-		if msg.IsFamily(n) {
+		if wiring.IsFamily(n) {
 			if got := w.Members(n); len(got) == 0 {
 				t.Errorf("the family %s has no member", n)
 			}
@@ -186,10 +187,10 @@ func TestRealWiringLoads(t *testing.T) {
 			t.Errorf("name %s has no writer or responder", n)
 		}
 	}
-	if lead, _ := w.Lead("sentinel/check"); lead != (msg.PortRef{Instance: "sentinel", Port: "judge"}) {
+	if lead, _ := w.Lead("sentinel/check"); lead != (wiring.PortRef{Instance: "sentinel", Port: "judge"}) {
 		t.Errorf("sentinel/check is answered by %v, want sentinel.judge", lead)
 	}
-	if lead, _ := w.Lead("settings/effective"); lead != (msg.PortRef{Instance: "settings", Port: "effective"}) {
+	if lead, _ := w.Lead("settings/effective"); lead != (wiring.PortRef{Instance: "settings", Port: "effective"}) {
 		t.Errorf("settings/effective is written by %v, want settings.effective", lead)
 	}
 }

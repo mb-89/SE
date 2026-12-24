@@ -6,7 +6,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // elsewhere are the words of a contract that the hub does not read, with their reason. Any other word that a contract says has to reach the hub.
@@ -88,16 +88,16 @@ func TestEveryWordOfAContractReachesTheHub(t *testing.T) {
 }
 
 // read gives what Names read for each word that it reads, as the JSON of the list.
-var read = map[string]func(msg.Name) string{
-	"asks":    func(n msg.Name) string { return text(n.Type) },
-	"type":    func(n msg.Name) string { return text(n.Type) },
-	"answers": func(n msg.Name) string { return text(n.Answers) },
-	"wait":    func(n msg.Name) string { return text(int(n.Wait.Seconds())) },
-	"stuck":   func(n msg.Name) string { return text(int(n.Stuck.Seconds())) },
-	"each":    func(n msg.Name) string { return text(n.Each) },
-	"group":   func(n msg.Name) string { return text(n.Group) },
-	"count":   func(n msg.Name) string { return text(n.Count) },
-	"event":   func(n msg.Name) string { return text(n.Event) },
+var read = map[string]func(wiring.Name) string{
+	"asks":    func(n wiring.Name) string { return text(n.Type) },
+	"type":    func(n wiring.Name) string { return text(n.Type) },
+	"answers": func(n wiring.Name) string { return text(n.Answers) },
+	"wait":    func(n wiring.Name) string { return text(int(n.Wait.Seconds())) },
+	"stuck":   func(n wiring.Name) string { return text(int(n.Stuck.Seconds())) },
+	"each":    func(n wiring.Name) string { return text(n.Each) },
+	"group":   func(n wiring.Name) string { return text(n.Group) },
+	"count":   func(n wiring.Name) string { return text(n.Count) },
+	"event":   func(n wiring.Name) string { return text(n.Event) },
 }
 
 func text(v any) string { b, _ := json.Marshal(v); return string(b) }

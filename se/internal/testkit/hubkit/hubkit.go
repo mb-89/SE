@@ -25,6 +25,7 @@ import (
 	"se/internal/msg/contract"
 	"se/internal/msg/contract/examples"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 )
 
 // T is what the kit needs of a test. A hub ends with its test.
@@ -127,14 +128,14 @@ func New(t T, instance string) *Hub {
 }
 
 // calls gives the names the instance calls whose responder is another instance.
-func (h *Hub) calls(w *msg.Wiring) []string {
+func (h *Hub) calls(w *wiring.Wiring) []string {
 	var out []string
 	for name, n := range h.names() {
 		lead, ok := w.Lead(name)
-		if n.Kind != msg.KindRequest || !ok || lead.Instance == h.instance {
+		if n.Kind != wiring.KindRequest || !ok || lead.Instance == h.instance {
 			continue
 		}
-		if slices.ContainsFunc(w.Followers(name), func(r msg.PortRef) bool { return r.Instance == h.instance }) {
+		if slices.ContainsFunc(w.Followers(name), func(r wiring.PortRef) bool { return r.Instance == h.instance }) {
 			out = append(out, name)
 		}
 	}
@@ -143,7 +144,7 @@ func (h *Hub) calls(w *msg.Wiring) []string {
 }
 
 // names gives every standard name of the embedded contracts.
-func (h *Hub) names() map[string]msg.Name {
+func (h *Hub) names() map[string]wiring.Name {
 	n, _ := h.checker.Names()
 	return n
 }
@@ -269,7 +270,7 @@ func (h *Hub) other(name string) sio.HubPort {
 		return nil
 	}
 	pick := fs[0]
-	if i := slices.IndexFunc(fs, func(r msg.PortRef) bool { return r.Instance != h.instance }); i >= 0 {
+	if i := slices.IndexFunc(fs, func(r wiring.PortRef) bool { return r.Instance != h.instance }); i >= 0 {
 		pick = fs[i]
 	}
 	p, err := h.bus.Port(pick.Instance)

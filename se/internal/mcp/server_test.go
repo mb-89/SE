@@ -10,6 +10,7 @@ import (
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
@@ -483,7 +484,7 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 	_ = names
 	w := c.Wiring
 	for _, tl := range tools(t).In(resolve.PlaceTool) {
-		if !slices.ContainsFunc(w.Followers(tl.Request), func(p msg.PortRef) bool { return p.Instance == mcp.Instance }) {
+		if !slices.ContainsFunc(w.Followers(tl.Request), func(p wiring.PortRef) bool { return p.Instance == mcp.Instance }) {
 			t.Errorf("%s sends %s, which the instance %s does not call (its module.yaml)", tl.AgentName(), tl.Request, mcp.Instance)
 		}
 	}

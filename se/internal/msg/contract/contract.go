@@ -24,6 +24,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
+	"se/internal/msg/wiring"
 )
 
 // renewAfter is how many checks one CUE context serves, and renewBytes how many bytes of messages. A context keeps every
@@ -325,9 +326,9 @@ func frame(cause string) error {
 
 // Names gives the standard names of the contracts: each value with its type, each request with the types it asks
 // and answers.
-func (c *Checker) Names() (msg.Names, error) {
-	out := msg.Names{}
-	for _, k := range [][2]string{{"values", msg.KindValue}, {"requests", msg.KindRequest}} { // in this order, so that a refusal is the same each time
+func (c *Checker) Names() (wiring.Names, error) {
+	out := wiring.Names{}
+	for _, k := range [][2]string{{"values", wiring.KindValue}, {"requests", wiring.KindRequest}} { // in this order, so that a refusal is the same each time
 		part, kind := k[0], k[1]
 		var entries map[string]struct {
 			Type, Asks, Answers, Group, Count string
@@ -344,7 +345,7 @@ func (c *Checker) Names() (msg.Names, error) {
 				return nil, msg.Refuse(errid.MsgContractNames, n+" is a value and a request",
 					"a name is either a value or a request", "rename one of the two in contracts.cue").See(msg.Contracts)
 			}
-			out[n] = msg.Name{Kind: kind, Type: e.Type + e.Asks, Answers: e.Answers, Group: e.Group, Count: e.Count, Event: e.Event,
+			out[n] = wiring.Name{Kind: kind, Type: e.Type + e.Asks, Answers: e.Answers, Group: e.Group, Count: e.Count, Event: e.Event,
 				Each: e.Each, Wait: time.Duration(e.Wait) * time.Second, Stuck: time.Duration(e.Stuck) * time.Second}
 		}
 	}

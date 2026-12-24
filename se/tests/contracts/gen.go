@@ -23,8 +23,8 @@ import (
 	"strings"
 
 	sio "se/internal/io/port"
-	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/msg/wiring"
 	"se/internal/resolve"
 	"se/tests/cases/casegen"
 )
@@ -137,7 +137,7 @@ type Instance struct {
 type Source struct {
 	Contracts map[string]Contract
 	Instances map[string]Instance
-	Wiring    *msg.Wiring
+	Wiring    *wiring.Wiring
 
 	Types       []string          // the types of the messages
 	NotCommands map[string]string // the words of the stories that look like commands and are none
@@ -263,16 +263,16 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 		s.src += "\n" + contract.Join(f.Name, f.Src)
 	}
 	for n, c := range doc.Values {
-		c.Kind = msg.KindValue
+		c.Kind = wiring.KindValue
 		s.Contracts[n] = c
 	}
 	for n, c := range doc.Requests {
-		c.Kind = msg.KindRequest
+		c.Kind = wiring.KindRequest
 		s.Contracts[n] = c
 	}
 	for n, c := range doc.Values {
-		if msg.IsFamily(n) {
-			c.Kind = msg.KindValue
+		if wiring.IsFamily(n) {
+			c.Kind = wiring.KindValue
 			for _, m := range w.Members(n) {
 				s.Contracts[m] = member(c, m)
 			}
@@ -309,7 +309,7 @@ type Case struct {
 	ID       string // CT.<instance>.<name>.<n>, or CT.relies.<instance>.<port>.<field>
 	Instance string
 	Name     string
-	Dir      msg.Dir
+	Dir      wiring.Dir
 	Text     string
 	Always   bool
 	Unmet    string
@@ -318,12 +318,12 @@ type Case struct {
 // binding is one port of an instance bound to a name.
 type binding struct {
 	inst string
-	dir  msg.Dir
+	dir  wiring.Dir
 }
 
 // bindings gives the ports bound to a name: the writer or responder, then the readers or callers in the order of
 // the declarations.
-func bindings(w *msg.Wiring, name string) []binding {
+func bindings(w *wiring.Wiring, name string) []binding {
 	var out []binding
 	if p, ok := w.Lead(name); ok {
 		x, _ := w.Port(p)
@@ -376,7 +376,7 @@ func Generate(s Source) []Case {
 			}
 			ex, er := c.Examples, c.Errors
 			switch b.dir {
-			case msg.DirAnswer:
+			case wiring.DirAnswer:
 				for _, k := range ex.Keys {
 					add(fmt.Sprintf(`Answers example "%s": the answer meets guarantee and the example; the calls are the scripted ones, in order%s`, k, writes(ex.Vals[k])))
 				}
@@ -393,7 +393,7 @@ func Generate(s Source) []Case {
 					}
 				}
 				add("Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)")
-			case msg.DirCall:
+			case wiring.DirCall:
 				always("Sends within assume: the kit checks every ask the instance sends against assume")
 				if c.Reserved && b.inst != "agent" {
 					proof := strings.Join(s.Instances[b.inst].Proof, ", ")
@@ -412,13 +412,13 @@ func Generate(s Source) []Case {
 						add(fmt.Sprintf(`Takes the answer of error case "%s"`, k))
 					}
 				}
-			case msg.DirOut:
+			case wiring.DirOut:
 				for _, k := range ex.Keys {
 					add(fmt.Sprintf(`Writes example "%s": the value holds a message that meets then and the invariant`, k))
 				}
 				add("Writes the default: with only the inputs of the default, the value equals the default")
 				always("Writes within the invariant: the kit checks every message the instance writes")
-			case msg.DirIn:
+			case wiring.DirIn:
 				add("Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail")
 				for _, k := range ex.Keys {
 					add(fmt.Sprintf(`Reads example "%s" (MSG1 `+"`Expects`)", k))
@@ -448,7 +448,7 @@ func Generate(s Source) []Case {
 func Relies(s Source) []Case {
 	var out []Case
 	for _, inst := range s.Wiring.Instances() {
-		var refs []msg.PortRef
+		var refs []wiring.PortRef
 		for _, n := range slices.Sorted(maps.Keys(s.Contracts)) {
 			for _, p := range s.Wiring.Followers(n) {
 				if p.Instance == inst && !slices.Contains(refs, p) {
@@ -459,7 +459,7 @@ func Relies(s Source) []Case {
 		sort.Slice(refs, func(i, j int) bool { return refs[i].Port < refs[j].Port })
 		for _, p := range refs {
 			port, _ := s.Wiring.Port(p)
-			if port.Dir != msg.DirIn || len(port.Relies) == 0 {
+			if port.Dir != wiring.DirIn || len(port.Relies) == 0 {
 				continue
 			}
 			for _, n := range s.Wiring.NamesOf(p) {
@@ -474,7 +474,7 @@ func Relies(s Source) []Case {
 						continue
 					}
 					out = append(out, Case{ID: fmt.Sprintf("CT.relies.%s.%s.%s", inst, p.Port, f), Instance: inst, Name: n,
-						Dir: msg.DirIn, Text: fmt.Sprintf("Relies on field %s of %s", f, n),
+						Dir: wiring.DirIn, Text: fmt.Sprintf("Relies on field %s of %s", f, n),
 						Unmet: fmt.Sprintf("unmet: %s relies on %s of %s, which no example carries", p, f, n)})
 				}
 			}
@@ -513,5 +513,5 @@ func Markdown(s Source, cs []Case) string {
 
 // names gives the names of s with no family: a family stands as its members.
 func (s Source) names() []string {
-	return slices.DeleteFunc(slices.Sorted(maps.Keys(s.Contracts)), msg.IsFamily)
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(s.Contracts)), wiring.IsFamily)
 }
