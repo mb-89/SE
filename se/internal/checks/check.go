@@ -18,7 +18,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro"
 	"se/internal/msg"
@@ -78,7 +78,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -108,7 +108,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -221,7 +221,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 		changed, none = g.Untracked()
 		err = none
 	}
-	if errors.Is(none, vcs.ErrNoRepo) {
+	if errors.Is(none, gitwords.ErrNoRepo) {
 		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
 	}
 	return changed, first, err
