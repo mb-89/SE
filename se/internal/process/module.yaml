@@ -45,7 +45,7 @@ sentinel:
     match:
       - {pattern: "* --no-verify", cause: --no-verify skips the hooks of Git that judge a commit and a push}
     expectation: every commit and every push runs the hooks of Git
-    remedy: leave the word out; se push runs the checks of a push
+    remedy: "leave the word out: where a repository has no hooks, nothing runs without it; se push runs the checks of a push"
     flow: {expectation: every commit and every push runs the hooks of Git, remedy: *flow}
   - name: git.hooks-path
     help: Another hooks folder skips the tracked hooks and the pre-push checks.

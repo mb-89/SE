@@ -10,11 +10,8 @@ import (
 // unknown stands in the value of a word for a part that the guard cannot read: an unknown variable, a substitution.
 const unknown = "\x00"
 
-// tooLong stands for the value of a word over maxWord: no path is so long.
-const (
-	tooLong = unknown + unknown
-	maxWord = 1 << 20
-)
+// maxWord bounds the value of a word: no path is so long. expand ends just over it.
+const maxWord = 1 << 20
 
 // isKnown says whether the guard read each part of the value v.
 func isKnown(v string) bool { return !strings.Contains(v, unknown) }
@@ -32,7 +29,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 	var quote rune
 	for i := 0; i < len(rs); i++ {
 		if b.Len() > maxWord {
-			return tooLong, false
+			return b.String(), false
 		}
 		r := rs[i]
 		if tilde && r == '~' {
