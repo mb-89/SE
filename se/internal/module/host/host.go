@@ -39,6 +39,15 @@ type Host struct {
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
 	Memory *files.Memory
+	// Store is the folder in which SE keeps on this machine what it knows of the files of the project at top, for the next start: whole
+	// files, which can go at any time. nil: SE keeps nothing.
+	Store func(top string) Store
+}
+
+// Store is a folder of whole files.
+type Store interface {
+	Read(name string) ([]byte, error)
+	Write(name string, data []byte) error
 }
 
 // Refused keeps what the gate refused a part (gate.For) as a finding of the machine: a part has no answer that a person reads.

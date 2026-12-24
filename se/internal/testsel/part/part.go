@@ -18,7 +18,13 @@ import (
 // an SE project it starts the element, which checks each file when it changes and tests the files once they are quiet.
 func Run(h host.Host) (func(), error) {
 	env := h.Env
-	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, startChecks))
+	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, func(top string, x sio.IO, b sio.Hub) func() {
+		var keep checks.Keep
+		if se, err := (programs.Process{}).Exe(); err == nil && h.Store != nil {
+			keep = checks.Keep{Store: h.Store(top), Program: programs.StampOf(se)}
+		}
+		return startChecks(x, b, keep)
+	}))
 	return func() {}, nil
 }
 
@@ -45,7 +51,7 @@ func workspaceIO(mem *files.Memory, env map[string]string, top string, told func
 
 // startChecks starts the element on the checks port of the workspace bus h, and with it the owner of the findings
 // (checks.Own).
-func startChecks(_ string, x sio.IO, h sio.Hub) func() {
+func startChecks(x sio.IO, h sio.Hub, keep checks.Keep) func() {
 	x.Hub = h
 	p, err := h.Port(sentinelname.ModuleName)
 	if err != nil {
@@ -58,7 +64,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	b.Checks = func(on bool) {
 		switch {
 		case on && stopOwner == nil:
-			stopOwner, _ = checks.Own(x, p)
+			stopOwner, _ = checks.Own(x, p, keep)
 		case !on && stopOwner != nil:
 			stopOwner()
 			stopOwner = nil

@@ -25,7 +25,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 	if r.places == nil || len(found) == 0 || severity != "error" && severity != "critical" {
 		return nil
 	}
-	t.rests.git = true
+	t.rests.Git = true
 	was, err := t.past()
 	if err != nil {
 		t.miss(r.id, err)

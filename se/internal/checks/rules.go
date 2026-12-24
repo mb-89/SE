@@ -222,7 +222,7 @@ const noItemHas = ", and no item has the ID"
 func (t *checkRun) unknown(p string, to []string) []Finding {
 	var out []string
 	for _, id := range t.gone(to) {
-		t.rests.kinds = append(t.rests.kinds, items.Letters(id))
+		t.rests.Kinds = append(t.rests.Kinds, items.Letters(id))
 		if t.kinds[items.Letters(id)] {
 			out = append(out, id)
 		}
@@ -262,7 +262,7 @@ func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
 
 // document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
 func (t *checkRun) document(p string) string {
-	t.rests.links = append(t.rests.links, p)
+	t.rests.Links, t.rests.Texts = append(t.rests.Links, p), append(t.rests.Texts, p)
 	text, _ := t.read(p)
 	return string(text)
 }
@@ -402,7 +402,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	if !ok || !m.IO {
 		return nil
 	}
-	t.rests.suite = m.Name
+	t.rests.Suite = m.Name
 	stale, asked := t.stale[m.Name]
 	if !asked {
 		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})

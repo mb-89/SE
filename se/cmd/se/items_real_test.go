@@ -30,12 +30,13 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 		}
 	}
 	se := real.BuildSE(t, tmp)
-	t.Cleanup(func() { // the daemon of this test only
+	stop := func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
 			real.StopHub(st.Pid)
 		}
-	})
+	}
+	t.Cleanup(stop)
 	do := func(name string, args ...string) string {
 		t.Helper()
 		c := exec.Command(name, args...)
@@ -114,6 +115,24 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	}
 	if out := do(se, "id", "REQ", "3"); strings.Count(out, "REQ-") != 3 {
 		t.Errorf("se id REQ 3: %s", out)
+	}
+	// What the owner knows of many files stays for the next daemon, which finds what changed while none ran.
+	for i := range 40 {
+		write(fmt.Sprintf("many/%d.md", i), "A page.\n")
+	}
+	for range 100 {
+		if kept, _ := filepath.Glob(filepath.Join(run, "items", "*", "checks.gob")); len(kept) == 1 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if kept, _ := filepath.Glob(filepath.Join(run, "items", "*", "checks.gob")); len(kept) != 1 {
+		t.Errorf("nothing is kept of the files: %v", kept)
+	}
+	stop()
+	write("many/7.md", "[gone](gone.md)\n")
+	if out := do(se, "check", "--all"); !strings.Contains(out, "no item REQ-EEEEE") || !strings.Contains(out, "gone.md does not resolve") {
+		t.Errorf("se check --all of the next daemon: %s", out)
 	}
 	// The daemon watches the project and has read its Git, and still the person can rename the folder: Windows refuses
 	// that while a program works in it, and the kept git of the daemon goes once it is idle.

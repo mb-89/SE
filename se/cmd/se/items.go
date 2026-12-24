@@ -50,7 +50,10 @@ func remembers(mem *files.Memory, name string) func(host.Part) host.Part {
 	stops := map[string]func(){} // by the top folder
 	return func(p host.Part) host.Part {
 		return func(h host.Host) (func(), error) {
-			h.Memory = mem
+			h.Memory, h.Store = mem, func(top string) host.Store {
+				folder, err := indexFolder(h.Env, top)
+				return &lateStore{dir: folder, repo: top, err: err}
+			}
 			h.Each(func(top string, _ sio.Hub) func() {
 				mu.Lock()
 				defer mu.Unlock()
@@ -153,7 +156,11 @@ type lateStore struct {
 }
 
 func (s *lateStore) open() error {
-	s.once.Do(func() { s.r, s.err = statedir.Open(s.dir, s.repo) })
+	s.once.Do(func() {
+		if s.err == nil {
+			s.r, s.err = statedir.Open(s.dir, s.repo)
+		}
+	})
 	return s.err
 }
 

@@ -25,7 +25,7 @@ func errShape(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		t.elements()
 		return t.errs[name]
 	}}
-	t.rests.doors = path.Dir(p)
+	t.rests.Doors = path.Dir(p)
 	for _, f := range t.doorsIn(path.Dir(p)) {
 		maps.Copy(of.Doors, f)
 	}

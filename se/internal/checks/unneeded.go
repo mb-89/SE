@@ -36,7 +36,7 @@ func (t *checkRun) gone(ids []string) []string {
 		return nil
 	}
 	asks := append(traceIDs(out), wholeIDs(out)...)
-	t.rests.ids = append(t.rests.ids, asks...)
+	t.rests.IDs = append(t.rests.IDs, asks...)
 	if t.look(asks); t.index != nil {
 		return nil
 	}

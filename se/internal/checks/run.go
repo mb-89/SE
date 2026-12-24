@@ -92,16 +92,17 @@ type project struct {
 
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
 type rests struct {
-	ids   []string // the IDs that the index was asked for
-	kinds []string // the letters of the IDs that no item has
-	twice string   // its own ID, in the normal form
-	links []string // the paths that it links to
-	suite string   // the I/O module that holds it
-	none  bool     // whether the project holds any item
-	uses  bool     // the contract uses that the code serves
-	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
-	// doors is the folder of the package whose doors its errors use; "" for none
-	doors string
+	IDs   []string // the IDs that the index was asked for
+	Kinds []string // the letters of the IDs that no item has
+	Twice string   // its own ID, in the normal form
+	Links []string // the paths that it links to
+	Texts []string // the documents whose text they rest on
+	Suite string   // the I/O module that holds it
+	None  bool     // whether the project holds any item
+	Uses  bool     // the contract uses that the code serves
+	Git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+	// Doors is the folder of the package whose doors its errors use; "" for none
+	Doors string
 }
 
 // Missed is an input that is missing, and the rules that did not check because of it.
@@ -296,7 +297,7 @@ func remedyOf(err error) string {
 // holds says whether the project holds one of ids, for rule. ok is false when the index does not say: the rule then
 // did not check.
 func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
-	t.rests.ids = append(t.rests.ids, ids...)
+	t.rests.IDs = append(t.rests.IDs, ids...)
 	t.look(ids)
 	if t.index != nil {
 		t.miss(rule, t.index)
@@ -308,7 +309,7 @@ func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
 // anItem says whether the project holds an item to trace to, for rule. ok is false when the index does not say: the rule then
 // did not check. A folder that is no SE project has no index, and counts as one that has some.
 func (t *checkRun) anItem(rule string) (some, ok bool) {
-	t.rests.none = true
+	t.rests.None = true
 	if !t.se() {
 		return true, true
 	}
@@ -331,7 +332,7 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 // same gives the items that name id, when they are two or more, for rule. The one that
 // had it at the last push comes first: it keeps the ID.
 func (t *checkRun) same(rule, id string) []string {
-	t.rests.twice = vc.NormalID(id)
+	t.rests.Twice = vc.NormalID(id)
 	t.look([]string{id})
 	t.miss(rule, t.index)
 	ps := t.twice[vc.NormalID(id)]
@@ -344,7 +345,7 @@ func (t *checkRun) same(rule, id string) []string {
 	if len(ps) < 2 || t.before != nil {
 		return ps
 	}
-	t.rests.git = true
+	t.rests.Git = true
 	was, err := t.past()
 	if err == nil && was == nil {
 		err = t.doubt
@@ -402,7 +403,7 @@ func (t *checkRun) tree() []string {
 // serves gives the contract uses that the tree's code names in `serves:` lines. It reads every code file: only a
 // check of the project's contracts asks it.
 func (t *checkRun) serves() map[string]bool {
-	t.rests.uses = true
+	t.rests.Uses = true
 	served := map[string]bool{}
 	for _, p := range t.tree() {
 		if !isCode(p) {

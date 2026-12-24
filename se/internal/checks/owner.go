@@ -46,7 +46,8 @@ const (
 // changed (files/since), checks these files and the files whose findings rest on the change, and keeps the findings on
 // the hub. Every command and hook asks it, and reads no file.
 type Owner struct {
-	x sio.IO
+	x    sio.IO
+	keep Keep
 	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due of what
 	// it took in (tests).
 	told func(checked []string)
@@ -71,6 +72,9 @@ type Owner struct {
 	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
+	fresh    int  // the files checked since save kept what the owner knows
+	recalled bool // files holds what an owner before this one knew, and the hub does not have its findings yet
+
 	early map[string]*early // what the texts that are due say alone (ahead)
 
 	merges state.Merges // whether a push has the tree
@@ -85,16 +89,16 @@ type Owner struct {
 
 // followed is what the owner knows of one file: its findings, and what they rest on.
 type followed struct {
-	sum    [sha256.Size]byte // of the bytes
-	res    Result
-	rests  rests
-	serves []string // the contract uses that a code file names in `serves:` lines
-	nodes  []Node   // what the file gives to the trace
+	Sum    [sha256.Size]byte // of the bytes
+	Res    Result
+	Rests  rests
+	Serves []string // the contract uses that a code file names in `serves:` lines
+	Nodes  []Node   // what the file gives to the trace
 }
 
 // Own starts the owner of the workspace of x on the port p of the checks. It returns at once: the owner checks the tree
 // in the background, and an ask for some files does not wait for it. The stop it gives waits for the owner's end.
-func Own(x sio.IO, p sio.HubPort) (func(), error) { return own(&Owner{x: x}, p) }
+func Own(x sio.IO, p sio.HubPort, k Keep) (func(), error) { return own(&Owner{x: x, keep: k}, p) }
 
 func own(o *Owner, p sio.HubPort) (func(), error) {
 	o.wake, o.due = make(chan struct{}, 1), map[string]bool{}
@@ -196,6 +200,9 @@ func (o *Owner) work(stop <-chan struct{}) error {
 		more, err = o.step(news)
 		o.mu.Unlock()
 	}
+	if err == nil {
+		o.save()
+	}
 	return err
 }
 
@@ -270,7 +277,7 @@ func (o *Owner) leave() error {
 	}
 	var res Result
 	for _, p := range slices.Sorted(maps.Keys(o.files)) {
-		one := o.files[p].res
+		one := o.files[p].Res
 		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return !firstOf(f) })})
 	}
 	code, err := res.folded()
@@ -278,11 +285,21 @@ func (o *Owner) leave() error {
 		return err
 	}
 	now := []keptFile{res.left(), code}
+	ks := now
+	if o.recalled {
+		for _, p := range slices.Sorted(maps.Keys(o.files)) {
+			shaped, err := ShapeAll(alone(o.files[p].Res.Found))
+			if err != nil {
+				return err
+			}
+			ks = append(ks, keptFile{p: p, shaped: shaped})
+		}
+	}
 	if o.left != nil && reflect.DeepEqual(o.left, now) {
 		return nil
 	}
-	if err = keepAll(o.x, now, o.left == nil); err == nil {
-		o.left = now
+	if err = keepAll(o.x, ks, o.left == nil); err == nil {
+		o.left, o.recalled = now, false
 	}
 	return err
 }
@@ -432,7 +449,7 @@ func traceOf(g *graph, open []Look) *msg.Trace {
 func (o *Owner) nodes() []Node {
 	var out []Node
 	for _, f := range o.files {
-		out = append(out, f.nodes...)
+		out = append(out, f.Nodes...)
 	}
 	return out
 }
@@ -501,16 +518,21 @@ func (o *Owner) pull() error {
 		if _, err := inTree(); err != nil {
 			return err
 		}
+		first := o.files == nil
 		if err := o.again(tree); err != nil {
 			return err
+		}
+		if first && o.se {
+			o.recall(tree)
 		}
 		o.mark = ch.Mark
 		return nil
 	}
 	for _, p := range ch.Paths {
 		if p == SuitesPath {
-			o.dueWhere(func(f followed) bool { return f.rests.suite != "" })
+			o.dueWhere(func(f followed) bool { return f.Rests.Suite != "" })
 		}
+		o.dueWhere(func(f followed) bool { return slices.Contains(f.Rests.Texts, p) })
 		if _, held := o.files[p]; !held { // it may have come or gone
 			o.linked(p)
 			if !o.reads(p) || o.outside[p] || !exists(o.x.Files, p) {
@@ -524,7 +546,7 @@ func (o *Owner) pull() error {
 				continue
 			}
 			if isCode(p) {
-				o.dueWhere(func(f followed) bool { return f.rests.uses })
+				o.dueWhere(func(f followed) bool { return f.Rests.Uses })
 			}
 		}
 		o.due[p] = o.due[p]
@@ -536,7 +558,7 @@ func (o *Owner) pull() error {
 		}
 		if some := n > 0; some != *o.project.some {
 			o.project.some = &some
-			o.dueWhere(func(f followed) bool { return f.rests.none })
+			o.dueWhere(func(f followed) bool { return f.Rests.None })
 		}
 	}
 	ids, twice, kinds := setOfAll(ch.IDs), setOfAll(ch.Twice), map[string]bool{}
@@ -544,11 +566,11 @@ func (o *Owner) pull() error {
 		kinds[items.Letters(id)] = true
 	}
 	o.dueWhere(func(f followed) bool {
-		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
+		return twice[f.Rests.Twice] || slices.ContainsFunc(f.Rests.Kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.Rests.IDs, func(id string) bool { return ids[id] })
 	})
 	if head := o.history(); head != o.head {
 		o.head = head
-		o.dueWhere(func(f followed) bool { return f.rests.git })
+		o.dueWhere(func(f followed) bool { return f.Rests.Git })
 	}
 	o.mark = ch.Mark
 	return nil
@@ -575,7 +597,7 @@ func (o *Owner) sum(p string) [sha256.Size]byte {
 // history gives the head commit when findings rest on the history, else the one noted last.
 func (o *Owner) history() string {
 	for _, f := range o.files {
-		if f.rests.git {
+		if f.Rests.Git {
 			id, _ := o.x.VCS.Tip("HEAD")
 			return id
 		}
@@ -592,6 +614,8 @@ func (o *Owner) again(tree map[string]bool) error {
 	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
 	o.project.whole = true
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
+	o.head, _ = o.x.VCS.Tip("HEAD") // before the first read: a commit after it makes the files due that rest on the history
+	o.recalled = false
 	o.suites, o.due, o.bad, o.left, o.trace, o.kept = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil, nil
 	for p := range tree {
 		if restsOn(p) {
@@ -619,7 +643,7 @@ func (o *Owner) dueWhere(fn func(f followed) bool) {
 // linked makes the files due that link to p or to a folder that holds it.
 func (o *Owner) linked(p string) {
 	o.dueWhere(func(f followed) bool {
-		return slices.ContainsFunc(f.rests.links, func(l string) bool { return l == p || strings.HasPrefix(p, l+"/") })
+		return slices.ContainsFunc(f.Rests.Links, func(l string) bool { return l == p || strings.HasPrefix(p, l+"/") })
 	})
 }
 
@@ -648,12 +672,12 @@ func (o *Owner) check(ps []string) error {
 			continue
 		}
 		if err == nil {
-			f := followed{sum: sha256.Sum256(b)}
-			if held && !o.due[p] && f.sum == was.sum {
+			f := followed{Sum: sha256.Sum256(b)}
+			if held && !o.due[p] && f.Sum == was.Sum {
 				continue
 			}
 			if isCode(p) {
-				f.serves = servedBy(b)
+				f.Serves = servedBy(b)
 			}
 			t.texts[p], now[p] = b, f
 		}
@@ -662,8 +686,8 @@ func (o *Owner) check(ps []string) error {
 	t.gather(run)
 	of := map[string][]Node{}
 	for p, f := range now {
-		f.nodes = t.nodesIn(p, t.texts[p])
-		of[p], now[p] = f.nodes, f
+		f.Nodes = t.nodesIn(p, t.texts[p])
+		of[p], now[p] = f.Nodes, f
 	}
 	t.lookFor(of)
 	for _, p := range run {
@@ -672,8 +696,8 @@ func (o *Owner) check(ps []string) error {
 			return err
 		}
 		if f, there := now[p]; there {
-			t.marks(p, t.texts[p], f.nodes)
-			f.res, f.rests = res, t.rests
+			t.marks(p, t.texts[p], f.Nodes)
+			f.Res, f.Rests = res, t.rests
 			now[p] = f
 		}
 	}
@@ -683,16 +707,17 @@ func (o *Owner) check(ps []string) error {
 	for _, p := range ps {
 		delete(o.due, p)
 	}
+	o.fresh += len(run)
 	for _, p := range run {
 		was, held := o.files[p]
 		f, there := now[p]
-		if held && !slices.Equal(was.serves, f.serves) {
-			o.dueWhere(func(f followed) bool { return f.rests.uses })
+		if held && !slices.Equal(was.Serves, f.Serves) {
+			o.dueWhere(func(f followed) bool { return f.Rests.Uses })
 		}
 		if isGo(p) && o.doorsChanged(p, t.doorsOf(p, t.texts[p])) {
-			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
+			o.dueWhere(func(f followed) bool { return f.Rests.Doors == path.Dir(p) })
 		}
-		if !reflect.DeepEqual(was.nodes, f.nodes) || was.res.bare() != f.res.bare() {
+		if !reflect.DeepEqual(was.Nodes, f.Nodes) || was.Res.bare() != f.Res.bare() {
 			o.trace = nil
 		}
 		switch {
@@ -705,7 +730,7 @@ func (o *Owner) check(ps []string) error {
 	}
 	for m, stale := range t.stale {
 		if was, known := o.suites[m]; known && was != stale {
-			o.dueWhere(func(f followed) bool { return f.rests.suite == m })
+			o.dueWhere(func(f followed) bool { return f.Rests.Suite == m })
 		}
 		o.suites[m] = stale
 	}
@@ -862,7 +887,7 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 	}
 	for _, p := range ps {
 		if f, held := o.files[p]; held {
-			res.add(f.res)
+			res.add(f.Res)
 		}
 	}
 	res.fold()

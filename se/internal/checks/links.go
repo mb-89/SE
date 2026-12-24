@@ -50,7 +50,7 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 				if to = path.Join(path.Dir(p), n); strings.HasPrefix(n, "/") {
 					to = strings.TrimPrefix(path.Clean(n), "/")
 				}
-				t.rests.links = append(t.rests.links, to)
+				t.rests.Links = append(t.rests.Links, to)
 				if found = exists(x.Files, to) || isDir(x.Files, to) || elsewhere(x.Files, n); found {
 					break
 				}
@@ -58,7 +58,7 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 					if page(target) {
 						break
 					}
-					t.rests.links = append(t.rests.links, to+e)
+					t.rests.Links = append(t.rests.Links, to+e)
 					found = found || exists(x.Files, to+e)
 				}
 				if found {
@@ -91,7 +91,7 @@ func page(target string) bool { return path.Ext(target) == ".md" || path.Ext(tar
 func above(f sio.Files, t *checkRun, p, target string) bool {
 	for dir := path.Dir(p); ; dir = path.Dir(dir) {
 		to := path.Join(dir, target)
-		t.rests.links = append(t.rests.links, to)
+		t.rests.Links = append(t.rests.Links, to)
 		if exists(f, to) {
 			return true
 		}

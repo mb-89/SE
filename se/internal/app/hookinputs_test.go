@@ -359,7 +359,7 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := checks.Own(o, p)
+	stop, err := checks.Own(o, p, checks.Keep{})
 	if err != nil {
 		t.Fatal(err)
 	}
