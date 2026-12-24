@@ -451,8 +451,8 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
 			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
 		}
-		if line.SkipsHooks(r.Words) {
-			add(line.Entry{Rule: noVerify, Cause: "git commit -n skips the hooks of Git that judge a commit"})
+		if how := line.SkipsHooks(r.Words); how != "" {
+			add(line.Entry{Rule: noVerify, Cause: how})
 		}
 		for _, l := range line.Records(r.Words, r.Line, at.Unhooked) {
 			for _, x := range e.acts(&msg.Action{Args: []string{"record", l}}, at) {

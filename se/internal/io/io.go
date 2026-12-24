@@ -228,6 +228,8 @@ type VersionControl interface {
 	Untracked() ([]string, error)
 	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
 	Staged() ([]string, error)
+	// Unstage takes the paths out of what the next commit takes; the files stay as they are.
+	Unstage(paths []string) error
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
 	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.
@@ -293,8 +295,7 @@ type VersionControl interface {
 
 	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
 	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
-	// changes nothing: a hook of its own, or a folder of hooks that its settings name. The folder that se pre-push --on of an older SE
-	// named is SE's own: that setting goes, and the switch se.pre-push takes its place.
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
 	SetHook(name, script string) (other string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
@@ -322,7 +323,7 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
-	// SetConfig writes a setting of Git for this clone.
+	// SetConfig writes a setting of Git for this clone; "" takes it away.
 	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)

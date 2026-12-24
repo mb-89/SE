@@ -164,6 +164,11 @@ type git struct {
 
 func (g git) Commit(message string, trailers sio.Trailers, paths []string) (r0 string, err error) {
 	if err = g.d.fails("Commit"); err != nil {
+		if f, ok := g.VersionControl.(interface{ Stage(p string) }); ok { // a hook or a key refuses, and git add has run by then
+			for _, p := range paths {
+				f.Stage(p)
+			}
+		}
 		return
 	}
 	return g.VersionControl.Commit(message, trailers, paths)
@@ -307,6 +312,13 @@ func (g git) Staged() (r0 []string, err error) {
 		return
 	}
 	return g.VersionControl.Staged()
+}
+
+func (g git) Unstage(paths []string) (err error) {
+	if err = g.d.fails("Unstage"); err != nil {
+		return
+	}
+	return g.VersionControl.Unstage(paths)
 }
 
 func (g git) Unmerged() (r0 []string, err error) {

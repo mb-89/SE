@@ -14,11 +14,7 @@ Each of these must say one day that something was not checked.
 | `checks/findings.go Critical: critical` | no critical finding is open | se state shows none. se push and se release read the same set with its error, and stop. |
 | `checks/ripple.go looksFrom: x.Files.Read` | SE never looked here | The looks begin anew at this commit, and an old open look is gone. The file is of this machine alone. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is off | A job reads exit 0 where the project wants another one. A failed test gives 1 in any case. |
-| `sentinel/acts.go acts: at.VCS.DefaultBranch` | the branch is not the default one | In a project with no se-flow a push to main passes while nobody can tell the default branch. The hook asks for main and master all the same. |
 | `sentinel/acts.go unhooked: at.VCS.Branch` | the work is on no default branch | A commit, or a push of HEAD, passes with no word while Git does not say the branch. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
-| `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | the push of all branches has no default one | It passes with no word. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
-| `sentinel/acts.go unhooked: at.VCS.Head` | the word names no branch | A checkout of that branch is not followed, and what comes after it counts for the branch of before. In a repository with hooks of its own only. |
-| `sentinel/acts.go unhooked: at.VCS.Tags` | the pushed name is a branch | A push of a tag passes with no word. In a repository with hooks of its own only. The hook of Git judges it in every other one. |
 | `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `land/tree.go lock: door.TryLock` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
 | `land/tree.go lock: x.Files.Head` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
@@ -86,8 +82,12 @@ Each of these must say one day that something was not checked.
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
 | `checks/handover.go CommitTakes: x.VCS.Files` | no side of the merge holds the file | It is the strict side: each file counts as new. |
-| `sentinel/look.go after: at.VCS.Show` | Git holds another text | It is the strict side: the change is told. |
-| `sentinel/look.go named: shell.Split` | nothing wrong | The line counts as one that can change the file, and the look after the call compares it. |
+| `sentinel/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
+| `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
+| `sentinel/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
+| `sentinel/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `sentinel/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/send.go pushes: g.DefaultBranch` | Git names no default branch | The first remote counts then, and its own error stops the push. |
@@ -110,10 +110,11 @@ Each of these must say one day that something was not checked.
 | `land/publish.go target: x.Files.RemoveAll` | nothing wrong | It tidies the temp folder. The next release empties it first, and stops when it cannot. |
 | `land/release.go notesAt: x.VCS.Remotes` | the notes have no address | Only a line of the answer rests on it. |
 | `land/tree.go backWith: x.VCS.Commit` | nothing wrong | The checkout after it fails then, and that error is told. |
+| `land/tree.go onBranch: g.Tips` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
+| `land/tree.go onBranch: holds` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |
 | `land/tree.go publish: fetched` | nothing wrong | The push failed, and its own error is told. |
 | `land/tree.go putBack: x.VCS.Branch` | no branch is checked out | The commit that is checked out is read next, and its error stops the push. |
 | `land/version.go raise: x.Files.Read` | the file holds another number | It is the strict side: the raise is refused. |
-| `land/version.go versionFile: Get` | no file names the version | The push and the release stopped before at settings that do not read. |
 | `land/work.go PushWork: checks.First` | nothing wrong | The push itself refuses while the findings are not known, and names the check. |
 | `land/work.go PushWork: x.VCS.Branch` | nothing wrong | The push asks again and refuses. |
 | `land/work.go left: local` | nothing wrong | The push is done. Only the words on what is left are missing. |
@@ -146,7 +147,9 @@ Each of these must say one day that something was not checked.
 | `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
 | `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
-| `state/githooks.go SetHooks: x.VCS.DefaultBranch` | main is the default branch | The hooks look at main and master in any case. |
+| `state/githooks.go AdoptHooks: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
+| `state/githooks.go AdoptHooks: x.VCS.SetHook` | nothing is to move | SetHooks makes the same call right after it, and tells the error. |
+| `state/githooks.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
 | `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
 | `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |

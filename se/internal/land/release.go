@@ -52,7 +52,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	}
 	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
 	if err != nil {
-		return *noSettings(err)
+		return *noSettings(err, "se release")
 	}
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
 }
@@ -68,9 +68,32 @@ func ofProject(ls state.Layers, schema state.Schema, key string) (string, error)
 	return strings.TrimSpace(s), err
 }
 
-func noSettings(err error) *cli.Answer {
-	a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+func noSettings(err error, again string) *cli.Answer {
+	a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then "+again)
 	return &a
+}
+
+// unmade takes out each record of a release that was never made: SE wrote it, and its commit failed or was ended. It gives the local changes
+// without them. A record that a commit holds stays.
+func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
+	theirs := func(ps []string) (out []string) {
+		for _, p := range ps {
+			name, in := strings.CutPrefix(p, releases)
+			version, record := strings.CutSuffix(name, ".yaml")
+			if _, number := semver(version); in && record && number {
+				_, no := x.VCS.Show("HEAD", p)
+				if errors.Is(no, sio.ErrNotFound) {
+					no = errors.Join(x.VCS.Unstage([]string{p}), x.Files.Remove(p, owner))
+					err = errors.Join(err, no)
+					continue
+				}
+				err = errors.Join(err, no)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	return theirs(untracked), theirs(dirty), err
 }
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
@@ -80,6 +103,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
 	untracked, dirty, err := local(x.VCS)
+	if err == nil {
+		if untracked, dirty, err = unmade(x, untracked, dirty); err != nil {
+			return cli.Fail(errid.LandPutBack, "cannot take out the record of a release that was ended ("+vcs.Line(err)+")", "se release again")
+		}
+	}
 	switch { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
@@ -163,7 +191,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	file, err := ofProject(state.Read(x, schema, ""), schema, VersionKey)
 	if err != nil {
-		return *noSettings(err)
+		return *noSettings(err, "se release")
 	}
 	var own [3]int // the project's own number, where a file holds it
 	if file != "" {
@@ -261,7 +289,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	out, places, err := declared(x, schema)
 	if err != nil {
-		return *noSettings(err)
+		return *noSettings(err, "se release")
 	}
 	by := ""         // who said yes, for the record: a release cannot be taken back
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.

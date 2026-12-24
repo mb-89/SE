@@ -24,12 +24,14 @@ func releaseBranch(x sio.IO, keys state.Schema, chat string) string {
 	return branch
 }
 
-// setHooks makes SE's hooks of Git in the SE project of x, and gives the line that says what is missing, "" for nothing.
+// setHooks makes SE's hooks of Git in the SE project of x, and gives the lines that say what moved and what is missing, "" for nothing.
 func setHooks(x sio.IO, chat string) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
-	return state.SetHooks(x, releaseBranch(x, schema(), chat))
+	branch := releaseBranch(x, schema(), chat)
+	moved := state.AdoptHooks(x, branch)
+	return strings.Trim(moved+"\n"+state.SetHooks(x, branch), "\n")
 }
 
 // IsGitHook says whether args are the call of a hook of Git: se hook <name> <act>.

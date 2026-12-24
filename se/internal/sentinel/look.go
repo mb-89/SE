@@ -92,9 +92,8 @@ func names(text, p string) bool {
 // nameRunes are the characters that go on with the name of a file.
 const nameRunes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 
-// texts gives the text of each file of the guarded path w; no entry for one that is not there, and nil for one, or a folder, that does
-// not read: nobody can say then whether the call changed it. The files port opens a file only when its
-// size or time is another one than at the last look.
+// texts gives the text of each file of the guarded path w; no entry for one that is not there. The files port opens a file only when its
+// size or time is another one than at the last look. nil: the file, or the folder w, is there and did not read, so nobody knows its text.
 func texts(f sio.Files, w line.Entry) map[string][]byte {
 	out := map[string][]byte{}
 	ps := []string{w.Match}
@@ -165,21 +164,24 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	var found []*msg.Verdict
 	for _, w := range e.named(a, simple(a, at.Env)) {
 		is := texts(at.Files, w)
-		unread := func(p string) bool {
-			return slices.ContainsFunc([]map[string][]byte{was, is}, func(m map[string][]byte) bool {
-				one, there := m[p]
-				all, folder := m[w.Match]
-				return there && one == nil || folder && all == nil
-			})
+		unknown := func(p string) bool { // before the call, or after it
+			for _, ts := range []map[string][]byte{was, is} {
+				for _, q := range []string{p, w.Match} {
+					if b, there := ts[q]; there && b == nil {
+						return true
+					}
+				}
+			}
+			return false
 		}
 		var changed []string
 		for _, p := range slices.Sorted(maps.Keys(is)) {
-			if b, there := was[p]; !unread(p) && (!there || !bytes.Equal(b, is[p])) && !gits(p, is[p]) {
+			if b, there := was[p]; !unknown(p) && (!there || !bytes.Equal(b, is[p])) && !gits(p, is[p]) {
 				changed = append(changed, p)
 			}
 		}
 		for _, p := range slices.Sorted(maps.Keys(was)) {
-			if _, there := is[p]; !there && !unread(p) && (p == w.Match || strings.HasPrefix(p, w.Match)) {
+			if _, there := is[p]; !there && !unknown(p) && (p == w.Match || strings.HasPrefix(p, w.Match)) {
 				changed = append(changed, p)
 			}
 		}

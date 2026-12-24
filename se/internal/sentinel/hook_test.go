@@ -170,6 +170,8 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete refs/heads/work/7",
 		"git push -q origin main:other; git push -q origin :other":                                                "hook pre-push delete refs/heads/other",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; git push -q origin work":  "hook pre-push blessed SE-Blessed: kim now",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed : kim now'; git push -q origin work": "hook pre-push blessed SE-Blessed: kim now",
+		"git commit -q --allow-empty -m x -m 'SE-Blessed : kim now'":                                              "hook commit-msg record SE-Blessed : kim now",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; CLAUDECODE= git push -q origin work; git commit -q --allow-empty -m y; git push -q origin work": "",
 		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                                                                                                  "",
 		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                  "hook commit-msg commit refs/heads/main",
@@ -273,6 +275,7 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"force", "refs/heads/work", false, "git.force-push", false},
 		{"delete", "refs/heads/work", false, "git.force-push", false},
 		{"blessed", "SE-Blessed: kim now", false, "acts.flow", false},
+		{"record", "SE-Blessed : kim now", false, "acts.flow", false},
 		{"commit", "refs/heads/main", false, "git.dev-branch", true},
 		{"commit", "refs/heads/master", false, "", true},
 		{"merge", "refs/heads/main", false, "git.dev-branch", true},
@@ -346,6 +349,10 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"export -n CLAUDECODE; git push":                      "git.hooks-path",
 		"rm -f .git/hooks/*":                                  "git.hooks-path",
 		"echo x > .git/config":                                "git.hooks-path",
+		"git update-ref refs/remotes/o/x HEAD":                "git.no-verify",
+		"git update-ref ORIG_HEAD HEAD":                       "git.no-verify",
+		"git update-ref refs/heads/x HEAD":                    "",
+		"git tag -a v1 -m 'SE-Blessed : kim'":                 "acts.flow",
 		"git clean -fdx":                                      "settings.files",
 	} {
 		if got := x.rules("bash", line); got != want {
@@ -566,7 +573,7 @@ func TestPowerShellTakesAwayAsBashDoes(t *testing.T) {
 	}
 }
 
-// The hooks come back when something took them away or switched them off, and the switch of an older se pre-push --on goes over to them.
+// The hooks come back when something took them away or switched them off.
 func TestRealTheHooksComeBack(t *testing.T) {
 	s := newSite(t)
 	r := vcs.At(s.dir)
@@ -596,18 +603,19 @@ func TestRealTheHooksComeBack(t *testing.T) {
 	if _, _, ok := s.run("test -L .git/hooks/pre-push && rm .git/hooks/pre-push"); !ok {
 		t.Error("the link of the person is gone")
 	}
-	old := "mkdir -p .githooks && printf '#!/bin/sh\nse pre-push \"$1\" --refs -\n' > .githooks/pre-push && git config core.hooksPath .githooks"
-	for _, line := range []string{old, "rm -rf .githooks; git config core.hooksPath .githooks"} {
+	s.run("git config core.hooksPath .githooks") // each folder that Git's settings name stays, also one that is not there
+	for _, line := range []string{"mkdir .githooks && echo '#!/bin/sh' > .githooks/pre-commit", "rm -r .githooks"} {
 		s.run(line)
-		set(line, "")
-		if _, out, _ := s.run("git config se.pre-push; git config core.hooksPath"); strings.TrimSpace(out) != "true" {
-			t.Errorf("%s: the settings are %q; want the switch on, and no folder", line, out)
+		set(line, ".githooks")
+		if _, out, _ := s.run("git config core.hooksPath"); strings.TrimSpace(out) != ".githooks" {
+			t.Errorf("%s: the setting of the person is %q", line, out)
 		}
-		s.run("git config --unset se.pre-push")
-		pushed(line, judged)
 	}
-	s.run("mkdir -p .githooks && echo '#!/bin/sh' > .githooks/pre-commit && git config core.hooksPath .githooks")
-	set("a folder of the project itself", ".githooks")
+	if err := r.SetConfig("core.hooksPath", ""); err != nil {
+		t.Fatal(err)
+	}
+	set("the setting is gone", "")
+	pushed("the setting is gone", judged)
 }
 
 // A push that se push cannot do, such as one to another remote, is the way by hand at the hook too, as it is for the words of the line.

@@ -54,15 +54,22 @@ func flowFile(w string) bool {
 	return strings.HasSuffix(w, ".html") || strings.Contains(w, "se-flow")
 }
 
-// SkipsHooks says whether the simple command is a git commit with -n, the short form of --no-verify, which can stand in a cluster (-anm).
-// In no other command of git that runs a hook is it that word.
-func SkipsHooks(words []string) bool {
+// SkipsHooks says how the simple command gets past what the hooks of Git judge, "" for no way: a git commit with -n, the short form of
+// --no-verify, which can stand in a cluster (-anm); and a git update-ref of what the hooks take for the state of the remote, or of the
+// commit before.
+func SkipsHooks(words []string) string {
 	if len(words) == 0 || shell.Program(words[0]) != "git" {
-		return false
+		return ""
 	}
 	sub, rest, _ := gitSub(words[1:])
-	return sub == "commit" && grammar{short: "mFCct", optional: "uS", long: "message file author date template reuse-message " +
-		"reedit-message fixup squash cleanup trailer pathspec-from-file"}.read(rest).has("n")
+	switch c := (grammar{short: "mFCct", optional: "uS", long: "message file author date template reuse-message " +
+		"reedit-message fixup squash cleanup trailer pathspec-from-file"}).read(rest); {
+	case sub == "commit" && c.has("n"):
+		return "git commit -n skips the hooks of Git that judge a commit"
+	case sub == "update-ref" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(w, "refs/remotes/") || w == "ORIG_HEAD" }):
+		return "git update-ref writes by hand what the hooks of Git take for the state of the remote, or for the commit before"
+	}
+	return ""
 }
 
 // Records gives the records of SE (SE-Step: ...) that the simple command, in the line that holds it, writes by its words where no hook of
@@ -85,4 +92,4 @@ func Records(words []string, line string, commits bool) []string {
 }
 
 // recordForm is a record at the start of a line, or of a text in quotes. \n is the line break of printf.
-var recordForm = regexp.MustCompile(`(?m)(?:^|["']|\\n)(SE-[A-Z][A-Za-z-]*:[^\n"']*)`)
+var recordForm = regexp.MustCompile(`(?m)(?:^|["']|\\n)(SE-[A-Z][A-Za-z-]*[ \t]*:[^\n"']*)`)
