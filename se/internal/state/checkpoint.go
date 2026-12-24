@@ -197,7 +197,7 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 		return refuse("the tests fail: "+command+tail, "repair the code")
 	case want == "fail" && r.Exit == 0:
 		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
-			return append(trailer, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"}), nil
+			return append(trailer, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"}), nil
 		}
 		return refuse("the tests pass before the build, so they show nothing: "+command,
 			"make each test check what the program does, with no code in place of the build")
@@ -404,8 +404,12 @@ func elementOnly(model []Step, p string) bool {
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
 }
 
-// Step is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
-// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there.
+// trailerReason holds why a person or an agent set something by hand.
+const trailerReason = "SE-Reason"
+
+// StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
+// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there. It gives no word of
+// the person: it takes no gate.
 func StepCmd(x sio.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
@@ -414,6 +418,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	model, step, refused := stepFor(x, id, "se step done "+id+" --reason <why>")
 	if refused != nil {
 		return *refused
+	}
+	if workStep(step).Judged() {
+		return cli.Refuse(errid.ProcessPersonOnly, "only the person passes "+id+"; nothing committed", "se "+id+": it says what the gate waits for")
 	}
 	if a := says(x, step); a != nil {
 		return *a
@@ -430,7 +437,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: trailerReason, Value: args[3]}))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
