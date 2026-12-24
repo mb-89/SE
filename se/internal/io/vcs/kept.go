@@ -174,7 +174,7 @@ var errAnswer = errors.New("cat-file answer")
 
 // once is one round trip on the pipe. For info the body is the size.
 func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
-	if strings.ContainsAny(obj, "\n") {
+	if strings.Contains(obj, "\n") {
 		return "", "", nil, fmt.Errorf("%w: a name with a line break", errMissing)
 	}
 	if _, err = fmt.Fprintf(k.in, "%s %s\n", verb, obj); err != nil {
@@ -184,29 +184,23 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 	if err != nil {
 		return
 	}
-	f := strings.Fields(h)
-	if len(f) == 2 && f[1] == "missing" || strings.HasSuffix(strings.TrimSpace(h), " missing") {
+	h = strings.TrimSpace(h)
+	if strings.HasSuffix(h, " missing") {
 		return "", "", nil, fmt.Errorf("%w: %s", errMissing, obj)
 	}
-	if len(f) != 3 {
-		return "", "", nil, fmt.Errorf("%w: %s: %s", errAnswer, obj, strings.TrimSpace(h))
+	f, n := strings.Fields(h), 0
+	if len(f) == 3 {
+		n, err = strconv.Atoi(f[2])
 	}
-	id, typ = f[0], f[1]
+	if len(f) != 3 || err != nil {
+		return "", "", nil, fmt.Errorf("%w: %s: %s", errAnswer, obj, h)
+	}
 	if verb == "info" {
-		body = []byte(f[2]) // the size
+		return f[0], f[1], []byte(f[2]), nil
 	}
-	if verb == "contents" {
-		n, cerr := strconv.Atoi(f[2])
-		if cerr != nil {
-			return "", "", nil, fmt.Errorf("%w: %s: %s", errAnswer, obj, strings.TrimSpace(h))
-		}
-		body = make([]byte, n+1) // the object and its line break
-		if _, err = io.ReadFull(k.out, body); err != nil {
-			return
-		}
-		body = body[:n]
-	}
-	return
+	body = make([]byte, n+1) // the object and its line break
+	_, err = io.ReadFull(k.out, body)
+	return f[0], f[1], body[:n], err
 }
 
 func (r *Real) ask(verb, obj string) (string, string, []byte, error) {

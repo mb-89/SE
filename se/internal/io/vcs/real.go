@@ -866,12 +866,14 @@ func (r *Real) Branch() (string, error) {
 		if b, ok := strings.CutPrefix(s, "ref: refs/heads/"); ok {
 			return b, nil
 		} else if isID(s) {
-			return "", errors.New("fatal: ref HEAD is not a symbolic ref") // git's words
+			return "", errDetached
 		}
 	}
 	b, err := r.git("", "symbolic-ref", "--short", "HEAD")
 	return strings.TrimSpace(b), err
 }
+
+var errDetached = errors.New("fatal: ref HEAD is not a symbolic ref") // git's words
 
 // Shallow: see sio.VersionControl.
 func (r *Real) Shallow() (bool, error) {

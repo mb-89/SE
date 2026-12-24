@@ -2,7 +2,6 @@ package vcs
 
 import (
 	"math"
-	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -113,7 +112,7 @@ type seenTree struct {
 	tree   tree
 	watch  *follower
 	events uint64
-	index  os.FileInfo
+	index  string // its stamp
 	head   string
 	at     time.Time
 }
@@ -126,9 +125,9 @@ func (r *Real) begin(index string) *seenTree {
 		return nil
 	}
 	s := &seenTree{watch: w, events: w.events.Load(), at: time.Now()}
-	var err, no error
-	s.index, err = os.Stat(index)
-	if s.head, no = r.tip("HEAD"); err != nil || no != nil {
+	var err error
+	s.index = stamp(index)
+	if s.head, err = r.tip("HEAD"); err != nil || s.index == "" {
 		return nil
 	}
 	return s
@@ -142,7 +141,7 @@ func (r *Real) again(index, what string) (tree, bool) {
 		return tree{}, false
 	}
 	now := r.begin(index)
-	if now == nil || now.watch != s.watch || now.head != s.head || !os.SameFile(now.index, s.index) || now.index.Size() != s.index.Size() || !now.index.ModTime().Equal(s.index.ModTime()) {
+	if now == nil || now.watch != s.watch || now.head != s.head || now.index != s.index {
 		return tree{}, false
 	}
 	return s.tree.clone(), true
