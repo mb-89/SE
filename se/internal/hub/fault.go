@@ -25,6 +25,10 @@ const stuckWait = 30 * time.Second
 // contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
 func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
 
+// pauses is into how many waits the limit of a part is cut. A machine that slept, or a daemon that was stopped, finds one of them over when it
+// goes on: a part that did nothing wrong has the time of the others.
+const pauses = 4
+
 // tend runs fn, which serves name, and gives a panic of it as an error. The bus's Fault hears of the panic, and of
 // an fn that has not come back within its limit. Go cannot end a goroutine, so Fault decides what ends with it.
 func (b *Bus) tend(name string, n msg.Name, fn func()) error {
@@ -32,16 +36,20 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 		limit := stuckAfter(n)
 		done := make(chan struct{})
 		defer close(done)
-		late := b.clock.After(limit)
+		over := b.clock.After(limit / pauses)
 		go func() {
-			select {
-			case <-done:
-			case <-late:
+			for range pauses { // the first wait ends at once after a pause of the machine, and the part did not run then
 				select {
-				case <-done: // it came back at the same moment, as after a pause of the machine
-				default:
-					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, Cause: "it did not come back within " + limit.String()})
+				case <-done:
+					return
+				case <-over:
+					over = b.clock.After(limit / pauses)
 				}
+			}
+			select {
+			case <-done: // it came back at the same moment
+			default:
+				b.o.Fault(Fault{Name: name, Stuck: true, Back: done, Cause: "it did not come back within " + limit.String()})
 			}
 		}()
 	}

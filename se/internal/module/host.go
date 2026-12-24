@@ -201,7 +201,7 @@ func (r OpReply) Err() error {
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
+	r := &remote{l: l, opens: map[string]*openPlace{}, few: make(chan struct{}, startsAtOnce), prefix: hex.EncodeToString(b)}
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
@@ -222,6 +222,7 @@ type remote struct {
 	mu     sync.Mutex // held for a moment only: no starter runs under it
 	starts []func(top string, h sio.Hub) func()
 	opens  map[string]*openPlace // the workspaces open now, by name
+	few    chan struct{}         // startsAtOnce
 	once   sync.Once
 	prefix string       // makes the ids of this process unique on the machine
 	ids    atomic.Int64 // numbers the watches and responders
@@ -240,18 +241,30 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
+	r.opened(o) // its parts here can still start: with many projects the others come behind it
 	return remoteHub{r: r, ws: o}, true
 }
 
+// startsAtOnce is how many of the workspaces that are open already start at the same time: a call opens its own beside them, and gets its verdict
+// before the other projects are there.
+const startsAtOnce = 3
+
 // each adds start and runs it for each workspace open now and later. The first call listens for the
-// workspaces, then asks for those open already.
+// workspaces, then asks for those open already. It waits for none of them: a door that opens after all parts would wait for all projects.
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
 	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
+	behind := func(start func()) {
+		go func() {
+			r.few <- struct{}{}
+			defer func() { <-r.few }()
+			start()
+		}()
+	}
 	for _, w := range opens {
-		r.start(w)
+		behind(func() { r.start(w) })
 	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
@@ -265,7 +278,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 		var os []Opened
 		if err == nil && json.Unmarshal(b, &os) == nil {
 			for _, o := range os {
-				r.opened(o)
+				behind(func() { r.opened(o) })
 			}
 		}
 	})
@@ -280,11 +293,11 @@ type openPlace struct {
 	stops []func()
 }
 
-// opened runs every starter for the workspace o, once for each run of it.
+// opened runs every starter for the workspace o, once for each run of it, and comes back when they ran, whoever began them.
 func (r *remote) opened(o Opened) {
 	r.mu.Lock()
 	w := r.opens[o.Workspace]
-	if o.Workspace == "" || w != nil && o.Run <= w.now.Run {
+	if o.Workspace == "" || w != nil && o.Run < w.now.Run {
 		r.mu.Unlock()
 		return
 	}

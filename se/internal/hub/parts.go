@@ -183,18 +183,27 @@ func (p *partHost) session(id string, open bool, now time.Time) {
 	}
 }
 
-// reopen opens the workspaces of the hub before this one whose folder is still there. One on a disk that does not
-// answer holds no other.
+// reopenAtOnce is how many workspaces of the hub before this one open at the same time.
+const reopenAtOnce = 2
+
+// reopen opens the workspaces of the hub before this one whose folder is still there, a few at a time: a call opens its own project at once,
+// and with many projects it would else wait for the start of all of them. One on a disk that does not answer holds its place for PartWait.
 func (p *partHost) reopen(tops []string, there func(top string) bool) {
-	var wg sync.WaitGroup
+	free := make(chan struct{}, reopenAtOnce)
 	for _, top := range tops {
-		wg.Go(func() {
-			if there(top) {
-				_, _ = p.workspace(top)
-			}
-		})
+		free <- struct{}{}
+		go func() {
+			defer func() { <-free }()
+			module.AtMost(PartWait, func() {
+				if there(top) {
+					_, _ = p.workspace(top)
+				}
+			})
+		}()
 	}
-	wg.Wait()
+	for range reopenAtOnce {
+		free <- struct{}{}
+	}
 }
 
 // drop closes the bus of each workspace with a part that is still stuck: the asks that wait for the part get their

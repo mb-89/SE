@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,4 +157,55 @@ func TestAModuleKeepsItsTokenToItself(t *testing.T) {
 			t.Errorf("%s: %q is still in the environment, and the module has %q", k, v, s.Env[k])
 		}
 	}
+}
+
+// The door opens when each part is there, and waits for no project: with many of them, and one on a slow disk, each call would else pass with
+// no check meanwhile. A call for a project waits until the parts started in that one.
+//
+// serves: Q17.f
+func TestTheDoorWaitsForNoOtherProject(t *testing.T) {
+	never, gate := make(chan struct{}), make(chan struct{})
+	defer close(never)
+	l := asked{link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/slow", Workspace: "slow", Run: 1}, {Top: "/w/a", Workspace: "a", Run: 1}}}}
+	h := Remote(l, nil)
+	var ran atomic.Bool
+	opens := make(chan struct{})
+	go func() {
+		h.Each(func(top string, _ sio.Hub) func() {
+			if top == "/w/slow" {
+				<-never
+			}
+			<-gate
+			ran.Store(true)
+			return nil
+		})
+		close(opens)
+	}()
+	select {
+	case <-opens:
+	case <-time.After(HostWait / 2): // a hang guard only
+		t.Fatal("the parts wait for a project that does not start, and the door comes after them")
+	}
+	got := make(chan bool, 1)
+	go func() { _, ok := h.Workspace("/w/a"); got <- ok && ran.Load() }()
+	time.Sleep(20 * time.Millisecond) // the ask is there first
+	close(gate)
+	select {
+	case ok := <-got:
+		if !ok {
+			t.Error("a call reaches the project before its parts are there")
+		}
+	case <-time.After(HostWait / 2):
+		t.Error("a call waits for another project")
+	}
+}
+
+// asked is a link that answers the ask to open the workspace a too.
+type asked struct{ link }
+
+func (l asked) Request(subject string, b []byte, w time.Duration) ([]byte, error) {
+	if subject == OpenSubject {
+		return json.Marshal(l.open[1])
+	}
+	return l.link.Request(subject, b, w)
 }
