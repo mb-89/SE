@@ -707,6 +707,8 @@ const (
 	TestFailed known = "chk-034"
 	// TestFlaky: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
 	TestFlaky known = "chk-004"
+	// TestLink: No test makes a link, symbolic or hard, because Windows gives a normal user no right to make a symbolic one. A finding names the file, the line and the call.
+	TestLink known = "chk-100"
 	// TestMissing: A test names each contract use and each error of the project, so that no promise is untested.
 	TestMissing known = "chk-035"
 	// TestNotRun: A check needed test results, and the tests did not run.
@@ -899,6 +901,7 @@ func Rules() []Entry {
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: TestLink, Name: "test.link", Level: "error", Expects: "no test makes a link"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

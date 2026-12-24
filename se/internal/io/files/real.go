@@ -60,7 +60,9 @@ func (r Real) rules() Rules {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
-	r.Rules.real = realPath
+	if r.Rules.real == nil { // a test of the door gives its own: it makes no link (test.link)
+		r.Rules.real = realPath
+	}
 	return r.Rules
 }
 

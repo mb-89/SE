@@ -147,14 +147,21 @@ func TestOpenRefusesTheRepository(t *testing.T) {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(root, "link")
-	if err := os.Symlink(repo, link); err != nil {
-		t.Fatal(err)
-	}
-	for _, dir := range []string{repo, filepath.Join(repo, ".se", "state"), filepath.Join(link, "state")} {
+	for _, dir := range []string{repo, filepath.Join(repo, ".se", "state")} {
 		if _, err := Open(dir, repo); err == nil || !strings.Contains(err.Error(), "repository") {
 			t.Errorf("Open(%s) in the repository %s: %v; want a refusal that names the repository", dir, repo, err)
 		}
+	}
+	link := filepath.Join(root, "link") // leads into the repository, as the function says: no link is made
+	leads := func(p string) (string, error) {
+		if rest, ok := strings.CutPrefix(p, link); ok {
+			p = repo + rest
+		}
+		return filepath.EvalSymlinks(p)
+	}
+	through := filepath.Join(link, "state")
+	if err := outsideBy(through, repo, "the state folder", leads); err == nil || !strings.Contains(err.Error(), "repository") {
+		t.Errorf("%s leads into the repository %s: %v; want a refusal that names the repository", through, repo, err)
 	}
 	if _, err := os.Stat(filepath.Join(repo, "state")); err == nil {
 		t.Error("Open made a folder in the repository")

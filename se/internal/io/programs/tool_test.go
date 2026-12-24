@@ -82,7 +82,7 @@ func TestFakeTool(t *testing.T) {
 }
 
 // T10, the real door (SE_REAL=1): a program in the cache runs with the terminal's streams and its exit code. The
-// program is a link to this test binary, so it runs on each system.
+// program is a copy of this test binary, so it runs on each system.
 func TestRealTool(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
@@ -96,7 +96,11 @@ func TestRealTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(self, p); err != nil {
+	b, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, b, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(toolEnv, "1")

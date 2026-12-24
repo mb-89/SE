@@ -390,17 +390,16 @@ func TestReal(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
+	// the links of the suite are those of a fake, which is asked before the disk: no test makes a link (test.link)
+	links := NewFake(Rules{})
+	through := func(p string) string { return realPath(links.resolve(p)) }
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
 		d := t.TempDir()
 		root := filepath.Join(d, "repo")
 		r := Rules{Owners: owned(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
-			Repo: filepath.ToSlash(root), Home: filepath.ToSlash(filepath.Join(d, "home"))}
+			Repo: filepath.ToSlash(root), Home: filepath.ToSlash(filepath.Join(d, "home")), real: through}
 		return Real{Root: root, Rules: r}, r
-	}, func(t *testing.T, _ sio.Files, link, target string) {
-		if err := os.Symlink(filepath.FromSlash(target), filepath.FromSlash(link)); err != nil {
-			t.Skip("no symbolic links here: " + err.Error())
-		}
-	})
+	}, func(_ *testing.T, _ sio.Files, link, target string) { links.Link(link, target) })
 }
 
 // A private module makes folders that only the user opens and files that only the user reads (the hub's runtime
