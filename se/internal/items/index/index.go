@@ -153,7 +153,7 @@ const (
 )
 
 // Start loads the saved index and reconciles it, or builds the index when it must. It logs the start with
-// log/append. A failed log/append or save does not fail the start: Stats.Warning names it.
+// log/append, with what went wrong. A failed log/append or save does not fail the start: Stats.Warning names it.
 func Start(o Options) (*Index, Stats, error) {
 	c, s := &client{o: o}, Stats{}
 	x, err := c.load(&s)
@@ -174,6 +174,9 @@ func Start(o Options) (*Index, Stats, error) {
 	text := fmt.Sprintf("items: reconciled %d items (%d reread)", s.Items, s.Read)
 	if s.Rebuilt {
 		text = fmt.Sprintf("items: built %d items (%d read): %s", s.Items, s.Read, s.Reason)
+	}
+	if s.Warning != "" {
+		text += "; " + s.Warning
 	}
 	if _, err := o.Port.Call("log/append", &msg.Log{Session: c.session(), Kind: "operation", Text: text}); err != nil {
 		s.Warning = join(s.Warning, "the start was not logged: "+err.Error())

@@ -224,6 +224,10 @@ func TestRetroDue(t *testing.T) {
 		t.Errorf("two retros: due %v, %v, with %d records read; want the newest alone", due, err, reads.n)
 	}
 	x.Files = tree
+	_ = tree.Seed(".se/retros/retro-3/retro.yaml", []byte("retro: 3\n"))
+	if due, err := (&Pushes{}).RetroDue(x, 1); due || err != nil {
+		t.Errorf("the newest record says no time: due %v, %v; want the time of the one before", due, err)
+	}
 	var kept Pushes
 	for i, want := range []bool{false, false, true} {
 		if i == 2 {

@@ -21,6 +21,8 @@ func TestAMentionIsNoDefinition(t *testing.T) {
 		"a list under a removal":        {"## Removed requirements\n\n| ID | Requirement |\n|---|---|\n| F31 | trace |\n", nil},
 		"a heading under a removal":     {"## Removed requirements\n\n### DEC-U1 Doors\n\n## Records\n\n### DEC-U2 Keys\n", []string{"DEC-U2"}},
 		"a heading that says removed":   {"### DEC-U1 Doors (removed)\n", nil},
+		"a line with seven signs":       {"####### DEC-U1 Doors\n", nil},
+		"a heading of six signs":        {"###### DEC-U1 Doors\n", []string{"DEC-U1"}},
 		"a heading of one part":         {"### F31 crashes at start\n", nil},
 		"the facets of a row":           {"| ID | Text |\n|---|---|\n| F31 | SE traces:<br>a. Design.<br>b. Tests, see `c. x`. |\n", []string{"F31", "F31.a", "F31.b"}},
 		"the facets of a section":       {"### DEC-U1 Doors\n\na. One.\n\n## Other\n\nb. Two.\n", []string{"DEC-U1", "DEC-U1.a"}},
