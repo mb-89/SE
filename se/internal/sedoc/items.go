@@ -218,16 +218,52 @@ func (s *Service) ItemTemplates() map[string]*Template {
 
 // CheckItem gives the errors of an item under t: its fields, and its body as parts where the template has a body.
 func (s *Service) CheckItem(t *Template, fields map[string]any, body string) []Error {
+	return s.checkAs(t, fields, body, Complete)
+}
+
+// CheckDraft is CheckItem for a draft: what is missing or still empty is no error.
+func (s *Service) CheckDraft(t *Template, fields map[string]any, body string) []Error {
+	some, _ := filled(fields).(map[string]any)
+	return s.checkAs(t, some, body, Draft)
+}
+
+// filled gives v without its empty texts, lists and maps.
+func filled(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range x {
+			if e = filled(e); e != nil {
+				out[k] = e
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+		return nil
+	case []any:
+		if len(x) == 0 {
+			return nil
+		}
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return nil
+		}
+	}
+	return v
+}
+
+func (s *Service) checkAs(t *Template, fields map[string]any, body, state string) []Error {
 	inst := make(map[string]any, len(fields)+1)
 	for k, v := range fields {
 		inst[k] = v
 	}
-	if t.Has(BodyField) {
+	if t.Has(BodyField) && (state == Complete || strings.TrimSpace(body) != "") {
 		inst[BodyField] = Parts(body)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
-	return t.Check(inst, Complete)
+	return t.Check(inst, state)
 }
 
 // MadeFrom gives the template that the file b names, "" for none, and says whether it is the template want or one that
