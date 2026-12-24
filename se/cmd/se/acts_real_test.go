@@ -38,6 +38,14 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 			t.Errorf("no hook after the first call: %v", err)
 		}
 	}
+	must("git worktree add -q ../tree -b tree && git clone -q '" + filepath.ToSlash(far) + "' ../copy")
+	beside := func(name string) string { return filepath.Join(filepath.Dir(r.proj), name) }
+	r.post(beside("copy"), "PreToolUse", "Bash", map[string]any{"command": "ls"}) // a new working tree has the hooks at once, a clone at its first call
+	for _, name := range []string{"tree", "copy"} {
+		if out, ok := sh("1", "cd ../"+name+" && git push -q origin HEAD:refs/heads/release"); ok || !strings.Contains(out, "se: git.push-release: ") {
+			t.Errorf("the push from %s: it worked: %v: %s", name, ok, out)
+		}
+	}
 	must("echo 'git push -q origin HEAD:refs/heads/release' > .git/x.sh")
 	if out, ok := sh("1", "sh .git/x.sh"); ok || !strings.Contains(out, "se: git.push-release: ") || !strings.Contains(out, "remedy: se release") {
 		t.Errorf("the push of the release branch: it worked: %v: %s", ok, out)

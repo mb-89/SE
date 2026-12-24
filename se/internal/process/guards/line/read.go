@@ -46,6 +46,7 @@ type Reading struct {
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match: here those with a target, which count the folder
+	start    string  // the absolute folder that the line starts in; "": not known
 	left     int     // the text that the guard still puts into the line
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
@@ -59,14 +60,16 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 }
 
 // Line is a line that a shell runs. Pwsh: that shell is PowerShell.
+// Dir is the absolute folder that it starts in; "": not known.
 type Line struct {
 	Text string
 	Pwsh bool
+	Dir  string
 }
 
 // Of gives the line that the action runs, whatever shell tool it is; false: it runs none.
 func Of(a *msg.Action) (Line, bool) {
-	return Line{Text: strings.Join(a.Args, " "), Pwsh: slices.Contains([]string{"pwsh", "powershell"}, shell.Program(a.Tool))}, shell.Shell(a.Tool) && len(a.Args) > 0
+	return Line{Text: strings.Join(a.Args, " "), Pwsh: slices.Contains([]string{"pwsh", "powershell"}, shell.Program(a.Tool)), Dir: a.Cwd}, shell.Shell(a.Tool) && len(a.Args) > 0
 }
 
 // Standing gives the hits that stand. One of {dev} or {release} stands when the push names the default branch, or the release branch
@@ -121,6 +124,10 @@ func Read(l Line, env map[string]string, rel func(string) (string, bool), paths,
 	}
 	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
 		vars["HOME"] = h
+	}
+	if delete(vars, "PWD"); isAbs(l.Dir) { // not that of the daemon
+		rd.start = clean(l.Dir)
+		vars["PWD"] = rd.start
 	}
 	if !l.Pwsh {
 		rd.line(l.Text, vars, "", 0)
@@ -308,6 +315,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		if moves(args[0]) {
 			dir, left = enter(dir, left, args, vars["HOME"])
+			if delete(vars, "PWD"); rd.start != "" && dir != unknownDir {
+				vars["PWD"] = join(rd.start, dir)
+			}
 			continue
 		}
 		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {

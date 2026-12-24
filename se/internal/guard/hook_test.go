@@ -248,6 +248,11 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"git commit -m 'the word --no-verify is refused now'": "",
 		"env -u HOME git push":                                "",
 		"echo $CLAUDECODE; git push":                          "",
+		"env -i PATH=/bin git -C .. log -3":                   "",
+		"unset CLAUDECODE; git status -sb":                    "",
+		"unset CLAUDECODE; git status; git commit -m x":       "git.hooks-path",
+		"unset CLAUDECODE; git p origin main":                 "git.hooks-path", // it can be an alias
+		"git -c core.hooksPath=x diff":                        "",
 	} {
 		if got := x.rules("bash", line); got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
@@ -336,5 +341,31 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 	call("", "python3 set.py se.yaml")
 	if v := call(After, "python3 set.py se.yaml"); !v.Allow {
 		t.Errorf("an edit before the call: %+v", v)
+	}
+}
+
+// $PWD is the folder that the call starts in, and then that of each cd. Two unknown parts of a word are no line that is too long.
+func TestTheFolderAndTheUnknownPartsOfALine(t *testing.T) {
+	x := newTable(t, "work")
+	for line, want := range map[string]string{
+		"W=$PWD/proj6; mkdir -p $W; cd $W; echo x > se.yaml": "",
+		"W=$PWD; cd docs; echo x > $W/se.yaml":               "settings.files",
+		"cd docs; echo x > $PWD/se.yaml":                     "",
+		"cd docs; echo x > $PWD/../se.yaml":                  "settings.files",
+		"(cd docs); echo x > $PWD/se.yaml":                   "settings.files",
+		"cd $GONE; echo x > $PWD/se.yaml":                    "",
+		"cd $GONE; cd $PWD; echo x > se.yaml":                "settings.files", // it may be this folder
+		`test -n "$GH_TOKEN$GITHUB_TOKEN" && echo x`:         "",
+		`echo "$AA$BB"; ls`:                                  "",
+	} {
+		a := action("agent", "hook", "bash", line)
+		a.Cwd = "/w/proj"
+		got := ""
+		if v := x.verdict(t, a); !v.Allow {
+			got = v.Guard
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
+		}
 	}
 }
