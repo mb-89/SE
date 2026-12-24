@@ -128,6 +128,14 @@ func (g inGit) Look(p string, most int) (int64, []byte, error) {
 	}
 }
 
+// committed gives the files as the commit id has them. Show gives a text of any size, and Object none that is very large.
+type committed struct {
+	inGit
+	id string
+}
+
+func (c committed) Read(p string) ([]byte, error) { return c.git.Show(c.id, p) }
+
 // mostSent is how many commits of a push Sends reads: more than one work has, and fewer than the first push of an old repository.
 const mostSent = 1000
 
@@ -163,7 +171,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 	out := Sends{All: c.All}
 	allowed := AllowedIn(x, chat)
 	now := x
-	now.Files = inGit{x.Files, x.VCS, func(p string) (string, bool) { return id + ":" + p, true }}
+	now.Files = committed{inGit{x.Files, x.VCS, func(p string) (string, bool) { return id + ":" + p, true }}, id}
 	hit := map[string][]sio.Carried{}
 	var last, fresh []string // of the last commit: the texts that are new, and the files among them that are
 	for _, f := range c.Files {

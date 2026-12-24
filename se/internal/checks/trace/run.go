@@ -27,7 +27,8 @@ import (
 type Run struct {
 	X       sio.IO
 	Texts   map[string][]byte   // the files that the run holds, read once
-	differs map[string][]string // the files that differ now from a commit (since)
+	differs map[string][]string // the files that differ now from a commit (Since)
+	settled *settled            // the last push; nil while nobody asked (LastPush)
 	asked   map[string]bool     // the IDs that the index was asked for
 	Known   map[string]bool     // those that the project holds
 	Twice   map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
@@ -212,8 +213,26 @@ func (t *Run) Tree() []string {
 	return slices.DeleteFunc(slices.Clone(t.Listed), items.Planted)
 }
 
-// since gives the files that differ now from the commit base: one question to Git in a run.
-func (t *Run) since(base string) ([]string, error) {
+// settled is the last push as a run saw it: its commit, and why that can be too new.
+type settled struct {
+	id    string
+	doubt error
+}
+
+// LastPush is the last push for this run: one question to Git, for nothing moves it inside a run.
+func (t *Run) LastPush() (id string, doubt, err error) {
+	if t.settled == nil {
+		id, doubt, err := LastPush(t.X)
+		if err != nil {
+			return "", nil, err
+		}
+		t.settled = &settled{id, doubt}
+	}
+	return t.settled.id, t.settled.doubt, nil
+}
+
+// Since gives the files that differ now from the commit base: one question to Git in a run.
+func (t *Run) Since(base string) ([]string, error) {
 	if ps, ok := t.differs[base]; ok {
 		return ps, nil
 	}

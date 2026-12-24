@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"se/internal/checks/store"
-	"se/internal/checks/trace"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
@@ -135,7 +134,7 @@ func (t *checkRun) past() (*checkRun, error) {
 		t.headID = head
 	}
 	if t.pushedAt != t.headID {
-		rev, doubt, err := trace.LastPush(t.X)
+		rev, doubt, err := t.LastPush()
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +152,7 @@ func (t *checkRun) past() (*checkRun, error) {
 	}
 	f := before{Files: t.X.Files, git: t.X.VCS, rev: rev}
 	var err error
-	if f.changed, err = t.X.VCS.Changed(f.rev); err != nil {
+	if f.changed, err = t.Since(rev); err != nil {
 		return nil, err
 	}
 	x := t.X

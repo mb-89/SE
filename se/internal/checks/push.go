@@ -75,7 +75,7 @@ func Release(x sio.IO) (Result, error) {
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
 	chat := x.Harness.Caller(x.Env).Chat
-	err := known(x, chat, 0)
+	err := known(x, chat, true)
 	if err != nil {
 		return r, err
 	}
@@ -127,26 +127,26 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	return r, err
 }
 
-// SmallTree is the most files of a tree that SE checks unasked: well under a second of work.
-const SmallTree = 300
+// smallTree is the most files of a tree that SE checks unasked: well under a second of work.
+const smallTree = 300
 
 // First checks the whole tree of an SE project when no check of it ran since the hub started, so that the status bar and
-// a push know the findings. A tree with more files than most is left to se check --all, which the refusal of a push
-// names; most 0 takes any tree.
-func First(x sio.IO, most int) error {
+// a push know the findings. A large tree is checked only where the caller takes one: else it is left to se check --all,
+// which the refusal of a push names.
+func First(x sio.IO, large bool) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
-	return known(x, "", most)
+	return known(x, "", large)
 }
 
 // known is First at the levels in force in the chat.
-func known(x sio.IO, chat string, most int) error {
+func known(x sio.IO, chat string, large bool) error {
 	if ok, err := store.Checked(x); ok || err != nil {
 		return err
 	}
 	ps, err := trace.Tree(x.VCS)
-	if err != nil || most > 0 && len(ps) > most {
+	if err != nil || !large && len(ps) > smallTree {
 		return err
 	}
 	_, err = Whole(x, chat, ps)

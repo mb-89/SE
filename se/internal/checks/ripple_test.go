@@ -1032,6 +1032,38 @@ func TestAHalfWrittenTest(t *testing.T) {
 	}
 }
 
+// pushAsks counts the questions for the last push: each asks Git for the dev branch once.
+type pushAsks struct {
+	sio.VersionControl
+	n, compares int
+}
+
+func (g *pushAsks) DefaultBranch() (string, string, error) {
+	g.n++
+	return g.VersionControl.DefaultBranch()
+}
+
+func (g *pushAsks) Changed(base string) ([]string, error) {
+	if base != "HEAD" {
+		g.compares++
+	}
+	return g.VersionControl.Changed(base)
+}
+
+// A look asks Git once where the last push is, and once what changed since.
+func TestALookAsksOnceForTheLastPush(t *testing.T) {
+	x, write, _ := chain(t)
+	write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "a flat fee of 7 euros", 1))
+	g := &pushAsks{VersionControl: x.VCS}
+	x.VCS = g
+	if ls, err := trace.Looks(x); err != nil || len(ls) == 0 {
+		t.Fatalf("%v, %v; want an open look", ls, err)
+	}
+	if g.n != 1 || g.compares != 1 {
+		t.Errorf("%d questions for the last push and %d compares with it; want one of each", g.n, g.compares)
+	}
+}
+
 // A decorator over several lines belongs to its test, with the comment above it: the ID is of that test alone.
 func TestADecoratorOverSeveralLines(t *testing.T) {
 	page := "import pytest\n\n\ndef test_a():\n    pass\n\n\n# serves: R1\n@pytest.mark.slow\n@pytest.mark.parametrize(\"n\", [1, 2], ids=[\n" +

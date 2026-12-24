@@ -633,19 +633,24 @@ func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []st
 	}
 }
 
-// noUsers is chk-029: a contract that no element uses.
-func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []store.Finding {
-	var doc struct {
-		Contracts map[string]struct {
-			Users []string `json:"users"`
-		} `json:"contracts"`
-	}
+// contract is what the rules read of an entry of contracts.json: how many of each, whatever each one holds.
+type contract struct{ Users, Uses, Errors []any }
+
+// contractsIn gives the contracts of the file b, by their ID; none for a file of another form.
+func contractsIn(b []byte) map[string]contract {
+	var doc struct{ Contracts map[string]contract }
 	if json.Unmarshal(b, &doc) != nil {
 		return nil
 	}
+	return doc.Contracts
+}
+
+// noUsers is chk-029: a contract that no element uses.
+func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []store.Finding {
 	var out []store.Finding
-	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
-		if len(doc.Contracts[id].Users) == 0 {
+	all := contractsIn(b)
+	for _, id := range slices.Sorted(maps.Keys(all)) {
+		if len(all[id].Users) == 0 {
 			out = append(out, store.Finding{Line: trace.LineOf(b, `"`+id+`"`), Cause: id + " has no users",
 				Remedy: "name the elements that use " + id + " in its users, or remove " + id})
 		}

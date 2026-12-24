@@ -319,7 +319,8 @@ func (o *Owner) look() error {
 	if err := o.judge(); err != nil {
 		return err
 	}
-	base, _, err := trace.LastPush(o.x)
+	t := runOn(o.x, o.project)
+	base, _, err := t.LastPush()
 	if err != nil {
 		return err
 	}
@@ -333,7 +334,6 @@ func (o *Owner) look() error {
 	texts := revs + " " + trace.HashOf(string(wants))
 	open, still := []trace.Look(nil), true
 	if o.still != texts {
-		t := runOn(o.x, o.project)
 		if open, still, err = trace.LooksIn(t.Run, g); err != nil {
 			return err
 		}
