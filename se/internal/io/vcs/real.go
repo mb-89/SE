@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -104,7 +105,7 @@ func Sweep(now time.Time) {
 }
 
 func (r *Real) git(stdin string, args ...string) (string, error) {
-	return r.gitWith(nil, stdin, args...)
+	return r.gitAt(nil, nil, stdin, args...)
 }
 
 // causeFirst gives git's error text without its warnings of line ends, where it says more: with core.autocrlf, as Git
@@ -172,12 +173,7 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	return c
 }
 
-// gitWith is git with more variables of the environment for this one call.
-func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	return r.gitAt(env, nil, stdin, args...)
-}
-
-// gitAt is gitWith with more flags before the name of the command.
+// gitAt is git with more variables of the environment for this one call, and with more flags before the name of the command.
 func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, error) {
 	return r.gitTo(&capped{}, env, at, stdin, args...)
 }
@@ -677,7 +673,7 @@ func (r *Real) index() (string, error) {
 // submodule, and would write it again.
 func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
-	git = func(stdin string, args ...string) (string, error) { return r.gitWith(env, stdin, args...) }
+	git = func(stdin string, args ...string) (string, error) { return r.gitAt(env, nil, stdin, args...) }
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
 		return git, false, none
@@ -1241,8 +1237,8 @@ func (r *Real) BranchDelete(name string) error {
 }
 
 func (r *Real) Branches() ([]string, error) {
-	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
-	return gitwords.Lines(out), err
+	tips, err := r.Tips()
+	return slices.Sorted(maps.Keys(tips)), err
 }
 
 // Tips: see sio.VersionControl.

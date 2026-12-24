@@ -20,7 +20,7 @@ func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 	if remote != "" {
 		args = append(args, "--not", "--remotes="+remote)
 	}
-	out, err := r.gitAt(nil, []string{"-c", "core.quotePath=false"}, "", append(args, "--")...)
+	out, err := r.gitMost(0, append(args, "--")...)
 	if err != nil {
 		return nil, noCommit(from+".."+to, err)
 	}
@@ -198,10 +198,8 @@ func (f *Fake) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 		return out, nil
 	}
 	there := map[string]bool{}
-	for name, id := range f.refs {
-		if remote != "" && strings.HasPrefix(name, "refs/remotes/"+remote+"/") {
-			maps.Copy(there, f.ancestors(id))
-		}
+	if remote != "" {
+		there = f.there("refs/remotes/" + remote + "/")
 	}
 	var js []sio.Join
 	for _, c := range cs {

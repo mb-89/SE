@@ -129,7 +129,7 @@ func (c config) plainURLs(remote string) []string {
 	return slices.Clone(urls)
 }
 
-// gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
+// gitMost is git for an answer with patches of at most so many bytes, 0: any. More gives sio.ErrTooMuch, and git ends.
 func (r *Real) gitMost(most int, args ...string) (string, error) {
 	o := &capped{most: most}
 	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", args...)
@@ -170,11 +170,7 @@ func sentOf(log string) []sio.Sent {
 			case strings.Trim(l[:parents], "+") != "": // a line that a parent has
 				line, next = line+1, 0
 			default:
-				if text := l[parents:]; next == line && next > 0 {
-					s.Adds[len(s.Adds)-1].Text += "\n" + text
-				} else {
-					s.Adds = append(s.Adds, sio.Added{Path: path, Line: line, Text: text})
-				}
+				s.Adds = added(s.Adds, path, line, l[parents:], next)
 				line++
 				next = line
 			}
@@ -182,6 +178,15 @@ func sentOf(log string) []sio.Sent {
 		out = append(out, s)
 	}
 	return out
+}
+
+// added puts the line n of the file at path to as: next is the line after the last one of as, 0 where it stands alone.
+func added(as []sio.Added, path string, n int, text string, next int) []sio.Added {
+	if next != n || n == 0 {
+		return append(as, sio.Added{Path: path, Line: n, Text: text})
+	}
+	as[len(as)-1].Text += "\n" + text
+	return as
 }
 
 // pathOf gives the path of a head line of a patch: b/a.md, or "b/a\tb.md" where the name has a sign that git escapes.
@@ -215,24 +220,14 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		if r.URL != address {
 			continue
 		}
-		for _, tip := range f.under("refs/remotes/" + r.Name + "/") {
-			for c := range f.ancestors(tip) {
-				there[c] = true
-			}
-		}
-	}
-	ids := f.ancestors(id)
-	for c := range there {
-		delete(ids, c)
+		maps.Copy(there, f.there("refs/remotes/"+r.Name+"/"))
 	}
 	var out []sio.Sent
 	size := 0
 	if text, ok := f.tagged[strings.TrimPrefix(ref, "refs/tags/")]; ok {
 		out = append(out, sio.Sent{Commit: sio.Commit{ID: "tag " + strings.TrimPrefix(ref, "refs/tags/"), Message: text}})
 	}
-	old := f.sorted(ids)
-	slices.Reverse(old)
-	for _, id := range old {
+	for _, id := range slices.Backward(f.without(f.ancestors(id), there)) {
 		c, err := f.Head(id)
 		if err != nil {
 			return nil, nil, err
@@ -260,12 +255,7 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 				if size += len(l) + 1; most > 0 && size > most {
 					return []string{address}, nil, sio.ErrTooMuch
 				}
-				if next == n && next > 0 {
-					s.Adds[len(s.Adds)-1].Text += "\n" + l
-				} else {
-					s.Adds = append(s.Adds, sio.Added{Path: path, Line: n, Text: l})
-				}
-				next = n + 1
+				s.Adds, next = added(s.Adds, path, n, l, next), n+1
 			}
 		}
 		out = append(out, s)

@@ -57,11 +57,8 @@ func (f *Fake) Meet(a, b string) (string, error) {
 	if err != nil {
 		return "", noCommit(b, err)
 	}
-	in, all := f.ancestors(y), f.sorted(f.ancestors(x))
-	for _, c := range slices.Backward(all) {
-		if in[c] {
-			return c, nil
-		}
+	if id := f.meet(x, y); id != "" {
+		return id, nil
 	}
 	return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
 }
