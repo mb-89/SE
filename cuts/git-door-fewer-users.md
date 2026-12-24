@@ -1,6 +1,6 @@
 # The door of Git has fewer users
 
-A change of `se/internal/io/vcs` reaches 8 % of SE, before 15 %. `land`, `work`, `work/known` and with them `app` no longer hang on it.
+A change of `se/internal/io/vcs` reaches 8 % of SE, before 15 %. `land`, `work`, `work/known` and with them `app` no longer hang on it, and the hub does not either.
 
 - **The harm that the imports prevented:** none. Each module took the whole door for one small thing.
 - **The one rule:** who builds the program opens Git, and a module gets it handed in.
@@ -10,6 +10,8 @@ A change of `se/internal/io/vcs` reaches 8 % of SE, before 15 %. `land`, `work`,
   Now the folder of the call counts there. `vcs.Top` had no other user and went: it was `vcs.At(dir).Dir`.
 - **`gitwords` gives less:** the first line of an error, the two errors with their question, and the shared folder of Git. `From` stands in `Common`, its one user, and `Lines` in the door, which reads
   Git's answers with it. The count of the reach took old changes of `port.Lines` and `port.From` for these two. So about 5 of the 10 points that went are an end of that mistake, and no gain for a person.
+- **The program of the hub holds no Git.** It took two things from the door: the names of the variables that bind Git to a repository (`Bound`, now in `gitwords`), and the removal of old folders in the
+  temp folder (`Sweep`). The module host does that now, when it starts, beside `Tidy`. The hub starts the module host, so it still happens at each start of the hub.
 - **The rule that no module opens a door past the gate** (`se/tests/modules/doors_test.go`) looks at `world.Origin` too now. `se/cmd/se/modules.go` is on its list of reasons: it opens the Git of the work, and the
   part of the work puts it behind the gate, as before.
 - **For whom:** a developer. A user would not notice it.

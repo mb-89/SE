@@ -43,11 +43,10 @@ func IO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 		Harness: harness.NewReal(top, env), Env: env, Dir: top}, true
 }
 
-// ModulesDir gives the folder of the installed modules of the user of env.
-func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" + resolve.ModulesFolder }
-
-// Modules gives the files of that folder.
-func Modules(env map[string]string) fs.FS { return owns.Folder(ModulesDir(env)) }
+// Modules gives the files of the folder of the installed modules of the user of env.
+func Modules(env map[string]string) fs.FS {
+	return owns.Folder(sio.Home(env) + "/.se/" + resolve.ModulesFolder)
+}
 
 // Installation gives the files of the installation of the user of env.
 func Installation(env map[string]string) sio.IO {

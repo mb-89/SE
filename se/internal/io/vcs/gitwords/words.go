@@ -47,3 +47,10 @@ func Line(err error) string {
 	}
 	return ""
 }
+
+// Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
+// --local-env-vars). git gives them to its hooks. A program that serves many repositories must not keep them.
+func Bound() []string {
+	return []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_CONFIG_PARAMETERS"}
+}

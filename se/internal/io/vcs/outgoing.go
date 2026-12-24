@@ -192,10 +192,8 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	if !f.repo {
 		return nil, nil, gitwords.ErrNoRepo
 	}
-	address, isRemote := f.RemoteURL(remote)
-	if !isRemote {
-		address = remote
-	}
+	address, _ := f.RemoteURL(remote)
+	address = cmp.Or(address, remote)
 	if wanted != nil && !wanted(address) {
 		return []string{address}, nil, nil
 	}

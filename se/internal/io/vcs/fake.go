@@ -33,13 +33,10 @@ const FakeAuthor = "SE Fake <fake@example.invalid>"
 func fixedDate() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 
 type commit struct {
-	id      string
+	sio.Commit
 	parents []string
 	n       int // commit order: Log is newest first
-	date    time.Time
-	message string
 	tree    map[string][]byte
-	files   []string
 }
 
 // graph is the one store of commits.
@@ -99,7 +96,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, mu: &sync.Mutex{}, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		tagged: map[string]string{}}
+		tagged: map[string]string{}, Made: map[string]string{}}
 }
 
 // lock holds the fake until the function it gives is called: defer f.lock()(). A call that holds it calls no exported
@@ -301,11 +298,18 @@ func (f *Fake) treeOf(id string) map[string][]byte {
 	return map[string][]byte{}
 }
 
+// alike says whether the trees a and b have the same at the path p.
+func alike(a, b map[string][]byte, p string) bool {
+	x, inA := a[p]
+	y, inB := b[p]
+	return inA == inB && bytes.Equal(x, y)
+}
+
 // diff gives the paths whose files differ between the trees a and b.
 func diff(a, b map[string][]byte) []string {
 	var out []string
-	for p, x := range b {
-		if y, ok := a[p]; !ok || !bytes.Equal(x, y) {
+	for p := range b {
+		if !alike(a, b, p) {
 			out = append(out, p)
 		}
 	}
@@ -327,8 +331,9 @@ func (f *Fake) add(parents []string, message string, tree map[string][]byte, cha
 	if f.Clock != nil {
 		date = f.Clock.Now()
 	}
-	f.graph.commits[id] = &commit{id: id, parents: parents, n: f.graph.n, date: date,
-		message: strings.TrimSpace(message), tree: tree, files: changed}
+	message = strings.TrimSpace(message)
+	f.graph.commits[id] = &commit{Commit: sio.Commit{ID: id, Date: date, Author: FakeAuthor, Message: message, Trailers: lastTrailers(message), Files: changed},
+		parents: parents, n: f.graph.n, tree: tree}
 	return id
 }
 
@@ -399,7 +404,9 @@ func lastTrailers(msg string) sio.Trailers {
 
 // out is the commit as the port gives it, with no files.
 func (c *commit) out() sio.Commit {
-	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}
+	out := c.Commit
+	out.Files, out.Trailers = nil, slices.Clone(c.Trailers)
+	return out
 }
 
 // span gives the commits of ref, oldest first, and those that a range "a..b" leaves out.
@@ -480,7 +487,7 @@ func (f *Fake) Log(ref string) (cs []sio.Commit, err error) {
 	ids, _, err := f.span(ref)
 	for _, id := range slices.Backward(ids) {
 		c := f.graph.commits[id].out()
-		c.Files = slices.Clone(f.graph.commits[id].files)
+		c.Files = slices.Clone(f.graph.commits[id].Files)
 		cs = append(cs, c)
 	}
 	return cs, err
@@ -694,13 +701,7 @@ func (f *Fake) New(dir string) (sio.VersionControl, error) {
 	if err != nil {
 		return nil, err
 	}
-	branch := f.config["init.defaultBranch"]
-	if branch == "" {
-		branch = "main"
-	}
-	if f.Made == nil {
-		f.Made = map[string]string{}
-	}
+	branch := cmp.Or(f.config["init.defaultBranch"], "main")
 	f.Made[dir] = branch
 	return f.machine(t, branch), nil
 }
@@ -755,13 +756,8 @@ func (f *Fake) Checkout(ref string) error {
 func (f *Fake) move(old, new map[string][]byte, by string) error {
 	now := f.Tree.Snapshot()
 	paths := diff(old, new)
-	same := func(a, b map[string][]byte, p string) bool {
-		x, inA := a[p]
-		y, inB := b[p]
-		return inA == inB && bytes.Equal(x, y)
-	}
 	for _, p := range paths {
-		if !same(now, old, p) && !same(now, new, p) {
+		if !alike(now, old, p) && !alike(now, new, p) {
 			return fmt.Errorf("error: your local changes to %s would be overwritten by %s", p, by)
 		}
 	}
@@ -897,14 +893,17 @@ func (f *Fake) far(remote string) (*Bare, string, error) {
 	if !f.repo {
 		return nil, "", gitwords.ErrNoRepo
 	}
-	url, ok := f.remotes[remote]
-	if !ok {
-		url = remote
-	}
+	url := cmp.Or(f.remotes[remote], remote)
+	b, err := f.at(url)
+	return b, url, err
+}
+
+// at gives the bare repository at url, or git's error for a url that leads to none.
+func (f *Fake) at(url string) (*Bare, error) {
 	if b := f.bare(url); b != nil {
-		return b, url, nil
+		return b, nil
 	}
-	return nil, url, noRepoAt(url)
+	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 }
 
 func (f *Fake) Push(remote, ref string) error {
@@ -1044,18 +1043,14 @@ func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
 	tree := maps.Clone(o)
 	var conflicts []string
 	for _, p := range diff(base, t) {
-		x, inO := o[p]
-		y, inT := t[p]
-		z, inB := base[p]
-		switch {
-		case inO == inB && bytes.Equal(x, z): // only theirs changed p
-			if inT {
-				tree[p] = y
-			} else {
-				delete(tree, p)
+		if y, there := t[p]; !alike(o, base, p) { // both changed p
+			if !alike(o, t, p) {
+				conflicts = append(conflicts, p)
 			}
-		case inO != inT || !bytes.Equal(x, y):
-			conflicts = append(conflicts, p)
+		} else if there {
+			tree[p] = y
+		} else {
+			delete(tree, p)
 		}
 	}
 	return tree, conflicts
@@ -1112,29 +1107,19 @@ func (f *Fake) change(id string) map[string]string {
 // pushed.
 func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	defer f.lock()()
-	b, err := f.resolve(base)
+	mine, _, err := f.span(base + ".." + branch)
 	if err != nil {
 		return nil, err
 	}
-	h, err := f.resolve(branch)
-	if err != nil {
-		return nil, err
+	theirs, _, err := f.span(branch + ".." + base)
+	var there []map[string]string
+	for _, id := range theirs {
+		there = append(there, f.change(id))
 	}
-	onBase, onBranch := f.ancestors(b), f.ancestors(h)
-	var baseOnly []map[string]string
-	for id := range onBase {
-		if !onBranch[id] {
-			baseOnly = append(baseOnly, f.change(id))
-		}
-	}
-	var out []string
-	for _, id := range f.sorted(onBranch) {
+	return slices.DeleteFunc(mine, func(id string) bool {
 		ch := f.change(id)
-		if !onBase[id] && !slices.ContainsFunc(baseOnly, func(m map[string]string) bool { return maps.Equal(m, ch) }) {
-			out = append(out, id)
-		}
-	}
-	return out, nil
+		return slices.ContainsFunc(there, func(m map[string]string) bool { return maps.Equal(m, ch) })
+	}), err
 }
 
 // Clone is a new machine: a clone of the bare repository at url, as `git clone -b main` does (VC2.3). The new fake
@@ -1169,9 +1154,9 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 // RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
 func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 	defer f.lock()()
-	b := f.bare(url)
-	if b == nil {
-		return nil, noRepoAt(url)
+	b, err := f.at(url)
+	if err != nil {
+		return nil, err
 	}
 	return tagList(b.Tags, []sio.Tag{}), nil
 }
@@ -1179,9 +1164,9 @@ func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 // ShowRemote: see sio.VersionControl.
 func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
 	defer f.lock()()
-	b := f.bare(url)
-	if b == nil {
-		return nil, noRepoAt(url)
+	b, err := f.at(url)
+	if err != nil {
+		return nil, err
 	}
 	id, ok := b.Tags[tag]
 	if !ok {
@@ -1202,11 +1187,6 @@ func tagList(names map[string]string, out []sio.Tag) []sio.Tag {
 	return out
 }
 
-// noRepoAt is git's error for a url that leads to no repository.
-func noRepoAt(url string) error {
-	return fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
-}
-
 // Release makes a commit of another repository, with the files and no parent, and tags it on the bare repository at
 // url (made when missing). HEAD does not move. For the test that builds the world: a component's release (ST1.6).
 func (f *Fake) Release(url, tag string, tree map[string]string) string {
@@ -1221,7 +1201,7 @@ func (f *Fake) Release(url, tag string, tree map[string]string) string {
 	}
 	id := f.add(nil, url+"\x00"+tag, t, slices.Sorted(maps.Keys(t)))
 	c := f.graph.commits[id]
-	c.message, c.date = tag, fixedDate()
+	c.Message, c.Date = tag, fixedDate()
 	b.Tags[tag] = id
 	return id
 }

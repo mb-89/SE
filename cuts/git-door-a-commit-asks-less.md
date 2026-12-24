@@ -5,6 +5,6 @@
 - **What is different:** `Commit` adds only the named paths of which the working tree has something that the index does not have. Before, it added each path that is there. Where all is staged already, `git add` does
   not start either.
 - **For whom:** each step, push and release that commits is a little faster. The commits, the refusals and their words are the same.
-- **What is lost:** nothing. 24 cases with a real git in a temp folder gave the same commit, the same rest and the same error before and after: a staged removal, a move with one side named, a file that is ignored or
+- **What is lost:** nothing. 23 cases with a real git in a temp folder gave the same commit, the same rest and the same error before and after: a staged removal, a move with one side named, a file that is ignored or
   local, one that is nowhere, a mode, a link, a repository in the repository.
 - **How it comes back:** `Commit` in `real.go` at 824da17a.

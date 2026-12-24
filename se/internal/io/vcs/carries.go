@@ -93,28 +93,22 @@ func (r *Real) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 			knows = ref != ""
 		}
 	}
-	c, err = cargo(line, there, knows, most, func(name string) (string, int64, error) {
+	return cargo(line, there, knows, most, func(name string) (string, int64, error) {
 		id, typ, n, err := r.ask("info", name)
 		if err != nil || typ != "blob" {
 			return "", 0, err
 		}
 		size, err := strconv.ParseInt(string(n), 10, 64)
 		return id, size, err
-	}, id)
-	if err != nil || knows || len(c.Files) == 0 {
-		return c, err
-	}
-	nowhere, err := r.git("", "rev-list", "--not", "--remotes", "--not", "--end-of-options", id, "--")
-	if err != nil {
-		return c, err
-	}
-	c.Files = elsewhere(c.Files, lines(nowhere))
-	return c, nil
+	}, id, func() ([]string, error) {
+		nowhere, err := r.git("", "rev-list", "--not", "--remotes", "--not", "--end-of-options", id, "--")
+		return lines(nowhere), err
+	})
 }
 
 // cargo gives what the commits of line bring, newest first, to a remote that has the commits there; knows: this clone knows what it has. about gives the id and the size of the
-// blob that a name names, "" for none.
-func cargo(line []sent, there []string, knows bool, most int, about func(name string) (string, int64, error), id string) (c sio.Cargo, err error) {
+// blob that a name names, "" for none; nowhere gives the commits that no remote of this clone has.
+func cargo(line []sent, there []string, knows bool, most int, about func(name string) (string, int64, error), id string, nowhere func() ([]string, error)) (c sio.Cargo, err error) {
 	c.All, c.Known = len(line) <= most, knows
 	line = line[:min(most, len(line))]
 	c.Joins = slices.ContainsFunc(line, func(s sent) bool { return s.parents > 1 })
@@ -155,6 +149,20 @@ func cargo(line []sent, there []string, knows bool, most int, about func(name st
 			c.Files = append(c.Files, f)
 		}
 	}
+	if knows || len(c.Files) == 0 {
+		return c, nil
+	}
+	ids, err := nowhere()
+	if err != nil {
+		return c, err
+	}
+	none := map[string]bool{}
+	for _, id := range ids {
+		none[id] = true
+	}
+	for i, f := range c.Files {
+		c.Files[i].Elsewhere = !none[f.Commit]
+	}
 	return c, nil
 }
 
@@ -184,10 +192,10 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	for _, s := range out {
 		parents, now := f.parents(s.ID), f.treeOf(s.ID)
 		one := sent{id: s.ID, parents: len(parents)}
-		names := diff(f.before(s.ID), now)
+		names := slices.DeleteFunc(diff(f.before(s.ID), now), func(n string) bool {
+			return slices.ContainsFunc(parents, func(p string) bool { return alike(f.treeOf(p), now, n) })
+		})
 		for _, p := range parents {
-			d := diff(f.treeOf(p), now)
-			names = slices.DeleteFunc(names, func(n string) bool { return !slices.Contains(d, n) })
 			if !slices.ContainsFunc(out, func(o sio.Sent) bool { return o.ID == p }) && !slices.Contains(there, p) {
 				there = append(there, p)
 			}
@@ -204,28 +212,14 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 		line = append(line, one)
 	}
 	knows := len(line) == 0 || len(there) > 0
-	c, err = cargo(line, there, knows, most, func(name string) (string, int64, error) {
+	return cargo(line, there, knows, most, func(name string) (string, int64, error) {
 		if _, p, ok := strings.Cut(name, ":"); ok {
 			name = blob(f.treeOf(at), p)
 		}
 		return name, sizes[name], nil
-	}, id)
-	if err == nil && !knows {
+	}, id, func() ([]string, error) {
 		nowhere, there := f.ancestors(at), f.reached("refs/remotes/")
 		maps.DeleteFunc(nowhere, func(c string, _ bool) bool { return there[c] })
-		c.Files = elsewhere(c.Files, slices.Collect(maps.Keys(nowhere)))
-	}
-	return c, err
-}
-
-// elsewhere marks those of the files whose commit a remote of this clone has; nowhere are the commits that none has.
-func elsewhere(fs []sio.Carried, nowhere []string) []sio.Carried {
-	none := map[string]bool{}
-	for _, id := range nowhere {
-		none[id] = true
-	}
-	for i, f := range fs {
-		fs[i].Elsewhere = !none[f.Commit]
-	}
-	return fs
+		return slices.Collect(maps.Keys(nowhere)), nil
+	})
 }

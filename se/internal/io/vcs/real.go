@@ -39,7 +39,7 @@ type Real struct {
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
-	alone bool      // a variable that binds git to another repository does not count (Bound)
+	alone bool      // a variable that binds git to another repository does not count (gitwords.Bound)
 	kept  kept      // the kept process of the object reads (kept.go)
 	once  sync.Once // makes own
 	homes string    // where Keep keeps what git says of a repository, when Memory is not there yet
@@ -76,13 +76,6 @@ func within(limit time.Duration, c *exec.Cmd) (done func() (late bool)) {
 	}
 	t := time.AfterFunc(limit, func() { _ = c.Process.Kill() })
 	return func() bool { return !t.Stop() }
-}
-
-// Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
-// --local-env-vars). git gives them to its hooks. A program that serves many repositories must not keep them.
-func Bound() []string {
-	return []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_CONFIG_PARAMETERS"}
 }
 
 // The folders of this door in the temp folder: a copy of the index, and a commit of a remote.
@@ -159,7 +152,7 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	if r.alone {
 		here = slices.DeleteFunc(here, func(kv string) bool {
 			name, _, _ := strings.Cut(kv, "=")
-			return slices.Contains(Bound(), name)
+			return slices.Contains(gitwords.Bound(), name)
 		})
 	}
 	if args[0] == "push" { // SE has checked what it pushes: the hook pre-push lets it pass (PS3.3)
@@ -404,15 +397,15 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 			return nil, err
 		}
 		ns := names(f[5])
+		if len(ns) > 1 {
+			c.Texts = map[string]sio.Text{}
+		}
 		for i := 0; i+1 < len(ns); i += 2 { // ":100644 100644 <was> <is> M", then the name; a line break comes before the first
 			m := strings.Fields(ns[i])
 			if len(m) != 5 {
 				return nil, fmt.Errorf("git log gave %q, no change of a file", ns[i])
 			}
 			c.Files = append(c.Files, ns[i+1])
-			if c.Texts == nil {
-				c.Texts = map[string]sio.Text{}
-			}
 			c.Texts[ns[i+1]] = sio.Text{Was: blob(m[2]), Is: blob(m[3])}
 		}
 		sort.Strings(c.Files)
@@ -816,11 +809,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 		if len(f) != 3 {
 			continue
 		}
-		id := f[1]
-		if id == "" {
-			id = f[2]
-		}
-		tags = append(tags, sio.Tag{Name: f[0], ID: id})
+		tags = append(tags, sio.Tag{Name: f[0], ID: cmp.Or(f[1], f[2])})
 	}
 	return tags, nil
 }

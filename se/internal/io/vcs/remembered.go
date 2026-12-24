@@ -14,6 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcs/gitwords"
 )
 
 // This file keeps answers of git over the end of a program: where a repository is, its settings, and what the history says of
@@ -93,7 +94,7 @@ func (r *Real) keptFile() string {
 	env := r.environment()
 	for _, name := range slices.Sorted(maps.Keys(env)) {
 		switch {
-		case slices.Contains(append(Bound(), "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"), name):
+		case slices.Contains(append(gitwords.Bound(), "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"), name):
 			return ""
 		case strings.HasPrefix(name, "GIT_CONFIG"):
 			is = append(is, name+"="+env[name])
