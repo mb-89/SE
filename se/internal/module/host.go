@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -477,11 +478,21 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
-				fn(v)
+				if broke := Caught(func() { fn(v) }); broke != nil { // one bad value ends no other part, as in the daemon
+					p.tell(name, broke)
+				}
 			}
 		}
 		return nil
 	})
+}
+
+// tell makes a finding of the machine out of a watcher of name that broke: nobody waits for an answer that would say it.
+func (p remotePort) tell(name string, broke error) {
+	rule := string(errid.HubPartPanic)
+	_ = p.r.l.Publish(FindingSubject, mustJSON(msg.Finding{ID: rule + "@" + p.instance + "-" + name, Rule: rule, Severity: "warning",
+		Cause: "the part " + p.instance + " broke at a value of " + name + ": " + broke.Error(), Expectation: "a part of SE takes each value that it watches",
+		Remedy: "report this text as a fault of SE; if it stays, run RUNME setup repair", Link: "se help " + rule}))
 }
 
 func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
