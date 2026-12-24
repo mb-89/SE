@@ -139,7 +139,8 @@ func owned(x sio.IO, name string) []string {
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
-		out = append(out, sideTools(x)...)
+		tools, _ := sideTools(x) // a clone that cannot be read brings none, and those that are there stay
+		out = append(out, tools...)
 	}
 	return out
 }
@@ -149,24 +150,31 @@ func owned(x sio.IO, name string) []string {
 const toolsDir = "tools/"
 
 // sideTools gives the source files of the side tools in the clone whose RUNME.cmd runs: each folder of tools/ with a go.mod.
-func sideTools(x sio.IO) []string {
+// A clone with no tools/ has none.
+func sideTools(x sio.IO) ([]string, error) {
 	here := x.Env["here"]
 	if here == "" {
-		return nil
+		return nil, nil
 	}
-	names, _ := x.Files.List(here + "/" + toolsDir)
+	names, err := x.Files.List(here + "/" + toolsDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
+	}
 	var out []string
 	for _, n := range names {
 		dir := toolsDir + strings.TrimSuffix(n, "/") + "/"
 		if _, err := x.Files.Read(here + "/" + dir + "go.mod"); err != nil {
 			continue
 		}
-		ps, _ := below(x, here+"/"+dir)
+		ps, err := below(x, here+"/"+dir)
+		if err != nil {
+			return nil, err
+		}
 		for _, p := range ps {
 			out = append(out, dir+p)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // binaries are the programs in the installation: se (CR-13 #812) and the hook client se-hook (AB1.2), side by side.
@@ -216,7 +224,7 @@ func write(x sio.IO, p string) ([]byte, error) {
 // put writes the release files of a component into the installation and records them in the lock.
 func put(x sio.IO, l *lock, name string) error {
 	ps := owned(x, name)
-	if name == "se" { // a file that a side tool has no more would be built with it
+	if _, err := sideTools(x); name == "se" && err == nil { // a file that a side tool has no more would be built with it
 		if err := dropTools(x, l, ps); err != nil {
 			return err
 		}
@@ -231,10 +239,12 @@ func put(x sio.IO, l *lock, name string) error {
 	return nil
 }
 
-// rebuilt gives the files of SE whose release content differs from the lock: another build of the same release.
+// rebuilt gives the files of SE whose release content differs from the lock, and those that a side tool has no more: another
+// build of the same release.
 func rebuilt(x sio.IO, l lock) ([]string, error) {
 	var out []string
-	for _, p := range owned(x, "se") {
+	ps := owned(x, "se")
+	for _, p := range ps {
 		b, err := content(x, p)
 		if err != nil {
 			return nil, err
@@ -243,18 +253,24 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	if _, err := sideTools(x); err != nil || x.Env["here"] == "" { // no clone says what a side tool has
+		return out, nil
+	}
+	return append(out, gone(l, ps)...), nil
+}
+
+// gone gives the installed files of the side tools that are not in keep.
+func gone(l lock, keep []string) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(l.Files)), func(p string) bool { return !strings.HasPrefix(p, toolsDir) || slices.Contains(keep, p) })
 }
 
 // dropTools removes the installed files of the side tools but those of keep.
 func dropTools(x sio.IO, l *lock, keep []string) error {
-	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
-		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
-			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
-				return err
-			}
-			delete(l.Files, p)
+	for _, p := range gone(*l, keep) {
+		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+			return err
 		}
+		delete(l.Files, p)
 	}
 	return nil
 }

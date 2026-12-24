@@ -48,26 +48,45 @@ func TestOtherSystemSaysWindowsOnly(t *testing.T) {
 	}
 }
 
-func in(name string, s state) device  { return device{id: name, name: name, records: true, state: s} }
-func out(name string, s state) device { return device{id: name, name: name, state: s} }
+// cardOf gives the card in the name of a device: "Realtek(R) Audio" of "Stereo Mix (Realtek(R) Audio)".
+func cardOf(name string) string {
+	_, card, _ := strings.Cut(strings.TrimSuffix(name, ")"), "(")
+	return card
+}
+
+func in(name string, s state) device {
+	return device{id: name, name: name, card: cardOf(name), records: true, state: s}
+}
+
+func out(name string, s state) device {
+	return device{id: name, name: name, card: cardOf(name), state: s}
+}
 
 // T2 (F60.b): the check names each route and what to do for it; exit 0 when one is ready, else 1. Windows translates the
 // names, and a playback device is no route.
 func TestCheckNamesRoutes(t *testing.T) {
-	mic := in("Microphone (Realtek(R) Audio)", isOn)
+	mic, speaker := in("Microphone (Realtek(R) Audio)", isOn), out("Speakers (Realtek(R) Audio)", isOn)
 	for name, c := range map[string]struct {
 		ds   []device
 		code int
 		says []string
 	}{
-		"Stereo Mix is on":     {[]device{mic, in("Stereo Mix (Realtek(R) Audio)", isOn)}, 0, []string{"Stereo Mix, a recording device of many sound cards: ready (Stereo Mix (Realtek(R) Audio))"}},
-		"it is off":            {[]device{mic, in("Stereo Mix (Realtek(R) Audio)", switchedOff)}, 1, []string{"switched off (Stereo Mix (Realtek(R) Audio)); switch it on", "Show Disabled Devices"}},
-		"in German":            {[]device{in("Stereomix (Realtek(R) Audio)", isOn)}, 0, []string{"ready (Stereomix (Realtek(R) Audio))"}},
-		"two of them":          {[]device{in("Stereo Mix (A)", switchedOff), in("Stereo Mix (B)", isOn), in("Stereo Mix (C)", switchedOff)}, 0, []string{"ready (Stereo Mix (B))"}},
+		"Stereo Mix is on":     {[]device{mic, speaker, in("Stereo Mix (Realtek(R) Audio)", isOn)}, 0, []string{"Stereo Mix, a recording device of many sound cards: ready (Stereo Mix (Realtek(R) Audio))"}},
+		"it is off":            {[]device{mic, speaker, in("Stereo Mix (Realtek(R) Audio)", switchedOff)}, 1, []string{"switched off (Stereo Mix (Realtek(R) Audio)); switch it on", "Show Disabled Devices"}},
+		"in German":            {[]device{in("Stereomix (Realtek(R) Audio)", isOn), out("Lautsprecher (Realtek(R) Audio)", isOn)}, 0, []string{"ready (Stereomix (Realtek(R) Audio))"}},
+		"two of them":          {[]device{in("Stereo Mix (A)", switchedOff), in("Stereo Mix (B)", isOn), in("Stereo Mix (C)", switchedOff), out("Speakers (B)", isOn)}, 0, []string{"ready (Stereo Mix (B))"}},
 		"a virtual cable":      {[]device{mic, in("CABLE Output (VB-Audio Virtual Cable)", isOn), out("CABLE Input (VB-Audio Virtual Cable)", isOn)}, 0, []string{"Virtual cable, a driver with a recording device and a playback device: ready (CABLE Output", "Stereo Mix, a recording device of many sound cards: not on this computer"}},
 		"it is not plugged in": {[]device{in("Voicemeeter Out B1", unplugged)}, 1, []string{"not plugged in (Voicemeeter Out B1)"}},
 		"only its playback":    {[]device{out("CABLE Input (VB-Audio Virtual Cable)", isOn)}, 1, []string{"Virtual cable, a driver with a recording device and a playback device: not on this computer; your IT can install one"}},
-		"nothing":              {nil, 1, []string{"this sound card offers none", "Loop cable"}},
+		// start needs both devices of the way: a playback device that is missing, off, of another card, or not plugged in
+		"no speaker":    {[]device{mic, in("Stereo Mix (Realtek(R) Audio)", isOn), out("Headphones (Jabra)", isOn)}, 1, []string{`not ready: "Stereo Mix (Realtek(R) Audio)" is on, and Windows shows no playback device of its card; `}},
+		"half a cable":  {[]device{mic, in("CABLE Output (VB-Audio Virtual Cable)", isOn)}, 1, []string{`not ready: "CABLE Output (VB-Audio Virtual Cable)" is on, and Windows shows no playback device of its card; install its driver again`}},
+		"it plays not":  {[]device{in("CABLE Output (VB-Audio Virtual Cable)", isOn), out("CABLE Input (VB-Audio Virtual Cable)", switchedOff)}, 1, []string{`not ready: its playback device "CABLE Input (VB-Audio Virtual Cable)" is switched off; switch it on in the sound settings, on the page Playback`}},
+		"an empty jack": {[]device{in("Stereo Mix (Realtek(R) Audio)", isOn), out("Speakers (Realtek(R) Audio)", unplugged)}, 1, []string{`not ready: its playback device "Speakers (Realtek(R) Audio)" is not plugged in; plug a headphone or a speaker in there`}},
+		"the whole one": {[]device{in("CABLE-A Output (VB-Audio Cable A)", isOn), in("CABLE-B Output (VB-Audio Cable B)", isOn), out("CABLE-B Input (VB-Audio Cable B)", isOn)}, 0, []string{"ready (CABLE-B Output (VB-Audio Cable B))"}},
+		"in Polish": {[]device{in("Miks stereo (Realtek(R) Audio)", isOn), speaker}, 1, []string{"not on this computer under a name that SE knows (English, German, French, Spanish and Italian)",
+			`if one of these records what the computer plays, it is this way: "Miks stereo (Realtek(R) Audio)"`, "name its devices yourself, as with a loop cable"}},
+		"nothing": {nil, 1, []string{"this sound card offers none", "Loop cable"}},
 	} {
 		s := &fake{ds: c.ds}
 		code, out, errs := call(s, "check")

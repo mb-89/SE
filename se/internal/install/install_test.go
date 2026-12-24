@@ -109,6 +109,20 @@ func TestSideToolsAreInstalled(t *testing.T) {
 	if b, _ := x.Files.Read("/h/.se/tools/listener/main.go"); string(b) != "package main // new\n" || there("listener/sub/a.go") {
 		t.Errorf("after the next install: %q; the old file is there: %v", b, there("listener/sub/a.go"))
 	}
+	tree.Delete("/h/src/se/tools/listener/main.go") // and when nothing else changed
+	if a, _ := run(x, "", "upgrade"); there("listener/main.go") || !strings.Contains(a.Result, "tools/listener/main.go") || !there("listener/go.mod") {
+		t.Errorf("the old file alone: %+v; it is there: %v", a, there("listener/main.go"))
+	}
+	if a, _ := run(x, "", "upgrade"); strings.Contains(a.Result, "another build") {
+		t.Errorf("the install after it replaces something again: %+v", a)
+	}
+	for _, here := range []string{"", "/elsewhere"} { // an install that knows no clone, or cannot read it, keeps the tools
+		x.Env["here"] = here
+		if a, _ := run(x, "", "upgrade"); a.Kind != cli.Done || !there("listener/go.mod") {
+			t.Errorf("an install from %q: %+v; the tools are there: %v", here, a, there("listener/go.mod"))
+		}
+	}
+	x.Env["here"] = "/h/src/se"
 	run(x, "", "remove", "--yes")
 	if there("listener/go.mod") || there("listener/main.go") {
 		t.Error("a removal leaves the tools")
