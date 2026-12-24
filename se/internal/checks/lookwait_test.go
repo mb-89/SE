@@ -47,14 +47,15 @@ func lookingAt(t *testing.T, at func(w *owned, hold *func())) (w *owned, goOn fu
 	return w, goOn
 }
 
-// until moves the clock until ok. The wait is a hang guard.
+// until moves the clock until ok. The wait is a hang guard. The steps grow: on a busy machine a look takes long on this clock, and the owner
+// rests lookRest times as long after it.
 func (w *owned) until(what string, ok func() bool) {
 	w.t.Helper()
-	for range 5000 {
+	for i := range 5000 {
 		if ok() {
 			return
 		}
-		w.x.Clock.(*clock.Fake).Advance(items.Window)
+		w.x.Clock.(*clock.Fake).Advance(items.Window * time.Duration(1+i/100))
 		time.Sleep(time.Millisecond)
 	}
 	w.t.Fatalf("it does not come so far that %s", what)
@@ -217,4 +218,42 @@ func TestAnAskAfterACommitGetsNoOlderLook(t *testing.T) {
 		t.Error("the answer has a look that the commit before the ask closed")
 	}
 	w.until("the look is closed", func() bool { return !w.leftOut() && !slices.Contains(w.open(), theLook) })
+}
+
+// A file changed during a look, so the rule counts as not checked until the next one. That one ends at the moment when the owner stops
+// to wait for it: the rule then counts as checked. Nothing else wakes the owner, so the finding would stay until the next change.
+func TestALookThatEndsWithTheWaitForItIsKnown(t *testing.T) {
+	w, goOn := looking(t)
+	_ = w.disk().Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 20\n"))
+	w.src.Emit("tests/test_fee.py")
+	if _, ok := asked(w.x, "", []string{"tests/test_fee.py"}, false); !ok {
+		t.Fatal("the ask got no answer while the owner looks")
+	}
+	w.x.Clock.(*clock.Fake).Advance(allWait) // the rest after a look is as long as the look
+	goOn()
+	for over := false; !over; time.Sleep(time.Millisecond) { // the clock stands: the owner rests before the next look
+		w.o.mu.Lock()
+		over = w.o.looking == nil
+		w.o.mu.Unlock()
+	}
+	began, release := make(chan struct{}), make(chan struct{})
+	hold := func() { w.git.hold.Store(nil); close(began); <-release }
+	w.git.hold.Store(&hold)
+	second := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(second)
+	for begun := false; !begun; { // the clock moves by the rest alone, so the wait for the next look has its whole time
+		w.x.Clock.(*clock.Fake).Advance(lookRest * allWait)
+		select {
+		case <-began:
+			begun = true
+		case <-time.After(time.Second):
+		}
+	}
+	w.o.mu.Lock() // both wait for the lock: first the end of the look, then the owner
+	second()
+	time.Sleep(50 * time.Millisecond)
+	w.x.Clock.(*clock.Fake).Advance(allWait)
+	time.Sleep(50 * time.Millisecond)
+	w.o.mu.Unlock()
+	w.until("the look is known", func() bool { return !w.leftOut() })
 }
