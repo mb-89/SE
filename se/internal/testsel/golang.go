@@ -414,9 +414,9 @@ func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) 
 			res, text := report.of(t)
 			switch {
 			case res == "skip" && report.result[t.key()] == "":
-				out.skipped[t.id()] = "go gave no result for it"
+				out.skipped[t.id()], out.unknown = "go gave no result for it", append(out.unknown, t.id())
 			case res == "pass" && inputs[t.pkg] == "":
-				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
+				res, out.skipped[t.id()], out.unknown = "skip", "a file it builds from or reads changed while it ran", append(out.unknown, t.id())
 			}
 			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]})
 			for id, why := range report.skipped {
@@ -575,6 +575,9 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 			args := []string{"test", "-json", "-count=1"}
 			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"], "-timeout") {
 				args = append(args, "-timeout="+realLimit)
+			}
+			if s.reuse { // the suite of a release runs each test whole, whatever GOFLAGS says
+				args = append(args, "-short=false")
 			}
 			if s.work || both {
 				args = append(args, "-run", "^("+strings.Join(names, "|")+")$")

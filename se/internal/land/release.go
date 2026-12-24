@@ -43,10 +43,8 @@ const releases = ".se/releases/"
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
 // on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
-func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
-	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
-		t.In = nil
-	}
+// yes is the answer to the question, given before: a person and an agent can give it, and it goes past no check.
+func Release(x sio.IO, schema state.Schema, t cli.Term, yes bool) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
@@ -69,12 +67,12 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 		}
 	}
 	branch, _ := v.Value.(string)
-	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, yes, main, branch, remote) })
 }
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+func toRelease(x sio.IO, schema state.Schema, t cli.Term, yes bool, main, branch, remote string) cli.Answer {
 	untracked, dirty, err := local(x.VCS)
 	switch { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
@@ -205,11 +203,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
-	if t.In == nil { // an agent or a pipe: the yes is a person's
-		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
+	switch {
+	case yes:
+	case t.In == nil: // an agent or a pipe: it has the question from here
+		a.Result = "no push, no tag yet: nothing is red. Push and tag? se release --yes says yes; an agent says it when the person asked for this release"
 		return a
-	}
-	if !t.Confirm("Push and tag?") {
+	case !t.Confirm("Push and tag?"):
 		a.Result = "no push, no tag"
 		return a
 	}
@@ -495,6 +494,9 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 			"make them pass on a work branch, se push, then se release")
 	case len(suite.OverTime) > 0:
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
+	case len(suite.Unknown) > 0: // nobody knows whether they pass
+		a = cli.Refuse(errid.TestselStopped, fmt.Sprintf("the release suite gave no result for %d of %d tests (%s)", len(suite.Unknown), suite.Selected, testsel.Brief(suite.Unknown)),
+			"take what leaves tests out of GOFLAGS, or see what ends the test program before them; then se release")
 	default:
 		return cli.Result("")
 	}
