@@ -118,10 +118,7 @@ type crash struct {
 func (r Real) tell(k crash) {
 	for end := r.Clock.Now().Add(claimStale); r.Clock.Now().Before(end); r.Clock.Sleep(10 * poll) {
 		st, err := r.Standing()
-		if err != nil {
-			continue
-		}
-		c, err := r.Dial(st.URL, st.Admin)
+		c, err := dialIf(r, st, err, st.Admin)
 		if err != nil {
 			continue
 		}
@@ -160,32 +157,34 @@ func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
 	k := stand
 	k.Handed, k.Values = true, map[string]map[string][]byte{}
 	for _, ws := range wss {
-		c, err := open(ws)
-		if err != nil {
-			continue // this workspace starts at the defaults, as after a crash
-		}
-		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+		valuesOf(ws, open, func(bk Bucket) { // one that does not open starts at the defaults, as after a crash
 			if es, err := bk.All(); err == nil {
 				k.Values[ws] = es
 			}
-		}
-		c.Close()
+		})
 	}
 	return k
+}
+
+// valuesOf gives fn the bucket of the values of the workspace ws, when it opens.
+func valuesOf(ws string, open func(ws string) (Conn, error), fn func(bk Bucket)) {
+	c, err := open(ws)
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+		fn(bk)
+	}
 }
 
 // take writes the values that the last daemon left into the buckets of this one that nobody has opened yet.
 func (k Left) take(open func(ws string) (Conn, error)) {
 	for ws, es := range k.Values {
-		c, err := open(ws)
-		if err != nil {
-			continue
-		}
-		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+		valuesOf(ws, open, func(bk Bucket) {
 			if _, _, err := bk.Get(seedKey); errors.Is(err, sio.ErrNoKey) {
 				_ = putAll(bk, es)
 			}
-		}
-		c.Close()
+		})
 	}
 }

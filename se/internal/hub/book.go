@@ -111,14 +111,13 @@ func newAccounts(b book) *accounts {
 func (a *accounts) of(token string) (string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	acc, ok := a.book.account(token)
-	if g, granted := a.grants[token]; granted && token != "" {
-		acc, ok = g, true
-	}
 	if token == a.admin {
-		acc, ok = adminAccount, true
+		return adminAccount, true
 	}
-	return acc, ok
+	if g, granted := a.grants[token]; granted && token != "" {
+		return g, true
+	}
+	return a.book.account(token)
 }
 
 // grant lets token connect to account.

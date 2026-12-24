@@ -14,6 +14,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/osdoor"
 )
 
 // Local is a machine inside this process, for the tests: each daemon that Spawn starts is the real Serve in a
@@ -35,7 +36,7 @@ type Local struct {
 
 	mu      sync.Mutex
 	disks   map[string]*files.Fake
-	locks   map[string]bool // the OS locks of the machine
+	os      *osdoor.Fake // for the locks of the machine
 	hubs    []*localHub
 	refused []error // the daemons that stopped at the hub lock
 }
@@ -49,9 +50,7 @@ type localHub struct {
 	done    chan struct{}
 	ended   chan struct{}
 	waits   chan struct{} // closed when the daemon stands and waits for its next tick
-	once    sync.Once
 	killing sync.Once
-	stands  atomic.Bool
 	dead    atomic.Bool
 	unlock  func() // of a silent daemon
 
@@ -68,15 +67,12 @@ type localUp struct {
 // NewLocal gives a machine in this process with no hub, on clock c, whose hubs keep their records in the folder store.
 // Close ends it.
 func NewLocal(c sio.Clock, store string) *Local {
-	m := &Local{disks: map[string]*files.Fake{}, locks: map[string]bool{}, Idle: 1000 * time.Hour}
+	m := &Local{disks: map[string]*files.Fake{}, os: osdoor.NewFake("linux"), Idle: 1000 * time.Hour}
 	m.Dir = localDir
-	m.Doors = Doors{Files: m.files, Clock: c, Lock: m.tryLock, Store: store}
+	m.Doors = Doors{Files: func(dir string, owners map[string]string) sio.Files { return m.Disk(dir, owners) }, Clock: c, Lock: m.tryLock, Store: store}
 	m.Doors.files(localDir) // with its owners
 	return m
 }
-
-// files is the files door of the machine: each folder is one in memory.
-func (m *Local) files(dir string, owners map[string]string) sio.Files { return m.Disk(dir, owners) }
 
 // Disk gives the folder dir of the machine, for a test that puts a file there.
 func (m *Local) Disk(dir string, owners map[string]string) *files.Fake {
@@ -88,18 +84,8 @@ func (m *Local) Disk(dir string, owners map[string]string) *files.Fake {
 	return m.disks[dir]
 }
 
-// tryLock is the machine's TryLock: a lock is held until its unlock.
-func (m *Local) tryLock(path string) (func(), bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.locks[path] {
-		return nil, true, nil
-	}
-	m.locks[path] = true
-	return func() { m.unlock(path) }, false, nil
-}
-
-func (m *Local) unlock(path string) { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }
+// tryLock takes a lock of the machine, which is held until its unlock.
+func (m *Local) tryLock(path string) (func(), bool, error) { return m.os.TryLock(path) }
 
 func (m *Local) Standing() (Standing, error) {
 	if m.Other != nil {
@@ -128,7 +114,6 @@ func (m *Local) Spawn() error {
 	d := m.Doors
 	d.inside = h
 	d.Process = localProcess{pid: 1000 + m.Spawns()}
-	d.Clock = localClock{d.Clock, h}
 	d.Files = func(dir string, owners map[string]string) sio.Files { return localFiles{m.Doors.Files(dir, owners), h} }
 	go func() {
 		if err := Serve(localDir, m.Idle, h.done, d, m.Record, m.Parts...); err != nil {
@@ -259,20 +244,6 @@ type localProcess struct {
 
 func (p localProcess) Pid() int { return p.pid }
 
-// localClock tells when the daemon waits for its next tick.
-type localClock struct {
-	sio.Clock
-	h *localHub
-}
-
-func (c localClock) After(d time.Duration) <-chan time.Time {
-	at := c.Clock.After(d)
-	if c.h.stands.Load() {
-		c.h.once.Do(func() { close(c.h.waits) })
-	}
-	return at
-}
-
 // localFiles are the files as one daemon has them.
 type localFiles struct {
 	sio.Files
@@ -286,11 +257,7 @@ func (f localFiles) Write(p string, data []byte, by string) error {
 	if f.h.dead.Load() {
 		return errDead
 	}
-	err := f.Files.Write(p, data, by)
-	if p == standingFile && err == nil {
-		f.h.stands.Store(true)
-	}
-	return err
+	return f.Files.Write(p, data, by)
 }
 
 func (f localFiles) Remove(p, by string) error {

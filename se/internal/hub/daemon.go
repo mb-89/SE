@@ -297,13 +297,17 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
-	for {
+	for stands := false; ; stands = true {
+		next := c.After(tick)
+		if d.inside != nil && !stands {
+			close(d.inside.waits)
+		}
 		select {
 		case <-done:
 			return nil
 		case s := <-ph.again:
 			broken = append(broken, s)
-		case <-c.After(tick):
+		case <-next:
 			sup.Tick()
 			ph.starts.renewAll()
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {

@@ -53,10 +53,10 @@ func (p *port) Change(name string, groups []string, fn func([]msg.Message) ([]ms
 	if err == nil {
 		err = grouped(name, n)
 	}
-	if err != nil {
-		return err
+	if err == nil {
+		err = p.change(name, n, groups, fn)
 	}
-	return p.change(name, n, groups, fn)
+	return err
 }
 
 // change makes the members that fn gives the members of the groups of the set name; no groups stand for the whole
@@ -128,12 +128,7 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 			puts[g] = data
 		}
 	}
-	var gone []string // the groups that have no member any more
-	for g := range old {
-		if len(next[g]) == 0 {
-			gone = append(gone, g)
-		}
-	}
+	gone := slices.DeleteFunc(slices.Sorted(maps.Keys(old)), func(g string) bool { return len(next[g]) > 0 }) // no member any more
 	whole := h.Whole || len(groups) == 0
 	if len(puts)+len(gone) == 0 && !h.Open && h.Whole == whole {
 		return nil
@@ -154,7 +149,6 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 		add(now.Counts, n, old[g], -1)
 		add(now.Counts, n, next[g], 1)
 	}
-	slices.Sort(gone)
 	for _, g := range gone {
 		if err := p.b.values.Delete(groupKey(name, g)); err != nil {
 			return p.lost(err)
@@ -193,11 +187,7 @@ func (p *port) head(name string) (head, uint64, error) {
 
 // putHead writes the head of the set name while it has the revision rev; else it gives ErrMoved.
 func (p *port) putHead(name string, h head, rev uint64) (uint64, error) {
-	data, err := json.Marshal(h)
-	if err != nil {
-		return 0, err
-	}
-	now, err := p.b.values.Swap(name, data, rev)
+	now, err := p.b.values.Swap(name, mustJSON(h), rev)
 	if err != nil && !errors.Is(err, ErrMoved) {
 		return 0, p.lost(err)
 	}
@@ -276,21 +266,20 @@ func (p *port) members(name string, n msg.Name, groups []string) (map[string][]m
 		return mine, err
 	}
 	entries := map[string][]byte{}
+	var err error
 	if len(groups) == 0 {
-		var err error
-		if entries, err = p.b.values.Under(name); err != nil {
-			return nil, p.lost(err)
-		}
+		entries, err = p.b.values.Under(name)
 	}
 	for _, g := range groups {
-		data, _, err := p.b.values.Get(groupKey(name, g))
-		if errors.Is(err, sio.ErrNoKey) {
-			continue
+		var data []byte
+		if data, _, err = p.b.values.Get(groupKey(name, g)); err == nil {
+			entries[g] = data
+		} else if !errors.Is(err, sio.ErrNoKey) {
+			break
 		}
-		if err != nil {
-			return nil, p.lost(err)
-		}
-		entries[g] = data
+	}
+	if err != nil && !errors.Is(err, sio.ErrNoKey) {
+		return nil, p.lost(err)
 	}
 	out := make(map[string][]msg.Message, len(entries))
 	check := p.b.again()

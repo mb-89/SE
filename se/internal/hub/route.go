@@ -57,7 +57,6 @@ const (
 type Contracts struct {
 	Checker *contract.Checker
 	Wiring  *msg.Wiring
-	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
 	// Installed are the modules beside SE's own that are in the catalog and the wiring; its Broken says why others are not.
 	Installed resolve.Installed
 }
@@ -137,7 +136,7 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	if len(errs) > 0 {
 		return Contracts{}, &resolve.Refused{Errors: errs}
 	}
-	c.Wiring, c.Info = plan.Wiring, plan.Info
+	c.Wiring = plan.Wiring
 	return c, nil
 }
 
@@ -484,16 +483,14 @@ func (p *port) entry(name string, n msg.Name, old, ms []msg.Message) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	was := make([]string, len(old))
+	was, now := make([]string, len(old)), make([]string, len(ms))
 	checked := make(map[string]bool, len(old))
 	for i, m := range old {
 		was[i] = p.content(m)
 		checked[was[i]] = true
 	}
-	now := make([]string, len(ms))
 	for i, m := range ms {
-		now[i] = p.content(m)
-		if checked[now[i]] {
+		if now[i] = p.content(m); checked[now[i]] {
 			continue
 		}
 		e, err := msg.Encode(m)
@@ -773,26 +770,27 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
 func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
+	no := func(err error) []byte { return refusedReply(asRefusal(err, name, p.instance)) }
 	ask, _ := msg.New(n.Type)
-	if err := msg.DecodeInto(data, ask); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+	err := msg.DecodeInto(data, ask)
+	if err == nil {
+		err = p.b.checker.Check(data)
 	}
-	if err := p.b.checker.Check(data); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+	if err != nil {
+		return no(err)
 	}
 	var out []msg.Message
-	var err error
 	begin := p.b.clock.Now()
 	defer func() { p.b.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
 	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
 		err = broke
 	}
 	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return no(err)
 	}
 	body, err := p.list(name, n.Answers, out, true, true)
 	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return no(err)
 	}
 	return append(append([]byte(`{"answer":`), body...), '}')
 }
@@ -871,8 +869,7 @@ func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
 
 // causedBy gives a refusal err with where in front of its cause; any other error as it is.
 func causedBy(where string, err error) error {
-	var x *msg.Refusal
-	if errors.As(err, &x) {
+	if x := (*msg.Refusal)(nil); errors.As(err, &x) {
 		c := *x
 		c.Cause = where + c.Cause
 		return &c
@@ -913,8 +910,7 @@ func decode(data []byte, typ string, check func([]byte) error) ([]msg.Message, e
 
 // asRefusal gives err as a refusal: a *msg.Refusal as it is, any other error in the Q5 form.
 func asRefusal(err error, name, instance string) *msg.Refusal {
-	var r *msg.Refusal
-	if errors.As(err, &r) {
+	if r := (*msg.Refusal)(nil); errors.As(err, &r) {
 		return r
 	}
 	return refused(errid.HubResponderFailed, instance+" failed to answer "+name+": "+err.Error(),
@@ -924,8 +920,7 @@ func asRefusal(err error, name, instance string) *msg.Refusal {
 
 // refusedReply gives the reply {"refused": r}.
 func refusedReply(r *msg.Refusal) []byte {
-	b, _ := json.Marshal(msg.Reply{Refused: r})
-	return b
+	return mustJSON(msg.Reply{Refused: r})
 }
 
 // Lazy is a sio.Hub that opens its bus at the first Port call, so a command that uses no hub starts none.
