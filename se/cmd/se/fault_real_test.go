@@ -418,3 +418,15 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 		}
 	}
 }
+
+// SE_REAL=1: the hub ended, as it does overnight, and the first se status starts it again. Its answer has each count that SE
+// can know, and so has the first se findings. Q is none of them: this project has no queue.
+func TestRealTheFirstAnswerAfterTheHubEndedIsWhole(t *testing.T) {
+	r := newFaultRig(t)
+	for _, c := range []struct{ first, want string }{{"status", " S 0 I 0 W 0 E 0 C 0"}, {"findings", "0 open"}, {"status", " S 0 I 0 W 0 E 0 C 0"}} {
+		real.StopHub(r.pid())
+		if out := r.run(c.first); !strings.Contains(out, c.want) || strings.Contains(out, "? open") {
+			t.Errorf("the first se %s: %q; want %q", c.first, out, c.want)
+		}
+	}
+}

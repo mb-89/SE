@@ -20,6 +20,9 @@ type Ask struct {
 // AskAll is the ask for every test: only the touched ones run.
 func AskAll() Ask { return Ask{All: true} }
 
+// named says whether the ask names what shall run: a file, a folder or a test, also one by its bare name.
+func (a Ask) named() bool { return len(a.Names)+len(a.Tests) > 0 }
+
 // Wants says whether the ask names the test id.
 func (a Ask) Wants(id string) bool {
 	file, name, _ := strings.Cut(id, "::")
@@ -46,7 +49,7 @@ func (a Ask) Wants(id string) bool {
 
 // String names the ask for the head line of se test: "all", or the names.
 func (a Ask) String() string {
-	if a.All || len(a.Names) == 0 {
+	if a.All || !a.named() {
 		return "all"
 	}
 	names := slices.Clone(a.Names)

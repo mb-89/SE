@@ -207,9 +207,11 @@ type VersionControl interface {
 	// wanted, 0 for all.
 	Search(ref, line string, most int) ([]Commit, error)
 	// Meet gives the newest commit that both a and b go on from, or ErrNotFound: they share none, also where a shallow clone
-	// is cut before it.
+	// is cut before it. An answer for commits that are named by their IDs may be kept, and then it outlives commits that Git
+	// has removed since (git gc). So it does not tell that a commit is there: Tip does.
 	Meet(a, b string) (id string, err error)
-	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
+	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist). The answer for a
+	// commit that is named by its ID may be kept, as in Meet.
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted. A ref "<commit>:<path>" gives
 	// the path itself when it is a file, those below it when it is a folder, and ErrNotFound when it is not there.

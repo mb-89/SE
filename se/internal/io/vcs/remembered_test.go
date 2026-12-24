@@ -1,10 +1,14 @@
 package vcs
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 )
 
@@ -129,6 +133,20 @@ func TestRealHistoryIsKept(t *testing.T) {
 			t.Errorf("the next program: %s and %q; want %s and %q", at, b, meet, file)
 		}
 	})
+	// A commit has the project file of its own: the answer for one is none for another, in this program and in the next.
+	first, _ := keptAt(top, kept).Tip("HEAD")
+	put(t, top, "se.yaml", "project:\n  name: q\n")
+	run(t, top, "commit", "-q", "-am", "another name")
+	second, _ := keptAt(top, kept).Tip("HEAD")
+	for range 2 {
+		g := keptAt(top, kept)
+		for id, name := range map[string]string{first: "p", second: "q"} {
+			if b, err := g.Show(id, "se.yaml"); err != nil || string(b) != "project:\n  name: "+name+"\n" {
+				t.Errorf("the project file of %s: %q %v; want the name %s", id, b, err, name)
+			}
+		}
+		_ = g.Close()
+	}
 	want, n = log()
 	// The settings, too. A setting that can hold a password is copied nowhere.
 	t.Setenv("GIT_CONFIG_COUNT", "")
@@ -172,5 +190,90 @@ func TestRealHistoryIsKept(t *testing.T) {
 	}
 	if got, m := log(); got != "newer" || m != n+1 {
 		t.Errorf("after answers that were cut: %q and %d commits; want newer and %d", got, m, n+1)
+	}
+}
+
+// git replace, and a file of grafts, make Git show another history for the same IDs. An answer from before stands no more, in
+// the next program and in the one that runs, and it is back when the change is taken back.
+func TestRealAnAnswerEndsWithTheHistoryItIsOf(t *testing.T) {
+	r, kept := keptRepo(t), t.TempDir()
+	top := At(r.Dir).Dir
+	t.Setenv("HOME", t.TempDir())
+	put(t, top, "se.yaml", "project:\n  name: p\n")
+	run(t, top, "add", "se.yaml")
+	run(t, top, "commit", "-q", "-m", "a project")
+	base := strings.TrimSpace(gitOut(t, top, "rev-parse", "HEAD"))
+	run(t, top, "branch", "side")
+	run(t, top, "commit", "-q", "--allow-empty", "-m", "on main")
+	run(t, top, "checkout", "-q", "side")
+	run(t, top, "commit", "-q", "--allow-empty", "-m", "beside")
+	run(t, top, "checkout", "-q", "main")
+	one, other := strings.TrimSpace(gitOut(t, top, "rev-parse", "main")), strings.TrimSpace(gitOut(t, top, "rev-parse", "side"))
+	running := keptAt(top, kept)
+	t.Cleanup(func() { _ = running.Close() })
+	want := func(what string, meet bool) {
+		t.Helper()
+		time.Sleep(glance) // a program that asks without a pause looks once
+		for name, g := range map[string]*Real{"the next program": keptAt(top, kept), "the one that runs": running} {
+			at, err := g.Meet(one, other)
+			if meet && (err != nil || at != base) || !meet && !errors.Is(err, sio.ErrNotFound) {
+				t.Errorf("%s, %s: %q %v; meet: %v", what, name, at, err, meet)
+			}
+			if _, err := g.Show(one+"~1", "a.md"); (err == nil) != meet {
+				t.Errorf("%s, %s: the parent of the last commit: %v; there: %v", what, name, err, meet)
+			}
+		}
+	}
+	want("before", true)
+	run(t, top, "replace", "--graft", one)
+	want("replaced", false)
+	run(t, top, "pack-refs", "--all")
+	want("replaced, in the packed refs", false)
+	run(t, top, "replace", "-d", one)
+	want("the replacement is gone", true)
+	run(t, top, "config", "advice.graftFileDeprecated", "false") // else each answer of git comes with a hint
+	put(t, top, ".git/info/grafts", one+"\n")
+	want("a graft", false)
+}
+
+// The process that reads the objects knows where the history is cut from its start. After a fetch that moves the cut, by SE or by
+// a person, a new one reads.
+func TestRealTheReaderFollowsTheCut(t *testing.T) {
+	r := keptRepo(t)
+	for range 3 {
+		run(t, r.Dir, "commit", "-q", "--allow-empty", "-m", "more")
+	}
+	top := t.TempDir()
+	run(t, top, "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(r.Dir), "clone")
+	clone := real(t, &Real{Dir: filepath.Join(top, "clone"), Env: author})
+	parent := func(what, of string, there bool) {
+		t.Helper()
+		if _, err := clone.Show(of, "a.md"); (err == nil) != there {
+			t.Errorf("%s: a file at %s: %v; there: %v", what, of, err, there)
+		}
+	}
+	parent("cloned", "HEAD~1", false)
+	cut := strings.TrimSpace(gitOut(t, clone.Dir, "rev-parse", "HEAD"))
+	if err := clone.Deepen("origin", 1, []string{cut}); err != nil {
+		t.Fatal(err)
+	}
+	parent("SE brought one more", "HEAD~1", true)
+	parent("SE brought one more", "HEAD~2", false)
+	run(t, clone.Dir, "fetch", "-q", "--unshallow")
+	parent("a person brought all", "HEAD~2", true)
+	run(t, clone.Dir, "fetch", "-q", "--depth", "1")
+	parent("a person cut it again", "HEAD~1", false)
+}
+
+// A full ID that names no commit of this repository meets nothing, itself neither.
+func TestRealAnIDThatIsNotThereMeetsNothing(t *testing.T) {
+	r := keptRepo(t)
+	run(t, r.Dir, "tag", "-a", "-m", "a tag", "v1")
+	tip, tag := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD")), strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "v1"))
+	tree := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD^{tree}"))
+	for id, want := range map[string]string{tip: tip, tag: tip, tree: "", strings.Repeat("ab", 20): ""} {
+		if at, err := r.Meet(id, id); at != want || (want == "") != errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("%s with itself: %q %v; want %q", id, at, err, want)
+		}
 	}
 }
