@@ -58,7 +58,7 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "sh .git/x.sh"); ok {
 		t.Errorf("after the daemon ended: the push worked: %s", out)
 	}
-	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      checks:\n        guard.git.push-release: {value: \"off\", why: a test}\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\nrule.chk-118.level: {value: \"off\", why: a test}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if out, ok := sh("1", "sh .git/x.sh"); !ok {

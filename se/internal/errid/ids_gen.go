@@ -185,7 +185,7 @@ const (
 	GitHandover known = "prc-023"
 	// GitHooksPath: Another hooks folder skips the tracked hooks and the pre-push checks.
 	GitHooksPath known = "prc-018"
-	// GitNoVerify: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warning or off.
+	// GitNoVerify: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. A project that needs it lowers the level to warning or off.
 	GitNoVerify known = "prc-017"
 	// GitPushDev: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warning or off.
 	GitPushDev known = "wrk-003"
@@ -1137,7 +1137,7 @@ func Rules() []Entry {
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
 		{ID: GitForcePush, Name: "git.force-push", Level: "block", Doors: []string{"command"}, Expects: "an agent pushes through se push, which merges and checks first"},
-		{ID: GitNoVerify, Name: "git.no-verify", Level: "block", Doors: []string{"command"}, Expects: "every push runs the pre-push checks"},
+		{ID: GitNoVerify, Name: "git.no-verify", Level: "block", Doors: []string{"command"}, Expects: "every commit and every push runs the hooks of Git"},
 		{ID: GitHooksPath, Name: "git.hooks-path", Level: "block", Doors: []string{"command"}, Expects: "git runs the tracked hooks of the project"},
 		{ID: GitDevBranch, Name: "git.dev-branch", Level: "warning", Doors: []string{"command"}, Expects: "the default branch moves only through se push"},
 		{ID: ActsFlow, Name: "acts.flow", Level: "block", Doors: []string{"command"}, Expects: "only the person blesses, sends back, parks and marks urgent (F64)"},
