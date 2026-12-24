@@ -129,10 +129,10 @@ func TestContractManifestsReadsTheDefault(t *testing.T) {
 
 // C5, registry/manifests: the reader takes example "se -h" (the manifests of the installed SE; MSG1 Expects).
 func TestContractManifestsReadsTheExample(t *testing.T) {
-	kit.Expects(t, func(m msg.Message) error {
+	kit.Reads(t, func(m msg.Message) error {
 		_, err := Params(sio.Value{Name: "registry/manifests", Messages: []msg.Message{m}, Provided: true}, sio.Value{})
 		return err
-	}, "item/manifests-built-into-se.yaml", "fields")
+	}, hubkit.Manifests, hubkit.Load(t, hubkit.Manifests), "fields")
 }
 
 // C7, settings/effective: writes example "a session setting". Here the chat's file holds what the

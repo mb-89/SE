@@ -82,12 +82,12 @@ func New(t T, instance string) *Hub {
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	o := hub.Options{
 		Fixtures: func(p string) ([]msg.Message, error) {
-			if !slices.Contains(kit.Fixtures(), p) {
+			if p != Manifests && !slices.Contains(kit.Fixtures(), p) {
 				t.Errorf("hubkit: the default fixture %s is not recorded in the kit; the package that owns the "+
 					"value records it (the rules of the contracts, test data)", p)
 				return nil, nil
 			}
-			return kit.Load(t, p), nil
+			return Load(t, p), nil
 		},
 		Wait: 10 * time.Second, // a loaded machine answers late
 	}
@@ -180,7 +180,7 @@ func (h *Hub) Clock() *clock.Fake { return h.clock }
 // Given makes the messages of fixture the value of name, written by its writer.
 func (h *Hub) Given(name, fixture string) {
 	h.t.Helper()
-	h.GivenMessages(name, kit.Load(h.t, fixture)...)
+	h.GivenMessages(name, Load(h.t, fixture)...)
 }
 
 // GivenMessages makes ms the value of name, written by its writer. It comes back once the watches of the instance have
