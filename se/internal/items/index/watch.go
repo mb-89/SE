@@ -26,6 +26,8 @@ import (
 type WatchOptions struct {
 	KeepOptions
 	Source sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
+	// Unopened is why the watcher door did not open, when Source is nil because of it.
+	Unopened error
 	// Moved, when set, is called when the folder at the path of the tree is another one than the watched one. The index is
 	// then of a folder that is gone, and the watcher ends.
 	Moved func()
@@ -87,7 +89,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		return nil, fmt.Errorf("items: write %s: %w", items.ChangedName, err)
 	}
 	if o.Reporter != nil {
-		w.untold = o.Reporter.Index(x) != nil // the index is there without them, and the next burst tells them
+		w.untold = errors.Join(o.Reporter.Unwatched(o.Unopened), o.Reporter.Index(x)) != nil // the index is there without them, and the next burst tells them
 	}
 	if err := w.tell(); err != nil {
 		return nil, err
@@ -101,7 +103,9 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 }
 
 // Fresh returns once the index holds every change of the working tree that was made before the call: an answer from
-// the index is then the answer that a read of the files gives.
+// the index is then the answer that a read of the files gives. While a part of the files is not watched, that takes a read of
+// all that Git says changed, at each ask: nothing cheaper tells whether a file there changed, and an old answer would look new.
+// So the asks that come while such a read runs share the next one, and no ask gets a read that began before it.
 func (w *Watcher) Fresh() error {
 	w.marks.Lock()
 	src := w.src
@@ -170,7 +174,10 @@ func (w *Watcher) run() {
 			return
 		case <-w.o.Clock.After(openWait):
 		}
-		src = opened(w.o.Open)
+		var err error
+		if src, err = opened(w.o.Open); err != nil {
+			w.unwatched(err)
+		}
 		w.use(src)
 		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
@@ -178,12 +185,25 @@ func (w *Watcher) run() {
 	}
 }
 
-// opened gives the watcher door that open opens; nil when it does not open.
-func opened(open func() (sio.Watcher, error)) sio.Watcher {
-	if src, err := open(); err == nil {
-		return src
+// opened gives the watcher door that open opens; nil and why when it does not open.
+func opened(open func() (sio.Watcher, error)) (sio.Watcher, error) {
+	src, err := open()
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	return src, nil
+}
+
+// unwatched reports why the files are not watched, or not all of them; nil: they are.
+func (w *Watcher) unwatched(why error) {
+	if w.o.Reporter == nil {
+		return
+	}
+	if err := w.o.Reporter.Unwatched(why); err != nil {
+		w.flushing.Lock()
+		w.untold = true // the next burst tells it
+		w.flushing.Unlock()
+	}
 }
 
 // use makes src the watcher door in use.
@@ -196,6 +216,7 @@ func (w *Watcher) use(src sio.Watcher) {
 // follow takes the changes of src in until Close, or until src ends: then it says so.
 func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 	pending, lost, failed := map[string]bool{}, false, false
+	came := false // a change came since the last burst, armed or not
 	var timer <-chan time.Time
 	arm := func(d time.Duration) {
 		timer = w.o.Clock.After(d)
@@ -204,14 +225,14 @@ func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 		}
 	}
 	flush := func(waited bool) error {
-		if timer == nil { // nothing came since the last burst
+		if timer == nil && !came { // nothing came since the last burst
 			return nil
 		}
 		b := w.flush(pending, lost, waited)
 		// No later event tells what a burst with an error missed: the next one reads all that differs. It comes in a minute at
 		// the latest, once; a door that keeps failing gets no more asks than the files change.
 		again := b.Err != nil && !failed
-		pending, lost, failed, timer = map[string]bool{}, b.Err != nil, b.Err != nil, nil
+		pending, lost, failed, came, timer = map[string]bool{}, b.Err != nil, b.Err != nil, false, nil
 		if again {
 			arm(openWait)
 		}
@@ -220,17 +241,46 @@ func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 		}
 		return b.Err
 	}
-	var marks []uint64 // the marks that came while a burst was read from the channel
+	var marks []uint64 // the marks that came with the burst
+	var blind error    // why a part of the files is not watched, since the last mark
 	add := func(c sio.Change) {
 		if c.Mark > 0 {
 			marks = append(marks, c.Mark)
-		} else if c.Lost {
+			return
+		}
+		came = true
+		if c.Lost {
 			lost = true
+			if u, ok := errors.AsType[*sio.Unwatched](c.Err); ok {
+				blind = u
+			}
 		} else {
 			pending[c.Path] = true
 		}
 	}
 	src := source.Changes()
+	// end ends the burst with the events that are queued now, and tells each Fresh whose mark came with it.
+	end := func() {
+		for more := true; more; {
+			select {
+			case c, ok := <-src:
+				if more = ok; ok {
+					add(c)
+				}
+			default:
+				more = false
+			}
+		}
+		err := flush(len(marks) > 0)
+		if len(marks) > 0 { // the watcher says before each mark what it does not follow
+			w.unwatched(blind)
+			blind = nil
+		}
+		for _, n := range marks {
+			w.reached(n, err)
+		}
+		marks = nil
+	}
 	for {
 		select {
 		case <-w.stop:
@@ -239,32 +289,17 @@ func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 			if !ok {
 				return true
 			}
+			add(c)
 			if c.Mark > 0 { // a Fresh waits: the burst ends now
-				w.reached(c.Mark, flush(true))
+				end()
 				continue
 			}
-			add(c)
 			if timer == nil || failed {
 				failed = false
 				arm(items.Window)
 			}
 		case <-timer:
-			// The events that are queued now belong to this burst.
-			for more := true; more; {
-				select {
-				case c, ok := <-src:
-					if more = ok; ok {
-						add(c)
-					}
-				default:
-					more = false
-				}
-			}
-			err := flush(len(marks) > 0)
-			for _, n := range marks {
-				w.reached(n, err)
-			}
-			marks = nil
+			end()
 		}
 	}
 }

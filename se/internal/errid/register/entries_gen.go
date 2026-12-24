@@ -115,6 +115,7 @@ func Rules() []Entry {
 		{ID: errid.ValuesDerive, Name: "values.derive", Level: "error"},
 		{ID: errid.ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: errid.ItemsTooMany, Name: "items.too-many", Level: "warning"},
+		{ID: errid.ItemsUnwatched, Name: "items.unwatched", Level: "warning"},
 		{ID: errid.LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
 		{ID: errid.RetroReport, Name: "retro.report", Level: "block", Doors: []string{"write", "command"}, Expects: "an answer of the person goes into the report through se_retro_answer"},
 		{ID: errid.GitRetro, Name: "git.retro", Level: "block", Doors: []string{"command"}, Expects: "a commit adds no retro report (F57.h)"},

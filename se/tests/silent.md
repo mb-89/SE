@@ -57,9 +57,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
 | `items/index/values.go usesOf: x.valueAt` | the link shows no value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go unwatched: w.o.Reporter.Unwatched` | the finding is told | The next change or the next ask tells it. |
 | `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/index/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
 | `items/index/watch.go run: src.Close` | nothing wrong | It ends a watch. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |

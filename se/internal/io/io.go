@@ -644,6 +644,16 @@ type Change struct {
 	Mark uint64 // not a change: the mark of a call of Mark
 }
 
+// Unwatched is the Err of a Lost that stays: the watcher follows a part of the tree only, and says so again before each
+// mark until that is over. Remedy says what the person can do.
+type Unwatched struct {
+	Err    error
+	Remedy string
+}
+
+func (u *Unwatched) Error() string { return u.Err.Error() }
+func (u *Unwatched) Unwrap() error { return u.Err }
+
 // OS (C44): the OS door. Everything that depends on the operating system: paths and separators, starting a process
 // and its shell, environment variables, file locks and modes, line endings, the system package manager. Every other
 // module and every element is OS-neutral and calls the OS door for these (CR-12 M1).

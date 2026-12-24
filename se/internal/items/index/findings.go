@@ -6,6 +6,7 @@ package index
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -31,6 +32,7 @@ type Reporter struct {
 
 	mu      sync.Mutex
 	found   []msg.Finding          // of the last Index
+	unseen  []msg.Finding          // that the files are not watched; empty while they are
 	last    string                 // what the last write wrote, as JSON; "" before the first write
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	n       int                    // the writes so far, for the tests
@@ -53,7 +55,7 @@ func NewReporter(p sio.HubPort, tree sio.Files) *Reporter {
 	_, _ = p.Watch(settingsName, func(sio.Value) { // the person sets a level: the findings follow
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if len(r.found) > 0 {
+		if len(r.found)+len(r.unseen) > 0 {
 			_ = r.write()
 		}
 	})
@@ -67,6 +69,28 @@ func (r *Reporter) Index(x *Index) error {
 	defer r.mu.Unlock()
 	all := x.All()
 	r.found = slices.Concat(x.Findings(), r.versionFindings(all), r.templateFindings(all))
+	return r.write()
+}
+
+// Unwatched reports why the system does not tell of each change of the files, so that each answer reads all changes again; nil:
+// it tells again. Before the first Index it writes nothing.
+func (r *Reporter) Unwatched(why error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.unseen = nil
+	if why != nil {
+		remedy := "do what the cause says"
+		if u, ok := errors.AsType[*sio.Unwatched](why); ok {
+			remedy = u.Remedy
+		}
+		f := items.Finding(errid.ItemsUnwatched, "", "", why.Error()+"; so each answer reads all changes of the project again, and is slower",
+			"the system tells SE of each file that changes", remedy)
+		f.Severity = "warning"
+		r.unseen = []msg.Finding{f}
+	}
+	if r.last == "" {
+		return nil
+	}
 	return r.write()
 }
 
@@ -97,7 +121,7 @@ func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
 // write writes the findings, sorted by id, at the levels that the person set, when that changed. The caller holds r.mu.
 func (r *Reporter) write() error {
 	levels, _ := r.port.Read(settingsName) // not to be read: the levels as they were found
-	fs := api.Leveled(r.found, levels)
+	fs := api.Leveled(slices.Concat(r.found, r.unseen), levels)
 	slices.SortStableFunc(fs, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
 	fs = slices.CompactFunc(fs, func(a, b msg.Finding) bool { return a.ID == b.ID })
 	ms := make([]msg.Message, 0, len(fs))

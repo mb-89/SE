@@ -169,6 +169,11 @@ rules:
     description: The documents of the project have more findings than SE can show at once. The first ones are shown.
     remedy: repair those that you see; the others come then
     level: warning
+  - id: itm-028
+    name: items.unwatched
+    description: The system tells SE which files change, so that an answer reads only those. Where it does not, each answer reads all changes of the project again, which takes longer.
+    remedy: do what the line says; at the limit of file watches, raise fs.inotify.max_user_watches
+    level: warning
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"
