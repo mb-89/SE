@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"se/internal/io/files"
+	"se/internal/io/vcs/gitwords"
 )
 
 // AgentVar is the variable that Claude Code sets in the shell of the agent. A hook of SE judges only where it is set.
@@ -110,7 +111,7 @@ type hook struct {
 func (f *Fake) SetHooks(script string, names ...string) (map[string]string, error) {
 	defer f.lock()()
 	if !f.repo {
-		return nil, ErrNoRepo
+		return nil, gitwords.ErrNoRepo
 	}
 	others := map[string]string{}
 	for _, n := range names {

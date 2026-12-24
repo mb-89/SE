@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"se/internal/sentinel"
+	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 
@@ -15,7 +15,7 @@ import (
 const (
 	resultsDir    = ".se/results/"
 	resultsFormat = "results/1"
-	owner         = sentinel.ModuleName
+	owner         = sentinelname.ModuleName
 )
 
 // Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip", "pending" (not

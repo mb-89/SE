@@ -12,7 +12,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/harness"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/release"
 	"se/internal/state"
@@ -104,7 +104,7 @@ func stagedIn(raw string) (out []checks.Staged, err error) {
 // eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
 func eachTaken(x sio.IO, taken []checks.Taken, err error, stderr io.Writer) int {
 	if err != nil {
-		fmt.Fprintln(stderr, "se: SE did not look at the files ("+vcs.Line(err)+")")
+		fmt.Fprintln(stderr, "se: SE did not look at the files ("+gitwords.Line(err)+")")
 		return 2
 	}
 	code := 0

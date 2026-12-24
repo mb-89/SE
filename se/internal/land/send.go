@@ -6,7 +6,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/private"
@@ -27,7 +27,7 @@ func refused(err error, again string) *cli.Answer {
 	if err == nil {
 		return nil
 	}
-	a := cli.Fail(errid.VcGit, "cannot read what goes out ("+vcs.Line(err)+")", again+" again")
+	a := cli.Fail(errid.VcGit, "cannot read what goes out ("+gitwords.Line(err)+")", again+" again")
 	if r := (*msg.Refusal)(nil); errors.As(err, &r) {
 		a = cli.Refuse(r.ID, r.Cause, r.Remedy+"; then "+again)
 	}
