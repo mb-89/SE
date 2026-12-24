@@ -20,7 +20,8 @@ const newerEnv = "SE_TEST_NEWER"
 
 // asEnv makes the taker a build that "ends" before its first act, one that "waits" before it, or an "old" one, which does
 // not know the handover: it writes at each start whether it has a mark. It lives on when it has one, and else takes the
-// port of portEnv. Two more say where they are and end: "at" writes its folder, and "path" prints its PATH.
+// port of portEnv. A "slow" one needs longer for its first act than for a step of the handover. Two more say where they
+// are and end: "at" writes its folder, and "path" prints its PATH.
 const (
 	asEnv   = "SE_TEST_AS"
 	portEnv = "SE_TEST_PORT"
@@ -37,6 +38,8 @@ func taker() {
 			}
 			Process{}.Left()
 			time.Sleep(time.Minute)
+		case "slow": // a virus scanner reads the new program first
+			time.Sleep(takeWait + time.Second)
 		case "at":
 			at, _ := os.Getwd()
 			_ = os.WriteFile(to, []byte(at), 0o600)
@@ -108,8 +111,8 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	}
 	door := handle()
 	take := func(exe, to, as string) error {
-		return Process{}.Successor(exe, nil, append(os.Environ(), takerEnv+"="+to, asEnv+"="+as, portEnv+"="+ln.Addr().String()),
-			[]byte("the values"), door, nil)
+		return Process{}.successor(takeWait, exe, nil, append(os.Environ(), takerEnv+"="+to, asEnv+"="+as, portEnv+"="+ln.Addr().String()),
+			[]byte("the values"), door, nil) // takeWait: the test does not wait longer for the old build
 	}
 	wrote := func(file string, want string) {
 		t.Helper()
@@ -157,18 +160,45 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	}
 }
 
+// A successor that is slow to start, such as while a virus scanner reads the new program, takes the place: it is not ended
+// and started a second time, without the values.
+func TestASlowSuccessorTakesThePlace(t *testing.T) {
+	t.Parallel() // it takes as long as the slow start
+	to := filepath.Join(t.TempDir(), "slow")
+	if err := (Process{}).Successor(os.Args[0], nil, append(os.Environ(), takerEnv+"="+to, asEnv+"=slow"), []byte("the values"), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) { // a hang guard only
+		got, err := os.ReadFile(to)
+		if string(got) == "the values" {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the slow successor got %q, error %v; want the values", got, err)
+		}
+	}
+}
+
 // A person who ends a program while its successor starts ends both, and no successor starts after that.
 func TestAStoppedProgramGetsNoSuccessor(t *testing.T) {
 	to, stop := filepath.Join(t.TempDir(), "started"), make(chan struct{})
-	take := func(stop chan struct{}) error {
-		return Process{}.Successor(os.Args[0], nil, append(os.Environ(), takerEnv+"="+to, asEnv+"=waits"), nil, nil, stop)
+	take := func(stop chan struct{}) error { // an hour: only the person ends the wait for the first word
+		end := make(chan error, 1)
+		go func() {
+			end <- Process{}.successor(time.Hour, os.Args[0], nil, append(os.Environ(), takerEnv+"="+to, asEnv+"=waits"), nil, nil, stop)
+		}()
+		select {
+		case err := <-end:
+			return err
+		case <-time.After(20 * time.Second): // a hang guard only
+			return errors.New("the person waits for a successor that says nothing")
+		}
 	}
 	go func() {
 		for _, err := os.Stat(to); err != nil; _, err = os.Stat(to) {
 			time.Sleep(time.Millisecond)
 		}
-		close(stop)
-		_ = os.WriteFile(to+".go", nil, 0o600)
+		close(stop) // the successor has not said its first word, and never does
 	}()
 	if err := take(stop); !errors.Is(err, ErrStopped) { // it comes back once the successor has ended
 		t.Errorf("stopped while the successor starts: %v; want %v", err, ErrStopped)
