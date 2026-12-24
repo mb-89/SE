@@ -13,5 +13,5 @@ On the page: the owner's open questions are 2712 OP1, 2627 OP1, 2564 close yes/n
 New issue to file with these: HUB1.14 (HUB1.14.new.md), build provisional/main-three 0acdf791d.
 2519 and CK2.2 (#2524, built, waits for its yes): #2524 fills the list `orphans` with files that only lack a link. 2519 must keep them apart, or its gate check calls them unneeded. The text of 2519 says so.
 #2526 must let an agent write the backlog lines on the branch of an issue (text of 2517, part 3), before #2526 is built.
-2628 (TL2.3) has a new text since 17:50 UTC. The call build with its repairs: provisional/TL2.3-on-main 3f2d6d516.
+2628 (TL2.3) has a new text since 17:50 UTC. The call build with its repairs: provisional/calls-in-order (2626 ends at 312e4e7eb, 2627 at c25801fc3, 2628 at c8fa1cfdc). The gates come as provisional/gates-in-order.
 Dispositions of the open points: the integrator writes them when it files the texts (a worker may not). 2516 OP1: #2985, OP2: #2517, OP3: #3035. 2517 OP1: #2662. 2628 OP1: #2627. For the person: 2712 OP1, 2627 OP1. Else the owner sees questions that are none.
