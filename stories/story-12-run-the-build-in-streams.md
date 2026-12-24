@@ -19,7 +19,7 @@ On the path, a colleague shows you this on day 4.
 | See that three streams do not fit before the deadline | Shows each stream's projection against the deadline: work packages left, times the measured time per work package |
 | Backlog one feature, with a short reason | Marks the item backlogged. Clips it and everything below it from the trace and from the reviews. Only you can backlog; SE refuses the agent |
 | Look at the plan again | Shows two streams. The clipped stream waits in the backlog |
-| Run the build | Runs the streams in parallel and syncs them at each sync point, so the deltas stay small |
+| Run the build | The streams run in parallel and meet at each sync point, so the deltas stay small |
 | Point at a backlogged item from outside its branch | Reports a missing reference, as for a deleted item. A link from inside the clipped branch to the outside is ignored |
 | Sign off the gate | Asks one question on the backlog, with each item and its reason: is it as you want it, or what goes back into the work? |
 

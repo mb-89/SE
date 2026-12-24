@@ -13,7 +13,7 @@ As a user, I want to open a new agent session and say only that we go on with a 
 
 | You do | SE does |
 |---|---|
-| Say it in the folder of a project that has a flow | Looks what agents can do now, and starts or wakes the integrator. It asks you nothing |
+| Say it in the folder of a project that has a flow | The agents go on with what they can do now. Nobody asks you a question first |
 | Say it in a folder above several projects | Finds the flow of the project you named, and does the same |
 | Say it when only you have something to do | Starts no integrator and wakes none. It says that agents have nothing to do, and what waits for you |
 | Name two projects, of which one has work for agents | Starts the integrator of that one alone |

@@ -127,12 +127,13 @@ package msg
 		acts: true
 		answer: allow: true
 	}
-	examples: "the issue of the plan": {
-		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the plan, press \"Bless\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask:  {args: {part: "output", hashes: "plan": "7c2e"}, actor: "person", proof: "page button"}
+	examples: "the design of a package": {
+		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the design of a package, press \"Bless\""}
+		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-input-waiting.yaml"}
+		ask:  {args: {part: "input", hashes: "WP-12": "c0ffee"}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
+		writes: "work/packages": "WP-12": state: "input blessed"
 	}
 	examples: "the architecture": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the architecture, press \"Bless\""}

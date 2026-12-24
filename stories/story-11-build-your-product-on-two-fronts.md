@@ -9,34 +9,34 @@ traces: [Efficiency]
 
 **Want**
 
-As a user, I want SE to plan the build of my product and run it on two fronts, design ahead and build behind. The goal is that agents work in parallel and I only review.
+As a user, I want my product built on two fronts, design ahead and build behind. The goal is that agents work in parallel and I only review.
 
 | You do | SE does |
 |---|---|
-| Bless the architecture | Cuts it into work packages that each do one thing: inputs, outputs, files, tests and a reviewer each. Schedules them, risky packages and the longest chain first |
-| Bless the plan and the stories' acceptance tests | Shows the plan's baseline and the acceptance tests, all red |
-| Work through your review queue | Keeps about 5 work items in it: the design input of the next packages (design front) and the output of finished ones (build front) |
-| Bless each work item, or send it back (Story 10) | Starts workers when 5 or fewer items wait for you, and lets them stop above 10. Never builds faster than you review |
-| Go on while a package finds something | Feeds the finding into the design input of a later package, not back into the plan |
+| Bless the architecture | It becomes work packages that each do one thing, with their inputs, outputs, files and tests. What the most work waits for comes first |
+| Bless the design of the first packages, with their tests | No build starts before your bless. The tests are red first |
+| Work through your review queue | It holds both fronts: the design input of the next packages, and the output of finished ones |
+| Bless each work item, or send it back (Story 10) | You set the pace. While too much waits for you, no new design starts |
+| Go on while a package finds something | The finding goes into the design input of a later package, not back into the plan |
 | Watch the progress | Shows the stories' acceptance tests turning green |
-| At a green point, look at the new feature | Runs a check of the whole against the architecture |
-| Before you leave, bless the design input of five more packages | Queues them. Cloud workers build them in the evening; their output waits in your review queue the next morning |
+| At a green point, look at the new feature | The whole is checked against the architecture |
+| Before you leave, bless the design input of five more packages | Agents build them in the evening. Their output waits in your review queue the next morning |
 
 ## Usage
 
-Planning and running the build happen in the cockpit; there are no commands in this story.
+You steer the build in the cockpit; there are no commands in this story. The flow behind it is a tool that you can also use alone (Story 16).
 
 ### Bless the architecture
 ```page
 cockpit: on the architecture, press "Bless"
-# expect: the work packages appear, each with inputs, outputs, files, tests and a reviewer, and no time estimate
-# expect: scheduled with risky packages and the longest chain first
+# expect: the work packages appear, each with inputs, outputs, files and tests, and no time estimate
+# expect: the package that the most work waits for comes first
 ```
 
-### Bless the plan and the stories' acceptance tests
+### Bless the design of the first packages, with their tests
 ```page
-cockpit: on the plan, press "Bless"
-# expect: the baseline is fixed; every acceptance test is listed red
+cockpit: on the design of a package, press "Bless"
+# expect: the build starts after the bless, and each test that the design names is red first
 ```
 
 ### Work through your review queue
@@ -48,7 +48,7 @@ cockpit: on the plan, press "Bless"
 ### Bless each work item, or send it back (Story 10)
 ```page
 cockpit: open the progress map
-# expect: SE starts workers when 5 or fewer items wait for you, and lets them stop above 10 (F57.c); there is no fixed cap
+# expect: while too much waits for you, no new design starts, and what you blessed is still built (F57.c)
 ```
 
 ### Go on while a package finds something

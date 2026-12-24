@@ -30,7 +30,7 @@ facets:
       pass: 'Test per facet against the harness fake; one demonstration in a real session. Definitions: chapter 6.1'
   - letter: d
     name: Child sessions
-    text: SE starts delegated work as child sessions with a brief, and takes back their DONE and field report.
+    text: delegated work runs in child sessions. Each gets a brief, and gives back its result and a field report.
     traces: [UC4, Efficiency]
     verification:
       methods: [test, demonstration]

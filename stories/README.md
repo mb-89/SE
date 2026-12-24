@@ -106,7 +106,7 @@ Full story: [[story-15-share-for-review-and-discuss-in-a-call|Story 15: share fo
 **Day 9**
 
 **Story 11: build your product on two fronts · Chapters 6 to 8**
-SE plans the build. Agents work the design front and the build front; a colleague takes a task on their machine. One evening you stay half an hour longer and bless the design input of five more packages; cloud workers build them overnight.
+The build is planned. Agents work the design front and the build front; a colleague takes a task on their machine. One evening you stay half an hour longer and bless the design input of five more packages; agents build them overnight.
 
 Full story: [[story-11-build-your-product-on-two-fronts|Story 11: build your product on two fronts]]
 

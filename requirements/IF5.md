@@ -22,7 +22,7 @@ facets:
   - letter: c
     name: Take
     text: |-
-      a taken package comes back as a branch of the project's repository (F57.d).
+      a colleague hands in a package that they took as a branch of the project's repository (F57.d). It joins the queue.
       As defined in chapter 6.1.
     verification:
       methods: [test]
