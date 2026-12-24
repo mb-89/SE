@@ -233,7 +233,10 @@ def unfinished(d, issues=None):
            'requirements_without_a_test': len(re.findall(r'(?m)^\t\t"', own.split('func noTestYet()')[1].split('\n}')[0])),
            'cases_that_run_nothing': len(idle)}
     more = {} if issues is None else split(d, y, parts, pending, idle, {'faults': out['known_faults_of_contracts'], 'requirements': out['requirements_without_a_test']}, issues)
-    return {'all': sum(out.values()), **out, 'of_cases': cases['all'], **more}, [f'{p}: {n}' for p, n in sorted(parts, key=lambda x: (-int(x[1]), x[0]))[:8]]
+    # The test of the program takes each entry with a card, whatever became of the card: an entry whose card is closed is named here.
+    closed = [f"{g['card']}: its card is closed, {', '.join(g.get('parts') or g['names'])}" for g in [*y['waiting'], *y['names']]
+              if issues is not None and (m := re.search(r'#(\d+)', g['card'])) and issues.get(int(m[1]), {}).get('state') == 'closed']
+    return {'all': sum(out.values()), **out, 'of_cases': cases['all'], **more}, [f'{p}: {n}' for p, n in sorted(parts, key=lambda x: (-int(x[1]), x[0]))[:8]] + closed
 
 
 def size(d):
