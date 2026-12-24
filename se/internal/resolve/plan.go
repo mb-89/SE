@@ -51,6 +51,9 @@ func ReadProject(data []byte) (Project, error) {
 // or every error and no plan (MOD1 D10). Each module with ports is a candidate (MOD1.2 P1).
 func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
 	var errs, info []*msg.Refusal
+	noPort := func(cause, exp, remedy string) {
+		errs = append(errs, msg.Refuse(errid.ResolveLinkUnknown, "se.yaml "+cause+", but no candidate module has that port", exp, remedy+", or add the module to components"))
+	}
 	byName := map[string]*Manifest{}
 	byShort := map[string]*Manifest{}
 	var cands []*Manifest
@@ -67,21 +70,16 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 			cands = append(cands, m)
 		}
 	}
-	port := func(ref string) (*Manifest, Port, bool) {
+	port := func(ref string) (pt Port, ok bool) {
 		mod, local, _ := strings.Cut(ref, ".")
-		m, ok := byName[mod]
-		if !ok {
-			return nil, Port{}, false
+		if m := byName[mod]; m != nil {
+			pt, ok = m.Ports[local]
 		}
-		pt, ok := m.Ports[local]
-		return m, pt, ok
+		return pt, ok
 	}
 	for _, key := range slices.Sorted(maps.Keys(p.Connect)) {
-		if _, _, ok := port(key); !ok {
-			errs = append(errs, msg.Refuse(errid.ResolveLinkUnknown,
-				fmt.Sprintf("se.yaml connects %s, but no candidate module has that port", key),
-				"components.se.connect names <module>.<port> of a module of the project",
-				"correct the key, or add the module to components"))
+		if _, ok := port(key); !ok {
+			noPort("connects "+key, "components.se.connect names <module>.<port> of a module of the project", "correct the key")
 		}
 	}
 	var decls []msg.Decl
@@ -94,12 +92,9 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 			if to, ok := p.Connect[key]; ok {
 				ns = []string{to}
 				if linkForm.MatchString(to) {
-					_, target, ok := port(to)
+					target, ok := port(to)
 					if !ok {
-						errs = append(errs, msg.Refuse(errid.ResolveLinkUnknown,
-							fmt.Sprintf("se.yaml links %s to %s, but no candidate module has that port", key, to),
-							"a link names <module>.<port> of a module of the project",
-							"correct the link, or add the module to components"))
+						noPort("links "+key+" to "+to, "a link names <module>.<port> of a module of the project", "correct the link")
 						continue
 					}
 					ns = target.Name

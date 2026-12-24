@@ -38,14 +38,15 @@ import (
 	note?:    string
 	io?: {[string]: #Text} // Go reads the list of a module from before too (Things)
 	proof?:   [...string]
-	outside?: {[string]: #Outside}
+	outside?: {...}
 	ports?:   {[#ID]: #Port} @remedy("write each port's local name as a-z, 0-9, -")
-	// What the module stores and where it leads (MOD1.5), and its code folders (MOD1.8).
-	owns?:      [...#Own]
+	// What the module stores and where it leads (MOD1.5), and its code folders (MOD1.8). Each {...} here has no rule but the names and the
+	// types of its fields, and the strict decode of the Go types (Own, Door, Hook, Outside) refuses those before this file is asked.
+	owns?:      [...{...}]
 	code?:      [...string]
-	door?:      #Door
+	door?:      {...}
 	// Its hook duties and agent files (MOD1.7), and whether it has a part (MOD1.9.2).
-	hooks?:  [...#Hook]
+	hooks?:  [...{...}]
 	agents?: [...string]
 	part?:   bool
 	// The names of its parts that run in a program of their own each.
@@ -174,11 +175,6 @@ import (
 	see?:   [...string]
 }
 
-#Outside: {
-	what?:    string
-	nodoor?:  string
-}
-
 // #Port is a port: out and in on values, answer and call on requests, each type a message type of the catalog. Only
 // a reader names the fields it relies on.
 #Port: {
@@ -190,24 +186,4 @@ import (
 		relies?: [] @remedy("only a reader port names the fields it relies on; remove relies")
 	}
 	"message types": [for i, t in strings.Fields(port) if i > 0 {#MessageType & t}] @remedy("name a message type of contracts.cue")
-}
-
-#Own: {
-	path?:   string
-	format?: string
-	local?:  bool
-	items?:  bool
-	remedy?: string
-}
-
-#Door: {
-	leads?: [...string]
-	git?:   {[string]: string}
-}
-
-#Hook: {
-	event?:   string
-	matcher?: string
-	command?: string
-	door?:    bool
 }

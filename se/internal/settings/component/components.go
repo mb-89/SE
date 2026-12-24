@@ -194,49 +194,48 @@ func Tags(x sio.IO) (map[string]string, []*msg.Refusal) {
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
 	}
-	only := "only components.<name>.editable: <path> (the per-clone tags)"
-	if err != nil {
-		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+
-			" is readable", "check the file's rights; until then every component comes from its release")}
+	only := LocalFile + " holds only components.<name>.editable: <path> (the per-clone tags)"
+	refused := func(id errid.ID, cause, exp, remedy string) (map[string]string, []*msg.Refusal) {
+		return nil, []*msg.Refusal{msg.Refuse(id, cause, exp, remedy)}
 	}
-	if x.VCS == nil { // the caller has no Git: the setup, which has it, refuses a tracked file
-	} else if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
-		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
-			LocalFile+" is per clone and never committed: its paths are true on one machine only",
-			"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")}
+	if err != nil {
+		return refused(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+" is readable",
+			"check the file's rights; until then every component comes from its release")
+	}
+	if x.VCS != nil { // a caller with no Git: the setup, which has it, refuses a tracked file
+		if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
+			return refused(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
+				LocalFile+" is per clone and never committed: its paths are true on one machine only",
+				"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")
+		}
 	}
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
-		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsFileForm, LocalFile+" is no YAML map: "+phrase.YAMLCause(err), LocalFile+
-			" holds "+only, "fix the line the cause names in "+LocalFile)}
+		return refused(errid.SettingsFileForm, LocalFile+" is no YAML map: "+phrase.YAMLCause(err), only, "fix the line the cause names in "+LocalFile)
 	}
 	tags := map[string]string{}
 	var probs []*msg.Refusal
 	for _, k := range slices.Sorted(maps.Keys(top)) {
 		if k != "components" {
-			probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+" sets "+k, LocalFile+" holds "+only,
+			probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+" sets "+k, only,
 				"move "+k+" to "+sio.ProjectFile+" (or set it for this chat with cfg set), and remove it from "+LocalFile))
-			continue
 		}
-		comps, _ := top[k].(map[string]any)
-		for _, name := range slices.Sorted(maps.Keys(comps)) {
-			entry, _ := comps[name].(map[string]any)
-			for _, f := range slices.Sorted(maps.Keys(entry)) {
-				if f != "editable" {
-					probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+": the entry "+name+" has the field "+f,
-						LocalFile+" holds "+only,
-						"set "+f+" of "+name+" in "+sio.ProjectFile+", and remove it from "+LocalFile))
-				}
+	}
+	comps, _ := top["components"].(map[string]any)
+	for _, name := range slices.Sorted(maps.Keys(comps)) {
+		entry, _ := comps[name].(map[string]any)
+		for _, f := range slices.Sorted(maps.Keys(entry)) {
+			if f != "editable" {
+				probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+": the entry "+name+" has the field "+f, only,
+					"set "+f+" of "+name+" in "+sio.ProjectFile+", and remove it from "+LocalFile))
 			}
-			p, ok := entry["editable"].(string)
-			if !ok || p == "" {
-				if _, has := entry["editable"]; has || len(entry) == 0 {
-					probs = append(probs, msg.Refuse(errid.SettingsLocalPath, LocalFile+": the entry "+name+" has no path",
-						"editable: <path> of the working copy", "write the path, or remove the entry "+name))
-				}
-				continue
-			}
+		}
+		written, has := entry["editable"]
+		if p, _ := written.(string); p != "" {
 			tags[name] = p
+		} else if has || len(entry) == 0 {
+			probs = append(probs, msg.Refuse(errid.SettingsLocalPath, LocalFile+": the entry "+name+" has no path",
+				"editable: <path> of the working copy", "write the path, or remove the entry "+name))
 		}
 	}
 	return tags, probs
@@ -374,9 +373,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
 			continue
 		}
-		sub, probs := ReadList(deps, s.Name+" v"+c.item.Version+"'s "+sio.ProjectFile)
-		r.plan.Refused = append(r.plan.Refused, probs...)
-		if r.walk(sub, append(slices.Clone(via), s.Name), false) {
+		if r.below(deps, s.Name+" v"+c.item.Version, append(slices.Clone(via), s.Name)) {
 			return true
 		}
 	}
@@ -402,9 +399,15 @@ func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
 			"the working copy is readable", "check the folder's rights")
 		return false
 	}
-	sub, probs := ReadList(data, s.Name+" (editable "+written+")'s "+sio.ProjectFile)
+	me := s.Name + " (editable " + written + ")"
+	return r.below(data, me, append(slices.Clone(u.via), me))
+}
+
+// below walks the list in data, the se.yaml of the component me, which via reached.
+func (r *resolver) below(data []byte, me string, via []string) bool {
+	list, probs := ReadList(data, me+"'s "+sio.ProjectFile)
 	r.plan.Refused = append(r.plan.Refused, probs...)
-	return r.walk(sub, append(slices.Clone(u.via), s.Name+" (editable "+written+")"), false)
+	return r.walk(list, via, false)
 }
 
 // checkWorkingCopy checks that the path holds the mark of the component name (C15). There is no quiet release.
@@ -502,10 +505,7 @@ func (r *resolver) find(c *choice, pins []use) bool {
 // common says whether the repository of the chosen release has one that every pin on the name admits.
 func (r *resolver) common(name string, c *choice) bool {
 	ts, err := r.remoteTags(c.item.Remote)
-	if err != nil {
-		return false
-	}
-	if len(r.extra[name]) >= len(c.uses) { // this run had these pins already
+	if err != nil || len(r.extra[name]) >= len(c.uses) { // this run had these pins already
 		return false
 	}
 	_, _, ok := r.best(c.item.Remote, name, ts, c.uses)

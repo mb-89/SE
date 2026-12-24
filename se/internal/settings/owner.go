@@ -264,12 +264,10 @@ func (o *Service) layers(files []file) (layers, error) {
 		return l, err
 	}
 	var own []string
-	for _, f := range files {
-		if f.chat == "" && f.err == nil {
-			specs, _ := component.ReadList(f.data, f.path) // what is wrong there is a finding of the setup
-			for _, s := range specs {
-				own = append(own, s.Name)
-			}
+	if len(files) > 0 && files[0].err == nil { // se.yaml
+		specs, _ := component.ReadList(files[0].data, ProjectFile) // what is wrong there is a finding of the setup
+		for _, s := range specs {
+			own = append(own, s.Name)
 		}
 	}
 	if l.params, err = Params(manifests, install, own...); err != nil {

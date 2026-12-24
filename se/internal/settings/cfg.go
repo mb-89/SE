@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -38,28 +39,13 @@ func (r row) SE(name string) (any, bool) {
 	return nil, false
 }
 
-// keyChars says whether q holds only the characters of a key and *.
-func keyChars(q string) bool {
-	return !strings.ContainsFunc(q, func(c rune) bool {
-		return !strings.ContainsRune("*.-_", c) && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')
-	})
-}
+// keyChars finds a text that holds only the characters of a key and *.
+var keyChars = regexp.MustCompile(`^[a-zA-Z0-9*._-]*$`)
 
 // like says whether the key matches the pattern, where * stands for any run of characters, dots included.
 func like(pattern, key string) bool {
-	parts := strings.Split(pattern, "*")
-	if len(parts) == 1 {
-		return pattern == key
-	}
-	key, ok := strings.CutPrefix(key, parts[0])
-	for _, p := range parts[1 : len(parts)-1] {
-		i := strings.Index(key, p)
-		if i < 0 {
-			return false
-		}
-		key = key[i+len(p):]
-	}
-	return ok && strings.HasSuffix(key, parts[len(parts)-1])
+	ok, _ := path.Match(pattern, strings.ReplaceAll(key, "/", ".")) // there * stops at a slash alone
+	return ok
 }
 
 // helpSource finds a source by the name that the help gives it, where the value has another word.
@@ -75,14 +61,14 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 	if out := pick(func(s *msg.Settings) bool { return s.Key == query }); len(out) > 0 {
 		return out, nil
 	}
-	if name, ok := strings.CutPrefix(query, "sentinel."); ok && keyChars(query) {
+	if name, ok := strings.CutPrefix(query, "sentinel."); ok && keyChars.MatchString(query) {
 		keys := map[string]bool{}
 		for _, e := range es {
 			keys[api.LevelKey(e.ID.String())] = slices.Contains(e.Doors, "command") && (like(name, e.Name) || like(name, e.Name[strings.Index(e.Name, ".")+1:]))
 		}
 		return pick(func(s *msg.Settings) bool { return keys[s.Key] }), nil
 	}
-	if keyChars(query) && strings.Contains(query, "*") {
+	if keyChars.MatchString(query) && strings.Contains(query, "*") {
 		return pick(func(s *msg.Settings) bool { return like(query, s.Key) }), nil
 	}
 	n, err := filter.Box(helpSource.ReplaceAllStringFunc(query, func(s string) string {
@@ -105,7 +91,7 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 // notFound is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).
 func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
-	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars(query) {
+	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars.MatchString(query) {
 		return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query+": the project uses no component "+name+" that has a switch", want,
 			"se/RUNME.cmd setup list names what the project uses; a tool file goes off when its entry leaves "+ProjectFile)
 	}
@@ -159,7 +145,7 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(out) == 0 && keyChars(query) {
+	if len(out) == 0 && keyChars.MatchString(query) {
 		return nil, notFound(l.es, ss, query, nil)
 	}
 	return messages(out), nil // a filter can find nothing
@@ -215,7 +201,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	switch {
 	case err != nil:
 		return nil, err
-	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*") && !strings.HasPrefix(key, "sentinel."):
+	case len(matched) == 0, matched[0].Key != key && keyChars.MatchString(key) && !strings.Contains(key, "*") && !strings.HasPrefix(key, "sentinel."):
 		return nil, notFound(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
