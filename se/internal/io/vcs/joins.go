@@ -68,6 +68,7 @@ func (r *Real) cuts() (map[string]bool, error) {
 
 // Deepen: see sio.VersionControl. The remote has each of these commits, for this clone got them from it.
 func (r *Real) Deepen(remote string, by int, cut []string) error {
+	defer func() { _ = r.Close() }() // the kept process read once where the history was cut
 	return r.run("", append([]string{"fetch", "-q", "--no-tags", "--deepen=" + strconv.Itoa(by), remote}, cut...)...)
 }
 
