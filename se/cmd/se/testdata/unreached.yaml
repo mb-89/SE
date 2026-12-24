@@ -2,9 +2,8 @@
 # The list only gets shorter: call a new part from a program, and take an entry off once its part is called or deleted.
 # An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
 
-# Code that only tests use: a folder, or a function beside code that a program needs. A fake beside its door is known by its name.
-# The check of the contracts (se/tests/contracts) asks the wiring for its ports and their names.
-test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/msg.Wiring.NamesOf, internal/msg.Wiring.Port, internal/testkit, tests]
+# Code that only tests use, by folder. A fake beside its door is known by its name.
+test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests]
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -80,8 +79,8 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
-  # From the packages that only this branch holds.
-  - card: "none yet"
+  # Code of a template module runs once a person trusts the module. The issue says that nothing writes that record yet (its DV3).
+  - card: "SET1.3 #2744"
     parts:
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust

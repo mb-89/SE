@@ -12,7 +12,6 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -26,7 +25,7 @@ import (
 
 // unreached is testdata/unreached.yaml: what no program reaches today, each with the card that will connect it.
 type unreached struct {
-	TestTools []string `yaml:"test-tools"` // folders and functions that only tests use
+	TestTools []string `yaml:"test-tools"` // folders of code that only tests use
 	workflow  []string // the main functions of the programs that only a workflow runs
 	Waiting   []struct {
 		Card  string
@@ -436,17 +435,6 @@ func (c *code) judge(l unreached) (faults []string) {
 			if d.fake() {
 				parts[d.pkg+"."+d.name] = true
 			}
-		}
-	}
-	for _, p := range l.TestTools {
-		switch o := byName[p]; {
-		case o == nil && !strings.Contains(path.Base(p), "."): // a folder
-		case o == nil:
-			faults = append(faults, p+" is a test tool and is no function; take it off")
-		case live[o]:
-			faults = append(faults, p+" is reached now; take it off the test tools")
-		default:
-			parts[p] = true
 		}
 	}
 	for _, w := range l.Waiting {
