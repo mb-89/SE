@@ -31,15 +31,15 @@ import (
 // answer says so. In a project that se-flow manages it checks the same merge, of the card's branch work/<id> with the
 // remote's default branch, and pushes the card's branch as it is: no default branch moves. The working tree comes back as it was, also when the push was ended half way (inTree).
 // bump, "" for none, raises the version of the project first (raise).
-func Push(x sio.IO, schema state.Schema, bump string) cli.Answer {
+func Push(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
-	return inTree(x, "se push", func() cli.Answer { return push(x, schema, bump) })
+	return inTree(x, "se push", func() cli.Answer { return push(x, schema, bump, verify) })
 }
 
-func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
-	if err := Machinery(x); err != nil {
+func push(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
+	if err := Machinery(x, verify); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
 	if no := unread(x, schema, strings.TrimSuffix("se push --bump "+bump, " --bump ")); no != nil {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -121,7 +122,7 @@ func TestTheFlowHasTheNextStep(t *testing.T) {
 	if lines[0] != wstate.FlowNext || lines[1] != wstate.FlowRole || !strings.HasPrefix(lines[2], "no steps done; to do: ") {
 		t.Errorf("the state: %q", lines)
 	}
-	start := Start(x, state.Schema{}, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"compact"}`)})
+	start := Start(x, state.Schema{}, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"compact"}`)}, install.Verify, install.TestedOn())
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	step := CommitStep(x, "kickoff", Ending{})
 	Handover(x)

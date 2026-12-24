@@ -58,7 +58,7 @@ func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 
 func release(x sio.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
+	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out}, verify)
 	return a, out.String()
 }
 
@@ -66,7 +66,7 @@ func release(x sio.IO, answer string) (cli.Answer, string) {
 func TestReleaseNeedsAPerson(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{Out: &out})
+	a := Release(x, schema(), cli.Term{Out: &out}, verify)
 	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())

@@ -145,7 +145,7 @@ func TestPushEndedHalfWay(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, g
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "", verify) }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
 			return pushed(x, g, a, remote)
 		})
 	}
@@ -215,7 +215,7 @@ func half(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	func() {
 		defer func() { _ = recover() }()
 		x.VCS = &ended{Fake: g, at: 4} // probe, stash, checkout, merge
-		Push(x, schema(), "")
+		Push(x, schema(), "", verify)
 	}()
 	x.VCS = g
 	if _, err := g.Branch(); err == nil {
@@ -234,7 +234,7 @@ func TestPushAfterAPersonWentOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, mine[:7]) || !strings.HasPrefix(a.Note.Remedy, "git branch <name> "+mine[:7]+", git checkout work, then se push") {
 		t.Fatalf("a commit on no branch: %+v", a)
 	}
@@ -242,7 +242,7 @@ func TestPushAfterAPersonWentOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = g.Checkout("work")
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "a push was ended half way: work is checked out, and the uncommitted changes of work are back; merged ") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "a push was ended half way: work is checked out, and the uncommitted changes of work are back; merged ") {
 		t.Errorf("back on work: %+v", a)
 	}
 
@@ -250,7 +250,7 @@ func TestPushAfterAPersonWentOn(t *testing.T) {
 	if err := g.CheckoutNew("other"); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); !strings.Contains(a.Note.Cause, "other is checked out, and the uncommitted changes of work are back") {
+	if a := Push(x, schema(), "", verify); !strings.Contains(a.Note.Cause, "other is checked out, and the uncommitted changes of work are back") {
 		t.Errorf("on another branch: %+v", a)
 	}
 	if b, _ := tree.Read("a.md"); string(b) != "changed\n" {
@@ -264,7 +264,7 @@ func TestPushWaitsForAnother(t *testing.T) {
 	door := osdoor.NewFake("linux")
 	x.OS, x.Dir = door, t.TempDir()
 	x = doors.For("work", x) // as se push gets its doors
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	free, held, why := lock(x)
@@ -273,7 +273,7 @@ func TestPushWaitsForAnother(t *testing.T) {
 	}
 	defer free()
 	before, _ := g.Head("HEAD")
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "another se push or se release") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "another se push or se release") {
 		t.Errorf("%+v", a)
 	}
 	if now, _ := g.Head("HEAD"); now.ID != before.ID {
@@ -307,7 +307,7 @@ func TestPushAfterAnotherPersonPushed(t *testing.T) {
 	x, _, g := world(t)
 	b := far(t, g)
 	machine(t, g)("c.md", "c\n")
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
 		t.Fatalf("%+v", a)
 	}
 	for _, p := range []string{"c.md", "notes/a.md"} {
@@ -322,7 +322,7 @@ func TestPushAfterAnotherPersonPushedAConflict(t *testing.T) {
 	x, tree, g := world(t)
 	far(t, g)
 	machine(t, g)("notes/a.md", "Their note.\n")
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "merge conflict with main in notes/a.md") || !strings.HasPrefix(a.Note.Remedy, "merge main into work") {
 		t.Fatalf("%+v", a)
 	}
@@ -337,7 +337,7 @@ func TestPushAfterAnotherPersonPushedAConflict(t *testing.T) {
 	if _, err := g.Commit("mine", nil, []string{"notes/b.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
 	}
 }
@@ -365,7 +365,7 @@ func TestPushWhileTheRemoteMoves(t *testing.T) {
 	far(t, g)
 	x.VCS = late{Fake: g, before: func() error { machine(t, g)("c.md", "c\n"); return nil }}
 	before, _ := g.Head("main")
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "moved on meanwhile") || a.Note.Remedy != "se push" {
 		t.Fatalf("%+v", a)
 	}
@@ -373,7 +373,7 @@ func TestPushWhileTheRemoteMoves(t *testing.T) {
 		t.Error("main moved")
 	}
 	x.VCS = g
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("the remedy: %+v", a)
 	}
 }
@@ -383,7 +383,7 @@ func TestPushWhoseAnswerIsLost(t *testing.T) {
 	x, _, g := world(t)
 	b := far(t, g)
 	x.VCS = late{Fake: g, after: func() error { return errors.New("fatal: the remote end hung up unexpectedly") }}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if now, _ := g.Head("main"); a.Kind != cli.Done || b.Refs["main"] != now.ID {
 		t.Errorf("%+v", a)
 	}
@@ -414,7 +414,7 @@ func TestPushWithTwoMains(t *testing.T) {
 	if _, _, err := g.Merge("origin/main", "join", nil); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("after the merge: %+v", a)
 	}
 }
@@ -441,12 +441,12 @@ func TestReleaseAfterARefusedPush(t *testing.T) {
 func TestPushEndedInsideAMerge(t *testing.T) {
 	x, _, g := half(t)
 	x.VCS = open{g}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Critical || !strings.HasPrefix(a.Note.Remedy, "git merge --abort, if a merge is open; git checkout work; then se push") {
 		t.Errorf("%+v", a)
 	}
 	x.VCS = g
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("after the abort: %+v", a)
 	}
 }
@@ -490,7 +490,7 @@ func TestPushWhoseTestsWriteATrackedFile(t *testing.T) {
 		_ = tree.Seed("a.md", []byte("changed\n"))
 		w := &writer{Fake: g, tree: tree, p: p}
 		x.VCS = w
-		a := Push(x, schema(), "")
+		a := Push(x, schema(), "", verify)
 		if a.Kind != cli.Done || len(a.Warnings) == 0 {
 			t.Fatalf("%s: %+v", p, a)
 		}
@@ -501,7 +501,7 @@ func TestPushWhoseTestsWriteATrackedFile(t *testing.T) {
 	_ = tree.Seed("a.md", []byte("by a test\n"))
 	w := &writer{Fake: g, tree: tree, p: "report.txt"} // an untracked file is in nobody's way
 	x.VCS = w
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Done || len(a.Warnings) == 0 {
 		t.Fatalf("after a kill: %+v", a)
 	}
@@ -535,7 +535,7 @@ func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
 		if stops {
 			given(t, x, api.Finding{Rule: "chk-039", Path: "x", Severity: "critical", Cause: "c", Remedy: "r"})
 		}
-		a := Push(x, schema(), "")
+		a := Push(x, schema(), "", verify)
 		said := a.Note.Cause
 		if !stops && len(a.Warnings) > 0 {
 			said = "; " + a.Warnings[len(a.Warnings)-1].Cause

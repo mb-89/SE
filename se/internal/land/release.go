@@ -41,7 +41,7 @@ const releases = ".se/releases/"
 // on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
-func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
+func Release(x sio.IO, schema state.Schema, t cli.Term, verify Verify) cli.Answer {
 	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
 		t.In = nil
 	}
@@ -57,7 +57,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return *noSettings(err, "se release")
 	}
-	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote, verify) })
 }
 
 // ofProject gives the text of the setting key, from the project or the default, never a chat's. An error says that the settings do not read:
@@ -101,8 +101,8 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
-	if err := Machinery(x); err != nil {
+func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string, verify Verify) cli.Answer {
+	if err := Machinery(x, verify); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
 	untracked, dirty, err := local(x.VCS)

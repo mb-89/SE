@@ -47,14 +47,14 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		}
 		seed("docs/use-cases.md", "- UC1: a person sleeps beside the pump\n")
 		save("a new word")
-		if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+a.Note.Remedy+notesOf(a), "look again at R1") {
+		if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+a.Note.Remedy+notesOf(a), "look again at R1") {
 			t.Fatalf("flow %v, an open look: %+v", flow, a)
 		}
 		x.Env = map[string]string{"SE_CHAT": "c1"}
 		if a := checks.Fits(x, []string{"R1", "--why", "quiet is quiet"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
-		a := Push(x, schema(), "")
+		a := Push(x, schema(), "", verify)
 		if flow {
 			if a.Kind != cli.Done || !strings.Contains(notesOf(a), "1 look waits for the yes of the person: R1 still fits UC1: quiet is quiet") {
 				t.Errorf("the push of a card: %+v", a)
@@ -68,7 +68,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		if a := checks.Fits(x, []string{"--yes"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
-		if a := Push(x, schema(), ""); a.Kind != cli.Done {
+		if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 			t.Errorf("after the yes: %+v", a)
 		}
 	}

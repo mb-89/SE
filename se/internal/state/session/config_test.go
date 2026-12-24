@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -55,7 +56,7 @@ func TestStartAddsNoReport(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"startup", "resume"} {
-		a := Start(x, schema, startEvent(src))
+		a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn())
 		if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 			t.Errorf("%s: got %+v; want done with no text", src, a)
 		}
@@ -65,7 +66,7 @@ func TestStartAddsNoReport(t *testing.T) {
 	}
 	_ = tree.Seed(stepsFile, []byte("no process"))
 	for _, src := range []string{"startup", "resume", "compact"} { // each start says that the process cannot be read
-		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) != 1 {
+		if a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn()); a.Kind != cli.Done || len(a.Warnings) != 1 {
 			t.Errorf("%s with a broken process: got %+v; want one warning", src, a)
 		}
 	}
@@ -78,20 +79,20 @@ func TestStartNamesTheWorkBranchBeforeTheFirstCommit(t *testing.T) {
 		x, tree, g := project(t, "main")
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
 		_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
-		if a := Start(x, schema, startEvent(src)); strings.Contains(a.Result, "default branch") {
+		if a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn()); strings.Contains(a.Result, "default branch") {
 			t.Errorf("%s with no remote: %q", src, a.Result)
 		}
 		if err := g.AddRemote("origin", "/o"); err != nil {
 			t.Fatal(err)
 		}
 		const want = "main is the default branch; only se push writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
-		if a := Start(x, schema, startEvent(src)); !strings.Contains(a.Result, want) {
+		if a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn()); !strings.Contains(a.Result, want) {
 			t.Errorf("%s on main: %q; want %q", src, a.Result, want)
 		}
 		if err := g.CheckoutNew("work"); err != nil {
 			t.Fatal(err)
 		}
-		if a := Start(x, schema, startEvent(src)); strings.Contains(a.Result, "default branch") {
+		if a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn()); strings.Contains(a.Result, "default branch") {
 			t.Errorf("%s on a work branch: %q", src, a.Result)
 		}
 	}
@@ -104,7 +105,7 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"compact", "clear"} {
-		a := Start(x, schema, startEvent(src))
+		a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn())
 		if a.Kind != cli.Done || a.Result != "no steps done; to do: kickoff, 6.1-6.3; next: kickoff" {
 			t.Errorf("%s: got %+v; want the state line only", src, a)
 		}
@@ -116,7 +117,7 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 // repository. A chat that goes on has the rules, and an empty repository has none.
 func TestStartInAForeignProject(t *testing.T) {
 	own, _, _ := project(t, "work")
-	if a := Start(own, schema, startEvent("startup")); strings.Contains(a.Result, "house rules") || strings.Contains(a.Result, "source vault") {
+	if a := Start(own, schema, startEvent("startup"), install.Verify, install.TestedOn()); strings.Contains(a.Result, "house rules") || strings.Contains(a.Result, "source vault") {
 		t.Fatalf("an SE project gets the rules of a foreign one: %+v", a)
 	}
 	x, tree, _ := project(t, "work")
@@ -125,23 +126,23 @@ func TestStartInAForeignProject(t *testing.T) {
 	const mode = "mode: foreign project: SE follows the house rules and writes nothing of its own here"
 	want := mode + "\nse new makes it an SE project, when the person wants that"
 	for _, src := range []string{"startup", "clear", "compact"} {
-		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) > 0 ||
+		if a := Start(x, schema, startEvent(src), install.Verify, install.TestedOn()); a.Kind != cli.Done || len(a.Warnings) > 0 ||
 			!strings.HasPrefix(a.Result, want+"\nThis project is foreign. Its house rules come first, over SE's guidance.\nRead and follow AGENTS.md.\n") {
 			t.Fatalf("%s: got %+v, want %q and the house rules", src, a, want)
 		}
 	}
-	if a := Start(x, schema, startEvent("resume")); a.Result != want {
+	if a := Start(x, schema, startEvent("resume"), install.Verify, install.TestedOn()); a.Result != want {
 		t.Fatalf("a chat that goes on: got %+v, want %q", a, want)
 	}
 	empty, bare, _ := project(t, "work")
 	bare.Delete("se.yaml")
 	bare.Delete(fivesteps.Path)
 	want = mode + "\nnext: se new (makes it an SE project)" // no rules are there that a step leads away from
-	if a := Start(empty, schema, startEvent("startup")); a.Result != want {
+	if a := Start(empty, schema, startEvent("startup"), install.Verify, install.TestedOn()); a.Result != want {
 		t.Fatalf("an empty repository: got %+v, want %q", a, want)
 	}
 	x.VCS = unread{x.VCS}
-	if a := Start(x, schema, startEvent("startup")); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "git broke") ||
+	if a := Start(x, schema, startEvent("startup"), install.Verify, install.TestedOn()); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "git broke") ||
 		!strings.Contains(a.Result, "AGENTS.md") {
 		t.Fatalf("a history that does not read: got %+v, want the other rules and a warning", a)
 	}
@@ -150,7 +151,7 @@ func TestStartInAForeignProject(t *testing.T) {
 	}
 	x.VCS = vcs.NewFake(tree)
 	want = "mode: no project here yet: not a Git repository. What the person wants to build is a new project: SE's process counts, and it begins with your questions\nnext: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"
-	if a := Start(x, schema, startEvent("startup")); a.Result != want {
+	if a := Start(x, schema, startEvent("startup"), install.Verify, install.TestedOn()); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
 	// A folder above the checkouts, as a session with several repositories starts.
@@ -161,7 +162,7 @@ func TestStartInAForeignProject(t *testing.T) {
 		_ = tree.Seed("plain/README.md", nil)
 		_ = tree.Seed(".hidden/.flow/flow.html", nil)
 		_ = tree.Seed(c.add+"/.flow/flow.html", nil)
-		a := Start(x, schema, startEvent("startup"))
+		a := Start(x, schema, startEvent("startup"), install.Verify, install.TestedOn())
 		if !strings.Contains(a.Result, "checkouts in this folder: "+c.names+"\n") || !strings.Contains(a.Result, "run node "+c.run+"/.flow/flow.html how dispatcher in the shell") ||
 			strings.Contains(a.Result, "se new") {
 			t.Fatalf("above %s: %q", c.names, a.Result)
@@ -183,7 +184,7 @@ func TestStartSaysWhenSECannotRun(t *testing.T) {
 	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "1.2.3", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
 		t.Fatal(err)
 	}
-	a := Start(x, schema, startEvent("startup"))
+	a := Start(x, schema, startEvent("startup"), install.Verify, install.TestedOn())
 	want := "critical: installed SE differs from its lockfile (bin/se); remedy: RUNME setup repair"
 	if a.Kind != cli.Done || a.Result != want {
 		t.Fatalf("got %q; want %q", a.Result, want)
@@ -195,12 +196,12 @@ func TestStartSaysWhenSECannotRun(t *testing.T) {
 func TestStartLogsTheHarnessVersion(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	x.Env = map[string]string{"CLAUDE_CODE_VERSION": "9.9.9"}
-	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"}, install.Verify, install.TestedOn())
 	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "harness=claude\tharness_version=unknown") {
 		t.Fatalf("no transcript: op log %q", b)
 	}
 	x.Harness.(*harness.Fake).Chats["c1"] = []string{`{"type":"user","version":"2.1.3"}`}
-	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+	Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"}, install.Verify, install.TestedOn())
 	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "harness=claude\tharness_version=2.1.3") {
 		t.Fatalf("op log %q", b)
 	}
@@ -211,7 +212,7 @@ func TestStartLeavesOutTheProjectsName(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n  se: "+releases.This()+"\n"))
 	s := state.NewSchema(schema, map[string]any{"project.name": "", "project.se": ""})
-	if a := Start(x, s, startEvent("startup")); a.Result != "" {
+	if a := Start(x, s, startEvent("startup"), install.Verify, install.TestedOn()); a.Result != "" {
 		t.Errorf("got %q; want no text", a.Result)
 	}
 }

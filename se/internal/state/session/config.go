@@ -9,14 +9,12 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
 	"se/internal/state"
-	"se/internal/state/machinery"
 	wstate "se/internal/work/state"
 )
 
@@ -28,7 +26,9 @@ import (
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
-func Start(x sio.IO, schema state.Schema, ev sio.Event) cli.Answer {
+// verify says what of the installed SE is not in force, and testedOn names the systems that its release was tested on: the setup knows both
+// (install.Verify, install.TestedOn), and the caller hands them in.
+func Start(x sio.IO, schema state.Schema, ev sio.Event, verify func(sio.IO) []string, testedOn []string) cli.Answer {
 	shell := agentShell(x)
 	if state.Mode(x) != "SE" {
 		switch {
@@ -48,7 +48,7 @@ func Start(x sio.IO, schema state.Schema, ev sio.Event) cli.Answer {
 		}
 		return a
 	}
-	lines, own := machinery.Check(x)
+	lines, own := state.Machinery(verify(x))
 	lines = append(lines, shell...)
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the sentinel tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
@@ -80,7 +80,7 @@ func Start(x sio.IO, schema state.Schema, ev sio.Event) cli.Answer {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
 	}
 	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
-	found = append(found, osSuite(x)...)
+	found = append(found, osSuite(x, testedOn)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+state.ModelPath+", then se state")
@@ -143,11 +143,10 @@ func agentShell(x sio.IO) []string {
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
 // its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
 // when it cannot run. The work goes on either way.
-func osSuite(x sio.IO) []api.Finding {
+func osSuite(x sio.IO, tested []string) []api.Finding {
 	if x.OS == nil {
 		return nil
 	}
-	tested := install.TestedOn()
 	name, _, err := x.OS.Name()
 	if err != nil || slices.Contains(tested, name) {
 		return nil

@@ -48,7 +48,7 @@ func TestPushNamesTheMark(t *testing.T) {
 			t.Fatal(err)
 		}
 		x.Hub = indexHub(t, tree, g)
-		a := PushWork(x, schema(), "")
+		a := PushWork(x, schema(), "", verify)
 		if a.Kind != cli.Done || !strings.Contains(a.Result, c.want) || c.want == "" && strings.Contains(a.Result, "backlog") {
 			t.Errorf("%s: %+v; want in it %q", c.name, a, c.want)
 		}

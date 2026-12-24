@@ -113,7 +113,7 @@ func (s *shop) at(p string) string {
 func TestReleasePublishes(t *testing.T) {
 	s := newShop(t, "origin#pages, ../down")
 	var out bytes.Buffer
-	if a := Release(s.x, schema(), cli.Term{Out: &out}); a.Kind != cli.Done || s.builds > 0 {
+	if a := Release(s.x, schema(), cli.Term{Out: &out}, verify); a.Kind != cli.Done || s.builds > 0 {
 		t.Fatalf("an agent: %+v, %d builds", a, s.builds)
 	}
 	a, said := s.release("n\n")

@@ -55,7 +55,7 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("by hand: %+v", a)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) {
 		t.Errorf("se push: %+v", a)
 	}
 	if _, err := g.CommitEmpty("F1 goes: UC1 says it already", nil); err != nil {
@@ -64,7 +64,7 @@ func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	if a := asked(x, lineTo(t, x, "work", main)); a.Kind != cli.Done {
 		t.Errorf("by hand, with a message that names it: %+v", a)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("se push, with a message that names it: %+v", a)
 	}
 }

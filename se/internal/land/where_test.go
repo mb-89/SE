@@ -123,7 +123,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 		for _, b := range c.to {
 			lines += lineTo(t, x, b, map[bool]string{true: w.at.Refs["main"], false: none}[b == "main"])
 		}
-		a := PrePush(x, schema(), c.args, strings.NewReader(lines), githook.StartHooks)
+		a := PrePush(x, schema(), c.args, strings.NewReader(lines), githook.StartHooks, verify)
 		says := a.Result + a.Note.Cause
 		for _, w := range a.Warnings {
 			says += w.Cause
@@ -161,7 +161,9 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 			return nil
 		}
-	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil, githook.StartHooks) }, inLand)
+	}, func(x sio.IO) cli.Answer {
+		return PrePush(x, schema(), []string{"--on"}, nil, githook.StartHooks, verify)
+	}, inLand)
 }
 
 // The sentinel lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.

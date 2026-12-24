@@ -20,7 +20,7 @@ import (
 // byAgent runs se release as an agent does: with no terminal.
 func byAgent(x sio.IO) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := Release(x, schema(), cli.Term{Out: &out})
+	a := Release(x, schema(), cli.Term{Out: &out}, verify)
 	return a, out.String()
 }
 
@@ -66,7 +66,7 @@ func TestNoCommitBlessesARelease(t *testing.T) {
 			if terminal {
 				term.In = strings.NewReader("n\n")
 			}
-			a := Release(x, schema(), term)
+			a := Release(x, schema(), term, verify)
 			if want := map[bool]string{false: "needs the yes of a person; the person runs se release in a terminal", true: "no push, no tag"}[terminal]; a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 				t.Errorf("%s, a terminal %v: %+v; want %q", way, terminal, a, want)
 			}

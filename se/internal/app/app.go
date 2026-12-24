@@ -51,7 +51,7 @@ func commands() map[string]command {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer {
-			return land.PrePush(x, schema(), args, t.In, githook.StartHooks)
+			return land.PrePush(x, schema(), args, t.In, githook.StartHooks, install.Verify)
 		},
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
@@ -165,13 +165,13 @@ func here(x sio.IO, source string) map[string]cli.Here {
 	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
 	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
-		return land.PushWork(x, schema(), bump)
+		return land.PushWork(x, schema(), bump, install.Verify)
 	})
 	add("retro/run", "retro", x, retro)
 	add("retro/decide", "retro answer", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(x sio.IO, _ map[string]any, t cli.Term) cli.Answer {
-		return land.Release(land.NoChat(x), schema(), t)
+		return land.Release(land.NoChat(x), schema(), t, install.Verify)
 	})
 	return out
 }
@@ -518,7 +518,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		a := session.Start(x, schema(), ev)
+		a := session.Start(x, schema(), ev, install.Verify, install.TestedOn())
 		if line := setHooks(x, ev.Chat); line != "" {
 			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
 		}

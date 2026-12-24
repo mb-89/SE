@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
@@ -70,16 +71,16 @@ func TestHandoverOnTheDefaultBranch(t *testing.T) {
 func TestStartPassesTheHandoverOn(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\nOpen step: none.\nNext: 6.1.\n"))
-	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); strings.Contains(a.Result, "handover") {
+	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}, install.Verify, install.TestedOn()); strings.Contains(a.Result, "handover") {
 		t.Fatalf("a new start: %+v", a)
 	}
 	compact := sio.Event{Chat: "c1", Dialect: "claude", Raw: []byte(`{"source": "compact"}`)}
-	a := Start(x, schema, compact)
+	a := Start(x, schema, compact, install.Verify, install.TestedOn())
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "last handover (.se/handover.md):\nOpen step: none.\nNext: 6.1.") {
 		t.Fatalf("%+v", a)
 	}
 	_ = tree.Seed(handoverPath, []byte("Next: 6.1.\n"))
-	a = Start(x, schema, compact)
+	a = Start(x, schema, compact, install.Verify, install.TestedOn())
 	if a.Kind != cli.Done || strings.Contains(a.Result, "Next: 6.1") || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.Contains(n.Cause, "cannot read the last handover") && strings.Contains(n.Cause, "no format line")
 	}) {
@@ -98,7 +99,7 @@ func TestAHandoverWithAMissingPart(t *testing.T) {
 		"I was in the middle of the pump test.": "no Open step, no Done, no Next",
 	} {
 		_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\n"+body+"\n"))
-		a := Start(x, schema, startEvent("compact"))
+		a := Start(x, schema, startEvent("compact"), install.Verify, install.TestedOn())
 		var got []cli.Note
 		for _, n := range a.Warnings {
 			if strings.Contains(n.Cause, "the last handover") {
@@ -130,7 +131,7 @@ func TestANoteByHandOutlivesTheClear(t *testing.T) {
 		if a := Handover(x); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
-		if a := Start(x, schema, startEvent("compact")); !strings.Contains(a.Result, before+"\n\nI was in the middle of the pump test.") || !strings.Contains(a.Result, "Next: kickoff") || len(a.Warnings) != 0 {
+		if a := Start(x, schema, startEvent("compact"), install.Verify, install.TestedOn()); !strings.Contains(a.Result, before+"\n\nI was in the middle of the pump test.") || !strings.Contains(a.Result, "Next: kickoff") || len(a.Warnings) != 0 {
 			t.Errorf("after the first clear: %q %+v", a.Result, a.Warnings)
 		}
 		if a := Handover(x); a.Kind != cli.Done {
@@ -150,7 +151,7 @@ func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed(handoverPath, []byte(handoverText(st, "", "")))
-	a := Start(x, schema, startEvent("compact"))
+	a := Start(x, schema, startEvent("compact"), install.Verify, install.TestedOn())
 	if a.Kind != cli.Done || strings.Contains(a.Result, "last handover") || !strings.Contains(a.Result, "next: kickoff") {
 		t.Fatalf("%+v", a)
 	}
@@ -235,11 +236,11 @@ func TestANoteByHandWaitsForAStart(t *testing.T) {
 	if strings.Count(string(b), mine) != 1 || strings.Count(string(b), before) != 1 {
 		t.Fatalf("after three notes with no start:\n%s", b)
 	}
-	if a := Start(x, schema, startEvent("startup")); strings.Contains(a.Result, mine) {
+	if a := Start(x, schema, startEvent("startup"), install.Verify, install.TestedOn()); strings.Contains(a.Result, mine) {
 		t.Fatalf("a new session shows it: %+v", a)
 	}
 	Handover(x)
-	if a := Start(x, schema, startEvent("clear")); !strings.Contains(a.Result, mine) {
+	if a := Start(x, schema, startEvent("clear"), install.Verify, install.TestedOn()); !strings.Contains(a.Result, mine) {
 		t.Errorf("the start after a clear: %q", a.Result)
 	}
 	Handover(x)
@@ -271,7 +272,7 @@ func TestAStartMarksOnlyWhatItShowed(t *testing.T) {
 	first, _ := tree.Read(handoverPath)
 	second := strings.Replace(string(first), "First.", "Second.", 1)
 	x.Files = &arriving{tree, second}
-	if a := Start(x, schema, startEvent("clear")); !strings.Contains(a.Result, "First.") {
+	if a := Start(x, schema, startEvent("clear"), install.Verify, install.TestedOn()); !strings.Contains(a.Result, "First.") {
 		t.Fatalf("%q", a.Result)
 	}
 	if b, _ := tree.Read(handoverPath); string(b) != second {
@@ -285,7 +286,7 @@ func TestANoteDoesNotGrowBySE(t *testing.T) {
 	_ = tree.Seed(handoverPath, []byte("First.\n"))
 	for i := range 4 {
 		Handover(x)
-		Start(x, schema, startEvent("clear"))
+		Start(x, schema, startEvent("clear"), install.Verify, install.TestedOn())
 		b, _ := tree.Read(handoverPath)
 		_ = tree.Seed(handoverPath, append(b, "\nWord "+string(rune('0'+i))+".\n"...))
 	}

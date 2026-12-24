@@ -50,7 +50,7 @@ func TestPushWithAFault(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, lines()...)
+		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "", verify) }, lines()...)
 	}
 }
 
@@ -137,7 +137,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 	for name, stop := range stops(t) {
 		x, _, g := world(t)
 		x = stop(x, g)
-		if a := Push(x, schema(), ""); a.Kind != cli.Refusal {
+		if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal {
 			t.Fatalf("%s, with no fault: %+v", name, a)
 		}
 		faulty(t, func(t *testing.T, d *faults.Doors) {
@@ -145,7 +145,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 			b := far(t, g)
 			x = stop(x, g)
 			was := b.Refs["main"]
-			a := Push(d.Wrap(x), schema(), "")
+			a := Push(d.Wrap(x), schema(), "", verify)
 			if a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
@@ -168,7 +168,7 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 				t.Fatal(name, err)
 			}
 			was := b.Refs["main"]
-			if a := PushWork(d.Wrap(x), schema(), ""); a.Kind == cli.Done || b.Refs["main"] != was {
+			if a := PushWork(d.Wrap(x), schema(), "", verify); a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s, on main: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
 		})
@@ -189,7 +189,7 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 				t.Fatal(err)
 			}
 			was := b.Refs["main"]
-			if a := PushWork(d.Wrap(x), schema(), ""); a.Kind == cli.Done && name != good || b.Refs["main"] != was || b.Refs["work/12"] != "" && name != good {
+			if a := PushWork(d.Wrap(x), schema(), "", verify); a.Kind == cli.Done && name != good || b.Refs["main"] != was || b.Refs["work/12"] != "" && name != good {
 				t.Errorf("%s, of a card: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
 		})
@@ -215,7 +215,7 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 					t.Errorf("%s, to %s: %s fails, and the push goes without a word", name, branch, d.Last)
 				}
 				if branch == "main" {
-					if a := PrePush(d.Wrap(x), schema(), nil, nil, githook.StartHooks); a.Kind == cli.Done && len(a.Warnings) == 0 {
+					if a := PrePush(d.Wrap(x), schema(), nil, nil, githook.StartHooks, verify); a.Kind == cli.Done && len(a.Warnings) == 0 {
 						t.Errorf("%s, asked by a person: %s fails, and the push may go", name, d.Last)
 					}
 				}
@@ -276,7 +276,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	if _, err := h.Commit("settings", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(y, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
+	if a := Push(y, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
 		t.Errorf("a level that is none: %+v", a)
 	}
 	broken := func(x sio.IO, g *vcs.Fake) {
@@ -291,7 +291,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	if a := asked(x, lineTo(t, x, "main", none)); a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.Contains(a.Warnings[0].Cause, "checked with the defaults") {
 		t.Errorf("by hand: %+v", a)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "cannot read the settings (") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "cannot read the settings (") {
 		t.Errorf("se push: %+v", a)
 	}
 	x, _, g, _ = releaseWorld(t)
@@ -320,11 +320,11 @@ func TestNoFaultRaisesTheVersionTwice(t *testing.T) {
 	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 		x, tree, g := versionWorld(t)
 		put(t, tree, g, "ch6/contracts.json", noUsers)
-		if a := Push(x, versioned(), "patch"); a.Kind != cli.Refusal {
+		if a := Push(x, versioned(), "patch", verify); a.Kind != cli.Refusal {
 			t.Errorf("the first push: %+v", a)
 		}
 		put(t, tree, g, "ch6/contracts.json", `{"contracts": {}}`+"\n")
-		if a := Push(d.Wrap(x), versioned(), "patch"); versionOn(g, "work") != "1.3.1\n" {
+		if a := Push(d.Wrap(x), versioned(), "patch", verify); versionOn(g, "work") != "1.3.1\n" {
 			t.Errorf("%s fails, and the version is %q: %+v", d.Last, versionOn(g, "work"), a)
 		}
 	})
