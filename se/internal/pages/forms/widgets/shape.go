@@ -248,7 +248,8 @@ func (r *reader) loosely(p []any) cue.Value {
 			return v
 		}
 	}
-	lists, items := map[string][]any{}, map[string][]int{}
+	bottom := func(v cue.Value) bool { return v.IncompleteKind() == cue.BottomKind }
+	var lost [][]any // the places of the unfinished items
 	var find func(v any, q []any)
 	find = func(v any, q []any) {
 		switch x := v.(type) {
@@ -257,45 +258,33 @@ func (r *reader) loosely(p []any) cue.Value {
 				find(x[k], append(slices.Clone(q), k))
 			}
 		case []any:
-			if under(p, q) {
-				return
-			}
 			for i := range x {
-				if place.At(r.whole, append(slices.Clone(q), i)).Validate(cue.Concrete(true)) != nil {
-					lists[place.Pointer(q)], items[place.Pointer(q)] = q, append(items[place.Pointer(q)], i)
+				if at := append(slices.Clone(q), i); !under(p, q) && place.At(r.whole, at).Validate(cue.Concrete(true)) != nil {
+					lost = append(lost, at)
 				}
 			}
 		}
 	}
 	find(r.clean, nil)
-	drop := func(but string, keep int) any {
+	drop := func(lost [][]any) any {
 		doc := r.clean
-		for _, k := range slices.Sorted(maps.Keys(lists)) {
-			held, _ := place.Get(doc, lists[k])
-			var rest []any
-			for i, x := range held.([]any) {
-				if !slices.Contains(items[k], i) || k == but && i == keep {
-					rest = append(rest, x)
-				}
-			}
-			if rest == nil {
-				rest = []any{}
-			}
-			doc = with(doc, lists[k], rest)
+		for _, at := range slices.Backward(lost) { // from the end, so that each still has its index
+			list, i := at[:len(at)-1], at[len(at)-1].(int)
+			held, _ := place.Get(doc, list)
+			doc = with(doc, list, slices.Delete(slices.Clone(held.([]any)), i, i+1))
 		}
 		return doc
 	}
-	if len(lists) == 0 || shape(drop("", -1)).IncompleteKind() == cue.BottomKind {
+	if len(lost) == 0 || bottom(shape(drop(lost))) {
 		return cue.Value{}
 	}
-	for _, k := range slices.Sorted(maps.Keys(lists)) { // an item that is not to blame comes back
-		for _, i := range slices.Clone(items[k]) {
-			if shape(drop(k, i)).IncompleteKind() != cue.BottomKind {
-				items[k] = slices.DeleteFunc(items[k], func(j int) bool { return j == i })
-			}
+	for _, at := range lost { // an item that is not to blame comes back
+		fewer := slices.DeleteFunc(slices.Clone(lost), func(q []any) bool { return slices.Equal(q, at) })
+		if !bottom(shape(drop(fewer))) {
+			lost = fewer
 		}
 	}
-	doc := drop("", -1)
+	doc := drop(lost)
 	r.loose = append(r.loose, doc)
 	return shape(doc)
 }
