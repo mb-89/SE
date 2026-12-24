@@ -151,7 +151,7 @@ sentinel:
       - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
       - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
     expectation: a settings file changes only through se cfg
-    remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
+    remedy: "for a setting, tell the person to type /se:cfg set <key> <value> --why \"<why>\"; any other line of se.yaml, such as a component, the person writes in an editor: give them the line"
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:
@@ -483,7 +483,7 @@ help:
     see: [cfg set]
   - topic: add component
     kind: topic
-    text: "SE has no catalogue of components. There are two ways to add your own. A tool file is one HTML file, such as se-flow, with an entry under components in se.yaml: se help tool file says how, with a whole example. A component of your own is a folder on this machine that Git holds: a program that runs beside SE for this one project. It answers requests of SE's hub, which its module.yaml names, and it adds no command to se and no tool to the agent: for that, make a tool file.
+    text: "SE has no catalogue of components. There are two ways to add your own. A tool file is one HTML file, such as se-flow, with an entry under components in se.yaml: se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component of your own is a folder on this machine that Git holds: a program that runs beside SE for this one project. It adds no command to se and no tool to the agent: for that, make a tool file. With a module.yaml it can answer requests of SE's hub too; that file may be missing.
       The folder has component.yaml with the line name: <name>, a copy of the file RUNME.cmd of SE, and a se.yaml with the section runme:. need: names the programs it needs, prepare: builds it, and run: starts it, as in run: $here/tool serve. The values take no quotes, and the head of RUNME.cmd says more.
       Name it in se.yaml of your project, components: {<name>: {version: \"^1.0\"}}, then run se/RUNME.cmd setup install --editable <folder>, and after each change there se/RUNME.cmd setup install. se/RUNME.cmd setup list names what the project uses, and se/RUNME.cmd setup remove <name> takes it away. se cfg set component.<name> off --project --why \"<why>\", and then setup install, switches it off. A tool file has no switch: take its entry out of se.yaml."
     see: [cfg set]

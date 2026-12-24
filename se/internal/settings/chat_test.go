@@ -78,7 +78,7 @@ func TestAComponentOfTheProjectHasItsSwitch(t *testing.T) {
 	refused(t, err, "--project")
 	for _, none := range []string{"component.page", "component.nonsense"} {
 		_, err := x.ask("s-1", SetName, toProject(none, "off"))
-		refused(t, err, "no setting has the key "+none)
+		refused(t, err, "the project uses no component "+strings.TrimPrefix(none, "component.")+" that has a switch")
 	}
 	if ss, err := x.ask("s-1", SetName, toProject("component.echo", "off")); err != nil || ss[0].Value != "off" {
 		t.Fatalf("%v %v", ss, err)

@@ -202,7 +202,7 @@ func TestTagDroppedCleansUp(t *testing.T) {
 func TestEditableRefusals(t *testing.T) {
 	p := editableWorld(t, "")
 	p.write("/h/nothing/x", "x")
-	for args, want := range map[string]string{"/h/nothing": "/h/nothing holds no component.yaml", "/h/echo": "no components list of the tree names echo", "/h/none": "holds no component.yaml"} {
+	for args, want := range map[string]string{"/h/nothing": "/h/nothing holds no component.yaml", "/h/echo": "se.yaml does not name echo", "/h/none": "holds no component.yaml"} {
 		a, _ := run(p.x, "", "install", "--editable", args)
 		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, want) || a.Note.Remedy == "" {
 			t.Errorf("%s: %+v; want %q", args, a, want)
