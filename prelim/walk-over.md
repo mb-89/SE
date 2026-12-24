@@ -61,10 +61,11 @@ You said: "All rules that apply to SE obviously apply to all the other things th
 A yes: you see the list of these rules before it goes in. The special ones, such as "everything is written in Go", stay here. A no: it stays as it is.  
 My advice: yes. [#1990, #2819]
 
-**10. An agent wants to push work that has an error in it. Shall SE still stop that push?**  
-Why we ask: the check before a push and the guard that watches the agent are to become one part of SE. Everything else in it could only warn.  
-A no: a push goes through with an error in it, and you hear of it afterwards.  
-My advice: yes. [F26.a, PS3, the text for it is not in the repository yet]
+**10. An agent wants to push a file that has an error in it. Shall SE still stop that push?**  
+Why we ask: the check before a push becomes one part with the guard that watches the agent. In that part a rule can only stop or tell.  
+A yes: it stays as it is today. The agent may go on with its work, but nothing with an error leaves the computer. A warning never stops a push.  
+A no: errors go to the shared branch, and SE tells of them there. Only a rule that you set to "block" still stops something.  
+My advice: yes. [F26.a; OP1 in prelim/sentinel/design.md on provisional/MOD2]
 
 **11. You change a requirement, and an old design may not fit it any more. Shall SE tell you about that design?**  
 Why: SE asks about each such place today, and that made most of the many hundred questions that wait. A change that leaves designs and work packages out is ready. Use cases, requirements and tests still ask.  
