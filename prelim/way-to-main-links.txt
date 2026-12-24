@@ -1,0 +1,59 @@
+# Each open link "blocked by" on GitHub between pieces of the table: <issue> <the one it waits for> <needed, order, left over or unclear> | <reason>.
+# needed: the piece uses what the other one makes. order: it works without it, and one of the two is better first. left over: nothing of it is used, or it is in main.
+2734 2678 left over | Its text: work.go hosts the counts until the hub starts the modules; nothing waits for MOD1.
+2734 2662 left over | The open notes after a stop are in main (its tests stand there); #2662 waits only for the yes to its result.
+2635 2643 needed | Its requirements are files in the form that the template of #2643 gives.
+2636 2644 needed | Its entries are files in the form that the template of #2644 gives.
+2637 2635 order | Its table names where the requirements live now; it goes over alone, and is wrong until #2635 is there.
+2637 2636 order | Its table names where the RAID entries live now; it goes over alone, and is wrong until #2636 is there.
+2637 2564 order | Its table names where the gate reviews live now; it goes over alone, and is wrong until #2564 is there.
+2528 2527 needed | It asks se change suspects of #2527 what a late idea touches.
+2528 2597 needed | It writes its note with the writer that #2597 makes in the flow tool; that half is in se-flow.
+2541 2902 needed | What it publishes leaves the computer, so it goes through the check of #2902.
+2918 2917 left over | Its text names no use of #2917, and git needs none.
+2651 2757 left over | It waited for the commands that send requests; the three parts of #2757 are closed and in main.
+2653 2651 unclear | Its text gives no reason; both change the start of the hub, and both collide with main.
+2622 2619 left over | Its text names #2619 only for the installation of programs, which is no part of it.
+2617 2610 needed | It judges the scripts that #2610 collects.
+2913 2614 needed | Its decisions stand in the document of the retro that #2614 makes.
+2760 2757 left over | It uses the module host, which is in main; #2757 waits only for a yes to its result.
+2794 2759 needed | Its test module comes from an installed folder, which #2759 makes; the trial branch took that installer out, so the design needs a new look.
+2794 2760 needed | Its test module runs in a program of its own, and #2760 brings that.
+2899 2500 left over | It says itself that a component from a folder brings no skills, so it uses nothing of #2500.
+2559 2558 needed | It reads the answers in the form that #2558 writes.
+2560 2559 needed | Its form comes back through the reader of #2559.
+2560 2558 needed | It draws the fields of #2558.
+2567 2445 needed | It draws the ends of the streams that #2445 works out.
+2567 2917 needed | It takes the runs of main from #2917; that half is in se-flow.
+2568 2564 needed | The page has its place and its start from #2564.
+2568 2516 order | The page can give the verdict of a gate only with #2516; it shows the steps without it.
+2572 2614 needed | It is the page of the decisions that #2614 makes.
+2643 2558 left over | Its text names no use of #2558, and git needs none.
+2510 2511 unclear | Its text does not name #2511; both change the same rules on a push.
+2730 2511 needed | It takes the old guard away, and #2511 has the new place of two of its rules.
+2515 2503 left over | Chapters 5 to 8 are in main; #2503 waits only for the yes to its result.
+2516 2515 needed | The verdict is about the gate steps of #2515.
+2516 2512 left over | The check of who may act is in main (guard.Permit); #2512 waits only for the yes to its result.
+2517 2515 needed | The notes hang on the gate steps of #2515.
+2517 2516 needed | The verdict of #2516 asks it whether each note has its answer.
+2517 2816 needed | It uses the shape of an open point that #2816 makes.
+2518 2515 needed | The gate step of #2515 gives the reviewer the change.
+2518 2527 order | It works on the trace as it is; #2527 only gives both one reader.
+2518 2516 needed | It begins at the last passed verdict of #2516.
+2518 2517 needed | Git needs it: it stands on the same files, though the text does not name it.
+2519 2515 needed | It uses the chapters and steps of #2515.
+2500 2759 order | It wants one form of an installed module; the installer of #2759 is out of the trial branch, so the design needs a new look.
+2500 2936 unclear | Its text does not name #2936, and git needs none.
+2627 2626 needed | It is a part of the tool that #2626 makes.
+2628 2627 needed | It uses the start and the stop of #2627.
+2712 2558 left over | Its text names no use of #2558, and git needs none.
+2902 2510 needed | It reads your own push in se pre-push, which #2510 makes.
+2601 2503 left over | Chapters 5 to 8 are in main, and its text names no use of them.
+2601 2918 left over | Its text names no use of #2918.
+2962 2985 needed | Its requirements follow the answers of #2985.
+2866 2597 order | Its text gives only an order: both change the same file of the flow tool.
+2769 2768 needed | It removes the old loader after #2768 moved the templates off it.
+2526 2524 unclear | Its text does not name #2524; both change the trace.
+2526 2527 unclear | Its text does not name #2527; both change the trace.
+2526 2512 left over | The check of who may act is in main (guard.Permit); #2512 waits only for the yes to its result.
+2527 2524 needed | It takes over a test from the package that #2524 deletes.

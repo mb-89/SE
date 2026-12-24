@@ -8,7 +8,8 @@ This script writes all the rest. Where only an upper bound of the needs is known
 
 It also writes way-to-main.md, the table of all pieces, and walk-over.md, the two pages for the owner.
 
-Usage: way-to-main.py [--flow <checkout of se-flow>] [--issues <file>] [--fresh] [--try [<jobs>]] [<id>...]
+Usage: way-to-main.py [--flow <checkout of se-flow>] [--issues <file>] [--links <file>] [--page] [--fresh] [--try [<jobs>]] [<id>...]
+  --links: the links "blocked by" of each issue, one JSON object in a line with number and by
   --page: writes the page anew from the file, and asks git nothing
   without --try: the commits of each issue, and what each stands on, by git alone and in memory
   --issues: the open issues of SE, one JSON object in a line with number, title and labels: the page way-to-main.md says what each waits for
@@ -392,7 +393,7 @@ def try_one(t, commit, files, lists):
     return (None, *(go_tests(t, tests) if tests else (0, [])))
 
 
-HAND = ['id', 'repo', 'issue', 'title', 'names', 'takes', 'also_needs', 'way', 'sees', 'decisions', 'against', 'needless', 'note']
+HAND = ['id', 'repo', 'issue', 'title', 'names', 'takes', 'also_needs', 'way', 'sees', 'decisions', 'against', 'needless', 'note', 'stays_out']
 
 
 def save(d):
@@ -468,6 +469,30 @@ def states(d, file):
             e['state'] = 'closed' if not x else next((w for l, w in STATES if l in x['labels']), 'open, with no label of a step')
 
 
+def links(d, file):
+    """Writes the open links "blocked by" of each issue, from a file with one JSON object in a line: number, and by with n and s (the state) of
+    each. What a link holds, and why, stands in way-to-main-links.txt, by hand. free says how many pieces wait for a yes to this one."""
+    says = {}
+    with open(os.path.join(HERE, 'way-to-main-links.txt'), encoding='utf-8') as f:
+        for l in f:
+            m = re.match(r'(\d+) (\d+) (needed|order|left over|unclear) \| (.*)', l)
+            if m:
+                says[int(m[1]), int(m[2])] = m[3], m[4]
+    with open(file, encoding='utf-8') as f:
+        by = {x['number']: [b['n'] for b in x.get('by', []) if b['s'] == 'open'] for x in map(json.loads, f)}
+    mine = {int(e['issue']): e for e in d['issues'] if e.get('issue') and e.get('repo', 'mb-89/SE') == 'mb-89/SE' and 'applies' in e}
+    for n, e in mine.items():
+        e['links'] = [dict(zip(('on', 'holds', 'why'), (b, *says.get((n, b), ('not looked at', ''))))) for b in by.get(n, [])]
+    waits = {n: {l['on'] for l in e['links'] if l['holds'] not in ('left over', 'order')} | {int(x['issue']) for x in mine.values() if x['id'] in e['needs']} for n, e in mine.items()}
+    d['frees'] = {}
+    for n in sorted({b for w in waits.values() for b in w}):
+        out, new = set(), {n}
+        while new:
+            new = {a for a, w in waits.items() if w & new} - out - {n}
+            out |= new
+        d['frees'][n] = sorted(out)
+
+
 def table(d):
     """The short table for a person and for the integrator: way-to-main.md. What can go over at once comes first."""
     es = [e for e in d['issues'] if 'applies' in e and e.get('repo', 'mb-89/SE') == 'mb-89/SE']
@@ -481,7 +506,9 @@ def table(d):
         n = len(e['conflicts'])
         return f"by hand: {n} file{'s' if n != 1 else ''} collide" + ('s' if n == 1 else '')
     rank = {'alone': 0, 'after others': 1, 'by hand': 2, 'by hand, after others': 3}
-    key = lambda e: (rank[e['applies']], not fresh(e), len(e.get('conflicts', [])), len(e['needs']), e.get('place', 999))
+    free = lambda e: len(d.get('frees', {}).get(int(e['issue']), [])) if e.get('issue') else 0
+    es = [e for e in es if not e.get('stays_out')]
+    key = lambda e: (-free(e), rank[e['applies']], not fresh(e), len(e.get('conflicts', [])), len(e['needs']), e.get('place', 999))
     here = d['main']['mb-89/SE']
     parts = [('Design blessed', 'These can go over with no further yes, but for what the column Needs says.', ('design blessed', 'in the build', 'result blessed')),
              ('Waits for your yes to the design', 'Each goes over as soon as you bless its design.', ('your yes to the design',)),
@@ -498,15 +525,30 @@ def table(d):
            f"{len(n('your yes to the result'))} for your yes to the result, and {len(n(None))} have no issue.", '',
            f'Main is {here}, the trial branch is {d["heads"]["mb-89/SE"]["provisional"].get("dev-next", "")[:9]}. way-to-main.py writes this page; way-to-main.yaml has the commits, the files that collide and the decisions of each.', '',
            '- **alone**: its commits go on main by themselves. **after others**: the pieces in the column Needs go first. **by hand**: some files collide on main, and an agent solves them.',
+           '- **Links on GitHub** are the open "blocked by" ones, with what each holds; the reasons stand at the end. The flow holds a piece for each of them. **Frees**: so many pieces wait for this one, directly or through others.',
            '- A piece is as its own branch has it. Repairs that came later in another piece are not in it.', '']
     for title, says, st in parts:
         rows = sorted(n(*st), key=key)
         if not rows:
             continue
-        out += [f'## {title} ({len(rows)})', '', *([says, ''] if says else []), '| Piece | What | Goes over | Needs | Commits |', '| --- | --- | --- | --- | --- |']
+        out += [f'## {title} ({len(rows)})', '', *([says, ''] if says else []), '| Piece | What | Goes over | Needs | Links on GitHub | Frees | Commits |', '| --- | --- | --- | --- | --- | --- | --- |']
         for e in rows:
             name = f"#{e['issue']} {e['id']}" if e.get('issue') and str(e['issue']) != e['id'] else word[e['id']]
-            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)} | {needs(e)} | {e['commits']} |")
+            out.append(f"| {name} | {e['title'].replace('|', '/')} | {how(e)} | {needs(e)} | {'<br>'.join('#%s %s' % (l['on'], l['holds']) for l in e.get('links', [])[:6]) or '-'} | {free(e) or '-'} | {e['commits']} |")
+        out.append('')
+    kept = [e for e in d['issues'] if e.get('stays_out')]
+    if kept:
+        out += [f'## Does not go over ({len(kept)})', '', '| Piece | What | Why |', '| --- | --- | --- |', *(f"| {word[e['id']]} | {e['title'].replace('|', '/')} | {e['stays_out']} |" for e in kept), '']
+    other = {n: a for n, a in d.get('frees', {}).items() if str(n) not in {str(e.get('issue')) for e in d['issues']} and a != [2718]}
+    if other:
+        out += ['## Issues with no piece here that others wait for', '', '| Issue | Holds |', '| --- | --- |', *(f"| #{n} | {', '.join(f'#{x}' for x in a)} |" for n, a in sorted(other.items(), key=lambda x: -len(x[1]))), '']
+    said = [(e, l) for e in es for l in e.get('links', []) if e['id'] != 'TPL1']
+    if said:
+        count = lambda w: sum(l['holds'] == w for _, l in said)
+        out += ['## What each link "blocked by" holds', '', f"{len(said)} open links, without the 38 of #2718, which collects the templates. {count('needed')} are needed, {count('order')} are only an order, "
+                f"{count('left over')} are left over, and {count('unclear')} are unclear. Nobody changed a link.", '', '| Issue | Waits for | The link is | Why |', '| --- | --- | --- | --- |']
+        for w in ('left over', 'unclear', 'order', 'needed', 'not looked at'):
+            out += [f"| #{e['issue']} | #{l['on']} | {w} | {l['why']} |" for e, l in said if l['holds'] == w]
         out.append('')
     with open(os.path.join(HERE, 'way-to-main.md'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(out))
@@ -603,6 +645,8 @@ def main(a):
     if '--page' in a:  # the page alone, from what the file says
         if '--issues' in a:
             states(d, a[a.index('--issues') + 1])
+        if '--links' in a:
+            links(d, a[a.index('--links') + 1])
         order(d)
         save(d)
         return table(d)
@@ -655,6 +699,9 @@ def main(a):
         print(k + ':', v)
     if '--issues' in a:
         states(d, a[a.index('--issues') + 1])
+        save(d)
+    if '--links' in a:
+        links(d, a[a.index('--links') + 1])
         save(d)
     table(d)
     if d.get('walk'):
