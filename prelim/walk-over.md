@@ -1,6 +1,6 @@
 # The walk-over
 
-You answer 40 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
+You answer 41 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
 
 Under each question stand the reason, what a no costs (or a yes, where the yes changes something), and my advice. The names in brackets are for the agent that writes your answer down.
 
@@ -186,24 +186,29 @@ You see: the description "Change how SE behaves" gets this line: "Add a tool of 
 A no: say which one does not fit, and an agent writes a new text for you to bless.  
 My advice: yes. [UC5 with Story 3.1; UC7 with Story 5; UC12 and UC13 with Story 9; provisional/dev-next]
 
+**37. SE has a form for each kind of item, such as a requirement or a risk. A saved item does not fit its form, for example a field is missing. Shall SE count that as an error, in each project?**  
+You see: such an item in the list of errors, with the way to repair it. In a draft it is a warning at most. It stops no push, except for risks, which stop one already today. Now and then a document of another tool can be taken for one of SE's.  
+A no: SE says it in the editor only, and nothing finds the fault in an item that is saved already.  
+My advice: yes. [provisional/items-check, fe770f8cc]
+
 ## C. Costs and money
 
-**37. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
+**38. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
 You see: a release that runs its paid tests only when somebody says so.  
 A no: each run of the real tests can cost money. It is not in yet. [SE_PAID, provisional/test-speed]
 
-**38. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
+**39. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
 Why: only a real agent shows that SE starts cleanly. Nobody has measured the price of the two tasks yet.  
 A no: the report says "not run" there, until you order it. [LN2.13 #2906]
 
-**39. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
+**40. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
 Why: one agent alone took off fifteen to forty percent in an hour, and nobody knows the price in advance. Several agents get the same task, and the best result wins.  
 A no: it starts without an estimate. The other way, one agent after the other, takes about five days.  
 My advice: yes. [prelim/overhaul-2/tournament.md]
 
 ## The last question
 
-**40. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
+**41. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
 Why: else more than a hundred issues come to you once more, one by one. They are in the list of the small ones, and each can be changed later. What you rejected today stays rejected.  
 A no: what is built stays built, and these issues wait for your bless one by one.  
 My advice: yes. [DEC-U76]
