@@ -713,39 +713,44 @@ func TestABuildThatEndsWhileAWorkspaceRegisters(t *testing.T) {
 	}
 }
 
-// A module that lives for longer than a third of a minute and dies each time is no better: three ends within an hour make it wait, and each wait
-// is twice as long as the one before, up to half an hour. It was started again at once, for ever.
-func TestAModuleThatDiesLateIsNotStartedForEver(t *testing.T) {
-	r := newRig(t, testRecord(), nil)
-	told := make(chan bool, 1)
-	r.tune = func(c *SuperviseConfig) {
-		c.Down = func(name, _ string, broken bool) {
-			if name == "echo" {
-				told <- broken
+// A module that dies half a minute after each start is no better than one that dies at once: after three ends in a row it waits, and each wait is
+// twice as long as the one before, up to half an hour. It was started again at once, for ever. The program with the door waits a minute at most, for
+// no call is checked without it. One that worked for some minutes comes back at once, however often it ended before.
+func TestTheWaitOfAModuleThatDiesAgainAndAgain(t *testing.T) {
+	const m = time.Minute
+	for name, c := range map[string]struct {
+		module string
+		runs   time.Duration
+		want   []time.Duration
+	}{
+		"it dies after half a minute":    {"echo", m / 2, []time.Duration{0, 0, m, 2 * m, 4 * m, 8 * m, 16 * m, 30 * m, 30 * m}},
+		"the program with the door does": {module.HostName, m / 2, []time.Duration{0, 0, m, m, m, m}},
+		"it works for ten minutes":       {"echo", 10 * m, []time.Duration{0, 0, 0, 0, 0}},
+	} {
+		rec := Record{Components: []Component{{Name: c.module, Version: "1.0.0", Program: echoBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}
+		r := newRig(t, rec, nil)
+		told := make(chan bool, 1)
+		r.tune = func(s *SuperviseConfig) { s.Down = func(_, _ string, broken bool) { told <- broken } }
+		r.start()
+		var waits []time.Duration
+		for range c.want {
+			r.c.Advance(c.runs)
+			n := r.procs.Started(echoBin)
+			r.procs.Last(echoBin).Crash(2, "out of memory")
+			broken, wait := <-told, time.Duration(0)
+			for ; r.procs.Started(echoBin) == n; wait += m / 2 {
+				if wait > time.Hour {
+					t.Fatalf("%s: it never starts again", name)
+				}
+				r.c.Advance(m / 2)
+				r.sup.Tick()
+			}
+			if waits = append(waits, wait); broken != (wait > 0) {
+				t.Errorf("%s: a wait of %v is told broken %v", name, wait, broken)
 			}
 		}
-	}
-	r.start()
-	starts := func() int { return r.procs.Started(echoBin) }
-	var waits []time.Duration
-	for range 9 {
-		r.c.Advance(30 * time.Second) // it dies half a minute after its start
-		n := starts()
-		r.procs.Last(echoBin).Crash(2, "out of memory")
-		broken, wait := <-told, time.Duration(0)
-		for ; starts() == n; wait += 30 * time.Second {
-			if wait > 2*time.Hour {
-				t.Fatal("it never starts again")
-			}
-			r.c.Advance(30 * time.Second)
-			r.sup.Tick()
+		if !slices.Equal(waits, c.want) {
+			t.Errorf("%s: the waits before the next start: %v; want %v", name, waits, c.want)
 		}
-		if waits = append(waits, wait); broken != (wait > 0) {
-			t.Errorf("a wait of %v is told broken %v", wait, broken)
-		}
-	}
-	m := time.Minute
-	if want := []time.Duration{0, 0, m, 2 * m, 4 * m, 8 * m, 16 * m, 30 * m, 30 * m}; !slices.Equal(waits, want) {
-		t.Errorf("the waits before the next start: %v; want %v", waits, want)
 	}
 }

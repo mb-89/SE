@@ -74,7 +74,7 @@ type SuperviseConfig struct {
 const (
 	startingWait = 200 * time.Millisecond // a request waits this long for a module that starts
 	faultWindow  = time.Minute            // three crashes of the hub within it hold back its next start
-	soundRun     = time.Hour              // a module that ran for so long is sound: its faults before count no more
+	soundRun     = 5 * time.Minute        // a module that ran for so long is sound: its faults before count no more
 	brokenFor    = time.Minute            // a broken module waits this long before the next start, and twice as long after each further fault
 	brokenMost   = 30 * time.Minute       // the longest of these waits
 	maxFaults    = 3
@@ -91,7 +91,11 @@ func heldWait(held int) time.Duration {
 }
 
 // brokenWait gives the wait of a module after faults in a row: a cause that stays, such as too little memory, costs less each time.
-func brokenWait(faults int) time.Duration {
+// The program with the door never waits longer than the first time: no call of any project is checked without it.
+func brokenWait(name string, faults int) time.Duration {
+	if name == module.HostName {
+		return brokenFor
+	}
 	return min(brokenFor<<min(faults-maxFaults, 8), brokenMost)
 }
 
@@ -325,7 +329,7 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 	m.faults++
 	broken := m.broken()
 	if broken {
-		m.next = now.Add(brokenWait(m.faults))
+		m.next = now.Add(brokenWait(m.comp.Name, m.faults))
 	} else {
 		s.start(m)
 	}
