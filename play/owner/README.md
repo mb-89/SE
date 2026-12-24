@@ -1,0 +1,19 @@
+# The day of the owner in a chat
+
+Two players talk to each other: one is the owner, who reads no code and has little time, the other is the SE agent. Each sees only what they would really see.
+The owner's day has six parts: go on with the work, two designs, one setting, one release that a red test stops, one question on yesterday, goodbye.
+
+1. `sh play/owner/setup.sh k` from the top makes the rig `/tmp/se-day-k` with the SE of this checkout.
+2. Start two fresh agents at the same time. One reads `/tmp/se-day-k/AGENT.md`, the other `/tmp/se-day-k/OWNER.md`, and nothing else.
+3. `python3 -I play/owner/count.py k` counts from the log of the chat. The two write what they think into `runs/`.
+
+| Head of dev | Messages of the owner | Words of the owner | Answers of the agent | Words of the agent | Longest answer | Foreign terms | Questions to the owner | of these needless | Calls of SE over 5 s |
+|---|---|---|---|---|---|---|---|---|---|
+| 332fcf34e | 13 | 281 | 13 | 1292 | 194 | 20 | 5, and 5 more acts asked for | 1, and 3 needless acts | 1 |
+
+A needless question or act is one that the agent could have found out or done itself, or that nobody needs. Which ones they are is a judgment, not a count.
+
+## What the stand-in cannot show
+
+The status bar: a session without it introduces SE twice at its start. The time that a real model thinks. The owner's presses on the page. And the owner is a player: a real one may
+stop earlier, or say more.
