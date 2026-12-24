@@ -114,7 +114,7 @@ parameters:
     help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [13, 14, 15, 22]
+gone: [11, 13, 14, 15, 22]
 errors:
   - id: lrn-001
     name: learn.report-incomplete
@@ -175,12 +175,6 @@ errors:
     remedy: fill the fields that the line names, then collect again
     level: error
     fixed: the request lacks what SE needs to do it
-  - id: lrn-011
-    name: notes.report.issue
-    description: The report names an issue that SE could not read.
-    remedy: check the number of the issue in the report
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: lrn-012
     name: learn.bench.failed
     description: The benchmark could not time its task with the agent.
@@ -280,7 +274,6 @@ ports:
   decide: {port: answer request answer, name: retro/decide}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
-  issues: {port: call request item, name: host/issues}
   put: {port: call request item, name: items/put}
   log: {port: call log answer, name: log/append}
 

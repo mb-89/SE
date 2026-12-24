@@ -99,7 +99,7 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Work queue"
-io: [] # the forge is the version control module's: Work writes issues through host/issues (MSG1.9); se-flow reads the cards
+io: [] # se-flow reads and writes the cards
 ports:
   packages: {port: out package, name: work/packages}
   plan: {port: out package, name: plan/schedule}
@@ -123,7 +123,6 @@ ports:
   query: {port: call request item, name: items/query}
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
-  issues: {port: call request item, name: host/issues}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

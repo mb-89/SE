@@ -79,11 +79,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "host/issues": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
   "hub/services": {
     "Kind": "request",
     "Type": "request",

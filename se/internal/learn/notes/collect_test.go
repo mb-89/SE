@@ -224,8 +224,7 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 	h.Done()
 }
 
-// C-T7: a collect with a package is the worker's field report (LN1.3): only the worker's notes, the issue found by
-// its title.
+// C-T7: a collect with a package is the worker's field report (LN1.3): only the worker's notes.
 func TestPackageCollectIsFieldReport(t *testing.T) {
 	f := files{}
 	h, _ := collectorOn(t, f, &msg.Note{ID: "n-3", Session: "w-12"}, &msg.Note{ID: "n-7", Session: "s-41"})
@@ -237,14 +236,7 @@ func TestPackageCollectIsFieldReport(t *testing.T) {
 	}
 	r.Entries = []Entry{learning("n-3")}
 	f[r.Path()] = r.Render()
-	list, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "read"}})
-	issues, _ := json.Marshal(map[string]any{"answer": []map[string]any{
-		{"type": "item", "v": 1, "path": "issues/11", "template": "issue", "hash": "x", "body": "",
-			"fields": map[string]any{"number": 11, "title": "WP-11 Other"}},
-		{"type": "item", "v": 1, "path": "issues/12", "template": "issue", "hash": "a1", "body": "the package",
-			"fields": map[string]any{"number": 12, "title": "WP-12 Rig"}}}})
-	h.Script(hubkit.Call{Name: "host/issues", Ask: list, Reply: issues}, putAt(t, r.Path(), "finding"),
-		issueRead(t, "the package"), issueWrite(t))
+	h.Script(putAt(t, r.Path(), "finding"))
 	h.Script(deletesOf(t, "n-3", "w-12")...)
 	collected(t, h, "work", collectAsk("", "WP-12", "w-12"))
 	if o := open(t, h); len(o) != 1 || o["n-7"] == nil {

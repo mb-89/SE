@@ -121,7 +121,7 @@ func (c *Collector) Collect(ask msg.Message) ([]msg.Message, error) {
 func (c *Collector) draft(target Report, notes []*msg.Note) ([]msg.Message, error) {
 	d, _ := Draft(target.Package, notes)
 	d.At = target.At
-	if _, err := c.rp.put(d); err != nil {
+	if err := c.rp.put(d); err != nil {
 		return nil, err
 	}
 	c.drafted[d.Path()] = true
@@ -145,11 +145,7 @@ func (c *Collector) file(target Report, notes []*msg.Note, data []byte) ([]msg.M
 		return nil, msg.Refuse(errid.NotesReportIncomplete, "the notes report "+r.Path()+" is not complete: "+
 			strings.Join(causes, "; "), fs[0].Expectation, "fill "+r.Path()+", then collect again")
 	}
-	issue := 0
-	if r.Package != "" {
-		issue = c.issueOf(r.Package)
-	}
-	if fs, err := c.rp.File(r, notes, issue); err != nil || len(fs) > 0 {
+	if fs, err := c.rp.File(r, notes); err != nil || len(fs) > 0 {
 		if err == nil {
 			err = msg.Refuse(errid.NotesReportIncomplete, fs[0].Cause, fs[0].Expectation, fs[0].Remedy)
 		}
@@ -158,38 +154,6 @@ func (c *Collector) file(target Report, notes []*msg.Note, data []byte) ([]msg.M
 	delete(c.drafted, r.Path())
 	return []msg.Message{&msg.Answer{Text: fmt.Sprintf("collected %s into %s",
 		count(len(notes), "note", "notes"), r.Path())}}, nil
-}
-
-// issueOf gives the number of the package issue of pkg: the issue whose title starts with the package id (IS1.1).
-// No forge, or no such issue, gives 0: the file alone (IF6.c).
-func (c *Collector) issueOf(pkg string) int {
-	a, err := c.rp.Port.Call(IssuesName, &msg.Request{Kind: IssuesName, Actor: "worker",
-		Args: map[string]any{"op": "read"}})
-	if err != nil {
-		return 0
-	}
-	for _, m := range a {
-		it, ok := m.(*msg.Item)
-		if !ok {
-			continue
-		}
-		title, _ := it.Fields["title"].(string)
-		if strings.HasPrefix(title, pkg+" ") {
-			return number(it.Fields["number"])
-		}
-	}
-	return 0
-}
-
-// number reads an issue number from item fields, which JSON may give as a float.
-func number(v any) int {
-	switch n := v.(type) {
-	case int:
-		return n
-	case float64:
-		return int(n)
-	}
-	return 0
 }
 
 // List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2).

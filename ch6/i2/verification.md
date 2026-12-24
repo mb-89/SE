@@ -326,7 +326,6 @@ The sentences and the generated contract tests each package must pass; they go o
 | VC2.3 | F4.b | - |
 | VC2.4 | F37.g | - |
 | VC2.6 | F37.a, F8.d | `ids/take` 3 |
-| VC3.1 | - | `host/issues` 5 |
 | VC3.3 | IF6.c, IF6.e | - |
 | IT2.1 | F63.a, F63.b, F63.e | - |
 | IT2.2 | F63.c, F63.d | - |
@@ -411,7 +410,6 @@ The sentences and the generated contract tests each package must pass; they go o
 | WQ1.2 | F7.a, F7.f | `next/get` 4 |
 | WQ1.3 | F7.c, F7.d | - |
 | WQ1.4 | F7.e | - |
-| WQ2.1 | - | `host/issues` 5 |
 | WQ2.3 | - | `guard/check` 5, `settings/effective` 3 |
 | WQ4.2 | C13 | `push/package` 4 |
 | WQ4.3 | C1.b | - |
@@ -434,7 +432,6 @@ The sentences and the generated contract tests each package must pass; they go o
 | LN2.1 | F22.a | `log/read` 2, `session/events` 3 |
 | LN2.2 | F22.h | `retro/run` 2 |
 | LN2.3 | F22.d | - |
-| LN2.4 | - | `host/issues` 5 |
 | LN2.5 | F22.f | - |
 | LN2.6 | F22.g | - |
 | LN2.7 | F22.i | - |

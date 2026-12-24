@@ -892,21 +892,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "host/issues": {
-	asks:    "request"
-	answers: "item"
-	does:    "reads and writes the host's issues and pull requests, with conditional requests (IF6); a write with hash is refused when the body changed since the caller read it; label adds and removes labels; comment adds a comment"
-	assume: args: close({
-		op:      "read" | "write" | "label" | "comment"
-		number?: int & >0
-		body?:   string
-		hash?:   #Text      // write: the hash of the body the caller read (the item's hash)
-		add?:    [...#Text] // label: the labels to add
-		remove?: [...#Text] // label: the labels to remove
-	})
-	guarantee: #Item
-}
-
 #requests: "log/append": {
 	asks:      "log"
 	answers:   "answer"
