@@ -19,7 +19,7 @@
   serves: [S3.2.r1]
   proof:
     - internal/process/part::TestTheStepsNameANewChangeRequest
-    - process/pages/process::TestTheChangeRequestsOfAStepAreOnThePage
+    - internal/pages/process::TestTheChangeRequestsOfAStepAreOnThePage
 - id: S3.2.u1.e3
   source: stories/story-03.2-feed-forward-a-late-idea.md
   text: 'session: /se:note check whether the cold start test needs a climate chamber # expect: says "noted"; nothing else happens, and the work goes on'
