@@ -6,7 +6,6 @@ package frame
 import (
 	"cmp"
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -71,9 +70,6 @@ type Frame struct {
 // writer is the element that writes the vault and removes a failed page.
 const writer = "PG1 Pages"
 
-// StyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
-const StyleBranch = sio.ObsStyleBranch
-
 // Snippet is the CSS snippet of the vault (F13): the band shows nothing technical. obs-html on its provisional
 // branch shows the live status in the band and has no option to move it into the menu; this rule hides it there.
 const Snippet = "/* SE (PG1.1, F13): nothing technical in the band; the live status waits for its place in the menu. */\n" +
@@ -84,11 +80,7 @@ const snippetName = "se-band"
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 // Own gives a path in the temp folder that no other page has, also one that another project makes at the same time.
-func (f Frame) Own() string {
-	var name [8]byte
-	_, _ = rand.Read(name[:]) // it never fails (crypto/rand)
-	return filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
-}
+func (f Frame) Own() string { return filepath.Join(f.Temp, "se-page-"+rand.Text()) }
 
 func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprintf(format, a...)} }
 
@@ -186,7 +178,7 @@ func CheckStyle(files sio.Files, dir string) error {
 	for _, f := range []string{"style.css", "assets.json"} {
 		if _, err := files.Read(filepath.Join(dir, f)); errors.Is(err, sio.ErrNotFound) {
 			return refuse("the style folder %s has no %s; remedy: check out obs-html-style-generic on the branch %s "+
-				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, StyleBranch, StyleBranch)
+				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, sio.ObsStyleBranch, sio.ObsStyleBranch)
 		} else if err != nil {
 			return err
 		}

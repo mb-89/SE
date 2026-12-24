@@ -31,7 +31,6 @@ const placesFile = "places.json"
 
 // CopyResult is what became of one copy: its authors, or why it was refused.
 type CopyResult struct {
-	Index   int
 	Authors []string
 	Refusal string
 }
@@ -82,7 +81,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (rep Report, err error) {
 	conflicts := map[string]bool{}
 	for i, c := range copies {
 		items, authors, err := readCopy(check, p, c)
-		cr := CopyResult{Index: i, Authors: authors}
+		cr := CopyResult{Authors: authors}
 		if err != nil {
 			var r *sio.Refused
 			if !errors.As(err, &r) {
