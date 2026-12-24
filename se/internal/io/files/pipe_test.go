@@ -33,3 +33,14 @@ func TestRealReadOfAPipeIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A file that is too large to keep in the memory is a file: it is read.
+func TestRealReadOfALargeFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "large"), make([]byte, biggest+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := (Real{Root: dir, Memory: NewMemory()}).Read("large"); err != nil || len(b) != biggest+1 {
+		t.Errorf("a read of a large file gives %d bytes, %v", len(b), err)
+	}
+}

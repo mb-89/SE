@@ -150,11 +150,14 @@ func (r Real) Read(p string) ([]byte, error) {
 	}
 	full := r.full(q, a)
 	var b []byte
-	if r.Memory == nil { // the hub's own files are no files of a project
+	switch {
+	case r.Memory == nil: // the hub's own files are no files of a project
 		b, err = ReadWhole(full)
-	} else if fi, bad := os.Stat(full); bad == nil && a == repo && !fi.Mode().IsRegular() && !fi.IsDir() {
-		return nil, &sio.Refused{Msg: p + " is no regular file"} // a read of a pipe, or of a link to one, waits for ever
-	} else {
+	case a == repo:
+		if b, err = r.Memory.readFile(full, r.patient); errors.Is(err, errNoFile) {
+			return nil, &sio.Refused{Msg: p + " is no regular file"}
+		}
+	default:
 		b, err = r.Memory.read(full, r.patient)
 	}
 	if errors.Is(err, os.ErrNotExist) {

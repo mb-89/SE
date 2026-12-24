@@ -166,8 +166,21 @@ func stamp(full string) (s Stamp, ok bool, err error) {
 	return s, true, nil
 }
 
-// read gives the bytes of the file at full: from the memory while its stamp is the same, else from the disk.
+// errNoFile says that a pipe or a device stands there, or a link to one: a read of it can wait for ever.
+var errNoFile = errors.New("no regular file")
+
+// read is readFile, and reads a pipe or a device too.
 func (m *Memory) read(full string, patient bool) ([]byte, error) {
+	b, err := m.readFile(full, patient)
+	if errors.Is(err, errNoFile) {
+		return ReadWhole(full)
+	}
+	return b, err
+}
+
+// readFile gives the bytes of the file at full: from the memory while its stamp is the same, else from the disk. A pipe or a device is
+// errNoFile.
+func (m *Memory) readFile(full string, patient bool) ([]byte, error) {
 	at := time.Now().UnixNano() // before the stamp and the bytes: a change after it gives a new stamp
 	s, ok, err := stamp(full)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -177,6 +190,9 @@ func (m *Memory) read(full string, patient bool) ([]byte, error) {
 		return nil, err
 	}
 	if !ok {
+		if fi, err := os.Stat(full); err == nil && !fi.Mode().IsRegular() && !fi.IsDir() { // else it is too large to keep, or the open says what is wrong
+			return nil, errNoFile
+		}
 		return ReadWhole(full)
 	}
 	k, was := m.get(full)
@@ -191,7 +207,7 @@ func (m *Memory) read(full string, patient bool) ([]byte, error) {
 	}
 	if rest := s.young(at); patient && rest >= 0 && rest <= tick {
 		time.Sleep(rest + time.Millisecond)
-		return m.read(full, false)
+		return m.readFile(full, false)
 	}
 	b, err := ReadWhole(full)
 	if err == nil && int64(len(b)) == s.Size {
