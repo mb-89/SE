@@ -242,7 +242,7 @@
  {
   "id": "S12.u7.e2",
   "source": "stories/story-12-run-the-build-in-streams.md",
-  "text": "page: cockpit: on gate 6, open the review # expect: each backlogged item with its reason, and per item: \"Keep backlogged\" or \"Work on it\"",
+  "text": "page: cockpit: open the issue of gate 6 # expect: each backlogged item with its reason and its two answers, \"it stays\" or \"into the work\", and the line to write for the second",
   "serves": [
    "S12.r7"
   ],
@@ -266,7 +266,7 @@
  {
   "id": "S12.u7.e3",
   "source": "stories/story-12-run-the-build-in-streams.md",
-  "text": "page: cockpit: on gate 6, press \"Bless\" # expect: refused while an item has no answer",
+  "text": "page: cockpit: on the issue of gate 6, press \"Bless\" # expect: the gate is passed, and each item stays in the backlog but those that the bless forwards to an issue",
   "serves": [
    "S12.r7"
   ],

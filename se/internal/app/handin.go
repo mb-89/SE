@@ -109,12 +109,12 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if !ownTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
-	items, err := backlogged(x)
+	items, err := backlogged(x, s)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	for _, it := range items {
-		says += "\nin the backlog, and it stays there: " + strings.TrimSpace(it.ID+" "+it.Title) + ", " + cmp.Or(it.Reason, "no reason given")
+		says += "\nin the backlog, and it stays there: " + it.says() + ", " + cmp.Or(it.Reason, "no reason given")
 	}
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
@@ -133,7 +133,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	items, err := backlogged(x)
+	items, err := backlogged(x, s)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +159,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	if len(items) > 0 {
 		b.WriteString("\n### Open points\n\n| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 		for i, it := range items {
-			b.WriteString(row("OP"+strconv.Itoa(i+1), it.ID+" "+it.Title+" is in the backlog ("+it.Path+")", cmp.Or(it.Reason, "no reason given"), "decision", "`it stays` or `into the work`", "it stays", ""))
+			b.WriteString(row("OP"+strconv.Itoa(i+1), it.says()+" is in the backlog ("+it.Where+")", "Reason: "+cmp.Or(it.Reason, "no reason given"), "decision", it.ways(), "it stays", ""))
 		}
 	}
 	b.WriteString("\nBottom line: the reviewer says " + said.Word + ". " + smallFix + "\n")
@@ -170,25 +170,59 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 // stands in the bottom line, which the page shows at the top; a chapter is folded there.
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
 
-// backlogged gives the items of the project that are in the backlog.
-func backlogged(x sio.IO) ([]state.Item, error) {
+// parked is a thing in the backlog: an item with its file, or an open point that the review of an earlier gate sent there.
+type parked struct{ Name, What, Where, Reason string }
+
+// says names the thing for the person.
+func (p parked) says() string { return strings.TrimSpace(p.Name + " " + p.What) }
+
+// ways are the two answers to a thing in the backlog, each with what the person does for it (F53.d).
+func (p parked) ways() string {
+	return "`it stays`: a plain bless. `into the work`: bless with the line \"forward to #12: work on " + p.Name + "\", where 12 is an open issue that you have not blessed yet. " +
+		"Does no issue fit? Bless, and say in the chat: \"take " + p.Name + " out of the backlog\""
+}
+
+// backlogged gives what is in the backlog at the gate g: the items of the project, and the points that the reviews of earlier gates
+// sent there. A point is gone once a preparation says that it is done or dropped.
+func backlogged(x sio.IO, g state.Step) ([]parked, error) {
+	items, err := checks.Backlog(x)
+	if err != nil {
+		return nil, err
+	}
+	var out []parked
+	for _, it := range items {
+		out = append(out, parked{it.ID, it.Title, it.Path, it.Reason})
+	}
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}
-	dirs := []string{"docs"}
+	preps := ""
 	for _, s := range model {
-		dirs = append(dirs, s.Owns...)
-	}
-	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
-	seen := map[string]bool{}
-	return slices.DeleteFunc(all, func(it state.Item) bool {
-		if seen[it.Path] {
-			return true
+		if _, ok := gateOf(model, s); ok {
+			text, err := outputOf(x, s)
+			if err != nil {
+				return nil, err
+			}
+			preps += text + "\n"
 		}
-		seen[it.Path] = true
-		return false
-	}), err
+	}
+	for _, e := range model {
+		if chapterNumber(e) == 0 || chapterNumber(e) >= chapterNumber(g) {
+			continue
+		}
+		report, err := outputOf(x, e)
+		if err != nil {
+			return nil, err
+		}
+		ps, _ := wstate.Points(report)
+		for _, p := range ps {
+			if w := becameOf(preps, e.ID, p.ID); p.Disposition == "backlog" && w != "done" && w != "dropped" {
+				out = append(out, parked{e.ID + " " + p.ID, p.Point, state.Places(e), p.Problem})
+			}
+		}
+	}
+	return out, nil
 }
 
 // outputOf gives the text of what the step wrote.

@@ -15,7 +15,7 @@ import (
 	"se/internal/testkit/outputs"
 )
 
-// twoGates is a process of two chapters, each a step with its gate preparation and its gate.
+// twoGates is a process of three chapters, each a step with its gate preparation and its gate.
 const twoGates = `package model
 uses: {
 	"5.1": #Step & {owns: ["ch5/a/"]}
@@ -24,6 +24,9 @@ uses: {
 	"6.1": #Step & {inputs: ["5.1"], owns: ["ch6/a/"]}
 	"6.2": #Step & {inputs: ["6.1"], owns: ["ch6/gate-prep/"]}
 	"gate-6": #Step & {kind: "gate", inputs: ["6.2"], owns: ["ch6/gate/"], holds: [{in: "ch6/gate/", verdict: true}]}
+	"7.1": #Step & {inputs: ["6.1"], owns: ["ch7/a/"]}
+	"7.2": #Step & {inputs: ["7.1"], owns: ["ch7/gate-prep/"]}
+	"gate-7": #Step & {kind: "gate", inputs: ["7.2"], owns: ["ch7/gate/"], holds: [{in: "ch7/gate/", verdict: true}]}
 }
 `
 
@@ -97,7 +100,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
-		`| CH1 | medium: point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
+		`| CH1 | medium: point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | Reason: no customer asks | decision | `it stays`: a plain bless. `into the work`: bless with the line \"forward to #12: work on F12\", where 12 is an open issue that you have not blessed yet. Does no issue fit? Bless, and say in the chat: \"take F12 out of the backlog\" | it stays |  |",
 		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
@@ -242,6 +245,55 @@ func TestThePointsOfAGateReachTheirPlace(t *testing.T) {
 	if code, out, errs := run(x, "", "state"); code != 0 || !strings.Contains(out, "\ngate-5: waits for the bless of the person") {
 		t.Errorf("se state: %d %q %q", code, out, errs)
 	}
+}
+
+// serves: F53.d, F61.e
+// Each gate asks for all that is in the backlog: each item wherever its file is, and each point that the review of an earlier gate sent
+// there. A point is gone once a later preparation says that it is done or dropped.
+func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
+	x, write := gates(t, nil, true)
+	item := func(id string) string {
+		return "---\nid: " + id + "\ntitle: Title of " + id + "\nstate: backlogged\nreason: later\n---\nText.\n"
+	}
+	write("requirements/f12.md", item("F12"))
+	write("docs/f13.md", item("F13"))
+	write("requirements/f14.md", strings.Replace(item("F14"), "state: backlogged\n", "", 1))
+	if _, err := x.VCS.Commit("items", nil, []string{"requirements/f12.md", "docs/f13.md", "requirements/f14.md"}); err != nil {
+		t.Fatal(err)
+	}
+	through := func(ch, prep string, points ...string) string {
+		t.Helper()
+		write("ch"+ch+"/a/a.md", "the text of the chapter "+ch)
+		ends(t, x, "", ch+".1", "committed")
+		write("ch"+ch+"/gate-prep/p.md", "the chapter is handed over\n"+prep)
+		ends(t, x, "", ch+".2", "committed")
+		write("ch"+ch+"/gate/r.md", ch+" "+review("passed", points...))
+		ends(t, x, "", "gate-"+ch, "as an issue")
+		b, err := x.Files.Read(".se/issues/gate-" + ch + ".md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		blesses(t, x, "gate-"+ch)
+		_, asks, _ := strings.Cut(string(b), "### Open points")
+		return asks
+	}
+	has := func(gate, asks string, want bool, texts ...string) {
+		t.Helper()
+		for _, w := range texts {
+			if strings.Contains(asks, w) != want {
+				t.Errorf("%s asks for %q: %v, want %v:\n%s", gate, w, !want, want, asks)
+			}
+		}
+	}
+	const pays, unit = "gate-5 OP1 who pays is in the backlog (ch5/gate/)", "gate-5 OP2 the unit is in the backlog (ch5/gate/)"
+	five := through("5", "", "who pays", "backlog", "the unit", "backlog")
+	has("gate-5", five, true, "F12 Title of F12 is in the backlog (requirements/f12.md)", "F13 Title of F13 is in the backlog (docs/f13.md)")
+	has("gate-5", five, false, "F14", "who pays") // the points of its own review stand under Choices
+	six := through("6", "")
+	has("gate-6", six, true, "F12 ", pays, unit, `forward to #12: work on gate-5 OP1`)
+	seven := through("7", "Points from earlier chapters\n- gate-5 OP1: done, in ch7/a/a.md")
+	has("gate-7", seven, true, "F12 ", unit)
+	has("gate-7", seven, false, pays)
 }
 
 // review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.

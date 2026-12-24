@@ -45,7 +45,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if refused != nil {
 			return *refused
 		}
-		if a := unsettled(x, s); a != nil {
+		if a := unsettled(x, s, model); a != nil {
 			return *a
 		}
 		late, refused := reviewed(x, s, model)

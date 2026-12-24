@@ -57,6 +57,9 @@ In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
   command that does the same.
 - Are you a worker or an integrator of the flow already? Then stay in that role, and follow its steps.
+- A line such as `forward to #12: work on F12` in the bless of a gate is the person's word to take F12 out of the backlog. The agent of
+  issue 12 does it, on the branch of that issue: it takes the lines `state: backlogged` and `reason:` out of the file of F12. When the
+  person says it in the chat, make an issue for it. Take nothing out of the backlog without such a word.
 - What SE itself finds, such as a conflict or a broken state, still counts: name it, and act on its remedy.
 
 In a repository with work in it that is not SE's (the session start says `mode: foreign project`):

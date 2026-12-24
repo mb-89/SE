@@ -77,9 +77,9 @@ link F12 from the design of F3
 ```page
 cockpit: open the process view
 # expect: the iteration's chapters and steps, the step in work, and each gate with its state
-cockpit: on gate 6, open the review
-# expect: each backlogged item with its reason, and per item: "Keep backlogged" or "Work on it"
-cockpit: on gate 6, press "Bless"
-# expect: refused while an item has no answer
+cockpit: open the issue of gate 6
+# expect: each backlogged item with its reason and its two answers, "it stays" or "into the work", and the line to write for the second
+cockpit: on the issue of gate 6, press "Bless"
+# expect: the gate is passed, and each item stays in the backlog but those that the bless forwards to an issue
 ```
 The gate verdict is a reserved act (F61, F64): you bless the issue of the gate in the cockpit. There is no `se gate`.

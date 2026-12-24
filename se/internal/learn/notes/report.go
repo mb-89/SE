@@ -246,6 +246,52 @@ func (r Report) Render() string {
 	return b.String()
 }
 
+// With gives the file of a report with an empty entry for each of the notes ids, before the table of the open points. All that
+// stands in the file stays byte for byte; an empty file is the draft of r.
+func (r Report) With(file []byte, ids []string) ([]byte, error) {
+	if len(file) == 0 {
+		for _, id := range ids {
+			r.Entries = append(r.Entries, Entry{Note: id})
+		}
+		return []byte(r.Render()), nil
+	}
+	head, body, ok := strings.Cut(string(file), "\n---\n")
+	var f front
+	if !ok || yaml.Unmarshal([]byte(strings.TrimPrefix(head, "---\n")), &f) != nil {
+		return nil, parseRefusal(0, "has no front matter")
+	}
+	lines := strings.Split(head, "\n")
+	at := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "notes:") })
+	switch {
+	case at < 0:
+		at, lines = len(lines), append(lines, "notes:")
+	case strings.TrimSpace(strings.TrimPrefix(lines[at], "notes:")) != "": // a list on one line, as [] or [n-1]
+		lines[at] = "notes:"
+		for i, id := range f.Notes {
+			lines = slices.Insert(lines, at+1+i, "    - "+id)
+		}
+	}
+	indent := "    "
+	for at++; at < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[at]), "- "); at++ {
+		indent, _, _ = strings.Cut(lines[at], "- ")
+	}
+	text := ""
+	for i, id := range ids {
+		lines = slices.Insert(lines, at+i, indent+"- "+id)
+		text += "## " + id + "\n\ndisposition:\n\n"
+	}
+	rows := strings.SplitAfter(body, "\n")
+	if i := slices.IndexFunc(rows, func(l string) bool { return strings.TrimSpace(l) == "## "+msg.PointsHeading }); i >= 0 {
+		body = strings.Join(rows[:i], "") + text + strings.Join(rows[i:], "")
+	} else {
+		if body != "" && !strings.HasSuffix(body, "\n") {
+			body += "\n"
+		}
+		body += "\n" + strings.TrimSuffix(text, "\n")
+	}
+	return []byte(strings.Join(lines, "\n") + "\n---\n" + body), nil
+}
+
 // fieldOrder gives the fields of e: those its disposition needs, in the table's order, then the others, sorted.
 func fieldOrder(e Entry) []string {
 	var out []string

@@ -54,7 +54,8 @@ func refuses(t *testing.T, x sio.IO, stdin, step string, texts ...string) {
 
 // F61.g: the preparation of a gate ends only when each open note has its answer. SE names them all at once and drafts their
 // report; a blank answer is none. The report holds no text of a note, goes into the commit, and the notes are gone after it.
-// An open question is handed over, and the gate passes only when the report of the reviewer names it.
+// An open question is handed over, and the gate passes only when the table of the report has a row for it: a sentence that names it
+// gives it no place to go.
 func TestOpenNotesBlockTheGate(t *testing.T) {
 	open := map[string]string{"n-1": "the pump is loud", "n-2": "who pays the licence?"}
 	x, write := gates(t, open, true)
@@ -84,7 +85,7 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	}
 	refuses(t, x, "", "5.2", `the entry n-1 has the disposition ""`, `the entry n-2 has the disposition ""`)
 	filled := strings.Replace(string(b), "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped\nreason: a new pump comes", 1)
-	filled = strings.Replace(filled, "## n-2\n\ndisposition:", "## n-2\n\ndisposition: open point\npoint: who pays\nproblem: no budget names it\nneeds: decision\nwhy_not: we pay or the customer pays\nproposal: the customer pays\ncriticality: high", 1)
+	filled = strings.Replace(filled, "## n-2\n\ndisposition:", "## n-2\n\ndisposition: open point\npoint: who pays\nproblem: no budget names it\nneeds: decision\nwhy_not: we pay or the customer pays\nproposal: the customer pays\ncriticality: medium", 1)
 	write(report, filled)
 	refuses(t, x, "", "5.2", "does not hand over the open questions n-2")
 	if len(open) != 2 {
@@ -96,7 +97,9 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 		t.Errorf("the report is not in the commit (%v), or notes are left: %v", err, open)
 	}
 	write("ch5/gate/r.md", review("passed"))
-	refuses(t, x, "", "gate-5", "does not name the open questions n-2")
+	refuses(t, x, "", "gate-5", "has no row in its table \"Open points\" for the open questions n-2")
+	write("ch5/gate/r.md", "The question n-2 is still open.\n"+review("passed", "who pays (n-21)?", "backlog"))
+	refuses(t, x, "", "gate-5", "has no row in its table \"Open points\" for the open questions n-2")
 	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", ""))
 	if code, _, errs := run(x, "", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no place to go") {
 		t.Fatalf("an open point with no place: %d %q", code, errs)
@@ -125,6 +128,33 @@ func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 	}
 }
 
+// serves: F61.g
+// What the person writes in the report of the notes stays there: a second preparation adds its notes, and changes nothing else.
+func TestTheWordsOfThePersonStayInTheNotesReport(t *testing.T) {
+	open := map[string]string{"n-1": "a word"}
+	x, write := gates(t, open, true)
+	const report = "docs/gates/notes-5.2.md"
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "handed over")
+	refuses(t, x, "", "5.2", "n-1: a word")
+	b, _ := x.Files.Read(report)
+	mine := strings.Replace(string(b), "Give each note", "I looked at these with Kim.\n\nGive each note", 1)
+	mine = strings.Replace(mine, "## n-1\n\ndisposition:", "## n-1\n\ndisposition: open point\npoint: who pays\nproblem: no budget names it\nneeds: decision\nwhy_not: we pay or the customer pays\nproposal: the customer pays\ncriticality: low", 1)
+	write(report, mine)
+	open["n-2"] = "another word"
+	refuses(t, x, "", "5.2", "n-2: another word")
+	b, _ = x.Files.Read(report)
+	for _, w := range []string{"I looked at these with Kim.\n\nGive each note", "criticality: low", "## n-2\n\ndisposition:\n", "- n-2\n"} {
+		if !strings.Contains(string(b), w) {
+			t.Errorf("the report lost %q:\n%s", w, b)
+		}
+	}
+	write(report, strings.Replace(string(b), "## n-2\n\ndisposition:", "## n-2\n\ndisposition: applied\nreason: it is in", 1))
+	write("ch5/gate-prep/p.md", "handed over; n-1 stays open")
+	ends(t, x, "", "5.2", "2 notes settled")
+}
+
 // F61.e: a point of gate 5 for chapter 6 comes back at the preparation of gate 6, with its state; one for chapter 7 does not.
 func TestPointsForALaterChapter(t *testing.T) {
 	x, write := gates(t, nil, true)
@@ -132,6 +162,10 @@ func TestPointsForALaterChapter(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
+	for _, to := range []string{"chapter 4", "chapter 5", "chapter 9"} { // nobody would ask for it again
+		write("ch5/gate/r.md", review("passed", "test the cold start", "chapter 6", "name the unit", to))
+		refuses(t, x, "", "gate-5", "OP2 of ch5/gate/ goes to "+to+", which is no later chapter with a gate")
+	}
 	write("ch5/gate/r.md", review("passed", "name the unit", "chapter 7", "test the cold start", "chapter 6"))
 	ends(t, x, "", "gate-5", "as an issue")
 	blesses(t, x, "gate-5")

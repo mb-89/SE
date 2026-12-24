@@ -42,38 +42,25 @@ func Items(x sio.IO) ([]state.Item, error) {
 	return out, nil
 }
 
-// Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
-// its id, its title and the reason. A missing folder holds none.
-func Backlog(f sio.Files, dirs []string) ([]state.Item, error) {
+// Backlog gives the items in the backlog, wherever their page stands in the project: the front matter of each names its id, its title and
+// the reason. The trace leaves them out, so they are read from the pages.
+func Backlog(x sio.IO) ([]state.Item, error) {
+	t := newRun(x)
 	var out []state.Item
-	for _, d := range dirs {
-		got, err := backlogIn(f, strings.TrimSuffix(d, "/"))
+	for _, p := range t.tree() {
+		if !strings.HasSuffix(p, ".md") {
+			continue
+		}
+		b, err := t.read(p)
+		if errors.Is(err, sio.ErrNotFound) { // deleted, and not committed yet
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, got...)
-	}
-	return out, nil
-}
-
-func backlogIn(f sio.Files, p string) ([]state.Item, error) {
-	if b, err := f.Read(p); err == nil {
-		keys, _ := state.FrontMatter(b)
-		if !strings.HasSuffix(p, ".md") || keys["id"] == "" || keys["state"] != "backlogged" {
-			return nil, nil
+		if keys, _ := state.FrontMatter(b); keys["id"] != "" && keys["state"] == "backlogged" {
+			out = append(out, state.Item{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]})
 		}
-		return []state.Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
 	}
-	names, err := f.List(p)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	dirs := make([]string, len(names))
-	for i, n := range names {
-		dirs[i] = p + "/" + n
-	}
-	return Backlog(f, dirs)
+	return out, t.broken
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/cli"
@@ -40,21 +41,27 @@ func chapterOf(g state.Step) string {
 	return ""
 }
 
+// chapterNumber gives the number of the chapter that the gate closes, 0 for a step that closes none.
+func chapterNumber(g state.Step) int {
+	n, _ := strconv.Atoi(chapterOf(g))
+	return n
+}
+
 // notesPath is the report of the notes that the preparation prep settles.
 func notesPath(prep string) string { return state.GateNotes + "notes-" + prep + ".md" }
 
-// settled gives the report of the notes at the preparation prep; an empty one when there is none.
-func settled(x sio.IO, prep string) (notes.Report, error) {
+// settled gives the report of the notes at the preparation prep, with its file; an empty one when there is none.
+func settled(x sio.IO, prep string) (r notes.Report, file []byte, err error) {
 	b, err := x.Files.Read(notesPath(prep))
 	if errors.Is(err, sio.ErrNotFound) {
-		return notes.Report{At: prep}, nil
+		return notes.Report{At: prep}, nil, nil
 	}
 	if err != nil {
-		return notes.Report{}, err
+		return notes.Report{}, nil, err
 	}
-	r, err := notes.Parse(string(b))
+	r, err = notes.Parse(string(b))
 	r.At = prep
-	return r, err
+	return r, b, err
 }
 
 // questions gives the notes of the report that stay an open question.
@@ -102,7 +109,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if err != nil {
 		return refuse("the open notes cannot be read ("+err.Error()+")", "se status starts SE")
 	}
-	r, err := settled(x, s.ID)
+	r, file, err := settled(x, s.ID)
 	if err != nil {
 		return refuse(notesPath(s.ID)+" cannot be read: "+why(err), "write it as SE drafted it")
 	}
@@ -113,13 +120,17 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		list = append(list, &msg.Note{ID: n.ID, Session: n.Session})
 		i := slices.IndexFunc(r.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
 		if i < 0 {
-			r.Entries, blank = append(r.Entries, notes.Entry{Note: n.ID}), append(blank, n.ID)
+			blank = append(blank, n.ID)
 			continue
 		}
 		now.Entries = append(now.Entries, r.Entries[i])
 	}
 	if len(blank) > 0 {
-		if err := x.Files.Write(notesPath(s.ID), []byte(r.Render()), process.ModuleName); err != nil {
+		b, err := r.With(file, blank)
+		if err == nil {
+			err = x.Files.Write(notesPath(s.ID), b, process.ModuleName)
+		}
+		if err != nil {
 			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
 		}
 	}
@@ -160,7 +171,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return refuse("the notes before "+g.ID+": "+strings.Join(causes, "; "), "fill "+notesPath(s.ID))
 	}
 	asks := questions(r)
-	if lack := slices.DeleteFunc(slices.Clone(asks), func(id string) bool { return strings.Contains(text, id) }); len(lack) > 0 {
+	if lack := slices.DeleteFunc(slices.Clone(asks), func(id string) bool { return hasName(text, id) }); len(lack) > 0 {
 		return refuse(state.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
 	}
 	if len(open) == 0 {
@@ -279,6 +290,23 @@ func count(n int, what string) string {
 // stateWord is what became of a point.
 var stateWord = regexp.MustCompile(`(?i)\b(done|dropped|open)\b`)
 
+// hasName says whether a text has the name of the note id as a word: n-2 is not in n-21.
+func hasName(text, id string) bool {
+	return regexp.MustCompile(`(?:^|[^A-Za-z0-9-])` + regexp.QuoteMeta(id) + `(?:[^A-Za-z0-9-]|$)`).MatchString(text)
+}
+
+// becameOf gives what a text says that became of the point of the gate on one line, "gate-5 OP2: done": done, dropped or open; "" for
+// nothing. The last line that says it counts.
+func becameOf(text, gate, point string) string {
+	form, out := regexp.MustCompile(`\b`+gate+`\b.*\b`+point+`\b`), ""
+	for _, l := range strings.Split(text, "\n") {
+		if w := stateWord.FindString(l); w != "" && form.MatchString(l) {
+			out = strings.ToLower(w)
+		}
+	}
+	return out
+}
+
 // earlier gives the points that the reports of the other gates send to the chapter and that text does not name with their
 // state on one line: "gate-5 OP2: ...".
 func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, error) {
@@ -296,8 +324,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 			if p.Chapter() != chapter {
 				continue
 			}
-			named := regexp.MustCompile(`\b` + g.ID + `\b.*\b` + p.ID + `\b`)
-			if !slices.ContainsFunc(strings.Split(text, "\n"), func(l string) bool { return named.MatchString(l) && stateWord.MatchString(l) }) {
+			if becameOf(text, g.ID, p.ID) == "" {
 				out = append(out, g.ID+" "+p.ID)
 			}
 		}
@@ -305,8 +332,9 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 	return out, nil
 }
 
-// unsettled refuses the end of a gate whose report does not name an open question of the notes.
-func unsettled(x sio.IO, g state.Step) *cli.Answer {
+// unsettled refuses the end of a gate whose report leaves something behind that nobody would ask for again: an open question of the
+// notes with no row in the table, and a point for a chapter that is no later one or has no gate.
+func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 	if p, _, _ := wstate.Proposal(g.Holds, x.Files); !g.Gate || p.Word == wstate.Failed {
 		return nil
 	}
@@ -318,21 +346,30 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 	if err != nil {
 		return refuse("its report cannot be read ("+err.Error()+")", "check "+state.Places(g))
 	}
+	points, _ := wstate.Points(report)
+	for _, p := range points {
+		later := func(o state.Step) bool { return chapterOf(o) == p.Chapter() && chapterNumber(o) > chapterNumber(g) }
+		if p.Chapter() != "" && chapterNumber(g) > 0 && !slices.ContainsFunc(model, later) {
+			return refuse(p.ID+" of "+state.Places(g)+" goes to "+p.Disposition+", which is no later chapter with a gate, so nobody would ask for it again", "name a later chapter that has a gate, an issue or backlog")
+		}
+	}
 	var lack []string
 	for _, in := range g.Inputs {
-		r, err := settled(x, in)
+		r, _, err := settled(x, in)
 		if err != nil {
 			return refuse(notesPath(in)+" cannot be read: "+why(err), "write it as SE drafted it")
 		}
 		for _, id := range questions(r) {
-			if !strings.Contains(report, id) {
+			if !slices.ContainsFunc(points, func(p msg.OpenPoint) bool {
+				return hasName(strings.Join([]string{p.Point, p.Problem, p.WhyNot, p.Proposal}, " | "), id)
+			}) {
 				lack = append(lack, id)
 			}
 		}
 	}
 	if len(lack) > 0 {
-		return refuse(state.Places(g)+" does not name the open questions "+strings.Join(lack, ", "),
-			`write each into the table "Open points" with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
+		return refuse(state.Places(g)+" has no row in its table \"Open points\" for the open questions "+strings.Join(lack, ", "),
+			`write a row for each with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
 	}
 	return nil
 }
