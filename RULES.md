@@ -20,7 +20,7 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   card, it does not gate it. The card is blocked by the card it depends on, or a blocker of one of the next milestones.
 - **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault.
   A vault is Markdown notes, built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
-  obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.
+  obs-html are accepted dependencies, Python and uv included, until the Go port replaces them.
   A handover is also published as a private artifact, so that it is not lost.
 - **Bottom line up front, then progressive disclosure.** A document opens with its bottom line at the very top:
   the verdict and the actions. Then it goes over the whole matter again, with more detail on each pass. A reader
@@ -54,7 +54,7 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   note, no order, until they say to act on it.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
-- **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
+- **One language.** Everything SE ships or tests is Go. obs and obs-html are the one accepted exception (above).
 - **Three kinds of agents run the work, each a session of its own that the person sees.** The dispatcher is the one the
   person talks to. It starts one integrator for each repository with work, and the integrator starts a worker for each
   card. Their steps are se-flow's: the MCP tool `how` of the server flow gives them. A worker starts no agent of its own.
@@ -62,7 +62,7 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   workers, the runs on API credits and the merge. A design starts, and an output goes into main, after the yes of the person.
   Either goes by the rule where its checks are green and the person would notice nothing (`by_rule` and `visible` in
   `flow.yaml`).
-- **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
+- **Harness-neutral.** SE depends on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
 - **No human tests**, TDD always.
 - Simple technical English (ASD-STE100), sentences of at most 25 words. Each fact once. No ASCII diagrams.
@@ -71,7 +71,7 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   the corporate side in anything public; describe its ideas generically.
 - No markers of the author's guesses in documents (F32.f): an open matter is an open point; else we are the source.
 - Permanent documents get nothing that only organizes temporary work.
-- Ask the person before a push or a pull request. A worker of the flow pushes the branch of its card without asking. Gate preparation commits may go to `concept-research`.
+- Ask the person before a push or a pull request. A worker of the flow pushes the branch of its card without asking.
 - Prior art means a real online search, with a link and a date per option.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
 - Gate verdicts: pass; pass once the blocking points are closed; or fail. Blocking is impact H, or impact M with difficulty H.

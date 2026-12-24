@@ -7,8 +7,7 @@ measures.
 
 - **Many by default.** Where something can be one or many (workers, integrators, processes, files, copies, hosts,
   sessions), build for many and configure one. Exactly one is a decision with its reason written down. Changing one
-  into many later means changing everything built on the one. On 20 Dec one runner, one contract file and one
-  module host each cost a card to undo (RUN5, MOD2).
+  into many later means changing everything built on the one.
   The overhaul reports each place with a fixed count of one and no written reason.
 - **Batch by default.** Before doing something item by item, ask: can it be batched? Is there a batch mechanism
   (a batch API, one request for many items, one write for many changes)? If yes, use it. If no, decide whether to
