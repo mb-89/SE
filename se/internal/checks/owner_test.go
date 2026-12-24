@@ -391,6 +391,38 @@ func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	}
 }
 
+// Of a manifest all findings rest on the folders of its module and on the errors that it names. An edit of any other line, such as a help
+// text, checks no other file; before, it checked the whole project.
+func TestOwnerAsksWhatAManifestSays(t *testing.T) {
+	const manifest = "template: manifest/1\nelement: Fees\n"
+	w := newOwned(t, map[string]string{"modules.yaml": "format: modules/1\nmodule: []\n", "src/module.yaml": manifest, "src/f.go": "package src\n", "more/g.go": "package more\n", "docs/a.md": "A.\n"})
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 more/g.go"}) {
+		t.Fatalf("at the start: %v", got)
+	}
+	for _, c := range []struct {
+		name, text string
+		all        bool
+		open       []string
+	}{
+		{"a help text", manifest + "help: What a stay costs.\n", false, []string{"chk-028 more/g.go"}},
+		{"another help text", manifest + "help: What a day costs.\n", false, []string{"chk-028 more/g.go"}},
+		{"a folder", manifest + "help: What a day costs.\ncode: [src, more]\n", true, []string{}},
+		{"an error", manifest + "code: [src, more]\nrules:\n  - name: fee.none\n", true, []string{}},
+		{"no folder", manifest, true, []string{"chk-028 more/g.go"}},
+		{"no manifest", "", true, []string{"chk-028 the code"}},
+	} {
+		_ = w.disk().Seed("docs/a.md", []byte(c.name+"\n")) // the owner tells of one file at least
+		w.src.Emit("docs/a.md")
+		got := w.edit("src/module.yaml", c.text)
+		if all := slices.Contains(got, "src/f.go"); all != c.all {
+			t.Errorf("%s: checked %v; want the whole project: %v", c.name, got, c.all)
+		}
+		if got, want := w.open(), w.tree(); !slices.Equal(got, want) || !slices.Equal(got, c.open) && len(got)+len(c.open) > 0 {
+			t.Errorf("%s: the open findings are %v; a check of the tree gives %v; want %v", c.name, got, want, c.open)
+		}
+	}
+}
+
 // chk-028: all code with no serves line is one finding while the project has no item, and one for each file from the first
 // item on.
 func TestOwnerFollowsTheFirstItem(t *testing.T) {

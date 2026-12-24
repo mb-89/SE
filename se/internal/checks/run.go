@@ -444,28 +444,37 @@ func (t *checkRun) element(p string) []Module {
 	if err != nil {
 		return nil
 	}
+	mods, errs := elementOf(p, b)
+	for _, name := range errs {
+		t.errs[name] = true
+	}
+	return mods
+}
+
+// elementOf is all that the checks take from the text b of the manifest at p: its modules, and the constants of its errors.
+func elementOf(p string, b []byte) (mods []Module, errs []string) {
 	var m struct {
 		Template, Element string
 		Code              []string
 		Rules             []struct{ Name string }
 	}
 	if yaml.Unmarshal(b, &m) != nil || m.Element == "" || !strings.HasPrefix(m.Template, "manifest/") {
-		return nil
+		return nil, nil
 	}
 	for _, e := range m.Rules {
-		t.errs[register.Name(e.Name)] = true
+		errs = append(errs, register.Name(e.Name))
 	}
 	dir := path.Dir(p)
-	out := []Module{{Name: m.Element, Folder: dir}}
+	mods = []Module{{Name: m.Element, Folder: dir}}
 	for _, c := range m.Code {
 		if root, ok := strings.CutSuffix(dir, c); ok {
 			for _, c := range m.Code {
-				out = append(out, Module{Name: m.Element, Folder: root + c})
+				mods = append(mods, Module{Name: m.Element, Folder: root + c})
 			}
 			break
 		}
 	}
-	return out
+	return mods, errs
 }
 
 // elements gives the modules of the tree's manifests, read once per run.

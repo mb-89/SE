@@ -57,6 +57,7 @@ type Owner struct {
 	*project
 	files   map[string]followed          // what the owner knows of each file of the tree that a rule reads
 	inputs  map[string][sha256.Size]byte // the files that the project is read from (restsOn)
+	texts   map[string][]byte            // of the manifests among them
 	outside map[string]bool              // files that Git ignores
 	se      bool                         // the tree is an SE project (C13)
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
@@ -505,7 +506,7 @@ func (o *Owner) pull() error {
 	}
 	anew := ch.New
 	for _, p := range ch.Paths {
-		if was, in := o.inputs[p]; !anew && restsOn(p) && o.sum(p) != was {
+		if was, in := o.inputs[p]; !anew && restsOn(p) && o.sum(p) != was && !o.saysTheSame(p) {
 			if anew = in; !in { // a new file, which Git can ignore
 				if _, err := inTree(); err != nil {
 					return err
@@ -576,6 +577,23 @@ func (o *Owner) pull() error {
 	return nil
 }
 
+// saysTheSame says whether the changed manifest p says the same to the checks as before, such as after an edit of a help text: then
+// no finding of another file rests on the change, and it takes the new bytes in.
+func (o *Owner) saysTheSame(p string) bool {
+	was, held := o.texts[p]
+	now, err := o.x.Files.Read(p)
+	if !held || err != nil {
+		return false
+	}
+	mods, errs := elementOf(p, was)
+	mods2, errs2 := elementOf(p, now)
+	if !reflect.DeepEqual(mods, mods2) || !slices.Equal(errs, errs2) {
+		return false
+	}
+	o.texts[p], o.inputs[p] = now, sha256.Sum256(now)
+	return true
+}
+
 // setOfAll gives ps as a set.
 func setOfAll(ps []string) map[string]bool {
 	out := make(map[string]bool, len(ps))
@@ -613,13 +631,16 @@ func (o *Owner) again(tree map[string]bool) error {
 	}
 	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
 	o.project.whole = true
-	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
+	o.files, o.inputs, o.outside, o.texts = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}, map[string][]byte{}
 	o.head, _ = o.x.VCS.Tip("HEAD") // before the first read: a commit after it makes the files due that rest on the history
 	o.recalled = false
 	o.suites, o.due, o.bad, o.left, o.trace, o.kept = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil, nil
 	for p := range tree {
 		if restsOn(p) {
 			o.inputs[p] = o.sum(p)
+			if path.Base(p) == manifestName {
+				o.texts[p], _ = o.x.Files.Read(p)
+			}
 		}
 		if o.reads(p) {
 			o.due[p] = true
