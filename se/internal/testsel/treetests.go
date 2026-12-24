@@ -114,6 +114,12 @@ func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
+	reaches := func(dir string) bool {
+		return slices.ContainsFunc(moved, func(m string) bool {
+			like, _ := path.Match(dir, m)
+			return dir == "." || like || strings.HasPrefix(m, dir+"/")
+		})
+	}
 	pkgs := map[string]map[string][]byte{}
 	for _, p := range files {
 		if !strings.HasSuffix(p, "_test.go") || slices.Contains(strings.Split(p, "/"), "testdata") {
@@ -134,12 +140,7 @@ func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
 	}
 	for _, pkg := range pkgs {
 		for p, folders := range foldersRead(pkg) {
-			if slices.ContainsFunc(folders, func(dir string) bool {
-				return slices.ContainsFunc(moved, func(m string) bool {
-					like, _ := path.Match(dir, m)
-					return dir == "." || like || strings.HasPrefix(m, dir+"/")
-				})
-			}) {
+			if slices.ContainsFunc(folders, reaches) {
 				out[p] = true
 			}
 		}

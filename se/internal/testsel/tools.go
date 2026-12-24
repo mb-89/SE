@@ -23,8 +23,8 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if _, err := x.Files.List(sio.ScriptsDir); err == nil { // a one-off script may have the name of a test
 		args = append(args, "--ignore="+sio.ScriptsDir)
 	}
-	names, ok := askedFor(s.ask, "python")
-	if !ok || len(s.flags) > 0 && !hasTests(x, s, "python") { // the flags are those of another runner
+	names, ok := askedFor(x, s, "python")
+	if !ok {
 		return ran{}, nil
 	}
 	r, err := x.Programs.Run("pytest", slices.Concat(args, s.flags, names), "")
@@ -105,8 +105,8 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 	if !s.all {
 		args = append(args, "--changedSince="+s.base)
 	}
-	names, ok := askedFor(s.ask, "javascript")
-	if !ok || len(s.flags) > 0 && !hasTests(x, s, "javascript") { // the flags are those of another runner
+	names, ok := askedFor(x, s, "javascript")
+	if !ok {
 		return ran{}, nil
 	}
 	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
@@ -217,8 +217,9 @@ func lastLine(s string) string {
 // askedFor gives the names of the ask that a runner of the language lang takes (CK3.1 S9: the tool's own selection
 // is the touched set; the names narrow it): folders, and files and test ids of that language. An ask for all gives
 // none; false when the ask names nothing of the language, so its runner does not run.
-func askedFor(a Ask, lang string) ([]string, bool) {
-	if len(a.Tests) > 0 { // the names of Go tests
+func askedFor(x sio.IO, s selection, lang string) ([]string, bool) {
+	a := s.ask
+	if len(a.Tests) > 0 || len(s.flags) > 0 && !hasTests(x, s, lang) { // the names of Go tests, or the flags of another runner
 		return nil, false
 	}
 	if a.All || len(a.Names) == 0 {

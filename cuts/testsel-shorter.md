@@ -11,3 +11,10 @@
 **What is lost:** nothing. Each of them is the same rule, and its tests did not change.
 
 **How it comes back:** revert the commit.
+
+**Second part:**
+
+- **`se test --mutate`** worked out again what each package builds from. It asks `builtOf` now, as every other run does.
+- **One content while the breaks are tried:** that was a files door of its own, `frozen`. `sio.Still` does the same: it answers each read as
+  the first one. Its map has a lock, and `builtOf` reads at the same time.
+- **A named run** counted for each requirement in three lists. It counts once now. Its words are the same.

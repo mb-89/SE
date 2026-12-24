@@ -167,24 +167,21 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 // keptCases adds to cases what the newest kept pass of the test t for its inputs says of them. The table of the cases is no
 // input of the Go test, so a case that changed since has no result.
 func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) error {
-	i, j := -1, -1
-	for n, r := range kept {
-		if j = slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" }); j >= 0 {
-			i = n
-			break
+	for _, r := range kept {
+		i := slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" })
+		if i < 0 {
+			continue
 		}
-	}
-	if i < 0 || len(kept[i].Tests[j].Cases) == 0 {
-		return nil
-	}
-	now, _, err := checks.Serving(x)
-	if err != nil {
+		if len(r.Tests[i].Cases) == 0 {
+			return nil
+		}
+		now, _, err := checks.Serving(x)
+		for id, sum := range now {
+			if res := r.Tests[i].Cases[id]; res != "" && r.Traced[id] == sum {
+				cases[id] = events.Worse(cases[id], res)
+			}
+		}
 		return err
-	}
-	for id, sum := range now {
-		if res := kept[i].Tests[j].Cases[id]; res != "" && kept[i].Traced[id] == sum {
-			cases[id] = events.Worse(cases[id], res)
-		}
 	}
 	return nil
 }
@@ -236,38 +233,37 @@ func held(x sio.IO, now []Result) []string {
 // have more tests, so that the run does not say where they stand. The look at every requirement takes longer than such a run: se check
 // --trace has it, and a run with no name.
 func (o Outcome) servedLines() []string {
-	of := map[string][]string{} // requirement -> its tests
-	for id, rs := range o.serves {
-		for _, r := range rs {
-			of[r] = append(of[r], id)
-		}
-	}
-	result := map[string]string{}
+	type count struct{ all, ran, pass, fail int }
+	of, result := map[string]count{}, map[string]string{}
 	for _, t := range o.Tests {
 		result[t.ID] = t.Result
 	}
+	for id, rs := range o.serves {
+		for _, r := range rs {
+			n := of[r]
+			n.all++
+			switch result[id] {
+			case "":
+			case "pass":
+				n.ran, n.pass = n.ran+1, n.pass+1
+			case "fail":
+				n.ran, n.fail = n.ran+1, n.fail+1
+			default:
+				n.ran++
+			}
+			of[r] = n
+		}
+	}
 	var passed, failed, open []string
 	for _, r := range slices.Sorted(maps.Keys(of)) {
-		ran, pass, fail := 0, 0, 0
-		for _, id := range of[r] {
-			switch result[id] {
-			case "pass":
-				ran, pass = ran+1, pass+1
-			case "fail":
-				ran, fail = ran+1, fail+1
-			case "":
-			default:
-				ran++
-			}
-		}
-		switch {
-		case ran == 0:
-		case fail > 0:
+		switch n := of[r]; {
+		case n.ran == 0:
+		case n.fail > 0:
 			failed = append(failed, r)
-		case pass == len(of[r]):
+		case n.pass == n.all:
 			passed = append(passed, r)
 		default:
-			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, pass, len(of[r])))
+			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, n.pass, n.all))
 		}
 	}
 	var out []string

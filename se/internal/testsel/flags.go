@@ -86,9 +86,8 @@ var goName = regexp.MustCompile(`^((?:Test|Fuzz|Example)[^a-z/.\s]\w*)(/.+)?$`)
 // with gives the ask with one more word of the command: a test, a file or a folder by its path, or the name of a Go test, which stands
 // for the tests of that name among the others that the ask names.
 func (a Ask) with(x sio.IO, word string) Ask {
-	b := Ask{Every: a.Every, Names: a.Names, Tests: a.Tests, Cases: a.Cases}
-	if b.Cases == nil {
-		b.Cases = map[string]string{}
+	if a.All = false; a.Cases == nil {
+		a.Cases = map[string]string{}
 	}
 	file, name, isID := strings.Cut(word, "::")
 	m := goName.FindStringSubmatch(word)
@@ -96,18 +95,18 @@ func (a Ask) with(x sio.IO, word string) Ask {
 		m = goName.FindStringSubmatch(name)
 	}
 	if _, err := x.Files.List(word); m == nil || !isID && err == nil { // a folder can have such a name
-		b.Names = append(b.Names, word)
-		return b
+		a.Names = append(a.Names, word)
+		return a
 	}
 	if isID {
-		b.Names = append(b.Names, file+"::"+m[1])
+		a.Names = append(a.Names, file+"::"+m[1])
 	} else {
-		b.Tests = append(b.Tests, m[1])
+		a.Tests = append(a.Tests, m[1])
 	}
 	if m[2] != "" {
-		b.Cases[m[1]] = strings.TrimPrefix(b.Cases[m[1]]+"|^"+m[1]+"$"+m[2], "|")
+		a.Cases[m[1]] = strings.TrimPrefix(a.Cases[m[1]]+"|^"+m[1]+"$"+m[2], "|")
 	}
-	return b
+	return a
 }
 
 // casesOf gives the cases of the test that the ask names, each as it was written: "/one".

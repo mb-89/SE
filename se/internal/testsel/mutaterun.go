@@ -7,6 +7,7 @@ package testsel
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,33 +101,31 @@ func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 			tidy(x.Files, mutateWork, nil)
 			_ = x.Files.Remove(path.Clean(mutateWork), owner)
 		}()
-		var err error
-		out, err = mutate(x, ask, changed)
-		return nil, err
+		return nil, out.run(x, ask, changed)
 	})
 	return out, err
 }
 
-func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
-	out := Mutation{NotAsked: map[string]bool{}}
+func (o *Mutation) run(x sio.IO, ask Ask, changed []string) error {
+	o.NotAsked = map[string]bool{}
 	start := x.Clock.Now()
 	mods, err := goModules(x, changed)
 	if err != nil {
-		return out, err
+		return err
 	}
 	for _, m := range mods {
 		w, err := mutateWorldOf(x, m, changed)
 		if err != nil {
-			return out, err
+			return err
 		}
 		for _, ip := range slices.Sorted(maps.Keys(w.plain)) {
-			if err := w.breakPackage(ip, ask, start.Add(mutateLimit), &out); err != nil {
-				return out, err
+			if err := w.breakPackage(ip, ask, start.Add(mutateLimit), o); err != nil {
+				return err
 			}
 		}
 	}
-	out.Took = x.Clock.Now().Sub(start)
-	return out, nil
+	o.Took = x.Clock.Now().Sub(start)
+	return nil
 }
 
 // tidy removes what is below the folder dir, but the files that keep holds. It removes a link to a folder and does not
@@ -143,42 +142,24 @@ func tidy(f sio.Files, dir string, keep map[string][]byte) {
 	}
 }
 
-// frozen is the files door with each file as at its first read: the keys and the copy of the tree hold one content,
-// whatever is edited meanwhile.
-type frozen struct {
-	sio.Files
-	read map[string][]byte
-}
-
-func (f frozen) Read(p string) ([]byte, error) {
-	if b, ok := f.read[p]; ok {
-		return b, nil
-	}
-	b, err := f.Files.Read(p)
-	if err == nil {
-		f.read[p] = b
-	}
-	return b, err
-}
-
 // mutateWorld is what a run knows of one Go module of the repository.
 type mutateWorld struct {
-	x           sio.IO    // its files are frozen
-	disk        sio.Files // the files as they are
-	m, root     string    // the module's folder in the repository; the repository's folder, absolute, with "/"
-	changed     []string
-	copied      map[string][]byte // the copy of the tree: each path in .se/ with its content
-	loose       string            // the hash of the files that are not Go's: only built code holds a break
-	plain       map[string]goPackage
-	dirs        map[string]string
-	deps, built map[string][]string // per package with tests
-	tests, only map[string][]goTest // the tests, and the suite-only ones, which do not run
-	modules     []checks.Module
+	x       sio.IO    // its files are as at their first read
+	disk    sio.Files // the files as they are
+	m, root string    // the module's folder in the repository; the repository's folder, absolute, with "/"
+	changed []string
+	copied  map[string][]byte // the copy of the tree: each path in .se/ with its content
+	loose   string            // the hash of the files that are not Go's: only built code holds a break
+	plain   map[string]goPackage
+	dirs    map[string]string
+	pkgs    map[string]*goBuilt
+	only    map[string][]goTest // the suite-only tests, which do not run; pkgs has the others
+	modules []checks.Module
 }
 
 func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	disk := x.Files
-	x.Files = frozen{disk, map[string][]byte{}}
+	x.Files = sio.Still(disk) // the keys and the copy of the tree hold one content, whatever is edited meanwhile
 	plain, mains, dirs, err := goPackages(x, m)
 	if err != nil {
 		return nil, err
@@ -187,11 +168,8 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,
-		disk: disk, deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, only: map[string][]goTest{},
-		copied: map[string][]byte{}}
-	data, err := testdata(x, selection{changed: changed}, dirs)
-	if err != nil {
+	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules, disk: disk, only: map[string][]goTest{}, copied: map[string][]byte{}}
+	if w.pkgs, err = builtOf(x, selection{changed: changed}, listing{plain: plain, mains: mains, dirs: dirs}); err != nil {
 		return nil, err
 	}
 	if w.loose, _, _, _, err = treeHashes(x); err != nil {
@@ -208,21 +186,18 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		if dirs[ip] == "." {
 			w.root = abs
 		}
-		all, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
-		if err != nil {
-			return nil, err
+		b := w.pkgs[ip]
+		if len(b.tests) > 0 {
+			inTree = append(inTree, b.files...)
 		}
+		all := b.tests
+		b.tests = nil
 		for _, t := range all {
 			if t.suiteOnly {
 				w.only[ip] = append(w.only[ip], t)
 			} else {
-				w.tests[ip] = append(w.tests[ip], t)
+				b.tests = append(b.tests, t)
 			}
-		}
-		if len(all) > 0 {
-			w.deps[ip] = goDeps(plain, mains, ip)
-			w.built[ip] = buildFiles(plain, dirs, w.deps[ip], data[ip])
-			inTree = append(inTree, w.built[ip]...)
 		}
 	}
 	for _, p := range inTree {
@@ -288,23 +263,18 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 	}
 	out.Funcs, out.Breaks = out.Funcs+len(funcs), out.Breaks+len(todo)
 	var users []string
-	for u, deps := range w.deps {
-		if slices.Contains(deps, ip) {
+	for u, b := range w.pkgs {
+		if len(b.tests)+len(w.only[u]) > 0 && slices.Contains(b.deps, ip) {
 			users = append(users, u)
 		}
 	}
-	slices.SortFunc(users, func(a, b string) int {
-		rank := func(u string) int {
-			if u == ip {
-				return 0
-			}
-			return len(w.deps[u])
+	rank := func(u string) int {
+		if u == ip {
+			return 0
 		}
-		if c := rank(a) - rank(b); c != 0 {
-			return c
-		}
-		return strings.Compare(a, b)
-	})
+		return len(w.pkgs[u].deps)
+	}
+	slices.SortFunc(users, func(a, b string) int { return cmp.Or(rank(a)-rank(b), strings.Compare(a, b)) })
 	reached, later := map[int]int{}, map[int]bool{}
 	notAsked := map[string]bool{}
 	for _, u := range users {
@@ -314,7 +284,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		for _, t := range w.only[u] {
 			notAsked[w.dirs[u]+"::"+t.name] = true
 		}
-		if len(w.tests[u]) == 0 {
+		if len(w.pkgs[u].tests) == 0 {
 			continue
 		}
 		kept, err := w.try(ip, u, files, all, todo, until)
@@ -373,7 +343,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 // try runs the breaks todo of the package ip on the tests of the package u, but those with a kept try, and keeps what
 // it finds.
 func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Break, until time.Time) (mutateKept, error) {
-	sum, _, err := goInputs(w.x, w.m, w.dirs[u], w.built[u], nil, nil)
+	sum, _, err := goInputs(w.x, w.m, w.dirs[u], w.pkgs[u].files, nil, nil)
 	if err != nil {
 		return mutateKept{}, err
 	}
@@ -412,7 +382,7 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 	}
 	plan := mutatePlan{Unseen: kept.Unseen, Try: numbers, Known: kept.Known, Until: until.UnixMilli(), Above: w.root + "/" + path.Clean(mutateWork)}
 	if kept.Known == nil {
-		for _, t := range w.tests[u] {
+		for _, t := range w.pkgs[u].tests {
 			plan.Unseen = append(plan.Unseen, t.name)
 		}
 	}
@@ -444,7 +414,7 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 		}
 		return w.disk.Write(replace[place], text, owner)
 	}
-	name, first := "", w.tests[u][0].file
+	name, first := "", w.pkgs[u].tests[0].file
 	for p, b := range files {
 		if name, err = packageName(p, b); err != nil {
 			return ran, nil, err
@@ -514,7 +484,7 @@ func (w *mutateWorld) overlay(replace map[string]string) error {
 // has no limit of go's own, which would cost all results: the driver limits each run and starts none after its time.
 func (w *mutateWorld) goTest(u string) (sio.Result, error) {
 	run := w.x.Programs.Sealed
-	g := goPkg{tests: w.tests[u]}
+	g := goPkg{tests: w.pkgs[u].tests}
 	if w.x.Env[RealVar] == "1" || slices.ContainsFunc(w.modules, func(md checks.Module) bool { return md.IO && g.runs(md.Suite) }) {
 		run = w.x.Programs.Run
 	}

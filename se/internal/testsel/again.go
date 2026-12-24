@@ -117,18 +117,13 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
-		switch {
-		case f.Rule == NotRunRule:
-			if waits(f) {
-				kept = append(kept, f)
-			} else {
-				closed = append(closed, api.Closed(f.Rule, f.Path))
-			}
-			continue
-		case !Judged(f.Rule):
+		keeps := stays
+		if f.Rule == NotRunRule {
+			keeps = waits
+		} else if !Judged(f.Rule) {
 			continue
 		}
-		if stays(f) {
+		if keeps(f) {
 			kept = append(kept, f)
 		} else {
 			closed = append(closed, api.Closed(f.Rule, f.Path))

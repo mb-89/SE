@@ -184,12 +184,38 @@ type goPkg struct {
 	tests []goTest
 }
 
-// goBuilt is what a run knows of a package with tests: its folder, the files of the repository that its test binary builds from, its tests,
-// the hash of these files, and that of what its tests can read beside them.
+// goBuilt is what a run knows of a package: its folder, the packages that its test binary builds from (itself first), the files of the
+// repository in these, its tests, whether one of them leaves the folder (leavesFolder), the hash of the files, and that of what its tests
+// can read beside them.
 type goBuilt struct {
 	dir, inputs, rest string
-	files             []string
+	deps, files       []string
 	tests             []goTest
+	leaves            bool
+}
+
+// builtOf gives what each package of the listing builds from, with its tests.
+func builtOf(x sio.IO, s selection, l listing) (map[string]*goBuilt, error) {
+	data, err := testdata(x, s, l.dirs)
+	if err != nil {
+		return nil, err
+	}
+	ips := slices.Sorted(maps.Keys(l.plain))
+	all, errs := make([]goBuilt, len(ips)), make([]error, len(ips))
+	atonce.Each(len(ips), func(i int) {
+		b, p := &all[i], l.plain[ips[i]]
+		b.dir, b.deps = l.dirs[ips[i]], goDeps(l.plain, l.mains, ips[i])
+		b.files = buildFiles(l.plain, l.dirs, b.deps, data[ips[i]])
+		b.tests, b.leaves, errs[i] = goTestNames(x, ips[i], b.dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), s.extra.kinds()...)
+	})
+	out := map[string]*goBuilt{}
+	for i, ip := range ips {
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		out[ip] = &all[i]
+	}
+	return out, nil
 }
 
 // runs says whether the package runs a test of the suite file.
@@ -273,7 +299,7 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 	if err != nil {
 		return ran{}, err
 	}
-	data, err := testdata(x, s, dirs)
+	pkgs, err := builtOf(x, s, l)
 	if err != nil {
 		return ran{}, err
 	}
@@ -284,23 +310,12 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 	}
 	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs, kept: l.kept}}}
 	var todo []goPkg
-	pkgs := map[string]*goBuilt{} // the packages with tests
-	leaving := map[string]bool{}  // per package that only a test builds from: whether its code leaves the folder
-	var build []string            // the packages to compile, because no test does
-	ips := slices.Sorted(maps.Keys(plain))
-	names, errs := make([]goBuilt, len(ips)), make([]error, len(ips))
-	leave := make([]bool, len(ips))
-	atonce.Each(len(ips), func(i int) {
-		p := plain[ips[i]]
-		names[i].tests, leave[i], errs[i] = goTestNames(x, ips[i], dirs[ips[i]], slices.Concat(p.TestGoFiles, p.XTestGoFiles), s.extra.kinds()...)
-	})
-	for i, ip := range ips {
-		p, b, leaves := plain[ip], &names[i], leave[i]
-		if errs[i] != nil {
-			return ran{}, errs[i]
-		}
-		deps := goDeps(plain, l.mains, ip)
-		b.dir, b.files, b.rest = dirs[ip], buildFiles(plain, dirs, deps, data[ip]), s.loose
+	leaving := map[string]bool{} // per package that only a test builds from: whether its code leaves the folder
+	var build []string           // the packages to compile, because no test does
+	for _, ip := range slices.Sorted(maps.Keys(plain)) {
+		p, b := plain[ip], pkgs[ip]
+		deps, leaves := b.deps, b.leaves
+		b.rest = s.loose
 		for c, folder := range others { // it is part of the tests of a user (Q11.e): a pass from before says nothing of it
 			if !contracts.Under(b.dir, folder) && slices.ContainsFunc(deps, func(d string) bool { return contracts.Under(dirs[d], folder) }) && !slices.Contains(b.files, c) {
 				b.files = append(b.files, c)
@@ -320,7 +335,6 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (ran, error) {
 			}
 			continue
 		}
-		pkgs[ip] = b
 		for _, d := range deps[1:] {
 			if leaves || s.dry {
 				break
@@ -633,12 +647,9 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 	for i, part := range [][]goTest{reach, sealed} {
 		for len(part) > 0 {
 			var pkgs, names []string
-			size, n := 0, 0
-			for ; n < len(part); n++ {
+			size, n, cases := 0, 0, s.ask.Cases[part[0].name] // the pattern of a case is one for the whole command
+			for ; n < len(part) && (n == 0 || cases == "" && s.ask.Cases[part[n].name] == ""); n++ {
 				t := part[n]
-				if s.ask.Cases[t.name] != "" && n > 0 { // the pattern of a case is one for the whole command
-					break
-				}
 				if !slices.Contains(pkgs, t.pkg) {
 					if (s.work || both) && size > maxPattern {
 						break
@@ -648,18 +659,14 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 				if !slices.Contains(names, t.name) {
 					names, size = append(names, t.name), size+len(t.name)+1
 				}
-				if s.ask.Cases[t.name] != "" {
-					n++
-					break
-				}
 			}
 			part = part[n:]
 			args := []string{"test", "-json", "-count=1"}
 			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"]+strings.Join(s.flags, " "), "-timeout") {
 				args = append(args, "-timeout="+realLimit)
 			}
-			if c := s.ask.Cases[names[0]]; c != "" {
-				args = append(args, "-run", c)
+			if cases != "" {
+				args = append(args, "-run", cases)
 			} else if s.work || both {
 				args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
 			}
