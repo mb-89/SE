@@ -72,7 +72,7 @@ parameters:
   - key: release.places
     schema: 'string | *""'
     project: true
-    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; the place is for the releases alone - it is empty at first, then it holds the mark of SE, se-published.yaml, and all in it is SE's; empty for nowhere
   - key: release.version-file
     schema: 'string | *""'
     project: true
