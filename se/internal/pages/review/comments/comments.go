@@ -13,6 +13,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -258,30 +259,16 @@ func loops(f Form, set []byte) error {
 	return nil
 }
 
+var script = regexp.MustCompile(`(?is)<script([^>]*)>(.*?)</script`)
+
 // Read takes the one comment island out of a saved copy and checks it as FormIsland (C6). It walks the script
 // elements only, as SP5's reader does, so the island's tag inside a script's code is never taken for the island.
 func (c *Checker) Read(page []byte) (Island, error) {
 	var found [][]byte
-	lower := bytes.ToLower(page)
-	for at := 0; ; {
-		start := bytes.Index(lower[at:], []byte("<script"))
-		if start < 0 {
-			break
+	for _, m := range script.FindAllSubmatch(page, -1) {
+		if bytes.Contains(m[1], []byte(`id="obs-comments"`)) && bytes.Contains(m[1], []byte("data-comment-island")) {
+			found = append(found, bytes.TrimSpace(m[2]))
 		}
-		start += at
-		end := bytes.IndexByte(page[start:], '>')
-		if end < 0 {
-			break
-		}
-		tag, body := page[start:start+end], start+end+1
-		stop := bytes.Index(lower[body:], []byte("</script"))
-		if stop < 0 {
-			break
-		}
-		if bytes.Contains(tag, []byte(`id="obs-comments"`)) && bytes.Contains(tag, []byte("data-comment-island")) {
-			found = append(found, bytes.TrimSpace(page[body:body+stop]))
-		}
-		at = body + stop
 	}
 	if len(found) != 1 {
 		return Island{}, &sio.Refused{Msg: fmt.Sprintf("the file holds %d comment islands; expected one island, as "+

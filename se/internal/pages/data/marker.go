@@ -3,6 +3,7 @@ package data
 import (
 	"bytes"
 	"html"
+	"regexp"
 	"slices"
 	"time"
 
@@ -40,19 +41,15 @@ func Place(m Marker, p frame.Page) frame.Page {
 	return p
 }
 
-// stamp puts the marker's meta into a built page, right after its head tag.
-func stamp(m Marker, page []byte) []byte { return after(page, "<head", m.Meta()) }
+var headTag = regexp.MustCompile(`(?i)<head[^>]*>`)
 
-// after inserts text after the first tag that starts with open (any letter case), or at the start without one.
-func after(page []byte, open, text string) []byte {
-	lower := bytes.ToLower(page)
+// stamp puts the marker's meta into a built page, right after its head tag, or at the start without one.
+func stamp(m Marker, page []byte) []byte {
 	at := 0
-	if i := bytes.Index(lower, []byte(open)); i >= 0 {
-		if j := bytes.IndexByte(page[i:], '>'); j >= 0 {
-			at = i + j + 1
-		}
+	if tag := headTag.FindIndex(page); tag != nil {
+		at = tag[1]
 	}
-	return slices.Concat(page[:at], []byte(text), page[at:])
+	return slices.Concat(page[:at], []byte(m.Meta()), page[at:])
 }
 
 // before inserts text before the last tag that starts with open, or at the end without one.

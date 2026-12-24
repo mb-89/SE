@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -114,25 +113,15 @@ func fileName(principal string) string { return "comments." + principal + ".json
 
 // fileNameForm is an author's principal, as obs-html forms it: no accents, lower case, other characters runs of "-".
 func fileNameForm(author string) string {
-	var b strings.Builder
-	dash := false
-	for _, r := range norm.NFKD.String(author) {
-		if unicode.Is(unicode.Mn, r) {
-			continue
-		}
-		r = unicode.ToLower(r)
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-			dash = false
-		} else if !dash {
-			b.WriteByte('-')
-			dash = true
-		}
-	}
-	return strings.Trim(b.String(), "-")
+	plain := strings.ToLower(accents.ReplaceAllString(norm.NFKD.String(author), ""))
+	return strings.Trim(noName.ReplaceAllString(plain, "-"), "-")
 }
 
-var principalRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+var (
+	accents     = regexp.MustCompile(`\p{Mn}`)
+	noName      = regexp.MustCompile(`[^a-z0-9]+`)
+	principalRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+)
 
 // noteText is the note of an added or changed entry: who did what on which page and item, and the comment's text.
 func noteText(p Page, e entry, changed bool, comments map[string]entry) string {
