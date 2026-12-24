@@ -22,15 +22,20 @@ import (
 // Compiler and its schemas are safe for use by several goroutines; SE holds no compiler at package level, so the
 // code that needs schemas makes its own.
 type Compiler struct {
-	mu    sync.Mutex
-	ctx   *cue.Context
-	cache map[string]*Schema
-	fails map[string]error
+	mu   sync.Mutex
+	ctx  *cue.Context
+	done map[string]compiled // by the expression
+}
+
+// compiled is what an expression gave: its schema or the refusal.
+type compiled struct {
+	schema *Schema
+	err    *SchemaError
 }
 
 // NewCompiler gives an empty compiler.
 func NewCompiler() *Compiler {
-	return &Compiler{ctx: cuecontext.New(), cache: map[string]*Schema{}, fails: map[string]error{}}
+	return &Compiler{ctx: cuecontext.New(), done: map[string]compiled{}}
 }
 
 // Schema is a compiled parameter schema.
@@ -42,39 +47,35 @@ type Schema struct {
 
 // Compile compiles one schema expression. It refuses an expression that does not compile, and one with no default
 // (no * mark). The same expression compiles once.
-func (c *Compiler) Compile(expr string) (*Schema, error) {
+func (c *Compiler) Compile(expr string) (*Schema, *SchemaError) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if s, ok := c.cache[expr]; ok {
-		return s, nil
+	r, ok := c.done[expr]
+	if !ok {
+		r.schema, r.err = c.compile(expr)
+		c.done[expr] = r
 	}
-	if err, ok := c.fails[expr]; ok {
-		return nil, err
-	}
-	s, err := c.compile(expr)
-	if err != nil {
-		c.fails[expr] = err
-		return nil, err
-	}
-	c.cache[expr] = s
-	return s, nil
+	return r.schema, r.err
 }
 
-func (c *Compiler) compile(expr string) (*Schema, error) {
+func (c *Compiler) compile(expr string) (*Schema, *SchemaError) {
+	bad := func(id errid.ID, format string, args ...any) (*Schema, *SchemaError) {
+		return nil, &SchemaError{ID: id, Msg: fmt.Sprintf(format, args...)}
+	}
 	if strings.TrimSpace(expr) == "" {
-		return nil, &SchemaError{ID: errid.SettingsParamNoDefault, Msg: "the schema is empty"}
+		return bad(errid.SettingsParamNoDefault, "the schema is empty")
 	}
 	v := c.ctx.CompileString(expr)
 	if err := v.Err(); err != nil {
-		return nil, &SchemaError{ID: errid.SettingsParamSchema, Msg: fmt.Sprintf("the schema %q does not compile: %s", expr, firstLine(err))}
+		return bad(errid.SettingsParamSchema, "the schema %q does not compile: %s", expr, firstLine(err))
 	}
 	d, ok := v.Default()
 	if !ok || d.Validate(cue.Concrete(true)) != nil {
-		return nil, &SchemaError{ID: errid.SettingsParamNoDefault, Msg: fmt.Sprintf("the schema %q has no default", expr)}
+		return bad(errid.SettingsParamNoDefault, "the schema %q has no default", expr)
 	}
 	var def any
 	if err := d.Decode(&def); err != nil {
-		return nil, &SchemaError{ID: errid.SettingsParamSchema, Msg: fmt.Sprintf("the default of the schema %q cannot be read: %s", expr, firstLine(err))}
+		return bad(errid.SettingsParamSchema, "the default of the schema %q cannot be read: %s", expr, firstLine(err))
 	}
 	return &Schema{c: c, v: v, def: def}, nil
 }

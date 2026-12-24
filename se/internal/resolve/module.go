@@ -2,7 +2,6 @@ package resolve
 
 import (
 	_ "embed"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -69,12 +68,7 @@ func (c *Checker) Parse(path string, data []byte) (*Manifest, error) {
 			if slices.ContainsFunc(found, func(f broken) bool { return f.field == field }) {
 				continue // it is not there
 			}
-			var bad *SchemaError
-			var id errid.ID = errid.SettingsParamSchema
-			if errors.As(err, &bad) {
-				id = bad.ID
-			}
-			found = append(found, broken{id: id, field: field, cause: err.Error(), remedy: remedyAt(v, []string{"parameters", strconv.Itoa(i), "schema"})})
+			found = append(found, broken{id: err.ID, field: field, cause: err.Msg, remedy: remedyAt(v, []string{"parameters", strconv.Itoa(i), "schema"})})
 		}
 	}
 	if len(found) > 0 {

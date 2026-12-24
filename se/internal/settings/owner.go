@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -111,40 +112,35 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
+	add := func(s func(), failed error) {
+		if failed == nil {
+			stops = append(stops, s)
+		}
+		err = cmp.Or(err, failed)
+	}
 	next := pace(o.Follow())
 	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, ResetName: o.set} {
-		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+		add(o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
 				return nil, msg.Refuse(errid.MsgType, name+" got no request", "a request message", "send a request")
 			}
 			return fn(r)
-		})
-		if err != nil {
-			stop()
-			return func() {}, err
-		}
-		stops = append(stops, s)
+		}))
 	}
 	for _, name := range []string{manifestsName, installName} { // a component adds or takes away parameters
-		s, err := o.Port.Watch(name, func(sio.Value) {
+		add(o.Port.Watch(name, func(sio.Value) {
 			o.mu.Lock()
 			o.last = ""
 			o.mu.Unlock()
 			_ = o.Follow()
-		})
-		if err != nil {
-			stop()
-			return func() {}, err
-		}
-		stops = append(stops, s)
+		}))
 	}
-	s, err := o.Port.Watch(filesName, func(sio.Value) { _ = o.Follow() })
+	add(o.Port.Watch(filesName, func(sio.Value) { _ = o.Follow() }))
 	if err != nil {
 		stop()
 		return func() {}, err
 	}
-	stops = append(stops, s)
 	go func() {
 		for {
 			select {
@@ -174,10 +170,7 @@ func (o *Service) Follow() error {
 	files := o.files()
 	sum := sha256.New()
 	for _, f := range files {
-		sum.Write([]byte(f.path + "\x00" + string(f.data) + "\x00"))
-		if f.err != nil {
-			sum.Write([]byte(f.err.Error()))
-		}
+		_, _ = fmt.Fprintf(sum, "%s\x00%s\x00%v", f.path, f.data, f.err)
 	}
 	now := hex.EncodeToString(sum.Sum(nil))
 	if now == o.last {
@@ -188,10 +181,7 @@ func (o *Service) Follow() error {
 		return err
 	}
 	ss, probs := l.effective()
-	ms := make([]msg.Message, len(ss))
-	for i, s := range ss {
-		ms[i] = s
-	}
+	ms := messages(ss)
 	if err := o.Port.Write(Name, ms...); err != nil {
 		return err
 	}

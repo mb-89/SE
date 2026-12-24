@@ -6,7 +6,6 @@ package settings
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -48,14 +47,16 @@ type Param struct {
 	compiled *resolve.Schema // the schema, compiled by Params or by Resolve
 }
 
-// compile gives p with its schema compiled by c, or the refusal of a schema that is not usable.
+// compile gives p with its schema compiled by c, or the refusal of a schema that is not usable: it names the key and CUE's message.
 func (p Param) compile(c *resolve.Compiler) (Param, *msg.Refusal) {
 	if p.compiled != nil {
 		return p, nil
 	}
 	s, err := c.Compile(p.Schema)
 	if err != nil {
-		return p, schemaRefusal(p.Key, err)
+		return p, msg.Refuse(err.ID, "the parameter "+p.Key+": "+err.Msg,
+			"a parameter's schema is one CUE expression that compiles and marks its default with *",
+			"fix the schema of "+p.Key+" in its module.yaml, like int & >=1 & <=120 | *5")
 	}
 	p.compiled = s
 	return p, nil
@@ -86,13 +87,16 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 	var out []Param
 	seen := map[string]bool{}
 	schemas := resolve.NewCompiler()
-	add := func(p Param) {
-		if !seen[p.Key] {
-			p, _ = p.compile(schemas) // the schemas of the manifests compiled already; the others are fixed text
-
+	add := func(p Param) *msg.Refusal {
+		if seen[p.Key] {
+			return nil
+		}
+		p, r := p.compile(schemas)
+		if r == nil {
 			seen[p.Key] = true
 			out = append(out, p)
 		}
+		return r
 	}
 	for _, m := range manifests.Messages {
 		it, err := item(manifestsName, m)
@@ -107,10 +111,9 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 			}
 			core, _ := p["core"].(bool)
 			project, _ := p["project"].(bool)
-			if _, err := schemas.Compile(str(p["schema"])); err != nil {
-				return nil, schemaRefusal(key, err)
+			if r := add(Param{Key: key, Schema: str(p["schema"]), Module: str(it.Fields["element"]), Core: core, Project: project}); r != nil {
+				return nil, r
 			}
-			add(Param{Key: key, Schema: str(p["schema"]), Module: str(it.Fields["element"]), Core: core, Project: project})
 		}
 	}
 	es, err := register(manifests)
@@ -136,18 +139,6 @@ func Params(manifests, install sio.Value, own ...string) ([]Param, error) {
 	return out, nil
 }
 
-// schemaRefusal is the refusal of a parameter whose schema is not usable: it names the key and CUE's message.
-func schemaRefusal(key string, err error) *msg.Refusal {
-	var id errid.ID = errid.SettingsParamSchema
-	var se *resolve.SchemaError
-	if errors.As(err, &se) {
-		id = se.ID
-	}
-	return msg.Refuse(id, "the parameter "+key+": "+err.Error(),
-		"a parameter's schema is one CUE expression that compiles and marks its default with *",
-		"fix the schema of "+key+" in its module.yaml, like int & >=1 & <=120 | *5")
-}
-
 // item gives m as an item, or a refusal that names the value.
 func item(name string, m msg.Message) (*msg.Item, error) {
 	it, ok := m.(*msg.Item)
@@ -163,9 +154,10 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 // layer that sets a key with a value the parameter takes wins: the session, then the project, then the default.
 func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
 	var probs []*msg.Refusal
-	byKey := map[string]Param{}
+	byKey, modules := map[string]Param{}, map[string]bool{}
 	schemas := resolve.NewCompiler()
 	for _, p := range params {
+		modules[p.Module] = true
 		p, r := p.compile(schemas)
 		if r != nil {
 			probs = append(probs, r) // a schema that is no schema: the key is not registered
@@ -173,51 +165,47 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 		}
 		byKey[p.Key] = p
 	}
-	keys := slices.Sorted(maps.Keys(byKey))
-	modules := map[string]bool{}
-	for _, p := range params {
-		modules[p.Module] = true
-	}
-	for _, k := range slices.Sorted(maps.Keys(project)) {
-		p, ok := byKey[k]
-		if !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, k, project[k].Value, ProjectFile, ` --project`), unknown(keys, es, k, ProjectFile)))
-			continue
-		}
-		if r := placed(p, project[k], modules); r != nil {
-			probs = append(probs, r)
-			delete(project, k) // a key in the wrong place does not apply
-		}
-	}
-	sess := map[string]Override{}
+	keys := sorted(byKey)
+	chat := map[string]Entry{}
 	for _, o := range session {
-		if _, ok := byKey[o.Key]; !ok {
-			probs = append(probs, cmp.Or(oldLevel(es, o.Key, o.Value, "the session", ""), unknown(keys, es, o.Key, "the session")))
-			continue
+		chat[o.Key] = Entry{Value: o.Value, By: o.By, Why: o.Why}
+	}
+	layers := []struct { // the one that wins comes last
+		where, scope, source string
+		sets                 map[string]Entry
+	}{{ProjectFile, " --project", FromProject, maps.Clone(project)}, {"the session", "", FromSession, chat}}
+	for _, l := range layers {
+		for _, k := range sorted(l.sets) {
+			var r *msg.Refusal
+			if p, ok := byKey[k]; !ok {
+				r = cmp.Or(oldLevel(es, k, l.sets[k].Value, l.where, l.scope), unknown(keys, es, k, l.where))
+			} else if l.source == FromProject {
+				r = placed(p, l.sets[k], modules)
+			} else if p.Project {
+				r = projectOnly(k, l.where)
+			}
+			if r != nil {
+				probs = append(probs, r)
+				delete(l.sets, k) // it does not apply
+			}
 		}
-		sess[o.Key] = o
 	}
 	var out []*msg.Settings
 	for _, k := range keys {
 		p := byKey[k]
 		s := &msg.Settings{Key: k, Value: p.compiled.Default(), Source: FromDefault, By: "se"}
-		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one. With no
-		// word in the file of who set it, the setter is the layer: a program can write the file too
-		apply := func(v any, by, why, where, source string) {
-			v, r := p.take(v, why, where)
-			if r != nil {
-				probs = append(probs, r)
-				return
+		for _, l := range layers {
+			e, ok := l.sets[k]
+			if !ok {
+				continue
 			}
-			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, source), Why: why}
-		}
-		if e, ok := project[k]; ok {
-			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
-		}
-		if o, ok := sess[k]; ok && p.Project {
-			probs = append(probs, projectOnly(k, "the session"))
-		} else if ok {
-			apply(o.Value, o.By, o.Why, "the session", FromSession)
+			v, r := p.take(e.Value, e.Why, l.where)
+			if r != nil { // the layer below stays
+				probs = append(probs, r)
+				continue
+			}
+			// with no word in the file of who set it, the setter is the layer: a program can write the file too
+			s = &msg.Settings{Key: k, Value: v, Source: l.source, By: cmp.Or(e.By, l.source), Why: e.Why}
 		}
 		out = append(out, s)
 	}

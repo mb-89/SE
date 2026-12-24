@@ -5,11 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"se/internal/testkit/hubkit"
 	"slices"
 	"sort"
 	"strings"
 	"testing"
+
+	"se/internal/testkit/hubkit"
 
 	"se/internal/resolve"
 )

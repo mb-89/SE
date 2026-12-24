@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"se/internal/errid"
-	"se/internal/msg/kit"
-	"se/internal/testkit/hubkit"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"se/internal/errid"
+	"se/internal/msg/kit"
+	"se/internal/testkit/hubkit"
 
 	"se/internal/msg"
 	"se/internal/resolve"
