@@ -52,16 +52,13 @@ func Create(v sio.VersionControl, f Forge, name string) (*msg.Answer, error) {
 	case err != nil:
 		return nil, failed("init", err)
 	}
-	local := func(err error) error {
-		return msg.Refuse(errid.VcCreateLocalFailed, "the GitHub repository "+repo.FullName+" exists, but the local repository failed: "+firstLine(err),
+	if err = v.Init(newBranch); err == nil {
+		err = v.AddRemote(newRemote, repo.CloneURL)
+	}
+	if err != nil {
+		return nil, msg.Refuse(errid.VcCreateLocalFailed, "the GitHub repository "+repo.FullName+" exists, but the local repository failed: "+firstLine(err),
 			"a local repository with the remote "+newRemote,
 			"delete it on GitHub or run se new again in an empty folder with another name")
-	}
-	if err := v.Init(newBranch); err != nil {
-		return nil, local(err)
-	}
-	if err := v.AddRemote(newRemote, repo.CloneURL); err != nil {
-		return nil, local(err)
 	}
 	return &msg.Answer{Text: repo.FullName + " at " + repo.CloneURL + "; branch " + newBranch + "; remote " + newRemote}, nil
 }

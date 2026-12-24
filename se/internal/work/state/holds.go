@@ -91,12 +91,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			var lack []string
-			for _, id := range itemIDs(from, n.Prefix) {
-				if !names(text, id) {
-					lack = append(lack, id)
-				}
-			}
+			lack := slices.DeleteFunc(itemIDs(from, n.Prefix), func(id string) bool { return names(text, id) })
 			if len(lack) > 0 {
 				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", h.In,
 					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))

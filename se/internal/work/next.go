@@ -55,13 +55,9 @@ func Next(st state.States, steps []state.Step) Answer {
 			unknown: t,
 		})
 	}
-	ids := map[string]bool{}
-	for _, s := range steps {
-		ids[s.ID] = true
-	}
 	for _, s := range steps {
 		for _, in := range s.Inputs {
-			if !ids[in] {
+			if !slices.ContainsFunc(steps, func(x state.Step) bool { return x.ID == in }) {
 				a.Broken = append(a.Broken, Fault{
 					Cause:  "step " + s.ID + " reads from step " + in + ", which the process does not define",
 					Remedy: "define step " + in + ", or take it out of the inputs of " + s.ID,
