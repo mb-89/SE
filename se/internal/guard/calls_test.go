@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/derived"
 	sio "se/internal/io"
@@ -137,20 +138,11 @@ var loaded = sync.OnceValues(func() ([]*resolve.Manifest, error) {
 	return resolve.Load(fsys, root)
 })
 
-// level gives an se.yaml that sets sentinel rules: each rule under the module that brings it, and its level.
+// level gives an se.yaml that sets the levels of rules, each by its name.
 func level(set ...string) string {
-	ms, err := loaded()
-	if err != nil {
-		panic(err)
-	}
-	out := "components:\n  se:\n    config:\n"
-	for _, m := range ms {
-		head := "      " + m.Element + ":\n"
-		for i := 0; i < len(set); i += 2 {
-			if slices.ContainsFunc(m.Rules, func(r resolve.Rule) bool { return r.Name == set[i] }) {
-				out, head = out+head+"        guard."+set[i]+": {value: \""+set[i+1]+"\", why: a test}\n", ""
-			}
-		}
+	out := ""
+	for i := 0; i < len(set); i += 2 {
+		out += api.LevelKey(api.RuleID(set[i])) + ": {value: \"" + set[i+1] + "\", why: a test}\n"
 	}
 	return out
 }
@@ -898,7 +890,7 @@ func TestGuardPushTag(t *testing.T) {
 		{"git tag v0.3.0", ""},
 		{"git -C /tmp/se/other push origin v0.1.0", ""}, // another repository
 	} {
-		for _, lvl := range []string{"block", "warn"} {
+		for _, lvl := range []string{"block", "warning"} {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 			_ = tree.Seed("se.yaml", []byte(level("git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "git.push-dev", "off", "private.send", "off", "shell.nested", "off")))
 			g := vcs.NewFake(tree)

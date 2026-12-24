@@ -11,8 +11,6 @@ type Entry struct {
 	Doors []string
 	// Expects is what a rule expects, for its findings.
 	Expects string
-	// Was is the ID that it had in the settings before; "" for none.
-	Was string
 }
 
 // Entries gives the register: each entry of the manifests built into SE.

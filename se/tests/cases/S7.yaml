@@ -179,7 +179,7 @@
   text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
   serves: [S7.r3, C28.u6, F28.v]
   claims:
-    - 'S7.r3: with guard.tools.replaced = warn, the hand command passes with a warning that names the tool (C28.u6)'
+    - 'S7.r3: with guard.tools.replaced = warning, the hand command passes with a warning that names the tool (C28.u6)'
   level: system
   reqs: [F24, F28]
   needs: [E4, E6]
@@ -191,10 +191,7 @@
         text: |
           components:
             vet-build: {version: v1.0.0}
-            se:
-              config:
-                process:
-                  guard.tools.replaced: {value: warn, why: a test}
+          rule.prc-026.level: {value: warning, why: a test}
     - commit: 'tool: vet-build'
   run:
     steps:
@@ -222,7 +219,7 @@
     exit: 0
     stdout_contains: [se vet-build]
   status: ready
-  note: 'The rule at warn (C28.u6; lookback-3 #10).'
+  note: 'The rule at warning (C28.u6; lookback-3 #10).'
   wave: 2
 - id: S7.r4
   source: S7.r4

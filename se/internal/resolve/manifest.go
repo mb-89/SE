@@ -231,7 +231,6 @@ type Rule struct {
 	Level       string `yaml:"level" json:"level"` // the default of rule.<id>.level
 	Fixed       string `yaml:"fixed,omitempty" json:"fixed,omitempty"`
 	Expects     string `yaml:"expects,omitempty" json:"expects,omitempty"`
-	Was         string `yaml:"was,omitempty" json:"was,omitempty"`
 	// Doors are where the rule looks before the act: only there it can block. None: it sees what is done already.
 	Doors []string  `yaml:"doors,omitempty" json:"doors,omitempty"`
 	Match []Pattern `yaml:"match,omitempty" json:"match,omitempty"`
@@ -276,8 +275,8 @@ type Entry struct {
 	Kind  string   `yaml:"kind" json:"kind"`
 	Text  string   `yaml:"text" json:"text"`
 	See   []string `yaml:"see,omitempty" json:"see,omitempty"`
-	// Was are the IDs that an entry of the register had before: se help <old ID> leads to the entry.
-	Was []string `yaml:"-" json:"was,omitempty"`
+	// Name is that of an entry of the register, which a refusal names: se help <name> leads to the entry.
+	Name string `yaml:"-" json:"name,omitempty"`
 }
 
 // Path gives the manifest's path in the repository.
@@ -469,7 +468,7 @@ func Items(ms []*Manifest) []*msg.Item {
 			if e.Fixed != "" {
 				kind = "error"
 			}
-			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + ".", Was: orEmpty(slices.DeleteFunc([]string{e.Name, e.Was}, func(s string) bool { return s == "" }))})
+			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + ".", Name: e.Name})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

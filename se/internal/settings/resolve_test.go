@@ -275,11 +275,11 @@ func TestComponentsKeyIsSkipped(t *testing.T) {
 	}
 }
 
-// ER1.7: the person sets the level of each rule of the register, also of a module from outside SE. A setting with the ID of
-// before is refused with the new key, and one of an entry that is fixed with the reason why.
+// ER1.7: the person sets the level of each rule of the register, also of a module from outside SE. A setting of an
+// entry that is fixed is refused with the reason why.
 func TestTheLevelOfARule(t *testing.T) {
 	outside := &msg.Item{Type: "item", V: 1, Path: "m/module.yaml", Template: "manifest/1", Fields: map[string]any{"element": "pump", "rules": []any{
-		map[string]any{"id": "pmp-001", "name": "pump.dry", "level": "warning", "was": "dry"},
+		map[string]any{"id": "pmp-001", "name": "pump.dry", "level": "warning"},
 		map[string]any{"id": "pmp-002", "name": "pump.gone", "level": "error", "fixed": "there is no pump"}}}}
 	manifests := sio.Value{Messages: []msg.Message{outside}}
 	ps, err := Params(manifests, sio.Value{})
@@ -292,8 +292,7 @@ func TestTheLevelOfARule(t *testing.T) {
 	}
 	for text, want := range map[string]string{
 		"rule.pmp-001.level: \"off\"\n": "", "rule.pmp-001.level: loud\n": "one of off, info, warning, error, critical",
-		"rule.dry.level: info\n":     "rule.dry.level, which is rule.pmp-001.level now",
-		"finding.pump.dry: info\n":   "finding.pump.dry, which is rule.pmp-001.level now",
+		"rule.dry.level: info\n":     "rule.dry.level, which no element registers",
 		"rule.pmp-002.level: info\n": "which is fixed: there is no pump",
 	} {
 		ss, probs := Resolve(ps, es, project(t, text), nil)

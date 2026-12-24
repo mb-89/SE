@@ -48,7 +48,6 @@ rules:
     remedy: undo the change that the finding names
     level: warning
     expects: no folder holds a change of the sample
-    was: sample-clean # the ID that it had in a setting before
   - id: smp-003
     name: sample.no-target
     description: The folder to run on is not there.

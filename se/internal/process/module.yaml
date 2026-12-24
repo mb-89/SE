@@ -48,7 +48,6 @@ rules:
     remedy: write what the finding names, then end the step again with se <step>
     level: error
     expects: the output of a finished step says what the step must hold
-    was: step.output-says
   - id: prc-002
     name: process.model
     description: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.

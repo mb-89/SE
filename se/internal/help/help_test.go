@@ -236,13 +236,11 @@ func asRefusal(err error, r **msg.Refusal) bool {
 	return ok
 }
 
-// ER1.7: nobody stands before an old number: se help <old ID> says what it is now, for the rules of before and the first
-// names of the errors.
-func TestHelpOfAnOldID(t *testing.T) {
-	for old, now := range map[string]errid.ID{"doc-001": errid.LinkBroken, "TRC-001": errid.TraceNothing, "no-example": errid.RequirementExample,
-		"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "vc/gate-not-pushed/moved": errid.VcGateMoved} {
-		if a := Answer(builtin(t), old); !strings.HasPrefix(a.Text, "This is "+now.String()+" now. ") || a.Link != "se help "+now.String() {
-			t.Errorf("se help %s: %+v", old, a)
+// ER1.2: a refusal names a rule or an error by its name, and se help <name> says its ID.
+func TestHelpOfAName(t *testing.T) {
+	for name, is := range map[string]errid.ID{"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "Files.Outside": errid.FilesOutside} {
+		if a := Answer(builtin(t), name); !strings.HasPrefix(a.Text, "This is "+is.String()+". ") || a.Link != "se help "+is.String() {
+			t.Errorf("se help %s: %+v", name, a)
 		}
 	}
 }

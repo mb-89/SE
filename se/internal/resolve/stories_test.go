@@ -1,7 +1,6 @@
 package resolve_test
 
 import (
-	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -215,7 +214,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 		}
 		for _, e := range m.Rules {
 			if len(e.Doors) > 0 { // a person can name it by its name too (settings.Match)
-				owners["guard."+cmp.Or(e.Was, e.Name)] = []string{m.Element}
+				owners["guard."+e.Name[strings.Index(e.Name, ".")+1:]] = []string{m.Element}
 			}
 			if e.Fixed == "" {
 				owners["rule."+e.ID+".level"] = append(owners["rule."+e.ID+".level"], m.Element)

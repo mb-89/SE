@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -28,7 +29,7 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 		for _, raw := range list(it.Fields["rules"]) {
 			e, _ := raw.(map[string]any)
 			if id := text(e["id"]); id != "" {
-				x := errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Fixed: text(e["fixed"]), Was: text(e["was"])}
+				x := errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Fixed: text(e["fixed"])}
 				for _, d := range list(e["doors"]) {
 					x.Doors = append(x.Doors, text(d))
 				}
@@ -60,27 +61,13 @@ func levelParams(es []errid.Entry) []Param {
 	return out
 }
 
-// NoLevel gives the refusal of a key that sets the level of an entry in a way that is gone or cannot be: by its old ID, which
-// names the new key, or of an entry that is fixed, which says why. nil is any other key. where is the place of the key.
+// NoLevel gives the refusal of a key that sets the level of an entry that is fixed, which says why; nil for any other key. where is the
+// place of the key.
 func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
-	e, now, ok := renamed(es, key)
-	switch {
-	case !ok:
-		return nil
-	case e.Fixed != "":
-		return msg.Refuse(errid.SettingsLevelFixed, where+" sets the level of "+e.ID.String()+", which is fixed: "+e.Fixed,
-			"the level of a rule; an error that stops what you asked has nothing to turn down", "remove "+key+" from "+where)
-	case len(now) == 0:
+	i := slices.IndexFunc(es, func(e errid.Entry) bool { return e.Fixed != "" && key == api.LevelKey(e.ID.String()) })
+	if i < 0 {
 		return nil
 	}
-	names := strings.Join(now, " and ")
-	remedy := "write " + names + " in place of " + key
-	if strings.HasSuffix(key, ".on") {
-		remedy = "set " + names + " to off in place of " + key + " false"
-	}
-	if where == ProjectFile {
-		remedy = useRenew
-	}
-	return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", which is "+names+" now",
-		"the ID of the rule, as its finding shows it", remedy)
+	return msg.Refuse(errid.SettingsLevelFixed, where+" sets the level of "+es[i].ID.String()+", which is fixed: "+es[i].Fixed,
+		"the level of a rule; an error that stops what you asked has nothing to turn down", "remove "+key+" from "+where)
 }

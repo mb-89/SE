@@ -20,11 +20,6 @@
     "Type": "request",
     "Answers": "settings"
   },
-  "cfg/renew": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "cfg/reset": {
     "Kind": "request",
     "Type": "request",

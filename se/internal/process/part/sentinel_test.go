@@ -261,7 +261,7 @@ func TestABlockedRuleStopsANewBreak(t *testing.T) {
 // A plain go test runs as se test, and the agent hears so. A call that is more than that is refused, with the line to run.
 // serves: F29.a
 func TestAPlainGoTestRunsAsSeTest(t *testing.T) {
-	br, _ := liveIn(t, nil, "components: {se: {config: {checks: {guard.tests.direct: block}}}}\n") // the rule holds with no Go here
+	br, _ := liveIn(t, nil, "components: {se: {config: {checks: {rule.chk-121.level: block}}}}\n") // the rule holds with no Go here
 	for call, want := range map[string]string{
 		"go test ./...":                   "se --chat s-1 test",
 		"go test -v ./":                   "se --chat s-1 test . -v",

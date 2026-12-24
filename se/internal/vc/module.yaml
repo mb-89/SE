@@ -11,37 +11,31 @@ rules:
     description: A passed gate is kept on the remote, so that another machine has it. This repository has no remote.
     remedy: add one with git remote add, then push
     level: warning
-    was: vc/gate-not-pushed/no-remote
   - id: vc-002
     name: vc.gate.moved
     description: A passed gate is kept on the remote. The branch of the remote moved while SE pushed.
     remedy: fetch, merge, then push
     level: warning
-    was: vc/gate-not-pushed/moved
   - id: vc-003
     name: vc.gate.not-merged
     description: A passed gate is kept on the remote. The branch of the remote holds commits that yours lacks.
     remedy: fetch, merge, then push. SE never forces a push
     level: warning
-    was: vc/gate-not-pushed/not-merged
   - id: vc-004
     name: vc.gate.refused
     description: A passed gate is kept on the remote, and the remote refused the push. The finding gives its reason.
     remedy: do what the reason in the finding says, then push again
     level: warning
-    was: vc/gate-not-pushed/refused
   - id: vc-005
     name: vc.gate.failed
     description: A passed gate is kept on the remote. SE could not read the branch or the remote. The finding gives the reason.
     remedy: do what the reason in the finding says, then push again
     level: warning
-    was: vc/gate-not-pushed/failed
   - id: vc-006
     name: vc.gate.missing
     description: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate.
     remedy: push the branch
     level: warning
-    was: vc/gate-not-pushed/missing
   - id: vc-007
     name: vc.git
     description: Git could not do a step that SE needs. The line gives the words of Git.

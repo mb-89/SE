@@ -138,11 +138,3 @@ package msg
 	}
 }
 
-#requests: "cfg/renew": {
-	commands: ["cfg renew"]
-	examples: "no old key": {
-		acts: true
-		ask: {args: scope: "project", actor: "person", proof: "typed command"}
-		answer: text: "renewed 0 of 0 old keys in se.yaml"
-	}
-}

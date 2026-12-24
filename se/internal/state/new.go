@@ -179,17 +179,14 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.StateRead, "cannot read "+projectFile+" ("+err.Error()+")", "se new again")
 	}
-	var keys, left, docs []string
+	var docs []string
 	if sio.MarkOf(mark) != sio.Foreign { // else the file is another tool's, and no SE wrote a document here
-		if _, keys, left, err = settings.Renewed(mark); err != nil {
-			return cli.Fail(errid.StateRead, "cannot read the settings of the project ("+err.Error()+")", "se new again")
-		}
 		if docs, err = documents(x); err != nil {
 			return cli.Fail(errid.VcGit, "cannot list the files of the project ("+vcs.Line(err)+")", "se new again")
 		}
 	}
 	moves, silent := move(x, docs, false)
-	changes := slices.Clone(keys)
+	var changes []string
 	for _, m := range moves {
 		if m.Result != sedoc.MoveStays {
 			changes = append(changes, said(m))
@@ -229,11 +226,6 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 		}
 		return err
 	}
-	if len(keys) > 0 {
-		if err := change(func(b []byte) ([]byte, error) { b, _, _, err := settings.Renewed(b); return b, err }); err != nil {
-			return cli.Fail(errid.StateWrite, "cannot write "+projectFile+" ("+err.Error()+")", "se new again")
-		}
-	}
 	if slices.ContainsFunc(moves, func(m sedoc.Move) bool { return m.Result != sedoc.MoveStays }) {
 		if moves, err = move(x, docs, true); err != nil {
 			return cli.Fail(errid.StateWrite, "cannot bring the documents to this SE ("+err.Error()+")", "se new again, which goes on where it stopped")
@@ -241,7 +233,6 @@ func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	}
 	whole := silent == nil
 	var lines []string
-	lines = append(append(lines, keys...), left...)
 	for _, m := range moves {
 		lines = append(lines, said(m))
 		if m.Result == sedoc.MoveStays {

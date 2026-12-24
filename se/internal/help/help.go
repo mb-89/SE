@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode"
 
-	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -34,7 +33,7 @@ type Entry struct {
 	See     []string
 	Places  map[string]string // a command's places
 	Purpose string            // a command's purpose
-	Was     []string          // the IDs that an error or a rule had before
+	Name    string            // of an entry of the register, which a refusal names
 }
 
 // Entries gives the help entries of the items of registry/manifests, in their order. A command entry carries the
@@ -57,7 +56,7 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 			cmds[c.Name] = c
 		}
 		for _, e := range m.Help {
-			x := Entry{Element: m.Element, Topic: e.Topic, Kind: e.Kind, Text: e.Text, See: e.See, Was: e.Was}
+			x := Entry{Element: m.Element, Topic: e.Topic, Kind: e.Kind, Text: e.Text, See: e.See, Name: e.Name}
 			if c, ok := cmds[e.Topic]; ok && e.Kind == "command" {
 				x.Places, x.Purpose = c.Places, c.Purpose
 			}
@@ -157,13 +156,10 @@ func Answer(es []Entry, question string) *msg.Answer {
 	if hit := named(low); len(hit) > 0 {
 		return one(hit)
 	}
-	if hit := matching(es, func(e Entry) bool { return slices.Contains(e.Was, low) }); len(hit) > 0 { // an ID of before (ER1.7)
+	if hit := matching(es, func(e Entry) bool { return e.Name == low }); len(hit) > 0 { // a refusal names the rule by its name (ER1.2)
 		a := one(hit[:1])
-		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
+		a.Text = "This is " + hit[0].Topic + ". " + a.Text
 		return a
-	}
-	if hit := named(api.RuleID(low)); len(hit) > 0 { // a refusal names the rule by its name (ER1.2)
-		return one(hit)
 	}
 
 	qw := words(q)

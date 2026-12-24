@@ -24,8 +24,8 @@ const generated = "ids_gen.go"
 
 // registered is an error as a manifest registers it, with the manifest.
 type registered struct {
-	ID, Name, Description, Level, Fixed, Expects, Was string
-	Doors                                             []string
+	ID, Name, Description, Level, Fixed, Expects string
+	Doors                                        []string
 
 	in string
 }
@@ -114,7 +114,7 @@ func source(es []registered) ([]byte, error) {
 			if len(e.Doors) > 0 {
 				fmt.Fprintf(&b, ", Doors: %#v", e.Doors)
 			}
-			for _, f := range [][2]string{{"Fixed", e.Fixed}, {"Expects", e.Expects}, {"Was", e.Was}} {
+			for _, f := range [][2]string{{"Fixed", e.Fixed}, {"Expects", e.Expects}} {
 				if f[1] != "" {
 					fmt.Fprintf(&b, ", %s: %q", f[0], f[1])
 				}

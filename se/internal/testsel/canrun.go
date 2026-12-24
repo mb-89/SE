@@ -13,10 +13,8 @@ import (
 )
 
 // manualTest is the key of the level of the rule of a test command by hand. Its default, block, holds where se test can run the
-// language. A project that sets it to block itself is strict: the rule holds there always. The second key is the one of an older SE.
-func manualTest() []string {
-	return []string{api.LevelKey(errid.TestsDirect.String()), "guard.tests.direct"}
-}
+// language. A project that sets it to block itself is strict: the rule holds there always.
+func manualTest() string { return api.LevelKey(errid.TestsDirect.String()) }
 
 // runners gives the language of each test command by hand that se test replaces.
 func runners() map[string]string {
@@ -34,10 +32,8 @@ const ownRepo = "se/internal/checks/module.yaml"
 // is strict or SE's own; else why not. It asks the tools, so it takes as long as they do to start; the guard asks it only for a test
 // command by hand.
 func CanRun(x sio.IO, lang string) *NoRunner {
-	for _, k := range manualTest() {
-		if v, _ := state.Read(x, state.Schema{k: "block"}, "").Get(k); v.Scope == "project" && v.Value == "block" {
-			return nil
-		}
+	if v, _ := state.Read(x, state.Schema{manualTest(): "block"}, "").Get(manualTest()); v.Scope == "project" && v.Value == "block" {
+		return nil
 	}
 	if _, err := x.Files.Read(ownRepo); err == nil {
 		return nil

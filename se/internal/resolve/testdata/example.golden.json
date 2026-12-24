@@ -3,7 +3,7 @@
   "v": 0,
   "path": "se/internal/resolve/testdata/sample.yaml",
   "template": "manifest/1",
-  "hash": "dcf936cb533f",
+  "hash": "c790388c0fe2",
   "fields": {
     "commands": [
       {
@@ -88,28 +88,21 @@
       },
       {
         "kind": "rule",
+        "name": "sample.clean",
         "text": "Each folder that the sample changed is clean again. Remedy: undo the change that the finding names.",
-        "topic": "smp-001",
-        "was": [
-          "sample.clean",
-          "sample-clean"
-        ]
+        "topic": "smp-001"
       },
       {
         "kind": "error",
+        "name": "sample.no-target",
         "text": "The folder to run on is not there. Remedy: name a folder that exists.",
-        "topic": "smp-003",
-        "was": [
-          "sample.no-target"
-        ]
+        "topic": "smp-003"
       },
       {
         "kind": "rule",
+        "name": "sample.no-delete",
         "text": "The sample never deletes an item, so that no work is lost. Remedy: run se sample run without --delete.",
-        "topic": "smp-004",
-        "was": [
-          "sample.no-delete"
-        ]
+        "topic": "smp-004"
       },
       {
         "kind": "term",
@@ -144,8 +137,7 @@
         "id": "smp-001",
         "level": "warning",
         "name": "sample.clean",
-        "remedy": "undo the change that the finding names",
-        "was": "sample-clean"
+        "remedy": "undo the change that the finding names"
       },
       {
         "description": "The folder to run on is not there.",

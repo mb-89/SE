@@ -2542,12 +2542,8 @@
     - file:
         path: se.yaml
         text: |
-          components:
-            se:
-              config:
-                checks:
-                  guard.tests.direct: {value: block, why: a test}
-    - commit: 'settings: guard.tests.direct = block'
+          rule.chk-121.level: {value: block, why: a test}
+    - commit: 'settings: rule.chk-121.level = block'
   run:
     hook: PreToolUse
     event:

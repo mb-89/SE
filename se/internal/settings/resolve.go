@@ -278,13 +278,6 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 		p, ok := byKey[k]
 		if !ok {
 			probs = append(probs, unknown(keys, es, k, ProjectFile))
-			for _, now := range stillCounts(es, k) { // no rule gets weaker while the old key stands
-				if _, set := project[now]; !set {
-					e := project[k]
-					e.Value, e.Module = levelNow(e.Value), ""
-					project[now] = e
-				}
-			}
 			continue
 		}
 		if r := placed(p, project[k], modules); r != nil {
@@ -296,12 +289,6 @@ func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session
 	for _, o := range session {
 		if _, ok := byKey[o.Key]; !ok {
 			probs = append(probs, unknown(keys, es, o.Key, "the session"))
-			for _, now := range stillCounts(es, o.Key) {
-				if _, set := sess[now]; !set {
-					o.Value = levelNow(o.Value)
-					sess[now] = o
-				}
-			}
 			continue
 		}
 		sess[o.Key] = o
@@ -343,17 +330,16 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 	switch {
 	case e.Module == "" && !p.Core:
 		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
-			"a module's key sits under "+where, useRenew)
+			"a module's key sits under "+where, "move the key under "+where)
 	case e.Module != "" && p.Core:
 		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
-			"a key of the core sits at the top of "+ProjectFile, useRenew)
+			"a key of the core sits at the top of "+ProjectFile, "move the key to the top of "+ProjectFile)
 	case e.Module != "" && e.Module != p.Module:
 		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
 			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
-		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where,
-			useRenew)
+		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where, "move the key under "+where)
 	}
 	return nil
 }

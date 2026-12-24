@@ -78,7 +78,7 @@ const (
 	word = `weight!: "low" | "high"`
 )
 
-// older is a project of SE 7.1.0 with a document, a setting at its old place, and a section of another tool. SE here has the
+// older is a project of SE 7.1.0 with a document, a setting, and a section of another tool. SE here has the
 // template pugh of the version next, whose weight has the form.
 func older(t *testing.T, weight string) (sio.IO, *files.Fake, *docs) {
 	t.Helper()
@@ -92,7 +92,7 @@ func older(t *testing.T, weight string) (sio.IO, *files.Fake, *docs) {
 	if _, err := was.Create(&msg.Request{Kind: sedoc.CreateName, Actor: "agent", Args: map[string]any{"template": "pugh", "path": doc, "state": "complete", "instance": string(b)}}); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("se.yaml", []byte("project:\n    name: demo # ours\n    se: 7.1.0 # by hand\n\n# quiet, please\ntests.quiet: 9\nrunme:\n    need:   git   go\n"))
+	_ = tree.Seed("se.yaml", []byte("project:\n    name: demo # ours\n    se: 7.1.0 # by hand\n\n# quiet, please\ncomponents: {se: {config: {checks: {tests.quiet: 9}}}}\nrunme:\n    need:   git   go\n"))
 	_ = tree.Seed("README.md", []byte("# Demo\n"))
 	if _, err := g.CommitAll("all", false); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestUpToDateAsksOnce(t *testing.T) {
 	before := tree.Snapshot()
 	var out bytes.Buffer
 	a := New(x, cli.Term{In: strings.NewReader("n\n"), Out: &out}, false, nil)
-	for _, want := range []string{doc + ": se-std/pugh@" + pughNow(t) + " is se-std/pugh@" + next + " now\n", "tests.quiet is components.se.config.checks: tests.quiet now, with the value 9\n"} {
+	for _, want := range []string{doc + ": se-std/pugh@" + pughNow(t) + " is se-std/pugh@" + next + " now\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the question lacks %q: %q", want, out.String())
 		}
