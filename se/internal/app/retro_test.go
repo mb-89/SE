@@ -15,7 +15,7 @@ import (
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/sedoc"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/std"
 )
 
@@ -215,10 +215,10 @@ func judge(t *testing.T, x sio.IO) (string, bool) {
 // managed puts se-flow into the project, as its setup does.
 func managed(t *testing.T, x sio.IO) {
 	t.Helper()
-	if err := x.Files.(*files.Fake).Seed(state.FlowTool, []byte("the tool")); err != nil {
+	if err := x.Files.(*files.Fake).Seed(place.FlowTool, []byte("the tool")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.VCS.Commit("se-flow", nil, []string{state.FlowTool}); err != nil {
+	if _, err := x.VCS.Commit("se-flow", nil, []string{place.FlowTool}); err != nil {
 		t.Fatal(err)
 	}
 }

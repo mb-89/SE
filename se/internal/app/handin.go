@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -22,7 +23,7 @@ import (
 
 // ownTerminal says whether a person typed the command in a terminal of their own.
 func ownTerminal(x sio.IO, t cli.Term) bool {
-	return state.ByPerson(x) && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
+	return place.ByPerson(x) && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
 }
 
 // issueID gives the ID of the next issue of the gate: its name, and after a bless the name with a number, as gate-6.2. The flow
@@ -42,7 +43,7 @@ func issueID(x sio.IO, gate string) (string, error) {
 }
 
 // handIn brings the gate s to the person: as an issue where the flow tool is (flow), else in a terminal of their own.
-func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
+func handIn(x sio.IO, s place.Step, flow bool, t cli.Term) cli.Answer {
 	if !flow {
 		return blessHere(x, s, t)
 	}
@@ -76,14 +77,14 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 
 // blessHere asks the person for their bless of the gate s, in a terminal of their own. The yes writes the lines that the merge of
 // a blessed issue has. An agent, and a person who types inside a session, get the answer that the gate waits.
-func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
+func blessHere(x sio.IO, s place.Step, t cli.Term) cli.Answer {
 	said, _, err := wstate.Proposal(s.Holds, x.Files)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
 	if !ownTerminal(x, t) {
-		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
+		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+place.Caller(x).Below())
 	}
 	items, err := backlogged(x)
 	if err != nil {
@@ -108,7 +109,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 // issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
 // says, a choice for each thing that the person decided in the chapter (F61.d) and for each open point that has its place, and a
 // question for each backlogged item (F53.d). That of another step has its output, and the agent adds its choices.
-func issueOf(x sio.IO, s state.Step, id string) (string, error) {
+func issueOf(x sio.IO, s place.Step, id string) (string, error) {
 	ask := vc.Ask{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
 		Outcome: s.Label() + " is done, and the next step may start.",
 		Result:  "the output is in " + state.Places(s),
@@ -157,14 +158,14 @@ type decision struct {
 }
 
 // decidedIn gives what the person decided in the chapter of the gate g, in the order of the steps.
-func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
-	model, err := state.Model(x.Files, x.VCS)
+func decidedIn(x sio.IO, g place.Step) ([]decision, error) {
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}
 	var out []decision
 	for _, s := range model {
-		if s.Gate || !slices.Contains(g.Inputs, s.ID) && !slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID }) {
+		if s.Gate || !slices.Contains(g.Inputs, s.ID) && !slices.ContainsFunc(place.ChapterSteps(model, g), func(c place.Step) bool { return c.ID == s.ID }) {
 			continue
 		}
 		ds, err := state.Decided(x, s)
@@ -183,8 +184,8 @@ func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
 
 // backlogged gives the items of the project that are in the backlog.
-func backlogged(x sio.IO) ([]state.Item, error) {
-	model, err := state.Model(x.Files, x.VCS)
+func backlogged(x sio.IO) ([]place.Item, error) {
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +195,7 @@ func backlogged(x sio.IO) ([]state.Item, error) {
 	}
 	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
 	seen := map[string]bool{}
-	return slices.DeleteFunc(all, func(it state.Item) bool {
+	return slices.DeleteFunc(all, func(it place.Item) bool {
 		if seen[it.Path] {
 			return true
 		}
@@ -204,7 +205,7 @@ func backlogged(x sio.IO) ([]state.Item, error) {
 }
 
 // outputOf gives the text of what the step wrote.
-func outputOf(x sio.IO, s state.Step) (string, error) {
+func outputOf(x sio.IO, s place.Step) (string, error) {
 	var out []string
 	for _, p := range s.Owns {
 		t, err := wstate.Text(x.Files, p)

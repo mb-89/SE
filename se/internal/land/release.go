@@ -22,6 +22,7 @@ import (
 	"se/internal/learn"
 	"se/internal/private"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
@@ -41,19 +42,19 @@ const releases = ".se/releases/"
 // on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
-func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
-	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
+func Release(x sio.IO, schema place.Schema, t cli.Term) cli.Answer {
+	if t.In != nil && !place.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
 		t.In = nil
 	}
 	x = NoChat(x)
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE does not release here", "tag with git")
+	if place.Mode(x) != "SE" {
+		return place.Foreign(x, "SE does not release here", "tag with git")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se release")
 	}
-	branch, err := ofProject(state.Read(x, schema, ""), schema, "release.branch")
+	branch, err := ofProject(place.Read(x, schema, ""), schema, "release.branch")
 	if err != nil {
 		return *noSettings(err, "se release")
 	}
@@ -62,7 +63,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 
 // ofProject gives the text of the setting key, from the project or the default, never a chat's. An error says that the settings do not read:
 // on the defaults alone a release would go to another branch, get another number, or miss its places.
-func ofProject(ls state.Layers, schema state.Schema, key string) (string, error) {
+func ofProject(ls place.Layers, schema place.Schema, key string) (string, error) {
 	if _, known := schema[key]; !known {
 		return "", nil
 	}
@@ -101,7 +102,7 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+func toRelease(x sio.IO, schema place.Schema, t cli.Term, main, branch, remote string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
@@ -150,9 +151,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
 	}
 	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
-	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
+	way := place.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
 	if err := mark(x, way); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
+		return cli.Fail(errid.StateWrite, "cannot write "+place.UnderWayPath+" ("+err.Error()+")", "se release again")
 	}
 	if err := x.VCS.Checkout(tip); err != nil {
 		return cli.Refuse(errid.LandCheckout, "cannot check out "+branch+" ("+gitwords.Line(err)+")",
@@ -192,7 +193,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
-	file, err := ofProject(state.Read(x, schema, ""), schema, VersionKey)
+	file, err := ofProject(place.Read(x, schema, ""), schema, VersionKey)
 	if err != nil {
 		return *noSettings(err, "se release")
 	}
@@ -218,7 +219,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
-	settings := state.OffDefault(x, schema)
+	settings := place.OffDefault(x, schema)
 	var found []api.Finding
 	o, err := checks.Open(x)
 	if err != nil {
@@ -307,7 +308,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
 		repo := repoOf(x, remote)
 		if !asks(x, repo) {
-			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
+			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + place.Caller(x).Below()
 			return a
 		}
 		lines := askedLines(items, nil)

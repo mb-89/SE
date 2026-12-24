@@ -30,7 +30,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
@@ -89,7 +89,7 @@ func (c Commands) openDoor(h host.Host, socket *localdoor.Socket, above *statusb
 			return x
 		})
 		named := func() sio.IO { return gate.For(agent.ModuleName, x()) }
-		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return place.InRepo(x().VCS) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()

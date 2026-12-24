@@ -11,7 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/work"
 )
 
@@ -31,7 +31,7 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 		a := cli.Refuse(errid.CliProjectWhich, cause+strings.Join(all, ", ")+", and se "+args[0]+" is for one of them", remedy)
 		return nil, false, "", &a
 	}
-	if x.At == nil || x.Files == nil || in == "" && !cli.Placed(args[0]) || state.InRepo(x.VCS) {
+	if x.At == nil || x.Files == nil || in == "" && !cli.Placed(args[0]) || place.InRepo(x.VCS) {
 		if in != "" {
 			a := cli.Refuse(errid.CliUsage, cli.InOption+" "+in+" in a folder that is not above projects", "se "+cli.Join(args))
 			return nil, false, "", &a

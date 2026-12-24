@@ -21,7 +21,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/toolcall"
 )
 
@@ -529,7 +529,7 @@ func flowProject(t *testing.T, on, toml string, flow bool) sio.IO {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte(toml))
 	if flow {
-		_ = tree.Seed(state.FlowTool, []byte("the tool"))
+		_ = tree.Seed(place.FlowTool, []byte("the tool"))
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")

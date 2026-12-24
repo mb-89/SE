@@ -8,7 +8,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -26,17 +26,17 @@ const (
 // Command gives the test command that the project declares: the setting, else the line "Test command:" that a step of the
 // process names, once the code of that step is there. "" for none. An error: nobody knows whether it declares one.
 func Command(x sio.IO) (string, error) {
-	v, err := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
+	v, err := place.Read(x, place.Schema{commandKey: ""}, "").Get(commandKey)
 	if err != nil {
 		return "", err
 	}
 	if c := strings.TrimSpace(fmt.Sprint(v.Value)); c != "" {
 		return c, nil
 	}
-	if x.Files == nil || state.Mode(x) != "SE" {
+	if x.Files == nil || place.Mode(x) != "SE" {
 		return "", nil
 	}
-	model, err := state.Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return "", err
 	}
@@ -122,7 +122,7 @@ func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if command == "" || state.Mode(x) != "SE" {
+	if command == "" || place.Mode(x) != "SE" {
 		return "", nil, nil
 	}
 	if covered(command, o) {

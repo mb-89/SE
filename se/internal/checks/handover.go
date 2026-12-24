@@ -11,7 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/learn/retro"
 	"se/internal/sentinel/line"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The rules of the sentinel for the private files that no commit adds.
@@ -23,10 +23,10 @@ const (
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
 // private, in version control it is a leak): docs/handover.md, HANDOVER.md or handover.md in any folder
-// (state.IsHandoverFile). changed are the files that differ from the commit base. One that is gone, or that base
+// (place.IsHandoverFile). changed are the files that differ from the commit base. One that is gone, or that base
 // already holds, is no addition.
 func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
-	return added(x, changed, base, state.IsHandoverFile)
+	return added(x, changed, base, place.IsHandoverFile)
 }
 
 // Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
@@ -188,7 +188,7 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 			}
 		}
 		switch {
-		case isNew && state.IsHandoverFile(f.Path):
+		case isNew && place.IsHandoverFile(f.Path):
 			hit[HandoverName] = append(hit[HandoverName], f)
 			continue
 		case isNew && retro.IsFile(f.Path):

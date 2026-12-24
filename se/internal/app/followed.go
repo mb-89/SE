@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/work"
 )
 
@@ -19,7 +20,7 @@ import (
 // followed refuses the end of the preparation s of the gate g while a step of the chapter is not done, or while something in
 // the chapter is needed by nothing and the preparation text does not say why it stays. It names all of them at once.
 // unseen says that the trace could not be read, so that the second question has no answer.
-func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unseen *cli.Note, refused *cli.Answer) {
+func followed(x sio.IO, s, g place.Step, model []place.Step, text string) (unseen *cli.Note, refused *cli.Answer) {
 	refuse := func(cause, remedy string) (*cli.Note, *cli.Answer) {
 		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy+", then se "+s.ID)
 		return nil, &a
@@ -28,7 +29,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 	if err != nil {
 		return refuse("the states of the steps cannot be read ("+err.Error()+")", "se state")
 	}
-	steps := state.ChapterSteps(model, g)
+	steps := place.ChapterSteps(model, g)
 	var lack []string
 	for _, c := range steps {
 		if !c.Repeatable && !st.Is(c.ID, "green") {
@@ -44,7 +45,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 	}
 	var left []string
 	for _, o := range free {
-		if _, mine := state.Owner(steps, o.Path); mine && !answered(text, o.ID) {
+		if _, mine := place.Owner(steps, o.Path); mine && !answered(text, o.ID) {
 			left = append(left, o.ID+" ("+o.Path+")")
 		}
 	}
@@ -56,17 +57,17 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 }
 
 // unneeded gives what no requirement needs any more, each with its file. The names come from the one trace of the project.
-func unneeded(x sio.IO) ([]state.Item, error) {
+func unneeded(x sio.IO) ([]place.Item, error) {
 	ids, err := work.Unneeded(x.Hub)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
 	all, err := checks.Items(x)
-	return slices.DeleteFunc(all, func(it state.Item) bool { return !slices.Contains(ids, it.ID) }), err
+	return slices.DeleteFunc(all, func(it place.Item) bool { return !slices.Contains(ids, it.ID) }), err
 }
 
 // lacks says why the step is not done.
-func lacks(st state.Status, s state.Step) string {
+func lacks(st state.Status, s place.Step) string {
 	switch {
 	case st.Waits[s.ID] != "":
 		return st.Waits[s.ID]

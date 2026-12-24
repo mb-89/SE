@@ -11,6 +11,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
 )
@@ -181,7 +182,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 		t.Errorf("%+v; want who and when", st.Blessed["gate-5"])
 	}
 	cs, _, err := g.Trailed("HEAD", "SE-Blessed")
-	if left, no := state.Unproven(x, cs); err != nil || no != nil || len(cs) != 1 || len(left) != 0 {
+	if left, no := place.Unproven(x, cs); err != nil || no != nil || len(cs) != 1 || len(left) != 0 {
 		t.Errorf("the yes of the prompt is not known here: %v %v %v %v", cs, left, err, no)
 	}
 	handOver("two")

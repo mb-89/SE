@@ -21,7 +21,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
@@ -98,9 +98,9 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: files.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
-		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
+		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == place.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
-		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
+		Local: func(p string) bool { return p != place.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
 	if watches {
 		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
 		o.Source = func() (sio.Watcher, error) {

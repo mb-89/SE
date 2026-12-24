@@ -23,7 +23,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 const (
@@ -542,8 +542,8 @@ func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.
 	if update {
 		return cli.Refuse(errid.CliUsage, "--mutate and --update do not go together", Usage)
 	}
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE keeps no files here, and --mutate needs some in .se/", "run the tests")
+	if place.Mode(x) != "SE" {
+		return place.Foreign(x, "SE keeps no files here, and --mutate needs some in .se/", "run the tests")
 	}
 	var o Mutation
 	err := cli.Slow(x.Clock, progress, x.Clock.Now(), "breaks", func() (err error) {

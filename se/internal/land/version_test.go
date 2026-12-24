@@ -9,12 +9,12 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // versioned is schema with the setting that names VERSION as the file with the project's version.
-func versioned() state.Schema {
-	return state.NewSchema(schema(), state.Schema{VersionKey: "VERSION"})
+func versioned() place.Schema {
+	return place.NewSchema(schema(), place.Schema{VersionKey: "VERSION"})
 }
 
 // versionWorld is world with a remote, and the version 1.3.0 on main. The branch work is checked out, with one commit.
@@ -72,7 +72,7 @@ func TestPushBumps(t *testing.T) {
 	if a := Push(x, versioned(), "huge"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "patch, minor or major") {
 		t.Errorf("another word: %+v", a)
 	}
-	if a := Push(x, state.NewSchema(schema(), state.Schema{VersionKey: ""}), "patch"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, VersionKey) {
+	if a := Push(x, place.NewSchema(schema(), place.Schema{VersionKey: ""}), "patch"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, VersionKey) {
 		t.Errorf("no setting: %+v; want a remedy with the setting", a)
 	}
 	if now, _ := g.Tip("work"); now != was || versionOn(g, "origin/main") != "1.3.0\n" {
@@ -138,7 +138,7 @@ func TestPushOfACardBumps(t *testing.T) {
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
-	put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+	put(t, tree, g, place.FlowTool, "the tool of the flow\n")
 	if err := errors.Join(g.Push("origin", "main"), g.CheckoutNew("work/12")); err != nil {
 		t.Fatal(err)
 	}
@@ -237,14 +237,14 @@ func TestTheWayOnAfterARaiseThatFails(t *testing.T) {
 // serves: F15.e, IF4.b
 func TestNothingRestsOnSettingsThatDoNotRead(t *testing.T) {
 	const cause, ofProject = "cannot read the settings (", "cannot read the settings of the project (" // a push counts on those of the chat too
-	named := state.NewSchema(schema(), state.Schema{VersionKey: ""})                                   // the default names no file: the project does
+	named := place.NewSchema(schema(), place.Schema{VersionKey: ""})                                   // the default names no file: the project does
 	broken := func(t *testing.T, tree *files.Fake, g *vcs.Fake) { put(t, tree, g, "se.yaml", "release: [\n") }
 	x, tree, g := versionWorld(t)
 	broken(t, tree, g)
 	for _, on := range []string{"work", "work/12"} { // the second is the branch of a card, in a project of the flow
 		if on != "work" {
 			mustDo(t, g.CheckoutNew(on))
-			put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+			put(t, tree, g, place.FlowTool, "the tool of the flow\n")
 		}
 		a := Push(x, named, "patch")
 		if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, cause) || !strings.HasSuffix(a.Note.Remedy, "then se push --bump patch") || versionOn(g, on) != "1.3.0\n" {

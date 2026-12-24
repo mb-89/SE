@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/outputs"
 	"se/std"
 
@@ -57,7 +58,7 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 }
 
 // plain writes the output of the step by hand, as before the forms, and ends the step.
-func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
+func plain(t *testing.T, x sio.IO, seed func(p, text string), s place.Step) {
 	t.Helper()
 	exit := 0
 	for _, h := range s.Holds {
@@ -85,7 +86,7 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 // before ends by hand the steps that the step to reads, directly or through other steps, but for those in not.
 func before(t *testing.T, x sio.IO, seed func(p, text string), to string, not ...string) {
 	t.Helper()
-	model, err := state.Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func example(t *testing.T, name string) map[string]any {
 // questions with no answer, and closes the form when all are there. The other steps go on with files of any form.
 func TestChapters5To7UseTheirForms(t *testing.T) {
 	x, seed, ask := formed(t)
-	model, err := state.Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,10 +182,10 @@ func TestChapters5To7UseTheirForms(t *testing.T) {
 }
 
 // stepOf gives the step id of the process of x.
-func stepOf(t *testing.T, x sio.IO, id string) state.Step {
+func stepOf(t *testing.T, x sio.IO, id string) place.Step {
 	t.Helper()
-	model, err := state.Model(x.Files, x.VCS)
-	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })
+	model, err := place.Model(x.Files, x.VCS)
+	i := slices.IndexFunc(model, func(s place.Step) bool { return s.ID == id })
 	if err != nil || i < 0 {
 		t.Fatalf("no step %s, %v", id, err)
 	}

@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -24,7 +25,7 @@ func wants(x sio.IO, last string) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil, nil
 	}
-	model, err := state.Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +36,7 @@ func wants(x sio.IO, last string) ([]string, error) {
 }
 
 // asChanged compares the requirements of HEAD with those of the tag last.
-func asChanged(g sio.VersionControl, model []state.Step, last string) (out []string, err error) {
+func asChanged(g sio.VersionControl, model []place.Step, last string) (out []string, err error) {
 	for _, s := range model {
 		for _, h := range s.Holds {
 			if h.Items == nil || h.Items.Results {

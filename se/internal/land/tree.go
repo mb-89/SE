@@ -14,12 +14,12 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 )
 
 // A push and a release check a merged tree in the person's own working tree. Each can be ended at any moment, so the
-// record state.UnderWay says what has to come back, and the next push or release puts it back first.
+// record place.UnderWay says what has to come back, and the next push or release puts it back first.
 
 // inTree runs do, which has the working tree for itself, for the command again: it puts back what a command before it
 // left half way, and at the end what do moved.
@@ -81,7 +81,7 @@ func lock(x sio.IO) (free func(), held bool, why error) {
 	if !ok || x.Dir == "" {
 		return free, false, nil
 	}
-	const p = state.UnderWayPath + ".lock"
+	const p = place.UnderWayPath + ".lock"
 	if _, err := x.Files.Head(p, "the lock of se push and se release", owner); err != nil {
 		return free, false, err
 	}
@@ -93,12 +93,12 @@ func lock(x sio.IO) (free func(), held bool, why error) {
 }
 
 // mark writes the record.
-func mark(x sio.IO, u state.UnderWay) error {
+func mark(x sio.IO, u place.UnderWay) error {
 	b, err := yaml.Marshal(u)
 	if err != nil {
 		return err
 	}
-	return x.Files.Write(state.UnderWayPath, b, owner)
+	return x.Files.Write(place.UnderWayPath, b, owner)
 }
 
 // putBack checks out what the record names, gives back the uncommitted changes, and removes the record. What a person
@@ -107,7 +107,7 @@ func mark(x sio.IO, u state.UnderWay) error {
 // in the way goes into a commit of its own, on no branch.
 func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answer) {
 	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
-	u, ok, err := state.ReadUnderWay(x.Files)
+	u, ok, err := place.ReadUnderWay(x.Files)
 	if err != nil {
 		return refuse(cli.Fail(errid.StateRead, err.Error(), again))
 	}
@@ -153,8 +153,8 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 			}
 		}
 	}
-	if err := x.Files.Remove(state.UnderWayPath, owner); err != nil {
-		return refuse(cli.Fail(errid.StateWrite, "cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
+	if err := x.Files.Remove(place.UnderWayPath, owner); err != nil {
+		return refuse(cli.Fail(errid.StateWrite, "cannot remove "+place.UnderWayPath+" ("+err.Error()+")", again))
 	}
 	return told, left, nil
 }
@@ -174,7 +174,7 @@ func onBranch(g sio.VersionControl, id string) bool {
 }
 
 // backWith checks out the branch of u again, where a local change can be in the way: that one goes into a commit of its own.
-func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
+func backWith(x sio.IO, u place.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
 	untracked, dirty, err := local(x.VCS)
 	if err == nil {
 		_, dirty, err = unmade(x, untracked, dirty)

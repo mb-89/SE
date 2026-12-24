@@ -12,7 +12,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The verdict per requirement: which test serves it, did that test pass, and does the test still fit the text. A person
@@ -322,7 +322,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		if n := len(strange) - shownReqs; n > 0 {
 			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))
 		}
-		if state.Mode(x) == "SE" {
+		if place.Mode(x) == "SE" {
 			head, rows := preparedLines(open)
 			if len(rows) > 0 {
 				lines = append(lines, head+", with se fits "+yesOption+" or the bless of the work; the agent says:")
@@ -337,7 +337,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 		lines = append(lines, more...)
 	}
-	if state.Mode(x) != "SE" && slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State == StateNotRun }) {
+	if place.Mode(x) != "SE" && slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State == StateNotRun }) {
 		lines = append(lines, "SE keeps no test results and no looks here: this is no SE project. A file se.yaml at the top of the repository, empty or not, makes it one")
 	}
 	a := cli.Result(strings.Join(lines, "\n"))
@@ -436,12 +436,12 @@ func lookLines(ls []Look, shown int) []string {
 			break
 		}
 		f := l.finding()
-		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
+		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), placeOf(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
 	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 
-func place(f Finding) string {
+func placeOf(f Finding) string {
 	if f.Line > 0 {
 		return f.Path + ":" + itoa(f.Line)
 	}
@@ -463,7 +463,7 @@ const exitKey = "tests.exit"
 
 // ExitsRed says whether the exit code tells the result of the tests and the requirements (tests.exit on).
 func ExitsRed(x sio.IO) bool {
-	v, err := state.Read(x, state.Schema{exitKey: "off"}, "").Get(exitKey) // the project's value: a chat does not change a CI job
+	v, err := place.Read(x, place.Schema{exitKey: "off"}, "").Get(exitKey) // the project's value: a chat does not change a CI job
 	return err != nil || fmt.Sprint(v.Value) == "on" || v.Value == true
 }
 

@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // C30: each node of the trace is an item, with what it rests on: also a row of a table, code and a test. A decision has the
@@ -22,7 +22,7 @@ func TestItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []state.Item{
+	want := []place.Item{
 		{ID: "S3.1", Kind: "story", Path: "ch2/S31.md"},
 		{ID: "F11", Kind: "requirement", Path: "ch3/F.md", Traces: []string{"S3.1"}},
 		{ID: "DEC3", Kind: "decision", Gate: "G3", Path: "g/DEC3.md", Traces: []string{"F11.b"}},

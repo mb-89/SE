@@ -18,7 +18,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel/sentinelname"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -68,9 +68,9 @@ type issueRefsOf struct {
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
 	languages []string // that the project names (languages.go); nil: not read
-	mode      string   // state.Mode; "" while nobody asked
+	mode      string   // place.Mode; "" while nobody asked
 	chat      string   // the chat of in
-	in        *state.Layers
+	in        *place.Layers
 	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
 	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
 	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
@@ -83,8 +83,8 @@ type project struct {
 	mods0    []Module
 	modsErr  error
 	modsRead bool
-	model    []state.Step       // the process model; none when it does not load
-	fault    state.ProcessFault // why it does not
+	model    []place.Step       // the process model; none when it does not load
+	fault    place.ProcessFault // why it does not
 	read     bool               // model is read
 	some     *bool              // whether the project holds an item; nil while nobody asked
 	whole    bool               // the run may read every file: a check of the tree, or the owner of the findings
@@ -125,26 +125,26 @@ func newProject() *project {
 // se says whether the tree is an SE project: only there findings are kept (C13).
 func (t *checkRun) se() bool {
 	if t.mode == "" {
-		t.mode = state.Mode(t.x)
+		t.mode = place.Mode(t.x)
 	}
 	return t.mode == "SE"
 }
 
 // layers gives the settings in force in the chat.
-func (t *checkRun) layers(chat string) state.Layers {
+func (t *checkRun) layers(chat string) place.Layers {
 	if t.in == nil || t.chat != chat {
-		in := state.Read(t.x, Settings(), chat)
+		in := place.Read(t.x, Settings(), chat)
 		t.in, t.chat = &in, chat
 	}
 	return *t.in
 }
 
 // steps gives the steps of the process model.
-func (t *checkRun) steps() []state.Step {
+func (t *checkRun) steps() []place.Step {
 	if !t.project.read {
 		t.project.read = true
 		var err error
-		if t.model, err = state.Model(t.x.Files, t.x.VCS); !errors.As(err, &t.fault) {
+		if t.model, err = place.Model(t.x.Files, t.x.VCS); !errors.As(err, &t.fault) {
 			t.miss("", err)
 		}
 	}
@@ -269,7 +269,7 @@ func (t *checkRun) look(ids []string) {
 // noIndex is the missing input of a rule that asked the item index and got err.
 func (t *checkRun) noIndex(err error) error {
 	if !t.se() { // no program keeps an index there: to run it again gives the same
-		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
+		return sio.NotChecked{Input: "the item index of an SE project", Remedy: place.NewRemedy(t.x.VCS)}
 	}
 	cause, _, _ := strings.Cut(err.Error(), "\n")
 	var r *msg.Refusal

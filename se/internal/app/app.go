@@ -35,6 +35,7 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 	side "se/internal/tools"
 )
@@ -58,7 +59,7 @@ func commands() map[string]command {
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(place.Mode(x)) },
 		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
@@ -192,14 +193,14 @@ func benchUses() []learn.Use {
 
 // foreign is "" in an SE project, else the se new that makes the place of the call one (C13, CR-9 K1).
 func foreign(x sio.IO) string {
-	if state.Mode(x) == "SE" {
+	if place.Mode(x) == "SE" {
 		return ""
 	}
-	return state.NewRemedy(x.VCS)
+	return place.NewRemedy(x.VCS)
 }
 
 // schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
-func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
+func schema() place.Schema { return place.NewSchema(manifestSettings(), checks.Settings()) }
 
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
@@ -223,8 +224,6 @@ func calls() sio.Calls {
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
-		"E2.step":        state.StepCall,
-		"E2.gates":       state.GatesCall,
 		"E5.delegate":    delegate.DelegateCall,
 		"E7.results_for": testsel.ResultsCall,
 		"E7.io_stale":    testsel.IOStaleCall,
@@ -241,7 +240,7 @@ func calls() sio.Calls {
 
 // WithCalls gives x with the calls of the elements beside those that the program handed in.
 func WithCalls(x sio.IO) sio.IO {
-	if _, has := x.Calls["E2.step"]; !has {
+	if _, has := x.Calls["E2.setting"]; !has {
 		c := calls()
 		maps.Copy(c, x.Calls)
 		x.Calls = c
@@ -350,7 +349,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
 		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }, Begun: func() (bool, string) { return checks.Begun(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
-		l.Caller = func() sio.Caller { return state.Caller(x) }
+		l.Caller = func() sio.Caller { return place.Caller(x) }
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
@@ -372,7 +371,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 		}
 		return ended(x, s.run, args[0], args[1:], t, false).Write(cmd, stdout, stderr)
 	}
-	model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
+	model, _ := place.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 	var steps []string
 	for _, s := range model {
 		steps = append(steps, s.ID)
@@ -438,7 +437,7 @@ func failed(a cli.Answer, what string) cli.Answer {
 // logged logs the line of the command cmd in an SE project, unless the command logged it itself, and adds the
 // finding of the log (C06 error 1).
 func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
-	if a.Logged || state.Mode(x) != "SE" {
+	if a.Logged || place.Mode(x) != "SE" {
 		return a
 	}
 	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
@@ -449,7 +448,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 // Used writes into the op log that a command came in from source, which another part answers: its name alone, as its words may
 // be private. What every command left there tells the overhaul which one nobody uses (F22.g).
 func Used(x sio.IO, source, name string) {
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return
 	}
 	found, _ := learn.Log(x, source, "se "+name, "asked")
@@ -486,7 +485,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	if err != nil {
 		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
-		if state.Mode(x) == "SE" {
+		if place.Mode(x) == "SE" {
 			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())
 			a = a.Report(found...)
 		}
@@ -679,7 +678,7 @@ func PromptText(open func() sio.IO, _, prompt string) (string, bool) {
 // Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks
 // for something else. "" for none.
 func Suspects(x sio.IO) string {
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return ""
 	}
 	return checks.LookText(WithCalls(x))

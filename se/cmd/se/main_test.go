@@ -18,7 +18,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // Finding 4 of the wave 2 review (C13): se in a subfolder of a project, and a hook event from one, work on the
@@ -46,7 +46,7 @@ func TestSubfolder(t *testing.T) {
 		var opened []*vcs.Real
 		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{}).At(dir)
 		defer closeAll(opened)
-		if m := state.Mode(x); m != want {
+		if m := place.Mode(x); m != want {
 			t.Errorf("%s: %s", dir, m)
 		}
 		if want == "SE" {

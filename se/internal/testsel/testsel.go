@@ -22,7 +22,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module/host"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // NotRunRule is SE's rule of tests that did not run in the release suite (C05, C32 error 2): a warning, so it stops
@@ -364,7 +364,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	for _, cause := range o.OverTime {
 		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(OverTimeRemedy)})
 	}
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return o, nil
 	}
 	seen, err := sees(x, "")
@@ -441,7 +441,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	x.VCS = sio.OneLook(live) // until the tests ran
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
-		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
+		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && place.InRepo(x.VCS) {
 			return cli.Refuse(errid.TestselNoCommit, "the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test in a Git repository with a commit")
@@ -709,7 +709,7 @@ func effectiveMode(x sio.IO) Mode {
 // inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run. A test
 // that the work adds has none until it ran once: whoever writes it can have no pass yet. se push runs it in any case.
 func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
-	if language(p) != "go" || state.Mode(x) != "SE" {
+	if language(p) != "go" || place.Mode(x) != "SE" {
 		return nil, nil
 	}
 	last := runs(x.Files)

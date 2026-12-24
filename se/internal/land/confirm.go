@@ -17,7 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/vc"
 	"se/internal/work"
 	wstate "se/internal/work/state"
@@ -151,7 +151,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 // ask brings the release to the person: it writes the text of the issue, and makes the commit that its branch holds. The
 // commit has no file: its lines say which content was checked. Nothing is pushed. way is the record of the release under way: it names
 // the commit, which belongs to no branch here, so that putBack does not take it for work that is lost.
-func ask(x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
+func ask(x sio.IO, version, branch, dev, remote string, items []string, way place.UnderWay) cli.Answer {
 	step := vc.AskRelease + version
 	id, err := askID(x.Files, step, dev)
 	if err != nil {
@@ -165,7 +165,7 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 	}
 	way.At = dev
 	unwritten := func(err error) cli.Answer {
-		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
+		return cli.Fail(errid.StateWrite, "cannot write "+place.UnderWayPath+" ("+err.Error()+")", "se release again")
 	}
 	if err := mark(x, way); err != nil {
 		return unwritten(err)

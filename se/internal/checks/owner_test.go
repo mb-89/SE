@@ -19,7 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/settings"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 )
@@ -278,7 +278,7 @@ func waitsForAPush(t *testing.T, with string) {
 		_ = w.disk().Seed(with, []byte("rule.doc-003.level: \"error\"\n"))
 		w.src.Emit(with)
 	}
-	w.edit(state.UnderWayPath, "branch: "+on+"\n")
+	w.edit(place.UnderWayPath, "branch: "+on+"\n")
 	w.edit(req, "- R1: a day costs at most 20 euros\n")
 	if n := w.git.n.Load() - was; n != 0 {
 		t.Errorf("during the push the owner compares the files %d times; want 0", n)
@@ -287,7 +287,7 @@ func waitsForAPush(t *testing.T, with string) {
 		t.Errorf("during the push: %v; want no look of a tree that goes again", got)
 	}
 	_ = g.Checkout(on)
-	w.edit(state.UnderWayPath, "")
+	w.edit(place.UnderWayPath, "")
 	if got := w.open(); !slices.Equal(got, []string{"chk-027 tests/test_fee.py"}) {
 		t.Errorf("after the push: %v; want the look that the change of R1 opens", got)
 	}

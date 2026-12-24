@@ -22,7 +22,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/settings"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -121,7 +121,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	}
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
-	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
+	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return place.InRepo(x.VCS) },
 		Foreign: sentinelpart.Foreign(x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }

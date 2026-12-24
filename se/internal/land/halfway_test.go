@@ -15,7 +15,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // A push or a release can be ended at any moment: Ctrl-C, the time limit of an agent's shell, a full disk, a power loss.
@@ -591,7 +591,7 @@ func TestACommitOfABranchStopsNoRelease(t *testing.T) {
 	}
 	tip, _ := g.Tip("release")
 	dev, _ := g.Tip("main")
-	mustDo(t, mark(x, state.UnderWay{Branch: "main", At: dev, Making: "push main to release"}), g.Checkout(tip))
+	mustDo(t, mark(x, place.UnderWay{Branch: "main", At: dev, Making: "push main to release"}), g.Checkout(tip))
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0") {
 		t.Errorf("%+v", a)
 	}

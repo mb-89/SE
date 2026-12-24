@@ -17,7 +17,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -328,7 +328,7 @@ func headings(b []byte) []string {
 }
 
 // isModel says whether p is a file of the project's own process model.
-func isModel(p string) bool { return path.Dir(p)+"/" == state.ModelPath && path.Ext(p) == ".cue" }
+func isModel(p string) bool { return path.Dir(p)+"/" == place.ModelPath && path.Ext(p) == ".cue" }
 
 // modelFault is prc-002: the place at which the process model does not load. The other rules check all the same.
 func modelFault(_ sio.IO, t *checkRun, p string, _ []byte) []Finding {
@@ -344,7 +344,7 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if !t.se() {
 		return nil
 	}
-	s, ok := state.Owner(t.steps(), p)
+	s, ok := place.Owner(t.steps(), p)
 	if !ok || s.Template == "" {
 		return nil
 	}

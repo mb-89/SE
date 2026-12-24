@@ -10,7 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // manualTest is the key of the level of the rule of a test command by hand. Its default, block, holds where se test can run the
@@ -36,7 +36,7 @@ const ownRepo = "se/internal/sentinel/module.yaml"
 // is strict or SE's own; else why not. It asks the tools, so it takes as long as they do to start; the sentinel asks it only for a test
 // command by hand.
 func CanRun(x sio.IO, lang string) *NoRunner {
-	if v, _ := state.Read(x, state.Schema{manualTest(): "block"}, "").Get(manualTest()); v.Scope == "project" && v.Value == "block" {
+	if v, _ := place.Read(x, place.Schema{manualTest(): "block"}, "").Get(manualTest()); v.Scope == "project" && v.Value == "block" {
 		return nil
 	}
 	if _, err := x.Files.Read(ownRepo); err == nil {

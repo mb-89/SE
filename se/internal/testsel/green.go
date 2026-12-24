@@ -16,7 +16,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/state"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -145,7 +145,7 @@ func lostFiles(els []Element, files []string) []string {
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
 func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
-	steps, err := state.Model(x.Files, x.VCS)
+	steps, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -211,7 +211,7 @@ func tellNow(x sio.IO) (bool, error) {
 }
 
 // holdWith gives the step whose output has items with these labels, and what it must hold.
-func holdWith(steps []state.Step, labels ...string) (state.Step, msg.Hold) {
+func holdWith(steps []place.Step, labels ...string) (place.Step, msg.Hold) {
 	for _, s := range steps {
 		for _, h := range s.Holds {
 			if h.Items != nil && !slices.ContainsFunc(labels, func(l string) bool {
@@ -221,7 +221,7 @@ func holdWith(steps []state.Step, labels ...string) (state.Step, msg.Hold) {
 			}
 		}
 	}
-	return state.Step{}, msg.Hold{}
+	return place.Step{}, msg.Hold{}
 }
 
 // passes says whether the test id passed in the run, or was needed and its pass was kept. The cases of a test with
@@ -299,13 +299,13 @@ func isCode(p string) bool {
 
 // besides says whether p is no code of the program: test data, a library that was copied in, a hidden folder of a tool, or
 // the output of a step that does not build.
-func besides(steps []state.Step, p string) bool {
+func besides(steps []place.Step, p string) bool {
 	if items.Planted(p) || slices.ContainsFunc(strings.Split(p, "/"), func(d string) bool {
 		return strings.HasPrefix(d, ".") || d == "vendor" || slices.Contains(wstate.Junk(), d)
 	}) {
 		return true
 	}
-	return slices.ContainsFunc(steps, func(s state.Step) bool {
+	return slices.ContainsFunc(steps, func(s place.Step) bool {
 		return wstate.OwnerOf(s.Owns, p) != "" && !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
 	})
 }

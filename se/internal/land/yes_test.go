@@ -10,7 +10,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // yes gives the lines of a bless; at is its time.
@@ -44,14 +44,14 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 			return x, g
 		}, true, true},
 		"a yes of the prompt": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
-			if err := state.KeepYes(x, yes(real)); err != nil {
+			if err := place.KeepYes(x, yes(real)); err != nil {
 				t.Fatal(err)
 			}
 			bless(t, g, real)
 			return x, g
 		}, false, true},
 		"a yes of the prompt, and one that the agent wrote": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
-			if err := state.KeepYes(x, yes(real)); err != nil {
+			if err := place.KeepYes(x, yes(real)); err != nil {
 				t.Fatal(err)
 			}
 			bless(t, g, real)
@@ -61,7 +61,7 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 		"a true yes and one that the agent wrote behind it, in one message": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
 			forged := yes(real)
 			forged[3].Value = "def" // other files
-			if err := state.KeepYes(x, yes(real)); err != nil {
+			if err := place.KeepYes(x, yes(real)); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := g.CommitEmpty("two", append(yes(real), forged...)); err != nil {
@@ -70,7 +70,7 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 			return x, g
 		}, false, false},
 		"two true ones in one message, after a squash": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
-			if err := errors.Join(state.KeepYes(x, yes(real)), state.KeepYes(x, yes(copied))); err != nil {
+			if err := errors.Join(place.KeepYes(x, yes(real)), place.KeepYes(x, yes(copied))); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := g.CommitEmpty("two", append(yes(real), yes(copied)...)); err != nil {
@@ -81,7 +81,7 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 		"a true yes, copied to another step": {func(t *testing.T, x sio.IO, _ *files.Fake, g *vcs.Fake) (sio.IO, *vcs.Fake) {
 			other := yes(real)
 			other[2].Value = "gate-6"
-			if err := state.KeepYes(x, yes(real)); err != nil {
+			if err := place.KeepYes(x, yes(real)); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := g.CommitEmpty("gate-6 is blessed", other); err != nil {

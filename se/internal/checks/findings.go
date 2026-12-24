@@ -16,7 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // owner is the element of the checks in the old element list (files.Default, settings).
@@ -178,7 +178,7 @@ func Release(x sio.IO) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	in := state.Read(x, Settings(), "")
+	in := place.Read(x, Settings(), "")
 	return sure(x, func() (Result, error) { return anew(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
 }
 
@@ -202,7 +202,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			return r, err
 		}
 	}
-	in := state.Read(x, Settings(), chat)
+	in := place.Read(x, Settings(), chat)
 	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
 		l, on := level(in, id, "")
 		return on && (l == "error" || l == "critical")
@@ -230,7 +230,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if head, rows := preparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
+	if severity, on := level(place.Read(x, Settings(), chat), lookRule, ""); on {
 		for _, l := range open {
 			f := l.finding()
 			if l.Prepared != "" { // it waits for the person, who reads it with the work
@@ -276,7 +276,7 @@ func ReportFinding(x sio.IO, f Finding) error {
 		return errors.New("finding needs a rule and a path")
 	case !slices.Contains(severities(), f.Severity):
 		return fmt.Errorf("severity %q is not one of %s", f.Severity, strings.Join(severities(), ", "))
-	case state.Mode(x) != "SE":
+	case place.Mode(x) != "SE":
 		return errors.New("foreign project: SE keeps no findings here")
 	}
 	if _, err := Shape(f); err != nil {
@@ -305,12 +305,12 @@ func InForce(x sio.IO, fs []Finding) []Finding {
 
 // apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
 func apply(x sio.IO, chat string, fs []Finding) error {
-	if len(fs) == 0 || state.Mode(x) != "SE" {
+	if len(fs) == 0 || place.Mode(x) != "SE" {
 		return nil
 	}
-	var in state.Layers // read when a finding needs its level; what this read finds is not reported: no loop
+	var in place.Layers // read when a finding needs its level; what this read finds is not reported: no loop
 	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity != "" }) {
-		in = state.Read(x, Settings(), chat)
+		in = place.Read(x, Settings(), chat)
 	}
 	of := map[string][]Finding{}
 	for _, f := range fs {
@@ -329,7 +329,7 @@ func apply(x sio.IO, chat string, fs []Finding) error {
 }
 
 // merge gives the change of a set that keeps and closes fs at the levels in force in in.
-func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, error) {
+func merge(in place.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, error) {
 	return func(set []msg.Finding) ([]msg.Finding, error) {
 		for _, f := range fs {
 			if f.Severity == "" {
@@ -434,7 +434,7 @@ func split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
 	if len(fs) == 0 {
 		return fs, nil
 	}
-	set := state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+	set := place.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
 	in = []Finding{}
 	for _, f := range fs {
 		if severity, on := level(set, f.Rule, f.Severity); on {
@@ -485,7 +485,7 @@ const SmallTree = 300
 // a push know the findings. A tree with more files than most is left to se check --all, which the refusal of a push
 // names; most 0 takes any tree.
 func First(x sio.IO, most int) error {
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return nil
 	}
 	if ok, err := checked(x); ok || err != nil {

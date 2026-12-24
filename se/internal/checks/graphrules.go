@@ -9,7 +9,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The rules that read the trace as a whole: only the graph knows what an ID is and what hangs on it. The owner of the
@@ -56,7 +56,7 @@ func (g *graph) judged() []Finding {
 }
 
 // atLevel gives those of fs whose rule is on, at the level in force in in.
-func atLevel(in state.Layers, fs []Finding) []Finding {
+func atLevel(in place.Layers, fs []Finding) []Finding {
 	out := []Finding{}
 	for _, f := range fs {
 		if severity, on := level(in, f.Rule, ""); on {

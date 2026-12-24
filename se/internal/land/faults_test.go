@@ -17,7 +17,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/faults"
 )
 
@@ -178,8 +178,8 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 	for name, stop := range cards {
 		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := world(t)
-			_ = tree.Seed(state.FlowTool, []byte("the flow tool\n"))
-			if _, err := g.Commit("the flow", nil, []string{state.FlowTool}); err != nil {
+			_ = tree.Seed(place.FlowTool, []byte("the flow tool\n"))
+			if _, err := g.Commit("the flow", nil, []string{place.FlowTool}); err != nil {
 				t.Fatal(err)
 			}
 			b := far(t, g)
@@ -355,7 +355,7 @@ func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 		}
 		numbers[n] = true
 	}
-	if _, ok, err := state.ReadUnderWay(x.Files); ok || err != nil {
+	if _, ok, err := place.ReadUnderWay(x.Files); ok || err != nil {
 		return errors.New("the record stays")
 	}
 	if err := g.Stash(); err != nil {

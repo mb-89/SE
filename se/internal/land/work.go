@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 )
 
@@ -18,16 +19,16 @@ import (
 // branch as Push does, and in a project that se-flow manages on every branch. On the default branch, the work of a project that had no remote until now, it checks the
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 // bump, "" for none, raises the version, on a work branch only.
-func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE does not push here", "push with git")
+func PushWork(x sio.IO, schema place.Schema, bump string) cli.Answer {
+	if place.Mode(x) != "SE" {
+		return place.Foreign(x, "SE does not push here", "push with git")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
 	work, err := x.VCS.Branch()
-	flow, no := state.Flow(x.VCS)
+	flow, no := place.Flow(x.VCS)
 	if no != nil {
 		return noFlow(no)
 	}
@@ -35,7 +36,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
 		a := Push(x, schema, bump)
 		if flow {
-			return left(x, a, remote, work, "next: "+state.HandIn)
+			return left(x, a, remote, work, "next: "+place.HandIn)
 		}
 		return left(x, a, remote, main, done)
 	}
@@ -108,8 +109,8 @@ func noFlow(err error) cli.Answer {
 
 // unread refuses an act that counts on the settings in force when one of their files does not read: the defaults would count then, and
 // a rule that the person made an error would be none.
-func unread(x sio.IO, schema state.Schema, again string) *cli.Answer {
-	if err := state.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(); err != nil {
+func unread(x sio.IO, schema place.Schema, again string) *cli.Answer {
+	if err := place.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(); err != nil {
 		a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings ("+err.Error()+")", "fix the file that the line names, then "+again)
 		return &a
 	}

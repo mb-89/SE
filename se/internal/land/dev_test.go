@@ -23,12 +23,12 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/settings"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // schema is the key schema of a push and a release.
-func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
+func schema() place.Schema {
+	return place.NewSchema(checks.Settings(), place.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
 }
 
 // noUsers is a contracts file with one contract that no element uses: a chk-029 error finding.

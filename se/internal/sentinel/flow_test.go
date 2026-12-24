@@ -13,7 +13,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // flowStep is what the sentinel names in a project that se-flow manages: the push of the card's branch, then the hand-in.
@@ -155,7 +155,7 @@ func TestSentinelFlowWithNoDefaultBranch(t *testing.T) {
 func alone(t *testing.T) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
-	_, _ = tree.Seed("se.yaml", []byte("{}\n")), tree.Seed(state.FlowTool, []byte("the tool"))
+	_, _ = tree.Seed("se.yaml", []byte("{}\n")), tree.Seed(place.FlowTool, []byte("the tool"))
 	g := vcs.NewFake(tree)
 	g.Init("work/12")
 	if _, err := g.CommitAll("first", true); err != nil {

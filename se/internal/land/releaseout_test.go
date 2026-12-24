@@ -10,7 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/faults"
 )
 
@@ -84,7 +84,7 @@ func TestAReleaseThatStopsLeavesNothing(t *testing.T) {
 		if a.Kind == cli.Done || !strings.HasPrefix(a.Note.Cause, c.says) || !strings.HasSuffix(a.Note.Remedy, c.remedy) || strings.Contains(a.Note.Cause, "Roe") {
 			t.Errorf("%s: %+v", name, a)
 		}
-		_, half, _ := state.ReadUnderWay(tree)
+		_, half, _ := place.ReadUnderWay(tree)
 		if tags, _ := g.Tags(); len(tags)+len(w.at.Tags) > 0 || (w.at.Refs["release"] != was) != (name == moves) || fmt.Sprint(g.Branch()) != on || half {
 			t.Errorf("%s: tags %v and %v, the remote's release at %s; want none, and %s; on %s; a record %v", name, tags, w.at.Tags, w.at.Refs["release"], was, fmt.Sprint(g.Branch()), half)
 		}

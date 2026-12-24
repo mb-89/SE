@@ -13,7 +13,7 @@ import (
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/private"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/vc"
 )
 
@@ -33,7 +33,7 @@ func kept(x sio.IO, remote, ref, again string, more ...private.Text) *cli.Answer
 // unproven refuses the push of an agent that sends a commit with a yes which no prompt of SE took from the person here. What the remote
 // has in any branch came from there, so the yes of another machine, and of GitHub, passes. The person sends what they want.
 func unproven(x sio.IO, remote, ref, again string) *cli.Answer {
-	if state.ByPerson(x) {
+	if place.ByPerson(x) {
 		return nil
 	}
 	from := ref
@@ -44,7 +44,7 @@ func unproven(x sio.IO, remote, ref, again string) *cli.Answer {
 	}
 	cs, _, err := x.VCS.Trailed(from, vc.TrailerBlessed)
 	if err == nil && len(cs) > 0 {
-		cs, err = state.Unproven(x, cs)
+		cs, err = place.Unproven(x, cs)
 	}
 	var sent []sio.Sent
 	if err == nil && len(cs) > 0 { // the usual push has none, and reads no more
@@ -58,7 +58,7 @@ func unproven(x sio.IO, remote, ref, again string) *cli.Answer {
 		if slices.ContainsFunc(sent, func(s sio.Sent) bool { return s.ID == c.ID }) {
 			a := cli.Refuse(errid.LandPushBlocked, fmt.Sprintf("commit %.7s says that %s blessed %s, and no prompt of SE took that yes here", c.ID,
 				cmp.Or(c.Trailers.Get(vc.TrailerBlessed), "somebody"), cmp.Or(c.Trailers.Get(vc.TrailerStep), "it")),
-				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them"+state.Caller(x).Below())
+				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them"+place.Caller(x).Below())
 			return &a
 		}
 	}

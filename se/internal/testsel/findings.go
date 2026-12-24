@@ -12,7 +12,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The findings of the tests (CK3.4, F26.b, F26.c).
@@ -120,7 +120,7 @@ func AllPass(x sio.IO, code string) (*cli.Note, error) {
 // and did not run here: SE sees no single test of the command. Where se test saw a test on the same code, its result counts: a
 // test that failed stays failed, and one that was skipped or stopped is no pass.
 func holdAll(x sio.IO, code string) error {
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return nil
 	}
 	s, err := sees(x, code)
@@ -253,7 +253,7 @@ func PublishResults(port sio.HubPort, tests []Result) error {
 
 // publish is PublishResults on the hub of x, in an SE project.
 func publish(x sio.IO, tests []Result) error {
-	if x.Hub == nil || state.Mode(x) != "SE" {
+	if x.Hub == nil || place.Mode(x) != "SE" {
 		return nil
 	}
 	port, err := x.Hub.Port(sentinelname.ModuleName)

@@ -13,7 +13,7 @@ import (
 	"se/internal/learn"
 	"se/internal/module/world"
 	"se/internal/settings"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // notesEvery is how long the band's notes of a workspace stay: a due retro changes rarely. It is shorter
@@ -48,7 +48,7 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 	return func() statusbar.Notes {
 		mu.Lock()
 		defer mu.Unlock()
-		if at.IsZero() || now.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
+		if at.IsZero() || now.Now().Sub(at) >= notesEvery && !(known && (&place.Merges{Files: x.Files, Git: x.VCS}).Now()) {
 			if !known {
 				x, known = open()
 			}

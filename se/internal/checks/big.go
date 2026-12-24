@@ -13,7 +13,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid/register"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The rules of the sentinel for what makes the repository large for good (DEC-U60), and the setting of their limit.
@@ -34,7 +34,7 @@ type Allowed struct {
 // AllowedIn gives what the settings of the chat allow.
 func AllowedIn(x sio.IO, chat string) Allowed {
 	const size = 1024
-	ls := state.Read(x, state.Schema{LimitKey: size, LargeKey: ""}, chat)
+	ls := place.Read(x, place.Schema{LimitKey: size, LargeKey: ""}, chat)
 	v, _ := ls.Get(LimitKey)
 	kb, _ := v.Value.(int)
 	if kb < 1 || kb > 1<<40 { // no size that a file has
@@ -77,9 +77,7 @@ func AtPush(x sio.IO, rule, chat string) string {
 		given = "warning"
 	}
 	key := api.LevelKey(register.RuleID(rule))
-	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
-	level, _ := v.Value.(string)
-	return level
+	return place.Text(x, place.Schema{key: given}, chat, key)
 }
 
 // Heavy is one finding of Big; no cause: there is none.

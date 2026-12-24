@@ -10,7 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // VersionKey is the setting that names the file with the project's version number, "" for none (F15.e).
@@ -20,8 +20,8 @@ const VersionKey = "release.version-file"
 func bumps() []string { return []string{"major", "minor", "patch"} }
 
 // versionFile gives the file that holds the version of the project, "" for none: the project's own value, never a chat's.
-func versionFile(x sio.IO, schema state.Schema) (string, error) {
-	return ofProject(state.Read(x, schema, ""), schema, VersionKey)
+func versionFile(x sio.IO, schema place.Schema) (string, error) {
+	return ofProject(place.Read(x, schema, ""), schema, VersionKey)
 }
 
 // versionAt reads the number that the file p holds at the commit ref.

@@ -12,7 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The checks of the project beyond the tests that SE selects: a format, a linter, a plan. They stand in one file, which the job of
@@ -172,7 +172,7 @@ func Checks(x sio.IO, changed []string, moments ...string) (Checked, error) {
 			continue
 		}
 		out.Passed = append(out.Passed, c.Name)
-		if c.With == WithPush && state.Mode(x) == "SE" {
+		if c.With == WithPush && place.Mode(x) == "SE" {
 			if err := x.Files.Write(kept, greenKey(code, c.Run), owner); err != nil {
 				return out, err
 			}
@@ -209,7 +209,7 @@ func (c check) run(x sio.IO) (red *cli.Note, printed string, err error) {
 		why = fmt.Sprintf("exit %d: %s", r.Exit, LastLine(printed))
 	}
 	remedy := "correct it, then se test --checks " + quoted(c.Name)
-	if state.Mode(x) == "SE" {
+	if place.Mode(x) == "SE" {
 		at := c.file("output.txt")
 		if err := x.Files.Write(at, []byte(printed), owner); err != nil {
 			return nil, printed, err

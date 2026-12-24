@@ -25,7 +25,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/resolve/spelling"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // Check is `se check` (C17): `se check <path>...`, `se check --changed` (every file changed since the last
@@ -129,7 +129,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		more, err = onTrace(x, chat, paths)
 		res.Found = append(slices.Clone(res.Found), more...)
 	}
-	var nw state.Newer
+	var nw api.Newer
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
@@ -501,7 +501,7 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 		return cli.Result("")
 	}
 	p, err := x.Files.Rel(x.Path(in.Path))
-	if err != nil || state.Mode(x) != "SE" {
+	if err != nil || place.Mode(x) != "SE" {
 		return cli.Result("")
 	}
 	res, ok := asked(x, ev.Chat, []string{p}, false)
@@ -679,7 +679,7 @@ func levels() map[string]string {
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
 // severity its reporter gave, which stands unless the person set the rule's level; "" takes the level in force.
-func level(in state.Layers, id, reported string) (string, bool) {
+func level(in place.Layers, id, reported string) (string, bool) {
 	v, _ := in.Get(api.LevelKey(id))
 	if v.Value == "off" {
 		return "", false

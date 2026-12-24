@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 )
 
@@ -31,14 +32,14 @@ import (
 // answer says so. In a project that se-flow manages it checks the same merge, of the card's branch work/<id> with the
 // remote's default branch, and pushes the card's branch as it is: no default branch moves. The working tree comes back as it was, also when the push was ended half way (inTree).
 // bump, "" for none, raises the version of the project first (raise).
-func Push(x sio.IO, schema state.Schema, bump string) cli.Answer {
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE does not push here", "push with git")
+func Push(x sio.IO, schema place.Schema, bump string) cli.Answer {
+	if place.Mode(x) != "SE" {
+		return place.Foreign(x, "SE does not push here", "push with git")
 	}
 	return inTree(x, "se push", func() cli.Answer { return push(x, schema, bump) })
 }
 
-func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
+func push(x sio.IO, schema place.Schema, bump string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
@@ -50,7 +51,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		return cli.Refuse(errid.VcBranchNone, gitwords.Line(err), "check out the work branch, then se push")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
-	flow, no := state.Flow(x.VCS)
+	flow, no := place.Flow(x.VCS)
 	switch {
 	case err != nil:
 		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se push")
@@ -129,8 +130,8 @@ func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.An
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se push again")
 	}
-	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work, main), Aside: dirty}); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
+	if err := mark(x, place.UnderWay{Branch: work, At: base, Making: mergeMessage(work, main), Aside: dirty}); err != nil {
+		return cli.Fail(errid.StateWrite, "cannot write "+place.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 {
 		if err := x.VCS.Stash(); err != nil {
@@ -152,7 +153,7 @@ func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.An
 func mergeMessage(work, main string) string { return "push " + work + " to " + main }
 
 // ofAPush says that the record is of a push, into whichever branch.
-func ofAPush(u state.UnderWay) bool { return strings.HasPrefix(u.Making, mergeMessage(u.Branch, "")) }
+func ofAPush(u place.UnderWay) bool { return strings.HasPrefix(u.Making, mergeMessage(u.Branch, "")) }
 
 // target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
 // commit from which the work starts. version is the file with the project's version, "" for none. blessed says that the person
@@ -198,13 +199,13 @@ func stuck(branch string, err error, again string) cli.Answer {
 // merged merges the committed work branch onto the dev branch and checks the merge, with a working tree that holds no
 // tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
 // work branch back.
-func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
+func merged(x sio.IO, schema place.Schema, work string, to target, untracked []string) (cli.Answer, string) {
 	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(pushes))}}
-	chat, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
+	chat, err := place.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	if err != nil {
 		return cli.Refuse(errid.SettingsFileUnreadable, "cannot read the chat settings ("+err.Error()+")", "fix the file that the line names, or remove it"), ""
 	}
@@ -225,7 +226,7 @@ func merged(x sio.IO, schema state.Schema, work string, to target, untracked []s
 }
 
 // pushDev pushes the checked merge of the work branch to the dev branch.
-func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []string) cli.Answer {
+func pushDev(x sio.IO, schema place.Schema, work string, to target, untracked []string) cli.Answer {
 	a, id := merged(x, schema, work, to, untracked)
 	if a.Kind != cli.Done {
 		return a
@@ -348,7 +349,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	r, err := checks.Blocking(asked, changed)
-	var nw state.Newer
+	var nw api.Newer
 	var not sio.NotChecked
 	switch {
 	case errors.As(err, &nw):
@@ -412,7 +413,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 
 // chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.
 func chatRules(x sio.IO) []string {
-	in := state.Read(x, checks.Settings(), x.Harness.Caller(x.Env).Chat)
+	in := place.Read(x, checks.Settings(), x.Harness.Caller(x.Env).Chat)
 	var out []string
 	for _, key := range slices.Sorted(maps.Keys(checks.Settings())) {
 		scope, by, why := in.Who(key)

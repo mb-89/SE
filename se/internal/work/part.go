@@ -10,7 +10,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/msg"
-	pstate "se/internal/state"
+	"se/internal/state/place"
 )
 
 // Run is the part of the Work module (MOD1.9.2 H2): in each workspace it runs the module (Start), with the person's
@@ -19,7 +19,7 @@ func Run(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		x := gate.For(ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
 		return start(&Module{Files: x.Files, Queue: SavedQueue(h.Memory, h.Env, top),
-			Merges: &pstate.Merges{Files: x.Files, Git: x.VCS}}, top, hb)
+			Merges: &place.Merges{Files: x.Files, Git: x.VCS}}, top, hb)
 	})
 	return func() {}, nil
 }

@@ -16,6 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
@@ -25,7 +26,7 @@ import (
 // (its owned files changed), it ends the step with its checkpoint: a step runs from start to end without an agent
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
-func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
+func target(x sio.IO, s place.Step, model []place.Step, args []string, t cli.Term) cli.Answer {
 	said, ok := state.Said(args)
 	if !ok {
 		if s.End == process.EndYes {
@@ -74,7 +75,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
-		if !st.Is(in, "green") && slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable }) {
+		if !st.Is(in, "green") && slices.ContainsFunc(model, func(m place.Step) bool { return m.ID == in && !m.Repeatable }) {
 			waiting = append(waiting, in)
 		}
 		for _, m := range model {
@@ -117,7 +118,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
 // of a chapter, and for a gate whose preparation is not done. What is in the backlog is not in it (F53.b).
-func brief(x sio.IO, s state.Step, early bool) (string, error) {
+func brief(x sio.IO, s place.Step, early bool) (string, error) {
 	if !s.Gate || early {
 		return "", nil
 	}
@@ -210,7 +211,7 @@ func emptied(f sio.Files, dir string) error {
 }
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
-func holdText(s state.Step) string {
+func holdText(s place.Step) string {
 	if ls := state.HoldLines(s); len(ls) > 0 {
 		return "\n" + strings.Join(ls, "\n")
 	}
@@ -219,7 +220,7 @@ func holdText(s state.Step) string {
 
 // passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test
 // command of the project just ran, and they passed. code is the hash of the code before it ran.
-func passed(x sio.IO, s state.Step, code string, a cli.Answer) cli.Answer {
+func passed(x sio.IO, s place.Step, code string, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done || !needsGreen(s) {
 		return a
 	}
@@ -233,12 +234,12 @@ func passed(x sio.IO, s state.Step, code string, a cli.Answer) cli.Answer {
 }
 
 // needsGreen says whether the end of the step runs the tests, and needs them to pass.
-func needsGreen(s state.Step) bool {
+func needsGreen(s place.Step) bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
 }
 
 // codeOf gives the hash of the code for passed; "" for a step that runs no tests.
-func codeOf(x sio.IO, s state.Step) (string, error) {
+func codeOf(x sio.IO, s place.Step) (string, error) {
 	if !needsGreen(s) {
 		return "", nil
 	}

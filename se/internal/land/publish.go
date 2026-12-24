@@ -21,7 +21,7 @@ import (
 	"se/internal/learn"
 	"se/internal/private"
 	pub "se/internal/release"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 )
 
@@ -50,8 +50,8 @@ type outgoing struct {
 }
 
 // declared gives what the project declares, nil when it names no place: then a release sends nothing.
-func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string, err error) {
-	ls := state.Read(x, schema, "")
+func declared(x sio.IO, schema place.Schema) (o *outgoing, places []string, err error) {
+	ls := place.Read(x, schema, "")
 	text := func(key string) string {
 		s, no := ofProject(ls, schema, key)
 		err = errors.Join(err, no)
@@ -148,13 +148,13 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 
 // make builds what goes out. dev is the commit of the default branch, and tip the one of the release, which is checked out;
 // way is the record of the release under way. The release is built last, so its files stay in the folders of the build.
-func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cli.Answer {
+func (o *outgoing) make(version, notes, dev, tip string, way place.UnderWay) *cli.Answer {
 	x := o.x
 	o.release = pub.Release{Version: version, WithPages: o.pages != "", Notes: notes}
 	at := func(id string) *cli.Answer {
 		way.At = id
 		if err := mark(x, way); err != nil {
-			a := cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
+			a := cli.Fail(errid.StateWrite, "cannot write "+place.UnderWayPath+" ("+err.Error()+")", "se release again")
 			return &a
 		}
 		if err := x.VCS.Checkout(id); err != nil {
@@ -377,7 +377,7 @@ func told(version, notes string, items []string) string {
 
 // publishAgain publishes the last release, which the tag last names and whose tree is checked out, to each place that does not
 // have all of it. nil: no place lacks it.
-func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
+func publishAgain(x sio.IO, schema place.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way place.UnderWay) *cli.Answer {
 	o, places, err := declared(x, schema)
 	if err != nil {
 		return noSettings(err, "se release")

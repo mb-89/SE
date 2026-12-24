@@ -22,7 +22,8 @@ import (
 	"se/internal/sentinel"
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
-	"se/internal/state"
+	"se/internal/state/hooks"
+	"se/internal/state/place"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
@@ -36,15 +37,14 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	if err != nil {
 		return nil, err
 	}
-	keys := state.Schema{release.BranchKey: "release"}
+	keys := place.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (sentinel.Place, func()) {
 		x, done := at(a.Cwd)
+		branch := func() string { return place.Text(x, keys, a.Session, release.BranchKey) }
 		var missing []string // the hooks of SE that do not stand
-		if a.Tool != sio.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
+		if a.Tool != sio.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && place.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
-			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-			branch, _ := v.Value.(string)
-			missing = state.MissingHooks(x, branch)
+			missing = hooks.MissingHooks(x, branch())
 		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
@@ -52,22 +52,18 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			return open{u, c}, err
 		})
 		flow := sync.OnceValue(func() bool {
-			is, err := state.Flow(x.VCS)
+			is, err := place.Flow(x.VCS)
 			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
 		})
 		p := sentinel.Place{IO: x, Unhooked: len(missing) > 0,
-			Release: func() string {
-				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
-				branch, _ := v.Value.(string)
-				return branch
-			},
+			Release: branch,
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
 			Breaks:   func(p, text string, rules []string) []line.Entry { return breaks(x, p, text, rules) },
 			Flow:     flow,
 			Card: func() bool {
 				branch, err := x.VCS.Branch()
-				return err == nil && state.CardBranch(branch) && flow()
+				return err == nil && place.CardBranch(branch) && flow()
 			}}
 		none := x.Install == "" // with no SE installed no hook finds one
 		if none || slices.Contains(missing, "commit-msg") {

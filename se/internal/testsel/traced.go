@@ -12,7 +12,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // What the kept results say to the verdict per requirement (checks, chk-027): which
@@ -293,7 +293,7 @@ func (o Outcome) servedLines() []string {
 
 // traceLines gives what se test tells of the requirements, and keeps their findings (chk-027).
 func traceLines(x sio.IO) ([]string, error) {
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return nil, nil
 	}
 	lines, fs, err := checks.AfterTests(x)

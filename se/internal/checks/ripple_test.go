@@ -13,7 +13,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The parking fee project with the whole chain: a use case, the requirements that serve it, a design element, the code and
@@ -335,9 +335,9 @@ func TestWhereTheLooksBegin(t *testing.T) {
 	wantOpen(t, x, "old", "")
 	change("after it", "a flat fee", "a fee of 30 euros", nil)
 	wantOpen(t, x, "new", "R3<UC2")
-	change("the line of se new", "a fee of 30 euros", "a fee of 40 euros", sio.Trailers{{Key: state.LookLine, Value: state.Here}})
+	change("the line of se new", "a fee of 30 euros", "a fee of 40 euros", sio.Trailers{{Key: place.LookLine, Value: place.Here}})
 	wantOpen(t, x, "the history has a line", "")
-	change("after the line", "at most 20 euros", "at most 25 euros", sio.Trailers{{Key: state.LookLine, Value: state.Here}})
+	change("after the line", "at most 20 euros", "at most 25 euros", sio.Trailers{{Key: place.LookLine, Value: place.Here}})
 	wantOpen(t, x, "a second line moves nothing", "R1<UC1 R2<UC1")
 	change("a push", "a fee of 40 euros", "a fee of 50 euros", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}})
 	wantOpen(t, x, "a push settles it", "")
@@ -347,7 +347,7 @@ func TestWhereTheLooksBegin(t *testing.T) {
 // now on, and notes that commit.
 func TestTheLineIsGoneFromGit(t *testing.T) {
 	const gone = "9d0c98d5000000000000000000000000000000aa"
-	for name, tr := range map[string]sio.Trailers{"the file of this machine": nil, "an old push": {{Key: state.LookLine, Value: gone}}, "a word that is no commit": {{Key: state.LookLine, Value: "soon"}}} {
+	for name, tr := range map[string]sio.Trailers{"the file of this machine": nil, "an old push": {{Key: place.LookLine, Value: gone}}, "a word that is no commit": {{Key: place.LookLine, Value: "soon"}}} {
 		x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
 		if _, err := x.VCS.CommitEmpty("a commit", tr); err != nil {
 			t.Fatal(err)
@@ -795,7 +795,7 @@ func (f *openedFiles) Read(p string) ([]byte, error) {
 	return f.Files.Read(p)
 }
 
-// askedGit notes the searches and the logs. The steps of the process ask in another way (state.Read).
+// askedGit notes the searches and the logs. The steps of the process ask in another way (place.Read).
 type askedGit struct {
 	sio.VersionControl
 	asked []string

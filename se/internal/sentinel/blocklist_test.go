@@ -31,7 +31,7 @@ import (
 	"se/internal/sedoc"
 	"se/internal/sentinel"
 	"se/internal/settings"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/hubkit"
 	"se/internal/vc"
 	"se/std"
@@ -173,7 +173,7 @@ func holds(t *testing.T, x sio.IO, p, text string) {
 // No refusal leaves an agent with no way: each rule of the block list refuses the act by hand, and the command that it
 // names does what the act did. A rule with no row here fails the test.
 func TestEachBlockedActHasItsWay(t *testing.T) {
-	schema := state.NewSchema(checks.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
+	schema := place.NewSchema(checks.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
 	report := ".se/retros/retro-1/retro.yaml"
 	rows := map[string]struct {
 		line string // the act of the agent in the shell
@@ -285,7 +285,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 }
 
 // releases does se release with the yes of a person.
-func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema state.Schema) {
+func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema place.Schema) {
 	t.Helper()
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)

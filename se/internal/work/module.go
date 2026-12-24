@@ -15,7 +15,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	pstate "se/internal/state"
+	"se/internal/state/place"
 	"se/internal/tally"
 	"se/internal/vc"
 	"se/internal/work/state"
@@ -77,7 +77,7 @@ func (m *Module) heard(v sio.Value) {
 		return
 	}
 	if len(v.Messages) == 0 {
-		m.Merges.Heard(pstate.UnderWayPath)
+		m.Merges.Heard(place.UnderWayPath)
 	}
 	for _, x := range v.Messages {
 		if it, ok := x.(*msg.Item); ok {

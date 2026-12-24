@@ -17,7 +17,7 @@ import (
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/work"
 )
 
@@ -25,8 +25,8 @@ import (
 // This process answers, because the retro reads the project at the call's own folder. A person at a terminal also gets
 // the text of the open notes; an agent gets their number, which the bottom line has: a note is private.
 func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE keeps no retro here", "")
+	if place.Mode(x) != "SE" {
+		return place.Foreign(x, "SE keeps no retro here", "")
 	}
 	asked, _ := args["overhaul"].(bool)
 	findings, judged := args["findings"].(string)
@@ -68,7 +68,7 @@ func asking(x sio.IO) []string {
 		return nil // the report of this run says what is broken
 	}
 	lines := []string{"Show the report to the person, as a file or beside the chat."}
-	flow, err := state.Flow(x.VCS)
+	flow, err := place.Flow(x.VCS)
 	if err != nil {
 		return append(lines, "Nobody knows how the person answers it: Git does not say whether se-flow manages the project ("+err.Error()+"). Call again.")
 	}
@@ -97,7 +97,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 	var page string
 	var err error
 	var issue work.SavedIssue
-	flow, no := state.Flow(x.VCS)
+	flow, no := place.Flow(x.VCS)
 	switch {
 	case no != nil: // the answer of the person counts in one of the two ways, and nobody knows in which
 		err = no

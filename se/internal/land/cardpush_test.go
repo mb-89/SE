@@ -11,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testkit/faults"
 )
 
@@ -55,7 +56,7 @@ func onCard(t *testing.T) *clone {
 	x, tree, g := world(t)
 	x.Home = "" // the private list is then in the project
 	mustDo(t, g.Checkout("main"))
-	put(t, tree, g, state.FlowTool, "the flow tool\n")
+	put(t, tree, g, place.FlowTool, "the flow tool\n")
 	c := &clone{x, tree, g, far(t, g)}
 	mustDo(t, g.CheckoutNew("work/12"))
 	put(t, tree, g, "c.md", "c\n")
@@ -86,27 +87,27 @@ func TestWhereAPushGoes(t *testing.T) {
 		goes       bool
 		says, then string // the answer, or the cause; what stands in it too, or in the remedy
 	}{
-		"a card":              {onCard, nil, true, "pushed ", "origin/work/12 holds every commit of work/12; you are on work/12; every file is committed; next: " + state.HandIn},
-		"a card, once more":   {onCard, func(t *testing.T, c *clone) { again(t, c); put(t, c.tree, c.g, "d.md", "d\n") }, true, "pushed ", state.HandIn},
-		"a card with no news": {onCard, again, true, "nothing to push\n", state.HandIn},
+		"a card":              {onCard, nil, true, "pushed ", "origin/work/12 holds every commit of work/12; you are on work/12; every file is committed; next: " + place.HandIn},
+		"a card, once more":   {onCard, func(t *testing.T, c *clone) { again(t, c); put(t, c.tree, c.g, "d.md", "d\n") }, true, "pushed ", place.HandIn},
+		"a card with no news": {onCard, again, true, "nothing to push\n", place.HandIn},
 		"an empty card": {onCard, func(t *testing.T, c *clone) { mustDo(t, c.g.Checkout("main"), c.g.CheckoutNew("work/13")) }, false,
 			"nothing to push: work/13 has no commit that origin/main lacks", "commit the work on work/13"},
-		"no card": {onCard, func(t *testing.T, c *clone) { mustDo(t, c.g.CheckoutNew("side")) }, false, "you are on side: se-flow manages this project", state.ToCard},
+		"no card": {onCard, func(t *testing.T, c *clone) { mustDo(t, c.g.CheckoutNew("side")) }, false, "you are on side: se-flow manages this project", place.ToCard},
 		"a card that has more there": {onCard, func(t *testing.T, c *clone) {
 			again(t, c)
 			c.elsewhere(t, "work/12", "e.md")
 			put(t, c.tree, c.g, "d.md", "d\n")
 		}, false,
 			"origin/work/12 has commits that work/12 lacks", "git merge origin/work/12, then se push"},
-		"a card, and main moved on":      {onCard, func(t *testing.T, c *clone) { c.elsewhere(t, "main", "e.md") }, true, "pushed ", state.HandIn},
+		"a card, and main moved on":      {onCard, func(t *testing.T, c *clone) { c.elsewhere(t, "main", "e.md") }, true, "pushed ", place.HandIn},
 		"a card, and main has its file":  {onCard, func(t *testing.T, c *clone) { c.elsewhere(t, "main", "c.md") }, false, "merge conflict with origin/main in c.md", "merge origin/main into work/12"},
 		"a card that the remote refuses": {onCard, refuses, false, "not pushed, work/12 is as before: remote: denied by policy", "fix what the remote names, then se push; a file that it refuses stays in its commit: git reset --soft "},
 		"a card with an open error":      {onCard, opens("chk-029", "x", "critical"), false, "critical chk-029 in x: c", "r"},
 		"a card, private list broken":    {onCard, unread, false, "the private list", "then se push"},
-		"a card, to an empty remote":     {onCard, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", state.HandIn},
+		"a card, to an empty remote":     {onCard, func(_ *testing.T, c *clone) { delete(c.at.Refs, "main"); c.g.DropRef("origin/main") }, true, "pushed ", place.HandIn},
 		"a card with no remote": {func(t *testing.T) *clone {
 			x, tree, g := world(t)
-			put(t, tree, g, state.FlowTool, "the flow tool\n")
+			put(t, tree, g, place.FlowTool, "the flow tool\n")
 			mustDo(t, g.CheckoutNew("work/12"))
 			return &clone{x, tree, g, &vcs.Bare{}}
 		}, nil, false, "the project has no remote", state.RemoteOffer},
@@ -163,7 +164,7 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 			return c.x, func(cli.Answer) error {
 				text, _ := c.tree.Read("a.md")
 				on, _ := c.g.Branch()
-				_, half, _ := state.ReadUnderWay(c.tree)
+				_, half, _ := place.ReadUnderWay(c.tree)
 				if raised := versionOn(c.g, "origin/main"); bump != "" { // after a push that went out, the next one may raise again
 					if raised < "1.4.0" || on != branch || half {
 						return errors.New("the version is " + raised + "; on " + on)

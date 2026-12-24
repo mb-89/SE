@@ -14,6 +14,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
+	"se/internal/state/hooks"
+	"se/internal/state/place"
 )
 
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
@@ -31,7 +33,7 @@ const refsLimit = 1 << 20
 // PrePush is `se pre-push`. With --refs - the lines of Git's hook come on in: "<local ref> <commit> <remote ref> <commit>"
 // each. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
 // hook on in this clone. Only a refusal stops a push: a verdict that SE cannot give is a warning.
-func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Answer {
+func PrePush(x sio.IO, schema place.Schema, args []string, in io.Reader) cli.Answer {
 	remote, refs, on := "", false, false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -45,21 +47,21 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			remote = a
 		}
 	}
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return cli.Result("")
 	}
 	if on {
 		return hookOn(x, releaseBranch(x, schema))
 	}
 	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
-	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
+	if err := place.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
 		a = a.Warn("pre-push: the settings of the project do not read ("+err.Error()+"); the push was checked with the defaults", "repair the file that the line names, then push")
 	}
 	return a
 }
 
 // asOne gives the verdict on all that a push sends: the lines of Git's hook, or with no refs what is checked out.
-func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
+func asOne(x sio.IO, schema place.Schema, remote string, refs bool, in io.Reader) cli.Answer {
 	main, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return unchecked(err)
@@ -98,10 +100,8 @@ func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader
 const none = "0000000000000000000000000000000000000000"
 
 // releaseBranch gives the release branch of the project.
-func releaseBranch(x sio.IO, schema state.Schema) string {
-	v, _ := state.Read(x, schema, "").Get("release.branch")
-	name, _ := v.Value.(string)
-	return name
+func releaseBranch(x sio.IO, schema place.Schema) string {
+	return place.Text(x, schema, "", "release.branch")
 }
 
 // unchecked answers that SE has no verdict: the push goes on, so a broken SE keeps nobody from it.
@@ -289,7 +289,7 @@ func Machinery(x sio.IO) error {
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
 func hookOn(x sio.IO, release string) cli.Answer {
-	moved, missing := state.StartHooks(x, release)
+	moved, missing := hooks.StartHooks(x, release)
 	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}

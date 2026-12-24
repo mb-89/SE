@@ -24,7 +24,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // RunName is the request for the findings of the named files, or of every file, as they are now (contracts.cue).
@@ -73,7 +73,7 @@ type Owner struct {
 
 	early map[string]*early // what the texts that are due say alone (ahead)
 
-	merges state.Merges // whether a push has the tree
+	merges place.Merges // whether a push has the tree
 
 	besides sync.Mutex   // guards theirs
 	theirs  []string     // the files whose findings a run beside the owner kept
@@ -288,7 +288,7 @@ func (o *Owner) leave() error {
 }
 
 // layers gives the settings in force in the project, as the owner read them last.
-func (o *Owner) layers() state.Layers {
+func (o *Owner) layers() place.Layers {
 	t := newRun(o.x)
 	t.project = o.project
 	return t.layers("")
@@ -439,7 +439,7 @@ func (o *Owner) nodes() []Node {
 func restsOn(p string) bool {
 	dir, base := path.Dir(p)+"/", path.Base(p)
 	return !items.Planted(p) && (p == sio.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
-		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
+		dir == place.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
 // reads says whether a rule or the trace reads p.
@@ -477,7 +477,7 @@ func (o *Owner) pull() error {
 		o.early = nil
 	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
-		o.merges.Heard(state.UnderWayPath)
+		o.merges.Heard(place.UnderWayPath)
 		if _, err := inTree(); err != nil {
 			return err
 		}
@@ -824,7 +824,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if all {
-		res.Found = append(res.Found, atLevel(state.Read(o.x, Settings(), r.Session), append(lookFound(o.open), o.judged...))...)
+		res.Found = append(res.Found, atLevel(place.Read(o.x, Settings(), r.Session), append(lookFound(o.open), o.judged...))...)
 	}
 	return items.Record(RunName, res)
 }
@@ -867,7 +867,7 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 }
 
 // levelsIn gives the level of each rule in force in in; none for a rule that is off.
-func levelsIn(in state.Layers) map[string]string {
+func levelsIn(in place.Layers) map[string]string {
 	out := map[string]string{}
 	for id := range levels() {
 		if l, on := level(in, id, ""); on {

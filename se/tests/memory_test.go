@@ -34,7 +34,7 @@ import (
 	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
-	sestate "se/internal/state"
+	"se/internal/state/place"
 	"se/tests/sandbox"
 )
 
@@ -191,7 +191,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			if err := m.files.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 				return err
 			}
-			_, err := m.git.Commit("se project", sio.Trailers{{Key: sestate.LookLine, Value: sestate.Here}}, []string{"."}) // as se new says it
+			_, err := m.git.Commit("se project", sio.Trailers{{Key: place.LookLine, Value: place.Here}}, []string{"."}) // as se new says it
 			return err
 		}
 	case "file":

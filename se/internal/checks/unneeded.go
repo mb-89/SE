@@ -185,7 +185,7 @@ func unneededLines(us []Unneeded) []string {
 			if n.Kind == kindTest && n.Name != "" {
 				name = n.Name
 			}
-			out = append(out, "  "+name+" ("+place(Finding{Path: n.Path, Line: n.Line})+") "+u.why()+"; the file stays")
+			out = append(out, "  "+name+" ("+placeOf(Finding{Path: n.Path, Line: n.Line})+") "+u.why()+"; the file stays")
 			continue
 		}
 		if done[n.Path] {

@@ -17,7 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/resolve/spelling"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
@@ -204,14 +204,14 @@ const lineFile = ".se/results/looks-from.txt"
 // that of se new does, else the one at which SE first looked here. What changed before it opens nothing, and nobody moves it with
 // a later commit. A commit that Git has no more, as after a rebase, counts as not said: SE looks from now on.
 func looksFrom(x sio.IO, ref, head string) (string, error) {
-	cs, err := sio.WithTrailer(x.VCS, ref, state.LookLine, 0)
+	cs, err := sio.WithTrailer(x.VCS, ref, place.LookLine, 0)
 	if err != nil {
 		return "", err
 	}
 	var said []string
 	if len(cs) > 0 {
 		first := cs[len(cs)-1]
-		if v := first.Trailers.Get(state.LookLine); v != state.Here {
+		if v := first.Trailers.Get(place.LookLine); v != place.Here {
 			said = append(said, v)
 		} else {
 			return first.ID, nil
@@ -802,12 +802,12 @@ func eachPlace(ids []string) string {
 // open until the person says yes (sayYes). A person can give one for several, and can name the
 // changed item itself: its words changed, and not what they mean, so nothing that rests on it is open.
 func Fits(x sio.IO, args []string) cli.Answer {
-	if slices.Contains(args, yesOption) && state.Mode(x) == "SE" {
+	if slices.Contains(args, yesOption) && place.Mode(x) == "SE" {
 		return sayYes(x, slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == yesOption }))
 	}
 	parts, no := fitsArgs(args)
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE keeps no trace here", "")
+	if place.Mode(x) != "SE" {
+		return place.Foreign(x, "SE keeps no trace here", "")
 	}
 	if no != nil {
 		return *no
@@ -879,7 +879,7 @@ func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(i
 // sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
 // keeps the reason of the agent. No agent can say it.
 func sayYes(x sio.IO, names []string) cli.Answer {
-	if by := state.Caller(x); by.Said() == "agent" {
+	if by := place.Caller(x); by.Said() == "agent" {
 		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits"+by.Below())
 	}
 	open, err := Looks(x)

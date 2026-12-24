@@ -16,7 +16,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/mcp"
 	"se/internal/msg"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // projectOf gives the project of a call of the agent for the command words, in the folder of x above several: the one called
@@ -71,10 +71,10 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	}
 	s := mcp.Server{Tools: line.Tools, Here: here(x, "mcp"), Used: func(name string) { Used(x, "mcp", name) }, Hub: x.Hub, Clock: x.Clock,
 		Session: x.Harness.Starter(x.Env), Version: releases.This()}
-	if v, ok := gate.As[interface{ Top() string }](x.VCS, gate.Call{Thing: "vcs", Name: "Top"}); ok && state.InRepo(x.VCS) {
+	if v, ok := gate.As[interface{ Top() string }](x.VCS, gate.Call{Thing: "vcs", Name: "Top"}); ok && place.InRepo(x.VCS) {
 		s.Stands = path.Base(filepath.ToSlash(v.Top()))
 	}
-	if x.At != nil && x.Files != nil && !state.InRepo(x.VCS) {
+	if x.At != nil && x.Files != nil && !place.InRepo(x.VCS) {
 		open := map[string]mcp.Project{}
 		defer func() {
 			for _, p := range open {

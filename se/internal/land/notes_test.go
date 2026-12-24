@@ -9,7 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 // messages is a repository that keeps the messages of its tags.
@@ -71,7 +71,7 @@ func TestNotesSinceLastTag(t *testing.T) {
 // Story 2: the notes of a small project say which requirements are new, changed or gone since the last release. Git has them.
 func TestTheNotesSayWhatTheProjectDoesNow(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	model, err := state.Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}

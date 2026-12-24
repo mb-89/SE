@@ -8,8 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/place"
 )
 
 const (
@@ -62,7 +63,7 @@ type Results struct {
 }
 
 // ResultsFor gives the results of the tree, kept in `.se/results/<tree>.json` (C41 results/1). A newer major is
-// refused (state.Newer); an older major, or a file with no format line, is read as it is.
+// refused (api.Newer); an older major, or a file with no format line, is read as it is.
 func ResultsFor(f sio.Files, tree string) (Results, error) {
 	p := resultsDir + tree + ".json"
 	b, err := f.Read(p)
@@ -77,7 +78,7 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 		return Results{}, fmt.Errorf("%s: %w", p, err)
 	}
 	if r.Format != "" {
-		if err := state.CheckFormat(r.Format, resultsFormat); err != nil {
+		if err := api.CheckFormat(r.Format, resultsFormat); err != nil {
 			return Results{}, fmt.Errorf("%s: %w", p, err)
 		}
 	}
@@ -91,7 +92,7 @@ func keepResults(x sio.IO, r Results) error { return keepSeen(x, r, nil) }
 
 // keepSeen is keepResults for a caller that knows already what the run saw (sees); nil: it is read here.
 func keepSeen(x sio.IO, r Results, s *sight) error {
-	if state.Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return nil
 	}
 	now := map[string]bool{}
@@ -131,7 +132,7 @@ func keepOutput(x sio.IO, r Results) (string, error) {
 			fmt.Fprintf(&b, "%s\n%s\n", t.ID, t.out)
 		}
 	}
-	if b.Len() == 0 || state.Mode(x) != "SE" {
+	if b.Len() == 0 || place.Mode(x) != "SE" {
 		return "", nil
 	}
 	p := resultsDir + r.Tree + ".failed.txt"

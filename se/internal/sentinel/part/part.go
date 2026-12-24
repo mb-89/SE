@@ -14,7 +14,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
-	"se/internal/state"
+	"se/internal/state/place"
 	"se/internal/testsel"
 	"slices"
 )
@@ -42,7 +42,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	x = gate.For(sentinel.ModuleName, x)
-	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
+	go place.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
 	o, quiet := besideOthers(p)
 	e, err := Sentinel(o, ms, func(cwd string) (sio.IO, func()) {
 		y := x
