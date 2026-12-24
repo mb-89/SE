@@ -86,7 +86,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 func finding(p string, c call) msg.Finding {
 	return newFinding(GitRule, p, c.line, "", p+" runs git directly: "+c.why,
 		"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
-		"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in "+
+		"call the port vcport.VersionControl (vc/read, vc/write) instead, or name a door with its reason in "+
 			"the git: of its door's module.yaml")
 }
 

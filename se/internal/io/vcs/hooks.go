@@ -22,7 +22,7 @@ func ours(hook string) bool {
 	return strings.HasPrefix(rest, mark)
 }
 
-// SetHooks: see sio.VersionControl. Without a folder of hooks in the settings, Git runs those of the folder that all
+// SetHooks: see vcport.VersionControl. Without a folder of hooks in the settings, Git runs those of the folder that all
 // working trees share.
 func (r *Real) SetHooks(script string, names ...string) (map[string]string, error) {
 	h, err := r.where()
@@ -107,7 +107,7 @@ type hook struct {
 	info   os.FileInfo
 }
 
-// SetHooks: see sio.VersionControl. The hooks stand in the settings of the double as hook.<name>.
+// SetHooks: see vcport.VersionControl. The hooks stand in the settings of the double as hook.<name>.
 func (f *Fake) SetHooks(script string, names ...string) (map[string]string, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -127,7 +127,7 @@ func (f *Fake) SetHooks(script string, names ...string) (map[string]string, erro
 	return others, nil
 }
 
-// SetConfig: see sio.VersionControl.
+// SetConfig: see vcport.VersionControl.
 func (r *Real) SetConfig(key, value string) error {
 	if value == "" {
 		return r.run("", "config", "--local", "--unset", key)
