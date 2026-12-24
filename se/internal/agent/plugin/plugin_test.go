@@ -254,7 +254,7 @@ func TestThePluginCarriesTheBand(t *testing.T) {
 
 // T8 of PS3.8 (IF1.b): the plugin brings no rule of its own beside the sentinel: no shell script, no list of blocked
 // commands, and no file that names one.
-func TestThePluginBringsNoGuardOfItsOwn(t *testing.T) {
+func TestThePluginBringsNoRuleOfItsOwn(t *testing.T) {
 	for p, b := range generate(t, input(t)) {
 		if strings.HasSuffix(p, ".sh") || strings.HasPrefix(p, "checks/") || strings.Contains(string(b), "pre.sh") {
 			t.Errorf("%s: a rule beside the sentinel", p)

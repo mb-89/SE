@@ -47,7 +47,7 @@ func guardWrite(t *testing.T, x sio.IO, tool, p string) cli.Answer {
 // #2943: a write into another repository is judged by that repository: any repository lets it through, an SE project
 // refuses a write to its settings as its own sentinel does. A folder in no repository passes when the harness names it
 // as a working folder of the session; /etc stays refused.
-func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
+func TestSentinelOutsideJudgedByItsRepository(t *testing.T) {
 	x, _ := outsideWorld(t, "{}\n")
 	for _, c := range []struct{ p, want string }{
 		{"/w/flow/src/commands/a.go", "allow"},
@@ -79,7 +79,7 @@ func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
 
 // The repository of the target judges a write, also when the call's own folder is no SE project (a foreign repository,
 // or none): the settings of an SE project stay the person's. All other calls there pass, and SE writes nothing (C13).
-func TestGuardFromAForeignFolder(t *testing.T) {
+func TestSentinelFromAForeignFolder(t *testing.T) {
 	for _, repo := range []bool{true, false} {
 		x, tree := outsideWorld(t, "{}\n")
 		tree.Delete("se.yaml")
@@ -117,7 +117,7 @@ func TestGuardFromAForeignFolder(t *testing.T) {
 // #2943: the rule is the sentinel rule files.outside; its level rule.chk-122.level in se.yaml switches it: off lets
 // every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
 // the lists (the project's settings) stays whatever the level.
-func TestGuardOutsideLevel(t *testing.T) {
+func TestSentinelOutsideLevel(t *testing.T) {
 	setting := func(v string) string { return level("files.outside", v) }
 	x, _ := outsideWorld(t, setting("off"))
 	for _, p := range []string{"/etc/hosts", "/w/a.md"} {
@@ -156,7 +156,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 }
 
 // #2943: the chat layer sets the level for one chat.
-func TestGuardOutsideLevelOfTheChat(t *testing.T) {
+func TestSentinelOutsideLevelOfTheChat(t *testing.T) {
 	x, tree := outsideWorld(t, "{}\n")
 	if err := tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-122.level: {value: \"off\", why: a test}\n")); err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
 
 // A session in the folder above the project, as with several repositories, works there too: a line that also works in the
 // project may write in that folder, and in no other one outside.
-func TestGuardFromTheFolderAboveTheProject(t *testing.T) {
+func TestSentinelFromTheFolderAboveTheProject(t *testing.T) {
 	x, _ := outsideWorld(t, "{}\n")
 	x.Dir = "/w"
 	for line, want := range map[string]string{"cd proj && ls > ../list.txt": "allow", "cd proj && ls > /etc/list": "refuse Q16", "cd proj && echo x > se.yaml": "refuse C04"} {

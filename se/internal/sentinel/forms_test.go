@@ -115,7 +115,7 @@ func guarded() map[string][]string {
 
 // Each rule finds its command in each form of the line, in a project that se-flow manages: each rule but one (git.push-dev) holds there. The log
 // tells it: another rule may refuse the line first.
-func TestEachGuardReadsEachForm(t *testing.T) {
+func TestEachRuleReadsEachForm(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
 	for p, text := range map[string]string{"se.yaml": "{}\n", "close.graphql": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }", "card.md": "---\ntemplate: work-item\n---\n"} {
 		if err := tree.Seed(p, []byte(text)); err != nil {
@@ -164,7 +164,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 
 // Each rule is a sentinel rule, so the person has one setting for it (sentinel.<name>); and each rule of the manifests is in
 // the table above, but for those that judge no command of bash.
-func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
+func TestEachRuleHasASettingAndACase(t *testing.T) {
 	rules, _, _ := Join(manifests(t))
 	other := []string{"requirement.no-example", "git.big-files", "git.dev-branch", "git.handover", "git.many-binaries", "git.record", "git.retro", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
 	for name := range guarded() {

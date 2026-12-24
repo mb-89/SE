@@ -97,7 +97,7 @@ func oneParam(schema string) sio.Value {
 }
 
 // T5 (card): the level of every rule that refuses takes each level of the scale, with block as its default.
-func TestGuardSchemaFromTheRule(t *testing.T) {
+func TestTheSchemaOfALevelIsFromTheRule(t *testing.T) {
 	n := 0
 	for _, p := range builtinParams(t) {
 		if !p.Rule {

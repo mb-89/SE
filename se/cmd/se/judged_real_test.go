@@ -11,7 +11,7 @@ import (
 // SE_REAL=1, R1 of PS3.8 (F51.a, F11.d, F13.b, IF1.b): a real daemon judges each tool call by its hook route, with no other
 // sentinel before it. Each duty of the sentinel that it replaced holds, the agent's call of se gets the chat ID, and a repository
 // that is no SE project has no rule.
-func TestRealOneGuardForEachToolCall(t *testing.T) {
+func TestRealOneSentinelForEachToolCall(t *testing.T) {
 	r := newFaultRig(t)
 	r.commit()
 	foreign := filepath.Join(filepath.Dir(r.proj), "foreign")

@@ -119,7 +119,7 @@ func TestRepeats(t *testing.T) {
 
 // F22.b: the overrides and the unread calls come from the operation log. A refusal of the agent's call stands in the
 // session log, too: it counts once.
-func TestGuards(t *testing.T) {
+func TestRules(t *testing.T) {
 	at := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	op := OpLines([]string{"# format: op-log/1",
 		"2025-12-31T09:00:00Z\tcli\tse old\trefused",

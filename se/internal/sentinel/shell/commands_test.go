@@ -96,7 +96,7 @@ func TestRunsReadsTheLine(t *testing.T) {
 
 // Where the sentinel cannot know what runs, it refuses the line. An argument that it cannot read hides no command, and what
 // agents write each day stays allowed.
-func TestTheGuardRefusesWhatItCannotRead(t *testing.T) {
+func TestTheSentinelRefusesWhatItCannotRead(t *testing.T) {
 	for _, c := range []struct {
 		tool, line string
 		refused    bool

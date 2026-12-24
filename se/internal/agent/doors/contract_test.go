@@ -12,7 +12,7 @@ import (
 // The contract tests of the instance agent for AB4.1 (verification.md: sentinel/check 4).
 
 // C1: sentinel/check "Sends within the assume": each action of the recorded session meets #Action.
-func TestContractGuardCheckSendsWithinAssume(t *testing.T) {
+func TestContractSentinelCheckSendsWithinAssume(t *testing.T) {
 	b, err := os.ReadFile("../bridgehead/testdata/session.jsonl")
 	if err != nil {
 		t.Fatal(err)

@@ -147,7 +147,7 @@ func sent(t *testing.T, answer, key string) string {
 
 // A call of se from the folder above is judged by the sentinel of the project that it is for, with that answer in the call, and
 // by no other. A call that nobody can place is judged by each. se then does what the call says.
-func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
+func TestTheSentinelOfTheProjectJudgesSe(t *testing.T) {
 	const off = "se cfg set rule.prc-016.level off --project --why "
 	for _, c := range []struct{ last, line, judges, sent string }{
 		{"/w/bee", "se next", "bee", "se --chat s-1 --in bee next"},
@@ -187,7 +187,7 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 }
 
 // A tool of SE's server is for one project too: its sentinel judges the call, and the call names it.
-func TestTheGuardOfTheProjectJudgesATool(t *testing.T) {
+func TestTheSentinelOfTheProjectJudgesATool(t *testing.T) {
 	for _, c := range []struct{ last, tool, project, judges, sent string }{
 		{"/w/bee", "mcp__plugin_se_se__se_next", "", "bee", "bee"}, {"/w/bee", "mcp__plugin_se_se__se_cfg_set", "ant", "ant", ""},
 		{"", "mcp__plugin_se_se__se_next", "", "", ""}, {"/w/bee", "mcp__plugin_se_se__se_help", "", "", ""},

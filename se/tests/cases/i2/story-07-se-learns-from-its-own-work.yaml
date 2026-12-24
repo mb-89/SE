@@ -16,7 +16,7 @@
   note: 'se note list shows the note with its text to the person.'
 - id: S7.u4.e1
   source: stories/story-07-se-learns-from-its-own-work.md
-  text: 'session: /se:retro # expect: writes the retro report: where the time went, what repeated, which guards were overridden, the notes and'
+  text: 'session: /se:retro # expect: writes the retro report: where the time went, what repeated, which rules of the sentinel were overridden, the notes and'
   serves: [S7.r4]
   level: system
   kind: installed

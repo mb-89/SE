@@ -22,7 +22,7 @@ var flowStep = []string{"se push", "work/<id>", "mcp__flow__push"}
 // In a project that se-flow manages, the sentinel refuses each line that brings work into the default branch of the remote
 // past the merge of the flow. A line that writes the default branch here passes with a warning, as in any project: it
 // reaches no remote. Each of them names the step of the flow.
-func TestGuardFlow(t *testing.T) {
+func TestSentinelFlow(t *testing.T) {
 	loose := level("git.force-push", "off", "git.push-release", "off", "private.send", "off", "shell.nested", "off") // they refuse their lines first
 	check := func(on, line, want, toml string) {
 		t.Helper()
@@ -90,7 +90,7 @@ var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_gi
 
 // In a project that se-flow manages, an issue and a pull request come from the flow, which checks them. Reading and a comment
 // stay free, and in any other project all of them do.
-func TestGuardRawFiling(t *testing.T) {
+func TestSentinelRawFiling(t *testing.T) {
 	inFlow := func(line string) cli.Answer { // the project is o/r on GitHub
 		x := alone(t)
 		_ = x.Files.Write("a.json", []byte("{}"), "test")
@@ -127,7 +127,7 @@ func TestGuardRawFiling(t *testing.T) {
 }
 
 // GitHub's own server files an issue with issue_write, whose method says whether it is a new one.
-func TestGuardRawFilingOfAnyServer(t *testing.T) {
+func TestSentinelRawFilingOfAnyServer(t *testing.T) {
 	for _, server := range append([]string{"github"}, servers...) {
 		for call, want := range map[string]cli.Kind{"create_issue {}": cli.Refusal, "create_pull_request {}": cli.Refusal, `issue_write {"method":"create"}`: cli.Refusal,
 			`issue_write {"method":"update"}`: cli.Done, "add_issue_comment {}": cli.Done, "create_issue_type {}": cli.Done} {
@@ -140,7 +140,7 @@ func TestGuardRawFilingOfAnyServer(t *testing.T) {
 }
 
 // A clone that holds the card's branch only does not know the default branch. The flow's rule then takes both names of it.
-func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
+func TestSentinelFlowWithNoDefaultBranch(t *testing.T) {
 	for line, want := range map[string]string{"git push origin HEAD:main": "refuse", "git push origin HEAD:master": "refuse",
 		"git push origin HEAD": "allow", "git push origin HEAD:side": "allow"} {
 		x := alone(t)
@@ -166,7 +166,7 @@ func alone(t *testing.T) sio.IO {
 }
 
 // Without the flow the lines of the flow's rule pass, and the texts are SE's own.
-func TestGuardNoFlow(t *testing.T) {
+func TestSentinelNoFlow(t *testing.T) {
 	for _, line := range []string{"gh pr merge 12 --squash", "gh api -X PUT repos/o/r/pulls/12/merge"} {
 		if a := guardProject(t, line, "work", "{}\n", false); a.Kind != cli.Done || len(a.Warnings) > 0 {
 			t.Errorf("%s: %+v", line, a)
@@ -179,7 +179,7 @@ func TestGuardNoFlow(t *testing.T) {
 
 // A tool of a GitHub server meets the rules of the command that does the same, under each name of the server: in a project of the
 // flow it brings nothing into the default branch, and in any project nothing into the release branch or a tag.
-func TestGuardToolsOfGitHub(t *testing.T) {
+func TestSentinelToolsOfGitHub(t *testing.T) {
 	for _, server := range []string{"github", "b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"} {
 		for _, c := range []struct{ tool, args, flow, plain string }{
 			{"merge_pull_request", `{"pullNumber": 12}`, "refuse", "allow"},
@@ -211,7 +211,7 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 }
 
 // A tool of GitHub that works on another repository is no act on this project; one that names this project, or none, is.
-func TestGuardToolsOfAnotherRepository(t *testing.T) {
+func TestSentinelToolsOfAnotherRepository(t *testing.T) {
 	x := flowProject(t, "work", "{}\n", true) // its origin is /r/origin.git
 	for args, want := range map[string]cli.Kind{`{"owner": "r", "repo": "origin", "branch": "main"}`: cli.Refusal, `{"owner": "R", "repo": "Origin", "branch": "main"}`: cli.Refusal,
 		`{"branch": "main"}`: cli.Refusal, `{"owner": "r", "branch": "main"}`: cli.Refusal, `{"owner": "r", "repo": "other", "branch": "main"}`: cli.Done} {

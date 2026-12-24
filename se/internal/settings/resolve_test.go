@@ -176,7 +176,7 @@ func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
 }
 
 // T5: a rule above the default needs a reason; without one it stays where it was.
-func TestGuardNeedsWhy(t *testing.T) {
+func TestALevelNeedsWhy(t *testing.T) {
 	ss, probs := Resolve(params(), nil, project(t, "rule.chk-120.level: \"off\"\n"), nil)
 	if s := find(t, ss, "rule.chk-120.level"); s.Value != "block" || s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a rule off without why: %v (%s) with %d problems; want block (default) with 1", s.Value, s.Source, len(probs))

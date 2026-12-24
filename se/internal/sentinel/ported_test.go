@@ -5,7 +5,7 @@ import "testing"
 // V11 (PS3.7, DEC-U52): the cases of the old guard's rules on --no-verify, core.hooksPath and the test runners,
 // ported with those rules. The agent's Bash call is the action of the hook door
 // (tool bash, args the line).
-func TestOldGuardCasesPorted(t *testing.T) {
+func TestTheOldCasesArePorted(t *testing.T) {
 	for _, c := range []struct{ line, rule string }{
 		{"git push --no-verify", "git.no-verify"},
 		{"git push origin HEAD --no-verify", "git.no-verify"},

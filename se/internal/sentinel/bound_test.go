@@ -126,7 +126,7 @@ func TestALineThatGrowsHasAnAnswer(t *testing.T) {
 const mostMB = 400
 
 // A line at which the sentinel breaks does not pass.
-func TestALineAtWhichTheGuardBreaksDoesNotPass(t *testing.T) {
+func TestALineAtWhichTheSentinelBreaksDoesNotPass(t *testing.T) {
 	x := newTable(t, "main")
 	check := func(text string) *msg.Verdict {
 		out, err := x.e.In(func(*msg.Action) (Place, func()) { return x.place, func() {} }).Check(action("agent", "hook", "bash", text))

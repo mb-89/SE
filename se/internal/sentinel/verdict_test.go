@@ -90,7 +90,7 @@ func TestShellRulesFirst(t *testing.T) {
 // V4: a rule switched off in the session lets its actions through with one override line in the log; the other
 // rules still refuse.
 // serves: F51.c, F51.d, Q10
-func TestSwitchedOffGuardLetsThrough(t *testing.T) {
+func TestASwitchedOffRuleLetsThrough(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-016.level", Value: "off", Source: "session",
 		By: "person", Why: "a spike"})

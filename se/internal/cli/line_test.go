@@ -849,7 +849,7 @@ func TestAListFoldsTheLevelsNobodySet(t *testing.T) {
 // F11: se status says how many rules the person switched off for the chat that asks.
 //
 // serves: F11
-func TestStatusNamesTheGuardsThatAreOff(t *testing.T) {
+func TestStatusNamesTheRulesThatAreOff(t *testing.T) {
 	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
 	h.GivenMessages("settings/effective", &msg.Settings{Key: "rule.prc-016.level", Value: "off", Source: "session", By: "person", Session: "s-1"},

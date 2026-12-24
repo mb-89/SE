@@ -35,7 +35,7 @@ func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
 // in the repository is inside, whatever folder of it the call runs in. Finding 4 of the wave 3 review: also
 // through a symbolic link to the repository (/v is a link to /w). Finding 22 of the wave 3 review (CR-7 G3): the
 // harness's own folders and the temp folder are open; a relative path is taken from the call's folder.
-func TestGuardWriteTarget(t *testing.T) {
+func TestSentinelWriteTarget(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	tree.Link("/v", "/w")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -80,7 +80,7 @@ func TestGuardWriteTarget(t *testing.T) {
 
 // Finding 2 of the wave 4 review (C29, CR-7 G3): `~`, `~user`, `$HOME`, `env -C`/`--chdir`, `sudo -D` and `git -C`
 // lead a write to its real folder before the inside/outside decision.
-func TestGuardFollowsFolders(t *testing.T) {
+func TestSentinelFollowsFolders(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
@@ -171,7 +171,7 @@ func kind(a cli.Answer) string {
 // CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project, and with no repository, the sentinel does not fire:
 // it allows every call, also one it refuses in an SE project, and writes no file (no op log, no findings). A folder
 // with se.yaml in no repository is foreign too (C13 error 1; finding 1 of the CR-9 review).
-func TestGuardForeign(t *testing.T) {
+func TestSentinelForeign(t *testing.T) {
 	for _, place := range []struct{ repo, marker bool }{{true, false}, {false, false}, {false, true}} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 		g := vcs.NewFake(tree)
@@ -214,7 +214,7 @@ func TestGuardForeign(t *testing.T) {
 
 // Finding 13 of the wave 3 review (CR-7 G2, C29 use 8; PS3.8 P1): a tool call or a shell line the sentinel cannot read is
 // allowed, never "not implemented", and writes no line: the log holds what the sentinel refused or warned of.
-func TestGuardUnread(t *testing.T) {
+func TestSentinelUnread(t *testing.T) {
 	for _, se := range []bool{true, false} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
 		if se {
@@ -243,7 +243,7 @@ func TestGuardUnread(t *testing.T) {
 // Finding 6 of the wave 3 review (C29 use 7): each refusal is logged with its rule; a line that only reads the
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
 // serves: F51.a
-func TestGuardLogsRefusalsWithRule(t *testing.T) {
+func TestSentinelLogsRefusalsWithRule(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
@@ -263,7 +263,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 // Findings 9, 10 and 13 of the wave 4 review (C04, C29, E6): the settings are the repository's own; the writing
 // programs are read; a link in the repository to outside it is refused; a subshell's cd ends
 // with it.
-func TestGuardWritingPrograms(t *testing.T) {
+func TestSentinelWritingPrograms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
@@ -323,7 +323,7 @@ func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string 
 
 // Finding 7 of the wave 5 review (C29, C31): `git -C <dir>` outside the repository with a subcommand that only
 // reads is allowed, and logs nothing; the forms of the same subcommands that write are refused.
-func TestGuardGitReadsElsewhere(t *testing.T) {
+func TestSentinelGitReadsElsewhere(t *testing.T) {
 	log := guardIn(t, true, []struct{ line, want string }{
 		{"git -C /opt/other branch", "allow"},
 		{"git -C /opt/other branch -a --contains HEAD", "allow"},
@@ -367,7 +367,7 @@ func TestGuardGitReadsElsewhere(t *testing.T) {
 
 // Finding 4 of the wave 5 review (E6: a link to outside is refused, A8): cp makes links too (-s, -l), and rsync
 // --link-dest makes hard links to the files of its folder; a copy is no link.
-func TestGuardCopyLinks(t *testing.T) {
+func TestSentinelCopyLinks(t *testing.T) {
 	guardIn(t, true, []struct{ line, want string }{
 		{"cp -s /etc/passwd p4", "refuse Q16"},
 		{"cp --symbolic-link /etc/hosts p6", "refuse Q16"},
@@ -390,7 +390,7 @@ func TestGuardCopyLinks(t *testing.T) {
 // Finding 3 of the wave 5 review (C04 error 3, E6): a command that removes or replaces a whole folder that holds
 // the settings is refused (rm, mv, rsync --delete, globs, git stash --all, git clean -dx); one that writes files
 // the sentinel cannot name into such a folder (an archive, a recursive download or copy) is allowed.
-func TestGuardWholeFolders(t *testing.T) {
+func TestSentinelWholeFolders(t *testing.T) {
 	guardIn(t, true, []struct{ line, want string }{
 		{"rm -rf .se", "refuse C04"},
 		{"rm -r .se/", "refuse C04"},
@@ -430,7 +430,7 @@ func TestGuardWholeFolders(t *testing.T) {
 // --file, --output), sed's w commands, time -o, and `~` after `=` and `:` as the shell expands it. What the sentinel
 // cannot see (a sed script file, a sed command that runs a program, xargs that adds the arguments, a patch) is
 // allowed.
-func TestGuardWritesThroughArguments(t *testing.T) {
+func TestSentinelWritesThroughArguments(t *testing.T) {
 	guardIn(t, true, []struct{ line, want string }{
 		{"git init /etc/newrepo", "refuse Q16"},
 		{"git init ~/newrepo", "refuse Q16"},
@@ -486,7 +486,7 @@ func TestGuardWritesThroughArguments(t *testing.T) {
 
 // CR-9 K3 (Q3): the agent's se new is allowed in a foreign project, in every form the sentinel reads, and in an SE
 // project: it is the person's ask, passed on by the agent.
-func TestGuardForeignNew(t *testing.T) {
+func TestSentinelForeignNew(t *testing.T) {
 	for _, se := range []bool{false, true} {
 		guardIn(t, se, []struct{ line, want string }{
 			{"se new", "allow"},
@@ -588,7 +588,7 @@ func devLines() []devLine {
 // CR-10 L1 (C29 use 10, C02, F28): a push of an agent that names the default branch is refused naming se push (git.push-dev, PS3.4), or
 // warned, as its level sets. The default branch is found as se push finds it. A line is judged by the target that it names; the hooks of
 // Git judge every other way to the default branch (TestGitHookJudgesTheAct).
-func TestGuardPushDev(t *testing.T) {
+func TestSentinelPushDev(t *testing.T) {
 	for _, c := range devLines() {
 		want := "allow"
 		switch {
@@ -640,7 +640,7 @@ func TestRawPushRefused(t *testing.T) {
 }
 
 // The default branch is the one se push finds: origin/HEAD first, then init.defaultBranch, then main or master.
-func TestGuardPushDevDefault(t *testing.T) {
+func TestSentinelPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
@@ -665,7 +665,7 @@ func TestGuardPushDevDefault(t *testing.T) {
 }
 
 // CR-10 L1, CR-9: in a foreign project the door does not fire on a push to dev either.
-func TestGuardPushDevForeign(t *testing.T) {
+func TestSentinelPushDevForeign(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Home: "/home/p"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -681,7 +681,7 @@ func TestGuardPushDevForeign(t *testing.T) {
 
 // CR-10 L2 (C29 use 11, F12): se hook in a tool call of the agent is refused, in every form the sentinel reads; only
 // the harness calls a hook.
-func TestGuardSeHook(t *testing.T) {
+func TestSentinelSeHook(t *testing.T) {
 	log := guardIn(t, true, []struct{ line, want string }{
 		{"se hook prompt < /tmp/typed.json", "refuse C04"},
 		{"se hook PreToolUse", "refuse C04"},
@@ -731,7 +731,7 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 
 // F28, C29 use 1 (rule.chk-118.level, default block): a hand push of the release branch (release.branch)
 // is refused naming se release; at warn, it is a warning. Another branch is not the release branch.
-func TestGuardPushRelease(t *testing.T) {
+func TestSentinelPushRelease(t *testing.T) {
 	for _, c := range []struct{ line, toml, want string }{
 		{"git push origin release", "", "refuse"},
 		{"git push origin HEAD:release", "", "refuse"},
@@ -769,7 +769,7 @@ func TestGuardPushRelease(t *testing.T) {
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
 // .se/, and a commit with no handover in it pass. The same holds for the report of a retro (F57.h).
-func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
+func TestSentinelRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
@@ -819,7 +819,7 @@ func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 // PS2.4 (F44.c): a git commit that takes a page which SE derived is refused. A page that Git does not track and that the
 // line does not add stays out of the commit, so it stops none.
 // serves: F44.c
-func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
+func TestSentinelRefusesACommitOfADerivedPage(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))

@@ -247,7 +247,7 @@ func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 
 // A call that the sentinel cannot judge while it judges others is refused, whatever breaks: else an agent could write one that passes. So
 // is a call that nobody can read.
-func TestACallThatBreaksTheGuardIsRefused(t *testing.T) {
+func TestACallThatBreaksTheSentinelIsRefused(t *testing.T) {
 	f := hubkit.New(t, Instance)
 	f.Script(hubkit.Call{Name: "sentinel/check", Reply: json.RawMessage(`{"refused":{"cause":"panic: planted","expectation":"a verdict","remedy":"none"}}`)},
 		hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})

@@ -24,7 +24,7 @@ import (
 
 // In a project that se-flow manages, a card's work goes into the default branch by one door: the merge job of the flow,
 // after the person's yes. This file is the table of SE's own doors to a remote, each on real Git with a bare remote. The
-// Git commands of an agent are the sentinel's: TestGuardFlow in se/internal/sentinel.
+// Git commands of an agent are the sentinel's: TestSentinelFlow in se/internal/sentinel.
 
 // flowProject is a project that se-flow manages, in a clone of a bare remote, on the card's branch work/12 with one
 // commit. git runs Git in the clone, in any folder with -C.
