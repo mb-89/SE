@@ -52,6 +52,10 @@ type ran struct {
 // suite runs the tests of a release, and the checks, on the files of the commit tip in a clean copy. With the setting off in that commit, and
 // where Git makes no copy, as in a world in memory, the tests run in the folder itself, where the checks ran already.
 func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, err error) {
+	run := testsel.All
+	if !state.ByPerson(x) { // an agent could write a pass into the kept results
+		run = testsel.AllAnew
+	}
 	left, err := unknown(x, files)
 	if err != nil {
 		return r, err
@@ -60,7 +64,7 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		Apart(id string) (dir string, end func() error, err error)
 	}](x.VCS, doors.Call{Thing: "vcs", Name: "Apart", Changes: true})
 	if !ok || x.At == nil {
-		r.Outcome, err = testsel.All(x, files, tip)
+		r.Outcome, err = run(x, files, tip)
 		return r, err
 	}
 	dir, end, err := g.Apart(tip)
@@ -79,7 +83,7 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		if len(left) > 0 {
 			r.inPlace += ", with what Git does not have: " + strings.Join(left, ", ")
 		}
-		r.Outcome, err = testsel.All(x, files, tip)
+		r.Outcome, err = run(x, files, tip)
 		return r, err
 	}
 	if slices.Contains(files, ".gitmodules") {
@@ -98,7 +102,7 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		return r, err
 	}
 	r.open = seen.Found
-	r.Outcome, err = testsel.All(t, files, tip)
+	r.Outcome, err = run(t, files, tip)
 	return r, err
 }
 

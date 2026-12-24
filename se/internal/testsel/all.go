@@ -23,13 +23,21 @@ import (
 // All runs every test of every language of the files (the release suite, F15), and the test command of the project, and keeps the
 // results for the tree. A second one takes the passes of the first on the same files and in the same environment, and of no other run. What did not run gives a finding chk-042 on its file (C32 error 2), so the release stops until a person settles it: with the test command of the project, which stands
 // for all that SE does not run itself, or with the level of the rule. A test that measured nothing here gives one too (F10.a).
-func All(x sio.IO, files []string, tree string) (Outcome, error) {
+func All(x sio.IO, files []string, tree string) (Outcome, error) { return whole(x, files, tree, true) }
+
+// AllAnew is All with no pass of a run before: each test runs now.
+func AllAnew(x sio.IO, files []string, tree string) (Outcome, error) {
+	return whole(x, files, tree, false)
+}
+
+// whole is All; reuse says whether the passes of a release suite before count.
+func whole(x sio.IO, files []string, tree string, reuse bool) (Outcome, error) {
 	x.VCS = sio.OneLook(x.VCS)
 	langs, none := split(files)
 	if left, err := Filtered(x, files); err != nil || len(left) > 0 {
 		return Outcome{Results: Results{Tree: tree}, Unknown: left}, err
 	}
-	o, err := run(x, langs, selection{all: true, reuse: true, suite: around(x), extra: extra{sure: true}}, tree)
+	o, err := run(x, langs, selection{all: true, reuse: reuse, suite: around(x), extra: extra{sure: true}}, tree)
 	if err != nil {
 		return o, err
 	}

@@ -390,10 +390,14 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 	if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
 		t.Errorf("a tag is out: %s", out)
 	}
-	if out, ok := sh("1", release); !ok || !strings.Contains(out, "tagged v0.1.0 on release") {
+	if out, ok := sh("1", release); ok || !strings.Contains(out, "rule.chk-028.level = off; no release before had it") {
+		t.Errorf("a rule that is off, which no person saw at a release: %v: %s", ok, out)
+	}
+	must("git tag v0.1.0 base && git commit -q --allow-empty -m 'fix: b' && git push -q origin main") // the last release had it
+	if out, ok := sh("1", release); !ok || !strings.Contains(out, "tests: 1 run, 0 reused") || !strings.Contains(out, "tagged v0.1.1 on release") {
 		t.Errorf("all is green, and an agent says yes: %v: %s", ok, out)
 	}
-	if out, _ := sh("", "git ls-remote -q --tags origin; git show v0.1.0:.se/releases/0.1.0.yaml"); !strings.Contains(out, "refs/tags/v0.1.0") || !strings.Contains(out, "yes: an agent with --yes") {
+	if out, _ := sh("", "git ls-remote -q --tags origin; git show v0.1.1:.se/releases/0.1.1.yaml"); !strings.Contains(out, "refs/tags/v0.1.1") || !strings.Contains(out, "yes: an agent with --yes") {
 		t.Errorf("the remote has no tag, or the record does not say who said yes: %s", out)
 	}
 }

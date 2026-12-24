@@ -309,6 +309,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, yes bool, main, branch
 	if err != nil {
 		return *noSettings(err, "se release")
 	}
+	if !state.ByPerson(x) && (yes || t.In != nil) {
+		if no := seen(x, last, tip); no != nil {
+			return *no
+		}
+	}
 	who, by := map[bool]string{true: "a person", false: "an agent"}[state.ByPerson(x)], "" // who said yes, for the record: a release cannot be taken back
 	switch {
 	case yes:

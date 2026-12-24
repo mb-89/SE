@@ -163,3 +163,43 @@ func TestAnAgentReleasesOnlyWhatIsGreen(t *testing.T) {
 		}
 	}
 }
+
+// An agent says no yes to a release for which the project changed what the checks look at: no person has seen that. What stood at the last release
+// is no matter, and neither is another setting. The person may.
+//
+// serves: F15.e
+func TestAnAgentReleasesNoChangeOfTheChecks(t *testing.T) {
+	const off = "rule.chk-029.level: {value: \"off\", why: a test, by: person}\n"
+	for name, c := range map[string]struct {
+		before, now string
+		person      bool
+		stops       string
+	}{
+		"a rule off":                      {"{}\n", off, false, "rule.chk-029.level = off; it is new since v0.1.0"},
+		"a rule off, and the person":      {"{}\n", off, true, ""},
+		"off at the last release too":     {off, off + "\n", false, ""},
+		"a rule back at its default":      {off, "{}\n", false, ""},
+		"another test command":            {"{}\n", "components: {se: {config: {sentinel: {tests.command: \"true\"}}}}\n", false, "tests.command = true"},
+		"a setting that checks nothing":   {"{}\n", "project: {name: a}\n", false, ""},
+		"a rule off before the first one": {"", off, false, "no release before had it"},
+	} {
+		x, tree, g, p := releaseWorld(t)
+		p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{} })
+		if c.before != "" {
+			put(t, tree, g, "se.yaml", c.before+"# then\n")
+			at, err := g.Tip("HEAD")
+			mustDo(t, err, g.Tag("v0.1.0", at, "release"))
+		}
+		put(t, tree, g, "se.yaml", c.now+"# x\n")
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		if !c.person {
+			x.Env["CLAUDE_CODE_SESSION_ID"] = "s"
+		}
+		was, _ := g.Tags()
+		a := Release(x, schema(), cli.Term{Out: io.Discard}, true)
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == len(was)) != (c.stops != "") || !strings.Contains(a.Note.Cause, c.stops) {
+			t.Errorf("%s: %+v, tags %v; want a stop: %q", name, a, tags, c.stops)
+		}
+	}
+}

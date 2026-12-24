@@ -56,3 +56,17 @@ func TestSuiteOnly(t *testing.T) {
 		t.Fatalf("all: %+v %v", o, err)
 	}
 }
+
+// For the release of an agent no pass counts that was kept before: it could have written one.
+func TestAllAnewTakesNoKeptPass(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	fs := committed(t, x, tree, nil)
+	for i, run := range []func(sio.IO, []string, string) (Outcome, error){All, All, AllAnew} {
+		o, err := run(x, fs, "t1")
+		if want := []int{0, 3, 0}[i]; err != nil || o.Passed != 3 || o.Reused != want {
+			t.Errorf("run %d: %d passed, %d of them kept, %v; want 3 and %d", i, o.Passed, o.Reused, err, want)
+		}
+	}
+}
