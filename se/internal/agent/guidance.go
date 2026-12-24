@@ -44,21 +44,21 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 	if step == "" {
 		return "", nil, nil
 	}
-	in := map[string]any{"step": step, "found": false}
+	in := struct { // what is not there has its default in the rule
+		Step     string              `json:"step"`
+		Found    bool                `json:"found"`
+		Guidance []string            `json:"guidance,omitempty"`
+		Tools    []string            `json:"tools,omitempty"`
+		Model    map[string][]string `json:"model,omitempty"`
+		Texts    map[string]string   `json:"texts,omitempty"`
+	}{Step: step}
 	steps, err := p.Read(StepsName)
 	if err != nil {
 		return "", nil, err
 	}
 	for _, m := range steps.Messages {
 		if s, ok := m.(*msg.Step); ok && s.ID == step {
-			in["found"] = true
-			in["guidance"], in["tools"] = append([]string{}, s.Guidance...), append([]string{}, s.Tools...)
-			if s.Model != nil {
-				in["model"] = s.Model
-			}
-			if s.Texts != nil {
-				in["texts"] = s.Texts
-			}
+			in.Found, in.Guidance, in.Tools, in.Model, in.Texts = true, s.Guidance, s.Tools, s.Model, s.Texts
 			break
 		}
 	}

@@ -176,20 +176,24 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 					"progressToken": tok, "progress": d.Seconds(), "message": fmt.Sprintf("%s, %d s", t.AgentName(), int(d.Seconds()))}})
 			}
 		}
-		return s.call(t, args, report), nil
+		text, refused, err := s.call(t, args, report)
+		if err != nil { // a refusal or a failure of the tool is a result with isError, not a protocol error (MCP)
+			text, refused = cli.RefusedLine(err), true
+		}
+		return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": refused}, nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
 }
 
-// call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
-func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) map[string]any {
+// call runs a tools/call: it checks the arguments, sends the request as the agent and gives the text of the answer, and whether the tool refused (M3 to M5).
+func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) (string, bool, error) {
 	s, given, in, err := s.above(t, given)
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	args, fixes, err := Args(t, given)
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	var lines []string
 	if in != "" {
@@ -204,22 +208,22 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		var a cli.Answer
 		_ = resolve.Progress(s.Clock, report, func() error { a = here(args, cli.Term{Out: &out}); return nil })
 		a.Write(t.AgentName(), &out, &out)
-		return result(strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done)
+		return strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done, nil
 	}
 	if t.Request == "" {
-		return result(cli.NotBuiltLine(t), true)
+		return cli.NotBuiltLine(t), true, nil
 	}
 	if s.Used != nil {
 		s.Used(t.Name)
 	}
 	if s.Hub == nil {
-		return result(cli.RefusedLine(msg.Refuse(errid.HubNone, "no hub in this run",
+		return "", true, msg.Refuse(errid.HubNone, "no hub in this run",
 			"the tool "+t.AgentName()+" asks the hub of the machine",
-			"start se mcp from the se binary, which starts the hub")), true)
+			"start se mcp from the se binary, which starts the hub")
 	}
 	p, err := s.Hub.Port(Instance)
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	var ms []msg.Message
 	err = resolve.Progress(s.Clock, report, func() (err error) {
@@ -227,31 +231,25 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return err
 	})
 	if err != nil {
-		return result(cli.RefusedLine(err), true)
+		return "", true, err
 	}
 	refused := false
 	for _, l := range cli.Lines(ms) {
 		lines, refused = append(lines, l.Text), refused || l.Refused
 	}
-	return result(strings.Join(lines, "\n"), refused)
-}
-
-// result is the result of a tools/call: the text, and whether it is a tool error (MCP: a refusal or a failure of
-// the tool is a result with isError, not a protocol error).
-func result(text string, isError bool) map[string]any {
-	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+	return strings.Join(lines, "\n"), refused, nil
 }
 
 // Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
 func Description(t resolve.Tool) string {
-	parts := []string{t.Purpose + "."}
+	out := t.Purpose + "."
 	if t.Help != "" {
-		parts = append(parts, t.Help)
+		out += " " + t.Help
 	}
 	if s := t.Places[resolve.PlaceTool]; s != "" {
-		parts = append(parts, "For the agent: "+s+".")
+		out += " For the agent: " + s + "."
 	}
-	return strings.Join(parts, " ")
+	return out
 }
 
 // Schema gives the MCP input schema of a tool, generated from its inputs (M2): one property per input, by its args

@@ -106,13 +106,9 @@ func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 		if !slices.Contains([]string{"user", "assistant", "system"}, x.Type) { // silently, so that a new kind does not break it (T5)
 			continue
 		}
-		if x.Timestamp == "" {
-			skips = append(skips, Skip{n, "no timestamp"})
-			continue
-		}
 		t, err := time.Parse(time.RFC3339Nano, x.Timestamp)
 		if err != nil {
-			skips = append(skips, Skip{n, "timestamp " + x.Timestamp + " is no RFC 3339 time"})
+			skips = append(skips, Skip{n, fmt.Sprintf("the timestamp %q is no RFC 3339 time", x.Timestamp)})
 			continue
 		}
 		e := Entry{Line: n, At: t, Kind: x.Type, Message: x.Message.ID, Usage: x.Message.Usage}
@@ -149,13 +145,12 @@ func calls(content json.RawMessage) []Call {
 		c.Command, _ = b.Input["command"].(string)
 		c.Path, _ = b.Input["file_path"].(string)
 		if b.Name == "Skill" || strings.HasPrefix(b.Name, "mcp__") {
-			for _, k := range slices.Sorted(maps.Keys(b.Input)) {
-				if s, ok := b.Input[k].(string); ok && c.Input == "" {
-					c.Input = s
+			if c.Input, _ = b.Input["skill"].(string); c.Input == "" {
+				for _, k := range slices.Sorted(maps.Keys(b.Input)) {
+					if c.Input, _ = b.Input[k].(string); c.Input != "" {
+						break
+					}
 				}
-			}
-			if s, ok := b.Input["skill"].(string); ok {
-				c.Input = s
 			}
 		}
 		out = append(out, c)

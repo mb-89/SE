@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -204,9 +205,9 @@ func jsonFile(v any) []byte {
 	return append(b, '\n')
 }
 
-// ToolSkill gives the path, below the plugin, and the text of the session command /se:<name> of the tool files that are
+// ToolSkill gives the path at, below the plugin, and the text of the session command /se:<name> of the tool files that are
 // called name (TF2). The text depends on the name alone: two projects with a tool of one name share the file.
-func ToolSkill(name string) (path string, text []byte) {
+func ToolSkill(name string) (at string, text []byte) {
 	return "skills/" + name + "/SKILL.md", fmt.Appendf(nil, `---
 name: %[1]s
 description: %[2]s
@@ -223,13 +224,8 @@ The arguments: $ARGUMENTS
 `, name, yamlText("SE: run a command of the project's tool "+name))
 }
 
-// IsToolSkill says whether the file at path, below the plugin, is the session command of a tool file.
-func IsToolSkill(path string, text []byte) bool {
-	name, ok := strings.CutPrefix(path, "skills/")
-	name, end := strings.CutSuffix(name, "/SKILL.md")
-	if !ok || !end {
-		return false
-	}
-	_, want := ToolSkill(name)
-	return bytes.Equal(text, want)
+// IsToolSkill says whether the file at p, below the plugin, is the session command of a tool file.
+func IsToolSkill(p string, text []byte) bool {
+	at, want := ToolSkill(path.Base(path.Dir(p)))
+	return p == at && bytes.Equal(text, want)
 }
