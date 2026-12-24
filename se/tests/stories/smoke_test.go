@@ -102,7 +102,7 @@ func refusals() map[string]string {
 	return map[string]string{"tool call-listener check": windows, "tool call-listener start": windows,
 		"tool call-listener status": windows, "tool call-listener stop": windows,
 		"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
-		"form wait":       "no form is open under this key",
+		"form wait":       "no form is open under this name",
 		"se_retro_answer": "this project has no se-flow",
 		"note done":       "no open note has the number", "se_note_done": "no open note has the number",
 		"update": "takes no arguments",

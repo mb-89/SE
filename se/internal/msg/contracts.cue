@@ -806,7 +806,7 @@ package msg
 #requests: "pages/filled": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "ends when the person presses Save on the form with this key, and says what was saved and what is still open; the page is then still open for a correction, and the answer gives the key to wait for that (IF4.h)"
+	does:     "ends when the person presses Save on the form with this name of a wait, which opens no page, and says what was saved and what is still open; the page is then still open for a correction, and the answer gives the name to wait for that (IF4.h)"
 	wait:     7200 // a person fills it in; the form ends by itself before
 	each:     true // it waits for one person
 	assume: args: close({key: #Text})
@@ -816,7 +816,8 @@ package msg
 #requests: "pages/served": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "what the browser of the person gets at the address of the form with this key: the page, or with the filled page what became of its answers; choices holds open while the form takes another Save (IF4.h)"
+	does:     "what the browser of the person gets at the address of the form with this key: the page, or with the filled page what became of its answers, as JSON for the script of the page (IF4.h)"
+	wait:     60 // a large form on a busy machine
 	assume: args: close({key: #Text, page?: #Text})
 	guarantee: #Answer
 }

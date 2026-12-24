@@ -60,7 +60,7 @@ facets:
     traces: [UC21, Guidance, every]
     verification:
       methods: [test, demonstration]
-      pass: 'Test: Save in a browser writes the answers and ends the wait of the agent; a wrong key, another host and another origin get nothing; the address ends when the form is complete or its time is over; in a cloud session the answer is a file. Demonstration: the form of a step, filled in at the computer'
+      pass: 'Test: Save in a browser writes the answers and ends the wait of the agent; a wrong key, another host and another origin get nothing; an answer is corrected on the same page, and words that SE did not take are in a file; the address ends when the form is complete or its time is over; in a cloud session the answer is a file. Demonstration: the form of a step, filled in at the computer'
 why: One way to talk, one look for every page
 traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC14, UC15, UC16, UC17, UC21, every]
 adds: The four channels, the form that a person fills in at their own computer, commands that declare their places, the page set on one base template, one filter language, every act reachable without a shell

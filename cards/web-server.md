@@ -14,7 +14,7 @@ No issue changed; the table below says what I propose for each.
 | On your computer, with no local port open | a file, and the reason | you put the file into the chat |
 | At a colleague who has no SE | a file (`se snapshot`) | the colleague sends it back |
 
-`se form <document>` picks the way, and its answer names it. If SE stops while you type, Save makes the file, so nothing is lost.
+`se form <document>` picks the way, and its answer names it. If SE stops while you type, or refuses a Save, the page makes the file, so nothing is lost.
 
 ## Where the reason stands
 
@@ -58,7 +58,9 @@ If you want the settings on a page too: a page of values is close to a form. Wha
 | Each Save wakes the agent, also when an answer is open or wrong. The page stays open for a correction. | The agent waits until the form is complete. A question that you leave open on purpose then holds it. |
 | The agent waits with a command in the background, `se form wait`. | Without it you say "filled" in the chat; the answers are in the document either way. |
 | An item outside `docs/`, such as a requirement of SE itself, gets no form. It was so for the file too, but the refusal came after you had filled it in. It comes first now. | Forms may write every item of the project. That is a change of who owns which file. |
-| A long random key in the address is the protection. A program that runs as you can read the page. | A page asks for a second secret, which you type. |
+| A comment becomes a note at the first Save, and its field is empty after it. | Each Save makes one more note of the same comment. |
+| A complete form takes Saves for one more minute, for words that you typed meanwhile. | Such words go into a file. |
+| A long random key in the address is the protection. The wait has a name of its own that opens no page, so another user of the computer does not see the key. A program that runs as you can read the page. | A page asks for a second secret, which you type. |
 
 ## What it does not do
 

@@ -1,6 +1,9 @@
 package forms
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"path"
 	"strconv"
@@ -28,28 +31,31 @@ const (
 // OpenFor is how long the address of a form lasts. It is the longest that the agent waits for it too (pages/filled).
 const OpenFor = 2 * time.Hour
 
-// taking is among the choices of the answer to a Save while the form takes another one.
-const taking = "open"
+// after is how long a form that is complete takes one more Save: of words that somebody typed while the last one was under way,
+// or of a second tab.
+const after = time.Minute
 
 // live is a form that is open in a browser, or may be.
 type live struct {
-	by    *msg.Request // who asked for it: the answers are written for them
-	page  string       // of the page list
-	item  string       // the file of the document or item, or form.New
-	to    string       // the file of something new
-	until time.Time
-	done  bool          // it is complete
-	waits int           // who waits for Save
+	by    *msg.Request  // who asked for it: the answers are written for them
+	page  string        // of the page list
+	item  string        // the file of the document or item, or form.New
+	to    string        // the file of something new
+	until time.Time     // the address ends
+	ends  time.Time     // of a form that is complete: it takes no Save any more
 	saves []*msg.Answer // what came of each Save
 	saved chan struct{} // closed at the next Save
 }
 
-// waitKey gives the key that waits for the Save after the first n: the address alone waits for the first.
-func waitKey(key string, n int) string {
+// waitName names the wait for the Save after the first n. It opens no page: each user of the machine sees the words of a command
+// that runs, and the key in the address is what keeps them out.
+func waitName(key string, n int) string {
+	sum := sha256.Sum256([]byte("wait " + key))
+	name := hex.EncodeToString(sum[:8])
 	if n == 0 {
-		return key
+		return name
 	}
-	return key + "." + strconv.Itoa(n)
+	return name + "." + strconv.Itoa(n)
 }
 
 // away says why the browser of the person does not reach this computer; "" when it does.
@@ -75,15 +81,17 @@ func (w *Workspace) show(r *msg.Request, page, item, to string) ([]msg.Message, 
 			return nil, msg.Refuse(errid.PagesFormFile, "the form is for "+e.Home+", not for "+to, "the answers go into the file that the form was made for", "leave out --to")
 		}
 		l.page, l.item = form.PageOf(e.Template), e.Home
-		if _, isItem := sedoc.ItemName(e.Template); isItem && w.Owners != nil && w.Owners.Owner(e.Home) == "" { // else the person fills it in, and Save is refused
-			return nil, msg.Refuse(errid.PagesFormFile, "SE writes no item outside its own folders, and "+e.Home+" is outside", "an item that a form may change",
-				"ask the person in the chat, and change the file; or make the form of an item under docs/")
+		if err := w.writable(e.Template, e.Home); err != nil {
+			return nil, err
 		}
 	} else {
 		l.item = form.New
 		name := strings.TrimPrefix(page, "form-")
 		if to == "" {
 			return nil, msg.Refuse(errid.PagesFormFile, "the form is for a new "+name+", and no file is named for it", "a new document or item gets a file in the project", "name the file with --to, such as --to docs/"+name+".md")
+		}
+		if err := w.writable(w.templateOf(page), to); err != nil {
+			return nil, err
 		}
 		if _, err := w.Files.Read(to); err == nil {
 			return nil, msg.Refuse(errid.PagesFormFile, to+" is there already, and the form is for something new", "a file that is not there yet", "name another file with --to, or fill in what is there: se form "+to)
@@ -103,7 +111,7 @@ func (w *Workspace) show(r *msg.Request, page, item, to string) ([]msg.Message, 
 			w.open(a.Text, l)
 			return []msg.Message{&msg.Answer{Text: "Fill in " + home + " in the browser on this computer: " + a.Link, Link: a.Link, NeedsPerson: true, Lines: []string{
 				"press Save there: SE checks the answers and writes them into " + home,
-				"the agent: give the person this link, then run in the background: se form wait " + a.Text + "; it ends when they press Save, and says what they filled in",
+				"the agent: give the person this link, then run in the background: se form wait " + waitName(a.Text, 0) + "; it ends when they press Save, and says what they filled in",
 				"the link works on this computer only, until the form is complete, and " + strconv.Itoa(int(OpenFor.Hours())) + " hours at most"}}}, nil
 		}
 		why = "SE has no address for it here (" + err.Error() + ")"
@@ -120,6 +128,30 @@ func (w *Workspace) show(r *msg.Request, page, item, to string) ([]msg.Message, 
 		why + ", so the form is a file",
 		"the person: open the file in a browser, fill it in, press Save, and put the saved file into the chat",
 		"the agent: give the person the file, and take the one that comes back with " + back}}}, nil
+}
+
+// writable refuses a file that a Save could not write: the person must not fill in a form for nothing.
+func (w *Workspace) writable(template, file string) error {
+	in, err := w.Files.Rel(file)
+	if err != nil || in != file || !strings.HasSuffix(file, ".md") {
+		return msg.Refuse(errid.PagesFormFile, file+" is no Markdown file of the project", "the answers go into a Markdown file of the project", "name one, such as docs/"+path.Base(strings.TrimSuffix(file, path.Ext(file)))+".md")
+	}
+	if _, item := sedoc.ItemName(template); item && w.Owners != nil && w.Owners.Owner(file) == "" {
+		return msg.Refuse(errid.PagesFormFile, "SE writes no item outside its own folders, and "+file+" is outside", "an item that a form may change",
+			"name a file under docs/; for an item that is outside, ask the person in the chat, and change the file")
+	}
+	return nil
+}
+
+// templateOf gives the template of the form page, "" for none.
+func (w *Workspace) templateOf(page string) string {
+	ts, _ := form.Templates(w.in) // draw says what is wrong with them
+	for _, t := range ts {
+		if form.PageOf(t.Ref) == page {
+			return t.Ref
+		}
+	}
+	return ""
 }
 
 // door asks the local door for an address.
@@ -202,6 +234,17 @@ func (w *Workspace) file(r *msg.Request, l *live) (string, error) {
 	return a.Link, nil
 }
 
+// saved is what the script of the page gets for a Save, as JSON.
+type saved struct {
+	Text  string   `json:"text"`
+	Lines []string `json:"lines"`
+	Open  bool     `json:"open"` // the form takes another Save
+	// What the page stands on from now on, so that a correction is one, also in the file that the page makes when SE is gone.
+	Home     string `json:"home"`
+	Hash     string `json:"hash"`
+	Instance string `json:"instance"`
+}
+
 // served answers the browser: the page, or what became of a Save.
 func (w *Workspace) served(r *msg.Request) ([]msg.Message, error) {
 	key, _ := r.Args["key"].(string)
@@ -210,7 +253,7 @@ func (w *Workspace) served(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	page, sent := r.Args["page"].(string)
-	if l.done { // it stays under its key, for an agent that waits only now
+	if done := !l.ends.IsZero(); done && (!sent || !w.Clock.Now().Before(l.ends)) { // it stays under its key, for an agent that waits only now
 		return nil, over("the form is complete")
 	}
 	if !sent {
@@ -220,69 +263,99 @@ func (w *Workspace) served(r *msg.Request) ([]msg.Message, error) {
 		}
 		return []msg.Message{&msg.Answer{Text: string(b)}}, nil
 	}
+	to := l.to
+	if sedoc.Meta([]byte(page), sedoc.HomeMeta) != "" { // something new has its file since the first Save
+		to = ""
+	}
 	// The one who asked for the form gets the answers. The press proves no person (DEC-U22): an agent can open the address too.
-	res, err := w.reader(l.by).Read([]byte(page), l.to)
+	res, err := w.reader(l.by).Read([]byte(page), to)
 	if err != nil {
 		return nil, err
 	}
 	told := res.Answer()
-	l.saves, l.done = append(l.saves, told), res.Item != "" && len(res.Problems) == 0
-	waited := l.waits > 0
+	l.saves = append(l.saves, told)
+	if l.ends.IsZero() && res.Item != "" && len(res.Problems) == 0 {
+		l.ends = w.Clock.Now().Add(after)
+	}
 	close(l.saved)
 	l.saved = make(chan struct{})
 
-	says := *told // in the words of a person: no number of an error
-	says.Text, says.Lines = strings.TrimSuffix(says.Text, ":"), nil
+	says := saved{Text: strings.TrimSuffix(told.Text, ":"), Open: res.Item == "" || len(res.Problems) > 0, Home: res.Item} // in the words of a person: no number of an error
 	if len(told.Lines) > 0 {
 		says.Text += ", listed below."
 	}
 	for _, line := range told.Lines {
 		says.Lines = append(says.Lines, strings.TrimPrefix(line, errid.PagesFormAnswer.String()+" "))
 	}
-	switch {
-	case l.done:
-		says.Text += " The form is complete, and you can close this page."
-	default:
+	if says.Open {
 		says.Text += " You can correct it here and press Save again."
-		says.Choices = []string{taking}
-	}
-	if waited {
-		says.Text += " The agent goes on."
 	} else {
-		says.Text += " No agent waits for it: say in the chat that you filled in the form."
+		says.Text += " The form is complete, and you can close this page."
 	}
-	return []msg.Message{&says}, nil
+	says.Text += " An agent that waits for it goes on by itself. If nothing happens in the chat, write there that you filled in the form."
+	if res.Item != "" {
+		b, err := json.Marshal(res.base) // Marshal escapes <, so no value ends the block of the page
+		if err != nil {
+			return nil, err
+		}
+		says.Hash, says.Instance = sedoc.Hash(res.base), string(b)
+	}
+	b, err := json.Marshal(says)
+	if err != nil {
+		return nil, err
+	}
+	return []msg.Message{&msg.Answer{Text: string(b)}}, nil
 }
 
-// filled answers pages/filled: it ends at the next Save that the key waits for.
+// waited gives the form with the name of a wait, and how many Saves the caller has seen.
+func (w *Workspace) waited(name string) (key string, seen int, err error) {
+	name, count, more := strings.Cut(name, ".")
+	if more {
+		if seen, err = strconv.Atoi(count); err != nil || seen < 1 {
+			return "", 0, over("no wait has this name")
+		}
+	}
+	for key := range w.live {
+		if waitName(key, 0) == name {
+			return key, seen, nil
+		}
+	}
+	return "", 0, over("no form is open under this name")
+}
+
+// filled answers pages/filled: it ends at the next Save that the name waits for.
 func (w *Workspace) filled(r *msg.Request, gone <-chan struct{}) ([]msg.Message, error) {
-	ask, _ := r.Args["key"].(string)
-	key, count, _ := strings.Cut(ask, ".")
-	seen, _ := strconv.Atoi(count)
+	name, _ := r.Args["key"].(string)
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	key, seen, err := w.waited(name)
+	if err != nil {
+		return nil, err
+	}
 	l, err := w.at(key)
 	if err != nil {
 		return nil, err
 	}
 	for len(l.saves) <= seen {
-		if l.done {
+		left := l.until.Sub(w.Clock.Now())
+		if !l.ends.IsZero() {
+			left = l.ends.Sub(w.Clock.Now())
+		}
+		if left <= 0 && !l.ends.IsZero() {
 			return nil, over("the form is complete")
 		}
-		saved, left := l.saved, l.until.Sub(w.Clock.Now())
 		if left <= 0 {
 			return nil, msg.Refuse(errid.PagesFormQuiet, "nobody pressed Save on the form in "+strconv.Itoa(int(OpenFor.Hours()))+" hours", "a person fills in the form and presses Save",
 				"ask the person whether they still want to fill it in; se form gives a new link")
 		}
-		l.waits++
+		saved, late := l.saved, w.Clock.After(left)
 		w.mu.Unlock()
 		select {
 		case <-saved:
 		case <-gone:
-		case <-w.Clock.After(left):
+		case <-late:
 		}
 		w.mu.Lock()
-		l.waits--
 		select {
 		case <-gone:
 			return nil, over("SE starts again, and the form is closed with it")
@@ -290,8 +363,8 @@ func (w *Workspace) filled(r *msg.Request, gone <-chan struct{}) ([]msg.Message,
 		}
 	}
 	a := *l.saves[len(l.saves)-1]
-	if !l.done {
-		a.Lines = append(a.Lines[:len(a.Lines):len(a.Lines)], "the page is still open for a correction; to wait for that: se form wait "+waitKey(key, len(l.saves)))
+	if l.ends.IsZero() {
+		a.Lines = append(a.Lines[:len(a.Lines):len(a.Lines)], "the page is still open for a correction; to wait for that: se form wait "+waitName(key, len(l.saves)))
 	}
 	return []msg.Message{&a}, nil
 }

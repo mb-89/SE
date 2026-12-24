@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"slices"
+	"html"
 	"sync"
 
 	"se/internal/errid"
@@ -20,9 +20,6 @@ const (
 	doorPageName = "door/page"
 	servedName   = "pages/served"
 )
-
-// formOpen is among the choices of an answer of pages/served while the form takes another Save.
-const formOpen = "open"
 
 // formDoor is the addresses of all workspaces of this door.
 type formDoor struct {
@@ -90,10 +87,14 @@ func (d *formDoor) Page(key string, page []byte) ([]byte, bool) {
 		if no != nil {
 			text = "SE did not take the answers: " + no.Cause + ". What to do: " + no.Remedy
 		}
-		if page == nil {
-			return []byte(text), true
+		if no != nil && no.ID == errid.HubUnanswered { // SE is slow, and may do it still
+			text = "SE did not answer in time, so it is not known whether your answers are saved. Press Save again to be sure"
 		}
-		return reply(text, nil, true), true
+		if page == nil {
+			return []byte("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>No form</title><p>" + html.EscapeString(text) + "</p>"), true
+		}
+		b, _ := json.Marshal(map[string]any{"text": text + ".", "refused": true, "open": true})
+		return b, true
 	case len(ms) != 1:
 		return nil, false
 	}
@@ -101,14 +102,5 @@ func (d *formDoor) Page(key string, page []byte) ([]byte, bool) {
 	if !ok {
 		return nil, false
 	}
-	if page == nil {
-		return []byte(a.Text), true
-	}
-	return reply(a.Text, a.Lines, slices.Contains(a.Choices, formOpen)), true
-}
-
-// reply is what the script of the page reads after Save.
-func reply(text string, lines []string, open bool) []byte {
-	b, _ := json.Marshal(map[string]any{"text": text, "lines": lines, "open": open})
-	return b
+	return []byte(a.Text), true
 }

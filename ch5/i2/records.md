@@ -1754,7 +1754,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - `se form <document>` gives a link. The address works on this computer only and has a key of its own. It ends when the form is
     complete, or after two hours.
   - Save sends the filled page to SE. SE reads it as it reads a form that came back as a file, so there is one check (IF5.b).
-  - `se form wait` ends when the person presses Save. The agent runs it in the background and goes on by itself.
+  - `se form wait` ends when the person presses Save. The name that it takes opens no page, for each user of a machine sees
+    the words of a command. The agent runs it in the background and goes on by itself.
   - Where the browser does not reach SE, as in a cloud session, `se form` makes the file. Its answer says why.
   - A form does not become an issue. Save is no proof of a person (DEC-U22): an agent can open the address too.
 - **Why:** The person, asked whether a form as a file in the chat is good enough: "Damn forgot about that. Forms are no issues. Bring the

@@ -50,13 +50,15 @@ func TestTheAddressesOfTheForms(t *testing.T) {
 		case state == "closed":
 			return nil, msg.Refuse(errid.PagesFormClosed, "closed", "open", "a new one")
 		case state == "broken":
-			return nil, msg.Refuse(errid.PagesFormNone, "it cannot be read", "a form", "send a new one")
+			return nil, msg.Refuse(errid.PagesFormNone, "no <script>", "a form", "send a new one")
+		case state == "slow":
+			return nil, msg.Refuse(errid.HubUnanswered, "no answer", "an answer", "again")
 		case r.Actor != "person":
 			t.Errorf("the browser is %s", r.Actor)
 		case !sent:
 			return []msg.Message{&msg.Answer{Text: "<html>"}}, nil
 		}
-		return []msg.Message{&msg.Answer{Text: "Saved " + page, Lines: []string{"one is open"}, Choices: []string{formOpen}}}, nil
+		return []msg.Message{&msg.Answer{Text: `{"text":"` + page + `"}`}}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -88,11 +90,17 @@ func TestTheAddressesOfTheForms(t *testing.T) {
 		}
 	}
 	see("the page", one.Text, nil, "<html>", true)
-	see("Save", one.Text, []byte("it"), `{"lines":["one is open"],"open":true,"text":"Saved it"}`, true)
+	see("Save", one.Text, []byte("it"), `{"text":"it"}`, true)
 	see("a key that nobody gave", "0", nil, "", false)
 	state = "broken"
-	see("a refusal at Save", one.Text, []byte("it"), `{"lines":null,"open":true,"text":"SE did not take the answers: it cannot be read. What to do: send a new one"}`, true)
-	see("a refusal of the page", one.Text, nil, "SE did not take the answers: it cannot be read. What to do: send a new one", true)
+	see("a refusal at Save", one.Text, []byte("it"), `{"open":true,"refused":true,"text":"SE did not take the answers: no \u003cscript\u003e. What to do: send a new one."}`, true)
+	if b, _ := d.Page(one.Text, nil); strings.Contains(string(b), "<script>") || !strings.Contains(string(b), "no &lt;script&gt;") {
+		t.Errorf("the words of a refusal are markup: %s", b)
+	}
+	state = "slow"
+	if b, _ := d.Page(one.Text, []byte("it")); !strings.Contains(string(b), "not known whether your answers are saved") {
+		t.Errorf("SE was slow: %s", b)
+	}
 	state = "closed"
 	see("a form that is closed", one.Text, nil, "", false)
 	if len(d.of) != 1 {

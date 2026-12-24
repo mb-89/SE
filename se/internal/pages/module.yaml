@@ -54,7 +54,7 @@ commands:
   - name: form wait
     purpose: wait until the person pressed Save on a form
     replaces: ["ask the person whether the form is filled"]
-    help: Ends when the person presses Save on the form with this key, and says what was saved and what is still open. se form gives the key. Run it in the background, so that the work and the chat go on meanwhile. An agent goes on by itself when it ends. Nobody has to run it - the answers are in the document without it.
+    help: Ends when the person presses Save on the form with this name, and says what was saved and what is still open. se form gives the name. It opens no page. Run it in the background, so that the work and the chat go on meanwhile. An agent goes on by itself when it ends. Nobody has to run it - the answers are in the document without it.
     by-hand: {free: "it only waits"}
     places:
       shell: waits for the person, then prints what was saved and what is still open
@@ -62,7 +62,7 @@ commands:
     inputs:
       - name: key
         type: text
-        help: the key of the form, as se form gives it
+        help: the name of the wait, as se form gives it
         positional: true
         required: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that

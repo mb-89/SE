@@ -111,7 +111,8 @@ func TestRealFormAtTheComputerOfAPerson(t *testing.T) {
 	}
 	out, err := run(env, "form", "docs/req/F1.md")
 	link := regexp.MustCompile(`http://127\.0\.0\.1:\d+/form/([0-9a-f]+)`).FindStringSubmatch(out)
-	if err != nil || link == nil || !strings.Contains(out, "se form wait "+link[1]) {
+	name := regexp.MustCompile(`se form wait ([0-9a-f]+);`).FindStringSubmatch(out)
+	if err != nil || link == nil || name == nil || strings.Contains(link[1], name[1]) { // each user of the machine sees the name of the wait
 		t.Fatalf("%v: %s", err, out)
 	}
 	type end struct {
@@ -119,7 +120,7 @@ func TestRealFormAtTheComputerOfAPerson(t *testing.T) {
 		err error
 	}
 	waited := make(chan end, 1)
-	go func() { out, err := run(env, "form", "wait", link[1]); waited <- end{out, err} }()
+	go func() { out, err := run(env, "form", "wait", name[1]); waited <- end{out, err} }()
 	title := `[data-n="title"] textarea`
 	job, _ := json.Marshal([]map[string]any{{"url": link[0], "steps": []map[string]string{{"do": "fill", "at": title, "text": "The new road"}, {"do": "click", "at": "#se-act"}, {"do": "says", "text": "complete"}}}})
 	write(filepath.Join(tmp, "job.json"), string(job))

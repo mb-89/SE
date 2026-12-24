@@ -10,7 +10,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"se/internal/io/clock"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages/data"
@@ -286,7 +288,7 @@ func TestRealSaveWithNoSELosesNothing(t *testing.T) {
 	var page []byte
 	s := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
-			http.Error(rw, "gone", http.StatusGone)
+			http.Error(rw, "broken", http.StatusInternalServerError)
 			return
 		}
 		_, _ = rw.Write(page)
@@ -297,7 +299,7 @@ func TestRealSaveWithNoSELosesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept := filepath.Join(t.TempDir(), "kept.html")
-	got := drive(t, job{URL: s.URL, Steps: []step{{"fill", at("title") + "textarea", "The road"}, {"save", "", kept}, {"says", "", "put it into the chat"}}})
+	got := drive(t, job{URL: s.URL, Steps: []step{{"fill", at("title") + "textarea", "The road"}, {"save", "", kept}, {"says", "", "Put it into the chat"}}})
 	if !strings.Contains(got[0].Says, "SE does not answer") {
 		t.Errorf("the page says %q", got[0].Says)
 	}
@@ -307,5 +309,65 @@ func TestRealSaveWithNoSELosesNothing(t *testing.T) {
 	}
 	if r := w.read(b, "docs/new.md"); r.Item != "docs/new.md" || r.Saved != 1 {
 		t.Errorf("SE reads the file: %+v", r)
+	}
+}
+
+// UC21: a person corrects an answer on the same page, and types while a Save is under way. No word is lost, and each Save brings what the
+// field says. A Save that SE refuses gives a file. The page and SE's reader are the real ones; the door is a stand-in.
+//
+// serves: IF4.h
+func TestRealCorrectionsOnOnePage(t *testing.T) {
+	needNode(t)
+	w := newWorld(t, nil)
+	l := &live{by: &msg.Request{Actor: "person"}, page: "form-requirement", item: form.New, to: "docs/new.md", until: w.pages.Clock.Now().Add(OpenFor)}
+	w.pages.open(doorKey, l)
+	refuses := false
+	s := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		args := map[string]any{"key": doorKey}
+		if r.Method == http.MethodPost {
+			var sent struct{ Page string }
+			if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+				t.Error(err)
+			}
+			args["page"] = sent.Page
+			if refuses {
+				_, _ = rw.Write([]byte(`{"text":"SE did not take the answers: no.","refused":true,"open":true}`))
+				return
+			}
+			clock.Real{}.Sleep(400 * time.Millisecond)
+		}
+		w.pages.mu.Lock()
+		defer w.pages.mu.Unlock()
+		ms, err := w.pages.served(&msg.Request{Args: args, Actor: "person"})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_, _ = rw.Write([]byte(ms[0].(*msg.Answer).Text))
+	}))
+	defer s.Close()
+	title, saved := at("title")+"textarea", step{"says", "", "Saved 1 answer in docs/new.md"}
+	click, clear := step{"click", "#se-act", ""}, step{"wait", "", "600"}
+	did := drive(t, job{URL: s.URL, Steps: []step{{"fill", at("id") + "input", "F1"}, {"fill", title, "First"}, {"fill", "#se-comment", "Look here"}, click, {"says", "", "Saved 2 answers in docs/new.md"},
+		{"value", "#se-comment", ""}, {"fill", title, "Second"}, click, saved, {"fill", title, "Third"}, click, {"fill", title, "Fourth"}, {"says", "", "You typed more since: press Save again."}}})[0]
+	if len(did.Count) != 1 || did.Count[0] != "" {
+		t.Errorf("the comment stays, and would be a second note: %v", did.Count)
+	}
+	if b, _ := w.tree.Read("docs/new.md"); !strings.Contains(string(b), "title: Third") {
+		t.Errorf("%s\n%s", did.Says, b)
+	}
+	drive(t, job{URL: s.URL, Steps: []step{{"fill", title, "Fifth"}, click, clear, {"fill", title, "Sixth"}, click, clear}})
+	if b, _ := w.tree.Read("docs/new.md"); !strings.Contains(string(b), "title: Sixth") {
+		t.Errorf("the page opened again: %s", b)
+	}
+	refuses = true
+	kept := filepath.Join(t.TempDir(), "kept.html")
+	did = drive(t, job{URL: s.URL, Steps: []step{{"fill", title, "Seventh"}, {"save", "", kept}, {"says", "", "Your answers are in this file: form-requirement.html in your downloads."}}})[0]
+	b, err := os.ReadFile(kept)
+	if err != nil || !strings.Contains(string(b), `"title":"Seventh"`) || !strings.Contains(did.Says, "SE did not take the answers: no.") {
+		t.Errorf("a refused Save: %v %q", err, did.Says)
+	}
+	if r := w.read(b, ""); r.Saved != 1 || len(r.Problems) == 0 {
+		t.Errorf("SE reads that file: %+v", r)
 	}
 }
