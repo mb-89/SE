@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"se/internal/learn"
 )
 
 // Redone is a file whose text was corrected twice or more, or came back to an earlier text (F22.d). Works are the pieces of
@@ -110,17 +112,9 @@ func back(before []step, s step) []step {
 	return nil
 }
 
-// told gives those that the retro tells one by one, and costly those that it asks the person about.
-func told(ds []Redone) []Redone { return ds[:min(len(ds), mostTold)] }
-
+// costly gives those that the retro asks the person about, of those that it tells one by one.
 func costly(ds []Redone) []Finding {
-	var out []Finding
-	for _, d := range told(ds) {
-		if d.Costs() {
-			out = append(out, d.finding())
-		}
-	}
-	return out
+	return each(where(atMost(mostTold, ds), Redone.Costs), Redone.finding)
 }
 
 // mostPlaces is the most commits that a finding names; the count says how many there are.
@@ -129,10 +123,10 @@ const mostPlaces = 4
 func (d Redone) finding() Finding {
 	var says, places []string
 	if d.Corrections > 0 {
-		says = append(says, "corrected in "+count(d.Corrections, "commit", "commits"))
+		says = append(says, "corrected in "+learn.Count(d.Corrections, "commit", "commits"))
 	}
 	if d.Returns > 0 {
-		says = append(says, "back to an earlier text "+count(d.Returns, "time", "times"))
+		says = append(says, "back to an earlier text "+learn.Count(d.Returns, "time", "times"))
 	}
 	for _, c := range d.Places[max(0, len(d.Places)-mostPlaces):] {
 		places = append(places, fmt.Sprintf("%s %s", code(c.ID[:min(len(c.ID), 9)]), short(c.Subject, 60)))
@@ -141,6 +135,6 @@ func (d Redone) finding() Finding {
 	if !d.Costs() {
 		return plan(code(d.File), head+"all in one piece of work: "+strings.Join(places, "; "), "nothing: it cost no further piece of work")
 	}
-	return plan(code(d.File), head+count(len(d.Works), "piece", "pieces")+" of work: "+strings.Join(places, "; "),
+	return plan(code(d.File), head+learn.Count(len(d.Works), "piece", "pieces")+" of work: "+strings.Join(places, "; "),
 		onYes+"one work item finds the cause, and adds the test or the rule that holds it")
 }

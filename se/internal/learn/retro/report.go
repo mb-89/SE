@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/learn"
 	"se/internal/learn/live"
 )
 
@@ -192,17 +193,17 @@ func Count(cs []Class, issues bool) string {
 			open++ // one decision for all of them
 		}
 	}
-	of := count(n, "finding", "findings") + " in " + count(len(cs), "class", "classes")
+	of := learn.Count(n, "finding", "findings") + " in " + learn.Count(len(cs), "class", "classes")
 	switch {
 	case n == 0:
 		return ""
 	case open == 0:
 		of += ", each with one action."
 	default:
-		of += ". " + sentenceStart(count(open, "is a decision", "are decisions")) + " of yours."
+		of += ". " + sentenceStart(learn.Count(open, "is a decision", "are decisions")) + " of yours."
 	}
 	if left := Unfiled(cs); left > 0 && issues {
-		of += " " + count(left, "has", "have") + " no issue yet."
+		of += " " + learn.Count(left, "has", "have") + " no issue yet."
 	}
 	return of
 }
@@ -223,7 +224,7 @@ func Facts(r Report) string {
 			}
 		}
 		if len(central) > 0 {
-			out = append(out, fmt.Sprintf("A change reaches too far from %s, first of all %s.", count(len(central), "file", "files"), central[0]))
+			out = append(out, fmt.Sprintf("A change reaches too far from %s, first of all %s.", learn.Count(len(central), "file", "files"), central[0]))
 		}
 	}
 	shares, _ := Shares(r.Chats)
@@ -234,7 +235,7 @@ func Facts(r Report) string {
 		}
 	}
 	if refusals, _, _ := Rules(r.Chats, r.Ops); len(refusals) > 0 {
-		calls := count(total(refusals), "call", "calls")
+		calls := learn.Count(total(refusals), "call", "calls")
 		if len(refusals) == 1 {
 			out = append(out, fmt.Sprintf("The rule %s refused %s.", code(refusals[0].Name), calls))
 		} else {
@@ -242,7 +243,7 @@ func Facts(r Report) string {
 		}
 	}
 	if times, calls := Passed(r.Ops); calls > 0 {
-		out = append(out, fmt.Sprintf("%s passed with no check of the sentinel, at %s.", sentenceStart(count(calls, "tool call", "tool calls")), count(len(times), "time", "times")))
+		out = append(out, fmt.Sprintf("%s passed with no check of the sentinel, at %s.", sentenceStart(learn.Count(calls, "tool call", "tool calls")), learn.Count(len(times), "time", "times")))
 	}
 	switch {
 	case len(r.Chats) == 0:
@@ -258,7 +259,7 @@ func Facts(r Report) string {
 		out = append(out, "Nothing went badly in what this report read.")
 	}
 	if len(r.NotChecked) > 0 {
-		out = append(out, count(len(r.NotChecked), "part was", "parts were")+" not checked.")
+		out = append(out, learn.Count(len(r.NotChecked), "part was", "parts were")+" not checked.")
 	}
 	return strings.Join(out, " ")
 }
@@ -302,7 +303,7 @@ func (b *book) noted(ns []Noted) note {
 	if open > 0 {
 		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
 	}
-	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
+	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(learn.Count(len(rows), "note is", "notes are"))+says) +
 		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}
 }
 
@@ -318,15 +319,15 @@ func (b *book) actions(facts string, cs []Class) note {
 	for _, c := range cs {
 		var rows [][]string
 		for _, f := range c.Findings {
-			rows = append(rows, []string{cell(f.What), cell(f.Evidence), cell(f.Action) + where(f.Issue)})
+			rows = append(rows, []string{cell(f.What), cell(f.Evidence), cell(f.Action) + filed(f.Issue)})
 		}
 		s.WriteString("\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
 	}
 	return note{slug: "what-we-change", title: "What we change", body: s.String()}
 }
 
-// where names the issue that a finding went to.
-func where(issue int) string {
+// filed names the issue that a finding went to.
+func filed(issue int) string {
 	if issue == 0 {
 		return ""
 	}
@@ -346,10 +347,10 @@ func (b *book) overhaul(o Overhaul) []note {
 	var s strings.Builder
 	reach := "No file is central."
 	if n := kinds[Central]; n > 0 {
-		reach = "A change reaches too far from " + count(n, "central file", "central files") + "."
+		reach = "A change reaches too far from " + learn.Count(n, "central file", "central files") + "."
 	}
-	s.WriteString(bluf(fmt.Sprintf("%s There are %s, and %s.", reach, count(kinds[Copy], "group of copies", "groups of copies"),
-		count(kinds[Old], "file with an old name", "files with old names"))))
+	s.WriteString(bluf(fmt.Sprintf("%s There are %s, and %s.", reach, learn.Count(kinds[Copy], "group of copies", "groups of copies"),
+		learn.Count(kinds[Old], "file with an old name", "files with old names"))))
 	s.WriteString("This is an overhaul because " + o.Why + ".\n\n")
 	fmt.Fprintf(&s, "A file is central when %d %% of the packages rebuild after a change and %d cards changed it in %d days. "+
 		"Two files are copies when %d %% of their lines or names are the same. A commit of %d files or more counts for no file.\n",
@@ -386,7 +387,7 @@ func (b *book) overhaul(o Overhaul) []note {
 		for _, id := range o.NeverFired {
 			rows = append(rows, []string{cell(ruleWords(id)), code(id)})
 		}
-		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
+		out = append(out, note{slug: slug(neverClass), title: neverClass, body: bluf(sentenceStart(learn.Count(len(rows), "rule", "rules"))+" refused nothing and found nothing.") +
 			"Most of them guard against what did not happen yet, and stay on. One that has nothing to guard in this project goes off with the setting " +
 			code("rule.<ID>.level") + ".\n\n" + b.table(slug(neverClass), []string{"What it expects", "ID"}, rows)})
 	}
@@ -407,9 +408,9 @@ func (b *book) time(r Report) note {
 	}
 	s.WriteString(bluf(line))
 	subs := subagents(r.Chats)
-	of := count(len(r.Chats)-subs, "session", "sessions")
+	of := learn.Count(len(r.Chats)-subs, "session", "sessions")
 	if subs > 0 {
-		of += " and " + count(subs, "subagent", "subagents")
+		of += " and " + learn.Count(subs, "subagent", "subagents")
 	}
 	fmt.Fprintf(&s, "These shares are of the working time of %s. ", of)
 	fmt.Fprintf(&s, "The sessions also waited for a message in %s of their whole time. When calls run side by side, the one that started first gets the time.\n\n", percent(wait))
@@ -476,7 +477,7 @@ func (b *book) repeats(r Report) note {
 	}
 	var s strings.Builder
 	s.WriteString(bluf(fmt.Sprintf("%s ran three times or more in the same words, and %s of steps came back as often.",
-		count(len(same), "command", "commands"), count(len(often), "sequence", "sequences"))))
+		learn.Count(len(same), "command", "commands"), learn.Count(len(often), "sequence", "sequences"))))
 	if len(same) > 0 {
 		var rows [][]string
 		for _, a := range same {
@@ -495,7 +496,7 @@ func (b *book) rules(r Report) note {
 	n := note{slug: "rules", title: "Rules"}
 	refusals, overrides, unseen := Rules(r.Chats, r.Ops)
 	var s strings.Builder
-	s.WriteString(bluf(fmt.Sprintf("rules refused %s. The person overrode a rule %s.", count(total(refusals), "call", "calls"), count(total(overrides), "time", "times"))))
+	s.WriteString(bluf(fmt.Sprintf("rules refused %s. The person overrode a rule %s.", learn.Count(total(refusals), "call", "calls"), learn.Count(total(overrides), "time", "times"))))
 	list := func(title, file, what, none string, gs []Rule) {
 		s.WriteString("## " + title + "\n\n")
 		if len(gs) == 0 {
@@ -545,7 +546,7 @@ func (b *book) sessions(r Report) note {
 		from = "the start, as there is no earlier retro on this machine"
 	}
 	var s strings.Builder
-	s.WriteString(bluf(fmt.Sprintf("This report read %s. %s missing.", sources(r), sentenceStart(count(len(r.Missing), "source is", "sources are")))))
+	s.WriteString(bluf(fmt.Sprintf("This report read %s. %s missing.", sources(r), sentenceStart(learn.Count(len(r.Missing), "source is", "sources are")))))
 	s.WriteString("It read from " + from + ".\n\n")
 	if len(r.Chats) > 0 {
 		var work time.Duration
@@ -598,7 +599,7 @@ func (b *book) missing(ms []Missing, none string) string {
 func (b *book) unchecked(r Report) note {
 	line := "Everything this report covers was checked."
 	if len(r.NotChecked) > 0 {
-		line = sentenceStart(count(len(r.NotChecked), "part was", "parts were")) + " not checked."
+		line = sentenceStart(learn.Count(len(r.NotChecked), "part was", "parts were")) + " not checked."
 	}
 	return note{slug: "not-checked", title: "Not checked", body: bluf(line) + b.missing(r.NotChecked, "")}
 }
@@ -617,7 +618,7 @@ func sources(r Report) string {
 	var out []string
 	add := func(n int, one, more string) {
 		if n > 0 {
-			out = append(out, count(n, one, more))
+			out = append(out, learn.Count(n, one, more))
 		}
 	}
 	subs := subagents(r.Chats)
@@ -691,11 +692,3 @@ func slug(title string) string {
 }
 
 func sentenceStart(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
-
-// count gives "1 tool" or "3 tools".
-func count(n int, one, more string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprint(n) + " " + more
-}

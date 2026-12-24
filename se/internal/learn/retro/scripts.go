@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/learn"
 	"se/internal/sentinel/shell"
 )
 
@@ -82,9 +83,9 @@ func Dispositions(scripts []Script) []Disposed {
 		d := Disposed{s, Drop, "it kept no output, so it is no evidence"}
 		switch {
 		case len(s.Work) > 1:
-			d.Disposition, d.Reason = Promote, count(len(s.Work), "piece", "pieces")+" of work ran it: "+strings.Join(s.Work, ", ")
+			d.Disposition, d.Reason = Promote, learn.Count(len(s.Work), "piece", "pieces")+" of work ran it: "+strings.Join(s.Work, ", ")
 		case s.Runs >= RepeatMin:
-			d.Disposition, d.Reason = Promote, "it ran "+count(s.Runs, "time", "times")
+			d.Disposition, d.Reason = Promote, "it ran "+learn.Count(s.Runs, "time", "times")
 		case s.Output:
 			d.Disposition, d.Reason = Freeze, "one piece of work ran it, and its output is beside it"
 		}
@@ -110,11 +111,5 @@ func (d Disposed) finding() Finding { return plan(code(d.Path), d.Reason, d.acti
 
 // moving gives the scripts that a yes of the person changes: one that stays as it is asks nobody.
 func moving(scripts []Script) []Finding {
-	var out []Finding
-	for _, d := range Dispositions(scripts) {
-		if d.Disposition != Freeze {
-			out = append(out, d.finding())
-		}
-	}
-	return out
+	return each(where(Dispositions(scripts), func(d Disposed) bool { return d.Disposition != Freeze }), Disposed.finding)
 }

@@ -16,13 +16,11 @@ const unusedClass = "Commands that nobody uses"
 
 // dropping proposes for each command that it goes.
 func dropping(us []Unused) []Finding {
-	var out []Finding
-	for _, u := range us {
+	return each(us, func(u Unused) Finding {
 		says := fmt.Sprintf("no run in the operation log, which names such runs since %s", u.From.Format(time.DateOnly))
 		if !u.Last.IsZero() {
 			says = "the last run was on " + u.Last.Format(time.DateOnly)
 		}
-		out = append(out, plan(code("se "+u.Name), says, onYes+"drop it"))
-	}
-	return out
+		return plan(code("se "+u.Name), says, onYes+"drop it")
+	})
 }

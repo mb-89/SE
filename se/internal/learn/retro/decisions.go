@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
+	"se/internal/learn"
 	"se/internal/msg"
 )
 
@@ -281,7 +282,7 @@ func decide(retro int, ds []Decision) []note {
 	}
 	line := "Nothing waits for your decision."
 	if open > 0 {
-		line = sentenceStart(count(open, "decision waits", "decisions wait")) + " for you."
+		line = sentenceStart(learn.Count(open, "decision waits", "decisions wait")) + " for you."
 	}
 	return append([]note{{slug: decideSlug, title: "The person decides", body: bluf(line) + rows.String()}}, under...)
 }
