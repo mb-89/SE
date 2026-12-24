@@ -63,7 +63,8 @@ type Repo struct {
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
 type Missing struct{ What, Why, Remedy string }
 
-// Noted is an open note: where it came from and its words, without private data. It is open until Became says what became of it.
+// Noted is a note that the retro took: where it came from and its words, without private data. Became is empty until somebody says
+// what became of it.
 type Noted struct {
 	ID      string `yaml:"id"`
 	Session string `yaml:"session"`
@@ -287,8 +288,7 @@ func (b *book) live(ts []live.Test) note {
 		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
 }
 
-// noted is the chapter of the notes. A note closes when a finding or a line says what became of it (F54.c), so the chapter holds
-// each one whole.
+// noted is the chapter of the notes. The retro deletes each note once it stands here (F54.c), so the chapter holds each one whole.
 func (b *book) noted(ns []Noted) note {
 	var rows [][]string
 	open := 0
@@ -297,11 +297,11 @@ func (b *book) noted(ns []Noted) note {
 			open++
 		}
 		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
-		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
+		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "nothing says it yet"), code(n.Session), n.ID})
 	}
 	says := " here, and each has its answer."
 	if open > 0 {
-		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
+		says = fmt.Sprintf(" here, and this report is the one place that keeps them. Nothing says yet what became of %d.", open)
 	}
 	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
 		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}

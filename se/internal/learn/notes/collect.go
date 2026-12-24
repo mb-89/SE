@@ -224,7 +224,7 @@ func Done(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 		i := slices.IndexFunc(open, func(n Open) bool { return n.ID == id })
 		if i < 0 {
 			return nil, msg.Refuse(errid.NotesUnknown, "no open note has the number "+id+"; none is closed", "the number of an open note, such as n-1a2b3c4d5e6f",
-				"the person finds it with se note list; an agent has the number from the answer that made the note, or from se retro")
+				"the person finds it with se note list; an agent has it from the answer that made the note. A retro closes each note that it takes into its report")
 		}
 		closing = append(closing, open[i])
 	}

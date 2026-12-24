@@ -51,7 +51,7 @@ type Local struct{ Port sio.HubPort }
 
 // Keep calls notes/local with op keep.
 func (s Local) Keep(n *msg.Note) (Kept, error) {
-	a, err := s.Port.Call(LocalName, &msg.Note{Op: "keep", ID: n.ID, Session: n.Session, Text: n.Text})
+	a, err := s.Port.Call(LocalName, &msg.Note{Op: "keep", ID: n.ID, Session: n.Session, Path: n.Path, Text: n.Text})
 	if err != nil {
 		return Kept{}, err
 	}
@@ -80,8 +80,9 @@ func (s Listed) List() ([]*msg.Note, error) {
 	return out, nil
 }
 
-// Open is an open note with its text, for the person's own report on this machine.
-type Open struct{ ID, Session, Text string }
+// Open is an open note with its text, for the person's own report on this machine. Path is the file that it is on, where it is a
+// comment of a review.
+type Open struct{ ID, Session, Text, Path string }
 
 // Read gives the open notes with their text from notes/local, by id. unread names each note that does not read, with
 // why.
@@ -94,7 +95,7 @@ func Read(port sio.HubPort) (open []Open, unread map[string]error, err error) {
 	for _, n := range list { // unbatched: the store gives one text per ask, and a retro reads few
 		a, err := port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
 		if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
-			open = append(open, Open{ID: n.ID, Session: n.Session, Text: t.Text})
+			open = append(open, Open{ID: n.ID, Session: n.Session, Text: t.Text, Path: n.Path})
 		} else {
 			unread[n.ID] = err
 		}

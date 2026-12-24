@@ -2,7 +2,7 @@
 // Its decisions are what only the person decides. Each answer stands in the decision that it answers, so the answered
 // document is the record.
 
-template: {name: "retro", version: "1.2.1", ancestry: []}
+template: {name: "retro", version: "1.3.0", ancestry: []}
 
 // What the person said to one version of a decision, on the issue that asks it or in a chat. With no act it is a comment alone.
 #Answer: close({
@@ -63,4 +63,6 @@ template: {name: "retro", version: "1.2.1", ancestry: []}
 	// What we change: the findings by their cause, each with its one action or the link to its decision.
 	classes?: [...close({name!: string & !="", findings!: [...#Finding]})]
 	decisions?: [...#Decision]
+	// The notes that the retro took, without private data. became says what became of one, once somebody said it.
+	notes?: [...close({id!: string & !="", session!: string, text!: string, became?: string & !=""})]
 })

@@ -23,7 +23,7 @@ import (
 
 // retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
 // This process answers, because the retro reads the project at the call's own folder. A person at a terminal also gets
-// the text of the open notes; an agent gets their number, which the bottom line has: a note is private.
+// the text of the notes that it took; an agent gets their number, which the bottom line has: a note is private.
 func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no retro here", "")
@@ -79,7 +79,7 @@ func asking(x sio.IO) []string {
 		}
 		return append(lines, "Ask the person in the chat, and answer nothing for them:", open,
 			"They answer as they like. Then call se_retro_answer with their own words, a line for each thing that the words answer: 1 yes for a decision, "+
-				"note 1 <their words> for a note. A note with an answer is closed. The report says that they came through the session.")
+				"note 1 <their words> for a note. The report took the notes and SE deleted them, so an answer to one is welcome, and none has to come. The report says that the words came through the session.")
 	}
 	if len(ds) < 2 { // only the last question
 		return lines
@@ -156,7 +156,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		}
 	}
 	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !flow {
-		lines = append(lines, "Did the words answer an open note? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
+		lines = append(lines, "Did the words answer a note of the report? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
 	}
 	if page != "" {
 		lines = append(lines, "The report shows the answers: "+page)

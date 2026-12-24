@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -9,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -16,7 +19,9 @@ import (
 	"se/internal/learn/notes"
 	"se/internal/log"
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/testkit/hubkit"
+	"se/std"
 )
 
 // noteBus is a bus of one workspace with nothing on it: a hub that just started.
@@ -169,8 +174,9 @@ func noteWorld(t *testing.T) (sio.IO, *hub.Bus, hub.Bucket) {
 	return x, b, store
 }
 
-// F54.c: the retro shows each open note, without private data. A note closes only when the findings say what became of it, as a
-// finding or as the reason why none is needed; until then the next retro shows it again.
+// F54.c: the retro takes each open note into its report, without private data, and deletes it. The findings then say what became of it, as a
+// finding or as the reason why none is needed. A comment of a review is no note of the retro: it stays open for the next step, and so
+// does a note that does not read.
 func TestRetroTakesTheOpenNotes(t *testing.T) {
 	x, b, store := noteWorld(t)
 	token := "ghp_" + strings.Repeat("a1B2", 9)
@@ -182,9 +188,21 @@ func TestRetroTakesTheOpenNotes(t *testing.T) {
 	if _, err := store.Put("n-broken", []byte("{")); err != nil {
 		t.Fatal(err)
 	}
+	p, err := b.Port("agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Call(notes.AddName, &msg.Request{Kind: notes.AddName, Actor: "agent", Session: "s-1", Args: map[string]any{"text": "too long", "path": "a.md"}}); err != nil {
+		t.Fatal(err)
+	}
+	openIs(t, b, 4)
 	r := mustRetro(t, x, Ask{})
-	if !strings.Contains(r.Text, "2 notes stay open until a finding says what became of it") {
-		t.Errorf("the answer: %q", r.Text)
+	if len(r.Report.Noted) != 2 || !strings.Contains(r.Text, "2 notes are in the report now and open no longer") {
+		t.Fatalf("the answer: %q, the notes %+v", r.Text, r.Report.Noted)
+	}
+	openIs(t, b, 2) // the comment and the broken one
+	if got := CommentsOn(x, []string{"a.md"}); !strings.Contains(got, "1 on a.md") {
+		t.Errorf("the comment of the review: %q", got)
 	}
 	page, err := x.Files.Read(r.Dir + "/notes.md")
 	if err != nil || !strings.Contains(string(page), "the examples \\| took<br>longer") || strings.Contains(string(page), token) {
@@ -193,39 +211,56 @@ func TestRetroTakesTheOpenNotes(t *testing.T) {
 	if !names(r.Report.NotChecked, "n-broken") {
 		t.Errorf("the note that does not read is not named: %+v", r.Report.NotChecked)
 	}
-	openIs(t, b, 2)
 	if ignore, _ := x.Files.Read(".se/retros/.gitignore"); string(ignore) != "*\n" {
 		t.Errorf("Git would see the report: %q", ignore)
 	}
-	next := mustRetro(t, x, Ask{})
-	if len(next.Report.Noted) != 2 {
-		t.Fatalf("the next retro shows %+v", next.Report.Noted)
-	}
-	first, second := next.Report.Noted[0].ID, next.Report.Noted[1].ID
+	first, second := r.Report.Noted[0].ID, r.Report.Noted[1].ID
 	if _, err := AddFindings(x, "- {note: n-none, what: no such note}"); err == nil || !strings.Contains(err.Error(), "no note n-none") {
 		t.Errorf("a note that is not there: %v", err)
 	}
 	if _, err := AddFindings(x, "- {note: "+first+"}"); err == nil {
-		t.Error("a note goes with no reason")
+		t.Error("an answer with no reason")
 	}
-	openIs(t, b, 2)
 	one, err := AddFindings(x, "- {class: Slow work, note: "+first+", what: the examples take long, evidence: the note, action: make a template}")
-	if err != nil || !strings.Contains(one.Text, "1 finding is added") || !strings.Contains(one.Text, "1 note stays open") || !strings.Contains(one.Text, second) {
+	if err != nil || !strings.Contains(one.Text, "1 finding is added") || !strings.Contains(one.Text, "1 note has no answer yet") || !strings.Contains(one.Text, second) {
 		t.Fatalf("%v: %q", err, one.Text)
 	}
-	openIs(t, b, 2) // the second and the broken one
-	if both, err := AddFindings(x, "- {note: "+second+", what: it was a slip}"); err != nil || !strings.Contains(both.Text, "none is open") {
+	if both, err := AddFindings(x, "- {note: "+second+", what: it was a slip}"); err != nil || !strings.Contains(both.Text, "each note of the report has its answer") {
 		t.Fatalf("%v: %q", err, both.Text)
 	}
-	openIs(t, b, 1)
-	page, _ = x.Files.Read(next.Dir + "/notes.md")
+	openIs(t, b, 2)
+	page, _ = x.Files.Read(r.Dir + "/notes.md")
 	for _, want := range []string{"a finding of Slow work: the examples take long", "no finding: it was a slip", "each has its answer"} {
 		if !strings.Contains(string(page), want) {
 			t.Errorf("the chapter of the notes lacks %q:\n%s", want, page)
 		}
 	}
+	fits(t, x, r.Dir)
 	if last := mustRetro(t, x, Ask{}); len(last.Report.Noted) != 0 {
-		t.Errorf("the last retro shows %+v", last.Report.Noted)
+		t.Errorf("the next retro shows %+v", last.Report.Noted)
+	}
+}
+
+// fits says whether the document of the retro in dir holds what its template se-std/retro allows.
+func fits(t *testing.T, x sio.IO, dir string) {
+	t.Helper()
+	tmpl, err := sedoc.Load(std.FS, "retro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := x.Files.Read(dir + "/" + recordFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if b, err = json.Marshal(doc); err == nil { // a time is a text there
+		err = json.Unmarshal(b, &doc)
+	}
+	if errs := tmpl.Check(doc, sedoc.Complete); err != nil || len(errs) > 0 {
+		t.Errorf("the document of the retro: %v %+v", err, errs)
 	}
 }
 
@@ -234,7 +269,7 @@ type failing struct{ sio.Files }
 
 func (failing) Write(string, []byte, string) error { return errors.New("the disk is full") }
 
-// A retro whose report is not written closes no note: its words would be gone.
+// A retro whose report is not written deletes no note: its words would be gone.
 func TestFailedRetroLeavesTheNotes(t *testing.T) {
 	x, b, _ := noteWorld(t)
 	if err := take(t, b, "s-1", "one"); err != nil {

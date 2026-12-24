@@ -17,8 +17,8 @@ func session(x sio.IO, words string) []retro.Said {
 	return []retro.Said{{Body: words, At: x.Clock.Now()}}
 }
 
-// F54.c, F22.e: the person answers a retro in plain words, in a chat of a project without se-flow. A line on a note closes the
-// note with what they said of it, a line on a decision decides it, and a note that no line names stays open.
+// F54.c, F22.e: the person answers a retro in plain words, in a chat of a project without se-flow. The retro
+// took the notes, and a line on one still writes into the report what they said of it. A line on a decision decides it.
 //
 // serves: F54.c
 func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
@@ -33,13 +33,12 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"); err != nil {
 		t.Fatal(err)
 	}
-	openIs(t, b, 2)
+	openIs(t, b, 0)
 	first := slices.IndexFunc(r.Report.Noted, func(n retro.Noted) bool { return strings.HasPrefix(n.Text, "green") }) + 1
 	out, _, err := Decide(x, retro.BySession, "", session(x, fmt.Sprintf("1 the script, but call it brew\nnote %d yes, put it into the need", first)))
 	if err != nil || len(out) != 2 || !strings.Contains(out[0].Text, "put it into the need") || !strings.Contains(out[1].Text, "It stays open") || !strings.Contains(out[1].Text, "1 A or 1 B") {
 		t.Fatalf("%+v %v", out, err)
 	}
-	openIs(t, b, 1)
 	if page, _ := x.Files.Read(r.Dir + "/notes.md"); !strings.Contains(string(page), "you said through the session: yes, put it into the need") {
 		t.Errorf("the chapter of the notes:\n%s", page)
 	}
@@ -47,7 +46,7 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 	if out, _, err = Decide(x, retro.BySession, "", session(x, other+": that is rubbish")); err != nil || len(out) != 1 {
 		t.Fatalf("by its id: %+v %v", out, err)
 	}
-	openIs(t, b, 0)
+	fits(t, x, r.Dir)
 	// one thing is open: an answer to it needs no number
 	if out, _, err = Decide(x, retro.BySession, "", session(x, "A, but call it brew")); err != nil || len(out) != 1 || out[0].Text != "Picked." || strings.Contains(out[0].Brief, "issue") {
 		t.Fatalf("with no number: %+v %v", out, err)
@@ -57,7 +56,7 @@ func TestWordsInTheChatAnswerNotesAndDecisions(t *testing.T) {
 	}
 }
 
-// F54.c: a note closes once somebody says what became of it, one or several at once. With a wrong number or no word it closes none.
+// F54.c: an agent closes a note, too, once it says what became of it, one or several at once. With a wrong number or no word it closes none.
 //
 // serves: F54.c
 func TestANoteIsDoneWithAWord(t *testing.T) {

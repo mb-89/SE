@@ -98,8 +98,8 @@ func (d Decision) ways() []string {
 	return out
 }
 
-// NoteQuestions names the open notes for a chat, each with the number by which the person answers it. A note is private: the agent
-// gets no text of one, and the person reads it in the report. A note keeps its number when another one closes.
+// NoteQuestions names for a chat the notes of a report that have no answer, each with the number by which the person answers it. A note
+// is private: the agent gets no text of one, and the person reads it in the report. A note keeps its number when another one has its answer.
 func NoteQuestions(ns []Noted) string {
 	var open []string
 	for i, n := range ns {
@@ -110,13 +110,13 @@ func NoteQuestions(ns []Noted) string {
 	if len(open) == 0 {
 		return ""
 	}
-	return "Open notes, whose words the person reads in the chapter Your notes of the report: " + strings.Join(open, ", ") + "\n"
+	return "Notes with no answer yet, whose words the person reads in the chapter Your notes of the report: " + strings.Join(open, ", ") + "\n"
 }
 
 var noteLine = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?(?:note\s+(\d+)|(n-[0-9a-f]+))\s*[:.)–—-]?\s+(\S.*)$`)
 
-// OnNotes takes the lines that answer an open note of ns out of words: it gives, by the id of the note, what the person said of
-// it, and the words that are left. A line that names no open note is left as it is.
+// OnNotes takes the lines that answer a note of ns with no answer yet out of words: it gives, by the id of the note, what the person said of
+// it, and the words that are left. A line that names no such note is left as it is.
 func OnNotes(ns []Noted, words string) (became map[string]string, rest string) {
 	became = map[string]string{}
 	var left []string
