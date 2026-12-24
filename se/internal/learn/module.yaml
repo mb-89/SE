@@ -301,6 +301,7 @@ io: # each outside thing that the module reads or changes, and what for
   programs: obs, which makes the page of a report; a check that a finding of the retro names
 ports:
   notes: {port: out note, name: notes/open}
+  mirror: {port: in note, name: notes/mirror}
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
@@ -309,6 +310,7 @@ ports:
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   decide: {port: answer request answer, name: retro/decide}
+  store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
   put: {port: call request item, name: items/put}

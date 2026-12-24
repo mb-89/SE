@@ -6,6 +6,11 @@ package errid
 
 const ActsFlow known = "prc-020"
 const ActsReserved known = "prc-034"
+const AgentArtifactAsk known = "agt-009"
+const AgentArtifactChanged known = "agt-012"
+const AgentArtifactNone known = "agt-008"
+const AgentArtifactUnread known = "agt-011"
+const AgentArtifactUnseen known = "agt-010"
 const AgentCommandGroup known = "agt-002"
 const AgentCommandPlace known = "agt-001"
 const AgentHookInvalid known = "agt-005"
@@ -666,6 +671,11 @@ func Errors() []Entry {
 		{ID: AgentHookInvalid, Name: "agent.hook.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: AgentStatusNewer, Name: "agent.status.newer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AgentTranscriptHarness, Name: "agent.transcript.harness", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: AgentArtifactNone, Name: "agent.artifact.none", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: AgentArtifactAsk, Name: "agent.artifact.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: AgentArtifactUnseen, Name: "agent.artifact.unseen", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: AgentArtifactUnread, Name: "agent.artifact.unread", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: AgentArtifactChanged, Name: "agent.artifact.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: McpArgsInvalid, Name: "mcp.args.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: McpFailed, Name: "mcp.failed", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: BenchmarkBadAsk, Name: "benchmark.bad-ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},

@@ -158,6 +158,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "notes/artifact": {
+    "Kind": "request",
+    "Type": "note",
+    "Answers": "note"
+  },
   "notes/collect": {
     "Kind": "request",
     "Type": "request",
@@ -177,6 +182,14 @@
     "Kind": "request",
     "Type": "note",
     "Answers": "note"
+  },
+  "notes/mirror": {
+    "Kind": "value",
+    "Type": "note",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
   },
   "notes/open": {
     "Kind": "value",

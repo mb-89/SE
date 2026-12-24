@@ -58,7 +58,8 @@ waiting:
       - internal/hub.Claims.Watch
   - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
-  - {card: "PS5.3 #2517", parts: [internal/learn/notes.Learn.Serve, internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
+  - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
+  - {card: "PS5.3 #2517", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -92,7 +93,9 @@ waiting:
 names:
   - {card: "BM1.3 #2632", names: [benchmark/history, benchmark/run]}
   - {card: "PS5.3 #2517", names: [notes/collect]}
+  - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "MOD1 #2678", names: [install/record]}
+  - {card: "LN1.6 #2662", names: [notes/mirror]}
   - {card: "CLN1.1 #2739", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}

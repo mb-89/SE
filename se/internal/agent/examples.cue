@@ -8,3 +8,27 @@ package msg
 		then: "s-41":     {event: "compaction", role: "main", harness: "claude-code"}
 	}
 }
+
+#requests: "notes/artifact": {
+	examples: "Learn asks for a refresh of the mirror": {
+		outside: harness: {artifacts: true}
+		ask: {op: "refresh"}
+	}
+	examples: "Learn stores a note": {
+		outside: harness: {artifacts: true}
+		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
+		answer: id: "n-1"
+	}
+	errors: "the harness has no artifact tools": {
+		outside: harness: {artifacts: false}
+		ask:            {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
+		outside_assume: false
+		reply: refused: {cause: "no artifacts here", expectation: "the harness has artifact tools", remedy: "keep the note with notes/local"}
+	}
+}
+
+#values: "notes/mirror": {
+	examples: "two notes in the artifact": {
+		then: {"n-1": {session: "s-41"}, "n-2": {session: "s-42"}}
+	}
+}

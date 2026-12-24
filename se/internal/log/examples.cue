@@ -22,7 +22,7 @@ package msg
 		ask: {op: "list", id: "*", session: "*"}
 		answer: {id: "n-1", session: "s-41"}
 	}
-	examples: "a note is kept": {
+	examples: "a session without artifact tools": {
 		outside: "state-folder": {notes: []}
 		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
 		answer: id: "n-1"

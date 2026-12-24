@@ -31,13 +31,18 @@ func TestNoteMidStepRecordedWithSource(t *testing.T) {
 	h.Done()
 }
 
-// A-2: the note goes to notes/local with the hash id.
+// A-2: the note goes to notes/local with the hash id; notes/artifact is never called (bless).
 func TestKeptLocallyOnly(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, examplesAsk)
 	h.Script(keepCall(t, "s-41", textOf(ask)))
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
+	}
+	for _, c := range h.Made() {
+		if c.Name == "notes/artifact" {
+			t.Errorf("notes/artifact was called: %s", c.Ask)
+		}
 	}
 	id := ID("s-41", textOf(ask))
 	if !strings.HasPrefix(id, "n-") || len(id) != 14 || strings.Trim(id[2:], "0123456789abcdef") != "" {
@@ -99,12 +104,12 @@ func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	noText := askOf(t, climateAsk)
 	delete(noText.Args, "text")
 	for name, ask := range map[string]*msg.Request{"no session": noSession, "blank": blank, "no text": noText} {
-		_, err := New(h.Port(), Local{Port: h.Port()}, nil).Add(ask)
+		_, err := New(h.Port(), nil).Add(ask)
 		if r := kit.Refused(t, err); r == nil {
 			t.Errorf("%s: not refused", name)
 		}
 	}
-	if _, err := New(h.Port(), Local{Port: h.Port()}, nil).Add(&msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
+	if _, err := New(h.Port(), nil).Add(&msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
 		t.Error("a note message was not refused")
 	}
 	if m := h.Made(); len(m) != 0 {
@@ -179,7 +184,7 @@ func (f *fakeStore) Keep(n *msg.Note) (Kept, error) {
 func TestStoreBehindOneInterface(t *testing.T) {
 	h := hubkit.New(t, instance)
 	f := &fakeStore{}
-	stop, err := New(h.Port(), f, nil).Serve()
+	stop, err := NewWith(h.Port(), f, nil).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}

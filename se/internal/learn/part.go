@@ -38,7 +38,7 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 		if err != nil {
 			return func() {}
 		}
-		l := notes.New(p, notes.Listed{Local: notes.Local{Port: p}}, nil)
+		l := notes.NewWith(p, notes.Listed{Local: notes.Local{Port: p}}, nil)
 		done, counts := make(chan struct{}), make(chan struct{}, 1)
 		var wg sync.WaitGroup
 		wg.Go(func() {
