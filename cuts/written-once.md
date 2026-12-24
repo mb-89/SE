@@ -11,11 +11,12 @@
 | The programs that run parts | A map and a list of names | One list |
 | The starters of a workspace | Once in the hub and once in the module host | `module.Place` |
 | The listener of NATS | In the hub and in the module kit | `module.Listen` |
+| The variables of a process by name | In `se-hub` and in the module kit | `module.Vars` |
 | The findings of a module at the levels of the person | In the hub and in the tool files | `sdk.WriteFindings`, `sdk.FindingOf` |
 | Joining a hub and going on with the next one | In `open` and in `OpenSE` | `Bus.join` |
 | A bus with the hub off | In `OpenStatic` and in `OpenSE` | `OpenStatic` |
 | A watch of a value and one of a set | Two loops | `port.watch` |
-| The start of a hub that a module waits for | A flag and a channel | One context |
+| The end of the start of a module, for which an ask waits | A flag and a channel | One context |
 
 - **The harm** that a second copy prevents: none.
 - **The one rule:** one place for each thing.
