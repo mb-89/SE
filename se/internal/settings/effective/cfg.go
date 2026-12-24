@@ -133,7 +133,7 @@ func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Se
 }
 
 // messages gives ss as messages.
-func messages(ss []*msg.Settings) []msg.Message {
+func messages[M msg.Message](ss []M) []msg.Message {
 	out := make([]msg.Message, len(ss))
 	for i, s := range ss {
 		out[i] = s
@@ -279,11 +279,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	before := ss
-	if project { // the value of the project, not the one that this chat has over it
-		before, _ = l.in("")
-	}
-	o.log(r, key, rule, was(before, matched, key))
+	o.log(r, key, rule, was(old, matched, key))
 	if err := o.Follow(); err != nil {
 		return nil, err
 	}
@@ -363,21 +359,15 @@ func scalarNode(s string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
 }
 
-// was says what each matched setting had in the settings before: "was 5", with its key where the command gave a pattern.
-func was(before, matched []*msg.Settings, key string) string {
-	old := map[string]string{}
-	for _, s := range before {
-		if old[s.Key] = fmt.Sprint(s.Value); s.Value == "" {
-			old[s.Key] = `""`
-		}
-	}
+// was says what each matched setting had in the layer that was set, old: "was 5", with its key where the command gave a pattern.
+func was(old map[string]*msg.Settings, matched []*msg.Settings, key string) string {
 	var out []string
 	for _, s := range matched {
-		name := s.Key + " "
-		if s.Key == key {
-			name = ""
+		text := "was " + cmp.Or(fmt.Sprint(old[s.Key].Value), `""`)
+		if s.Key != key {
+			text = s.Key + " " + text
 		}
-		out = append(out, name+"was "+old[s.Key])
+		out = append(out, text)
 	}
 	return strings.Join(out, ", ")
 }

@@ -81,40 +81,38 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
+	kept := func(s func(), err error) error {
+		if err == nil {
+			stops = append(stops, s)
+		}
+		return err
+	}
 	next := pace(o.Follow())
 	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){settings.GetName: o.get, settings.SetName: o.set, settings.ResetName: o.set} {
-		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+		if err := kept(o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
 				return nil, msg.Refuse(errid.MsgType, name+" got no request", "a request message", "send a request")
 			}
 			return fn(r)
-		})
-		if err != nil {
+		})); err != nil {
 			stop()
 			return func() {}, err
 		}
-		stops = append(stops, s)
 	}
-	for _, name := range []string{manifestsName, installName} { // a component adds or takes away parameters
-		s, err := o.Port.Watch(name, func(sio.Value) {
-			o.mu.Lock()
-			o.last = ""
-			o.mu.Unlock()
+	for _, name := range []string{manifestsName, installName, filesName} {
+		if err := kept(o.Port.Watch(name, func(sio.Value) {
+			if name != filesName { // a component adds or takes away parameters
+				o.mu.Lock()
+				o.last = ""
+				o.mu.Unlock()
+			}
 			_ = o.Follow()
-		})
-		if err != nil {
+		})); err != nil {
 			stop()
 			return func() {}, err
 		}
-		stops = append(stops, s)
 	}
-	s, err := o.Port.Watch(filesName, func(sio.Value) { _ = o.Follow() })
-	if err != nil {
-		stop()
-		return func() {}, err
-	}
-	stops = append(stops, s)
 	go func() {
 		for {
 			select {
@@ -158,10 +156,7 @@ func (o *Service) Follow() error {
 		return err
 	}
 	ss, probs := l.effective()
-	ms := make([]msg.Message, len(ss))
-	for i, s := range ss {
-		ms[i] = s
-	}
+	ms := messages(ss)
 	if err := o.Port.Write(settings.Name, ms...); err != nil {
 		return err
 	}
@@ -234,10 +229,7 @@ func (o *Service) layers(files []file) (layers, error) {
 		if err != nil {
 			return l, err
 		}
-		manifests.Messages = nil
-		for _, it := range items {
-			manifests.Messages = append(manifests.Messages, it)
-		}
+		manifests.Messages = messages(items)
 	}
 	install, err := o.Port.Read(installName)
 	if err != nil {

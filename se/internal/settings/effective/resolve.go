@@ -213,13 +213,16 @@ func Resolve(params []Param, es []errid.Entry, project map[string]settings.Entry
 	return out, probs
 }
 
+// moduleKeys starts the place of a module's keys in se.yaml (MOD1.13).
+const moduleKeys = "components.se.config."
+
 // placed checks that the project's key sits where se.yaml keeps it (MOD1.13): a core key at the top, a module's key
 // under components.se.config.<its module>.
 func placed(p Param, e settings.Entry, modules map[string]bool) *msg.Refusal {
 	if p.Module == "" { // a key no module declares (a test's own parameter) sits where it is
 		return nil
 	}
-	where := "components.se.config." + p.Module
+	where := moduleKeys + p.Module
 	there := "take it out there, and write " + p.Key + ": <value> under " + where + ", whole as it is here"
 	switch {
 	case e.Module == "" && !p.Core:
@@ -229,7 +232,7 @@ func placed(p Param, e settings.Entry, modules map[string]bool) *msg.Refusal {
 		return msg.Refuse(errid.SettingsModuleUnknown, settings.ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
 			"a key of the core sits at the top of "+settings.ProjectFile, "move "+p.Key+" to the top of "+settings.ProjectFile+" by hand")
 	case e.Module == oldModule:
-		return msg.Refuse(errid.SettingsOldName, settings.ProjectFile+" sets "+p.Key+" under components.se.config."+oldModule+", a name of an older SE, so it does not count",
+		return msg.Refuse(errid.SettingsOldName, settings.ProjectFile+" sets "+p.Key+" under "+moduleKeys+oldModule+", a name of an older SE, so it does not count",
 			"a module's key sits under "+where, fmt.Sprintf(`the person sends /se:cfg set %s '%v' --project --why "<why>" in the chat; that takes the old one out`, p.Key, e.Value))
 	case e.Module != "" && e.Module != p.Module:
 		cause := settings.ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
@@ -265,16 +268,15 @@ func oldLevel(es []errid.Entry, key string, value any, where, scope string) *msg
 // oldNames gives where an older SE kept the setting key in a settings file: the rule by its name in the entry of any module, and any other
 // key in the entry of the old module.
 func oldNames(params []Param, es []errid.Entry, key string) []string {
-	const config = "components.se.config."
-	out := []string{config + oldModule + "." + key}
+	out := []string{moduleKeys + oldModule + "." + key}
 	for _, e := range es {
 		if api.LevelKey(e.ID.String()) != key {
 			continue
 		}
-		out = append(out, oldStart+e.Name, config+oldModule+"."+oldStart+e.Name)
+		out = append(out, oldStart+e.Name, moduleKeys+oldModule+"."+oldStart+e.Name)
 		for _, p := range params {
 			if p.Module != "" {
-				out = append(out, config+p.Module+"."+oldStart+e.Name)
+				out = append(out, moduleKeys+p.Module+"."+oldStart+e.Name)
 			}
 		}
 	}

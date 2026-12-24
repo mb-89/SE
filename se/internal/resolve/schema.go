@@ -24,13 +24,18 @@ import (
 type Compiler struct {
 	mu    sync.Mutex
 	ctx   *cue.Context
-	cache map[string]*Schema
-	fails map[string]error
+	cache map[string]compiled
+}
+
+// compiled is the result of one expression.
+type compiled struct {
+	s   *Schema
+	err error
 }
 
 // NewCompiler gives an empty compiler.
 func NewCompiler() *Compiler {
-	return &Compiler{ctx: cuecontext.New(), cache: map[string]*Schema{}, fails: map[string]error{}}
+	return &Compiler{ctx: cuecontext.New(), cache: map[string]compiled{}}
 }
 
 // Schema is a compiled parameter schema.
@@ -45,19 +50,12 @@ type Schema struct {
 func (c *Compiler) Compile(expr string) (*Schema, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if s, ok := c.cache[expr]; ok {
-		return s, nil
+	r, ok := c.cache[expr]
+	if !ok {
+		r.s, r.err = c.compile(expr)
+		c.cache[expr] = r
 	}
-	if err, ok := c.fails[expr]; ok {
-		return nil, err
-	}
-	s, err := c.compile(expr)
-	if err != nil {
-		c.fails[expr] = err
-		return nil, err
-	}
-	c.cache[expr] = s
-	return s, nil
+	return r.s, r.err
 }
 
 func (c *Compiler) compile(expr string) (*Schema, error) {

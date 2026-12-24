@@ -154,14 +154,14 @@ func shown(m *Manifest, d msg.Decl, modules []*Manifest, names msg.Names) []msg.
 func fault(f msg.Fault) *msg.Refusal {
 	r := f.Refusal
 	r.Cause = f.At + ": " + r.Cause
-	switch {
-	case f.Kind == msg.TwoLeads:
+	switch f.Kind {
+	case msg.TwoLeads:
 		r.ID = errid.ResolveWriterTwo
-	case f.Kind == msg.NoLead:
+	case msg.NoLead:
 		r.ID = errid.ResolveNameMissing
-	case f.Kind == msg.Mismatch:
+	case msg.Mismatch:
 		r.ID = errid.ResolveTypeMismatch
-	case f.Kind == msg.NoSuch:
+	case msg.NoSuch:
 		r.ID = errid.ResolveNameUnknown
 	default:
 		r.ID = errid.ResolvePortBad

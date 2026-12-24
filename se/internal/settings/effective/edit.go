@@ -27,7 +27,7 @@ func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 	}
 	m, rest, i := lookup(top, key)
 	if i < 0 {
-		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: rest}, v)
+		m.Content = append(m.Content, scalarNode(rest), v)
 		return keep.YAML(b, doc)
 	}
 	at := &m.Content[i+1]
@@ -42,12 +42,7 @@ func SetKey(b []byte, module, key string, v *yaml.Node) ([]byte, error) {
 // Unset gives the settings file b without key, at the top and in the entry of its module, and without a map that then holds
 // nothing; the rest of the file stays as it is.
 func Unset(b []byte, module, key string) ([]byte, error) {
-	doc, top := tree(b)
-	take(top, key)
-	if module != "" {
-		take(top, "components.se.config."+module+"."+key)
-	}
-	return keep.YAML(b, doc)
+	return without(b, []string{key, moduleKeys + module + "." + key})
 }
 
 // without gives the settings file b without the keys, each as a path from the top; b itself where it has none of them.
@@ -82,7 +77,7 @@ func child(m *yaml.Node, path ...string) *yaml.Node {
 		i := index(m, k)
 		if i < 0 {
 			i = len(m.Content)
-			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, nil)
+			m.Content = append(m.Content, scalarNode(k), nil)
 		}
 		if n := m.Content[i+1]; n == nil || n.Kind != yaml.MappingNode {
 			m.Content[i+1] = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}

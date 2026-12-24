@@ -22,38 +22,31 @@ import (
 func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
 	remedy := "name the folder of a component, with its " + MarkFile + " (name: <its name>)"
 	b, err := x.Files.Read(path + "/" + MarkFile)
-	var mark struct {
-		Name string `yaml:"name"`
-	}
+	mark, ok := markOf(b)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return "", msg.Refuse(errid.SettingsComponentCopy, written+" holds no "+MarkFile, "the folder of a component on this machine", remedy)
 	case err != nil:
 		return "", msg.Refuse(errid.SettingsComponentCopy, written+" cannot be read: "+err.Error(), "a folder that SE can read", remedy)
-	case yaml.Unmarshal(b, &mark) != nil || mark.Name == "":
+	case !ok || mark == "":
 		return "", msg.Refuse(errid.SettingsComponentCopy, MarkFile+" of "+written+" gives no name", "a "+MarkFile+" with name: <name>", remedy)
 	}
 	old, probs := readLocal(x)
 	if len(probs) > 0 {
 		return "", probs[0]
 	}
-	before, had := old[mark.Name]
-	if err := writeTag(x, mark.Name, written); err != nil {
+	if err := writeTag(x, mark, written); err != nil {
 		return "", unwritten(err)
 	}
 	for _, p := range Editable(x, root).Refused {
-		if had {
-			_ = writeTag(x, mark.Name, before)
-		} else {
-			_ = writeTag(x, mark.Name, "")
-		}
+		_ = writeTag(x, mark, old[mark])           // "" takes it out
 		if p.ID == errid.SettingsComponentUnused { // the tag went again, so the refusal does not send anybody to it
-			p = msg.Refuse(p.ID, ProjectFile+" does not name "+mark.Name, "the project names each component that it uses",
-				"write this line under components: in "+ProjectFile+", yourself in an editor, for no agent may:   "+mark.Name+`: {version: "^1.0"}; then the same command again`)
+			p = msg.Refuse(p.ID, ProjectFile+" does not name "+mark, "the project names each component that it uses",
+				"write this line under components: in "+ProjectFile+", yourself in an editor, for no agent may:   "+mark+`: {version: "^1.0"}; then the same command again`)
 		}
 		return "", p
 	}
-	return mark.Name, nil
+	return mark, nil
 }
 
 // DropEditable takes the tag of the component name out of se.local.yaml. It says whether there was one. A file with no tag
@@ -102,11 +95,10 @@ func writeTag(x sio.IO, name, written string) error {
 		}
 	}
 	if len(entries) == 0 {
-		err := x.Files.Remove(LocalFile, Owner)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil
+		if err := x.Files.Remove(LocalFile, Owner); !errors.Is(err, sio.ErrNotFound) {
+			return err
 		}
-		return err
+		return nil
 	}
 	b, err := yaml.Marshal(map[string]any{"components": entries})
 	if err != nil {
