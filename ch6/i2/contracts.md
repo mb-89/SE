@@ -90,7 +90,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
 | `notes/artifact` | request | note → note | agent | learn | 2 | 1 |
-| `notes/collect` | request | request → answer | learn | process, work | 1 | 0 |
 | `notes/list` | request | request → note | learn | agent, pages | 1 | 0 |
 | `notes/local` | request | note → note | log | learn | 2 | 0 |
 | `notes/mirror` | value | note | agent | learn | 1 | 0 |
@@ -636,7 +635,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 46 tests
+### process (Process steps): 44 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -671,9 +670,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `notes/collect`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -827,7 +823,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 38 tests
+### learn (Learn): 36 tests
 
 - `host/issues`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -855,9 +851,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "Learn asks for a refresh of the mirror": the fake responder gives it; the caller does not fail
   - Takes the answer of example "Learn stores a note": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the harness has no artifact tools": its cause, expectation and remedy reach the output unchanged (Q5)
-- `notes/collect`
-  - Answers example "a worker finishes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/list`
   - Answers example "a click on N": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -894,7 +887,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 113 tests
+### work (Work queue): 111 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -955,9 +948,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "se next": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "/se:next with CR-4": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/collect`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -1458,10 +1448,10 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |
 | Learn | Pages | notes/add (answer), notes/list (answer), notes/open, retro/accept (answer) |
-| Learn | Process steps | notes/collect (answer), notes/open |
+| Learn | Process steps | notes/open |
 | Learn | Programs | programs/run |
 | Learn | Version control | host/issues |
-| Learn | Work queue | notes/collect (answer), notes/open |
+| Learn | Work queue | notes/open |
 | Log | Agent binding | log/append (answer) |
 | Log | Benchmark | log/append (answer), log/read (answer) |
 | Log | Checks | log/append (answer) |
@@ -1486,7 +1476,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer), registry/manifests |
 | Process steps | Help | registry/manifests |
 | Process steps | Items | items/put, items/query |
-| Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
 | Process steps | Pages | findings/process, steps/gates, steps/resolved |
 | Process steps | Settings | guard/check (answer), registry/manifests |
@@ -1517,7 +1506,6 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Checks | checks/verdict |
 | Work queue | Command line | findings/work, next/get (answer), push/package (answer), work/state |
 | Work queue | Items | items/query |
-| Work queue | Learn | notes/collect |
 | Work queue | Log | log/append |
 | Work queue | Pages | findings/work, plan/bless (answer), plan/schedule, work/backlog (answer), work/bless (answer), work/packages, work/send-back (answer), work/state, work/unbacklog (answer) |
 | Work queue | Process steps | guard/check |

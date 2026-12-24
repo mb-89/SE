@@ -443,8 +443,6 @@ const (
 	NotesNoProject known = "lrn-004"
 	// NotesNoSession: A note belongs to the session in which you write it, and this one comes from no session.
 	NotesNoSession known = "lrn-003"
-	// NotesNoTarget: SE collects notes for a gate or for a retro, and the request names neither.
-	NotesNoTarget known = "lrn-006"
 	// NotesNoText: The note is empty.
 	NotesNoText known = "lrn-002"
 	// NotesNotFound: SE keeps no note with this number on this machine. It may be deleted.
@@ -457,12 +455,8 @@ const (
 	NotesPersonOnly known = "lrn-007"
 	// NotesReportForm: SE cannot read the report on the notes, because its form was changed.
 	NotesReportForm known = "lrn-009"
-	// NotesReportIncomplete: The report on the notes still has empty fields.
-	NotesReportIncomplete known = "lrn-010"
 	// NotesReportIssue: The report names an issue that SE could not read.
 	NotesReportIssue known = "lrn-011"
-	// NotesReportUnreadable: SE cannot open the report that it drafted from the notes.
-	NotesReportUnreadable known = "lrn-008"
 	// NotesTaken: Another note has the same number already. SE keeps the first one.
 	NotesTaken known = "log-003"
 	// NotesWrite: SE cannot store or read the notes on this machine.
@@ -1209,11 +1203,8 @@ func Errors() []Entry {
 		{ID: NotesNoSession, Name: "notes.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoProject, Name: "notes.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesNoId, Name: "notes.no-id", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: NotesNoTarget, Name: "notes.no-target", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesPersonOnly, Name: "notes.person-only", Level: "error", Fixed: "only the person decides this"},
-		{ID: NotesReportUnreadable, Name: "notes.report.unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: NotesReportForm, Name: "notes.report.form", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesReportIssue, Name: "notes.report.issue", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRaidEntry, Name: "learn.raid.entry", Level: "error", Fixed: "the request lacks what SE needs to do it"},

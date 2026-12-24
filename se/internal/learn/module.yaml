@@ -36,6 +36,7 @@ parameters:
     help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [6, 8, 10]
 errors:
   - id: lrn-001
     name: learn.report-incomplete
@@ -66,36 +67,18 @@ errors:
     remedy: write the note again; if the line comes again, run RUNME setup install
     level: error
     fixed: the request lacks what SE needs to do it
-  - id: lrn-006
-    name: notes.no-target
-    description: SE collects notes for a gate or for a retro, and the request names neither.
-    remedy: name the gate or the retro, or collect from within the session
-    level: error
-    fixed: the request lacks what SE needs to do it
   - id: lrn-007
     name: notes.person-only
     description: The list of your open notes is for you alone. An agent does not read it.
     remedy: look at the notes in the cockpit; se status N gives their number
     level: error
     fixed: only the person decides this
-  - id: lrn-008
-    name: notes.report.unreadable
-    description: SE cannot open the report that it drafted from the notes.
-    remedy: check that the file is there and that you may read it, then collect again
-    level: error
-    fixed: SE cannot read what it needs
   - id: lrn-009
     name: notes.report.form
     description: SE cannot read the report on the notes, because its form was changed.
     remedy: "keep the headings of the draft, and write one line key: value for each field"
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-010
-    name: notes.report.incomplete
-    description: The report on the notes still has empty fields.
-    remedy: fill the fields that the line names, then collect again
-    level: error
-    fixed: the request lacks what SE needs to do it
   - id: lrn-011
     name: notes.report.issue
     description: The report names an issue that SE could not read.
@@ -153,7 +136,6 @@ ports:
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
   list: {port: answer request note, name: notes/list}
-  collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   accept: {port: answer request answer, name: retro/accept}
   store-best: {port: call note note, name: notes/artifact}

@@ -338,3 +338,21 @@ func TestANoteThatStaysOpenIsAnOpenPoint(t *testing.T) {
 		t.Errorf("a report with no open point has the table: %s", text)
 	}
 }
+
+// The dispositions are one table. A disposition not in it is refused; a row added is taken.
+func TestDispositionsAreOneTable(t *testing.T) {
+	notes := []*msg.Note{{ID: "n-1", Session: "s-41"}}
+	r := Report{At: "3.2", Entries: []Entry{{Note: "n-1", Disposition: "escalated",
+		Fields: map[string]string{"to": "the person"}}}}
+	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "escalated") {
+		t.Errorf("an unknown disposition gives %v; want one naming it", rules(fs))
+	}
+	table := append(Dispositions(), Disposition{Name: "escalated", Says: "the person decides", Needs: []string{"to"}})
+	if fs := CheckWith(r, notes, table); len(fs) != 0 {
+		t.Errorf("with the row added: %v; want none", rules(fs))
+	}
+	back, err := Parse(r.Render())
+	if err != nil || back.Entries[0].Fields["to"] != "the person" {
+		t.Errorf("a row's own field does not read back: %+v, %v", back, err)
+	}
+}

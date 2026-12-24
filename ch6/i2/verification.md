@@ -296,7 +296,7 @@ The sentences and the generated contract tests each package must pass; they go o
 | SH1.1 | - | `install/record` 3, `items/changed` 3 |
 | PC1 | F54.d, Q8 | `items/put` 4, `person/ask` 2, `programs/run` 2, `settings/effective` 3 |
 | DI1.1 | - | `checks/run` 3, `files/changed` 3, `files/since` 2, `findings/install` 3, `findings/items` 3, `findings/se` 2, `findings/work` 3, `items/changed` 3, `items/ids` 3, `items/query` 2 |
-| PL1.1 | - | `findings/hub` 3, `findings/install` 3, `findings/items` 3, `findings/process` 3, `items/changed` 3, `items/query` 2, `notes/collect` 2, `notes/open` 3, `results/tests` 3, `session/events` 3, `steps/gates` 5, `steps/resolved` 4 |
+| PL1.1 | - | `findings/hub` 3, `findings/install` 3, `findings/items` 3, `findings/process` 3, `items/changed` 3, `items/query` 2, `notes/open` 3, `results/tests` 3, `session/events` 3, `steps/gates` 5, `steps/resolved` 4 |
 | PL1.2 | - | `plan/schedule` 4 |
 | PL1.4 | - | `log/append` 2 |
 | MF1.1 | - | `registry/manifests` 3 |
@@ -356,7 +356,7 @@ The sentences and the generated contract tests each package must pass; they go o
 | PS4.1 | F13.a, IF9 | - |
 | PS4.2 | F13.b, F13.c, F13.d, Q3.b | - |
 | PS5.1 | F61.a, F61.b, F61.c | `steps/gates` 5 |
-| PS5.3 | F53.d, F61.e, F61.g | `notes/collect` 2, `notes/open` 3 |
+| PS5.3 | F53.d, F61.e, F61.g | `notes/open` 3 |
 | PS5.4 | F37.e, F61.f | - |
 | PS5.5 | F61.h, F61.i | - |
 | PS6 | F4.a | `project/new` 4 |
@@ -436,7 +436,7 @@ The sentences and the generated contract tests each package must pass; they go o
 | WQ7.7 | C1.c, C1.f | - |
 | LN1.1 | F54.a | `log/append` 2, `notes/add` 3, `notes/local` 3 |
 | LN1.2 | F54.b | `notes/artifact` 4 |
-| LN1.4 | IF1.f | `notes/collect` 2, `notes/list` 2, `notes/open` 3 |
+| LN1.4 | IF1.f | `notes/list` 2, `notes/open` 3 |
 | LN1.6 | - | `notes/mirror` 3 |
 | LN1.5 | F54.e | - |
 | LN2.1 | F22.a | `log/read` 2, `session/events` 3 |

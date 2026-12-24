@@ -93,7 +93,9 @@ waiting:
       - internal/items/filter.String
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
-  - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
+  # The field report of a worker goes into its issue through se-flow. This one still holds the tests of F54.c.
+  - {card: "none: the owner decides whether SE keeps a field report of its own", more: -9, parts: [internal/learn/notes.Draft, internal/learn/notes.Reporter.File]}
+  - {card: "LN1.5 #2610", parts: [internal/learn/notes.ListLocal]}
   - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
@@ -177,7 +179,7 @@ names:
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
-  - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
+  - {card: "LN1.5 #2610", names: [notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
