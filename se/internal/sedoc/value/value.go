@@ -115,10 +115,13 @@ func In(v any, names []string) []any {
 }
 
 // Escape writes a key as a token of a JSON Pointer (RFC 6901), and Unescape reads it.
-var (
-	Escape   = strings.NewReplacer("~", "~0", "/", "~1").Replace
-	Unescape = strings.NewReplacer("~1", "/", "~0", "~").Replace
-)
+func Escape(key string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
+}
+
+func Unescape(token string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+}
 
 // Pointer gives the path p as a JSON Pointer.
 func Pointer(p []any) string {

@@ -17,16 +17,18 @@ import (
 	"se/internal/sedoc/value"
 )
 
-// natives are the renderers of the page, by the ID of the template.
-var natives = map[string]Draw{"se-std/structure/document": drawStructure, "se-std/structure/section": drawStructure,
-	"se-std/structure/field": drawStructure, "se-std/structure/matrix": drawStructure, "se-std/form": drawForm,
-	"se-std/form/context": drawContext, "se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}
+// natives gives the renderers of the page, by the ID of the template.
+func natives() map[string]Draw {
+	return map[string]Draw{"se-std/structure/document": drawStructure, "se-std/structure/section": drawStructure,
+		"se-std/structure/field": drawStructure, "se-std/structure/matrix": drawStructure, "se-std/form": drawForm,
+		"se-std/form/context": drawContext, "se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}
+}
 
 // Render gives the HTML page of the document d and its coverage report (SET1.2), which stands in the footer too.
 func (t *Template) Render(d Doc) ([]byte, []Coverage, error) {
 	var b bytes.Buffer
 	var report []Coverage
-	t.host(&b, natives, t.Layout, d.Instance, &report)
+	t.host(&b, natives(), t.Layout, d.Instance, &report)
 	title := as[string](d.Instance, t.Layout.Title)
 	if len(report) > 0 {
 		b.WriteString("<footer class=\"se-coverage\">\n")
@@ -122,38 +124,23 @@ dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--c
 
 // cssTokens gives the style tokens as CSS custom properties: --<group>-<name>.
 func cssTokens(tokens json.RawMessage) string {
-	var groups map[string]map[string]json.RawMessage
+	var groups map[string]map[string]any
 	if json.Unmarshal(tokens, &groups) != nil {
 		return ""
 	}
 	var lines []string
 	for g, toks := range groups {
-		for n, raw := range toks {
-			if strings.HasPrefix(n, "$") {
-				continue
+		for n, tok := range toks {
+			if t, _ := tok.(map[string]any); !strings.HasPrefix(n, "$") && t["$value"] != nil {
+				v, _ := t["$value"].(string)
+				switch x := t["$value"].(type) {
+				case []any:
+					v = strings.Join(as[[]string](x, ""), ", ")
+				case map[string]any: // a dimension
+					v = num(as[float64](x, "/value")) + as[string](x, "/unit")
+				}
+				lines = append(lines, "  --"+g+"-"+n+": "+v+";")
 			}
-			var tok struct {
-				Value json.RawMessage `json:"$value"`
-			}
-			if json.Unmarshal(raw, &tok) != nil {
-				continue
-			}
-			var s string
-			var list []string
-			var dim struct {
-				Value float64 `json:"value"`
-				Unit  string  `json:"unit"`
-			}
-			switch {
-			case json.Unmarshal(tok.Value, &s) == nil:
-			case json.Unmarshal(tok.Value, &list) == nil:
-				s = strings.Join(list, ", ")
-			case json.Unmarshal(tok.Value, &dim) == nil:
-				s = strconv.FormatFloat(dim.Value, 'g', -1, 64) + dim.Unit
-			default:
-				continue
-			}
-			lines = append(lines, "  --"+g+"-"+n+": "+s+";")
 		}
 	}
 	slices.Sort(lines)

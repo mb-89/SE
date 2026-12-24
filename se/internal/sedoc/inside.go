@@ -47,8 +47,17 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 		return
 	}
 	k := v.IncompleteKind()
-	if (k == cue.ListKind || k == cue.BottomKind) && walkList(v, tmpl, at, add) {
-		return
+	if k == cue.ListKind || k == cue.BottomKind {
+		found := false
+		for i, e := range elements(v) {
+			walk(e, entryAt(tmpl, i), append(slices.Clone(at), any(i)), func(p []any, m string) {
+				found = true
+				add(p, m)
+			})
+		}
+		if found { // else it is no list, or its elements are right and the list is not
+			return
+		}
 	}
 	if k == cue.StructKind || k == cue.BottomKind {
 		if it, no := v.Fields(cue.Optional(true)); no == nil {
@@ -68,7 +77,7 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 				case cue.RequiredConstraint:
 					add(p, "field is required but not present")
 				default:
-					walk(it.Value(), constraint(tmpl, cue.MakePath(cue.Str(sel.Unquoted()))), p, add)
+					walk(it.Value(), fieldAt(tmpl, sel.Unquoted()), p, add)
 				}
 			}
 			return
@@ -77,20 +86,12 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 	add(at, errors.Errors(err)[0].Error())
 }
 
-// walkList walks each element of the list v. false: v is no list, or its elements are right and the list is not.
-func walkList(v, tmpl cue.Value, at []any, add func([]any, string)) bool {
-	found := false
-	for i, e := range elements(v) {
-		sub := tmpl.LookupPath(cue.MakePath(cue.Index(i)))
-		if !sub.Exists() {
-			sub = tmpl.LookupPath(cue.MakePath(cue.AnyIndex))
-		}
-		walk(e, sub, append(slices.Clone(at), any(i)), func(p []any, m string) {
-			found = true
-			add(p, m)
-		})
+// entryAt gives what the template tmpl has for the entry i of a list.
+func entryAt(tmpl cue.Value, i int) cue.Value {
+	if e := tmpl.LookupPath(cue.MakePath(cue.Index(i))); e.Exists() {
+		return e
 	}
-	return found
+	return tmpl.LookupPath(cue.MakePath(cue.AnyIndex))
 }
 
 // elements gives the elements of the list v; none for any other value. A list with a wrong element is an error for CUE,

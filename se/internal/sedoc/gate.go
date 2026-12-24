@@ -305,14 +305,10 @@ func (t *Template) at(p []any) cue.Value {
 	v := t.schema
 	for _, s := range p {
 		if i, ok := s.(int); ok {
-			if e := v.LookupPath(cue.MakePath(cue.Index(i))); e.Exists() {
-				v = e
-				continue
-			}
-			v = v.LookupPath(cue.MakePath(cue.AnyIndex))
-			continue
+			v = entryAt(v, i)
+		} else {
+			v = fieldAt(v, s.(string))
 		}
-		v = fieldAt(v, s.(string))
 	}
 	return v
 }

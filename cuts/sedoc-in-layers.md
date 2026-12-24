@@ -8,6 +8,6 @@
   And a template that is refused for its version no longer comes back beside the refusal.
 - **The harm** that the old shape prevented: none. Whoever read a template hung on the writer, its clock, its hub port and the sentinel. The steps of a process hung on the archive too.
 - **The one rule:** who writes a document imports the part, who asks for the template of a project the templates, who checks an instance the gate.
-- **What is lost:** nothing. `se/tests/modules/testdata/between.yaml`, which should only get shorter, has six lines more: it counts packages, and the parts of sedoc are packages now.
+- **What is lost:** nothing. `se/tests/modules/testdata/between.yaml`, which should only get shorter, has five lines more: it counts packages, and the parts of sedoc are packages now.
   No module imports a module that it did not import before.
 - **How it comes back:** move the files back and take the package names off.
