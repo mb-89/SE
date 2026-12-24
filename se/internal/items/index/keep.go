@@ -16,12 +16,13 @@ import (
 // KeepOptions are what the element of one workspace needs.
 type KeepOptions struct {
 	Options
-	Clock sio.Clock
-	// Source opens the file watcher door. nil, or an error of it: no watcher, and each ask reads what Git says changed.
-	Source func() (sio.Watcher, error)
-	// Also says of a file that is no Markdown, or is gone, whether items/changed names it too (WatchOptions.Also).
+	Clock sio.Clock // also the timer of a burst
+	// Open opens the file watcher door, and another one a minute after one ended or did not open. What changed in between
+	// counts. nil, or an error of it: no watcher, and each ask reads what Git says changed.
+	Open func() (sio.Watcher, error)
+	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader follows it.
 	Also func(p string) bool
-	// Local says of a path that SE keeps it on this machine only (WatchOptions.Local).
+	// Local, when set, says of a path that SE keeps it on this machine only: its change is no change of the project.
 	Local func(p string) bool
 	// Now starts the index at once, not at the first ask.
 	Now bool
@@ -99,8 +100,8 @@ func (k *keeper) start() *run {
 // no change falls between the two.
 func (k *keeper) open(r *run) error {
 	var src sio.Watcher
-	if k.o.Source != nil {
-		src = opened(k.o.Source) // when it does not open, the watcher tries again
+	if k.o.Open != nil {
+		src = opened(k.o.Open) // when it does not open, the watcher tries again
 	}
 	fail := func(err error) error {
 		if src != nil {
@@ -114,8 +115,7 @@ func (k *keeper) open(r *run) error {
 	}
 	srv := NewServer(x, k.o.Tree)
 	srv.on(k.o.Port)
-	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
-		Reporter: srv.rep, Also: k.o.Also, Local: k.o.Local, Moved: func() { k.again(openWait) }})
+	w, err := Watch(x, WatchOptions{KeepOptions: k.o, Source: src, Reporter: srv.rep, Moved: func() { k.again(openWait) }})
 	if err != nil {
 		return fail(err)
 	}

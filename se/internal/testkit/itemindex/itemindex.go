@@ -50,7 +50,7 @@ func Follow(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl, c sio.Cl
 	must(err)
 	o := index.KeepOptions{Options: index.Options{Port: p, Tree: f, Store: statedir.NewFake(), Root: "/r"}, Clock: c}
 	if src != nil {
-		o.Now, o.Source = true, func() (sio.Watcher, error) { return src, nil }
+		o.Now, o.Open = true, func() (sio.Watcher, error) { return src, nil }
 	}
 	stop, err := index.Keep(o)
 	must(err)

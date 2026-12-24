@@ -126,7 +126,7 @@ func TestFreshSeesTheLastWrite(t *testing.T) {
 		w.seed("docs/a.md", named("A", ""))
 		w.commit()
 		x, _ := w.start()
-		o := WatchOptions{Port: w.port, Tree: w.tree, Clock: clockAt()}
+		o := WatchOptions{KeepOptions: KeepOptions{Options: Options{Port: w.port, Tree: w.tree}, Clock: clockAt()}}
 		src := watch.NewFake()
 		if watched {
 			o.Source = src
@@ -159,7 +159,7 @@ func TestNoCommitYet(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/a.md", named("A", ""))
 	x, _ := w.start()
-	wt, err := Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Clock: clockAt()})
+	wt, err := Watch(x, WatchOptions{KeepOptions: KeepOptions{Options: Options{Port: w.port, Tree: w.tree}, Clock: clockAt()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestKeepAnswers(t *testing.T) {
 	w.commit()
 	src, opened := watch.NewFake(), atomic.Int32{}
 	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Also: func(p string) bool { return strings.HasSuffix(p, ".cue") },
-		Source: func() (sio.Watcher, error) { opened.Add(1); return src, nil }})
+		Open: func() (sio.Watcher, error) { opened.Add(1); return src, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestKeepTellsItsFindings(t *testing.T) {
 	w.seed("se.yaml", "components: {acme: {version: v1.0.0}}\n")
 	w.commit()
 	src := watch.NewFake()
-	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return src, nil }})
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Open: func() (sio.Watcher, error) { return src, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestKeepFollowsAnotherFolder(t *testing.T) {
 			w.commit()
 			var doors []*watch.Fake
 			var mu sync.Mutex
-			stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Now: true, Source: func() (sio.Watcher, error) {
+			stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Now: true, Open: func() (sio.Watcher, error) {
 				mu.Lock()
 				defer mu.Unlock()
 				doors = append(doors, watch.NewFake())
@@ -382,7 +382,7 @@ func TestTheIndexWaitsForGit(t *testing.T) {
 		w.fail = err
 	}
 	git(msg.Refuse(errid.HubUnanswered, "no responder answers vc/read", "vc answers vc/read", "run the command again"))
-	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return watch.NewFake(), nil }})
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Open: func() (sio.Watcher, error) { return watch.NewFake(), nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

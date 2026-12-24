@@ -132,23 +132,19 @@ const (
 // Start loads the saved index and reconciles it, or builds the index when it must. It logs the start with
 // log/append. A failed log/append or save does not fail the start: Stats.Warning names it.
 func Start(o Options) (*Index, Stats, error) {
-	if o.Session == "" {
-		o.Session = "se"
-	}
-	c := &client{o: o}
-	x, s, err := c.load()
+	x, s, err := o.load()
 	if err != nil {
 		return nil, s, err
 	}
 	if s.Rebuilt {
-		if x, err = c.build(&s); err != nil {
+		if x, err = o.build(&s); err != nil {
 			return nil, s, err
 		}
 	}
 	x.derive()
 	s.Items = len(x.entries)
 	if x.base != "" && (s.Rebuilt || s.Read > 0) {
-		if err := c.save(x); err != nil {
+		if err := o.save(x); err != nil {
 			s.Warning = join(s.Warning, "the index was not saved: "+err.Error())
 		}
 	}
@@ -156,7 +152,7 @@ func Start(o Options) (*Index, Stats, error) {
 	if s.Rebuilt {
 		text = fmt.Sprintf("items: built %d items (%d read): %s", s.Items, s.Read, s.Reason)
 	}
-	if _, err := o.Port.Call("log/append", &msg.Log{Session: o.Session, Kind: "operation", Text: text}); err != nil {
+	if _, err := o.Port.Call("log/append", &msg.Log{Session: cmp.Or(o.Session, "se"), Kind: "operation", Text: text}); err != nil {
 		s.Warning = join(s.Warning, "the start was not logged: "+err.Error())
 	}
 	return x, s, nil
@@ -169,15 +165,12 @@ func join(a, b string) string {
 	return a + "; " + b
 }
 
-// client asks vc/read and reads the working tree for one start.
-type client struct{ o Options }
-
 // load gives the reconciled saved index, or s.Rebuilt with its reason when a build must happen.
-func (c *client) load() (*Index, Stats, error) {
+func (o Options) load() (*Index, Stats, error) {
 	rebuild := func(reason string) (*Index, Stats, error) {
 		return nil, Stats{Rebuilt: true, Reason: reason}, nil
 	}
-	data, err := c.o.Store.Read(File)
+	data, err := o.Store.Read(File)
 	if errors.Is(err, sio.ErrNotFound) {
 		return rebuild("no saved index")
 	}
@@ -191,13 +184,13 @@ func (c *client) load() (*Index, Stats, error) {
 	switch {
 	case sv.Version != Version:
 		return rebuild(fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version))
-	case sv.Root != c.o.Root:
-		return rebuild("the saved index is of " + sv.Root + ", not " + c.o.Root)
+	case sv.Root != o.Root:
+		return rebuild("the saved index is of " + sv.Root + ", not " + o.Root)
 	case sv.Base == "":
 		return rebuild("the saved index names no base commit")
 	}
 	x := fromEntries(sv.Entries)
-	moved, err := c.rebase(x, sv.Base)
+	moved, err := o.rebase(x, sv.Base)
 	if err != nil {
 		return rebuild("the base " + sv.Base + " is gone: " + err.Error())
 	}
@@ -206,13 +199,13 @@ func (c *client) load() (*Index, Stats, error) {
 		x.use(id)
 	}
 	var s Stats
-	if err := c.fill(x, moved, sv.Working, &s); err != nil {
+	if err := o.fill(x, moved, sv.Working, &s); err != nil {
 		return nil, s, err
 	}
 	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
-		base, err := c.head()
+		base, err := o.head()
 		if err == nil {
-			_, err = c.rebase(x, base)
+			_, err = o.rebase(x, base)
 		}
 		if err != nil {
 			return rebuild("the new base failed: " + err.Error())
@@ -223,29 +216,29 @@ func (c *client) load() (*Index, Stats, error) {
 
 // rebase makes base the base of x, which holds the working tree or will: the working-tree paths are those that differ from it,
 // and it gives them. No file is read.
-func (c *client) rebase(x *Index, base string) ([]string, error) {
-	moved, err := c.list("changed", at(base))
+func (o Options) rebase(x *Index, base string) ([]string, error) {
+	moved, err := o.list("changed", at(base))
 	x.base, x.working = base, markdownOf(moved)
 	return moved, err
 }
 
 // build reads every Markdown file of the working tree: those at the head commit and those that differ from it.
-func (c *client) build(s *Stats) (*Index, error) {
+func (o Options) build(s *Stats) (*Index, error) {
 	x := newIndex()
-	base, err := c.head()
+	base, err := o.head()
 	var all []string
 	if refusedWith(err, errid.VcRefUnknown) { // no commit yet: every file of the working tree is a change, and no index is saved
 		s.Reason = join(s.Reason, "no commit to index: "+err.Error())
 	} else if err != nil { // Git did not answer: without its files the index would be empty and look right
 		return nil, err
-	} else if all, err = c.list("files", base); err != nil {
+	} else if all, err = o.list("files", base); err != nil {
 		return nil, err
 	}
-	moved, err := c.rebase(x, base)
+	moved, err := o.rebase(x, base)
 	if err != nil {
 		return nil, err
 	}
-	return x, c.fill(x, moved, all, s)
+	return x, o.fill(x, moved, all, s)
 }
 
 // refusedWith says whether err is the refusal id.
@@ -269,12 +262,12 @@ func at(base string) string { return cmp.Or(base, "HEAD") }
 
 // fill reads the Markdown files that differ from the base, and those of more, from the working tree into x; a file that is gone
 // leaves x.
-func (c *client) fill(x *Index, moved, more []string, s *Stats) error {
+func (o Options) fill(x *Index, moved, more []string, s *Stats) error {
 	ps := slices.Concat(moved, more)
 	x.names(ps)
 	x.begin(moved)
 	for _, p := range slices.Sorted(maps.Keys(markdownOf(ps))) {
-		b, err := c.o.Tree.Read(p)
+		b, err := o.Tree.Read(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			delete(x.entries, p)
 		} else if err != nil {
@@ -288,19 +281,19 @@ func (c *client) fill(x *Index, moved, more []string, s *Stats) error {
 	return nil
 }
 
-func (c *client) save(x *Index) error {
-	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
+func (o Options) save(x *Index) error {
+	sv := saved{Version: Version, Root: o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
 		Names: slices.Sorted(maps.Keys(x.others)), Entries: x.All()}
 	data, err := json.Marshal(sv)
 	if err != nil {
 		return err
 	}
-	return c.o.Store.Write(File, data)
+	return o.Store.Write(File, data)
 }
 
 // read asks vc/read for op at ref and gives the field of its answer that has the name of op.
-func read[T any](c *client, op, ref string) (v T, err error) {
-	f, err := items.AskOn[map[string]json.RawMessage](c.o.Port, c.o.Session, "vc/read", map[string]any{"op": op, "ref": ref})
+func read[T any](o Options, op, ref string) (v T, err error) {
+	f, err := items.AskOn[map[string]json.RawMessage](o.Port, cmp.Or(o.Session, "se"), "vc/read", map[string]any{"op": op, "ref": ref})
 	if err == nil && f[op] != nil {
 		err = json.Unmarshal(f[op], &v)
 	}
@@ -308,8 +301,8 @@ func read[T any](c *client, op, ref string) (v T, err error) {
 }
 
 // head gives the id of the head commit (vc/read head, whose cost does not grow with the history).
-func (c *client) head() (string, error) {
-	head, err := read[struct{ ID string }](c, "head", "HEAD")
+func (o Options) head() (string, error) {
+	head, err := read[struct{ ID string }](o, "head", "HEAD")
 	if err == nil && head.ID == "" {
 		err = errors.New("vc/read head gave a commit with no id")
 	}
@@ -317,8 +310,8 @@ func (c *client) head() (string, error) {
 }
 
 // list gives the paths of vc/read files or changed at ref.
-func (c *client) list(op, ref string) ([]string, error) {
-	ps, err := read[[]string](c, op, ref)
+func (o Options) list(op, ref string) ([]string, error) {
+	ps, err := read[[]string](o, op, ref)
 	if err == nil && ps == nil {
 		err = fmt.Errorf("vc/read %s gave no list of paths", op)
 	}

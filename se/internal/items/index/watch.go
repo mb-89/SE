@@ -25,27 +25,16 @@ import (
 // ChangedName is the value of the items that changed on disk (contracts.cue).
 const ChangedName = "items/changed"
 
-// WatchOptions are what the watcher needs.
+// WatchOptions are what the watcher needs beside what its element needs. Without a store: it reads the index and saves none.
 type WatchOptions struct {
-	Port    sio.HubPort // the port of the instance items: vc/read, and the writer of items/changed
-	Tree    sio.Files   // the working tree, read only
-	Session string      // the session of the asks; "" gives "se"
-	Source  sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
-	// Open, when set, gives another watcher door a minute after one ended or did not open. What changed in between counts.
-	Open func() (sio.Watcher, error)
+	KeepOptions
+	Source sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
 	// Moved, when set, is called when the folder at the path of the tree is another one than the watched one. The index is
 	// then of a folder that is gone, and the watcher ends.
-	Moved  func()
-	Clock  sio.Clock // the clock port: the timer of a burst
-	Window time.Duration
+	Moved func()
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5), or that
 	// changed what they rest on (templatesRestOn).
 	Reporter *Reporter
-	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
-	// follows it.
-	Also func(p string) bool
-	// Local, when set, says of a path that SE keeps it on this machine only: its change is no change of the project.
-	Local func(p string) bool
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
 
@@ -65,7 +54,6 @@ type Burst struct {
 type Watcher struct {
 	x    *Index
 	o    WatchOptions
-	c    *client
 	seen map[string]string // path to the hash the watcher last saw; a put changes the index, not this
 	told string            // the mark that files/changed holds
 	ctx  context.Context   // it ends with Close
@@ -91,14 +79,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	if x == nil || o.Port == nil || o.Tree == nil || o.Clock == nil {
 		return nil, errors.New("items: Watch needs an index, a port, the working tree and a clock")
 	}
-	if o.Session == "" {
-		o.Session = "se"
-	}
-	if o.Window <= 0 {
-		o.Window = items.Window
-	}
-	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
-		seen: map[string]string{}, done: make(chan struct{})}
+	w := &Watcher{x: x, o: o, seen: map[string]string{}, done: make(chan struct{})}
 	w.ctx, w.end = context.WithCancel(context.Background())
 	w.use(o.Source)
 	x.mu.RLock()
@@ -258,7 +239,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 			add(c)
 			if timer == nil || failed {
 				failed = false
-				arm(w.o.Window)
+				arm(items.Window)
 			}
 		case <-timer:
 			// The events that are queued now belong to this burst.
@@ -317,7 +298,7 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
 	changedAtBase := func() map[string]bool {
 		if moved == nil {
-			moved = w.c.pathSet("changed", at(base), fail)
+			moved = w.o.pathSet("changed", at(base), fail)
 		}
 		return moved
 	}
@@ -346,7 +327,7 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			if base == "" { // the first commit can come with the file in one burst, or there is none yet
 				said = func(error) {}
 			}
-			atBase = w.c.pathSet("files", at(base), said)
+			atBase = w.o.pathSet("files", at(base), said)
 		}
 		return atBase[p]
 	}
@@ -467,8 +448,8 @@ func (x *Index) apply(es []items.Entry, gone []string) {
 }
 
 // pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.
-func (c *client) pathSet(op, ref string, fail func(error)) map[string]bool {
-	ps, err := c.list(op, ref)
+func (o Options) pathSet(op, ref string, fail func(error)) map[string]bool {
+	ps, err := o.list(op, ref)
 	if err != nil {
 		fail(fmt.Errorf("items: vc/read %s: %w", op, err))
 	}

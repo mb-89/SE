@@ -104,7 +104,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
 	if watches {
 		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
-		o.Source = func() (sio.Watcher, error) {
+		o.Open = func() (sio.Watcher, error) {
 			w, err := watch.Open(top)
 			if err != nil {
 				return nil, err
