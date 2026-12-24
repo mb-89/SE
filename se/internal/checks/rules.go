@@ -173,15 +173,7 @@ func tracesOf(p string, b []byte) (name string, to []string) {
 		}
 		return it.id, it.traces
 	}
-	lines := trace.Comments(b, "serves", "traces")
-	if len(lines) == 0 {
-		return p, nil
-	}
-	to = []string{}
-	for _, l := range lines {
-		to = append(to, trace.IDs(l)...)
-	}
-	return p, to
+	return p, trace.Named(b)
 }
 
 // headings gives the heading lines of a Markdown text.

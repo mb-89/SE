@@ -33,6 +33,9 @@ func WholeIDs(to []string) []string {
 	return out
 }
 
+// NamesOf gives each ID to ask the index for, so that it can say what the ids name.
+func NamesOf(ids []string) []string { return append(TraceIDs(ids), WholeIDs(ids)...) }
+
 // TraceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
 // text of its item gives it (F31a is F31.a).
 func TraceIDs(to []string) []string {
@@ -43,6 +46,17 @@ func TraceIDs(to []string) []string {
 		}
 	}
 	return out
+}
+
+// Named gives the IDs that the code b names in its comment lines `serves: ...` or `traces: ...`; nil for code with no such line.
+func Named(b []byte) (ids []string) {
+	for i, l := range Comments(b, "serves", "traces") {
+		if i == 0 {
+			ids = []string{}
+		}
+		ids = append(ids, IDs(l)...)
+	}
+	return ids
 }
 
 // Comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's

@@ -567,7 +567,7 @@ func (o *Owner) check(ps []string) error {
 				continue
 			}
 			if testfile.Code(p) {
-				f.serves = servedBy(b)
+				f.serves = trace.Named(b)
 			}
 			t.Texts[p], now[p] = b, f
 		}

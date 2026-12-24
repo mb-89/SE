@@ -282,19 +282,15 @@ func (t *Run) Gone(ids []string) []string {
 	if len(out) == 0 {
 		return nil
 	}
-	asks := append(TraceIDs(out), WholeIDs(out)...)
+	asks := NamesOf(out)
 	t.Rests.IDs = append(t.Rests.IDs, asks...)
 	if t.Look(asks); t.Index != nil {
 		return nil
 	}
 	return slices.DeleteFunc(out, func(id string) bool {
-		if slices.ContainsFunc(TraceIDs([]string{id}), func(id string) bool { return t.Known[id] }) {
-			return true
-		}
-		if w := WholeIDs([]string{id}); len(w) > 0 && t.Known[w[0]] && !t.Known[w[1]] {
-			return true
-		}
-		return wstate.Defines(t.Outputs(), id, t.Document)
+		w := WholeIDs([]string{id})
+		return slices.ContainsFunc(TraceIDs([]string{id}), func(id string) bool { return t.Known[id] }) ||
+			len(w) > 0 && t.Known[w[0]] && !t.Known[w[1]] || wstate.Defines(t.Outputs(), id, t.Document)
 	})
 }
 

@@ -107,7 +107,7 @@ func (t *checkRun) gather(ps []string) {
 			ids = append(ids, vc.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
-		ids = append(append(ids, trace.TraceIDs(to)...), trace.WholeIDs(to)...)
+		ids = append(ids, trace.NamesOf(to)...)
 	}
 	t.Look(ids)
 	if t.early == nil && t.costs == nil && len(ps) > 1 { // se check --cost asks for the time of each rule
@@ -223,20 +223,11 @@ func (t *checkRun) serves() map[string]bool {
 		if err != nil {
 			continue
 		}
-		for _, id := range servedBy(b) {
+		for _, id := range trace.Named(b) {
 			served[id] = true
 		}
 	}
 	return served
-}
-
-// servedBy gives the contract uses that the code b names in `serves:` lines.
-func servedBy(b []byte) []string {
-	var out []string
-	for _, l := range trace.Comments(b, "serves", "traces") {
-		out = append(out, trace.IDs(l)...)
-	}
-	return out
 }
 
 // manifestName is the file name of an element's manifest (manifest/1).

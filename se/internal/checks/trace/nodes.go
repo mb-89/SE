@@ -246,8 +246,8 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 	if !testfile.Code(p) {
 		return nil
 	}
-	named := Comments(b, "serves", "traces")
-	if len(named) == 0 {
+	named := Named(b)
+	if named == nil {
 		return nil
 	}
 	var out []Node
@@ -257,11 +257,9 @@ func NodesOf(p string, b []byte, needs []string) []Node {
 		}
 	}
 	n := Node{ID: p, Kind: KindCode, Path: p, Hash: HashOf(string(b))} // of a test file: what no test of it names
-	for _, l := range named {
-		for _, id := range IDs(l) {
-			if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
-				n.Rests(id, WhyServes)
-			}
+	for _, id := range named {
+		if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
+			n.Rests(id, WhyServes)
 		}
 	}
 	if len(n.On) > 0 {

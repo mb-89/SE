@@ -48,7 +48,7 @@ func (t *Run) LookFor(of map[string][]Node) {
 			}
 		}
 	}
-	t.Look(append(TraceIDs(ids), WholeIDs(ids)...))
+	t.Look(NamesOf(ids))
 }
 
 // Names gives the IDs that the node itself names.
@@ -181,8 +181,7 @@ func UnneededLines(us []Unneeded) []string {
 }
 
 // once gives each of ids once, in their order.
-func once(ids []string) []string {
-	var out []string
+func once[T comparable](ids []T) (out []T) {
 	for _, id := range ids {
 		if !slices.Contains(out, id) {
 			out = append(out, id)

@@ -56,14 +56,11 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 				if found = exists(x.Files, to) || isDir(x.Files, to) || elsewhere(x.Files, n); found {
 					break
 				}
-				for _, e := range []string{".md", ".mdx"} {
-					if page(target) {
-						break
-					}
-					t.Rests.Links = append(t.Rests.Links, to+e)
-					found = found || exists(x.Files, to+e)
+				if page(target) {
+					continue
 				}
-				if found {
+				t.Rests.Links = append(t.Rests.Links, to+".md", to+".mdx")
+				if found = exists(x.Files, to+".md") || exists(x.Files, to+".mdx"); found {
 					break
 				}
 			}

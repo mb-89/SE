@@ -487,6 +487,15 @@ func reasonIn(message string, at Node) string {
 // FitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
 func FitsValue(at string, on Node) string { return at + " " + on.ID + " " + textHash(on.Says()) }
 
+// trailerOf is the trailer that says it: that the node with the ID at still fits the text that on has now, or that its new text waits in
+// the issue.
+func trailerOf(at string, on Node, issue string) sio.Trailer {
+	if issue != "" {
+		return sio.Trailer{Key: IssueTrailer, Value: FitsValue(at, on) + " " + issue}
+	}
+	return sio.Trailer{Key: FitsTrailer, Value: FitsValue(at, on)}
+}
+
 // apart gives the words in which two texts differ, each with the few words around it.
 func apart(was, now string) (string, string) {
 	split := func(s string) []string { return strings.Fields(strings.ReplaceAll(s, "<br>", " ")) }
@@ -821,12 +830,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			if no != nil {
 				return *no
 			}
-			for _, t := range ts {
-				if !slices.Contains(tr, t) {
-					tr = append(tr, t)
-				}
-			}
-			said = append(said, what)
+			tr, said = append(tr, ts...), append(said, what)
 			if p.why != "" {
 				what += ": " + p.why
 			}
@@ -838,7 +842,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	if len(said) > 2 {
 		head = fmt.Sprintf("%d places looked at", len(said))
 	}
-	return answered(x, open, what, head+"\n\n"+strings.Join(rows, "\n"), tr, by, fitsUsage)
+	return answered(x, open, what, head+"\n\n"+strings.Join(rows, "\n"), once(tr), by, fitsUsage)
 }
 
 // answered commits what somebody, by, said of the looks open, and tells what in the answer, with what is open now. again is the remedy of a
@@ -889,13 +893,7 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 		if i >= 0 {
 			met = append(met, names[i])
 		}
-		t := sio.Trailer{Key: FitsTrailer, Value: FitsValue(l.At.ID, l.On)}
-		if l.Issue != "" {
-			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + l.Issue}
-		}
-		if !slices.Contains(tr, t) {
-			tr, rows = append(tr, t), append(rows, rowMark+l.Prepared)
-		}
+		tr, rows = append(tr, trailerOf(l.At.ID, l.On, l.Issue)), append(rows, rowMark+l.Prepared)
 	}
 	for _, n := range names {
 		if !slices.Contains(met, n) {
@@ -905,8 +903,9 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 	if len(tr) == 0 {
 		return cli.Refuse(errid.ChecksFitsNothingOpen, "nothing waits for your yes", "se check --trace names the open looks")
 	}
+	tr = once(tr)
 	head := "the person says yes to " + Counted(len(tr), "look", "looks")
-	return answered(x, open, head, head+"\n\n"+strings.Join(slices.Compact(rows), "\n"), tr, "person", "se fits "+yesOption+" again")
+	return answered(x, open, head, head+"\n\n"+strings.Join(once(rows), "\n"), tr, "person", "se fits "+yesOption+" again")
 }
 
 // preparedOf gives the looks that wait for the yes of the person; todo gives the others.
@@ -943,15 +942,9 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 		default:
 			continue
 		}
-		t := sio.Trailer{Key: FitsTrailer, Value: FitsValue(at, l.On)}
-		if p.issue != "" {
-			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + p.issue}
-		}
-		if !slices.Contains(tr, t) {
-			tr, on = append(tr, t), append(on, l.On.name())
-		}
+		tr, on = append(tr, trailerOf(at, l.On, p.issue)), append(on, l.On.name())
 	}
-	switch {
+	switch on = once(on); {
 	case len(on) == 0 && len(below) > 0:
 		a := cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name each place that rests on it", eachPlace(below))
 		if p.issue != "" {

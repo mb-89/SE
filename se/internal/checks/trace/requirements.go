@@ -61,9 +61,7 @@ func TestsIn(p string, b []byte) []Node {
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	marked := make([][]string, len(lines)) // of each line, the ids it names
 	for i, l := range lines {
-		for _, v := range Comments([]byte(l), "serves", "traces") {
-			marked[i] = append(marked[i], IDs(v)...)
-		}
+		marked[i] = Named([]byte(l))
 	}
 	at := TestAt(p)
 	var tests []span
