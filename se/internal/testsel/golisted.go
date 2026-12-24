@@ -142,16 +142,12 @@ func (l listing) near(c string, of map[string]string) bool {
 		return true
 	}
 	for ip, dir := range l.Dirs {
-		if p := l.Plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
+		p := l.Plain[ip]
+		if embeds := len(p.EmbedFiles)+len(p.TestEmbedFiles)+len(p.XTestEmbedFiles) > 0; path.Dir(c) == dir || embeds && under(c, dir) {
 			return true
 		}
 	}
 	return false
-}
-
-// embeds says whether the package or its tests embed files.
-func (p goPackage) embeds() bool {
-	return len(p.EmbedFiles)+len(p.TestEmbedFiles)+len(p.XTestEmbedFiles) > 0
 }
 
 // same says whether the Go file c of the package in the folder dir gives go list what it gave before: the package's name,

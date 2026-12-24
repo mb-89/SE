@@ -28,32 +28,21 @@ func contractFile(name string) bool {
 		strings.HasSuffix(name, "_contract_test.go")
 }
 
-// contractOf gives the folder of the module whose contract the file p is of; false for any other file. The module is one
+// contractsOf gives for each of the files changed that is of a contract the folder of its module. The module is one
 // of modules.yaml, where its suite is the contract, or a folder with a module.yaml. It reads a file only for a name that
 // a contract has.
-func contractOf(f sio.Files, modules []checks.Module, p string) (string, bool) {
-	for _, m := range modules {
-		if m.Suite == p {
-			return strings.TrimSuffix(m.Folder, "/"), true
-		}
-	}
-	if !contractFile(path.Base(p)) {
-		return "", false
-	}
-	if path.Base(p) != manifestName { // a module.yaml that is gone was one
-		if _, err := f.Read(path.Join(path.Dir(p), manifestName)); err != nil {
-			return "", false
-		}
-	}
-	return path.Dir(p), true
-}
-
-// contractsOf gives for each of the files changed that is of a contract the folder of its module.
 func contractsOf(f sio.Files, modules []checks.Module, changed []string) map[string]string {
 	out := map[string]string{}
 	for _, c := range changed {
-		if folder, ok := contractOf(f, modules, c); ok {
-			out[c] = folder
+		dir := path.Dir(c)
+		if i := slices.IndexFunc(modules, func(m checks.Module) bool { return m.Suite == c }); i >= 0 {
+			out[c] = strings.TrimSuffix(modules[i].Folder, "/")
+		} else if path.Base(c) == manifestName { // one that is gone was one
+			out[c] = dir
+		} else if contractFile(path.Base(c)) {
+			if _, err := f.Read(path.Join(dir, manifestName)); err == nil {
+				out[c] = dir
+			}
 		}
 	}
 	return out

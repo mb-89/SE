@@ -36,7 +36,7 @@ func testFile(x sio.IO, p string) bool {
 // other run. The languages that SE could not run stand at the end of that line (silent).
 func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 	switch {
-	case o.silent() != "" || len(o.OverTime) > 0 || o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
+	case o.silent() != "" || len(o.OverTime) > 0 || o.Passed+o.Failed > 0 || o.stillPassed() != "" || o.Total == 0 && !o.files(x, changed, ""):
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
@@ -60,9 +60,6 @@ func (o Outcome) stillPassed() string {
 	}
 	return ": each passed before on the same inputs"
 }
-
-// any says whether the project has a test: one the run met, or a test file.
-func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.files(x, changed, "") }
 
 // files says whether the project has a test file of the language; "" for any. Where Git does not say it, it has one.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {

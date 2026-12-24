@@ -46,15 +46,11 @@ func Departures(step, in string, els []Element, files []string, uses []Use) []ch
 		return checks.Finding{Rule: GreenRule, Path: p, Severity: "error", Cause: cause, Remedy: remedy + in + " and run se " + step}
 	}
 	var out []checks.Finding
-	said := map[Use]bool{}
-	uses = slices.Clone(uses)
-	slices.SortFunc(uses, func(a, b Use) int { return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.To, b.To)) })
 	for _, u := range uses {
 		from, to := ofFolder(els, files, u.From), ofFolder(els, files, u.To)
-		if from == nil || to == nil || from.ID == to.ID || slices.Contains(from.Uses, to.ID) || said[u] {
+		if from == nil || to == nil || from.ID == to.ID || slices.Contains(from.Uses, to.ID) {
 			continue
 		}
-		said[u] = true
 		out = append(out, found(u.From, fmt.Sprintf("forbidden dependency: %s imports %s (%s may not use %s)", u.From, u.To, from.ID, to.ID),
 			"change the code, or change "+from.ID+" in "))
 	}
@@ -67,8 +63,11 @@ func Departures(step, in string, els []Element, files []string, uses []Use) []ch
 			out = append(out, found(in, e.ID+" names no code that is there", "correct the Files of "+e.ID+" in "))
 		}
 	}
-	slices.SortStableFunc(out, func(a, b checks.Finding) int { return cmp.Compare(a.Path, b.Path) })
-	return out
+	same := func(a, b checks.Finding) int {
+		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Cause, b.Cause))
+	}
+	slices.SortFunc(out, same) // two packages of a folder can import the same one
+	return slices.CompactFunc(out, func(a, b checks.Finding) bool { return same(a, b) == 0 })
 }
 
 // ofPath gives the element with the longest path that holds the file or folder p; nil for none.

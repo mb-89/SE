@@ -52,7 +52,13 @@ func (r reader) reads(test, table string) bool {
 	}
 	from := []string{file}
 	if Language(file) == "go" { // the package shares its code
-		from = goFiles(r.x, dir)
+		names, _ := r.x.Files.List(dir)
+		from = nil
+		for _, n := range names {
+			if path.Ext(n) == ".go" {
+				from = append(from, path.Join(dir, n))
+			}
+		}
 	}
 	for _, p := range from {
 		text, ok := r.texts[p]
@@ -71,18 +77,6 @@ func (r reader) reads(test, table string) bool {
 		}
 	}
 	return false
-}
-
-// goFiles gives the Go files of the folder.
-func goFiles(x sio.IO, dir string) []string {
-	names, _ := x.Files.List(dir)
-	var out []string
-	for _, n := range names {
-		if path.Ext(n) == ".go" {
-			out = append(out, path.Join(dir, path.Base(n)))
-		}
-	}
-	return out
 }
 
 // subtest gives the name that Go gives a sub-test (testing.T.Run): a blank becomes _, and what does not print its escape.
