@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -54,13 +55,13 @@ func (t *checkRun) languages() []string {
 var needsC = regexp.MustCompile(`(?m)^(?:import\s+|\s+)"C"\s*(?://.*|/\*.*)?$`)
 
 // newLanguage gives the finding of a file whose language the project does not name.
-func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	named := t.languages()
 	if len(named) == 0 || items.Planted(p) {
 		return nil
 	}
-	is := func(l, why string) []Finding {
-		return []Finding{{Line: 1, Cause: why + ", and the languages of this project are " + strings.Join(named, ", "),
+	is := func(l, why string) []store.Finding {
+		return []store.Finding{{Line: 1, Cause: why + ", and the languages of this project are " + strings.Join(named, ", "),
 			Remedy: "write it in one of these; or let the person decide, record the decision and add " + l + " to the setting " + languagesKey}}
 	}
 	ls := languagesOf(p)

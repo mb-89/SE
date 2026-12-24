@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
@@ -21,21 +23,21 @@ import (
 // old says of each finding of the rule r in the file p whether the project had its place at the last push. nil: the rule asks
 // no such thing, or its level in force stops no push. A place that moved to another file is old while the changed files hold no
 // more of its kind than they did.
-func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []bool {
+func (t *checkRun) old(r rule, severity, p string, b []byte, found []store.Finding) []bool {
 	if r.places == nil || len(found) == 0 || !stops(severity) {
 		return nil
 	}
 	t.Rests.Git = true
 	was, err := t.past()
 	if err != nil {
-		t.miss(r.id, err)
+		t.Miss(r.id, err)
 	}
 	if was == nil {
 		return nil
 	}
 	unread := false // a file of now that does not read can hold a new place
 	count := func(run *checkRun, p string, by int, n map[string]int) {
-		b, err := run.read(p)
+		b, err := run.Read(p)
 		if err != nil {
 			unread = unread || run == t && !errors.Is(err, sio.ErrNotFound)
 			return
@@ -72,7 +74,7 @@ var number = regexp.MustCompile(`\d+`)
 
 // byText are the places of a rule whose finding is about one line: the text of the line, and the cause without its numbers, for
 // a cause can name another line.
-func byText(_ *checkRun, _ string, b []byte, found []Finding) []string {
+func byText(_ *checkRun, _ string, b []byte, found []store.Finding) []string {
 	lines := strings.Split(string(b), "\n")
 	out := make([]string, len(found))
 	for i, f := range found {
@@ -85,7 +87,7 @@ func byText(_ *checkRun, _ string, b []byte, found []Finding) []string {
 }
 
 // byCause are the places of a rule whose cause names the thing itself, such as an entry of a contract.
-func byCause(_ *checkRun, _ string, _ []byte, found []Finding) []string {
+func byCause(_ *checkRun, _ string, _ []byte, found []store.Finding) []string {
 	out := make([]string, len(found))
 	for i, f := range found {
 		out[i] = f.Cause
@@ -94,7 +96,7 @@ func byCause(_ *checkRun, _ string, _ []byte, found []Finding) []string {
 }
 
 // byFile is the place of a rule about a whole file: each change of the file makes a new one.
-func byFile(_ *checkRun, _ string, b []byte, found []Finding) []string {
+func byFile(_ *checkRun, _ string, b []byte, found []store.Finding) []string {
 	out := byCause(nil, "", nil, found)
 	for i := range out {
 		out[i] += "\x00" + keep.LF(string(b)) // Git gives the line ends of the system to each checkout
@@ -103,7 +105,7 @@ func byFile(_ *checkRun, _ string, b []byte, found []Finding) []string {
 }
 
 // byItem is the place of a rule about the item in the file: its ID. The cause can name another file, which can move.
-func byItem(_ *checkRun, _ string, b []byte, found []Finding) []string {
+func byItem(_ *checkRun, _ string, b []byte, found []store.Finding) []string {
 	out := make([]string, len(found))
 	for i := range out {
 		out[i] = vc.NormalID(vc.ItemID(b))
@@ -153,7 +155,7 @@ func (t *checkRun) past() (*checkRun, error) {
 		t.headID = head
 	}
 	if t.pushedAt != t.headID {
-		rev, doubt, err := lastPush(t.X)
+		rev, doubt, err := trace.LastPush(t.X)
 		if err != nil {
 			return nil, err
 		}
@@ -178,7 +180,7 @@ func (t *checkRun) past() (*checkRun, error) {
 	x.Files = f
 	was := newRun(x)
 	was.before = &f
-	was.Listed = slices.Compact(slices.Sorted(slices.Values(append(t.tree(), f.changed...)))) // a file that came since does not read
+	was.Listed = slices.Compact(slices.Sorted(slices.Values(append(t.Tree(), f.changed...)))) // a file that came since does not read
 	t.was[rev] = was
 	return was, nil
 }

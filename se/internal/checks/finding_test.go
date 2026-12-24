@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"se/internal/checks/boundary"
+	"se/internal/checks/store"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/hubkit"
@@ -35,13 +36,13 @@ func everyFinding(t *testing.T) map[string][]msg.Finding {
 		t.Fatalf("boundary.Git: %v", err)
 	}
 	out["VC1.3 boundary"] = b
-	rules := mapsKeys(levels())
+	rules := mapsKeys(store.Levels())
 	slices.Sort(rules)
 	for _, rule := range rules {
-		if _, ok := Expectation(rule); !ok || levels()[rule] == "off" { // a rule of another element, which shapes its findings itself
+		if _, ok := store.Expectation(rule); !ok || store.Levels()[rule] == "off" { // a rule of another element, which shapes its findings itself
 			continue
 		}
-		f, err := Shape(Finding{Rule: rule, Path: "docs/a.md", Line: 3, Severity: levels()[rule],
+		f, err := store.Shape(store.Finding{Rule: rule, Path: "docs/a.md", Line: 3, Severity: store.Levels()[rule],
 			Cause: "a planted cause of " + rule, Remedy: "a planted remedy of " + rule})
 		if err != nil {
 			t.Errorf("Shape of %s: %v", rule, err)
@@ -102,7 +103,7 @@ func fixtureOf(f msg.Finding) string {
 func TestEveryRuleHasAnExpectation(t *testing.T) {
 	n := 0
 	for _, r := range fileRules(nil) {
-		if e, ok := Expectation(r.id); !ok || strings.TrimSpace(e) == "" {
+		if e, ok := store.Expectation(r.id); !ok || strings.TrimSpace(e) == "" {
 			t.Errorf("the rule %s has no expectation", r.id)
 		}
 		n++
@@ -110,9 +111,9 @@ func TestEveryRuleHasAnExpectation(t *testing.T) {
 	if n < 10 {
 		t.Errorf("%d rules of files", n)
 	}
-	_, err := Shape(Finding{Rule: "zzz-999", Path: "a", Severity: "error", Cause: "c", Remedy: "r"})
+	_, err := store.Shape(store.Finding{Rule: "zzz-999", Path: "a", Severity: "error", Cause: "c", Remedy: "r"})
 	kit.Refused(t, err)
-	if _, err := Shape(Finding{Rule: "chk-030", Path: "a"}); err == nil {
+	if _, err := store.Shape(store.Finding{Rule: "chk-030", Path: "a"}); err == nil {
 		t.Errorf("a closed finding (no cause) is shaped")
 	}
 }
@@ -131,11 +132,11 @@ func TestIDRule(t *testing.T) {
 		{"chk-041", "", 0, "", "chk-041"},
 		{"chk-002", "docs/plan.md", 14, "f99", "chk-002@docs/plan.md#f99"},
 	} {
-		if got := ID(c.rule, c.p, c.line, c.part); got != c.want {
+		if got := store.ID(c.rule, c.p, c.line, c.part); got != c.want {
 			t.Errorf("ID(%q, %q, %d, %q) = %q; want %q", c.rule, c.p, c.line, c.part, got, c.want)
 		}
 	}
-	f := New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
+	f := store.New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	if f.ID != "chk-002@docs/plan.md:14" || f.Link != "se help chk-002" || kit.Check(t, &f) != nil {
 		t.Errorf("New: %+v %v", f, kit.Check(t, &f))
 	}
@@ -143,7 +144,7 @@ func TestIDRule(t *testing.T) {
 
 // T5: a write refuses a finding out of the shape and two findings with one id; nothing is written.
 func TestAWriteRefusesABrokenFinding(t *testing.T) {
-	good := New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
+	good := store.New("chk-002", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	noExpectation := good
 	noExpectation.ID, noExpectation.Expectation = "chk-002@docs/plan.md:15", ""
 	for name, fs := range map[string][]msg.Finding{
@@ -152,7 +153,7 @@ func TestAWriteRefusesABrokenFinding(t *testing.T) {
 	} {
 		h := hubkit.New(t, "sentinel")
 		kit.Refused(t, publish(h.Port(), fs))
-		if v := h.Read(FindingsName); v.Provided {
+		if v := h.Read(store.FindingsName); v.Provided {
 			t.Errorf("%s: findings/sentinel is written", name)
 		}
 	}
@@ -162,11 +163,11 @@ func TestAWriteRefusesABrokenFinding(t *testing.T) {
 // gets a part from a hash; the two parts must differ, or the set is refused (live: chk-031 in board-export/work.md).
 func TestShapeAllKeepsEachIDOnce(t *testing.T) {
 	cause := "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100)."
-	var fs []Finding
+	var fs []store.Finding
 	for _, line := range []int{10, 10, 20, 20} {
-		fs = append(fs, Finding{Rule: "chk-031", Severity: "warning", Path: "board-export/work.md", Line: line, Cause: cause})
+		fs = append(fs, store.Finding{Rule: "chk-031", Severity: "warning", Path: "board-export/work.md", Line: line, Cause: cause})
 	}
-	out, err := ShapeAll(fs)
+	out, err := store.ShapeAll(fs)
 	if err != nil {
 		t.Fatal(err)
 	}

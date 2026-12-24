@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/checks/testfile"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -225,8 +225,8 @@ func droppable(x sio.IO) []learn.Command {
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).
 func switchable() []string {
 	var rules []string
-	for k := range checks.Settings() {
-		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !checks.OwnFault(id) {
+	for k := range store.Settings() {
+		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !store.OwnFault(id) {
 			rules = append(rules, id)
 		}
 	}

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/io/clock"
 )
@@ -42,7 +42,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		if err := g.CheckoutNew("work/P1"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := checks.Looks(x); err != nil { // SE looked at the project here first
+		if _, err := trace.Looks(x); err != nil { // SE looked at the project here first
 			t.Fatal(err)
 		}
 		seed("docs/use-cases.md", "- UC1: a person sleeps beside the pump\n")
@@ -51,7 +51,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 			t.Fatalf("flow %v, an open look: %+v", flow, a)
 		}
 		x.Env = map[string]string{"SE_CHAT": "c1"}
-		if a := checks.Fits(x, []string{"R1", "--why", "quiet is quiet"}); a.Kind != cli.Done {
+		if a := trace.Fits(x, []string{"R1", "--why", "quiet is quiet"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
 		a := Push(x, schema(), "")
@@ -65,7 +65,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 			t.Errorf("the push to main: %+v", a)
 		}
 		x.Env = map[string]string{}
-		if a := checks.Fits(x, []string{"--yes"}); a.Kind != cli.Done {
+		if a := trace.Fits(x, []string{"--yes"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
 		if a := Push(x, schema(), ""); a.Kind != cli.Done {

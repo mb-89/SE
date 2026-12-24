@@ -7,12 +7,12 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/store"
 	sio "se/internal/io"
 )
 
 // openIDs gives the ids of the tests with an open finding that waits for a pass.
-func openIDs(open []checks.Finding) []string {
+func openIDs(open []store.Finding) []string {
 	var out []string
 	for _, f := range open {
 		if Waits(f.Rule) {
@@ -89,7 +89,7 @@ func settled(reason string) bool {
 // KeepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
 // nothing of is reported again. A measurement that did not run stays open until its test ran and measured.
 func KeepFindings(x sio.IO, o Outcome) error {
-	open, err := checks.Open(x)
+	open, err := store.Open(x)
 	if err != nil {
 		return err
 	}
@@ -149,5 +149,5 @@ func KeepFindings(x sio.IO, o Outcome) error {
 			closed = append(closed, api.Closed(f.Rule, f.Path))
 		}
 	}
-	return checks.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), measuring(o.Tests, o.skipped), kept))
+	return store.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), measuring(o.Tests, o.skipped), kept))
 }

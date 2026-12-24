@@ -10,6 +10,8 @@ import (
 	"se/internal/atonce"
 	"se/internal/checks/errshape"
 	"se/internal/checks/issuerefs"
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	"se/internal/msg"
 )
 
@@ -17,16 +19,16 @@ import (
 type early struct {
 	path  string
 	text  []byte
-	prose func() []Finding
+	prose func() []store.Finding
 	refs  func() []msg.Finding
 	doors func() map[string]errshape.Door
 	ahead bool     // nodes is worked out
 	needs []string // the places of the requirements, which nodes rests on
-	nodes []Node
+	nodes []trace.Node
 }
 
 func readEarly(p string, b []byte) *early {
-	return &early{path: p, text: b, prose: sync.OnceValue(func() []Finding { return Prose(b) }),
+	return &early{path: p, text: b, prose: sync.OnceValue(func() []store.Finding { return Prose(b) }),
 		refs:  sync.OnceValue(func() []msg.Finding { return issuerefs.Check(p, b) }),
 		doors: sync.OnceValue(func() map[string]errshape.Door { return errshape.Doors(p, b) })}
 }
@@ -39,7 +41,7 @@ func (t *checkRun) ahead(ps, needs []string) map[string]*early {
 	got := make([]*early, len(ps))
 	atonce.Each(len(ps), func(i int) {
 		p := ps[i]
-		b, err := t.read(p)
+		b, err := t.Read(p)
 		if err != nil {
 			return
 		}
@@ -55,7 +57,7 @@ func (t *checkRun) ahead(ps, needs []string) map[string]*early {
 		if strings.HasPrefix(p, "se/") && isGo(p) {
 			a.doors()
 		}
-		a.nodes, a.needs, a.ahead = nodesOf(p, b, needs), needs, true
+		a.nodes, a.needs, a.ahead = trace.NodesOf(p, b, needs), needs, true
 	})
 	out := make(map[string]*early, len(ps))
 	for i, a := range got {
@@ -79,9 +81,9 @@ func (t *checkRun) told(p string, b []byte) *early {
 }
 
 // nodesIn gives what the file p with the text b gives to the trace.
-func (t *checkRun) nodesIn(p string, b []byte) []Node {
-	if a := t.told(p, b); a.ahead && slices.Equal(a.needs, t.needs()) {
+func (t *checkRun) nodesIn(p string, b []byte) []trace.Node {
+	if a := t.told(p, b); a.ahead && slices.Equal(a.needs, t.Needs()) {
 		return a.nodes
 	}
-	return nodesOf(p, b, t.needs())
+	return trace.NodesOf(p, b, t.Needs())
 }

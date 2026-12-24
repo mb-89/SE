@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -78,7 +79,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	unseen := 0
 	if far.ID != "" {
-		var lost []checks.Finding
+		var lost []store.Finding
 		lost, unseen, err = checks.LostInJoins(x, checks.Span{Remote: remote, From: far.ID, To: head.ID})
 		if err != nil {
 			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+gitwords.Line(err)+")", "se push again")

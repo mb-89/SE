@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"se/internal/checks/trace"
 	"se/internal/state"
 )
 
@@ -18,7 +19,7 @@ func TestItems(t *testing.T) {
 		"tests/a.py":  "# serves: F11\ndef test_a():\n    pass\n",
 		"ch3/note.md": "# no front matter\n",
 	})
-	got, err := Items(x)
+	got, err := trace.Items(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,8 +27,8 @@ func TestItems(t *testing.T) {
 		{ID: "S3.1", Kind: "story", Path: "ch2/S31.md"},
 		{ID: "F11", Kind: "requirement", Path: "ch3/F.md", Traces: []string{"S3.1"}},
 		{ID: "DEC3", Kind: "decision", Gate: "G3", Path: "g/DEC3.md", Traces: []string{"F11.b"}},
-		{ID: "src/a.py", Kind: kindCode, Path: "src/a.py", Traces: []string{"DEC3"}},
-		{ID: "tests/a.py::test_a", Kind: kindTest, Path: "tests/a.py", Traces: []string{"F11"}},
+		{ID: "src/a.py", Kind: trace.KindCode, Path: "src/a.py", Traces: []string{"DEC3"}},
+		{ID: "tests/a.py::test_a", Kind: trace.KindTest, Path: "tests/a.py", Traces: []string{"F11"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)

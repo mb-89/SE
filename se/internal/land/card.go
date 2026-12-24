@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -65,7 +65,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
 		}
 	}
-	moves, err := checks.BacklogMoves(x, to.from, work)
+	moves, err := trace.BacklogMoves(x, to.from, work)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read what "+work+" does to the backlog ("+gitwords.Line(err)+")", "se push again")
 	}

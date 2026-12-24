@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"se/internal/checks/store"
 	"se/internal/io/files"
 	"se/internal/io/watch"
 )
@@ -59,7 +60,7 @@ func TestATextThatChangesAfterItWasReadAhead(t *testing.T) {
 	const p = "docs/a.md"
 	x := ruleWorld(t, map[string]string{p: "---\nid: A\nkind: note\n---\n\nWe leverage it.\n"})
 	r := newRun(x)
-	r.early = r.ahead([]string{p}, r.needs())
+	r.early = r.ahead([]string{p}, r.Needs())
 	if r.early[p] == nil || len(r.early[p].prose()) == 0 || len(r.early[p].nodes) == 0 {
 		t.Fatalf("read ahead: %+v; want a finding and a node", r.early[p])
 	}
@@ -69,7 +70,7 @@ func TestATextThatChangesAfterItWasReadAhead(t *testing.T) {
 	now := []byte("---\nid: B\nkind: note\n---\n\nWe use it.\n")
 	_ = x.Files.(*files.Fake).Seed(p, now)
 	res, err := r.checkAll("", []string{p}, true)
-	if err != nil || slices.ContainsFunc(res.Found, func(f Finding) bool { return f.Rule == "chk-011" }) {
+	if err != nil || slices.ContainsFunc(res.Found, func(f store.Finding) bool { return f.Rule == "chk-011" }) {
 		t.Errorf("%+v, %v; want no finding of the text before", res.Found, err)
 	}
 	if ns := r.nodesIn(p, now); len(ns) != 1 || ns[0].ID != "B" {

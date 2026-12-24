@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"cmp"
@@ -30,7 +30,7 @@ type ServingTest struct {
 	Hash     string
 }
 
-func hashOf(s string) string {
+func HashOf(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
 }
@@ -46,7 +46,7 @@ var (
 
 // testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
-func testAt(p string) *regexp.Regexp {
+func TestAt(p string) *regexp.Regexp {
 	switch path.Ext(p) {
 	case ".go":
 		return goTestAt
@@ -66,18 +66,18 @@ type span struct {
 
 // testsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
 // single tests is one test.
-func testsIn(p string, b []byte) []ServingTest {
+func TestsIn(p string, b []byte) []ServingTest {
 	if !testfile.Is(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	marked := map[int][]string{} // line -> the ids it names
 	for i, l := range lines {
-		for _, v := range comments([]byte(l), "serves", "traces") {
-			marked[i] = append(marked[i], ids(v)...)
+		for _, v := range Comments([]byte(l), "serves", "traces") {
+			marked[i] = append(marked[i], IDs(v)...)
 		}
 	}
-	at := testAt(p)
+	at := TestAt(p)
 	var tests []span
 	for i := 0; at != nil && i < len(lines); i++ {
 		if m := at.FindStringSubmatch(lines[i]); m != nil {
@@ -91,7 +91,7 @@ func testsIn(p string, b []byte) []ServingTest {
 		for _, i := range slices.Sorted(maps.Keys(marked)) {
 			all = append(all, marked[i]...)
 		}
-		return []ServingTest{{ID: p, Serves: all, Hash: hashOf(string(b))}}
+		return []ServingTest{{ID: p, Serves: all, Hash: HashOf(string(b))}}
 	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
@@ -119,7 +119,7 @@ func testsIn(p string, b []byte) []ServingTest {
 				own += "\n" + c.text
 			}
 		}
-		t.Hash = hashOf(own + "\n" + strings.Join(file, ","))
+		t.Hash = HashOf(own + "\n" + strings.Join(file, ","))
 		out = append(out, t)
 	}
 	return out
@@ -244,7 +244,7 @@ func (t Node) ran(id string) bool {
 		return true
 	}
 	name, ok := strings.CutPrefix(id, t.Path+"::")
-	if !ok || testAt(t.Path) != jsTestAt {
+	if !ok || TestAt(t.Path) != jsTestAt {
 		return ok && t.Name == "" // a file that is one test: each result of the file
 	}
 	if name == t.Name || strings.HasSuffix(name, " "+t.Name) {

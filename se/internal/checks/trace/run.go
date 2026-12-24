@@ -1,8 +1,9 @@
-package checks
+package trace
 
 import (
 	"cmp"
 	"errors"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
@@ -25,7 +26,7 @@ type Run struct {
 	Texts   map[string][]byte   // the files that the run holds, read once
 	differs map[string][]string // the files that differ now from a commit (since)
 	asked   map[string]bool     // the IDs that the index was asked for
-	known   map[string]bool     // those that the project holds
+	Known   map[string]bool     // those that the project holds
 	Twice   map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
 	Kinds   map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	Index   error               // why the index did not answer; nil: it did
@@ -60,7 +61,7 @@ type Rests struct {
 // NewRun gives a run on x.
 func NewRun(x sio.IO) *Run {
 	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents
-	return &Run{X: x, Texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, Kinds: map[string]bool{},
+	return &Run{X: x, Texts: map[string][]byte{}, asked: map[string]bool{}, Known: map[string]bool{}, Kinds: map[string]bool{},
 		Twice: map[string][]string{}, Project: &Project{}}
 }
 
@@ -71,7 +72,7 @@ type Missed struct {
 }
 
 // missing gives all with the rules that did not check for the missing input n: one entry for each input, and each rule once in it.
-func missing(all []Missed, n sio.NotChecked, rules ...string) []Missed {
+func Missing(all []Missed, n sio.NotChecked, rules ...string) []Missed {
 	i := slices.IndexFunc(all, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
 		i, all = len(all), append(all, Missed{NotChecked: n})
@@ -85,7 +86,7 @@ func missing(all []Missed, n sio.NotChecked, rules ...string) []Missed {
 }
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
-func (t *Run) se() bool {
+func (t *Run) IsSE() bool {
 	if t.mode == "" {
 		t.mode = state.Mode(t.X)
 	}
@@ -93,12 +94,12 @@ func (t *Run) se() bool {
 }
 
 // steps gives the steps of the process model.
-func (t *Run) steps() []state.Step {
+func (t *Run) Steps() []state.Step {
 	if !t.Project.read {
 		t.Project.read = true
 		var err error
 		if t.model, err = state.Model(t.X.Files, t.X.VCS); !errors.As(err, &t.Fault) {
-			t.miss("", err)
+			t.Miss("", err)
 		}
 	}
 	if t.Fault.Path != "" { // with no steps, the rules on their outputs find nothing: that is no "nothing wrong"
@@ -111,17 +112,17 @@ func (t *Run) steps() []state.Step {
 
 // needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
 // process.
-func (t *Run) needs() []string {
-	if !t.se() {
+func (t *Run) Needs() []string {
+	if !t.IsSE() {
 		return nil
 	}
-	return wstate.Needs(t.outputs())
+	return wstate.Needs(t.Outputs())
 }
 
 // outputs gives what the outputs of the steps must hold.
-func (t *Run) outputs() []msg.Hold {
+func (t *Run) Outputs() []msg.Hold {
 	var holds []msg.Hold
-	for _, s := range t.steps() {
+	for _, s := range t.Steps() {
 		holds = append(holds, s.Holds...)
 	}
 	return holds
@@ -129,7 +130,7 @@ func (t *Run) outputs() []msg.Hold {
 
 // miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
 // stops the run. A nil error is no miss.
-func (t *Run) miss(rule string, err error) {
+func (t *Run) Miss(rule string, err error) {
 	var n sio.NotChecked
 	switch {
 	case err == nil:
@@ -143,11 +144,11 @@ func (t *Run) miss(rule string, err error) {
 
 // leave notes that rule did not check, for the missing input n.
 func (t *Run) leave(rule string, n sio.NotChecked) {
-	t.Missed = missing(t.Missed, n, rule)
+	t.Missed = Missing(t.Missed, n, rule)
 }
 
 // read gives the bytes of p: from the run when it read them, else from the files port.
-func (t *Run) read(p string) ([]byte, error) {
+func (t *Run) Read(p string) ([]byte, error) {
 	if b, ok := t.Texts[p]; ok {
 		return b, nil
 	}
@@ -158,7 +159,7 @@ func (t *Run) read(p string) ([]byte, error) {
 const batch = 5000
 
 // look asks the index for the IDs that it was not asked for yet.
-func (t *Run) look(ids []string) {
+func (t *Run) Look(ids []string) {
 	var ask []string
 	for _, id := range ids {
 		if id != "" && !t.asked[id] {
@@ -172,11 +173,11 @@ func (t *Run) look(ids []string) {
 		}
 		got, err := items.AskIDs(t.X.Hub, sentinelname.ModuleName, part)
 		if err != nil {
-			t.Index = t.noIndex(err)
+			t.Index = t.NoIndex(err)
 			return
 		}
 		for _, id := range got.Known {
-			t.known[id] = true
+			t.Known[id] = true
 		}
 		for _, k := range got.Kinds {
 			t.Kinds[k] = true
@@ -188,8 +189,8 @@ func (t *Run) look(ids []string) {
 }
 
 // noIndex is the missing input of a rule that asked the item index and got err.
-func (t *Run) noIndex(err error) error {
-	if !t.se() { // no program keeps an index there: to run it again gives the same
+func (t *Run) NoIndex(err error) error {
+	if !t.IsSE() { // no program keeps an index there: to run it again gives the same
 		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.X.VCS)}
 	}
 	cause, _, _ := strings.Cut(err.Error(), "\n")
@@ -197,14 +198,14 @@ func (t *Run) noIndex(err error) error {
 	if errors.As(err, &r) {
 		cause = r.Cause
 	}
-	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err), Later: true}
+	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: store.RemedyOf(err), Later: true}
 }
 
 // tree gives the paths of the project's files, read once per run.
-func (t *Run) tree() []string {
+func (t *Run) Tree() []string {
 	if t.Listed == nil {
 		ps, err := Tree(t.X.VCS)
-		t.miss("", err)
+		t.Miss("", err)
 		t.Listed = ps
 	}
 	return slices.DeleteFunc(slices.Clone(t.Listed), items.Planted)
@@ -225,7 +226,7 @@ func (t *Run) since(base string) ([]string, error) {
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
 func Tree(g sio.VersionControl) ([]string, error) {
-	changed, first, err := sinceHead(g)
+	changed, first, err := SinceHead(g)
 	if err != nil || first {
 		return changed, err
 	}
@@ -238,7 +239,7 @@ func Tree(g sio.VersionControl) ([]string, error) {
 
 // sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
 // file Git would track. A folder with no repository gives sio.NotChecked.
-func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
+func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
 	if err == nil {
 		return changed, false, nil
@@ -256,21 +257,21 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 }
 
 // document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
-func (t *Run) document(p string) string {
+func (t *Run) Document(p string) string {
 	t.Rests.Links = append(t.Rests.Links, p)
-	text, _ := t.read(p)
+	text, _ := t.Read(p)
 	return string(text)
 }
 
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
-func (t *Run) shaped(p string, b []byte) (doc string, ok bool) {
-	return wstate.Traced(t.outputs(), p, string(b), t.document)
+func (t *Run) Shaped(p string, b []byte) (doc string, ok bool) {
+	return wstate.Traced(t.Outputs(), p, string(b), t.Document)
 }
 
 // gone gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
 // and no document of the process defines it. A part of an item without parts is the item (R1.a). With no index nothing is
 // gone.
-func (t *Run) gone(ids []string) []string {
+func (t *Run) Gone(ids []string) []string {
 	var out []string
 	for _, id := range ids {
 		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(out, id) {
@@ -280,19 +281,19 @@ func (t *Run) gone(ids []string) []string {
 	if len(out) == 0 {
 		return nil
 	}
-	asks := append(traceIDs(out), wholeIDs(out)...)
+	asks := append(TraceIDs(out), WholeIDs(out)...)
 	t.Rests.IDs = append(t.Rests.IDs, asks...)
-	if t.look(asks); t.Index != nil {
+	if t.Look(asks); t.Index != nil {
 		return nil
 	}
 	return slices.DeleteFunc(out, func(id string) bool {
-		if slices.ContainsFunc(traceIDs([]string{id}), func(id string) bool { return t.known[id] }) {
+		if slices.ContainsFunc(TraceIDs([]string{id}), func(id string) bool { return t.Known[id] }) {
 			return true
 		}
-		if w := wholeIDs([]string{id}); len(w) > 0 && t.known[w[0]] && !t.known[w[1]] {
+		if w := WholeIDs([]string{id}); len(w) > 0 && t.Known[w[0]] && !t.Known[w[1]] {
 			return true
 		}
-		return wstate.Defines(t.outputs(), id, t.document)
+		return wstate.Defines(t.Outputs(), id, t.Document)
 	})
 }
 
@@ -318,7 +319,7 @@ func AskOwner(x sio.IO, what string) (Told, bool) {
 }
 
 // lineOf is the line of the first s in b, or 0.
-func lineOf(b []byte, s string) int {
+func LineOf(b []byte, s string) int {
 	i := strings.Index(string(b), s)
 	if i < 0 {
 		return 0
@@ -327,23 +328,23 @@ func lineOf(b []byte, s string) int {
 }
 
 // codePath is the path of the one finding for all code of a project with no item.
-const codePath = "the code"
+const CodePath = "the code"
 
 // noItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
-const noItemHas = ", and no item has the ID"
+const NoItemHas = ", and no item has the ID"
 
 // publishTrace writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
 // what nothing needs any more, and as bare the files that trace to nothing, as their open findings say. The status counts them (S).
-func publishTrace(x sio.IO, g *graph, open []Look) error {
-	p, err := portOf(x)
+func Publish(x sio.IO, g *Graph, open []Look) error {
+	p, err := store.PortOf(x)
 	if p == nil || err != nil {
 		return err
 	}
-	bare, err := openAt(x, string(errid.TraceNothing))
+	bare, err := store.OpenAt(x, string(errid.TraceNothing))
 	if err != nil {
 		return err
 	}
-	tr := traceOf(g, open)
+	tr := Message(g, open)
 	for _, f := range bare.Findings {
 		tr.Bare = append(tr.Bare, f.Path)
 	}
@@ -354,15 +355,15 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 
 // traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
 // needs any more as its orphans.
-func traceOf(g *graph, open []Look) *msg.Trace {
+func Message(g *Graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
 		Suspects: map[string][]string{}, Clipped: append([]string{}, g.clipped...)}
-	for _, u := range unneeded(g) {
+	for _, u := range NotNeeded(g) {
 		tr.Orphans = append(tr.Orphans, u.Node.ID)
 	}
-	for i, n := range g.nodes {
+	for i, n := range g.Nodes {
 		for _, e := range g.above[i] {
-			tr.Links[n.ID] = append(tr.Links[n.ID], g.nodes[e.to].ID)
+			tr.Links[n.ID] = append(tr.Links[n.ID], g.Nodes[e.to].ID)
 		}
 	}
 	for _, l := range open {
@@ -375,7 +376,7 @@ func traceOf(g *graph, open []Look) *msg.Trace {
 const TraceName = "trace/current"
 
 // setOfAll gives ps as a set.
-func setOfAll(ps []string) map[string]bool {
+func SetOfAll(ps []string) map[string]bool {
 	out := make(map[string]bool, len(ps))
 	for _, p := range ps {
 		out[p] = true

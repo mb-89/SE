@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"se/internal/checks/store"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -124,7 +124,7 @@ func TestGoAll(t *testing.T) {
 	if len(a.Warnings) != 1 || a.Exit != 1 || a.Warnings[0].Cause != "2 tests failed: a/a_test.go::TestA2, b/b_test.go::TestB" {
 		t.Fatalf("warnings %+v", a.Warnings)
 	}
-	o, _ := checks.Open(x)
+	o, _ := store.Open(x)
 	b, _ := json.Marshal(o.Findings)
 	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line":7`) || !strings.Contains(string(b), "TestB failed") {
 		t.Fatalf("findings %s", b)
@@ -136,7 +136,7 @@ func TestGoAll(t *testing.T) {
 		t.Fatalf("again: %+v", a)
 	}
 	// the errors close; both tests failed and then passed on the same files, so each has a note (CK3.4)
-	if o, _ := checks.Open(x); len(o.Findings) != 2 || o.Findings[0].Rule != FlakyRule || o.Findings[1].Rule != FlakyRule || o.Findings[0].Severity != "info" {
+	if o, _ := store.Open(x); len(o.Findings) != 2 || o.Findings[0].Rule != FlakyRule || o.Findings[1].Rule != FlakyRule || o.Findings[0].Severity != "info" {
 		t.Fatalf("closed: %+v", o)
 	}
 }

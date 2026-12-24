@@ -9,7 +9,9 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/checks/errshape"
+	"se/internal/checks/store"
 	"se/internal/checks/testfile"
+	"se/internal/checks/trace"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -22,11 +24,11 @@ import (
 // checkRun is what the rules of one check run share beside the look at the project: the findings that it keeps, and what single rules
 // read once. It reads the files of the run; what a rule needs of the rest of the project, it asks the item index (items/ids).
 type checkRun struct {
-	*Run
+	*trace.Run
 	*project
-	doubt error           // why nobody knows the last push (past)
-	kept  []keptFile      // the findings the run keeps, written once at its end (flush)
-	stale map[string]bool // the I/O modules that were asked for, by name: whether the suite of each is stale
+	doubt error            // why nobody knows the last push (past)
+	kept  []store.KeptFile // the findings the run keeps, written once at its end (flush)
+	stale map[string]bool  // the I/O modules that were asked for, by name: whether the suite of each is stale
 	// ledger and changed are the taken IDs and the changed files for chk-026, read once per run
 	ledger  map[string]bool
 	changed map[string]bool
@@ -43,12 +45,12 @@ type checkRun struct {
 // project is what the rules need of the project, each part read at its first use. The owner of the findings keeps it from run to run,
 // until a file that it is read from changes (restsOn).
 type project struct {
-	base      *Project // what each look needs of it
-	languages []string // that the project names (languages.go); nil: not read
-	chat      string   // the chat of in
+	base      *trace.Project // what each look needs of it
+	languages []string       // that the project names (languages.go); nil: not read
+	chat      string         // the chat of in
 	in        *state.Layers
 	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
+	mods      []trace.Module                                 // the elements with a manifest: a module for each folder of their code
 	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
 	built     bool                                           // mods and errs are read
 	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
@@ -56,7 +58,7 @@ type project struct {
 	pushed   string
 	pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
-	mods0    []Module
+	mods0    []trace.Module
 	modsErr  error
 	modsRead bool
 	some     *bool // whether the project holds an item; nil while nobody asked
@@ -68,20 +70,20 @@ func newRun(x sio.IO) *checkRun { return runOn(x, newProject()) }
 
 // runOn gives a run on x that knows the project already.
 func runOn(x sio.IO, p *project) *checkRun {
-	t := &checkRun{Run: NewRun(x), project: p, stale: map[string]bool{}, was: map[string]*checkRun{}}
+	t := &checkRun{Run: trace.NewRun(x), project: p, stale: map[string]bool{}, was: map[string]*checkRun{}}
 	t.Run.Project = p.base
 	return t
 }
 
 func newProject() *project {
-	return &project{base: &Project{}, formats: resolve.BuiltinTable().Formats, errs: map[string]bool{},
+	return &project{base: &trace.Project{}, formats: resolve.BuiltinTable().Formats, errs: map[string]bool{},
 		doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
 // layers gives the settings in force in the chat.
 func (t *checkRun) layers(chat string) state.Layers {
 	if t.in == nil || t.chat != chat {
-		in := state.Read(t.X, Settings(), chat)
+		in := state.Read(t.X, store.Settings(), chat)
 		t.in, t.chat = &in, chat
 	}
 	return *t.in
@@ -96,7 +98,7 @@ func (t *checkRun) gather(ps []string) {
 		if !md && !testfile.Code(p) || items.Planted(p) {
 			continue
 		}
-		b, err := t.read(p)
+		b, err := t.Read(p)
 		if err != nil {
 			continue // checkFile tells it
 		}
@@ -105,36 +107,36 @@ func (t *checkRun) gather(ps []string) {
 			ids = append(ids, vc.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
-		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
+		ids = append(append(ids, trace.TraceIDs(to)...), trace.WholeIDs(to)...)
 	}
-	t.look(ids)
+	t.Look(ids)
 	if t.early == nil && t.costs == nil && len(ps) > 1 { // se check --cost asks for the time of each rule
-		t.early = t.ahead(ps, t.needs())
+		t.early = t.ahead(ps, t.Needs())
 	}
 }
 
 // didNot says whether rule did not check the file of now, for an input was not there.
 func (t *checkRun) didNot(rule string) bool {
-	return slices.ContainsFunc(t.Missed, func(m Missed) bool { return slices.Contains(m.Rules, rule) })
+	return slices.ContainsFunc(t.Missed, func(m trace.Missed) bool { return slices.Contains(m.Rules, rule) })
 }
 
 // holds says whether the project holds one of ids, for rule. ok is false when the index does not say: the rule then
 // did not check.
 func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
 	t.Rests.IDs = append(t.Rests.IDs, ids...)
-	t.look(ids)
+	t.Look(ids)
 	if t.Index != nil {
-		t.miss(rule, t.Index)
+		t.Miss(rule, t.Index)
 		return false, false
 	}
-	return slices.ContainsFunc(ids, func(id string) bool { return t.known[id] }), true
+	return slices.ContainsFunc(ids, func(id string) bool { return t.Known[id] }), true
 }
 
 // anItem says whether the project holds an item to trace to, for rule. ok is false when the index does not say: the rule then
 // did not check. A folder that is no SE project has no index, and counts as one that has some.
 func (t *checkRun) anItem(rule string) (some, ok bool) {
 	t.Rests.None = true
-	if !t.se() {
+	if !t.IsSE() {
 		return true, true
 	}
 	if t.some == nil {
@@ -145,9 +147,9 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 				t.some = &some
 				return some, true
 			}
-			t.Index = t.noIndex(err)
+			t.Index = t.NoIndex(err)
 		}
-		t.miss(rule, t.Index)
+		t.Miss(rule, t.Index)
 		return false, false
 	}
 	return *t.some, true
@@ -157,8 +159,8 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 // had it at the last push comes first: it keeps the ID.
 func (t *checkRun) same(rule, id string) []string {
 	t.Rests.Twice = vc.NormalID(id)
-	t.look([]string{id})
-	t.miss(rule, t.Index)
+	t.Look([]string{id})
+	t.Miss(rule, t.Index)
 	ps := t.Twice[vc.NormalID(id)]
 	if t.before != nil { // the index is that of today
 		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
@@ -174,7 +176,7 @@ func (t *checkRun) same(rule, id string) []string {
 	if err == nil && was == nil {
 		err = t.doubt
 	}
-	t.miss(rule, err)
+	t.Miss(rule, err)
 	if was == nil {
 		return ps
 	}
@@ -182,7 +184,7 @@ func (t *checkRun) same(rule, id string) []string {
 	old := func(p string) bool {
 		b, err := was.X.Files.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			t.miss(rule, err)
+			t.Miss(rule, err)
 		}
 		return err == nil && vc.NormalID(vc.ItemID(b)) == vc.NormalID(id)
 	}
@@ -200,13 +202,13 @@ func (t *checkRun) same(rule, id string) []string {
 
 // modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
 // read stops it. A project whose modules have a manifest each needs no list beside them: nothing is missing there.
-func (t *checkRun) modules(rule string) []Module {
+func (t *checkRun) modules(rule string) []trace.Module {
 	if !t.modsRead {
 		t.modsRead = true
-		t.mods0, t.modsErr = Modules(t.X.Files)
+		t.mods0, t.modsErr = trace.Modules(t.X.Files)
 	}
 	if none := errors.Is(t.modsErr, sio.ErrNotFound); !none || rule != "" && !(t.whole && len(t.elements()) > 0) {
-		t.miss(rule, t.modsErr)
+		t.Miss(rule, t.modsErr)
 	}
 	return slices.Clone(t.mods0)
 }
@@ -216,11 +218,11 @@ func (t *checkRun) modules(rule string) []Module {
 func (t *checkRun) serves() map[string]bool {
 	t.Rests.Uses = true
 	served := map[string]bool{}
-	for _, p := range t.tree() {
+	for _, p := range t.Tree() {
 		if !testfile.Code(p) {
 			continue
 		}
-		b, err := t.read(p)
+		b, err := t.Read(p)
 		if err != nil {
 			continue
 		}
@@ -234,8 +236,8 @@ func (t *checkRun) serves() map[string]bool {
 // servedBy gives the contract uses that the code b names in `serves:` lines.
 func servedBy(b []byte) []string {
 	var out []string
-	for _, l := range comments(b, "serves", "traces") {
-		out = append(out, ids(l)...)
+	for _, l := range trace.Comments(b, "serves", "traces") {
+		out = append(out, trace.IDs(l)...)
 	}
 	return out
 }
@@ -247,7 +249,7 @@ const manifestName = "module.yaml"
 // counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
 // manifest gives none. It reads these fields only: a manifest of a newer SE, with a key that this SE does not know, still
 // owns its code, or each file of the module would be a finding that is not true.
-func (t *checkRun) element(p string) []Module {
+func (t *checkRun) element(p string) []trace.Module {
 	b, err := t.X.Files.Read(p)
 	if err != nil {
 		return nil
@@ -264,11 +266,11 @@ func (t *checkRun) element(p string) []Module {
 		t.errs[errid.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)
-	out := []Module{{Name: m.Element, Folder: dir}}
+	out := []trace.Module{{Name: m.Element, Folder: dir}}
 	for _, c := range m.Code {
 		if root, ok := strings.CutSuffix(dir, c); ok {
 			for _, c := range m.Code {
-				out = append(out, Module{Name: m.Element, Folder: root + c})
+				out = append(out, trace.Module{Name: m.Element, Folder: root + c})
 			}
 			break
 		}
@@ -277,10 +279,10 @@ func (t *checkRun) element(p string) []Module {
 }
 
 // elements gives the modules of the tree's manifests, read once per run.
-func (t *checkRun) elements() []Module {
+func (t *checkRun) elements() []trace.Module {
 	if !t.built {
 		t.built = true
-		for _, p := range t.tree() {
+		for _, p := range t.Tree() {
 			if path.Base(p) == manifestName {
 				t.mods = append(t.mods, t.element(p)...)
 			}
@@ -291,12 +293,12 @@ func (t *checkRun) elements() []Module {
 
 // keep notes the findings of path p by the rules ids for the run's one write of the set (flush). One write per file
 // made a run quadratic: each read, checked and wrote the whole set (CK1.6).
-func (t *checkRun) keep(p string, ids []string, found []Finding) error {
-	shaped, err := ShapeAll(found)
+func (t *checkRun) keep(p string, ids []string, found []store.Finding) error {
+	shaped, err := store.ShapeAll(found)
 	if err != nil {
 		return err
 	}
-	t.kept = append(t.kept, keptFile{p: p, ids: ids, shaped: shaped})
+	t.kept = append(t.kept, store.KeptFile{Path: p, IDs: ids, Shaped: shaped})
 	return nil
 }
 
@@ -308,5 +310,5 @@ func (t *checkRun) flush(whole bool) error {
 	}
 	ks := t.kept
 	t.kept = nil
-	return keepAll(t.X, ks, whole)
+	return store.KeepAll(t.X, ks, whole)
 }

@@ -1,10 +1,11 @@
-package checks
+package trace
 
 import (
 	"fmt"
 	"path"
 	"slices"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/items"
 )
@@ -14,25 +15,25 @@ import (
 // graph.
 
 const (
-	testRule   = string(errid.TraceTestNotRequirement) // a test that names no requirement (F31.b)
-	servedRule = string(errid.TraceUnserved)           // a requirement that nothing serves (F57.a)
+	TestRule   = string(errid.TraceTestNotRequirement) // a test that names no requirement (F31.b)
+	ServedRule = string(errid.TraceUnserved)           // a requirement that nothing serves (F57.a)
 	// clippedRule is the rule that nothing in the work links to what is in the backlog (F53.c)
-	clippedRule = string(errid.TraceClipped)
+	ClippedRule = string(errid.TraceClipped)
 )
 
 // graphRule is one rule of the graph. Its findings have no severity: atLevel gives it.
 type graphRule struct {
 	id   string
-	find func(g *graph) []Finding
+	find func(g *Graph) []store.Finding
 }
 
 // graphRules are the rules of the graph; the open looks are a rule of their own, for they ask Git (looks).
 func graphRules() []graphRule {
-	return []graphRule{{testRule, testsWithoutRequirement}, {servedRule, unserved}, {clippedRule, linksIntoBacklog}}
+	return []graphRule{{TestRule, TestsWithoutRequirement}, {ServedRule, Unserved}, {ClippedRule, LinksIntoBacklog}}
 }
 
 // graphIDs are the IDs of the rules of the graph.
-func graphIDs() []string {
+func GraphIDs() []string {
 	var out []string
 	for _, r := range graphRules() {
 		out = append(out, r.id)
@@ -41,8 +42,8 @@ func graphIDs() []string {
 }
 
 // judged gives the findings of every rule of the graph.
-func (g *graph) judged() []Finding {
-	out := []Finding{}
+func (g *Graph) Judged() []store.Finding {
+	out := []store.Finding{}
 	for _, r := range graphRules() {
 		for _, f := range r.find(g) {
 			f.Rule = r.id
@@ -53,7 +54,7 @@ func (g *graph) judged() []Finding {
 }
 
 // perFile gives one finding for each file of the nodes, in the order of the graph, at the line of its first node.
-func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
+func perFile(nodes []Node, find func(ns []Node) store.Finding) []store.Finding {
 	by, order := map[string][]Node{}, []string{}
 	for _, n := range nodes {
 		if by[n.Path] == nil {
@@ -61,7 +62,7 @@ func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 		}
 		by[n.Path] = append(by[n.Path], n)
 	}
-	var out []Finding
+	var out []store.Finding
 	for _, p := range order {
 		f := find(by[p])
 		f.Path, f.Line = p, by[p][0].Line
@@ -72,21 +73,21 @@ func perFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 
 // linksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
 // matter: the graph does not hold what makes it.
-func linksIntoBacklog(g *graph) []Finding {
+func LinksIntoBacklog(g *Graph) []store.Finding {
 	if len(g.clipped) == 0 {
 		return nil
 	}
-	var out []Finding
-	for _, n := range g.nodes {
+	var out []store.Finding
+	for _, n := range g.Nodes {
 		for _, l := range n.On {
-			if _, _, ok := g.find(l.ID); ok || !g.inBacklog(l.ID) {
+			if _, _, ok := g.Find(l.ID); ok || !g.inBacklog(l.ID) {
 				continue
 			}
 			name, too := n.ID, ""
-			if n.ID != n.Path && n.Kind != kindTest { // an item can go into the backlog too, code and a test cannot
+			if n.ID != n.Path && n.Kind != KindTest { // an item can go into the backlog too, code and a test cannot
 				name, too = n.ID+" ("+n.Path+")", " backlog "+n.ID+" too,"
 			}
-			out = append(out, Finding{Path: n.Path, Line: n.Line, Cause: fmt.Sprintf("%s traces to %s, which is backlogged", name, l.ID),
+			out = append(out, store.Finding{Path: n.Path, Line: n.Line, Cause: fmt.Sprintf("%s traces to %s, which is backlogged", name, l.ID),
 				Remedy: "drop the link," + too + " or unbacklog " + l.ID})
 		}
 	}
@@ -96,11 +97,11 @@ func linksIntoBacklog(g *graph) []Finding {
 // testsWithoutRequirement is trace.test-not-requirement: the tests of a file with a trace line that name no requirement. A
 // test that names what the graph does not know is silent: chk-028 and nameless tell of it, and chk-035 of a contract use.
 // So is one that names an item of no kind, for it can be a requirement, and one with no line in a module, which is its trace.
-func testsWithoutRequirement(g *graph) []Finding {
+func TestsWithoutRequirement(g *Graph) []store.Finding {
 	names := func(n Node) (others []string, bare bool) {
 		for _, l := range n.On {
-			i, _, ok := g.find(l.ID)
-			if !ok || g.nodes[i].Kind == "" || g.requires(g.nodes[i].ID) {
+			i, _, ok := g.Find(l.ID)
+			if !ok || g.Nodes[i].Kind == "" || g.requires(g.Nodes[i].ID) {
 				return nil, false
 			}
 			others = append(others, l.ID)
@@ -108,18 +109,18 @@ func testsWithoutRequirement(g *graph) []Finding {
 		return others, true
 	}
 	var bare []Node
-	for _, n := range g.nodes {
-		if n.Kind != kindTest {
+	for _, n := range g.Nodes {
+		if n.Kind != KindTest {
 			continue
 		}
-		if len(n.On) == 0 && g.inModule != nil && g.inModule(n.Path) {
+		if len(n.On) == 0 && g.InModule != nil && g.InModule(n.Path) {
 			continue
 		}
 		if _, is := names(n); is {
 			bare = append(bare, n)
 		}
 	}
-	return perFile(bare, func(ns []Node) Finding {
+	return perFile(bare, func(ns []Node) store.Finding {
 		var said []string
 		for _, n := range ns {
 			s := n.Name
@@ -131,27 +132,27 @@ func testsWithoutRequirement(g *graph) []Finding {
 			}
 			said = append(said, s)
 		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, counted(len(ns), "test names", "tests name"), few(said)),
+		return store.Finding{Cause: fmt.Sprintf("%s: %s no requirement: %s", ns[0].Path, Counted(len(ns), "test names", "tests name"), few(said)),
 			Remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"}
 	})
 }
 
 // requires says whether a requirement has the ID, also when another item, such as a contract, has it too.
-func (g *graph) requires(id string) bool {
-	return slices.ContainsFunc(g.nodes, func(n Node) bool { return n.ID == id && n.Kind == items.KindRequirement })
+func (g *Graph) requires(id string) bool {
+	return slices.ContainsFunc(g.Nodes, func(n Node) bool { return n.ID == id && n.Kind == items.KindRequirement })
 }
 
 // unserved is trace.unserved: the requirements that no design, no code and no test names. While the project has none that
 // is served, it says nothing: the requirements come before the design.
-func unserved(g *graph) []Finding {
+func Unserved(g *Graph) []store.Finding {
 	var open []Node
 	some := false
-	for i, n := range g.nodes {
+	for i, n := range g.Nodes {
 		if n.Kind != items.KindRequirement {
 			continue
 		}
-		if slices.ContainsFunc(g.below[i], func(e edge) bool {
-			return e.why == whyServes && stage(g.nodes[e.to].Kind) > stage(items.KindRequirement)
+		if slices.ContainsFunc(g.below[i], func(e Edge) bool {
+			return e.why == WhyServes && stage(g.Nodes[e.to].Kind) > stage(items.KindRequirement)
 		}) {
 			some = true
 			continue
@@ -161,12 +162,12 @@ func unserved(g *graph) []Finding {
 	if !some {
 		return nil
 	}
-	return perFile(open, func(ns []Node) Finding {
+	return perFile(open, func(ns []Node) store.Finding {
 		var ids []string
 		for _, n := range ns {
 			ids = append(ids, n.ID)
 		}
-		return Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, counted(len(ns), "requirement has", "requirements have"), few(ids)),
+		return store.Finding{Cause: fmt.Sprintf("%s: %s no design, no code and no test: %s", ns[0].Path, Counted(len(ns), "requirement has", "requirements have"), few(ids)),
 			Remedy: "add serves: <id> to what serves it; or drop the requirement, or put it into the backlog"}
 	})
 }

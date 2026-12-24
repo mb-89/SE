@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/checks/takes"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -182,7 +183,7 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 	if err != nil {
 		return unchecked(err)
 	}
-	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
+	if fs = slices.DeleteFunc(fs, func(f store.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
 		if unseen > 0 {
 			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
 		}
@@ -226,17 +227,17 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return unchecked(err)
 	}
-	var stop []checks.Finding
+	var stop []store.Finding
 	var run checks.Result
 	if release {
 		if run, err = checks.Release(x); err != nil {
 			return unchecked(err)
 		}
-		o, err := checks.Open(x)
+		o, err := store.Open(x)
 		if err != nil {
 			return unchecked(err)
 		}
-		stop = slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return f.Severity == "info" })
+		stop = slices.DeleteFunc(o.Findings, func(f store.Finding) bool { return f.Severity == "info" })
 	} else {
 		r, err := checks.Blocking(x, files)
 		if err != nil {
@@ -245,7 +246,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 		stop, run = r.Blocking, r.Result
 	}
 	// what se push kept of its own failure does not stop the push that repairs it
-	stop = slices.DeleteFunc(stop, func(f checks.Finding) bool { return f.Rule == checks.FailRule })
+	stop = slices.DeleteFunc(stop, func(f store.Finding) bool { return f.Rule == store.FailRule })
 	if len(stop) == 0 {
 		return run.Tell(cli.Result(""))
 	}
@@ -261,7 +262,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 }
 
 // counts gives the findings by severity: "1 critical, 2 errors".
-func counts(fs []checks.Finding) string {
+func counts(fs []store.Finding) string {
 	var out []string
 	for _, s := range []string{"critical", "error", "warning"} {
 		n := 0
@@ -285,7 +286,7 @@ func counts(fs []checks.Finding) string {
 // stops while a file of SE was changed or is gone.
 func Machinery(x sio.IO) error {
 	_, f := state.Machinery(x)
-	return checks.Apply(x, []checks.Finding{f})
+	return store.Apply(x, []store.Finding{f})
 }
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.

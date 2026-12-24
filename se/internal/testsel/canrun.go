@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	"se/internal/errid"
 	"se/internal/gate"
 	sio "se/internal/io"
@@ -42,7 +42,7 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	if _, err := x.Files.Read(ownRepo); err == nil {
 		return nil
 	}
-	tree, err := checks.Tree(x.VCS)
+	tree, err := trace.Tree(x.VCS)
 	if err != nil {
 		return &NoRunner{Why: err.Error(), err: err}
 	}

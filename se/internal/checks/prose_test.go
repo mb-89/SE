@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -191,7 +192,7 @@ func TestProseTables(t *testing.T) {
 		"a fenced table":       {"```\n| port | 80 |\n| host | a |\n```\n", "", "", 0},
 		"no table":             {"|x| is the size of x.\n", "", "", 0},
 	} {
-		var found []Finding
+		var found []store.Finding
 		for _, f := range Prose([]byte(c.text)) {
 			if strings.HasPrefix(f.Cause, "SE.Tables") {
 				found = append(found, f)
@@ -207,7 +208,7 @@ func TestProseTables(t *testing.T) {
 			t.Errorf("%s: %+v; want line %d, %s, %s", name, found, c.line, c.cause, c.remedy)
 		}
 	}
-	if e, _ := Expectation("chk-031"); !strings.HasSuffix(e, "each table has a header row (Key and Value on a key-value table)") {
+	if e, _ := store.Expectation("chk-031"); !strings.HasSuffix(e, "each table has a header row (Key and Value on a key-value table)") {
 		t.Errorf("the expectation of the prose rule is %q", e)
 	}
 }
@@ -215,7 +216,7 @@ func TestProseTables(t *testing.T) {
 // CR-13 #829: a finding of chk-037 that Vale left on a prose file closes at the next check: no tool runs.
 func TestProseClosesToolFinding(t *testing.T) {
 	x, _ := proseWorld(t, "", "# A\n")
-	if err := Apply(x, []Finding{{Rule: "chk-037", Path: "docs/a.md", Severity: "warning", Cause: "Vale is not installed", Remedy: "r"}}); err != nil {
+	if err := store.Apply(x, []store.Finding{{Rule: "chk-037", Path: "docs/a.md", Severity: "warning", Cause: "Vale is not installed", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
 	if a := Check(x, []string{"docs/a.md"}); a.Result != "0 findings" {

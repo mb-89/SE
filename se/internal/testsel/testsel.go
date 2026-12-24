@@ -11,13 +11,14 @@ import (
 	"io"
 	"maps"
 	"path"
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
 	"time"
 
 	"se/internal/api"
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -479,7 +480,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	var again []string
 	if ask.All { // no hub, no findings: the end says so
-		open, _ := checks.Open(x)
+		open, _ := store.Open(x)
 		again = openIDs(open.Findings)
 	}
 	more.partly = len(ask.Cases) > 0
@@ -574,7 +575,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	switch {
 	case o.Failed > 0 || red != nil || len(listed.Red) > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
-	case checks.ExitsRed(x):
+	case trace.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
 	}
 	if len(missing) > 0 {

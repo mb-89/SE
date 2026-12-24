@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -15,7 +16,7 @@ import (
 // it reads the code of SE alone, which has no old place left.
 func TestANewRuleSparesTheOldPlaces(t *testing.T) {
 	for _, r := range fileRules(nil) {
-		if l := levels()[r.id]; (l == "error" || l == "critical") && r.places == nil && r.id != ErrRule {
+		if l := store.Levels()[r.id]; (l == "error" || l == "critical") && r.places == nil && r.id != ErrRule {
 			t.Errorf("the rule %s stops a push for what stood in the project before it: give it places (olds.go)", r.id)
 		}
 	}

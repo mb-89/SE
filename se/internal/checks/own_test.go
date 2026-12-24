@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/checks/trace"
 )
 
 // SE is an SE project like any other: its own trace, and nothing in its code that asks whether the project is SE.
@@ -53,21 +55,21 @@ func noTestYet() map[string]string {
 // serve is linked to them.
 // serves: F31.b
 func TestTheTraceOfSE(t *testing.T) {
-	var all []Node
-	inOwn(t, hasNodes, func(p string, b []byte) { all = append(all, nodesOf(p, b, nil)...) })
-	vs, _ := verdicts(newGraph(all), nil)
+	var all []trace.Node
+	inOwn(t, trace.HasNodes, func(p string, b []byte) { all = append(all, trace.NodesOf(p, b, nil)...) })
+	vs, _ := trace.Verdicts(trace.NewGraph(all), nil)
 	for _, id := range []string{"F1", "F10", "Q5"} {
-		if i := slices.IndexFunc(vs, func(v ReqVerdict) bool { return v.Req.ID == id }); i < 0 ||
-			!slices.ContainsFunc(vs[i].Tests, func(s string) bool { return strings.HasPrefix(s, "se/tests/cases/") && CaseOf(s) != "" }) {
+		if i := slices.IndexFunc(vs, func(v trace.ReqVerdict) bool { return v.Req.ID == id }); i < 0 ||
+			!slices.ContainsFunc(vs[i].Tests, func(s string) bool { return strings.HasPrefix(s, "se/tests/cases/") && trace.CaseOf(s) != "" }) {
 			t.Errorf("%s has no case of se/tests/cases", id)
 		}
 	}
 	open := noTestYet()
 	for _, v := range vs {
 		switch _, known := open[v.Req.ID]; {
-		case v.State == StateNoTest && !known:
+		case v.State == trace.StateNoTest && !known:
 			t.Errorf("%s has no test (%s:%d): add the line serves: %s above the test that checks it", v.Req.ID, v.Req.Path, v.Req.Line, v.Req.ID)
-		case v.State == StateNoTest:
+		case v.State == trace.StateNoTest:
 			delete(open, v.Req.ID)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"se/internal/checks/errshape"
+	"se/internal/checks/store"
 	"se/internal/errid"
 	sio "se/internal/io"
 )
@@ -17,7 +18,7 @@ const ErrRule = string(errid.ErrShape)
 func isGo(p string) bool { return path.Ext(p) == ".go" && !strings.HasSuffix(p, "_test.go") }
 
 // errShape is err.shape: a finding for each place of the Go file p that makes an error out of the shape.
-func errShape(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func errShape(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	if !strings.HasPrefix(p, "se/") { // SE's own code: no other project pays for a look at the files beside p
 		return nil
 	}
@@ -29,9 +30,9 @@ func errShape(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	for _, f := range t.doorsIn(path.Dir(p)) {
 		maps.Copy(of.Doors, f)
 	}
-	var out []Finding
+	var out []store.Finding
 	for _, x := range errshape.Find(p, b, of) {
-		out = append(out, Finding{Line: x.Line, Cause: x.Cause, Remedy: x.Remedy})
+		out = append(out, store.Finding{Line: x.Line, Cause: x.Cause, Remedy: x.Remedy})
 	}
 	return out
 }
@@ -45,7 +46,7 @@ func (t *checkRun) doorsIn(dir string) map[string]map[string]errshape.Door {
 	names, _ := t.X.Files.List(dir) // a folder that is not there holds none
 	for _, n := range names {
 		if p := path.Join(dir, n); isGo(p) {
-			if b, err := t.read(p); err == nil {
+			if b, err := t.Read(p); err == nil {
 				fs[p] = t.told(p, b).doors()
 			}
 		}

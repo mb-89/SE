@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -171,7 +171,7 @@ type mutateWorld struct {
 	dirs        map[string]string
 	deps, built map[string][]string // per package with tests
 	tests, only map[string][]goTest // the tests, and the suite-only ones, which do not run
-	modules     []checks.Module
+	modules     []trace.Module
 }
 
 func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
@@ -181,7 +181,7 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 	if err != nil {
 		return nil, err
 	}
-	modules, err := checks.Modules(x.Files)
+	modules, err := trace.Modules(x.Files)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
@@ -513,7 +513,7 @@ func (w *mutateWorld) overlay(replace map[string]string) error {
 func (w *mutateWorld) goTest(u string) (sio.Result, error) {
 	run := w.x.Programs.Sealed
 	g := goPkg{tests: w.tests[u]}
-	if w.x.Env[RealVar] == "1" || slices.ContainsFunc(w.modules, func(md checks.Module) bool { return md.IO && g.runs(md.Suite) }) {
+	if w.x.Env[RealVar] == "1" || slices.ContainsFunc(w.modules, func(md trace.Module) bool { return md.IO && g.runs(md.Suite) }) {
 		run = w.x.Programs.Run
 	}
 	return run("go", inModule(path.Join(mutateTree, w.m), []string{"test", "-overlay", w.root + "/" + mutateWork + "overlay.json",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"se/internal/checks/store"
 	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
@@ -63,9 +64,9 @@ func samples() []sample {
 		tool("PostToolUseFailure", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
 		tool("PostToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
 		start("startup", nil),
-		start("resume", map[string]string{value(checks.FindingsName): restate,
+		start("resume", map[string]string{value(store.FindingsName): restate,
 			transcript: gone}),
-		start("compact", map[string]string{value(checks.FindingsName): restate}),
+		start("compact", map[string]string{value(store.FindingsName): restate}),
 		start("clear", nil),
 		{"UserPromptExpansion", "se:cfg", map[string]any{"command_name": "se:cfg", "command_args": "get"}, map[string]string{transcript: gone}},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, map[string]string{transcript: gone}},
@@ -185,10 +186,10 @@ func project(t *testing.T, size int) sio.IO {
 	x, tree := world(t, true)
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nThis sentence has too many words, for it goes on and on and says the same thing again and again, "+
 		"so that the check of the sentences has a reason to give a finding for this file at each write of the agent.\n"))
-	var found []checks.Finding
+	var found []store.Finding
 	entries := []string{`{"type":"user","version":"2.1.3","message":{"content":"/se:cfg set learn.retro_every 9"}}`}
 	for i := range size {
-		found = append(found, checks.Finding{Rule: "chk-031", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
+		found = append(found, store.Finding{Rule: "chk-031", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
 		entries = append(entries, `{"type":"assistant","version":"2.1.3"}`)
 		if err := x.Files.Append(".se/op.log", "a line of the log", "learn"); err != nil {
 			t.Fatal(err)
@@ -201,7 +202,7 @@ func project(t *testing.T, size int) sio.IO {
 		}
 	}
 	x.Harness.(*harness.Fake).Chats["s"] = entries
-	if err := checks.Apply(x, found); err != nil {
+	if err := store.Apply(x, found); err != nil {
 		t.Fatal(err)
 	}
 	x.Hub = busOf(t, x)
@@ -313,7 +314,7 @@ type meterPort struct {
 
 func (p meterPort) Read(name string, groups ...string) (sio.Value, error) {
 	v, err := p.HubPort.Read(name, groups...)
-	name = strings.Replace(name, "findings/*", checks.FindingsName, 1) // the family: its large value
+	name = strings.Replace(name, "findings/*", store.FindingsName, 1) // the family: its large value
 	p.m.add(value(name), len(v.Messages))
 	return v, err
 }

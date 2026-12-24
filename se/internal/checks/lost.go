@@ -8,7 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/store"
 	"se/internal/checks/testfile"
+	"se/internal/checks/trace"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -30,7 +32,7 @@ type Span struct {
 // LostInJoins gives what the joins of the span lost. A join says that a loss is on purpose when its message, or that of a later commit
 // of the span, has the name of the thing. In a shallow clone it brings the missing commits from the remote ("" for none); left is the
 // number of the joins for which it could not, and which are not compared.
-func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
+func LostInJoins(x sio.IO, s Span) (found []store.Finding, left int, err error) {
 	but := ""
 	if s.New {
 		but = s.Remote
@@ -70,17 +72,17 @@ func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
 				continue
 			}
 			title, _, _ := strings.Cut(j.Message, "\n")
-			found = append(found, Finding{Rule: LostRule, Path: l.Path, Severity: "error",
+			found = append(found, store.Finding{Rule: LostRule, Path: l.Path, Severity: "error",
 				Cause:  fmt.Sprintf("the join %.7s (%s) lost the %s, which its parent %.7s has", j.ID, title, l.Name, l.Parent),
 				Remedy: fmt.Sprintf("bring it back from %.7s; or say why it goes, with its name, in the message of a commit", l.Parent)})
 		}
 	}
-	return InForce(x, found), left, nil
+	return store.InForce(x, found), left, nil
 }
 
 // NotCompared says how many joins a push did not compare, and what helps.
 func NotCompared(left int, remote string) (cause, remedy string) {
-	return counted(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
+	return trace.Counted(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
 }
 
 var (
@@ -99,19 +101,19 @@ func thingAt(p, line string) (name, words string) {
 			return map[string]string{"name": "entry ", "key": "setting ", "topic": "help entry "}[m[1]] + n, n
 		}
 	case testfile.Is(p):
-		if at := testAt(p); at != nil {
+		if at := trace.TestAt(p); at != nil {
 			if m := at.FindStringSubmatch(line); m != nil {
 				n := strings.Join(m[2:], "")
 				return "test " + n, n
 			}
 		}
-	case path.Ext(p) == ".md" || holdsCases(p):
+	case path.Ext(p) == ".md" || trace.HoldsCases(p):
 		m := itemAt.FindStringSubmatch(strings.TrimSpace(line))
 		switch {
 		case m == nil:
 		case m[1] == "letter":
 			return "facet " + strings.TrimSuffix(path.Base(p), ".md") + "." + m[2], "letter:"
-		case holdsCases(p):
+		case trace.HoldsCases(p):
 			return "case " + m[2], m[2]
 		default:
 			return "item " + m[2], m[2]

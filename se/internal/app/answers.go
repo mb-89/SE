@@ -2,6 +2,7 @@ package app
 
 import (
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/gate"
 	sio "se/internal/io"
@@ -20,7 +21,7 @@ type Answerer struct {
 // the terminal of the caller, the caller's own process answers (here). The program that runs the parts adds the answers
 // of the other modules: the command line names no module that only answers requests (MOD1.9.3).
 func Answerers() []Answerer {
-	return []Answerer{On(process.ModuleName, serveNew), {checks.Instance, serveFirst}}
+	return []Answerer{On(process.ModuleName, serveNew), {store.Instance, serveFirst}}
 }
 
 // On gives the answers of module that serve gives on the module's port. A run with no hub has none.

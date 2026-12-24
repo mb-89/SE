@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/keep"
 )
@@ -119,14 +120,14 @@ func oneWord(s string) string {
 
 // at is a finding with its column, for the order of the findings.
 type at struct {
-	Finding
+	store.Finding
 	col int
 }
 
 // Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
 // line where it starts), each word of SE's list, a table without its header row (on its first line), and a research report
 // that does not answer first. Code is not prose. The findings have their rule and no severity (the level in force sets it).
-func Prose(b []byte) []Finding {
+func Prose(b []byte) []store.Finding {
 	lines, ok := codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
 	words := compileWords()
@@ -136,7 +137,7 @@ func Prose(b []byte) []Finding {
 		for _, w := range words {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
-				found = append(found, at{Finding{Rule: string(errid.ProseWords), Line: i + 1,
+				found = append(found, at{store.Finding{Rule: string(errid.ProseWords), Line: i + 1,
 					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", w.use, match),
 					Remedy: fmt.Sprintf("replace %q with %q", match, w.use)}, m[0]})
 			}
@@ -145,7 +146,7 @@ func Prose(b []byte) []Finding {
 	found = append(found, answerFirst(b, lines, ok)...)
 	found = append(found, sentences(lines, ok)...)
 	slices.SortStableFunc(found, func(a, b at) int { return cmp.Or(a.Line-b.Line, a.col-b.col) })
-	var out []Finding
+	var out []store.Finding
 	for _, f := range found {
 		out = append(out, f.Finding)
 	}
@@ -201,7 +202,7 @@ func tables(raw, lines []string, ok []bool) []at {
 		default:
 			continue
 		}
-		out = append(out, at{Finding{Rule: string(errid.ProseTable), Line: i + 1, Cause: cause, Remedy: remedy}, 0})
+		out = append(out, at{store.Finding{Rule: string(errid.ProseTable), Line: i + 1, Cause: cause, Remedy: remedy}, 0})
 	}
 	return out
 }
@@ -217,7 +218,7 @@ func answerFirst(b []byte, lines []string, ok []bool) []at {
 	}
 	var out []at
 	add := func(line int, cause, remedy string) {
-		out = append(out, at{Finding{Rule: string(errid.ReportAnswer), Line: line + 1, Cause: cause, Remedy: remedy}, 0})
+		out = append(out, at{store.Finding{Rule: string(errid.ReportAnswer), Line: line + 1, Cause: cause, Remedy: remedy}, 0})
 	}
 	asks := func(l string) bool { return strings.HasSuffix(strings.TrimRight(l, " *_\"”)"), "?") }
 	first, last, opened := -1, "", false // the first paragraph: where it starts, and its last line
@@ -264,7 +265,7 @@ func sentences(lines []string, ok []bool) []at {
 			}
 		}
 		if n > maxWords {
-			out = append(out, at{Finding{Rule: string(errid.ProseSentence), Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
+			out = append(out, at{store.Finding{Rule: string(errid.ProseSentence), Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
 				Remedy: "split this sentence into shorter ones"}, col})
 		}
 		n, quote = 0, ""

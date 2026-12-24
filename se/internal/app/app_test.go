@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"se/internal/checks/store"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"se/internal/api"
-	"se/internal/checks"
 	"se/internal/errid"
 	"se/internal/gate"
 	"se/internal/help"
@@ -71,7 +71,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 
 // findingsOf gives the open findings of x in JSON; "" when there are none.
 func findingsOf(x sio.IO) string {
-	o, err := checks.Open(x)
+	o, err := store.Open(x)
 	if err != nil || len(o.Findings) == 0 {
 		return ""
 	}
@@ -272,7 +272,7 @@ func TestAGapOfTheOpLogKeepsItsTime(t *testing.T) {
 // Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the chk-039 finding.
 func TestOpLogGapAfterRepair(t *testing.T) {
 	x, _ := world(t, true)
-	if err := checks.Apply(x, []api.Finding{{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
+	if err := store.Apply(x, []api.Finding{{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
 		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}

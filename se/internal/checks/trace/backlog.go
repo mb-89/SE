@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"errors"
@@ -17,7 +17,7 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		return nil, err
 	}
 	var out []string
-	var g *graph
+	var g *Graph
 	for _, p := range ps {
 		if !strings.HasSuffix(p, ".md") {
 			continue
@@ -42,7 +42,7 @@ func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
 		default:
 			if g == nil {
 				t := NewRun(x)
-				if g = t.graph(); t.Broken != nil {
+				if g = t.Graph(); t.Broken != nil {
 					return nil, t.Broken
 				}
 			}

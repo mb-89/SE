@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"se/internal/checks/store"
 	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"se/internal/app"
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -173,7 +173,7 @@ func holds(t *testing.T, x sio.IO, p, text string) {
 // No refusal leaves an agent with no way: each rule of the block list refuses the act by hand, and the command that it
 // names does what the act did. A rule with no row here fails the test.
 func TestEachBlockedActHasItsWay(t *testing.T) {
-	schema := state.NewSchema(checks.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
+	schema := state.NewSchema(store.Settings(), map[string]any{"process.size": "small", "release.branch": "release", "release.build": "", "release.artifacts": "", "release.pages": "", "release.places": ""})
 	report := ".se/retros/retro-1/retro.yaml"
 	rows := map[string]struct {
 		line string // the act of the agent in the shell

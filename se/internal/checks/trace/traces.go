@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"errors"
@@ -14,23 +14,23 @@ import (
 // has the gate that its front matter names.
 func Items(x sio.IO) ([]state.Item, error) {
 	t := NewRun(x)
-	g := t.graph()
+	g := t.Graph()
 	if t.Broken != nil {
 		return nil, t.Broken
 	}
 	var out []state.Item
-	for i, n := range g.nodes {
+	for i, n := range g.Nodes {
 		it := state.Item{ID: n.ID, Kind: n.Kind, Path: n.Path}
 		for _, e := range g.above[i] {
-			if e.part == "" {
-				it.Traces = append(it.Traces, g.nodes[e.to].ID)
+			if e.Part == "" {
+				it.Traces = append(it.Traces, g.Nodes[e.to].ID)
 			}
-			for _, c := range e.part {
-				it.Traces = append(it.Traces, g.nodes[e.to].ID+"."+string(c))
+			for _, c := range e.Part {
+				it.Traces = append(it.Traces, g.Nodes[e.to].ID+"."+string(c))
 			}
 		}
 		if n.Kind == "decision" {
-			b, err := t.read(n.Path)
+			b, err := t.Read(n.Path)
 			if err != nil {
 				return nil, err
 			}
@@ -48,11 +48,11 @@ func Items(x sio.IO) ([]state.Item, error) {
 // gives a file without them (items.Without).
 func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
 	t := NewRun(x)
-	g := t.graph()
+	g := t.Graph()
 	if t.Broken != nil {
 		return nil, nil, t.Broken
 	}
-	needs := t.needs()
+	needs := t.Needs()
 	return g.clipped, func(p string, b []byte) ([]byte, bool) { return items.Without(p, b, g.clipped, needs...) }, nil
 }
 

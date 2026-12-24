@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -93,12 +93,12 @@ func TestAStepCostsItsChange(t *testing.T) {
 		{"se status", func(t *testing.T, x sio.IO) { run(x, "", "status") }},
 		{"a new finding, up to work/state", func(t *testing.T, x sio.IO) {
 			f := api.Finding{Rule: "chk-030", Path: "notes/a.md", Line: 3, Severity: "error", Cause: "c", Remedy: "r"}
-			if err := checks.Apply(x, []api.Finding{f}); err != nil {
+			if err := store.Apply(x, []api.Finding{f}); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"a finding closed, up to work/state", func(t *testing.T, x sio.IO) {
-			if err := checks.Resolve(x, "chk-030", "notes/a.md"); err != nil {
+			if err := store.Resolve(x, "chk-030", "notes/a.md"); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -167,16 +167,16 @@ func checker(t *testing.T) *contract.Checker {
 // seed writes n open findings as findings/sentinel, five for each file.
 func seed(t *testing.T, b *hub.Bus, n int) {
 	t.Helper()
-	p, err := b.Port(checks.Instance)
+	p, err := b.Port(store.Instance)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ms := make([]msg.Message, n)
 	for i := range ms {
-		f := checks.New("chk-031", "info", fmt.Sprintf("docs/%d.md", i/5), i+1, "", "c", "e", "r")
+		f := store.New("chk-031", "info", fmt.Sprintf("docs/%d.md", i/5), i+1, "", "c", "e", "r")
 		ms[i] = &f
 	}
-	if err := p.Write(checks.FindingsName, ms...); err != nil {
+	if err := p.Write(store.FindingsName, ms...); err != nil {
 		t.Fatal(err)
 	}
 }

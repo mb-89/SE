@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -79,20 +81,20 @@ func TestACommandLeavesAnOwnerThatComesToNoEnd(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := ruleWorld(t, map[string]string{"docs/a.md": "[gone](gone.md)\n"})
-			p, err := daemonOf(x.Hub).Port(Instance)
+			p, err := daemonOf(x.Hub).Port(store.Instance)
 			if err != nil {
 				t.Fatal(err)
 			}
 			n := 0
-			stop, err := p.Answer(RunName, func(ask msg.Message) ([]msg.Message, error) {
+			stop, err := p.Answer(trace.RunName, func(ask msg.Message) ([]msg.Message, error) {
 				if all, _ := ask.(*msg.Request).Args["all"].(bool); !all {
-					return items.Record(RunName, Result{})
+					return items.Record(trace.RunName, Result{})
 				}
 				if n++; n > 1000 {
-					return items.Record(RunName, Result{}) // else the test would hang
+					return items.Record(trace.RunName, Result{}) // else the test would hang
 				}
 				x.Clock.(*clock.Fake).Advance(allWait)
-				return items.Record(RunName, Result{Told: Told{Due: c.due(n)}})
+				return items.Record(trace.RunName, Result{Told: trace.Told{Due: c.due(n)}})
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -143,17 +145,17 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 			x.Hub = kvHub(t)
 			n := 0
 			if c.due != nil {
-				p, err := daemonOf(x.Hub).Port(Instance)
+				p, err := daemonOf(x.Hub).Port(store.Instance)
 				if err != nil {
 					t.Fatal(err)
 				}
-				stop, err := p.Answer(RunName, func(msg.Message) ([]msg.Message, error) {
+				stop, err := p.Answer(trace.RunName, func(msg.Message) ([]msg.Message, error) {
 					n++
-					res := Result{Told: Told{Due: c.due(n)}}
+					res := Result{Told: trace.Told{Due: c.due(n)}}
 					if c.lost != nil {
 						res.Lost = c.lost(n)
 					}
-					return items.Record(RunName, res)
+					return items.Record(trace.RunName, res)
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -199,13 +201,13 @@ func twoOfOneID(t *testing.T) (x sio.IO, serve func()) {
 // A rule that did not check says nothing of a file: what it found there before stays open.
 func TestARuleThatDidNotCheckKeepsItsFindings(t *testing.T) {
 	x, _ := twoOfOneID(t)
-	if err := Apply(x, []Finding{{Rule: "chk-025", Path: "docs/b.md", Severity: "error", Cause: "two items have the ID", Remedy: "a new ID"}}); err != nil {
+	if err := store.Apply(x, []store.Finding{{Rule: "chk-025", Path: "docs/b.md", Severity: "error", Cause: "two items have the ID", Remedy: "a new ID"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Paths(x, "", []string{"docs/b.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := openAt(x, "chk-025"); err != nil || len(o.Findings) != 1 {
+	if o, err := store.OpenAt(x, "chk-025"); err != nil || len(o.Findings) != 1 {
 		t.Errorf("open: %+v %v; want the finding that nobody looked at again", o.Findings, err)
 	}
 }

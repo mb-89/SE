@@ -20,7 +20,7 @@ import (
 	"unicode/utf8"
 
 	"se/internal/atonce"
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	sio "se/internal/io"
 )
 
@@ -288,7 +288,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
-	modules, err := checks.Modules(x.Files) // for the order of the runs: with no list, all at once
+	modules, err := trace.Modules(x.Files) // for the order of the runs: with no list, all at once
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return ran{}, err
 	}
@@ -575,12 +575,12 @@ func firstLine(s string) string {
 
 // goReady gives the packages of todo whose test binaries build from no package of another module whose suite is
 // still to run: a user runs after the suites it builds from (F29). With none ready (a loop), all of todo.
-func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []goPkg {
+func goReady(todo []goPkg, modules []trace.Module, dirs map[string]string) []goPkg {
 	var out []goPkg
 	for _, g := range todo {
-		own, _ := checks.ModuleOf(modules, dirs[g.ip]+"/")
+		own, _ := trace.ModuleOf(modules, dirs[g.ip]+"/")
 		if !slices.ContainsFunc(g.deps[1:], func(d string) bool {
-			md, ok := checks.ModuleOf(modules, dirs[d]+"/")
+			md, ok := trace.ModuleOf(modules, dirs[d]+"/")
 			return ok && md.Name != own.Name && slices.ContainsFunc(todo, func(g goPkg) bool { return g.runs(md.Suite) })
 		}) {
 			out = append(out, g)
@@ -607,7 +607,7 @@ const maxPattern = 8000
 // goRun runs the tests with `go test -json` in the module folder m and gives its report. The suites of the I/O
 // modules reach git and the network; every other test runs sealed (C9). Each test runs once: SE runs none
 // again to find a flaky one: the kept results show it (markFlaky). In s.dry nothing runs: each test is "pending".
-func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
+func goRun(x sio.IO, s selection, m string, tests []goTest, modules []trace.Module) (goReport, error) {
 	out := newGoReport()
 	out.shows = s.shows()
 	var reach, sealed []goTest
@@ -615,7 +615,7 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 		switch {
 		case s.dry:
 			out.result[t.key()] = "pending"
-		case x.Env[RealVar] == "1" || slices.ContainsFunc(modules, func(md checks.Module) bool { return md.IO && md.Suite == t.file }):
+		case x.Env[RealVar] == "1" || slices.ContainsFunc(modules, func(md trace.Module) bool { return md.IO && md.Suite == t.file }):
 			reach = append(reach, t)
 		default:
 			sealed = append(sealed, t)
@@ -744,12 +744,12 @@ var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
 // Go files of the module's packages it builds from, the test files and testdata of the package under test, the
 // files they embed, and the moduleFiles of the module in the folder m. A package of another module of
 // modules.yaml whose suite passed counts as that suite's file (F29, DEC-8g): contract says whether one did.
-func goInputs(x sio.IO, m, dir string, built []string, modules []checks.Module, suiteOK map[string]bool) (
+func goInputs(x sio.IO, m, dir string, built []string, modules []trace.Module, suiteOK map[string]bool) (
 	sum string, contract bool, err error) {
 	files := moduleFiles(m)
-	own, _ := checks.ModuleOf(modules, dir+"/")
+	own, _ := trace.ModuleOf(modules, dir+"/")
 	for _, f := range built {
-		if md, ok := checks.ModuleOf(modules, f); ok && md.Name != own.Name && suiteOK[md.Name] && !strings.HasPrefix(f, dir+"/") {
+		if md, ok := trace.ModuleOf(modules, f); ok && md.Name != own.Name && suiteOK[md.Name] && !strings.HasPrefix(f, dir+"/") {
 			f, contract = md.Suite, true
 		}
 		files = append(files, f)
@@ -1066,7 +1066,7 @@ func decodeAll[T any](s string) ([]T, error) {
 // holds by its kept results (C2): each test of the suite has a kept pass for its inputs now (C5). A suite's inputs
 // can go through the contract of another module, so the rule repeats until nothing changes. The suite is never
 // added to the ask (C3).
-func keptContracts(x sio.IO, s selection, m string, modules []checks.Module, todo []goPkg,
+func keptContracts(x sio.IO, s selection, m string, modules []trace.Module, todo []goPkg,
 	tests map[string][]goTest, dirs map[string]string, files map[string][]string, held map[string]bool,
 	kept func(ip, id, inputs string) bool) error {
 	for changed := len(s.passed) > 0; changed; {

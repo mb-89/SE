@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -57,7 +58,7 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 
 func reqStates(t *testing.T, x sio.IO) string {
 	t.Helper()
-	vs, _, _, err := checks.Requirements(x)
+	vs, _, _, err := trace.Requirements(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +89,11 @@ func TestSeTestTellsTheSuspect(t *testing.T) {
 		}
 	}
 	open := func() bool {
-		o, err := checks.Open(x)
+		o, err := store.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == "chk-027" })
+		return slices.ContainsFunc(o.Findings, func(f store.Finding) bool { return f.Rule == "chk-027" })
 	}
 	if !open() {
 		t.Error("no open finding chk-027")

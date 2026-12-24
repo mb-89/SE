@@ -1,12 +1,12 @@
 package testsel
 
 import (
+	"se/internal/checks/store"
 	"se/internal/sentinel"
 	"slices"
 	"strings"
 	"testing"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -31,7 +31,7 @@ func sequence(runs *[]string, actions ...string) func(args []string, _ string) s
 // openOf gives the open findings of the rule, as "<path> <severity>".
 func openOf(t *testing.T, x sio.IO, rule string) []string {
 	t.Helper()
-	fs, err := checks.Open(x)
+	fs, err := store.Open(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestOverBudgetIsANote(t *testing.T) {
 	if a := Test(x, nil, nil); a.Exit != 0 || !strings.Contains(a.Result, "1 passed") {
 		t.Fatalf("over the budget: %+v", a)
 	}
-	open, err := checks.Open(x)
+	open, err := store.Open(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestAffectedNoPassThenCloses(t *testing.T) {
 	if len(found) != 1 || found[0].Rule != AffectedRule || found[0].Severity != "error" || found[0].Path != "b/b_test.go" {
 		t.Fatalf("pending: %+v", found)
 	}
-	if err := checks.Apply(x, found); err != nil {
+	if err := store.Apply(x, found); err != nil {
 		t.Fatal(err)
 	}
 	if got := openOf(t, x, AffectedRule); len(got) != 1 {
@@ -266,7 +266,7 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 		var runs []string
 		p.TeachProgram("go", sequence(&runs, "fail", "pass"))
 		_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-		if err := checks.Apply(x, pending(new(Kept), x, "c/c.go")); err != nil {
+		if err := store.Apply(x, pending(new(Kept), x, "c/c.go")); err != nil {
 			t.Fatal(err)
 		}
 		if got := openOf(t, x, AffectedRule); !slices.Equal(got, c.want[0]) {

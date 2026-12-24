@@ -12,6 +12,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/checks/takes"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -371,7 +372,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
 	if slices.ContainsFunc(taken, func(e takes.Taken) bool { return e.Rule == takes.RetroName }) { // one word for a retro is enough
-		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
+		r.Blocking = slices.DeleteFunc(r.Blocking, func(f store.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
 	if len(r.Blocking) > 0 {
 		stop = append(stop, blocking(r.Blocking)...)
@@ -413,9 +414,9 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 
 // chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.
 func chatRules(x sio.IO) []string {
-	in := state.Read(x, checks.Settings(), x.Harness.Caller(x.Env).Chat)
+	in := state.Read(x, store.Settings(), x.Harness.Caller(x.Env).Chat)
 	var out []string
-	for _, key := range slices.Sorted(maps.Keys(checks.Settings())) {
+	for _, key := range slices.Sorted(maps.Keys(store.Settings())) {
 		scope, by, why := in.Who(key)
 		if scope != "chat" {
 			continue
@@ -446,13 +447,13 @@ func (c compared) Changed(base string) ([]string, error) {
 
 // still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
 // does not stop it. The checks ran before the tests, so the finding was open then.
-func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
-	if !slices.ContainsFunc(fs, func(f checks.Finding) bool { return testsel.Judged(f.Rule) }) {
+func still(x sio.IO, fs []store.Finding) ([]store.Finding, error) {
+	if !slices.ContainsFunc(fs, func(f store.Finding) bool { return testsel.Judged(f.Rule) }) {
 		return fs, nil
 	}
-	open, err := checks.Open(x)
-	return slices.DeleteFunc(fs, func(f checks.Finding) bool {
-		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o checks.Finding) bool {
+	open, err := store.Open(x)
+	return slices.DeleteFunc(fs, func(f store.Finding) bool {
+		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o store.Finding) bool {
 			return o.Rule == f.Rule && o.Path == f.Path && o.Cause == f.Cause
 		})
 	}), err
@@ -560,7 +561,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of
 // the selection, and "no error finding" (an open error finding refuses the push).
 func line(id, main string, r checks.Report, said string) string {
-	s := fmt.Sprintf("pushed %.6s to %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
+	s := fmt.Sprintf("pushed %.6s to %s: checks %d error", id, main, store.Count(r.Found, "error")+store.Count(r.Found, "critical"))
 	var warned []string
 	for _, f := range r.Found {
 		if f.Severity == "warning" {
@@ -583,7 +584,7 @@ func local(g sio.VersionControl) (untracked, dirty []string, err error) {
 }
 
 // at is where a finding is: its path, and its line when it has one.
-func at(f checks.Finding) string {
+func at(f store.Finding) string {
 	if f.Line > 0 {
 		return f.Path + ":" + strconv.Itoa(f.Line)
 	}
@@ -602,7 +603,7 @@ func number(pushes []sio.Commit) int {
 }
 
 // blocking gives each finding that stops a push (F26) with its own remedy, the critical ones first.
-func blocking(found []checks.Finding) []cli.Note {
+func blocking(found []store.Finding) []cli.Note {
 	var out []cli.Note
 	for _, sev := range []string{"critical", "error"} {
 		for _, f := range found {
@@ -615,7 +616,7 @@ func blocking(found []checks.Finding) []cli.Note {
 }
 
 // remedies gives the remedy of each finding, each once.
-func remedies(fs []checks.Finding) []string {
+func remedies(fs []store.Finding) []string {
 	var out []string
 	for _, f := range fs {
 		if !slices.Contains(out, f.Remedy) {
