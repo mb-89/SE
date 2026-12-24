@@ -620,3 +620,66 @@ func TestRealLockIsOneForEachTempFolder(t *testing.T) {
 		t.Fatalf("a shell with another temp folder: %v; want the lock held", err)
 	}
 }
+
+// The state of files outside is another one when one of them changed, came or went, also when its text was put back.
+func TestFakeOutside(t *testing.T) {
+	f := NewFake(Rules{})
+	was, err := f.Outside([]string{"/bin/go", "/x"}, time.Time{})
+	if now, _ := f.Outside([]string{"/bin/go", "/x"}, time.Time{}); err != nil || now != was {
+		t.Errorf("nothing changed: %q %v, was %q", now, err, was)
+	}
+	f.Touch("/x")
+	if now, _ := f.Outside([]string{"/bin/go", "/x"}, time.Time{}); now == was {
+		t.Error("a file changed, and the state is the same")
+	}
+}
+
+func TestRealOutside(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := t.TempDir()
+	p := filepath.ToSlash(filepath.Join(dir, "env"))
+	r := Real{Root: t.TempDir()}
+	state := func() string {
+		t.Helper()
+		s, err := r.Outside([]string{p}, time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	put := func(s string) func() {
+		return func() {
+			if err := os.WriteFile(filepath.FromSlash(p), []byte(s), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	none := state()
+	seen := map[string]string{none: "at the start"}
+	for _, c := range []struct {
+		what string
+		do   func()
+	}{{"it came", put("A=1")}, {"it changed", put("A=2")}, {"it was put back", put("A=1")}} {
+		time.Sleep(30 * time.Millisecond)
+		c.do()
+		s := state()
+		if was := seen[s]; was != "" || state() != s {
+			t.Errorf("%s: the state is that of %q, or no state stays", c.what, was)
+		}
+		seen[s] = c.what
+	}
+	if _, err := r.Outside([]string{p}, time.Unix(1, 0)); err == nil {
+		t.Error("the file changed since the time that the asker names; want an error")
+	}
+	if _, err := r.Outside([]string{p}, time.Unix(1<<33, 0)); err != nil {
+		t.Errorf("no file changed since: %v", err)
+	}
+	if err := os.Remove(filepath.FromSlash(p)); err != nil {
+		t.Fatal(err)
+	}
+	if state() != none {
+		t.Error("the file is gone as at the start; want that state")
+	}
+}

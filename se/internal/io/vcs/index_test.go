@@ -229,6 +229,118 @@ func many(t *testing.T) (*Real, string) {
 	return r, dir
 }
 
+// The first look at a new clone is the one that settles: it is one start of git, as each later look. A start more would fall
+// into the act of the agent that looks first, by chance.
+func TestTheFirstLookSettlesByItself(t *testing.T) {
+	r, dir := many(t)
+	put(t, dir, "f3", "two") // the same size
+	put(t, dir, "new", "x")
+	time.Sleep(1100 * time.Millisecond) // the copy is of a later second than the edit
+	index := filepath.Join(dir, ".git", "index")
+	before, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.index(); err != nil { // else the first look asks git where the repository is
+		t.Fatal(err)
+	}
+	n := counted(t)
+	for _, when := range []string{"the first look", "the next look"} {
+		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"f3", "new"}) {
+			t.Fatalf("%s: Changed: %v, %v; want f3 and new", when, got, err)
+		}
+		if ls := n(); len(ls) != 1 || !strings.Contains(ls[0], " status ") {
+			t.Errorf("%s: %d starts of git, want one git status:\n%s", when, len(ls), strings.Join(ls, "\n"))
+		}
+		copies := matches(t, index+settledMark+"*")
+		if len(copies) != 1 {
+			t.Fatalf("%s: the settled copies are %v; want one", when, copies)
+		}
+		b, err := os.ReadFile(copies[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi, err := os.Stat(copies[0]); err != nil || len(b) == 0 || racy(b, fi.ModTime(), time.Now()) != 0 {
+			t.Errorf("%s: the copy has %d bytes, and git still opens %d files (%v)", when, len(b), racy(b, fi.ModTime(), time.Now()), err)
+		}
+	}
+	if after, err := os.ReadFile(index); err != nil || !slices.Equal(before, after) {
+		t.Errorf("the look wrote the index (%v)", err)
+	}
+}
+
+// Where SE can keep no copy, the look still answers.
+func TestALookWithNoPlaceForTheCopy(t *testing.T) {
+	r, dir := indexRepo(t)
+	put(t, dir, "b", "new")
+	own, none := filepath.Join(dir, ".git", "index"), filepath.Join(t.TempDir(), "none", "index")
+	got, err := r.now(r.settling([]string{"GIT_INDEX_FILE=" + own}, own, none, none+settledMark))
+	if err != nil || !got.sure || !slices.Equal(got.changed, []string{"b"}) {
+		t.Fatalf("the look says %+v, %v; want b", got, err)
+	}
+}
+
+// A copy can settle as soon as the clock that stamps files is in a later second than the index: the first look of a session
+// comes in the second after a clone, and one that settles nothing lets the next one read each file again.
+func TestWhenACopyCanSettle(t *testing.T) {
+	index := time.Unix(1000, int64(300*time.Millisecond))
+	for _, c := range []struct {
+		now  time.Time
+		want bool
+	}{
+		{time.Unix(1000, int64(990*time.Millisecond)), false},
+		{time.Unix(1001, 0), false}, // the clock that stamps files can be behind
+		{time.Unix(1001, int64(clockStep)), true},
+		{time.Unix(999, 0), false},
+	} {
+		if got := laterSecond(index, c.now); got != c.want {
+			t.Errorf("at %v: %v; want %v", c.now, got, c.want)
+		}
+	}
+}
+
+// The git status that settles must not write the index of a submodule either.
+func TestTheFirstLookLeavesTheIndexOfASubmodule(t *testing.T) {
+	r, dir := many(t)
+	_, sub := indexRepo(t)
+	for _, args := range [][]string{{"-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub, "sub"}, {"commit", "-q", "-m", "sub"}} {
+		if err := r.run("", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-time.Minute).Truncate(time.Second)
+	for i := range racyMost + 5 {
+		if err := os.Chtimes(filepath.Join(dir, "f"+strconv.Itoa(i)), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.run("", "update-index", "--refresh"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(filepath.Join(dir, ".git", "index"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "sub", "a"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	index := filepath.Join(dir, ".git", "modules", "sub", "index")
+	before, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.Changed("HEAD"); err != nil || len(got) != 0 {
+		t.Fatalf("Changed: %v, %v; want none", got, err)
+	}
+	if after, err := os.ReadFile(index); err != nil || !slices.Equal(before, after) {
+		t.Errorf("the look wrote the index of the submodule (%v)", err)
+	}
+	if n := len(matches(t, filepath.Join(dir, ".git", "index"+settledMark+"*"))); n != 1 {
+		t.Errorf("%d settled copies; want one", n)
+	}
+}
+
 // SE keeps no copy of the index with a file whose next change can have the same time: by the time of its change, and, as
 // Windows has none, by that of its last write. A file of the future does not count: git opens it each time.
 func TestAYoungFileKeepsNoCopy(t *testing.T) {

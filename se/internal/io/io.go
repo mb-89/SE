@@ -91,6 +91,10 @@ type Files interface {
 	Folder(p string) bool
 	// Above says whether a file of the name stands in a folder above this repository: some tools take their settings from there.
 	Above(name string) bool
+	// Outside tells one state of the files at the absolute paths ps from another, without reading them: by their sizes and times on the disk. It is for
+	// a program and what that takes its settings from. A file that is not there counts as such. An error where one changed after since: what
+	// the program said then can be of before; the zero time: none.
+	Outside(ps []string, since time.Time) (string, error)
 }
 
 // Holder is a Git repository that holds a path outside this repository (Files.Holder).
