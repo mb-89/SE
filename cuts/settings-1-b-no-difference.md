@@ -1,6 +1,6 @@
 # Written in fewer lines, with no difference to see
 
-**No user notices these.** The old and the new owner of the settings answered up to 800 made requests in 200 made projects. The answers, the files, the findings, the
+**No user notices these.** The old and the new owner of the settings answered up to 1,600 made requests in 400 made projects. The answers, the files, the findings, the
 values and the log were the same.
 
 - **One shape of a layer.** The chat had its own type `Override` beside `Entry`. Both layers go through one loop now. The problems of a chat come in the order of the keys;

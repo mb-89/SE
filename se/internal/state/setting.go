@@ -252,7 +252,8 @@ func read(x sio.IO, scope, p string) (layer, error) {
 // command that was refused then changes nothing now. lost says in one line which of them do not come back, once: the file then is there.
 // With an error nothing is written, and the next call tries again. replay is effective.Replay, handed in: so a change of the owner
 // of the settings reaches only those who start it.
-func Restored(x sio.IO, chat string, replay func(sio.HubPort, sio.Files, []*msg.Request) ([]byte, map[int]error, error)) (lost string, err error) {
+func Restored(x sio.IO, chat string,
+	replay func(sio.HubPort, sio.Files, []*msg.Request) ([]byte, map[int]error, error)) (lost string, err error) {
 	p := settings.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
 		return "", nil

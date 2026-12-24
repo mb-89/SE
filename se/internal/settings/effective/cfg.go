@@ -330,16 +330,12 @@ func typed(p Param, v any) any {
 
 // Long gives the long form of a value, {value, why, by}: a set replaces the reason of the value before it too.
 func Long(v *yaml.Node, why string) *yaml.Node {
-	n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
-	for _, f := range []struct {
-		k string
-		v *yaml.Node
-	}{{"value", v}, {"why", scalarNode(why)}, {"by", scalarNode("person")}} {
-		if f.v.Value != "" || f.k == "value" {
-			n.Content = append(n.Content, scalarNode(f.k), f.v)
-		}
+	fields := []*yaml.Node{scalarNode("value"), v}
+	if why != "" {
+		fields = append(fields, scalarNode("why"), scalarNode(why))
 	}
-	return n
+	fields = append(fields, scalarNode("by"), scalarNode("person"))
+	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle, Content: fields}
 }
 
 func scalarNode(s string) *yaml.Node {

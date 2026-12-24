@@ -113,7 +113,8 @@ func RunOf(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal)
 		return nil, false, nil
 	}
 	bad := func(cause, remedy string) ([]string, bool, *msg.Refusal) {
-		return nil, true, msg.Refuse(errid.SettingsComponentCopy, settings.ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
+		return nil, true, msg.Refuse(errid.SettingsComponentCopy, settings.ProjectFile+" of "+dir+": "+cause,
+			"a section runme: whose line run: is one program with its first words", remedy)
 	}
 	var top struct {
 		Runme *struct {
