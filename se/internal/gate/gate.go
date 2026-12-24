@@ -5,7 +5,6 @@ package gate
 
 import (
 	"cmp"
-	"errors"
 	"path"
 	"strings"
 
@@ -70,17 +69,16 @@ func Of(module string, names map[string]string, told ...func(error)) May {
 		no := msg.Refuse(errid.ModuleDoorUnnamed, "the module "+module+" "+does+" "+c.Thing+" ("+c.Name+"), and its manifest does not name it",
 			"a module names each outside thing that it reads or changes", "report it: this is a fault of SE")
 		for _, f := range told {
-			f(no)
+			if f != nil {
+				f(no)
+			}
 		}
 		return no
 	}
 }
 
 // Refused says whether err is the refusal of a gate, and not what the door itself says.
-func Refused(err error) bool {
-	var r *msg.Refusal
-	return errors.As(err, &r) && r.ID == errid.ModuleDoorUnnamed
-}
+func Refused(err error) bool { return behind.Refused(err) }
 
 // For gives the module of SE the doors of x that its manifest names. x.Refused hears each refusal.
 func For(module string, x sio.IO) sio.IO {
@@ -90,9 +88,6 @@ func For(module string, x sio.IO) sio.IO {
 		if m.Element == module {
 			names = m.IO
 		}
-	}
-	if x.Refused == nil {
-		return Through(x, Of(module, names))
 	}
 	return Through(x, Of(module, names, x.Refused))
 }

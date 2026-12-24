@@ -1,8 +1,14 @@
 // Package behind looks for what only the door of the real machine can do, behind the gate that stands before it (se/internal/gate). It
-// imports nothing of SE, so a module that asks this hangs on no door and on no manifest.
+// imports no door and no manifest, so a module that asks this hangs on neither.
 package behind
 
-import "reflect"
+import (
+	"errors"
+	"reflect"
+
+	"se/internal/errid"
+	"se/internal/msg"
+)
 
 // Call is one call of a door: the outside thing that it is for, its name, whether it changes the thing, and what it is of, such as a path.
 type Call struct {
@@ -28,4 +34,10 @@ func As[T any](door any, c Call) (t T, ok bool) {
 	}
 	t, ok = door.(T)
 	return t, ok
+}
+
+// Refused says whether err is the refusal of a gate, and not what the door itself says.
+func Refused(err error) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && r.ID == errid.ModuleDoorUnnamed
 }
