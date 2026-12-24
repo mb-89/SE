@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/pages"
 	"se/internal/pages/data"
 )
@@ -30,11 +30,11 @@ func helpAnswers() app.Answerer {
 // answers is the part that runs the answers as in each workspace the hub opens. They run once, whatever number of sessions
 // and shells ask. The part of the command line is one: the hook door runs commands in the module host too, and they ask the
 // other modules in the name of the command line.
-func answers(as ...app.Answerer) module.Part {
-	return func(h module.Host) (func(), error) {
+func answers(as ...app.Answerer) host.Part {
+	return func(h host.Host) (func(), error) {
 		for _, a := range as {
 			h.Each(func(top string, hb sio.Hub) func() {
-				return startAnswers(files.Of(h.Memory), h.Env, top, hb, a, h.Refused)
+				return startAnswers(files.Of(files.Of(h.Memory)), h.Env, top, hb, a, h.Refused)
 			})
 		}
 		return func() {}, nil
@@ -42,8 +42,8 @@ func answers(as ...app.Answerer) module.Part {
 }
 
 // both is the part that starts each of the parts ps, and stops them in the opposite order.
-func both(ps ...module.Part) module.Part {
-	return func(h module.Host) (func(), error) {
+func both(ps ...host.Part) host.Part {
+	return func(h host.Host) (func(), error) {
 		var stops []func()
 		stop := func() {
 			for _, s := range slices.Backward(stops) {

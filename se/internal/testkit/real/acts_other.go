@@ -8,10 +8,19 @@ import (
 )
 
 // Acts counts what an act costs: on this system SE has no way to.
-type Acts struct{}
+type Acts struct{ Slow Slow }
+
+// Slow makes this machine slower: on this system SE has no way to.
+type Slow struct {
+	Start, Open time.Duration
+	Plain       bool
+}
 
 // Cost is what an act did.
-type Cost struct{}
+type Cost struct {
+	Starts         []string
+	Others, Missed int
+}
 
 // Row gives the numbers of the act.
 func (Cost) Row() (n [4]int) { return n }
@@ -34,3 +43,6 @@ func (*Acts) Quiet(time.Duration) {}
 
 // Take gives nothing.
 func (*Acts) Take() Cost { return Cost{} }
+
+// Keep keeps nothing.
+func (*Acts) Keep(string) {}

@@ -74,7 +74,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	for _, kv := range os.Environ() {
 		switch k, _, _ := strings.Cut(strings.ToUpper(kv), "="); {
 		case strings.HasPrefix(k, "XDG_"): // each folder that SE keeps something in is below tmp
-		case slices.Contains([]string{hub.DirEnv, "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "CLAUDECODE"}, k): // the last: its Git is the hand of a person
+		case slices.Contains([]string{hub.DirEnv, "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"}, k): // the last: its Git is the hand of a person
 		default:
 			r.env = append(r.env, kv)
 		}

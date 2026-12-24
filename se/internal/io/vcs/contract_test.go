@@ -132,6 +132,88 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a ref that is not there gives no error")
 		}
 	})
+	t.Run("carries: each text of each commit that the remote does not have", func(t *testing.T) {
+		r := make(t)
+		r.remote("origin")
+		r.write("held.txt", "a text of the remote\n")
+		r.write("grows.txt", "1\n")
+		if _, err := r.g.Commit("held", nil, []string{"held.txt", "grows.txt"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(r.g.Push("origin", "main"), r.g.Fetch("origin", "main")); err != nil {
+			t.Fatal(err)
+		}
+		base, _ := r.g.Tip("HEAD")
+		names := map[string]string{base: "base"}
+		commit := func(m string, ps ...string) string {
+			t.Helper()
+			id, err := r.g.Commit(m, nil, ps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			names[id] = m
+			return id
+		}
+		says := func(remote, id, far string, most int) string {
+			t.Helper()
+			c, err := r.g.Carries(remote, id, far, most)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := []string{fmt.Sprintf("all %v known %v from %s", c.All, c.Known, names[c.From])}
+			for _, f := range c.Files {
+				out = append(out, fmt.Sprintf("%s %s %d<%d %v", names[f.Commit], f.Path, f.Was, f.Size, f.Last))
+				if f.Elsewhere {
+					out[len(out)-1] += " elsewhere"
+				}
+			}
+			return strings.Join(out, "; ")
+		}
+		r.write("a ü b.md", "one\n")
+		r.write("grows.txt", "12345\n")
+		first := commit("first", "a ü b.md", "grows.txt")
+		r.remove("held.txt")
+		r.write("other.txt", "a text of the remote\n")
+		commit("renamed", "held.txt", "other.txt")
+		r.remove("other.txt")
+		r.write("held.txt", "a text of the remote\n")
+		commit("back", "held.txt", "other.txt")
+		r.remove("a ü b.md")
+		last := commit("gone", "a ü b.md")
+		const all = "first a ü b.md -1<4 false; first grows.txt 2<6 true"
+		if got, want := says("origin", last, "", 100), "all true known true from base; "+all; got != want {
+			t.Errorf("a line of commits: %s; want %s", got, want)
+		}
+		if got, want := says("origin", last, first, 100), "all true known true from first"; got != want {
+			t.Errorf("the branch has a part: %s; want %s", got, want)
+		}
+		if got, want := says("origin", last, "", 2), "all false known true from "; got != want {
+			t.Errorf("with a limit: %s; want %s", got, want)
+		}
+		if got := says("https://github.com/o/r.git", last, "", 100); !strings.HasPrefix(got, "all true known false from ;") || !strings.Contains(got, "first a ü b.md -1<4 false; ") || !strings.Contains(got, " held.txt -1<21 true elsewhere") {
+			t.Errorf("a place that nobody here knows: %s", got)
+		}
+		r.branch("side")
+		r.write("side.txt", "s\n")
+		commit("side", "side.txt")
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("main.txt", "m\n")
+		commit("main", "main.txt")
+		join, _, err := r.g.Merge("side", "join", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names[join] = "join"
+		got := says("origin", join, last, 100)
+		if !strings.HasPrefix(got, "all true known true from ;") || !strings.Contains(got, "side side.txt -1<2 true") || !strings.Contains(got, "main main.txt -1<2 true") || strings.Contains(got, "join ") {
+			t.Errorf("a join: %s; want the files of both sides, none of the join, and no one line", got)
+		}
+		if _, err := r.g.Carries("origin", strings.Repeat("1", 40), "", 9); err == nil {
+			t.Error("a commit that is not there gives no error")
+		}
+	})
 	t.Run("outgoing: of a merge, the lines that no parent has", func(t *testing.T) { // WQ4.4
 		r := make(t)
 		r.write("a.md", "base\n")
@@ -164,84 +246,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err != nil || name != "SE Test" || email != "test@example.invalid" {
 			t.Fatalf("%q %q %v", name, email, err)
 		}
-	})
-	t.Run("merge into: a branch that is not checked out, with no checkout (CK5.1)", func(t *testing.T) {
-		r := make(t)
-		start, err := r.g.Log("main")
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.write("f.txt", "one\n")
-		one, err := r.g.Commit("one", nil, []string{"f.txt"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		// a missing branch starts at the tip of branch
-		id, conflicts, err := r.g.MergeInto("main", "release", "Merge main into release", nil)
-		if err != nil || len(conflicts) != 0 || id != one {
-			t.Fatalf("the first merge: %q %v %v; want release made at %s", id, conflicts, err, one)
-		}
-		r.write("f.txt", "two\n")
-		two, err := r.g.Commit("two", nil, []string{"f.txt"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if l, err := r.g.Log(one + "..HEAD"); err != nil || len(l) != 1 || l[0].ID != two { // a range
-			t.Fatalf("the commits after one: %v %v; want %s alone", l, err, two)
-		}
-		if l, err := r.g.Log("HEAD.." + one); err != nil || len(l) != 0 {
-			t.Fatalf("an empty range: %v %v", l, err)
-		}
-		r.write("dirty.txt", "not committed\n")
-		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
-		if err != nil || len(conflicts) != 0 || id == "" || id == one {
-			t.Fatalf("the merge: %q %v %v", id, conflicts, err)
-		}
-		if b, _ := r.g.Branch(); b != "main" || r.read("dirty.txt") != "not committed\n" || r.read("f.txt") != "two\n" {
-			t.Fatalf("the checkout changed: branch %q, dirty %q, f %q", b, r.read("dirty.txt"), r.read("f.txt"))
-		}
-		if b, err := r.g.Show("release", "f.txt"); err != nil || string(b) != "two\n" {
-			t.Fatalf("release holds %q %v; want two", b, err)
-		}
-		if _, err := r.g.Show("release", "dirty.txt"); err == nil {
-			t.Fatalf("an uncommitted file is in release")
-		}
-		log, _ := r.g.Log("release")
-		if log[0].ID != id || !slices.ContainsFunc(log, func(c sio.Commit) bool { return c.ID == two }) {
-			t.Fatalf("the release log %v; want the merge %s first, with %s in it", log, id, two)
-		}
-		// nothing new: the tip of into, no error
-		if again, c, err := r.g.MergeInto("main", "release", "Merge main into release", nil); err != nil || again != id || len(c) != 0 {
-			t.Fatalf("nothing new: %q %v %v; want %s", again, c, err, id)
-		}
-		// a conflict: release unchanged
-		if err := r.g.Checkout("release"); err != nil {
-			t.Fatal(err)
-		}
-		r.write("f.txt", "release side\n")
-		side, err := r.g.Commit("release side", nil, []string{"f.txt"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := r.g.Checkout("main"); err != nil {
-			t.Fatal(err)
-		}
-		r.write("f.txt", "main side\n")
-		if _, err := r.g.Commit("main side", nil, []string{"f.txt"}); err != nil {
-			t.Fatal(err)
-		}
-		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
-		if err != nil || id != "" || !slices.Equal(conflicts, []string{"f.txt"}) {
-			t.Fatalf("the conflict: %q %v %v; want f.txt", id, conflicts, err)
-		}
-		if log, _ := r.g.Log("release"); log[0].ID != side || r.read("f.txt") != "main side\n" {
-			t.Fatalf("after the conflict release is at %s, f %q; want %s, the checkout unchanged", log[0].ID, r.read("f.txt"), side)
-		}
-		// into checked out: refused, nothing changes
-		if _, _, err := r.g.MergeInto("release", "main", "x", nil); err == nil {
-			t.Fatalf("a merge into the checked-out branch passed")
-		}
-		_ = start
 	})
 	t.Run("same content: a merge would change nothing, whatever the commits (VC2.8)", func(t *testing.T) {
 		r := make(t)

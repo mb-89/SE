@@ -97,8 +97,10 @@ func (m *Local) tryLock(path string) (func(), bool, error) {
 		return nil, true, nil
 	}
 	m.locks[path] = true
-	return func() { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }, false, nil
+	return func() { m.free(path) }, false, nil
 }
+
+func (m *Local) free(path string) { m.mu.Lock(); delete(m.locks, path); m.mu.Unlock() }
 
 func (m *Local) Standing() (Standing, error) {
 	if m.Other != nil {
@@ -112,10 +114,7 @@ func (m *Local) Standing() (Standing, error) {
 func (m *Local) Spawn() error {
 	m.mu.Lock()
 	h := &localHub{url: fmt.Sprintf("nats://hub-%d", len(m.hubs)+1), done: make(chan struct{}),
-		ended: make(chan struct{}), waits: make(chan struct{}), supervises: func(*Supervisor) {}}
-	if m.supervises != nil {
-		h.supervises = m.supervises
-	}
+		ended: make(chan struct{}), waits: make(chan struct{}), supervises: m.supervises}
 	m.hubs = append(m.hubs, h)
 	m.mu.Unlock()
 	if m.Silent {
@@ -212,21 +211,6 @@ func (m *Local) inProcess(url string) ([]nats.Option, error) {
 		return []nats.Option{nats.InProcessServer(inprocess.Server{Of: up.srv}), nats.Timeout(startWait)}, nil // a loaded machine answers late
 	}
 	return nil, fmt.Errorf("no hub answers at %s", url)
-}
-
-// gone gives the function that waits until the server of the hub that runs has no connection nc any more.
-func (m *Local) gone(nc *nats.Conn) func() {
-	_, up := m.running()
-	id, err := nc.GetClientID()
-	if up == nil || err != nil {
-		return func() {}
-	}
-	return func() {
-		c := clock.Real{}
-		for end := c.Now().Add(startWait); up.srv.GetClient(id) != nil && c.Now().Before(end); { // a hang guard only
-			c.Sleep(time.Millisecond)
-		}
-	}
 }
 
 // into gives a connection of the hub that runs into account, as the daemon has them.
@@ -343,10 +327,8 @@ func watching(bk Bucket) map[string][]*watcher {
 	out := map[string][]*watcher{}
 	for _, c := range b.watches.on {
 		c.mu.Lock()
-		for key, ws := range c.watchers {
-			for w := range ws {
-				out[key] = append(out[key], w)
-			}
+		for w, key := range c.watchers {
+			out[key] = append(out[key], w)
 		}
 		c.mu.Unlock()
 	}

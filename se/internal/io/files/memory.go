@@ -120,7 +120,7 @@ func (m *Memory) Beside(name string, make func() any) any {
 // file that changed just now. Or for one that does not.
 func (r Real) Pace(patient bool) sio.Files { r.patient = patient; return r }
 
-// Of gives the memory that a part of SE got as something it only hands on (module.Memory); nil: none.
+// Of gives the memory that a part of SE got as something it only hands on (host.Memory); nil: none.
 func Of(kept interface {
 	Beside(name string, make func() any) any
 }) *Memory {

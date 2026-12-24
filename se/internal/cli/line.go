@@ -14,6 +14,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io/port"
 	"se/internal/items/filter"
 	"se/internal/msg"
@@ -162,11 +163,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
-	var caller sio.Caller
-	if l.Caller != nil {
-		caller = l.Caller()
-	}
-	if caller.Within && proof == ProofTyped { // a session started this shell: that a command was typed there is no proof of a person
+	caller := l.caller()
+	dropped := caller.Within && proof == ProofTyped
+	if dropped { // a session started this shell: that a command was typed there is no proof of a person
 		proof = ""
 	}
 	var ms []msg.Message
@@ -178,6 +177,12 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return err
 	})
 	if err != nil {
+		var r *msg.Refusal
+		if dropped && errors.As(err, &r) {
+			told := *r
+			told.Remedy += caller.Below()
+			err = &told
+		}
 		return refuse(stderr, err), true
 	}
 	if len(ms) == 0 { // a list with nothing in it
@@ -222,6 +227,14 @@ func Fold(ms []msg.Message) (left []msg.Message, more string) {
 		return ms, ""
 	}
 	return left, fmt.Sprintf("and %d levels of rules that nobody set: cfg get %s shows one, cfg get 'rule.*' all, and se help <ID> says what a rule is about", n, first)
+}
+
+// caller gives who made the call; nobody where the line has no harness.
+func (l Line) caller() (c sio.Caller) {
+	if l.Caller != nil {
+		c = l.Caller()
+	}
+	return c
 }
 
 func (l Line) used(name string) {
@@ -629,7 +642,7 @@ func noHub(name string) *msg.Refusal {
 func VerdictLine(v *msg.Verdict) string {
 	id := errid.ProcessRefused.String()
 	if v.Rule != "" {
-		id = api.RuleID(v.Rule)
+		id = register.RuleID(v.Rule)
 	}
 	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
@@ -947,7 +960,7 @@ func (l Line) guardsOff(p sio.HubPort) (n int, err error) {
 		return 0, nil
 	}
 	blocks := map[string]bool{} // the rules that refuse by their default
-	for _, e := range errid.Rules() {
+	for _, e := range register.Rules() {
 		blocks[api.LevelKey(e.ID.String())] = e.Level == "block"
 	}
 	v, err := p.Read("settings/effective")

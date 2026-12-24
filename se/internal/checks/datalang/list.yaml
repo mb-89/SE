@@ -15,7 +15,7 @@ rows:
   - {path: tools/call-listener/control/tasks.json, kind: protocol, reason: the format of the tasks of VS Code}
   - {path: tools/call-listener/control/testdata/items.json, kind: protocol, reason: the input of the word map as an agent writes it}
   - {path: se/internal/settings/testdata/same-values.json, kind: generated, reason: a golden test writes it with se test --update}
-  - {path: se/internal/msg/contract/testdata/replies.json, kind: generated, reason: a golden test writes it with se test --update}
+  - {path: se/internal/msg/contract/examples/testdata/replies.json, kind: generated, reason: a golden test writes it with se test --update}
   - {path: se/internal/msg/contract/testdata/names.json, kind: generated, reason: written from the code that CUE replaced}
   - {path: se/internal/pages/review/comments/obs.schema.json, kind: protocol, reason: "the JSON Schema of the comments of obs, a byte copy"}
   - {path: se/internal/pages/review/testdata/*.json, kind: protocol, reason: the comments format of obs}

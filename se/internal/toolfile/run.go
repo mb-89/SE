@@ -11,10 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io/port"
-	"se/internal/module"
+	sio "se/internal/io"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -24,7 +23,6 @@ const (
 	RunName       = "tool/run"
 	manifestsName = "registry/manifests"
 	findingsName  = "findings/toolfile"
-	settingsName  = "settings/effective"
 	changedName   = "files/changed"
 )
 
@@ -46,8 +44,8 @@ type Door interface {
 
 // Part is the part of the module (MOD1.9.2): in each workspace that the hub opens it takes the project's tool files and
 // answers tool/run. side is as for Load; door gives the door of the project at top.
-func Part(side func(name string) bool, door func(h module.Host, top string) Door) module.Part {
-	return func(h module.Host) (func(), error) {
+func Part(side func(name string) bool, door func(h host.Host, top string) Door) host.Part {
+	return func(h host.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return Start(hb, door(h, top), side) })
 		return func() {}, nil
 	}
@@ -107,32 +105,31 @@ func Start(h sio.Hub, d Door, side func(string) bool) func() {
 func (x *project) look() Loaded {
 	x.loading.Lock()
 	defer x.loading.Unlock()
-	if x.seen != nil {
-		same := true
-		for p, was := range x.seen {
-			same = same && x.door.Stamp(p) == was
-		}
-		if same {
-			return x.now
-		}
+	changed := x.seen == nil
+	for p, was := range x.seen {
+		changed = changed || x.door.Stamp(p) != was
+	}
+	if !changed {
+		return x.now
 	}
 	stamps := map[string]string{projectFile: x.door.Stamp(projectFile), ".mcp.json": x.door.Stamp(".mcp.json")} // before the read
-	entries, _ := Entries(x.door.Files())
+	files := x.door.Files()
+	project, _ := files.Read(projectFile) // none: no tool file, and SE's own modules alone
+	entries, err := Entries(project)
 	for _, e := range entries {
 		stamps[e.Source] = x.door.Stamp(e.Source)
 	}
-	x.seen, x.now = stamps, Load(x.door.Files(), x.side)
+	x.seen, x.now = stamps, take(files, entries, err, x.side)
 	for _, t := range x.now.Tools {
 		x.door.Skill(t.Name)
 	}
-	x.write()
+	x.write(project)
 	return x.now
 }
 
-// write tells the hub what the project has: its tool files, and the installed modules that se.yaml names. A project that
+// write tells the hub what the project with this se.yaml has: its tool files, and the installed modules that se.yaml names. A project that
 // never had one writes nothing: the readers then take the commands built into SE.
-func (x *project) write() {
-	project, _ := x.door.Files().Read(projectFile) // none: SE's own
+func (x *project) write(project []byte) {
 	ms, more, err := resolve.OfProject(x.door.Modules(), project)
 	if !more && len(x.now.Tools)+len(x.now.Refused) == 0 {
 		if v, err := x.port.Read(manifestsName); err != nil || !v.Provided { // else the project had one before
@@ -146,18 +143,13 @@ func (x *project) write() {
 		}
 		_ = x.port.Write(manifestsName, items...)
 	}
-	levels, _ := x.port.Read(settingsName) // not to be read: the level as it is
 	fs := make([]msg.Finding, 0, len(x.now.Refused))
 	for _, r := range x.now.Refused {
-		rule := errid.ToolfileRefused.String()
-		fs = append(fs, msg.Finding{Type: "finding", V: msg.Version("finding"), ID: rule + "@" + r.Name, Rule: rule, Severity: "warning",
-			Path: cmp.Or(r.Source, projectFile), Cause: r.Why.Cause, Expectation: r.Why.Expectation, Remedy: r.Why.Remedy, Link: "se help " + rule})
+		f := host.FindingOf(errid.ToolfileRefused.String(), r.Name, r.Why)
+		f.Path = cmp.Or(r.Source, projectFile)
+		fs = append(fs, f)
 	}
-	var out []msg.Message
-	for _, f := range api.Leveled(fs, levels) {
-		out = append(out, &f)
-	}
-	_ = x.port.Write(findingsName, out...)
+	_ = host.WriteFindings(x.port, findingsName, fs)
 }
 
 // ask is the ask of tool/run.
@@ -226,10 +218,8 @@ func (x *project) failed(t *Tool, command string, err error) error {
 		return msg.Refuse(errid.ToolfileLate, what+" did not end within "+late.Limit.String()+", so SE ended it; it may have done a part", "a command that ends in 10 minutes",
 			"look what it did, then run it again with less to do")
 	}
-	if err := noNode(t.Name, err); err != nil {
-		if r := (*msg.Refusal)(nil); errors.As(err, &r) {
-			return r
-		}
+	if r := (*msg.Refusal)(nil); errors.As(noNode(t.Name, err), &r) {
+		return r
 	}
 	return msg.Refuse(errid.ToolfileAnswer, what+" gave no answer: "+err.Error(), "one line of JSON for each request (se help tool file)",
 		"run se tool "+what+" in the shell to see what it says; if it breaks there too, tell the author of the tool")

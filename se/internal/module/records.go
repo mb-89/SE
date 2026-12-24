@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"se/internal/io/clock"
 	sio "se/internal/io/port"
 )
 
@@ -110,5 +111,15 @@ func (r remoteRecords) Read(subject string, fn func(data string) error) error {
 		if len(ls) == 0 && !waits(more) {
 			return errors.New("the hub gives no more lines")
 		}
+	}
+}
+
+// waits waits for more as long as for an answer of the hub, and says whether it came.
+func waits(more <-chan struct{}) bool {
+	select {
+	case <-more:
+		return true
+	case <-clock.Real{}.After(HostWait):
+		return false
 	}
 }

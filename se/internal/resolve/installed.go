@@ -39,46 +39,42 @@ func ReadInstalled(folder fs.FS) Installed {
 		return in
 	}
 	dirs, _ := fs.ReadDir(folder, ".") // sorted
-	var checker *Checker
+	checker := NewChecker()
 	var own []*Manifest
-	drop := func(name string, err error) {
-		var r *msg.Refusal
-		if !errors.As(err, &r) {
-			r = msg.Refuse(errid.ResolveManifestUnreadable, name+": "+err.Error(), "the folder of a module has a readable module.yaml",
-				"install the module "+name+" again, or remove its folder")
-		}
-		in.Broken = append(in.Broken, r)
-	}
 	for _, d := range dirs {
-		if !d.IsDir() || !element.MatchString(d.Name()) { // a dot: a folder on its way in or out
+		name := d.Name()
+		if !d.IsDir() || !element.MatchString(name) { // a dot: a folder on its way in or out
 			continue
 		}
-		if checker == nil {
-			checker = NewChecker()
+		if own == nil {
 			if own, _ = Load(Builtin()); own == nil { // they load: their tests say so
 				return in
 			}
 		}
-		file := path.Join(d.Name(), "module.yaml")
+		var m *Manifest
+		file := path.Join(name, "module.yaml")
 		b, err := fs.ReadFile(folder, file)
-		if err != nil {
-			drop(d.Name(), err)
-			continue
+		if err == nil {
+			m, err = checker.Parse(file, b)
 		}
-		m, err := checker.Parse(file, b)
-		if err == nil && m.Element != d.Name() {
-			err = refuse(file, []broken{{field: "element", cause: "the module " + m.Element + " is in the folder " + d.Name(), remedy: "name the folder as the module"}})
+		if err == nil && m.Element != name {
+			err = refuse(file, []broken{{field: "element", cause: "the module " + m.Element + " is in the folder " + name, remedy: "name the folder as the module"}})
 		}
 		if err == nil {
 			err = together(append(slices.Concat(own, in.Modules), m))
 		}
 		if err != nil {
-			drop(d.Name(), err)
+			var r *msg.Refusal
+			if !errors.As(err, &r) {
+				r = msg.Refuse(errid.ResolveManifestUnreadable, name+": "+err.Error(), "the folder of a module has a readable module.yaml",
+					"install the module "+name+" again, or remove its folder")
+			}
+			in.Broken = append(in.Broken, r)
 			continue
 		}
 		in.Modules = append(in.Modules, m)
-		if b, err := fs.ReadFile(folder, path.Join(d.Name(), contractFile)); err == nil {
-			in.Contracts[m.Element] = string(b)
+		if b, err := fs.ReadFile(folder, path.Join(name, contractFile)); err == nil {
+			in.Contracts[name] = string(b)
 		}
 	}
 	return in

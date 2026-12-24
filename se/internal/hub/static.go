@@ -27,9 +27,10 @@ func Off(env map[string]string) bool { return env[OffEnv] == "1" }
 type Static struct {
 	clock   sio.Clock
 	mu      sync.Mutex
-	subs    map[string][]*sub // subject -> subscriptions, in the order they came
-	buckets memBuckets        // also those of file storage: with the hub off, a process keeps its records to its end
-	streams memStreams
+	subs    map[string][]*sub     // subject -> subscriptions, in the order they came
+	keeping sync.Mutex            // guards the two below
+	buckets map[string]*memBucket // also those of file storage: with the hub off, a process keeps its records to its end
+	streams map[string]*memStream
 	claims  *tally // the claims (HUB1.7)
 }
 
@@ -40,7 +41,9 @@ var errStaticClosed = errors.New("the connection to the static router is closed"
 // no door, DEC-U63). se's main makes one per process and gives it to every bus in Options.Static (S3); a test
 // makes one per case.
 func NewStatic(c sio.Clock) *Static {
-	return &Static{clock: c, subs: map[string][]*sub{}, claims: newTally()}
+	s := &Static{clock: c, subs: map[string][]*sub{}}
+	s.claims = newTally(s.give)
+	return s
 }
 
 // Conn gives a new connection to the router.
@@ -64,13 +67,13 @@ type sub struct {
 	fn    func([]byte) []byte
 }
 
-// give gives a count to its subscribers, as the hub's exported count stream does.
-func (s *Static) give(c counted) {
+// give gives data to each subscriber of subject.
+func (s *Static) give(subject string, data []byte) {
 	s.mu.Lock()
-	subs := slices.Clone(s.subs[c.subject])
+	subs := slices.Clone(s.subs[subject])
 	s.mu.Unlock()
 	for _, x := range subs {
-		x.fn(slices.Clone(c.data))
+		x.fn(slices.Clone(data))
 	}
 }
 
@@ -91,11 +94,11 @@ func (c *memConn) subs(subject string) ([]*sub, error) {
 }
 
 func (c *memConn) Publish(subject string, data []byte) error {
-	subs, err := c.subs(subject)
-	for _, s := range subs {
-		s.fn(slices.Clone(data))
+	if err := c.Flush(); err != nil {
+		return err
 	}
-	return err
+	c.r.give(subject, data)
+	return nil
 }
 
 func (c *memConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
@@ -129,11 +132,7 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 		return nil, err
 	}
 	if isClaim(subject) { // the hub answers the claims, with the connection as holder
-		reply, changed := c.r.claims.answer(subject, data, c.holder())
-		if changed != nil {
-			c.r.give(*changed)
-		}
-		return reply, nil
+		return c.r.claims.answer(subject, data, c.holder()), nil
 	}
 	got := make(chan []byte, 1)
 	go func() { // every subscriber gets the request, as on the real hub, and one responder
@@ -172,11 +171,7 @@ func (c *memConn) holder() string { return fmt.Sprintf("%p", c) }
 // Close ends the connection and removes its subscriptions, as the real hub does. The hub drops its claims, as on the
 // server's disconnect event.
 func (c *memConn) Close() {
-	defer func() {
-		for _, x := range c.r.claims.drop(c.holder()) {
-			c.r.give(x)
-		}
-	}()
+	defer c.r.claims.drop(c.holder())
 	c.r.mu.Lock()
 	defer c.r.mu.Unlock()
 	c.closed = true
@@ -191,14 +186,21 @@ func (c *memConn) Bucket(name string, _ Storage) (Bucket, error) {
 	if err := c.Flush(); err != nil {
 		return nil, err
 	}
-	return memView{b: c.r.buckets.get(name), open: c.Flush}, nil
+	b, err := once(&c.r.keeping, &c.r.buckets, name, func() (*memBucket, error) {
+		return &memBucket{entries: map[string]memEntry{}, watchers: map[string][]*memWatcher{}}, nil
+	})
+	return memView{b: b, open: c.Flush}, err
 }
 
 // Stream gives the stream name in the router's memory. The subjects are the real hub's concern: here every subject is
-// taken.
+// taken. A later call sets the limits again.
 func (c *memConn) Stream(name string, _ []string, l StreamLimits) (Stream, error) {
 	if err := c.Flush(); err != nil {
 		return nil, err
 	}
-	return memStreamView{s: c.r.streams.get(name, l), open: c.Flush}, nil
+	s, err := once(&c.r.keeping, &c.r.streams, name, func() (*memStream, error) { return &memStream{}, nil })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limit = l.MaxBytes
+	return memStreamView{s: s, open: c.Flush}, err
 }

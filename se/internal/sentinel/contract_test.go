@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/api"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -196,4 +196,4 @@ func TestContractSettingsRefusesNewer(t *testing.T) {
 }
 
 // ruleOf gives the ID of the rule name.
-func ruleOf(name string) string { return api.RuleID(name) }
+func ruleOf(name string) string { return register.RuleID(name) }

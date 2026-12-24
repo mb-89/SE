@@ -24,6 +24,26 @@ type Acts struct {
 	dir  string   // of the logs of strace
 	ends []string // the paths before which a file counts: the project, the home and SE's folders
 	logs []*actLog
+	Slow Slow // what each start and each open takes longer
+}
+
+// Slow makes this machine as slow as one whose virus scanner looks at each start of a program and at each open of a file.
+type Slow struct {
+	Start, Open time.Duration
+	// Plain runs the programs without strace: nothing is slower, and nothing is counted. A run with strace and no delay tells
+	// what strace itself costs.
+	Plain bool
+}
+
+// flags are the flags of strace that make the starts and the opens slower. Each open waits, also one that finds no file, and
+// those of the system's own libraries: a start of git has some.
+func (s Slow) flags() (out []string) {
+	for calls, d := range map[string]time.Duration{"execve": s.Start, "open,openat,openat2,creat": s.Open} {
+		if d > 0 {
+			out = append(out, "-e", fmt.Sprintf("inject=%s:delay_enter=%d", calls, d.Microseconds()))
+		}
+	}
+	return out
 }
 
 // actLog is the log of one program that Acts started, and of its children.
@@ -41,6 +61,8 @@ type Cost struct {
 	Writes map[string]int // by path: a file was opened to write it
 	Stats  map[string]int // by path: the system was asked for a file by its name, and opened nothing
 	Lists  map[string]int // by path: a folder was opened
+	Others int            // opens of files outside: the libraries of a program, and the system's own files
+	Missed int            // opens that found no file, or opened a folder: a scanner has nothing to look at there
 }
 
 func newCost() Cost {
@@ -84,7 +106,7 @@ func most(m map[string]int, n int) string {
 }
 
 func (c *Cost) add(o Cost) {
-	c.Starts = append(c.Starts, o.Starts...)
+	c.Starts, c.Others, c.Missed = append(c.Starts, o.Starts...), c.Others+o.Others, c.Missed+o.Missed
 	for _, p := range [][2]map[string]int{{c.Opens, o.Opens}, {c.Writes, o.Writes}, {c.Stats, o.Stats}, {c.Lists, o.Lists}} {
 		for k, n := range p[1] {
 			p[0][k] += n
@@ -112,7 +134,18 @@ func (a *Acts) Run(dir string, env []string, in, name string, args ...string) (o
 		a.t.Fatal(err)
 	}
 	defer said.Close()
-	c := exec.Command("strace", append([]string{"-f", "--seccomp-bpf", "-q", "-y", "-s", "60", "-e", "trace=" + actCalls, "-e", "signal=none", "-o", l.file, name}, args...)...)
+	if a.Slow.Plain {
+		c := exec.Command(name, args...)
+		c.Dir, c.Env, c.Stdin, c.Stdout, c.Stderr = dir, env, strings.NewReader(in), said, said
+		err := c.Run()
+		text, _ := os.ReadFile(said.Name())
+		return string(text), err == nil
+	}
+	flags := append([]string{"-f", "--seccomp-bpf", "-q", "-y", "-s", "60", "-e", "trace=" + actCalls, "-e", "signal=none", "-o", l.file}, a.Slow.flags()...)
+	if a.Slow != (Slow{}) {
+		flags = append(flags, "-ttt")
+	}
+	c := exec.Command("strace", append(append(flags, name), args...)...)
 	c.Dir, c.Env, c.Stdin, c.Stdout, c.Stderr = dir, env, strings.NewReader(in), said, said
 	if err := c.Start(); err != nil {
 		a.t.Fatal(err)
@@ -120,11 +153,15 @@ func (a *Acts) Run(dir string, env []string, in, name string, args ...string) (o
 	over := make(chan struct{}) // strace ends when the program and all that it left have ended
 	go func() { _ = c.Wait(); close(over) }()
 	a.logs = append(a.logs, l)
-	for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	limit := 2 * time.Minute
+	if a.Slow != (Slow{}) {
+		limit = 20 * time.Minute
+	}
+	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		b, _ := os.ReadFile(l.file)
 		first, _, _ := bytes.Cut(b, []byte(" "))
 		// the process number stands in a column of a fixed width
-		if m := regexp.MustCompile(`(?m)^` + string(first) + ` +\+\+\+ (exited with 0 )?`).FindSubmatch(b); len(first) > 0 && m != nil {
+		if m := regexp.MustCompile(`(?m)^` + string(first) + ` +(?:\d+\.\d+ )?\+\+\+ (exited with 0 )?`).FindSubmatch(b); len(first) > 0 && m != nil {
 			text, _ := os.ReadFile(l.file + ".out")
 			return string(text), len(m[1]) > 0
 		}
@@ -146,10 +183,21 @@ func (a *Acts) Run(dir string, env []string, in, name string, args ...string) (o
 	return "", false
 }
 
+// Keep copies the logs into the folder dir: each call with its time, when Slow is set.
+func (a *Acts) Keep(dir string) {
+	for _, l := range a.logs {
+		b, _ := os.ReadFile(l.file)
+		_ = os.WriteFile(filepath.Join(dir, filepath.Base(l.file)), b, 0o600)
+	}
+}
+
 // Quiet waits until no program started and no file was opened for rest, 10 s at most.
 func (a *Acts) Quiet(rest time.Duration) {
 	at := map[*actLog]int64{}
 	still, end := time.Now(), time.Now().Add(10*time.Second)
+	if a.Slow != (Slow{}) {
+		end = end.Add(2 * time.Minute)
+	}
 	for first := true; time.Since(still) < rest && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		for _, l := range a.logs {
 			f, err := os.Open(l.file)
@@ -185,7 +233,7 @@ func (a *Acts) Take() Cost {
 }
 
 var (
-	actLine = regexp.MustCompile(`^(\d+) +(.*)$`)
+	actLine = regexp.MustCompile(`^(\d+) +(?:\d+\.\d+ )?(.*)$`)
 	actPath = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 	actAt   = regexp.MustCompile(`^(?:AT_FDCWD|\d+)(?:<([^>]*)>)?, `)
 )
@@ -244,6 +292,12 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 		case name == "chdir" || name == "fchdir":
 		case strings.HasPrefix(name, "open") || name == "creat":
 			switch {
+			case failed || strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH") || folder(file):
+				c.Missed++
+			case !a.inside(file):
+				c.Others++
+			}
+			switch {
 			case failed:
 				a.count(c.Stats, file)
 			case strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH") || folder(file):
@@ -266,6 +320,11 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 func folder(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
+}
+
+// inside says whether the file at p is below one of the folders of Acts.
+func (a *Acts) inside(p string) bool {
+	return slices.ContainsFunc(a.ends, func(e string) bool { return p == e || strings.HasPrefix(p, e+string(filepath.Separator)) })
 }
 
 // count counts the file at p when it is below one of the folders of Acts.

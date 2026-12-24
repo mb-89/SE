@@ -12,7 +12,7 @@ import (
 	"se/internal/io/harness"
 	sio "se/internal/io/port"
 	"se/internal/io/programs"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/toolfile"
 	side "se/internal/tools"
@@ -22,9 +22,9 @@ import (
 const toolIdle = 5 * time.Minute
 
 // toolFiles is the part of the module toolfile (TF2).
-func toolFiles() module.Part {
+func toolFiles() host.Part {
 	return toolfile.Part(seHas,
-		func(h module.Host, top string) toolfile.Door {
+		func(h host.Host, top string) toolfile.Door {
 			return toolDoor{files.Of(h.Memory), h.Env, top, h.Refused}
 		})
 }

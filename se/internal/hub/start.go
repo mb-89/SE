@@ -12,6 +12,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io/port"
+	"se/internal/module"
 	"se/internal/msg"
 )
 
@@ -55,13 +56,10 @@ type Standing struct {
 
 // Conn is one connection to the hub, in one account. HUB1.2 builds the message port over it.
 type Conn interface {
-	Publish(subject string, data []byte) error
-	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
-	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
+	module.Link
 	// Answer gives fn the requests on the subject of e, as an endpoint of a service (services.go). Only the hub's own
 	// connections answer: each other one gets errNoServer.
 	Answer(e Endpoint, fn func(data []byte) []byte) (stop func(), err error)
-	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()
 	// Bucket opens the key-value bucket name, or makes it, with the storage st (HUB1.5, LOG1.4 L6).
@@ -91,34 +89,22 @@ type Machine interface {
 // Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
 // the workspace token, which the programs se starts inherit as SE_WORKSPACE_TOKEN.
 func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
-	return StartModules(m, c, workspace, "")
+	return startAt(m, c, workspace, "", "", time.Time{})
 }
 
-// StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
-// their install record (S6); "" for none.
-func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
-	return startAt(m, c, workspace, modules, "", time.Time{})
-}
-
-// startAt is StartModules that also names the top folder of the workspace, when it is known: the daemon then opens
-// the workspace for its parts at the register, with no hook (HUB1.9 F4). until is Options.Until.
+// startAt is Start for a workspace in editable mode: modules is the folder of its own module builds, with their install
+// record (S6); "" for none. It also names the top folder of the workspace, when it is known: the daemon then opens the
+// workspace for its parts at the register, with no hook (HUB1.9 F4). until is Options.Until.
 func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.Time) (Conn, string, error) {
 	st, admin, err := ensure(m, c, until)
 	if err != nil {
 		return nil, "", err
 	}
-	a := map[string]string{"workspace": workspace}
-	if modules != "" {
-		a["modules"] = modules
-	}
-	if top != "" {
-		a["top"] = top
-	}
+	a := registerAsk{Workspace: workspace, Modules: modules, Top: top}
 	if !until.IsZero() { // half of what is left: the call that comes after it needs the rest
-		a["wait"] = max(until.Sub(c.Now())/2, 0).String()
+		a.Wait = max(until.Sub(c.Now())/2, 0).String()
 	}
-	ask, _ := json.Marshal(a)
-	b, err := admin.Request(registerSubject, ask, startWait)
+	b, err := admin.Request(registerSubject, mustJSON(a), startWait)
 	admin.Close()
 	if err != nil {
 		return nil, "", refused(errid.HubRegister, "the hub at "+st.URL+" gave no token for workspace "+workspace+": "+err.Error(),

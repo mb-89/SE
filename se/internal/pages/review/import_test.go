@@ -128,6 +128,19 @@ func TestTwoCopiesMergeAtTheirPlaces(t *testing.T) {
 	}
 }
 
+// What a reader wrote is told before what they decided, whichever copy came first.
+//
+// serves: F59.c
+func TestCommentsAreToldBeforeDecisions(t *testing.T) {
+	in, _, _ := rig()
+	decided := strings.Replace(string(savedCopy(`"queue.md"`, snap)), `"decisions":[]`,
+		`"decisions":[{"id":"d-1","reviewer":"Ana Lima","created":"2026-12-14T09:00:00Z","target":{"chapter":"queue"},"state":"accepted"}]`, 1)
+	r := doImport(t, in, today, []byte(decided), savedCopy(`"queue.md"`, snap, ana("c-ana-1", "n2")))
+	if len(r.Said) != 2 || !strings.HasSuffix(r.Said[0], "Ana on n2") || !strings.Contains(r.Said[1], "accepted") {
+		t.Errorf("told %q; want the comment first", r.Said)
+	}
+}
+
 // P-T2: a lost place keeps the comment and names the nearest earlier node left.
 // serves: F59.d
 func TestLostPlaceNamesTheNearest(t *testing.T) {
@@ -263,7 +276,10 @@ func TestLaterVersionWins(t *testing.T) {
 		t.Errorf("a repeat gives %+v, %d writes, %d notes; want 1 same and nothing new", r, s.writes-writes, len(n.texts)-notes)
 	}
 	// a copy of Ben alone does not delete Ana's stored comment
-	doImport(t, in, today, savedCopy(`"queue.md"`, snap, comment("c-ben-1", "Ben Ray", "2026-12-14T10:00:00Z", "B", "n3", "", "")))
+	r = doImport(t, in, today, savedCopy(`"queue.md"`, snap, comment("c-ben-1", "Ben Ray", "2026-12-14T10:00:00Z", "B", "n3", "", "")))
+	if r.Result != (Result{Added: 1}) {
+		t.Errorf("Ben's import counts %+v; want his comment alone", r.Result)
+	}
 	if got := storedIDs(t, s, "comments.ana-lima.json"); len(got) != 1 {
 		t.Errorf("Ana's stored set after Ben's import: %v", got)
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/programs/quote"
 	"se/internal/state"
@@ -70,14 +71,13 @@ func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
 }
 
-// AtPush gives what an entry of Takes does to a push: a level. The project can lower the two rules on heavy files; a
-// private or a derived file never goes out.
+// AtPush gives what an entry of a look does to a push: a level, the one that the project gave the rule.
 func AtPush(x sio.IO, rule, chat string) string {
-	given := map[string]string{BigName: "block", ManyName: "warning"}[rule]
-	if given == "" {
-		return "block"
+	given := "block"
+	if rule == ManyName {
+		given = "warning"
 	}
-	key := api.LevelKey(api.RuleID(rule))
+	key := api.LevelKey(register.RuleID(rule))
 	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
 	level, _ := v.Value.(string)
 	return level

@@ -36,6 +36,24 @@ type Loss struct{ Name, Path, Parent string }
 // line that defines nothing.
 type Names func(path, line string) (name, words string)
 
+// Carried is a file as one commit of a push brings it: a text that the remote does not have.
+type Carried struct {
+	Commit, Path, Blob string
+	Size               int64
+	Was                int64 // the size that it had before the commit, the largest of the parents; -1: it was not there
+	Last               bool  // the last commit of the push has it so
+	Elsewhere          bool  // another remote that this clone knows has the commit; looked at only where the Cargo is not Known
+}
+
+// Cargo is what the commits of a push bring.
+type Cargo struct {
+	Files []Carried // from the oldest commit on
+	All   bool      // no commit was left out
+	Known bool      // this clone knows a commit of the remote below them: else nobody here knows what the remote has
+	Joins bool      // a join of branches is among the commits
+	From  string    // the commit of the remote on which they stand, where they are one line with no join; else ""
+}
+
 // GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
 // with the ref of the remote, commit and merge with the branch here, record with the line of the message.
 const GitHook = "git hook"
@@ -131,6 +149,11 @@ type VersionControl interface {
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
+	// Carries gives what a push of the commit id to the remote brings, where far is the commit that the branch has there, "" or zeros for
+	// none: the files that the commits change which no branch of the remote has here, and not far. A text that the remote has under another
+	// name is not among them. Of a join these are the files that no parent has so. It reads the newest most commits. Where this clone does
+	// not know what the remote has, each file says whether another remote has its commit.
+	Carries(remote, id, far string, most int) (Cargo, error)
 	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
 	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
 	Object(name string, most int) (size int64, start []byte, err error)
@@ -166,11 +189,6 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
-	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
-	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
-	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
-	// 2.38 or later (git merge-tree --write-tree).
-	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// SameContent says whether a merge of branch into base would change no file: base has the content of branch, whatever
 	// its commits, as after a merge by squash. A conflict gives false. It changes no branch, and needs Git 2.38 or later.
 	SameContent(base, branch string) (bool, error)
@@ -209,6 +227,9 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
+	// Setting gives a setting of Git as it is in force here, "" for none; all working trees of the repository share those of this clone.
+	Setting(key string) (string, error)
+
 	// SetConfig writes a setting of Git for this clone; "" takes it away.
 	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.

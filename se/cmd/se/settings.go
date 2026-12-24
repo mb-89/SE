@@ -4,14 +4,14 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/settings"
 )
 
 // settingsPart is the part of the module settings: it starts the owner of the settings in each workspace.
-func settingsPart(h module.Host) (func(), error) {
+func settingsPart(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		return startSettings(disk(settings.ModuleName, files.Of(h.Memory), h.Env, top, h.Refused), hb, clock.Real{})
+		return startSettings(disk(settings.ModuleName, files.Of(files.Of(h.Memory)), h.Env, top, h.Refused), hb, clock.Real{})
 	})
 	return func() {}, nil
 }

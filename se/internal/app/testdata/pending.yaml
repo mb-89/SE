@@ -5,11 +5,11 @@
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]
-    packages: [checks, learn, state, testsel]
+    packages: [checks, learn, settings, state, testsel]
   - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
     commands: [new, push, release, retro]
     packages: [checks, land, learn, learn/notes, learn/retro, process, state, work, work/state]
-  - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the merge that se release starts
+  - card: "MOD2 #2863" # and the starts that no person types: the server of the agent's tools, and the hooks of Git, which know the release branch
     commands: ["step <id>"]
     packages: [mcp, release, state]
   - card: "MOD2 #2863" # the commands that read their words themselves

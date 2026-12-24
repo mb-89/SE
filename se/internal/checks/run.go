@@ -12,6 +12,7 @@ import (
 
 	"se/internal/checks/errshape"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
@@ -44,14 +45,16 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed             // the rules that could not do their work on the file in work
-	broken  error                // an input that is there and cannot be read: the run gives no answer
-	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
-	before  *before              // the files of the commit that this run is on; nil: those of now
-	headID  string               // the head commit, once past asked for it
-	listed  []string             // the files of the project (tree)
-	refs    issueRefsOf          // what issuerefs found in the last file
-	costs   *costs               // what each rule costs; nil: nobody asked (se check --cost)
+	missed  []Missed                                // the rules that could not do their work on the file in work
+	broken  error                                   // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun                    // the project at a commit of its past, by the commit (past)
+	before  *before                                 // the files of the commit that this run is on; nil: those of now
+	headID  string                                  // the head commit, once past asked for it
+	listed  []string                                // the files of the project (tree)
+	refs    issueRefsOf                             // what issuerefs found in the last file
+	levels  func(rule, given string) (string, bool) // of the settings, read once (level)
+	early   map[string]*early                       // what the texts alone say, by the file (ahead)
+	costs   *costs                                  // what each rule costs; nil: nobody asked (se check --cost)
 }
 
 // issueRefsOf is what issuerefs found in the text of one file, for the two rules that read it.
@@ -205,7 +208,7 @@ func (t *checkRun) read(p string) ([]byte, error) {
 }
 
 // gather reads those files of ps that name an ID and asks the index for all their IDs at once, so that a run of many
-// files makes few asks.
+// files makes few asks. Then it reads them ahead.
 func (t *checkRun) gather(ps []string) {
 	var ids []string
 	for _, p := range ps {
@@ -225,6 +228,9 @@ func (t *checkRun) gather(ps []string) {
 		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
 	}
 	t.look(ids)
+	if t.early == nil && t.costs == nil && len(ps) > 1 { // se check --cost asks for the time of each rule
+		t.early = t.ahead(ps, t.needs())
+	}
 }
 
 // batch is the most IDs of one ask: the answer stays far under the largest message of the hub.
@@ -443,7 +449,7 @@ func (t *checkRun) element(p string) []Module {
 		return nil
 	}
 	for _, e := range m.Rules {
-		t.errs[errid.Name(e.Name)] = true
+		t.errs[register.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

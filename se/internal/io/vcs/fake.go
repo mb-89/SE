@@ -1059,36 +1059,6 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	return id, nil, nil
 }
 
-// MergeInto: see sio.VersionControl. The merge of Merge, on the trees of the two commits, with HEAD kept.
-func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
-	defer f.lock()()
-	if !f.repo {
-		return "", nil, gitwords.ErrNoRepo
-	}
-	if into == f.head || f.inWorktree(into) {
-		return "", nil, fmt.Errorf("fatal: %s is checked out", into)
-	}
-	theirs, err := f.resolve(branch)
-	if err != nil {
-		return "", nil, fmt.Errorf("merge: %s - not something we can merge", branch)
-	}
-	ours, ok := f.refs["refs/heads/"+into]
-	switch {
-	case !ok:
-		f.refs["refs/heads/"+into] = theirs
-		return theirs, nil, nil
-	case f.ancestors(ours)[theirs]:
-		return ours, nil, nil
-	}
-	tree, conflicts := f.merged(ours, theirs)
-	if len(conflicts) > 0 {
-		return "", conflicts, nil
-	}
-	id := f.add([]string{ours, theirs}, Message(message, trailers), tree, nil)
-	f.refs["refs/heads/"+into] = id
-	return id, nil, nil
-}
-
 // SameContent: see sio.VersionControl.
 func (f *Fake) SameContent(base, branch string) (bool, error) {
 	defer f.lock()()
@@ -1336,7 +1306,10 @@ func (f *Fake) inWorktree(branch string) bool {
 }
 
 // Config gives a git config key of the repository, for a test.
-func (f *Fake) Config(key string) string {
+func (f *Fake) Config(key string) string { v, _ := f.Setting(key); return v }
+
+// Setting: see sio.VersionControl.
+func (f *Fake) Setting(key string) (string, error) {
 	defer f.lock()()
-	return f.config[key]
+	return f.config[key], nil
 }

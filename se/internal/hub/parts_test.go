@@ -126,7 +126,6 @@ func newMachineRig(t *testing.T) *machineRig {
 		open: func(ws string) (*Bus, error) {
 			return Open(m, c, ws, contracts, Options{Wait: time.Second})
 		}}
-	r.ph.once.Do(func() {})
 	r.ph.starts.each(r.ph.machine.starter)
 	r.ph.starts.each(func(top string, _ sio.Hub) func() {
 		r.mu.Lock()

@@ -4,12 +4,12 @@ package part
 import (
 	"se/internal/io/clock"
 	sio "se/internal/io/port"
-	"se/internal/module"
+	"se/internal/module/host"
 )
 
 // Run is the part of the clock module (MOD1.16): it writes clock/minute in each workspace. The writers stop with their
 // workspaces.
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	h.Each(Minutes(clock.Real{}))
 	return func() {}, nil
 }

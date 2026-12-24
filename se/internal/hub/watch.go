@@ -25,9 +25,9 @@ type watches struct {
 // consumer gives the entries put on the keys of one pattern to the watchers of each key.
 type consumer struct {
 	stop     func()
-	mu       sync.Mutex // held for a moment only
-	watchers map[string]map[*watcher]bool
-	ended    bool // the connection closed
+	mu       sync.Mutex          // held for a moment only
+	watchers map[*watcher]string // each with its key
+	ended    bool                // the connection closed
 }
 
 // patternOf gives the pattern of the consumer that watches key: every key with no dot, so a watch of a value gets no
@@ -54,7 +54,7 @@ func (s *watches) add(key string, w *watcher) error {
 		cancel()
 		return err
 	}
-	c := &consumer{stop: func() { _ = in.Stop(); cancel() }, watchers: map[string]map[*watcher]bool{}}
+	c := &consumer{stop: func() { _ = in.Stop(); cancel() }, watchers: map[*watcher]string{}}
 	c.add(key, w)
 	if s.on == nil {
 		s.on = map[string]*consumer{}
@@ -77,7 +77,7 @@ func (s *watches) drop(key string, w *watcher) {
 	defer s.mu.Unlock()
 	w.end()
 	pattern := patternOf(key)
-	if c := s.on[pattern]; c != nil && c.drop(key, w) {
+	if c := s.on[pattern]; c != nil && c.drop(w) {
 		c.stop()
 		delete(s.on, pattern)
 	}
@@ -90,29 +90,25 @@ func (c *consumer) add(key string, w *watcher) bool {
 	if c.ended {
 		return false
 	}
-	if c.watchers[key] == nil {
-		c.watchers[key] = map[*watcher]bool{}
-	}
-	c.watchers[key][w] = true
+	c.watchers[w] = key
 	return true
 }
 
 // drop takes w away and says whether no watcher is left.
-func (c *consumer) drop(key string, w *watcher) bool {
+func (c *consumer) drop(w *watcher) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	delete(c.watchers[key], w)
-	if len(c.watchers[key]) == 0 {
-		delete(c.watchers, key)
-	}
+	delete(c.watchers, w)
 	return len(c.watchers) == 0
 }
 
 func (c *consumer) give(e jetstream.KeyValueEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for w := range c.watchers[e.Key()] {
-		w.put(e)
+	for w, key := range c.watchers {
+		if key == e.Key() {
+			w.put(e)
+		}
 	}
 }
 
@@ -120,57 +116,49 @@ func (c *consumer) end() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.ended = true
-	for _, ws := range c.watchers {
-		for w := range ws {
-			w.end()
-		}
+	for w := range c.watchers {
+		w.end()
 	}
 }
 
 // watcher holds the entries of one watch until its function takes them: a slow one holds no other watch.
 type watcher struct {
 	mu     sync.Mutex
+	more   sync.Cond // on mu: the queue got an entry, or the watch ended
 	queue  []jetstream.KeyValueEntry
-	more   chan struct{} // holds a word when the queue got an entry or the watch ended
 	closed bool
 	done   atomic.Uint64 // the revision that the function came back from last, or that the key had at the start
 }
 
-func newWatcher() *watcher { return &watcher{more: make(chan struct{}, 1)} }
-
-func (w *watcher) tell() {
-	select {
-	case w.more <- struct{}{}:
-	default:
-	}
+func newWatcher() *watcher {
+	w := &watcher{}
+	w.more.L = &w.mu
+	return w
 }
 
 func (w *watcher) put(e jetstream.KeyValueEntry) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.queue = append(w.queue, e)
-	w.tell()
+	w.more.Signal()
 }
 
 func (w *watcher) end() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.closed = true
-	w.tell()
+	w.more.Signal()
 }
 
 // take waits for entries and gives them; ok is false once the watch ended.
 func (w *watcher) take() (es []jetstream.KeyValueEntry, ok bool) {
-	for {
-		w.mu.Lock()
-		es, w.queue = w.queue, nil
-		closed := w.closed
-		w.mu.Unlock()
-		if closed || len(es) > 0 {
-			return es, !closed
-		}
-		<-w.more
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for len(w.queue) == 0 && !w.closed {
+		w.more.Wait()
 	}
+	es, w.queue = w.queue, nil
+	return es, !w.closed
 }
 
 // Watch watches key for the puts after the watch began (V7, HUB1.13). The watch takes the updates first, then notes the

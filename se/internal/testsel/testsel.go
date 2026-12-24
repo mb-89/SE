@@ -21,6 +21,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/module/host"
 	"se/internal/state"
 )
 
@@ -74,7 +75,8 @@ type selection struct {
 // number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
 // holds the reason of each selected test, or case of one, that skipped itself.
 type ran struct {
-	started       bool // a test or a build ran
+	started       bool               // a test or a build ran
+	after         sio.VersionControl // the look of goTests after its tests, for who needs one of then too; nil: none
 	total, reused int
 	tests         []Result
 	suiteOnly     []string
@@ -97,6 +99,9 @@ func (r *ran) add(o ran) {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
 	r.started = r.started || o.started
+	if o.after != nil {
+		r.after = o.after
+	}
 	maps.Copy(r.left, o.left)
 	maps.Copy(r.skipped, o.skipped)
 }
@@ -154,7 +159,14 @@ type skip struct{ lang, cause, remedy string }
 // base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
+	x.VCS = sio.OneLook(x.VCS)
+	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{sure: true})
+}
+
+// inTree gives the files of HEAD and the changed ones; one of HEAD can be gone.
+func inTree(x sio.IO, changed []string) ([]string, error) {
+	committed, err := x.VCS.Files("HEAD")
+	return slices.Concat(committed, changed), err
 }
 
 // selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
@@ -163,11 +175,10 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
 	files, all := changed, ask.Every || ask.named()
 	if all {
-		committed, err := x.VCS.Files("HEAD")
-		if err != nil {
+		var err error
+		if files, err = inTree(x, changed); err != nil {
 			return Outcome{}, err
 		}
-		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
 	if len(ask.Tests) > 0 { // the names are of Go tests: no other runner is asked, so none can speak for a name that no test has
@@ -211,8 +222,9 @@ func noRunner(langs []string) []cli.Note {
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
 // chk-042 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
+	x.VCS = sio.OneLook(x.VCS)
 	langs, none := split(files)
-	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
+	o, err := run(x, langs, selection{all: true, reuse: true, extra: extra{sure: true}}, tree)
 	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	var skipped []skip
 	for _, l := range none {
@@ -273,7 +285,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if s.fresh || s.reuse {
 		s.passed = passedIn(before)
 	}
-	start := x.Clock.Now()
+	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
 	var all ran
 	for _, l := range langs {
 		var r ran
@@ -286,6 +298,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			return r.again(x, s, l)
 		})
+		switch {
+		case r.after != nil:
+			now = r.after
+		case l != "go" && !errors.Is(err, sio.ErrNotInstalled): // its tests can have written files. One look serves them all
+			now = sio.OneLook(x.VCS)
+		}
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
@@ -329,7 +347,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			o.Failed++
 		}
 	}
-	o.Took = x.Clock.Now().Sub(start)
+	o.Took, x.VCS = x.Clock.Now().Sub(start), now
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
 	if o.Skips = skipLine(all.skipped); o.Skips != "" {
 		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
@@ -419,6 +437,8 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if update && !ask.named() {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
 	}
+	live := x.VCS
+	x.VCS = sio.OneLook(live) // until the tests ran
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
@@ -430,6 +450,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		return preview(x, ask, changed)
 	}
 	if mutate {
+		x.VCS = live // it changes files itself
 		return mutateAnswer(x, ask, update, changed, progress)
 	}
 	var lines []string
@@ -449,6 +470,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		}
 		lines = append(lines, "renewed: "+strings.Join(renewed, ", "))
 	}
+	if update {
+		x.VCS = sio.OneLook(live) // it wrote files
+	}
 	tree, err := treeOf(x, changed)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
@@ -465,6 +489,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		defer func() { <-up }()
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress, more)
+	x.VCS = live
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
@@ -497,7 +522,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
+	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed()+o.byKept())
 	if !more.proves() {
 		lines = append(lines, more.says(ask))
 	}
@@ -593,7 +618,7 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 	if err != nil {
 		return nil, o, nil, err
 	}
-	if now, err = x.VCS.Changed("HEAD"); err != nil {
+	if now, err = sio.OneLook(x.VCS).Changed("HEAD"); err != nil {
 		return nil, o, nil, err
 	}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, now)))) {
@@ -616,12 +641,55 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
 func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
+	found, line, _ := k.afterChange(x, p)
+	return found, line
+}
+
+// afterChange is AfterChange, with the error of a tree that go cannot list. In the middle of an edit that is no reason to speak.
+func (k *Kept) afterChange(x sio.IO, p string) ([]api.Finding, string, error) {
 	found, err := k.pending(x, p)
 	if no := (noStart{}); errors.As(err, &no) { // the daemon knows the PATH of a session from its start only
 		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
-			"; when go is there: start a new session, which gives SE its PATH)"
+			"; when go is there: start a new session, which gives SE its PATH)", nil
 	}
-	return found, effectiveMode(x).Line(len(found))
+	return found, effectiveMode(x).Line(len(found)), err
+}
+
+// EditWait is how long the answer to an edit waits for the tests that the edit affects. Go says it in tens of
+// milliseconds as a rule, but its first list can take half a minute on a machine that looks at each file it opens.
+const EditWait = time.Second
+
+// Soon is AfterChange for the daemon, which lives on after the hook. An answer that is not there within EditWait does not
+// hold the agent: the line says that it comes, and late gets it then, once. It is looked up anew before that, for the
+// agent can have run the tests since.
+func (k *Kept) Soon(x sio.IO, p string, late func(found []api.Finding, line string)) ([]api.Finding, string) {
+	type said struct {
+		found []api.Finding
+		line  string
+		err   error
+	}
+	look := func() (s said) {
+		if broke := host.Caught(func() { s.found, s.line, s.err = k.afterChange(x, p) }); broke != nil {
+			s.err = broke
+		}
+		return s
+	}
+	got := make(chan said, 1)
+	go func() { got <- look() }()
+	select {
+	case s := <-got:
+		return s.found, s.line
+	case <-x.Clock.After(EditWait):
+	}
+	go func() {
+		<-got
+		s := look()
+		if s.err != nil {
+			s.line = "SE cannot say which tests the change of " + p + " affects (" + s.err.Error() + "); remedy: se test, which runs them"
+		}
+		late(s.found, s.line)
+	}()
+	return nil, "[SE] not checked yet: which tests the change of " + p + " affects. SE looks on, and says it with one of your next calls"
 }
 
 // effectiveMode reads the mode from settings/effective on the hub as the instance checks.
@@ -692,6 +760,14 @@ func Line(o Outcome) string {
 		s += fmt.Sprintf(", %d not run", n)
 	}
 	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
+}
+
+// byKept says that the tests were chosen by a list of the packages that go gave to an earlier run; "" when go was asked. A push asks go.
+func (o Outcome) byKept() string {
+	if slices.ContainsFunc(o.listed, func(l listing) bool { return l.kept }) {
+		return "; chosen by the list of packages that go gave before"
+	}
+	return ""
 }
 
 // silent names the languages whose tests did not run at all: no count holds them. "" for none.

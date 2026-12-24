@@ -141,6 +141,17 @@ func (r Real) Holder(p string) (sio.Holder, bool) {
 	})
 }
 
+// Above: see sio.Files.
+func (r Real) Above(name string) bool {
+	at, err := filepath.Abs(r.Root)
+	for up := filepath.Dir(at); err == nil && up != at; at, up = up, filepath.Dir(up) {
+		if fi, err := os.Stat(filepath.Join(up, name)); err == nil && !fi.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
 func (r Real) Folder(p string) bool {
 	fi, err := os.Stat(filepath.FromSlash(p))
 	return err == nil && fi.IsDir()

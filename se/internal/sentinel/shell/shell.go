@@ -209,7 +209,9 @@ func stripVars(c command) (command, map[string]string) {
 				vars[k] = v
 				c = c[1:]
 			case p == "env" && (w == "-" || w == "-i" || w == "--ignore-environment"):
-				vars[agentVar] = ""
+				for _, m := range sio.Marks() {
+					vars[m] = ""
+				}
 				c = c[1:]
 			case p == "env" && (w == "-S" || w == "--split-string") && len(c) > 1: // its value is the words of the command
 				var in command
@@ -244,9 +246,6 @@ func stripVars(c command) (command, map[string]string) {
 	}
 	return c, vars
 }
-
-// agentVar is the variable of the agent's shell without which the hooks of Git judge nothing.
-const agentVar = "CLAUDECODE"
 
 // durationForm is a duration of timeout (60, 1.5m).
 var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)

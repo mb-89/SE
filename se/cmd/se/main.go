@@ -37,6 +37,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/process"
 	processpart "se/internal/process/part"
@@ -258,7 +259,7 @@ const updatesEvery = time.Hour
 
 // updatesPart is the part of the module install: it asks RUNME for a new version of SE, for the star on the band. A test or
 // development hub (SE_HUB_DIR) has no installation.
-func updatesPart(h module.Host, looked func()) (func(), error) {
+func updatesPart(h host.Host, looked func()) (func(), error) {
 	done := make(chan struct{})
 	stop := func() { close(done) }
 	if h.Env[hub.DirEnv] != "" {

@@ -10,7 +10,7 @@ import (
 
 	sio "se/internal/io/port"
 	"se/internal/msg"
-	"se/internal/settings"
+	"se/internal/settings/settingsfile"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 	processfiles "se/process"
@@ -44,11 +44,11 @@ const withPerson = 4
 // WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it at the place of the module's
 // settings (SizeSet). A session cannot change it.
 func WithPerson(f sio.Files) int {
-	b, err := f.Read(settings.ProjectFile)
+	b, err := f.Read(sio.ProjectFile)
 	if err != nil {
 		return withPerson
 	}
-	es, _ := settings.ParseProject(b)
+	es, _ := settingsfile.ParseProject(b)
 	e := es[WithKey]
 	if n, err := strconv.Atoi(fmt.Sprint(e.Value)); e.Module == ModuleName && err == nil && n >= 0 && n <= 7 {
 		return n
@@ -87,11 +87,11 @@ func (u Use) End(with int, flow bool) string {
 // SizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
 // of the module's settings, or of another name, is not in force: the owner of the settings says so, and the size is then none.
 func SizeSet(f sio.Files) (size string, project bool) {
-	b, err := f.Read(settings.ProjectFile)
+	b, err := f.Read(sio.ProjectFile)
 	if err != nil {
 		return "", false
 	}
-	es, _ := settings.ParseProject(b)
+	es, _ := settingsfile.ParseProject(b)
 	if e := es[SizeKey]; e.Module == ModuleName && (e.Value == Small || e.Value == Full) {
 		size, _ = e.Value.(string)
 	}

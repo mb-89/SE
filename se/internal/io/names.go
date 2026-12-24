@@ -17,6 +17,8 @@ type (
 	Holder     = port.Holder
 	Hub        = port.Hub
 	HubPort    = port.HubPort
+	Late       = port.Late
+	Lines      = port.Lines
 	Mark       = port.Mark
 	Moved      = port.Moved
 	OS         = port.OS
@@ -25,6 +27,7 @@ type (
 	Remote     = port.Remote
 	Repo       = port.Repo
 	Result     = port.Result
+	Running    = port.Running
 	Sent       = port.Sent
 	Tag        = port.Tag
 	Text       = port.Text
@@ -50,15 +53,12 @@ const (
 	ProjectFile       = port.ProjectFile
 	ScratchDir        = port.ScratchDir
 	ScriptsDir        = port.ScriptsDir
-	Unmarked          = port.Unmarked
 )
 
-func AddKeys(old []byte, lines string) ([]byte, error)                  { return port.AddKeys(old, lines) }
 func Drive(p string) bool                                               { return port.Drive(p) }
 func Forget(f Files, ps ...string)                                      { port.Forget(f, ps...) }
 func HasFlow(f Files) bool                                              { return port.HasFlow(f) }
 func Home(env map[string]string) string                                 { return port.Home(env) }
-func HomeOn(goos string, env map[string]string) string                  { return port.HomeOn(goos, env) }
 func IsProject(f port.Reader) bool                                      { return port.IsProject(f) }
 func MarkOf(data []byte) Mark                                           { return port.MarkOf(data) }
 func NoIdentity(text string) bool                                       { return port.NoIdentity(text) }
@@ -71,4 +71,6 @@ func Temp(env map[string]string) string                                 { return
 func WithTrailer(g port.Searcher, ref, key string, most int) ([]Commit, error) {
 	return port.WithTrailer(g, ref, key, most)
 }
-func Patient(f Files) Files { return port.Patient(f) }
+func Patient(f Files) Files     { return port.Patient(f) }
+func Marks() []string           { return port.Marks() }
+func SameText(a, b []byte) bool { return port.SameText(a, b) }

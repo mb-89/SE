@@ -879,8 +879,8 @@ func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(i
 // sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
 // keeps the reason of the agent. No agent can say it.
 func sayYes(x sio.IO, names []string) cli.Answer {
-	if by := x.Harness.Caller(x.Env).Said(); by == "agent" {
-		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits")
+	if by := state.Caller(x); by.Said() == "agent" {
+		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits"+by.Below())
 	}
 	open, err := Looks(x)
 	if err != nil {

@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/learn/notes"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 )
 
@@ -24,7 +24,7 @@ const (
 
 // Run is the part of the Learn module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it starts the note
 // capture, so that notes/add is answered and notes/open holds what the local store keeps.
-func Run(h module.Host) (func(), error) {
+func Run(h host.Host) (func(), error) {
 	h.Each(Starter(h.IsProject))
 	return func() {}, nil
 }

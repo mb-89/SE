@@ -20,7 +20,7 @@ func TestTheFilesOfAFolderKeepEverySetting(t *testing.T) {
 	if err := fake.Seed("sub/a", nil); err != nil {
 		t.Fatal(err)
 	}
-	fake.Repos, fake.Missing = map[string]bool{"/x": true}, []string{"/y"}
+	fake.Repos, fake.Missing, fake.Over = map[string]bool{"/x": true}, []string{"/y"}, []string{"go.work"}
 	fake.Link("/x/l", "/x/f")
 	for _, c := range []struct {
 		all sio.Files

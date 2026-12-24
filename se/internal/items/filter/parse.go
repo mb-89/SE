@@ -191,7 +191,7 @@ func read(text string, short bool, words func(string) (string, string, bool)) (*
 		}
 	}
 	if err == nil && !short {
-		err = known(n)
+		err = first(n, known)
 	}
 	if err != nil {
 		return nil, err

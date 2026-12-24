@@ -6,7 +6,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/items"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -16,11 +16,11 @@ import (
 // vcPart is the part of the module vc: it answers vc/read in each workspace, over the workspace's Git (PS1.5): the Work
 // module reads the history through it, with no command line in between. It also answers ids/take (VC2.6), with one set of
 // given IDs for the process, so two takers never get one ID.
-func vcPart(h module.Host) (func(), error) {
+func vcPart(h host.Host) (func(), error) {
 	ids := vc.NewIDs()
 	h.Each(func(top string, hb sio.Hub) func() {
-		g := gitOf(files.Of(h.Memory), top)
-		return startVCRead(g, files.Of(h.Memory), h.Env, top, hb, ids, h.Refused)
+		g := gitOf(files.Of(files.Of(h.Memory)), top)
+		return startVCRead(g, files.Of(files.Of(h.Memory)), h.Env, top, hb, ids, h.Refused)
 	})
 	return func() {}, nil
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -17,6 +18,13 @@ func Offline(page []byte) []string {
 	var loads []string
 	z := html.NewTokenizer(bytes.NewReader(page))
 	inStyle := false
+	check := func(place string, addresses []string) {
+		for _, u := range addresses {
+			if u = strings.TrimSpace(u); outside(u) {
+				loads = append(loads, "<"+place+"> loads "+u)
+			}
+		}
+	}
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
@@ -28,21 +36,13 @@ func Offline(page []byte) []string {
 			tok := z.Token()
 			inStyle = tok.Data == "style"
 			for _, a := range tok.Attr {
-				for _, u := range attrLoads(tok.Data, a) {
-					if outside(u) {
-						loads = append(loads, "<"+tok.Data+" "+a.Key+"> loads "+u)
-					}
-				}
+				check(tok.Data+" "+a.Key, attrLoads(tok.Data, a))
 			}
 		case html.EndTagToken:
 			inStyle = false
 		case html.TextToken:
 			if inStyle {
-				for _, u := range cssLoads(string(z.Text())) {
-					if outside(u) {
-						loads = append(loads, "<style> loads "+u)
-					}
-				}
+				check("style", cssLoads(string(z.Text())))
 			}
 		}
 	}
@@ -51,12 +51,16 @@ func Offline(page []byte) []string {
 func attrLoads(tag string, a html.Attribute) []string {
 	switch a.Key {
 	case "src", "poster", "data", "background":
-		return []string{strings.TrimSpace(a.Val)}
+		return []string{a.Val}
 	case "srcset":
-		return srcset(a.Val)
+		var out []string
+		for _, m := range srcset.FindAllStringSubmatch(a.Val, -1) {
+			out = append(out, m[1])
+		}
+		return out
 	case "href", "xlink:href":
 		if tag == "link" || tag == "image" || tag == "use" {
-			return []string{strings.TrimSpace(a.Val)}
+			return []string{a.Val}
 		}
 	case "style":
 		return cssLoads(a.Val)
@@ -64,45 +68,20 @@ func attrLoads(tag string, a html.Attribute) []string {
 	return nil
 }
 
-// srcset gives the addresses of a srcset: each is a run without white space, and its descriptors run to the next
-// comma (HTML, "parse a srcset attribute"). A data: address may hold commas of its own.
-func srcset(v string) []string {
-	var out []string
-	for {
-		v = strings.TrimLeft(v, " \t\n\r\f,")
-		if v == "" {
-			return out
-		}
-		end := strings.IndexAny(v, " \t\n\r\f")
-		if end < 0 {
-			end = len(v)
-		}
-		u := v[:end]
-		v = v[end:]
-		if trimmed := strings.TrimRight(u, ","); trimmed != u {
-			out = append(out, trimmed) // no descriptors: the comma ends the candidate
-			continue
-		}
-		out = append(out, u)
-		if i := strings.IndexByte(v, ','); i >= 0 {
-			v = v[i+1:]
-		} else {
-			v = ""
-		}
-	}
-}
-
 var (
+	// srcset finds the addresses of a srcset: each is a run without white space, without the commas at its end, and its
+	// descriptors run to the next comma (HTML, "parse a srcset attribute"). A data: address may hold commas of its own.
+	srcset    = regexp.MustCompile(`([^\s,](?:\S*[^\s,])?)[^,]*`)
 	cssURL    = regexp.MustCompile(`url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"\s]*))\s*\)`)
 	cssImport = regexp.MustCompile(`@import\s+(?:"([^"]*)"|'([^']*)')`)
-	schemeRE  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*$`)
+	schemeRE  = regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`)
 )
 
 func cssLoads(css string) []string {
 	var out []string
 	for _, re := range []*regexp.Regexp{cssURL, cssImport} {
 		for _, m := range re.FindAllStringSubmatch(css, -1) {
-			out = append(out, strings.TrimSpace(strings.Join(m[1:], ""))) // one group matched; the others are empty
+			out = append(out, strings.Join(m[1:], "")) // one group matched; the others are empty
 		}
 	}
 	return out
@@ -117,13 +96,9 @@ func outside(u string) bool {
 	if strings.HasPrefix(u, "//") {
 		return true
 	}
-	scheme, _, ok := strings.Cut(u, ":")
-	if ok && schemeRE.MatchString(scheme) {
-		switch strings.ToLower(scheme) {
-		case "http", "https", "ftp", "file", "ws", "wss":
-			return true
-		}
-		return false // data:, blob:, about:, and schemes no browser fetches
+	scheme, _, ok := strings.Cut(strings.ToLower(u), ":")
+	if !ok || !schemeRE.MatchString(scheme) {
+		return true // a relative path: another file
 	}
-	return true // a relative path: another file
+	return slices.Contains([]string{"http", "https", "ftp", "file", "ws", "wss"}, scheme) // not data:, blob:, about:, and schemes no browser fetches
 }

@@ -28,6 +28,8 @@ type Files struct {
 	Repos map[string]bool
 	// Missing are absolute paths that are not on the disk (Folder), nor is what is below them: any other path is a folder. The test sets them before the first call.
 	Missing []string
+	// Over names the files in the folders above the repository (Above).
+	Over []string
 }
 
 func New(r owns.Rules) *Files {
@@ -102,7 +104,7 @@ func (f *Files) At(dir string) (*Files, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Files{Rules: r, m: f.m, links: f.links, base: f.key(q, in), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
+	return &Files{Rules: r, m: f.m, links: f.links, base: f.key(q, in), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing, Over: f.Over}, nil
 }
 
 func (f *Files) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -113,6 +115,9 @@ func (f *Files) Holder(p string) (sio.Holder, bool) {
 		return ok, se
 	})
 }
+
+// Above: see sio.Files. Over names the files that stand above the repository.
+func (f *Files) Above(name string) bool { return slices.Contains(f.Over, name) }
 
 func (f *Files) Folder(p string) bool {
 	if q, err := f.at(p); err == nil {

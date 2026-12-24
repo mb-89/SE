@@ -284,7 +284,7 @@ func (r Real) Detach(args []string) error {
 // sessionVars are the variables that say which session of Claude Code a program runs in, and on which surface. An agent that
 // gets them passes for that session: SE would keep its work under the wrong chat, and show it the band of another surface.
 func sessionVars() []string {
-	return []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT"}
+	return append(sio.Marks(), "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")
 }
 
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
@@ -354,11 +354,12 @@ type Program func(args []string, stdin string) sio.Result
 // Fake answers from what the test taught it. It behaves like Real for the list and for a missing program. Sealed
 // answers as Run does and keeps its command line in SealedLines; Detach keeps its arguments in Detached.
 type Fake struct {
-	List         []string // nil: the default List
-	Headless     bool     // Terminal answers false: no terminal (a benchmark)
-	SealedLines  []string // the command lines run sealed
-	Interactives []string // the command lines run with the terminal handed over
-	sealing      int      // the Sealed calls that run: a taught program reads it with InSealed
+	Over         []sio.Running // the programs above (Above)
+	List         []string      // nil: the default List
+	Headless     bool          // Terminal answers false: no terminal (a benchmark)
+	SealedLines  []string      // the command lines run sealed
+	Interactives []string      // the command lines run with the terminal handed over
+	sealing      int           // the Sealed calls that run: a taught program reads it with InSealed
 	Detached     [][]string
 	// Tools is the cache of built side tools: Tool runs only a program inside it. ToolLines are the command lines
 	// Tool ran (the path, then the arguments).
@@ -457,6 +458,9 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 	write(r, stdout, stderr)
 	return r.Exit, nil
 }
+
+// Above answers Over.
+func (f *Fake) Above() []sio.Running { return f.Over }
 
 // Terminal answers true but for a headless fake.
 func (f *Fake) Terminal(io.Reader) bool { return !f.Headless }
