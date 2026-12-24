@@ -88,10 +88,11 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 // Each runs the command with no fault, and then once for each call that it makes, with that call failing. Every run needs
 // a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only. With the
 // package in, "se/internal/land" say, it takes the last call that each line of that package waits for too, and no more with SE_REAL=1.
-func Each(t *testing.T, run func(d *Doors), in ...string) {
+// Each run is a test of its own, which closes its world at its end: a hundred open hubs take gigabytes.
+func Each(t *testing.T, run func(t *testing.T, d *Doors), in ...string) {
 	t.Helper()
 	good := Doors{in: strings.Join(in, "")}
-	run(&good)
+	run(t, &good)
 	if len(good.seen) < 2 {
 		t.Fatal("the command makes one call at most: it does not use these doors")
 	}
@@ -103,7 +104,7 @@ func Each(t *testing.T, run func(d *Doors), in ...string) {
 		}
 		slots <- struct{}{}
 		all.Go(func() {
-			run(&Doors{At: i + 1})
+			t.Run(fmt.Sprintf("%s (call %d)", name, i+1), func(t *testing.T) { run(t, &Doors{At: i + 1}) })
 			<-slots
 		})
 	}
@@ -112,7 +113,7 @@ func Each(t *testing.T, run func(d *Doors), in ...string) {
 
 // Lasting runs the command with no fault, and then once for each thing that it asks a door, with every call that asks it failing: a
 // file that stays closed, a branch that Git cannot read. A second try heals a call that fails once, and not this.
-// Each run is a test of its own: the world that it makes is closed at its end, for a hundred open hubs take gigabytes.
+// Each run is a test of its own, as in Each.
 func Lasting(t *testing.T, run func(t *testing.T, d *Doors)) {
 	t.Helper()
 	var good Doors
@@ -132,15 +133,15 @@ func Lasting(t *testing.T, run func(t *testing.T, d *Doors)) {
 // Command runs a command under each fault, as Each does, and then once more with none. world
 // makes the world of one run, and gives the check of what must be true once the command is done: after the second run, and
 // already after the first when its answer says "done" and no warning names the fault. Any other answer must name it.
-func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer, in ...string) {
+func Command(t *testing.T, world func(t *testing.T) (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer, in ...string) {
 	t.Helper()
-	x, _ := world()
+	x, _ := world(t)
 	good := command(x)
 	if good.Kind != cli.Done {
 		t.Fatalf("with no fault: %+v", good)
 	}
-	Each(t, func(d *Doors) {
-		x, check := world()
+	Each(t, func(t *testing.T, d *Doors) {
+		x, check := world(t)
 		a := command(d.Wrap(x))
 		if a.Kind == cli.Done && !slices.ContainsFunc(a.Warnings, func(w cli.Note) bool { return strings.Contains(w.Cause, Err.Error()) }) {
 			if err := check(a); err != nil {
