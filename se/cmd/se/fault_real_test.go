@@ -231,7 +231,7 @@ func TestRealASessionBringsItsHubBack(t *testing.T) {
 	t.Cleanup(func() { _ = in.Close(); _ = c.Wait() }) // before the hub of the test ends, for it would come back
 	time.Sleep(3 * time.Second)                        // the server knows the hub
 	old := r.pid()
-	kill(t, real.Child(old, "se"))
+	kill(t, real.ChildWith(old, "se", "checks"))
 	kill(t, old)
 	r.until("a hook is checked again", 30*time.Second, func() bool { return r.hook() == "deny" })
 	if r.pid() == old {
@@ -369,7 +369,7 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 	r.until("the counts are there", 20*time.Second, func() bool { return strings.Contains(r.run("status"), " C 0") })
 	for last, n := 0, 0; n < 3; n++ {
 		r.until("a module host runs", 5*time.Second, func() bool {
-			p := real.Child(r.pid(), "se")
+			p := real.ChildWith(r.pid(), "se", "checks")
 			if p == 0 || p == last {
 				return false
 			}
@@ -379,9 +379,10 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
-	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
-	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
-	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
+	// The door is down with it (MOD1.12). The hub holds its port, and a call hears that nobody checked it.
+	if got := r.forced(r.proj); !strings.Contains(got, "not checked") {
+		t.Errorf("a call with no module host: %q; want a word that nobody checked it", got)
+	}
 }
 
 // The parts of the module host answer again after its process ended.
@@ -389,12 +390,12 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	r := newFaultRig(t)
 	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
 	r.until("the documents part answers", 10*time.Second, answered)
-	host := real.Child(r.pid(), "se")
+	host := real.ChildWith(r.pid(), "se", "checks")
 	if host == 0 {
 		t.Fatal("no module host under the daemon")
 	}
 	kill(t, host)
-	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
+	r.until("another module host runs", 5*time.Second, func() bool { p := real.ChildWith(r.pid(), "se", "checks"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
 }
 
@@ -406,7 +407,7 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 	r.env = append(r.env, hub.TokenEnv+"="+r.token, hub.WorkspaceEnv+"=another-1a2b3c4d")
 	r.run("status")
 	host := 0
-	r.until("a module host runs", 10*time.Second, func() bool { host = real.Child(r.pid(), "se"); return host != 0 })
+	r.until("a module host runs", 10*time.Second, func() bool { host = real.ChildWith(r.pid(), "se", "checks"); return host != 0 })
 	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(host), "environ"))
 	if err != nil {
 		t.Skip("the system does not show the environment of a process")

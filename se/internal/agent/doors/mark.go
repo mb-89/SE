@@ -121,6 +121,10 @@ type change struct {
 	All bool   `json:"replace_all"`
 }
 
+// maxPage bounds the text that an edit makes here: one that puts a long text in many places would fill the memory. What the text
+// says of its mark stands in the first of them.
+const maxPage = 16 << 20
+
 // on gives the text s with the change.
 func (c change) on(s string) string {
 	n := 1
@@ -129,6 +133,9 @@ func (c change) on(s string) string {
 	}
 	if c.Old == "" && s != "" {
 		return s
+	}
+	if n < 0 && len(c.New) > 0 {
+		n = 1 + maxPage/len(c.New)
 	}
 	return strings.Replace(s, c.Old, c.New, n)
 }

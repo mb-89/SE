@@ -350,6 +350,10 @@ help:
     kind: term
     text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
+  - topic: limits of the sentinel
+    kind: topic
+    text: "SE judges each tool call of an agent before it runs. A call waits for the answer for two seconds at most. When SE starts again after a crash and is not back in that time, the call passes, and the agent is told that SE did not check it. Nothing that an agent writes in a call causes such a crash: a call that SE cannot read is refused. SE counts each call that passed, and the retro names each time."
+    see: [status, retro]
   - topic: DSM
     kind: term
     text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
@@ -396,6 +400,7 @@ owns:
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/process, internal/guard, process]
 part: true
+apart: [sentinel] # it judges each tool call, so no fault of another part may hold it
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:
