@@ -25,6 +25,9 @@ measures.
 - **Locality.** What changes together lives together. A change to one module touches one folder; nothing is shared
   that only one module uses, and nothing is copied that two modules need.
   The overhaul reports the files with high reach and churn, and the copies (LN2.8).
+- **One fact, one home.** A fact stands in the one place where it fits best: where its readers act on it, or where it changes first.
+  Every other place refers to it. A text says nothing of what it does not own, and nothing that its reader sees anyway, such as how many
+  rows a table has. In code, one list, one number and one rule has one place.
 - **A check that knows its fix applies it.** Some checks can name the one command or edit that repairs what
   they found. Such a check does the repair and says what it changed. It refuses only where the repair needs a judgment.
   The overhaul asks of each remedy text whether the check could apply it itself.
