@@ -32,6 +32,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
+| `checks/lost.go RemoteName: x.VCS.Remotes` | the address names no remote of this clone | What a new branch loses is not told then. The private check and the rules of the push go on, and need no name. |
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go old: run.read` | the place is new | It is the strict side: a new place has the level of the rule. |
@@ -47,6 +48,8 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
+| `items/index/bare.go bareFiles: c.o.Tree.Look` | the file is there | Only a file that is not there is gone: a link reaches one that nobody can read. |
+| `items/index/bare.go named: b.ask` | the link reaches the file | Nobody knows then whether the file is there. The push of the page reads the files of Git again. |
 | `items/index/derive.go derivedList: x.valueAt` | the item has no such value | The rule itm-014 or itm-015 names the value and what stops it. |
 | `items/index/findings.go NewReporter: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/index/findings.go NewReporter: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
@@ -98,12 +101,19 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/gone.go kept: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
 | `sentinel/gone.go unhookedDeletes: at.VCS.Meet` | the branch is not merged | It is the strict side: the push stops. |
 | `sentinel/gone.go unhookedDeletes: at.VCS.Tip` | the branch is not merged | It is the strict side: the push stops. |
-| `sentinel/look.go ask: at.VCS.Show` | the last commit has no se.yaml | It is the strict side: the owner of the settings puts nothing back while the commit seems another one, and SE tells the change. |
 | `sentinel/look.go hold: e.ask` | nothing wrong | Nobody keeps the text then, and the look after the call tells the change, and puts nothing back. |
 | `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
 | `sentinel/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
 | `sentinel/look.go texts: f.List` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
 | `sentinel/look.go texts: f.Read` | the file is not there | Only a file that is not there counts as that. SE cannot say whether an unreadable file changed, and says nothing here. Each command that reads the settings says why they do not read. |
+| `sentinel/look.go committed: g.Show` | the last commit has no se.yaml | Only a commit with no such file counts as that. Any other error says that nobody knows the text, and SE tells the change. |
+| `sentinel/look.go committed: g.Tip` | there is no commit | Only a repository with no commit counts as that. Any other error says that nobody knows the text, and SE tells the change. |
+| `sentinel/look.go linked: at.Files.Look` | a link stands there | It is the strict side: a file that has no size is no plain file, and the look after the call compares it. |
+| `sentinel/look.go share: at.Files.Read` | the project has no se.yaml | Nobody keeps the text then. The look after the call tells a change then, and puts nothing back. |
+| `sentinel/look.go share: at.VCS.Tip` | there is no commit | It is a part of the key alone: the text is kept once more. |
+| `sentinel/look.go share: e.ask` | nothing wrong | Nobody keeps the text then. The look after the call tells a change then, and puts nothing back. |
+| `sentinel/look.go share: e.switches` | the rule has its usual level | It is the strict side: the usual level blocks, so the text is kept. |
+| `sentinel/look.go unnamed: at.Files.Read` | the file changed | It is the strict side: the owner of the settings looks at it, and says what it finds. |
 | `sentinel/part/others.go besideOthers: p.Call` | nothing wrong | A line of the log is lost. A verdict does not wait for it. |
 | `sentinel/part/others.go look: o.Read` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
 | `sentinel/part/others.go look: settings.Look` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
@@ -126,9 +136,10 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/send.go matched: at.Files.List` | no file fits the pattern | The pattern stands for the file then. It does not read, so the call is refused. |
 | `sentinel/send.go pushes: g.Branch` | no branch is checked out | The push counts for origin then, as Git does it. |
-| `sentinel/send.go sends: at.Files.Look, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
-| `sentinel/send.go sends: at.Files.Read, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
 | `sentinel/send.go sends: g.Remotes` | the text goes to the public GitHub | It is the strict side: the text is read for private data. |
+| `sentinel/send.go given: at.Files.Look, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go given: at.Files.Read` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go sends: at.Files.Read` | the file is not there | Only a file that is not there counts as that. One that is there and does not read is refused. |
 | `sentinel/shows.go Shows: shell.Split` | the line looked at something | In doubt SE says nothing on the words of the agent. The rule shell.unparsed refuses such a line before the call. |
 | `sentinel/verdict.go breaks: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
