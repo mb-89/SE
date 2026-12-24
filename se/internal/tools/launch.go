@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
+	"se/internal/io/files/owns"
 	sio "se/internal/io/port"
 	"se/internal/msg"
 )
@@ -101,37 +102,40 @@ func (l Launcher) abs(p string) string { return path.Join(filepath.ToSlash(l.Cop
 
 // source gives a hash over the sorted relative paths and contents of the files below src (L4).
 func (l Launcher) source(src string) (string, error) {
-	var files []string
-	var walk func(dir string) error
-	walk = func(dir string) error {
-		names, err := l.Files.List(dir)
+	files, err := Below(l.Files, src+"/")
+	if err != nil {
+		return "", err
+	}
+	slices.Sort(files)
+	return owns.TreeHash(func(p string) ([]byte, error) { return l.Files.Read(src + "/" + p) }, files)
+}
+
+// Below gives the files below the folder dir, which ends in /, relative to it; none for no folder.
+func Below(f sio.Files, dir string) (out []string, err error) {
+	var walk func(rel string) error
+	walk = func(rel string) error {
+		names, err := f.List(dir + rel)
 		if err != nil {
 			return err
 		}
 		for _, n := range names {
-			p := dir + "/" + n
-			if _, err := l.Files.Read(p); err == nil {
-				files = append(files, p)
-			} else if err := walk(p); err != nil && !errors.Is(err, sio.ErrNotFound) {
-				return err
+			_, file := f.Read(dir + rel + n)
+			if file == nil {
+				out = append(out, rel+n)
+			} else if folder := walk(rel + n + "/"); folder != nil { // neither can be read
+				return fmt.Errorf("%v; %v", file, folder)
 			}
 		}
 		return nil
 	}
-	if err := walk(src); err != nil {
-		return "", err
+	_, err = f.List(dir)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
 	}
-	slices.Sort(files)
-	h := sha256.New()
-	for _, p := range files {
-		b, err := l.Files.Read(p)
-		if err != nil {
-			return "", err
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00", strings.TrimPrefix(p, src+"/"), len(b))
-		h.Write(b)
+	if err == nil {
+		err = walk("")
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return out, err
 }
 
 // CopyOf gives the folder of SE's copy from the path of the running se program: the folder above the program's

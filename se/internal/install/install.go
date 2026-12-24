@@ -130,15 +130,9 @@ func sum(b []byte) string {
 func owned(x sio.IO, name string) []string {
 	var out []string
 	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			rel := strings.TrimPrefix(p, "release/")
-			comp, _, _ := strings.Cut(strings.TrimPrefix(rel, "components/"), "/")
-			if !strings.HasPrefix(rel, "components/") {
-				comp = "se"
-			}
-			if comp == name {
-				out = append(out, rel)
-			}
+		rel := strings.TrimPrefix(p, "release/")
+		if of := strings.HasPrefix(rel, componentsDir); err == nil && !d.IsDir() && (name == "se" && !of || strings.HasPrefix(rel, componentsDir+name+"/")) {
+			out = append(out, rel)
 		}
 		return nil
 	})
@@ -146,8 +140,8 @@ func owned(x sio.IO, name string) []string {
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
-		tools, _ := sideTools(x) // put says why the clone cannot be read
-		out = append(out, tools...)
+		ps, _ := sideTools(x) // put says why the clone cannot be read
+		out = append(out, ps...)
 	}
 	return out
 }
@@ -236,7 +230,7 @@ func put(x sio.IO, l *lock, name string) error {
 		if _, err := sideTools(x); err != nil {
 			return err
 		}
-		if err := dropTools(x, l, ps); err != nil {
+		if err := forget(x, l, func(p string) bool { return strings.HasPrefix(p, toolsDir) && !slices.Contains(ps, p) }); err != nil {
 			return err
 		}
 	}
@@ -265,40 +259,30 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 	return out, nil
 }
 
-// dropTools removes the installed files of the side tools but those of keep.
-func dropTools(x sio.IO, l *lock, keep []string) error {
+// forget removes the files of the lock that gone says yes to, from the installation and the lock.
+func forget(x sio.IO, l *lock, gone func(p string) bool) error {
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
-		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
-			if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
-				return err
-			}
-			delete(l.Files, p)
+		if !gone(p) {
+			continue
 		}
-	}
-	return nil
-}
-
-// drop removes the files of a component from the installation and the lock.
-func drop(x sio.IO, l *lock, name string) error {
-	for _, p := range owned(x, name) {
 		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
 			return err
 		}
 		delete(l.Files, p)
 	}
-	for _, p := range slices.Sorted(maps.Keys(l.Files)) { // what the component brought itself, which no release of SE holds
-		if !strings.HasPrefix(p, componentsDir+name+"/") {
-			continue
-		}
-		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return err
-		}
-		delete(l.Files, p)
-	}
-	if name == "se" {
-		return dropTools(x, l, nil)
-	}
 	return nil
+}
+
+// drop removes the files of a component from the installation and the lock: those of SE's release, also where the lock does not name
+// them, and those that the component brought itself.
+func drop(x sio.IO, l *lock, name string) error {
+	mine := owned(x, name)
+	for _, p := range mine {
+		l.Files[p] = ""
+	}
+	return forget(x, l, func(p string) bool {
+		return slices.Contains(mine, p) || strings.HasPrefix(p, componentsDir+name+"/") || name == "se" && strings.HasPrefix(p, toolsDir)
+	})
 }
 
 // setup is one run of `RUNME setup`: the modules, the terminal and the stream for progress lines.

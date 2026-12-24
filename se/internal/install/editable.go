@@ -325,15 +325,12 @@ func readRecord(x sio.IO) (r known.Record, there bool, err error) {
 
 // writeRecord writes the record of the project, or takes it away when it names nothing. The same record is not written.
 func writeRecord(x sio.IO, r known.Record) error {
-	old, err := x.Files.Read(recordPath)
 	if len(r.Components) == 0 {
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil
-		}
 		return x.Files.Remove(recordPath, owns.Installer)
 	}
 	b, _ := json.MarshalIndent(r, "", " ")
-	if b = append(b, '\n'); err == nil && bytes.Equal(old, b) {
+	b = append(b, '\n')
+	if old, err := x.Files.Read(recordPath); err == nil && bytes.Equal(old, b) {
 		return nil
 	}
 	return x.Files.Write(recordPath, b, owns.Installer)

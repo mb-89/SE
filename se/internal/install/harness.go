@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"io/fs"
 	"maps"
 	"slices"
@@ -18,6 +17,7 @@ import (
 	"se/internal/io/files/owns"
 	"se/internal/io/localdoor/talk"
 	"se/internal/resolve"
+	"se/internal/tools"
 )
 
 // pluginDir gives the folder of SE's plugin for Claude Code: se in the skills folder of its config folder
@@ -160,13 +160,13 @@ func register(x sio.IO, h string, l lock) error {
 func unregister(x sio.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
-			if err := x.Files.Remove(x.Home+agentDir(h)+name, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err := x.Files.Remove(x.Home+agentDir(h)+name, owns.Installer); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := x.Files.Remove(doorPath(x), owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err := x.Files.Remove(doorPath(x), owns.Installer); err != nil {
 		return err
 	}
 	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), owns.Installer)
@@ -201,33 +201,7 @@ func registered(x sio.IO, h string, l lock) bool {
 }
 
 // below gives the files below dir, relative to it; none for no folder.
-func below(x sio.IO, dir string) ([]string, error) {
-	var out []string
-	var walk func(rel string) error
-	walk = func(rel string) error {
-		names, err := x.Files.List(dir + rel)
-		if err != nil {
-			return err
-		}
-		for _, n := range names {
-			_, file := x.Files.Read(dir + rel + n)
-			if file == nil {
-				out = append(out, rel+n)
-			} else if folder := walk(rel + n + "/"); folder != nil { // neither can be read
-				return fmt.Errorf("%v; %v", file, folder)
-			}
-		}
-		return nil
-	}
-	_, err := x.Files.List(dir)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	if err == nil {
-		err = walk("")
-	}
-	return out, err
-}
+func below(x sio.IO, dir string) ([]string, error) { return tools.Below(x.Files, dir) }
 
 // toolSkill says whether the file p of the plugin is the session command of a tool file: the module toolfile writes it, and
 // the install leaves it.
