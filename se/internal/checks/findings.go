@@ -425,6 +425,7 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	if p == nil || err != nil {
 		return out, err
 	}
+	var over []Finding
 	names := []string{FindingsName, FaultsName}
 	if rule != "" {
 		names = []string{setOf(rule)}
@@ -440,8 +441,15 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 				out.Left = append(out.Left, old(f))
 				continue
 			}
+			if inHead(x, old(f)) {
+				over = append(over, api.Closed(f.Rule, f.Path))
+				continue
+			}
 			out.Findings = append(out.Findings, old(f))
 		}
+	}
+	if len(over) > 0 {
+		return out, Apply(x, over)
 	}
 	return out, nil
 }

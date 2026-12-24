@@ -282,8 +282,9 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 }
 
 // watched gives a project with a sentinel that keeps its looks from call to call, and its files.
-func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake) {
+func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *files.Fake, told *[]string) {
 	t.Helper()
+	told = new([]string)
 	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("a: 1\n"))
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("b: 1\n"))
@@ -293,17 +294,18 @@ func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *file
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	x := table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}},
+		Changed: func(ps []string) { *told = append(*told, ps...) }}}
 	return func(act, line string) *msg.Verdict {
 		a := action("agent", "hook", "bash", line)
 		a.Act, a.Session = act, "c1"
 		return x.verdict(t, a)
-	}, tree
+	}, tree, told
 }
 
-// What a program that nobody knows writes into a guarded file is taken back after the call, and its text is kept.
-func TestTheLookAfterACallTakesItsChangeBack(t *testing.T) {
-	read := func(tree *files.Fake, p string) string { b, _ := tree.Read(p); return string(b) }
+// What a program that nobody knows writes into a guarded file is told after the call, and stays: it can be the person's change, as
+// with a yes to se config in a terminal while the call runs.
+func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 	for _, c := range []struct{ line, path, text string }{
 		{"python3 set.py se.yaml", "se.yaml", "a: 2\n"},
 		{"perl -pi -e s/1/2/ se.yaml", "se.yaml", "a: 2\n"},
@@ -312,33 +314,33 @@ func TestTheLookAfterACallTakesItsChangeBack(t *testing.T) {
 		{"[ -d x ] || cd /tmp/se; cat a.txt > se.yaml; cat se.yaml", "se.yaml", "a: 2\n"}, // the reader of the folders takes another one
 		{"cd $X; rm -rf .se", ".se/sessions/c1.yaml", "b: 2\n"},
 	} {
-		call, tree := watched(t)
-		was := read(tree, c.path)
+		call, tree, told := watched(t)
 		if v := call("", c.line); !v.Allow {
 			t.Fatalf("%s: %+v", c.line, v)
 		}
 		_ = tree.Seed(c.path, []byte(c.text))
-		v := call(After, c.line)
-		if v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path) || !strings.Contains(v.Cause, "put "+c.path+" back") {
+		if v := call(After, c.line); v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path+" changed") || !strings.Contains(v.Cause, "tell the person") {
 			t.Errorf("%s: %+v", c.line, v)
 		}
-		kept := ".se/refused/" + filepath.Base(c.path)
-		if read(tree, c.path) != was || read(tree, kept) != c.text || !strings.Contains(v.Cause, kept) {
-			t.Errorf("%s: %q is there, and %q kept", c.line, read(tree, c.path), read(tree, kept))
+		if b, _ := tree.Read(c.path); string(b) != c.text {
+			t.Errorf("%s: %q is there, want the change", c.line, b)
+		}
+		if !slices.Equal(*told, []string{c.path}) {
+			t.Errorf("%s: the person hears of %q, want %s", c.line, *told, c.path)
 		}
 	}
-	call, tree := watched(t) // a file that is gone comes back
+	call, tree, _ := watched(t)
 	call("", "python3 set.py se.yaml")
 	_ = tree.Remove("se.yaml", "settings")
-	if v := call(After, "python3 set.py se.yaml"); v.Allow || read(tree, "se.yaml") != "a: 1\n" {
-		t.Errorf("a file that the call took away: %+v, %q", v, read(tree, "se.yaml"))
+	if v := call(After, "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Cause, "se.yaml changed") {
+		t.Errorf("a file that the call took away: %+v", v)
 	}
 }
 
 // The person edits a guarded file in an editor while a call runs: it stays, for the line names no such file, or only shows it.
 func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 	for _, line := range []string{"make test", "sleep 60; cat se.yaml", "grep a se.yaml; make", "git diff se.yaml", "se check se.yaml", "cat .se/results/a.txt > b.txt", "make .settings x.sequence"} {
-		call, tree := watched(t)
+		call, tree, _ := watched(t)
 		if v := call("", line); !v.Allow {
 			t.Fatalf("%s: %+v", line, v)
 		}
@@ -350,7 +352,7 @@ func TestTheLookLeavesThePersonsEdit(t *testing.T) {
 			t.Errorf("%s: the person's edit is gone: %q", line, b)
 		}
 	}
-	call, tree := watched(t) // an edit between two calls is nobody's change
+	call, tree, _ := watched(t) // an edit between two calls is nobody's change
 	call("", "python3 set.py se.yaml")
 	call(After, "python3 set.py se.yaml")
 	_ = tree.Seed("se.yaml", []byte("a: person\n"))
