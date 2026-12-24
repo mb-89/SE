@@ -13,8 +13,8 @@ import (
 	"se/internal/cli"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -206,11 +206,11 @@ func show(s string) string {
 func writerWorld(t *testing.T, w writer, file string) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
 	table := resolve.BuiltinTable()
-	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
+	owners := filerules.Owners{filerules.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
 	for k, v := range table.Owners {
 		owners[k] = v
 	}
-	tree := fakefiles.NewFake(files.Rules{Owners: owners, Local: table.Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: owners, Local: table.Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	for p, s := range map[string]string{"se.yaml": "project: {name: rig}\n", fivesteps.Path: fivesteps.CUE, w.path: file} {

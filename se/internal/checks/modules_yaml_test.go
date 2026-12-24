@@ -6,15 +6,15 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/resolve"
 )
 
 // T3 (ST1.9 D3a): modules.yaml lists the modules in order; an unknown key is refused; no file is said, and is
 // not a project with no modules.
 func TestModulesYAML(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if ms, err := Modules(tree); ms != nil || err == nil || err.Error() != "not checked: modules.yaml is missing" {
 		t.Fatalf("no file: %+v %v", ms, err)
 	}

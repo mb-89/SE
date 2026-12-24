@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/std"
 )
@@ -28,7 +28,7 @@ func company(t *testing.T) string {
 }
 
 // checkout is the Fetcher of the tests: the module is the folder that its remote names.
-func checkout(name string, c Component) (fs.FS, error) { return files.Folder(c.Remote), nil }
+func checkout(name string, c Component) (fs.FS, error) { return filerules.Folder(c.Remote), nil }
 
 func registry(dir string, tr *Trust) *Registry {
 	return &Registry{Std: std.FS, Fetch: checkout, Components: map[string]Component{
@@ -49,7 +49,7 @@ func refusal(t *testing.T, err error, id string) *msg.Refusal {
 
 func companyService(t *testing.T, dir string, tr string) *Service {
 	t.Helper()
-	fs := fakefiles.NewFake(files.Rules{Owners: Owners(files.Owners{FrozenDir + "/": ModuleName})})
+	fs := fakefiles.NewFake(filerules.Rules{Owners: Owners(filerules.Owners{FrozenDir + "/": ModuleName})})
 	se := "components:\n  acme:\n    remote: " + dir + "\n    version: v1.0.0\n" + tr
 	if err := fs.Write("se.yaml", []byte(se), Owner); err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func TestAnEditableFolderHasTheTemplates(t *testing.T) {
 			at = c.Path
 		}
 		from = append(from, at)
-		return files.Folder(at), nil
+		return filerules.Folder(at), nil
 	}
 	load := func() string {
 		t.Helper()

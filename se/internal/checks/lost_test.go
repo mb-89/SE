@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/sentinel"
@@ -18,7 +18,7 @@ const ruleOf = "template: manifest/1\nelement: a\nrules:\n  - id: a-001\n    nam
 // A file with the text "-" is not there. later is the message of a commit after the join, "" for none.
 func joined(t *testing.T, ours, theirs, result map[string]string, message, later string) (doorset.IO, string) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: sentinel.ModuleName}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: sentinel.ModuleName}})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil)}

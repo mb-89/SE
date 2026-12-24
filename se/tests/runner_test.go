@@ -27,7 +27,7 @@ import (
 	"time"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/settings"
 	"se/internal/testkit/toolcall"
@@ -73,8 +73,8 @@ type world interface {
 
 var (
 	realMode = os.Getenv("SE_MODE") == "real"
-	disk     = ondisk.Real{Root: "."} // the tables and the recorded events, read through the files module
-	events   *harness.Fake            // makes hook payloads from the recorded events, in both modes
+	disk     = files.Real{Root: "."} // the tables and the recorded events, read through the files module
+	events   *harness.Fake           // makes hook payloads from the recorded events, in both modes
 )
 
 func TestMain(m *testing.M) {
@@ -94,7 +94,7 @@ func TestMain(m *testing.M) {
 // tests of iteration 2 (AT1.2, cases/casegen), whose tables on disk hold only the written ones. A table that does not read, or a status other than ready or judged, fails the run.
 func load(t *testing.T, m runner.Mode) []Case {
 	t.Helper()
-	generated, _, _, err := casegen.Tables(ondisk.Real{Root: "../.."})
+	generated, _, _, err := casegen.Tables(files.Real{Root: "../.."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestCases(t *testing.T) {
 	l := runner.NewTally()
 	var judged []judgedResult
 	cases := load(t, m)
-	open, err := casegen.Open(ondisk.Real{Root: "../.."})
+	open, err := casegen.Open(files.Real{Root: "../.."})
 	if err != nil {
 		t.Fatal(err)
 	}

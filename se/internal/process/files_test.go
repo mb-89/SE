@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/process"
 )
 
@@ -75,7 +75,7 @@ func TestOneModelReader(t *testing.T) {
 // T2 of PS1.6: the model files are the .cue files directly in process/, by their paths in the project; a missing
 // folder has none.
 func TestModelFiles(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	if got, err := process.ModelFiles(tree); err != nil || len(got) != 0 {
 		t.Errorf("no process/: %v %v; want no files and no error", got, err)
 	}

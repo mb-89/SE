@@ -1,4 +1,4 @@
-package ondisk
+package files
 
 import (
 	"fmt"
@@ -9,14 +9,14 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 )
 
 // C36: the files of a folder in the repository are the same module, on that folder: In hands on every setting. A field that somebody
 // adds is asked for here too.
 func TestTheFilesOfAFolderKeepEverySetting(t *testing.T) {
-	rules := files.Rules{Owners: files.Owners{"o/": "x"}, Local: []string{"l"}, Install: "/i", Own: []string{"/o"}, Home: "/h", Temp: "/t", Clone: "/c",
+	rules := filerules.Rules{Owners: filerules.Owners{"o/": "x"}, Local: []string{"l"}, Install: "/i", Own: []string{"/o"}, Home: "/h", Temp: "/t", Clone: "/c",
 		Repo: "/r", Links: func(p string) string { return p }}
 	fake := fakefiles.NewFake(rules)
 	if err := fake.Seed("sub/a", nil); err != nil {

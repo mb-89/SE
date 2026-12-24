@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -31,7 +31,7 @@ type world struct {
 
 func newWorld(t *testing.T, origin string) *world {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(filerules.Rules{})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	w := &world{t: t, git: g, tree: tree, sb: g.InitBare(sandboxURL), real: g.InitBare(realURL)}

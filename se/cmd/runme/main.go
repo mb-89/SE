@@ -12,7 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/osdoor"
@@ -66,7 +66,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) doorset.IO 
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	return doorset.IO{
-		Files: ondisk.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home, Clone: env["here"]},
+		Files: files.Real{Root: top, Rules: filerules.Rules{Owners: filerules.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home, Clone: env["here"]},
 			Clock: clock.Real{}},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{},

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -21,7 +21,7 @@ func moduleAt(v string) string {
 // an error; an edited archive is named. The document that moved has no finding.
 // serves: F44.b
 func TestVersionFindings(t *testing.T) {
-	w := newWorldWith(t, sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)))
+	w := newWorldWith(t, sedoc.Owners(filerules.Owners(resolve.BuiltinTable().Owners)))
 	w.seed("se.yaml", moduleAt("v1.0.0"))
 	docs := &sedoc.Service{Files: w.tree, Std: std.FS}
 	_, err := docs.Create(&msg.Request{Kind: sedoc.CreateName, Args: map[string]any{"template": "acme/risk", "path": "docs/risk.md", "state": "complete",
@@ -83,7 +83,7 @@ func TestVersionFindings(t *testing.T) {
 
 // PS2.3: a put that names the bare template leaves the item on its version.
 func TestPutKeepsTheVersion(t *testing.T) {
-	w := newWorldWith(t, files.Owners(resolve.BuiltinTable().Items))
+	w := newWorldWith(t, filerules.Owners(resolve.BuiltinTable().Items))
 	w.seed("docs/findings/a.md", "---\nid: A1\ntemplate: finding@1a2b3c4d\n---\nOld.\n")
 	w.commit()
 	x, _ := w.start()

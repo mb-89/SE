@@ -10,8 +10,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
@@ -40,7 +40,7 @@ const shopSettings = "components: {se: {config: {sentinel: {release.build: npm r
 func newShop(t *testing.T, places string) *shop {
 	t.Helper()
 	x, tree, g, p := releaseWorld(t)
-	s := &shop{x: x, tree: tree, git: g, programs: p, down: fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}})}
+	s := &shop{x: x, tree: tree, git: g, programs: p, down: fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: pub.Owner}})}
 	tree.Rules.Local, tree.Rules.Temp = append(slices.Clone(tree.Rules.Local), "dist/", "site/", ".se/private.local"), "/tmp" // .gitignore names them
 	s.x.Dir, s.x.Temp = "/w/proj", "/tmp"
 	s.x.Folder = func(dir string) sio.Files {
@@ -88,7 +88,7 @@ var folders = map[string]*fakefiles.Fake{}
 // work gives the fake folder of a repository of a place, empty at each release.
 func (s *shop) work(dir string) *fakefiles.Fake {
 	if folders[dir] == nil {
-		folders[dir] = fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: pub.Owner}, Local: resolve.BuiltinTable().Local})
+		folders[dir] = fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: pub.Owner}, Local: resolve.BuiltinTable().Local})
 	}
 	return folders[dir]
 }
@@ -235,13 +235,13 @@ func TestReleaseWithoutPlaces(t *testing.T) {
 // once the place has it, there is nothing to release.
 func TestReleasePublishesTheLastTagAgain(t *testing.T) {
 	s := newShop(t, "origin#pages, ../down")
-	s.down.Rules.Owners = files.Owners{} // nobody can write there
+	s.down.Rules.Owners = filerules.Owners{} // nobody can write there
 	a, _ := s.release("y\n")
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "v0.1.0 is tagged; publish ../down: ") || a.Warnings[0].Remedy != "se release again" ||
 		!strings.Contains(a.Result, "; published to origin#pages") {
 		t.Fatalf("%+v", a)
 	}
-	s.down.Rules.Owners = files.Owners{files.Root: pub.Owner}
+	s.down.Rules.Owners = filerules.Owners{filerules.Root: pub.Owner}
 	pages := s.bare.Refs["pages"]
 	if a, _ := byAgent(s.x); a.Kind != cli.Refusal || a.Note.Cause != "v0.1.0 is released, but not published to ../down" || a.Note.Remedy != "a person runs se release in a terminal" {
 		t.Errorf("an agent: %+v", a)

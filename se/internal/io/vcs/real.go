@@ -22,7 +22,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 )
@@ -35,7 +35,7 @@ type Real struct {
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
 	// Memory is the memory of the process, when it has one: each Real of the same folder shares what git said (shared.go).
-	Memory files.Memory
+	Memory filerules.Memory
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
@@ -282,7 +282,7 @@ func (r *Real) all() []string { return r.pathspec([]string{"."}) }
 func (r *Real) pathspec(paths []string) []string {
 	out := []string{"--"}
 	for _, p := range paths {
-		if !files.IsLocal(r.Local, p) {
+		if !filerules.IsLocal(r.Local, p) {
 			out = append(out, p)
 		}
 	}

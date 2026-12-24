@@ -10,7 +10,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/pages/frame"
@@ -171,7 +171,7 @@ func TestProcessPageKit(t *testing.T) {
 	_, p := shows(t, late())
 	dir := t.TempDir()
 	f := frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
-		Files: ondisk.Real{Rules: files.Rules{Temp: os.TempDir()}}, Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), Style: style, Temp: dir}
+		Files: files.Real{Rules: filerules.Rules{Temp: os.TempDir()}}, Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), Style: style, Temp: dir}
 	out := filepath.Join(dir, "process.html")
 	if err := f.Build(p, out); err != nil {
 		t.Fatal(err)

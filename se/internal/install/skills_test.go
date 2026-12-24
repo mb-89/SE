@@ -8,8 +8,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 )
 
 // brings puts files into the folder of the component comp in the installation, and into the lockfile, as its install does.
@@ -24,7 +24,7 @@ func brings(t *testing.T, x doorset.IO, comp string, fs map[string]string) {
 	}
 	for p, text := range fs {
 		p = componentsDir + comp + "/" + p
-		if err := x.Files.Write(x.Install+"/"+p, []byte(text), files.Installer); err != nil {
+		if err := x.Files.Write(x.Install+"/"+p, []byte(text), filerules.Installer); err != nil {
 			t.Fatal(err)
 		}
 		l.Files[p] = sum([]byte(text))
@@ -144,13 +144,15 @@ func TestABadSkillStopsNothing(t *testing.T) {
 		do    func(x doorset.IO)
 		cause string
 	}{
-		"a command of SE":  {map[string]string{"skills/help/SKILL.md": "mine\n"}, nil, "/se:help is a command of SE"},
-		"two of one name":  {map[string]string{"skills/ok/SKILL.md": "the second\n"}, nil, "aaa brings one of that name"},
-		"no SKILL.md":      {map[string]string{"skills/half/notes.md": "x\n"}, nil, "it has no SKILL.md"},
-		"a bad name":       {map[string]string{"skills/My Skill/SKILL.md": "x\n"}, nil, "not lowercase words"},
-		"a file that went": {map[string]string{"skills/gone/SKILL.md": "x\n"}, func(x doorset.IO) { _ = x.Files.Remove("/h/.se/components/bbb/skills/gone/SKILL.md", files.Installer) }, "cannot be read"},
+		"a command of SE": {map[string]string{"skills/help/SKILL.md": "mine\n"}, nil, "/se:help is a command of SE"},
+		"two of one name": {map[string]string{"skills/ok/SKILL.md": "the second\n"}, nil, "aaa brings one of that name"},
+		"no SKILL.md":     {map[string]string{"skills/half/notes.md": "x\n"}, nil, "it has no SKILL.md"},
+		"a bad name":      {map[string]string{"skills/My Skill/SKILL.md": "x\n"}, nil, "not lowercase words"},
+		"a file that went": {map[string]string{"skills/gone/SKILL.md": "x\n"}, func(x doorset.IO) {
+			_ = x.Files.Remove("/h/.se/components/bbb/skills/gone/SKILL.md", filerules.Installer)
+		}, "cannot be read"},
 		"a changed file": {map[string]string{"skills/odd/SKILL.md": "x\n"}, func(x doorset.IO) {
-			_ = x.Files.Write("/h/.se/components/bbb/skills/odd/SKILL.md", []byte("y\n"), files.Installer)
+			_ = x.Files.Write("/h/.se/components/bbb/skills/odd/SKILL.md", []byte("y\n"), filerules.Installer)
 		}, "differs from the lockfile"},
 	} {
 		x, _ := machine(t)
@@ -179,7 +181,7 @@ func TestRepairGoesOnPastAComponentsFile(t *testing.T) {
 	brings(t, x, "acme-lint", lintSkill())
 	done(t, x, "install")
 	for _, p := range []string{"components/acme-lint/README.md", "bin/se"} {
-		if err := x.Files.Write("/h/.se/"+p, []byte("damaged\n"), files.Installer); err != nil {
+		if err := x.Files.Write("/h/.se/"+p, []byte("damaged\n"), filerules.Installer); err != nil {
 			t.Fatal(err)
 		}
 	}

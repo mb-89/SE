@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // ModesHold says whether file modes guard the files of a private module on this system. On Windows Go's modes do
@@ -70,7 +70,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 func Gone(full string) bool {
 	names, _ := os.ReadDir(filepath.Dir(full)) // before the look at the file: a file that comes between the two is there
 	next := slices.ContainsFunc(names, func(e fs.DirEntry) bool {
-		return files.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+files.TempMark)
+		return filerules.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+filerules.TempMark)
 	})
 	_, err := os.Stat(full)
 	return errors.Is(err, os.ErrNotExist) && !next
@@ -79,7 +79,7 @@ func Gone(full string) bool {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+files.TempMark+"*", mode&0o077 == 0)
+	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+filerules.TempMark+"*", mode&0o077 == 0)
 	if err != nil {
 		return "", err
 	}

@@ -13,7 +13,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -23,7 +23,7 @@ import (
 // ruleWorld is an SE project with the files, committed.
 func ruleWorld(t *testing.T, fs map[string]string) doorset.IO {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

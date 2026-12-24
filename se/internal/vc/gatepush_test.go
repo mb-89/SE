@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -30,7 +30,7 @@ func machine(t *testing.T) (*vcs.Fake, *fakefiles.Fake) {
 // other is a second machine: a clone of a's remote, on the work branch of the remote.
 func other(t *testing.T, a *vcs.Fake) (*vcs.Fake, *fakefiles.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	b, err := a.Clone(remoteURL, tree)
 	if err != nil {
 		t.Fatal(err)

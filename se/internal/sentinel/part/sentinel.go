@@ -11,7 +11,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
@@ -113,7 +113,7 @@ func documents(x doorset.IO) func(top, p string) bool {
 	return func(top, p string) bool {
 		f := x.Files
 		if top != "" {
-			f = gate.Files(sentinel.ModuleName, x.Env, ondisk.Real{Root: top}, x.Refused)
+			f = gate.Files(sentinel.ModuleName, x.Env, files.Real{Root: top}, x.Refused)
 		}
 		return checks.Patched(f, p)
 	}

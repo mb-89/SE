@@ -9,7 +9,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/pages/frame"
 	"se/internal/testkit/real"
@@ -23,7 +23,7 @@ func realFrame(t *testing.T) frame.Frame {
 	style := real.Obs(t)
 	return frame.Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
-		Files:    ondisk.Real{Rules: files.Rules{Temp: os.TempDir()}},
+		Files:    files.Real{Rules: filerules.Rules{Temp: os.TempDir()}},
 		Clock:    clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		Style:    style,
 		Temp:     t.TempDir(),

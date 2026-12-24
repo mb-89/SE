@@ -17,7 +17,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -34,7 +34,7 @@ const (
 
 // remedy gives the remedy of a writer outside its paths: its module's remedy: (MOD1.5), or else the items paths it
 // owns (O5).
-func remedy(items files.Owners, remedies map[string]string, source string) string {
+func remedy(items filerules.Owners, remedies map[string]string, source string) string {
 	if r := remedies[source]; r != "" {
 		return r
 	}
@@ -54,7 +54,7 @@ type Server struct {
 	tree sio.Files
 
 	// items are the paths items/put writes for a caller: the items: entries of the modules' owns: (MOD1.5)
-	items    files.Owners
+	items    filerules.Owners
 	remedies map[string]string // module -> the remedy of its refused put
 
 	mu   sync.Mutex  // one put at a time: the index and the findings change together
@@ -69,7 +69,7 @@ type Server struct {
 // reporter's (PS2.2).
 func NewServer(x *Index, tree sio.Files) *Server {
 	t := resolve.BuiltinTable()
-	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
+	return &Server{x: x, tree: tree, items: filerules.Owners(t.Items), remedies: t.Remedy}
 }
 
 // on makes p the port of the server and of its reporter.

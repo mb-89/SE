@@ -9,7 +9,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -17,20 +17,20 @@ import (
 
 // Disk gives the files of the repository at top, or of no repository when top is "", with the home folder and the
 // installed SE (~/.se). mem is what the process remembers of the files; nil: nothing.
-func Disk(mem files.Memory, env map[string]string, top string) ondisk.Real {
+func Disk(mem filerules.Memory, env map[string]string, top string) files.Real {
 	home := sio.Home(env)
 	owned := resolve.BuiltinTable()
-	return ondisk.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local,
+	return files.Real{Root: top, Rules: filerules.Rules{NoRepo: top == "", Owners: filerules.Owners(owned.Owners), Local: owned.Local,
 		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}
 }
 
 // Git gives the Git of the repository at top.
-func Git(mem files.Memory, top string) *vcs.Real {
+func Git(mem filerules.Memory, top string) *vcs.Real {
 	return &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}
 }
 
 // IO gives the I/O modules of the workspace at top but for the programs, and whether it is an SE project.
-func IO(mem files.Memory, env map[string]string, top string) (doorset.IO, bool) {
+func IO(mem filerules.Memory, env map[string]string, top string) (doorset.IO, bool) {
 	fs := Disk(mem, env, top)
 	if !sio.IsProject(fs) {
 		return doorset.IO{}, false
@@ -43,11 +43,11 @@ func IO(mem files.Memory, env map[string]string, top string) (doorset.IO, bool) 
 func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" + resolve.ModulesFolder }
 
 // Modules gives the files of that folder.
-func Modules(env map[string]string) fs.FS { return files.Folder(ModulesDir(env)) }
+func Modules(env map[string]string) fs.FS { return filerules.Folder(ModulesDir(env)) }
 
 // Installation gives the files of the installation of the user of env.
 func Installation(env map[string]string) doorset.IO {
 	home := sio.Home(env)
 	return doorset.IO{Home: home, Install: home + "/.se",
-		Files: ondisk.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
+		Files: files.Real{Root: home, Rules: filerules.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
 }

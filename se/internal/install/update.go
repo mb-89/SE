@@ -11,7 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // The updates of SE. RUNME, the start file of the folder that SE was installed from, knows what is new and takes it: SE
@@ -37,9 +37,9 @@ func Look(x doorset.IO) error {
 		}
 	}
 	if strings.TrimSpace(said) == "" {
-		return x.Files.Remove(x.Install+"/"+UpdatesFile, files.Installer)
+		return x.Files.Remove(x.Install+"/"+UpdatesFile, filerules.Installer)
 	}
-	return x.Files.Write(x.Install+"/"+UpdatesFile, []byte(said), files.Installer)
+	return x.Files.Write(x.Install+"/"+UpdatesFile, []byte(said), filerules.Installer)
 }
 
 // Installed says whether this machine has an installed SE.

@@ -13,8 +13,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -28,7 +28,7 @@ import (
 // programs fake knows no program.
 func releaseWorld(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake, *programs.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

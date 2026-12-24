@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 )
 
 // serves: F8.c
@@ -67,7 +67,7 @@ func TestWhoEndsAStep(t *testing.T) {
 // The setting is the project's, and 4 when nobody set it.
 func TestWithPerson(t *testing.T) {
 	for text, want := range map[string]int{"project: {}\n": 4, "components: {se: {config: {process: {process.with-person: 0}}}}\n": 0, "components: {se: {config: {process: {process.with-person: 6}}}}\n": 6, "components: {se: {config: {process: {process.with-person: 9}}}}\n": 4, "process.with-person: 0\n": 4} {
-		f := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+		f := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 		if err := f.Seed("se.yaml", []byte(text)); err != nil {
 			t.Fatal(err)
 		}

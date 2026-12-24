@@ -13,12 +13,12 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 )
 
 func fakeFolder() *fakefiles.Fake {
-	return fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: Owner}})
+	return fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: Owner}})
 }
 
 func content(t *testing.T, f sio.Files) string {
@@ -219,7 +219,7 @@ func TestRealPlaces(t *testing.T) {
 	}
 	top := t.TempDir()
 	port := func(dir string) sio.Files {
-		return ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: Owner}}, Clock: clock.Real{}}
+		return files.Real{Root: dir, Rules: filerules.Rules{Owners: filerules.Owners{filerules.Root: Owner}}, Clock: clock.Real{}}
 	}
 	folder := &Folder{"down", port(filepath.Join(top, "down"))}
 	url := filepath.Join(top, "far.git")
@@ -278,7 +278,7 @@ func (s shut) List(p string) ([]string, error) {
 
 // A folder at a place that does not read is no empty one: a release would write over it.
 func TestAFolderThatDoesNotReadIsNotEmpty(t *testing.T) {
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	_ = f.Seed("out/docs/a.md", []byte("theirs\n"))
 	if got, err := Tree(shut{f}, "out"); err == nil || errors.Is(err, sio.ErrNotFound) {
 		t.Errorf("%v %v; want why it does not read", got, err)

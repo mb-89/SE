@@ -16,8 +16,8 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
@@ -47,13 +47,13 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	return newWorldWith(t, files.Owners(resolve.BuiltinTable().Owners))
+	return newWorldWith(t, filerules.Owners(resolve.BuiltinTable().Owners))
 }
 
 // newWorldWith gives a world whose files fake has the owner table owners (IT1.2: the table of items/put).
-func newWorldWith(t *testing.T, owners files.Owners) *world {
+func newWorldWith(t *testing.T, owners filerules.Owners) *world {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: owners, Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: owners, Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
@@ -459,7 +459,7 @@ func TestContractVcReadTakesTheRemotes(t *testing.T) {
 	h := hubkit.New(t, "items")
 	remotes, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "item/the-remotes.yaml")[0]})
 	h.Script(hubkit.Call{Name: "vc/read", Reply: remotes})
-	_, _, err := Start(Options{Port: h.Port(), Tree: fakefiles.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
+	_, _, err := Start(Options{Port: h.Port(), Tree: fakefiles.NewFake(filerules.Rules{}), Store: statedir.NewFake(), Root: "/r"})
 	if err == nil || !strings.Contains(err.Error(), "a commit with no id") {
 		t.Errorf("Start on the answer \"the remotes\": %v; want what it lacks", err)
 	}
@@ -487,7 +487,7 @@ func script(t *testing.T, h *hubkit.Hub) sio.Files {
 		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "c1"}}`),
 			Reply: vcAnswer(t, map[string]any{"changed": []any{}})},
 	)
-	tree := fakefiles.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(filerules.Rules{})
 	if err := tree.Seed("a.md", []byte(item("A", "One", ""))); err != nil {
 		t.Fatal(err)
 	}

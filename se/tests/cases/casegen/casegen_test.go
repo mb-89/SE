@@ -15,7 +15,7 @@ import (
 	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/tests/runner"
 )
 
@@ -302,7 +302,7 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 
 // G7: the tables in se/tests/cases/i2 are what the generator gives from the stories and integration.yaml now.
 func TestTablesAreCurrent(t *testing.T) {
-	disk := ondisk.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen
+	disk := files.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen
 	all, old, rep, err := Tables(disk)
 	if err != nil {
 		t.Fatal(err)
@@ -384,7 +384,7 @@ func TestThePendingCasesAreNotKept(t *testing.T) {
 // TestTables checks the counts of the generated tables against the sources: one case per expect line, per prose
 // usage and per integration test.
 func TestTables(t *testing.T) {
-	disk := ondisk.Real{Root: "../../../.."}
+	disk := files.Real{Root: "../../../.."}
 	tables, _, _, err := Tables(disk)
 	if err != nil {
 		t.Fatal(err)
@@ -418,7 +418,7 @@ func TestTables(t *testing.T) {
 // A line that Go tests hold names them, and the runner does not get it. A changed line is open again. A proof that
 // proves nothing is an error: no Go test has the name, or it cannot fail. So is a run beside a proof.
 func TestAProofStandsInPlaceOfARun(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	put := func(p, text string) {
 		t.Helper()
 		if err := tree.Seed(p, []byte(text)); err != nil {

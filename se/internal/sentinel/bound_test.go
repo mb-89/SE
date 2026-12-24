@@ -10,8 +10,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -154,7 +154,7 @@ type table struct {
 
 func newTable(t *testing.T, on string) table {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("a.txt", []byte("a\n"))
 	g := vcs.NewFake(tree)

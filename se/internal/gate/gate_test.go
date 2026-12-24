@@ -10,8 +10,8 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	disk "se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcport"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -79,7 +79,7 @@ func refuses(m reflect.Value, no error) (asked bool) {
 
 // A module gets what its manifest names. Another thing, or a change of a thing that it only reads, is refused with a number.
 func TestAModuleGetsTheDoorsThatItNames(t *testing.T) {
-	fs := fakefiles.NewFake(disk.Rules{Install: "/h/.se", Home: "/h"})
+	fs := fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h"})
 	if err := errors.Join(fs.Seed("a.md", nil), fs.Seed("se.yaml", nil), fs.Seed("/h/.se/lock", nil)); err != nil {
 		t.Fatal(err)
 	}
@@ -107,14 +107,14 @@ func TestWhatAPathIsOf(t *testing.T) {
 			t.Errorf("%s is of %s, want %s", p, got, want)
 		}
 	}
-	inHome := files{fakefiles.NewFake(disk.Rules{Repo: "/h/work/proj"}), nil, at}
+	inHome := files{fakefiles.NewFake(filerules.Rules{Repo: "/h/work/proj"}), nil, at}
 	for p, want := range map[string]string{"/h/work/proj/a.md": "project-files", "/h/work/proj/se.yaml": "se-yaml", "/h/work/other/a.md": "home-folder", "/h/.se/lock": "installation"} {
 		if got := inHome.thing(p); got != want {
 			t.Errorf("a project in the home folder: %s is of %s, want %s", p, got, want)
 		}
 	}
 	heard := 0
-	fs := fakefiles.NewFake(disk.Rules{Install: "/h/.se", Home: "/h"})
+	fs := fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h"})
 	if err := fs.Seed("/h/.se/lock", nil); err != nil {
 		t.Fatal(err)
 	}

@@ -25,7 +25,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -69,7 +69,7 @@ type memory struct {
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
+	fs := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
 	m := &memory{
 		files:   fs,
 		git:     vcs.NewFake(fs),

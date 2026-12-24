@@ -11,7 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -58,7 +58,7 @@ func TestPersonSettingsUntouched(t *testing.T) {
 	o := &modeOS{OS: x.OS, modes: map[string]uint32{}}
 	x.OS = o
 	mine := []byte(`{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"mine"}]}]}, "x": 1}` + "\n")
-	if err := x.Files.Write("/h/.claude/settings.json", mine, files.Installer); err != nil {
+	if err := x.Files.Write("/h/.claude/settings.json", mine, filerules.Installer); err != nil {
 		t.Fatal(err)
 	}
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
@@ -187,7 +187,7 @@ func TestConfigFolderIsHonoured(t *testing.T) {
 func TestRemoveTakesThePluginAway(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
-	_ = x.Files.Write("/h/.claude/skills/mine/SKILL.md", []byte("mine"), files.Installer)
+	_ = x.Files.Write("/h/.claude/skills/mine/SKILL.md", []byte("mine"), filerules.Installer)
 	if a, _ := run(x, "y\n", "remove", "--all"); a.Kind != cli.Done {
 		t.Fatalf("remove --all: %+v", a)
 	}
@@ -203,7 +203,7 @@ func TestRemoveTakesThePluginAway(t *testing.T) {
 func TestUpgradeGeneratesAgain(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
-	_ = x.Files.Write(claudePlugin+"skills/gone/SKILL.md", []byte("an old skill"), files.Installer)
+	_ = x.Files.Write(claudePlugin+"skills/gone/SKILL.md", []byte("an old skill"), filerules.Installer)
 	x.Releases.(*releases.Fake).Releases = []string{releases.This(), "99.0.0"}
 	if a, _ := run(x, "y\n", "upgrade"); a.Kind != cli.Done {
 		t.Fatalf("upgrade: %+v", a)
@@ -220,7 +220,7 @@ func TestUpgradeGeneratesAgain(t *testing.T) {
 func TestRepairWritesThePluginAgain(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
-	_ = x.Files.Write(claudePlugin+"hooks/hooks.json", []byte("{}"), files.Installer)
+	_ = x.Files.Write(claudePlugin+"hooks/hooks.json", []byte("{}"), filerules.Installer)
 	if v := Verify(x); len(v) != 1 || v[0] != "SE is not registered in claude" {
 		t.Fatalf("verify: %q", v)
 	}
@@ -228,7 +228,7 @@ func TestRepairWritesThePluginAgain(t *testing.T) {
 		t.Errorf("repair: %+v %q", a, Verify(x))
 	}
 	// A file that SE did not generate is a skill or a hook the harness loads too.
-	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), files.Installer)
+	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), filerules.Installer)
 	if v := Verify(x); len(v) != 1 {
 		t.Fatalf("verify with a stray file: %q", v)
 	}
@@ -236,7 +236,7 @@ func TestRepairWritesThePluginAgain(t *testing.T) {
 	if _, err := x.Files.Read(claudePlugin + "skills/stray/SKILL.md"); err == nil || len(Verify(x)) > 0 {
 		t.Errorf("after repair: stray %v, verify %q", err, Verify(x))
 	}
-	_ = x.Files.Remove(claudePlugin+"agents/se-prose-review.md", files.Installer)
+	_ = x.Files.Remove(claudePlugin+"agents/se-prose-review.md", filerules.Installer)
 	if v := Verify(x); len(v) != 1 {
 		t.Fatalf("verify with a missing file: %q", v)
 	}
@@ -260,7 +260,7 @@ func TestTheSessionCommandOfAToolFileStays(t *testing.T) {
 	if v := Verify(x); len(v) != 0 {
 		t.Errorf("verify: %q", v)
 	}
-	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), files.Installer)
+	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), filerules.Installer)
 	run(x, "", "repair")
 	if _, err := x.Files.Read(at); err != nil {
 		t.Errorf("the repair took it away: %v", err)
@@ -315,7 +315,7 @@ func TestRemoveAsksAndTakesEveryFolder(t *testing.T) {
 	x.Own = []string{"/h/state/se", "/h/run/se"}
 	run(x, "", "install")
 	for p, text := range map[string]string{"/h/state/se/p-1/notes-open": "2", "/h/state/se/q-1/notes-open": "1", "/h/run/se/hub.json": "x", "/h/state/other/a": "x"} {
-		if err := x.Files.Write(p, []byte(text), files.Installer); err != nil {
+		if err := x.Files.Write(p, []byte(text), filerules.Installer); err != nil {
 			t.Fatal(err)
 		}
 	}

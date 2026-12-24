@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/testkit/cost"
 )
 
@@ -42,7 +42,7 @@ func band(cfg string, change map[string]string) map[string]string {
 // world gives a fake files port with the README of the installed SE and the settings files given (path: text).
 func world(t *testing.T, withReadme bool, settings map[string]string) *fakefiles.Fake {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{Home: home, Install: install, Repo: repo})
+	f := fakefiles.NewFake(filerules.Rules{Home: home, Install: install, Repo: repo})
 	if withReadme {
 		if err := f.Seed(readme, []byte("# SE\n")); err != nil {
 			t.Fatal(err)
@@ -130,7 +130,7 @@ func TestNoReadmeNoPath(t *testing.T) {
 // T7: the notice is one line of at most 120 characters; a long install path is cut in the middle.
 func TestNoticeIsOneLine(t *testing.T) {
 	long := "/h/" + strings.Repeat("deep-folder/", 12) + ".se"
-	f := fakefiles.NewFake(files.Rules{Home: home, Install: long, Repo: repo})
+	f := fakefiles.NewFake(filerules.Rules{Home: home, Install: long, Repo: repo})
 	if err := f.Seed(long+"/README.md", []byte("# SE\n")); err != nil {
 		t.Fatal(err)
 	}

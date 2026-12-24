@@ -1,7 +1,6 @@
-// Package files is the files I/O module (C36): the real module on the disk and a fake that is a map.
-// Both check the same rules: the owned paths of 6.2 (C02), the three areas SE may touch (Q16), and the read-only
-// installation (C01).
-package files
+// Package filerules has the rules of the files door (C36), which the real door, files, and its fake, fakefiles, both keep: the owned paths
+// of 6.2 (C02), the three areas SE may touch (Q16), and the read-only installation (C01).
+package filerules
 
 import (
 	"fmt"
@@ -270,7 +269,7 @@ func (r Rules) CanWrite(p, by string) (string, error) {
 	return q, nil
 }
 
-// Memory is what a process remembers of the files that it read (ondisk.Memory), as a part holds it that hands it on.
+// Memory is what a process remembers of the files that it read (files.Memory), as a part holds it that hands it on.
 type Memory interface {
 	// File gives the bytes of the file at the absolute path full: from the memory while the stamp of the file is the same.
 	File(full string) ([]byte, error)
@@ -281,7 +280,7 @@ type Memory interface {
 	Files(top string) sio.Files
 }
 
-// Remembers is a door with a Memory (ondisk.Real). The functions below ask it, and do nothing for a door with none.
+// Remembers is a door with a Memory (files.Real). The functions below ask it, and do nothing for a door with none.
 type Remembers interface {
 	sio.Files
 	Waits(patient bool) sio.Files

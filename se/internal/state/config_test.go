@@ -14,7 +14,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -27,7 +27,7 @@ var schema = Schema{"rule.chk-031.level": "error", "rule.chk-035.level": "error"
 // project is an SE project whose se.yaml at HEAD sets rule.chk-031.level, on the branch.
 func project(t *testing.T, branch string) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("se.yaml", []byte("rule.chk-031.level: warning\n")); err != nil {

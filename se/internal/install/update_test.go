@@ -11,8 +11,8 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -138,7 +138,7 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 		t.Errorf("from RUNME itself: %q, want %q", got, want)
 	}
 	x.Env = nil
-	there := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	there := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	x.Folder = func(string) sio.Files { return there }
 	if got := Removal(x); !strings.HasPrefix(got, "clone SE's repository again") || !strings.HasSuffix(got, "it is no longer in /h/se") {
 		t.Errorf("the clone is gone: %q", got)

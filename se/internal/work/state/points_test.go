@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 )
 
@@ -31,7 +31,7 @@ func TestAPassingReviewSettlesItsPoints(t *testing.T) {
 		"none":               {"none\n", "passed", ""},
 		"neither of the two": {"All is well.\n", "passed", "does not say none"},
 	} {
-		f := fakefiles.NewFake(files.Rules{})
+		f := fakefiles.NewFake(filerules.Rules{})
 		_ = f.Seed(in+"r.md", []byte("# Review\n\n## Open points\n\n"+c.points+"\n## Verdict\n\nVerdict: "+c.verdict+", by the reviewer\nFix: one\n"))
 		got, err := PointFaults(holds, f)
 		all := strings.Join(got, "; ")
@@ -39,7 +39,7 @@ func TestAPassingReviewSettlesItsPoints(t *testing.T) {
 			t.Errorf("%s: %q %v; want %q", what, all, err, c.says)
 		}
 	}
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	_ = f.Seed(in+"r.md", []byte("The review.\n\nVerdict: passed, by the reviewer\n"))
 	if got, err := PointFaults(holds, f); err != nil || len(got) != 1 || !strings.Contains(got[0], `no heading "Open points"`) {
 		t.Errorf("the end of a gate with no section: %q %v", got, err)

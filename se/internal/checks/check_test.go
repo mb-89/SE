@@ -8,8 +8,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -19,7 +19,7 @@ import (
 // C17: --changed checks the files changed since the last checkpoint (with none, since the last push), --all
 // every file of the tree, --release with the project settings only; a path outside the repository is refused.
 func TestCheckForms(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -67,7 +67,7 @@ func TestCheckForms(t *testing.T) {
 // Finding 8 of the wave 3 review (C05: a checker closes its own finding when the cause is gone): `se check --all`
 // closes the findings of a file that is gone and was never committed; another reporter's finding stays.
 func TestCheckAllClosesGoneFiles(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -95,7 +95,7 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 // Finding 5 of the wave 3 review (C17 use 1): a relative path is the working folder's, not the repository root's;
 // a path that is not there is a refusal with the closest names; a gone file with findings closes them.
 func TestCheckRelativePaths(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -132,7 +132,7 @@ func TestCheckRelativePaths(t *testing.T) {
 // PS2.8 (F44.d): chk-116 names what is wrong in an entry of the RAID register, and closes when the file is right. A file with the name
 // of an entry is one also without a template line. A draft can lack a field. A page of another template, or with no front matter, is no entry.
 func TestARiskAgainstItsTemplate(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

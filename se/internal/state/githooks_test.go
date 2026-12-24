@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 )
 
@@ -37,7 +37,7 @@ func TestOnlyTheFolderOfSEIsTakenOver(t *testing.T) {
 		"another folder":                         {".husky", map[string]string{"pre-push": older}, "", false},
 		"no folder":                              {"", map[string]string{"pre-push": older}, "", false},
 	} {
-		tree := fakefiles.NewFake(files.Rules{Repo: "/w/proj"})
+		tree := fakefiles.NewFake(filerules.Rules{Repo: "/w/proj"})
 		g := vcs.NewFake(tree)
 		_ = g.Init("main")
 		_ = g.SetConfig("core.hooksPath", c.folder)

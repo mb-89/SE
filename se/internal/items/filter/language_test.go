@@ -9,8 +9,8 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/msg"
@@ -23,7 +23,7 @@ import (
 // TestRealOneFilterLanguage of internal/pages/frame gives the same table to a page.
 func TestOneFilterLanguage(t *testing.T) {
 	table := filtertable.Read(t)
-	tree := fakefiles.NewFake(files.Rules{Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Repo: "/r"})
 	for _, it := range table.Items {
 		head, err := yaml.Marshal(it.Fields)
 		if err != nil {

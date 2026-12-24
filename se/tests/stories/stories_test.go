@@ -18,8 +18,8 @@ import (
 	"se/internal/install"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
@@ -439,7 +439,7 @@ func typed(ms []*resolve.Manifest, line string) string {
 		return "SE's agent has another name"
 	case "se/RUNME.cmd":
 		var out bytes.Buffer
-		tree := fakefiles.NewFake(files.Rules{})
+		tree := fakefiles.NewFake(filerules.Rules{})
 		x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 		if len(words) == 3 && words[1] == "setup" { // the help of the setup lists its commands
 			if runme.Run([]string{"setup", "-h"}, strings.NewReader(""), &out, &out, x); !strings.Contains(out.String(), "\n  "+words[2]+" ") {

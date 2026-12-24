@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/releases"
 	"se/internal/testkit/hubkit"
 )
@@ -35,7 +35,7 @@ func seBand(f *fakefiles.Fake) error {
 // idFiles gives a fake files port with SE's README and, with bar, SE's plugin with the band.
 func idFiles(t *testing.T, bar bool) *fakefiles.Fake {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
+	f := fakefiles.NewFake(filerules.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
 	if err := f.Seed(idReadme, []byte("# SE\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestBarShowsNothingAdded(t *testing.T) {
 // barWorld is the bar path of AB1.3 for the tests of AB1.2: the terminal with SE's band, where a session
 // start adds nothing, so their answers stay as AB1.2 wrote them.
 func barWorld() *fakefiles.Fake {
-	f := fakefiles.NewFake(files.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
+	f := fakefiles.NewFake(filerules.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
 	_ = seBand(f)
 	_ = f.Seed("se.yaml", []byte("project:\n  name: proj\n")) // an SE project
 	return f

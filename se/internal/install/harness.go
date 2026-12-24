@@ -15,7 +15,7 @@ import (
 	"se/internal/agent/statusbar"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/resolve"
 )
@@ -116,7 +116,7 @@ func ensureDoor(x doorset.IO, renew bool) error {
 		return err
 	}
 	p := doorPath(x)
-	if err := x.Files.Write(p, hookport.Config{Port: port, Token: token}.Bytes(), files.Installer); err != nil {
+	if err := x.Files.Write(p, hookport.Config{Port: port, Token: token}.Bytes(), filerules.Installer); err != nil {
 		return err
 	}
 	if x.OS != nil {
@@ -133,7 +133,7 @@ func isolated(x doorset.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 func register(x doorset.IO, h string, l lock) error {
 	if h != "claude" {
 		for name, b := range agents() {
-			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
+			if err := x.Files.Write(x.Home+agentDir(h)+name, b, filerules.Installer); err != nil {
 				return err
 			}
 		}
@@ -151,7 +151,7 @@ func register(x doorset.IO, h string, l lock) error {
 	var gone []string
 	for _, p := range there {
 		if _, keep := want[p]; !keep && !toolSkill(x, p) {
-			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
+			if err := x.Files.Remove(dir+p, filerules.Installer); err != nil {
 				return err
 			}
 			gone = append(gone, p)
@@ -161,7 +161,7 @@ func register(x doorset.IO, h string, l lock) error {
 		return err
 	}
 	for p, b := range want {
-		if err := x.Files.Write(dir+p, b, files.Installer); err != nil {
+		if err := x.Files.Write(dir+p, b, filerules.Installer); err != nil {
 			return err
 		}
 	}
@@ -175,16 +175,16 @@ func register(x doorset.IO, h string, l lock) error {
 func unregister(x doorset.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
-			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err := x.Files.Remove(x.Home+agentDir(h)+name, filerules.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err := x.Files.Remove(doorPath(x), filerules.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
-	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), files.Installer)
+	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), filerules.Installer)
 }
 
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
@@ -263,5 +263,5 @@ func ToolSkill(x doorset.IO, name string) error {
 	if b, err := x.Files.Read(pluginDir(x) + p); err == nil && bytes.Equal(b, text) {
 		return nil
 	}
-	return x.Files.Write(pluginDir(x)+p, text, files.Installer)
+	return x.Files.Write(pluginDir(x)+p, text, filerules.Installer)
 }

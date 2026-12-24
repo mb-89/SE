@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/tests/contracts"
 	"se/tests/red"
 	"se/tests/runner"
 )
 
 // repoDisk reads the repository from its root: the contract sources and the Go tests that claim cases.
-var repoDisk = ondisk.Real{Root: "../.."}
+var repoDisk = files.Real{Root: "../.."}
 
 // generated gives the cases generated from the stories and the integration tests (AT1.2).
 func generated(t *testing.T) []Case {

@@ -13,15 +13,15 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/std"
 )
 
 // itemsOf gives the service of a project that has the files tree (path -> text).
 func itemsOf(t *testing.T, tree map[string]string) (*Service, *fakefiles.Fake) {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	for p, text := range tree {
 		if err := f.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

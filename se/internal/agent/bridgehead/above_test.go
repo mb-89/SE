@@ -7,8 +7,8 @@ import (
 
 	"se/internal/agent"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -17,7 +17,7 @@ import (
 // Each SE project is at a step of its own.
 func three(t *testing.T) (b Bridge, last map[string]string, hubs map[string]*hubkit.Hub) {
 	t.Helper()
-	places := map[string]Place{"/w": {Files: fakefiles.NewFake(files.Rules{})}, "/w/cat": {Top: "/w/cat", Files: fakefiles.NewFake(files.Rules{})}}
+	places := map[string]Place{"/w": {Files: fakefiles.NewFake(filerules.Rules{})}, "/w/cat": {Top: "/w/cat", Files: fakefiles.NewFake(filerules.Rules{})}}
 	hubs = map[string]*hubkit.Hub{"ant": stepHub(t, "4.1"), "bee": stepHub(t, "6.1")}
 	for n, h := range hubs {
 		places["/w/"+n] = Place{Top: "/w/" + n, Hub: h.Hub(), Files: barWorld(), Guide: &agent.Guide{}}

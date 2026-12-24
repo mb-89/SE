@@ -12,7 +12,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -59,7 +59,7 @@ func below(h module.Host, above *statusbar.Above) func(event, cwd string) {
 		if len(names) == 0 {
 			return
 		}
-		list := gate.Files(agent.ModuleName, h.Env, ondisk.Real{Root: folder, Memory: h.Memory}, h.Refused)
+		list := gate.Files(agent.ModuleName, h.Env, files.Real{Root: folder, Memory: h.Memory}, h.Refused)
 		var ps []statusbar.Below
 		var se []string
 		all := sio.Below(list, func(string) bool { return true })

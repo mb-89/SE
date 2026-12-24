@@ -14,8 +14,8 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/pages"
@@ -40,9 +40,9 @@ type world struct {
 func newWorld(t *testing.T, project map[string]string) *world {
 	t.Helper()
 	table := resolve.BuiltinTable()
-	owners := files.Owners(maps.Clone(table.Owners))
+	owners := filerules.Owners(maps.Clone(table.Owners))
 	maps.Copy(owners, table.Items)
-	tree := fakefiles.NewFake(files.Rules{Owners: sedoc.Owners(owners), Local: table.Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: sedoc.Owners(owners), Local: table.Local, Repo: "/r"})
 	for p, s := range project {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

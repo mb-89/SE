@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"se/internal/errid"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -43,7 +43,7 @@ func TestHeadNewestCommit(t *testing.T) {
 		}
 	}
 	t.Run("fake", func(t *testing.T) {
-		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+		tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		_ = tree.Seed("a.md", []byte("a\n"))
@@ -82,7 +82,7 @@ func TestHeadNewestCommit(t *testing.T) {
 
 // T2 (VC1.5): a ref with no commit gives vc.ref.unknown with its remedy.
 func TestHeadUnknownRef(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("first", true); err != nil {

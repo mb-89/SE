@@ -20,7 +20,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -100,7 +100,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
 func blocked(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: sedoc.Owners(filerules.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")

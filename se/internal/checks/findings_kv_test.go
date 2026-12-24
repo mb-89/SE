@@ -16,7 +16,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 )
@@ -65,7 +65,7 @@ func daemonOf(h sio.Hub) sio.Hub {
 // kvIO gives an SE project in memory on the hub h.
 func kvIO(t *testing.T, h sio.Hub) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	return doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
 }

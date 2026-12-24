@@ -18,7 +18,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
@@ -181,7 +181,7 @@ func newRealRig(t *testing.T) *realRig {
 	// a config folder of its own: where the developer's holds SE's plugin, the status bar shows and the start says nothing
 	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote", "CLAUDE_CONFIG_DIR="+filepath.Join(tmp, "claude"))
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
-		Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)

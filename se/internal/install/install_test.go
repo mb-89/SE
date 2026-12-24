@@ -16,7 +16,7 @@ import (
 	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -29,7 +29,7 @@ import (
 // machine is a Linux machine with apt, the harness claude and the default release source.
 func machine(t *testing.T) (doorset.IO, *osdoor.Fake) {
 	t.Helper()
-	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
+	fs := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
 	p := programs.NewFake()
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
 	o := osdoor.NewFake("linux")
@@ -103,7 +103,7 @@ func TestRepair(t *testing.T) {
 func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
 	x, _ := machine(t)
 	x.Env = map[string]string{"here": "/src/se"}
-	tree := fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
+	tree := fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
 	x.Files = tree
 	if err := tree.Seed("/src/se/tools/listener/go.mod", []byte("module listener\n")); err != nil {
 		t.Fatal(err)
@@ -112,12 +112,12 @@ func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
 	if _, err := x.Files.Read("/h/.se/tools/listener/go.mod"); err != nil {
 		t.Errorf("the installed tool: %v", err)
 	}
-	if err := x.Files.Write("/src/se/tools/listener/go.mod", nil, files.Installer); err == nil {
+	if err := x.Files.Write("/src/se/tools/listener/go.mod", nil, filerules.Installer); err == nil {
 		t.Error("the setup may write into the clone")
 	}
 	x, _ = machine(t)
 	x.Env = map[string]string{"here": "/src/se"}
-	x.Files = fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
+	x.Files = fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp"})
 	if a, _ := run(x, "", "install"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "/src/se/tools") {
 		t.Errorf("a clone that cannot be read: %+v", a)
 	}
@@ -139,7 +139,7 @@ func TestSideToolsAreInstalled(t *testing.T) {
 	if !there("listener/go.mod") || !there("listener/sub/a.go") || there("script.sh") {
 		t.Fatalf("the installed tools: %v", tree.Snapshot())
 	}
-	if err := errors.Join(tree.Remove("/h/.se/tools/listener/main.go", files.Installer)); err != nil {
+	if err := errors.Join(tree.Remove("/h/.se/tools/listener/main.go", filerules.Installer)); err != nil {
 		t.Fatal(err)
 	}
 	if a, _ := run(x, "", "repair"); !strings.Contains(a.Result, "tools/listener/main.go") || !there("listener/main.go") {
@@ -236,7 +236,7 @@ func TestProgram(t *testing.T) {
 	if l, _ := readLock(x); l.Files["bin/se"] != sum(want) {
 		t.Fatalf("lock %v", l.Files)
 	}
-	_ = x.Files.Write("/h/.se/bin/se", []byte("broken"), files.Installer)
+	_ = x.Files.Write("/h/.se/bin/se", []byte("broken"), filerules.Installer)
 	if a, _ := run(x, "", "repair"); a.Result != "repaired: bin/se" {
 		t.Fatalf("repair: %+v", a)
 	}
@@ -283,7 +283,7 @@ func TestExecutable(t *testing.T) {
 	}
 	home := t.TempDir()
 	x.Home, x.Install = home, home+"/.se"
-	x.Files = ondisk.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
+	x.Files = files.Real{Root: t.TempDir(), Rules: filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
 		for _, p := range []string{Program(x, "se"), Program(x, "se-hook")} {
 			if windows {
@@ -301,7 +301,7 @@ func TestExecutable(t *testing.T) {
 		t.Fatalf("install: %+v", a)
 	}
 	check("install")
-	_ = x.Files.Write(x.Install+"/"+Program(x, "se"), []byte("broken"), files.Installer)
+	_ = x.Files.Write(x.Install+"/"+Program(x, "se"), []byte("broken"), filerules.Installer)
 	run(x, "", "repair")
 	check("repair")
 }

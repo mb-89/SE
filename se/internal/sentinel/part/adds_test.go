@@ -8,8 +8,8 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -25,7 +25,7 @@ func TestNoFaultLetsAPrivateFileIntoACommitWithNoWord(t *testing.T) {
 	for file, what := range map[string]string{"HANDOVER.md": "handover", "docs/retros/retro-1.md": "retro"} {
 		t.Run(what, func(t *testing.T) {
 			faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
-				tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+				tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 				g := vcs.NewFake(tree)
 				if err := g.Init("main"); err != nil {
 					t.Fatal(err)

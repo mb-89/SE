@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -27,7 +27,7 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("README.md", []byte("# rig\n"))
@@ -364,7 +364,7 @@ func TestAFileAsInItsCheckpointOnTheRealGit(t *testing.T) {
 			}
 			done := func(what string, want bool) {
 				t.Helper()
-				st, err := Read(steps, g, ondisk.Real{Root: filepath.Join(dir, "p")})
+				st, err := Read(steps, g, files.Real{Root: filepath.Join(dir, "p")})
 				if err != nil || (len(st.Done) == 1) != want {
 					t.Errorf("%s: done %v, changed %v, %v; want done: %v", what, st.Done, st.Changed, err, want)
 				}

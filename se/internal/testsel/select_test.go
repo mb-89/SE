@@ -17,7 +17,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -38,7 +38,7 @@ const goList = `{"ImportPath": "testing", "Dir": "/usr/lib/go/src/testing", "Sta
 // goWorld is an SE project with that module committed and the programs fake taught `go list`.
 func goWorld(t *testing.T) (doorset.IO, *fakefiles.Fake, *programs.Fake, *clock.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
 		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"a/a.go": "package a\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n\nfunc Testhelper(t *testing.T) {}\n",
@@ -229,7 +229,7 @@ func TestJestOfTheProject(t *testing.T) {
 // Finding 23 of the wave 3 review (C19): a Go module in a subfolder (se/ in SE's own repository) is listed and
 // tested in its folder; its go.mod affects its own packages.
 func TestGoModuleInASubfolder(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n",
 		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
 		_ = tree.Seed(p, []byte(s))

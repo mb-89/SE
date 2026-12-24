@@ -8,8 +8,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -28,7 +28,7 @@ const root = "/w/app"
 
 func newWorld(t *testing.T, seYAML string) *world {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: root, Home: "/w"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: root, Home: "/w"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	for _, r := range [][2]string{{"origin", "/srv/a/app.git"}, {"alpha", "/srv/b/app.git"}} {
@@ -382,7 +382,7 @@ func TestEditablePathMissingRefused(t *testing.T) {
 // C-12: the tag lives only in se.local.yaml, which holds nothing else, is never committed, and names only
 // components of the tree.
 func TestEditableOnlyInLocalFile(t *testing.T) {
-	if !files.IsLocal(resolve.BuiltinTable().Local, LocalFile) {
+	if !filerules.IsLocal(resolve.BuiltinTable().Local, LocalFile) {
 		t.Errorf("%s is not a machine-local path: Git could take it", LocalFile)
 	}
 	for _, c := range []struct {

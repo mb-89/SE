@@ -10,8 +10,8 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/work/state"
@@ -139,7 +139,7 @@ func TestAFormSaysWhatItsStepsAsk(t *testing.T) {
 				t.Errorf("%s: the process asks nothing of step %s", name, id)
 				continue
 			}
-			f := fakefiles.NewFake(files.Rules{})
+			f := fakefiles.NewFake(filerules.Rules{})
 			h := uses[id].Holds[0]
 			for _, n := range h.Names {
 				_ = f.Seed(n.From+"items.md", []byte("- "+n.Prefix+"1: one thing\n"))
@@ -186,7 +186,7 @@ func TestARiskHasTheWordsOfTheRegister(t *testing.T) {
 		"- K1: Rain gets in. Sign: the case is wet inside.":                                 `no "Fallback: ..."`,
 		"- K1: Rain gets in. Fallback: we glue the plug.":                                   `no "Tripwire: ..."`,
 	} {
-		f := fakefiles.NewFake(files.Rules{})
+		f := fakefiles.NewFake(filerules.Rules{})
 		_ = f.Seed("ch1/top-risks/risks.md", []byte(text))
 		got, err := state.Missing(holds, f)
 		if all := strings.Join(got, "\n"); err != nil || (all == "") != (want == "") || !strings.Contains(all, want) {

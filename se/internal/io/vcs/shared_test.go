@@ -14,7 +14,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 )
 
 // One git status says what git diff and git ls-files say, in each state that a file can have. byTwo is a name of HEAD
@@ -156,7 +156,7 @@ func TestOneStatusSaysWhatTwoCommandsSay(t *testing.T) {
 func TestLooksAtTheSameTimeAreShared(t *testing.T) {
 	r, dir := indexRepo(t)
 	n := counted(t)
-	mem := ondisk.NewMemory()
+	mem := files.NewMemory()
 	parts := make([]*Real, 12)
 	for i := range parts {
 		parts[i] = real(t, &Real{Dir: dir, Env: r.Env, Memory: mem})
@@ -229,7 +229,7 @@ func TestARangeFromTheWholeHistory(t *testing.T) {
 // the first. Each sees at once what another program changes.
 func TestThePartsOfAProcessShareWhatGitSaid(t *testing.T) {
 	r := keptRepo(t)
-	mem, path := ondisk.NewMemory(), os.Getenv("PATH")
+	mem, path := files.NewMemory(), os.Getenv("PATH")
 	part := func() *Real { return real(t, &Real{Dir: r.Dir, Env: r.Env, Memory: mem}) }
 	for i := range 3 {
 		t.Setenv("PATH", path)
@@ -260,7 +260,7 @@ func TestAGitThatHangsHoldsOnePart(t *testing.T) {
 	dir, _ := testGit(t)
 	hang := filepath.Join(dir, "hang") // the next start hangs
 	put(t, dir, "hang", "")
-	mem := ondisk.NewMemory()
+	mem := files.NewMemory()
 	part := func() *Real {
 		return real(t, &Real{Dir: r.Dir, Env: r.Env, Memory: mem, limit: patience + 3*time.Second})
 	}
@@ -387,7 +387,7 @@ func TestAPartOfATreeIsReadOnce(t *testing.T) {
 			t.Errorf("%s: %q %v; want %q", ref, ps, err, want)
 		}
 	}
-	mem := ondisk.NewMemory()
+	mem := files.NewMemory()
 	part := func(local ...string) *Real {
 		return real(t, &Real{Dir: r.Dir, Env: r.Env, Local: local, Memory: mem})
 	}

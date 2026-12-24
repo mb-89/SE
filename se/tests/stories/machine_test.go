@@ -16,7 +16,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	kit "se/internal/testkit/real"
 )
@@ -128,7 +128,7 @@ func (m *Machine) build(t testing.TB, pkg, out string) {
 
 // stopHub ends the hub of the machine, and says whether one ran.
 func (m *Machine) stopHub() bool {
-	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	st, err := r.Standing()
 	if err == nil {
 		kit.StopHub(st.Pid)
@@ -139,7 +139,7 @@ func (m *Machine) stopHub() bool {
 // hubTells says what the hub of the machine does, for a test that got no answer: whether it stands and runs, and the last lines
 // of each log below the home.
 func (m *Machine) hubTells() string {
-	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	st, err := r.Standing()
 	out := fmt.Sprintf("the hub: %+v, %v\n", st, err)
 	if ps, err := exec.Command("ps", "-eo", "pid,ppid,etimes,stat,args").Output(); err == nil {

@@ -12,7 +12,7 @@ import (
 
 	"se/internal/checks"
 	views "se/internal/derived"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -39,7 +39,7 @@ func guarded(t *testing.T, yaml string) (x doorset.IO, tree *fakefiles.Fake, git
 	t.Helper()
 	x, _ = world(t, true)
 	x.Hub = busOf(t, x)
-	tree = fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r", Install: "/se", Temp: "/tmp/se"})
+	tree = fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r", Install: "/se", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte(yaml))
 	_ = tree.Seed("docs/old.html", []byte("<p>held</p>\n"))
 	git = vcs.NewFake(tree)

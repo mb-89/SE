@@ -9,8 +9,8 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
@@ -20,7 +20,7 @@ import (
 // T5 (PS1.5): the steps part writes the steps of a project's model at open, and again after items/changed names a
 // changed file of the model.
 func TestProcessPartWritesSteps(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	seed := func(src string) {
 		if err := tree.Seed("process/model.cue", []byte(src)); err != nil {
 			t.Fatal(err)
@@ -54,7 +54,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 // Q21: the settings that come after the start of the part set no other size, so it does not work the steps out again. A model that
 // changed with no word of the index shows it: its steps are not there.
 func TestTheFirstSettingsWriteNoStepsAgain(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	_ = tree.Seed("se.yaml", []byte("project:\n  name: p\n"))
 	_ = tree.Seed("process/model.cue", []byte(sampleModel("a")))
 	h := hubkit.New(t, process.ModuleName)
@@ -70,7 +70,7 @@ func TestTheFirstSettingsWriteNoStepsAgain(t *testing.T) {
 // PS1.4, C42: the size of the process changes while the daemon runs, and the steps are then those of the new size: the
 // chapters come with full, and go with small. A setting of a session, and one of another key, change nothing.
 func TestTheStepsFollowTheSize(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	size := func(s string) {
 		if err := tree.Seed("se.yaml", []byte("project:\n  name: p\ncomponents: {se: {config: {process: {process.size: "+s+"}}}}\n")); err != nil {
 			t.Fatal(err)
@@ -115,7 +115,7 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 // A project whose commits hold steps of the full process goes on with it. When the person then sets the size small, which is the
 // default too, the running SE takes the small one, and the full one again when the line goes.
 func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	seed := func(p, text string) {
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
@@ -155,7 +155,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 
 // A model that does not load has no steps, and findings/process says why: the steps of the last good model do not stay.
 func TestABrokenModelHasNoSteps(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	h := hubkit.New(t, process.ModuleName)
 	for _, c := range []struct {
 		src           string
@@ -185,7 +185,7 @@ func (noRead) Read(string) ([]byte, error) { return nil, errors.New("planted") }
 // T3 of PS1.6: the digest that starts a new write of the steps follows the files of the model, not each file of
 // process/. A model that cannot be read has a digest of its own, so a later good read writes the steps.
 func TestModelSumFollowsCUEOnly(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	sum := func(p, text string) string {
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
@@ -222,7 +222,7 @@ uses: {"` + id + `": #Kickoff & {with: chapter: "x"}}
 // SET1.6: the daemon checks the outputs of the finished steps with the gate: after a change of the step states, and after a
 // change of a file that such a step owns. A bad output is a finding, and a good one takes the finding away.
 func TestProcessPartJudgesOutputs(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	seed := func(p, text string) {
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

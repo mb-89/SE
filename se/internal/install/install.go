@@ -24,7 +24,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
 )
@@ -110,10 +110,10 @@ func readLock(x doorset.IO) (lock, error) {
 func writeLock(x doorset.IO, l lock) error {
 	p := x.Install + "/" + lockName
 	if l.SE == "" && len(l.Components) == 0 {
-		return x.Files.Remove(p, files.Installer)
+		return x.Files.Remove(p, filerules.Installer)
 	}
 	b, _ := json.MarshalIndent(l, "", " ")
-	return x.Files.Write(p, append(b, '\n'), files.Installer)
+	return x.Files.Write(p, append(b, '\n'), filerules.Installer)
 }
 
 func sum(b []byte) string {
@@ -216,7 +216,7 @@ func content(x doorset.IO, p string) ([]byte, error) {
 func write(x doorset.IO, p string) ([]byte, error) {
 	b, err := content(x, p)
 	if err == nil {
-		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
+		err = x.Files.Write(x.Install+"/"+p, b, filerules.Installer)
 	}
 	if _, bin := binaries(x)[p]; err == nil && bin {
 		err = x.OS.Mode(x.Install+"/"+p, 0o755)
@@ -264,7 +264,7 @@ func rebuilt(x doorset.IO, l lock) ([]string, error) {
 func dropTools(x doorset.IO, l *lock, keep []string) error {
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
 		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
-			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+			if err := x.Files.Remove(x.Install+"/"+p, filerules.Installer); err != nil {
 				return err
 			}
 			delete(l.Files, p)
@@ -276,7 +276,7 @@ func dropTools(x doorset.IO, l *lock, keep []string) error {
 // drop removes the files of a component from the installation and the lock.
 func drop(x doorset.IO, l *lock, name string) error {
 	for _, p := range owned(x, name) {
-		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+		if err := x.Files.Remove(x.Install+"/"+p, filerules.Installer); err != nil {
 			return err
 		}
 		delete(l.Files, p)
@@ -285,7 +285,7 @@ func drop(x doorset.IO, l *lock, name string) error {
 		if !strings.HasPrefix(p, componentsDir+name+"/") {
 			continue
 		}
-		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err := x.Files.Remove(x.Install+"/"+p, filerules.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return err
 		}
 		delete(l.Files, p)
@@ -557,7 +557,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			s.l.Commit, s.l.Date = c.ID, c.Date.UTC().Format(time.DateOnly)
 		}
 	}
-	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, files.Installer) // of the SE before this one
+	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, filerules.Installer) // of the SE before this one
 	if err := errors.Join(err, s.save()); err != nil {
 		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
@@ -886,7 +886,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		}
 	}
 	for _, dir := range folders {
-		if err := s.x.Files.RemoveAll(dir, files.Installer); err != nil {
+		if err := s.x.Files.RemoveAll(dir, filerules.Installer); err != nil {
 			a = a.Warn("could not remove "+dir+": "+err.Error(), "close the sessions of SE, then RUNME setup remove")
 		}
 	}

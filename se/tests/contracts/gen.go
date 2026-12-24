@@ -43,7 +43,7 @@ const (
 // patterns of contract.ExamplePatterns.
 func exampleDirs() []string { return []string{"se/internal", "se/internal/io"} }
 
-// Reader reads the sources; files.Real and files.Fake fit it.
+// Reader reads the sources; files.Real and fakefiles.Fake fit it.
 type Reader = casegen.Reader
 
 // keyed is a JSON object with the order of its keys kept: the examples and error cases in the order of the

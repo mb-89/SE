@@ -10,8 +10,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
@@ -23,7 +23,7 @@ import (
 func made(t *testing.T, name string, starters ...state.Starter) (doorset.IO, *fakefiles.Fake, cli.Answer) {
 	t.Helper()
 	b := resolve.BuiltinTable()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(b.Owners), Local: b.Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(b.Owners), Local: b.Local})
 	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
 	return x, tree, state.New(x, []string{name}, starters...)
 }

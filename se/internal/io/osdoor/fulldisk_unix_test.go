@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/files/wholefile"
 	"se/internal/resolve"
 )
@@ -33,7 +33,7 @@ func TestRealFullDisk(t *testing.T) {
 		return
 	}
 	root := t.TempDir()
-	f := ondisk.Real{Root: root, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)}}
+	f := files.Real{Root: root, Rules: filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners)}}
 	if err := f.Write("modules.yaml", []byte("old\n"), "sentinel"); err != nil {
 		t.Fatal(err)
 	}

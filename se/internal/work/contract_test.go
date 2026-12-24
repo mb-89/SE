@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/hubkit"
@@ -133,7 +133,7 @@ func TestNextNamesTheIssueForWhatNothingNeeds(t *testing.T) {
 		{true, "no requirement needs any more: D4, fee.py; remove them on the branch of the issue that made them so, and name each in its hand-in; se check --trace says why"},
 		{false, "no requirement needs any more: D4, fee.py; ask the person, and remove them only on their yes; se check --trace says why"},
 	} {
-		tree := fakefiles.NewFake(files.Rules{})
+		tree := fakefiles.NewFake(filerules.Rules{})
 		seeds := map[string]string{"se.yaml": "project: {name: lamp}\n"}
 		if c.flow {
 			seeds[".flow/flow.html"] = "the flow tool\n"

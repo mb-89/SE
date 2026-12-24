@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -17,7 +17,7 @@ func TestIOStaleYAML(t *testing.T) {
 	if ioSuitesPath != ".se/io-suites.yaml" {
 		t.Fatalf("path %s", ioSuitesPath)
 	}
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("gitio/g.go", []byte("package gitio\n"))

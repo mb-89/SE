@@ -27,7 +27,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -313,7 +313,7 @@ func (w *realWorld) io(c *Case, vars map[string]string) doorset.IO {
 		env[k] = v
 	}
 	return doorset.IO{
-		Files:    ondisk.Real{Root: w.dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: os.TempDir()}},
+		Files:    files.Real{Root: w.dir, Rules: filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: os.TempDir()}},
 		VCS:      &vcs.Real{Dir: w.dir, Env: identity},
 		Identity: vcs.RealIdentity{Env: identity},
 		Programs: programs.Real{Dir: w.dir, Env: w.env(c, nil)},

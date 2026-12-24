@@ -8,13 +8,13 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 )
 
 // A test is due once each package it needs has its design record: the needs of the plan and those that
 // integration.yaml adds. A story counts for all its lines.
 func TestDueWhenEachNeedIsMerged(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(filerules.Rules{})
 	seed := func(p, s string) {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
@@ -54,7 +54,7 @@ func TestEachNeedCanBeMet(t *testing.T) {
 		"story-03.3-let-the-flow-go-on":          "no package made it: each of its cases runs",
 		"story-16-use-a-tool-with-or-without-se": "no package of packages.yaml serves F65 to F67 yet",
 	}
-	disk := ondisk.Real{Root: "../../../.."}
+	disk := files.Real{Root: "../../../.."}
 	open, err := Open(disk)
 	if err != nil {
 		t.Fatal(err)

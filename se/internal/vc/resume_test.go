@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 )
@@ -158,7 +158,7 @@ func TestNoCheckpointYet(t *testing.T) {
 	if got := resume(t, f).Short(); got != "no checkpoint yet; 4 files changed" {
 		t.Errorf("status bar: %q", got)
 	}
-	empty := vcs.NewFake(fakefiles.NewFake(files.Rules{})) // a new project: no commit at all
+	empty := vcs.NewFake(fakefiles.NewFake(filerules.Rules{})) // a new project: no commit at all
 	empty.Init("main")
 	_ = empty.Tree.Seed("x.md", []byte("x"))
 	if got := resume(t, empty).Short(); got != "no checkpoint yet; 1 file changed" {

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"se/internal/errid"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -56,7 +56,7 @@ func entry(name, text string) string {
 // tree gives a project whose se.yaml pins the texts, by the names of the tools.
 func tree(t testing.TB, texts map[string]string) *fakefiles.Fake {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	yaml := "project:\n  name: p\ncomponents:\n  se:\n    connect: {}\n"
 	for n, text := range texts {
 		yaml += entry(n, text)
@@ -193,7 +193,7 @@ func TestABadEntryIsRefused(t *testing.T) {
 		{"a name that leaves its folder", `"../x"`, "source: tools/a.html\n    version: 1.2.0\n    sha256: " + hash, errid.ToolfileEntry, "is no command word"},
 	} {
 		t.Run(c.what, func(t *testing.T) {
-			f := fakefiles.NewFake(files.Rules{})
+			f := fakefiles.NewFake(filerules.Rules{})
 			_ = f.Seed("tools/a.html", []byte(text))
 			_ = f.Seed("se.yaml", []byte("components:\n  "+c.name+":\n    "+c.yaml+"\n"))
 			l := Load(f, func(n string) bool { return n == "undo" })
@@ -207,7 +207,7 @@ func TestABadEntryIsRefused(t *testing.T) {
 
 // A project with no tool file costs one read of se.yaml.
 func TestAProjectWithNoToolFile(t *testing.T) {
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	_ = f.Seed("se.yaml", []byte("components:\n  se: {connect: {}}\n  other: {version: ^1.0}\n"))
 	if l := Load(f, func(string) bool { t.Error("it asks for a tool"); return false }); len(l.Tools)+len(l.Refused) != 0 {
 		t.Errorf("%+v", l)

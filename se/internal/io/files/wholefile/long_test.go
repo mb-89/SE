@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // CI1.5 T2 (every system): long, before the links are resolved, keeps a path that has no short name, and the part
@@ -19,7 +19,7 @@ func TestLongKeepsTheRest(t *testing.T) {
 	if a, b := RealPath(long(dir)), RealPath(dir); a != b {
 		t.Errorf("long changed the real path of %s: %s, want %s", dir, a, b)
 	}
-	f := files.Rules{Temp: filepath.ToSlash(dir), Links: RealPath}
+	f := filerules.Rules{Temp: filepath.ToSlash(dir), Links: RealPath}
 	if !f.Within(p, nil) {
 		t.Errorf("%s is not within %s", p, dir)
 	}

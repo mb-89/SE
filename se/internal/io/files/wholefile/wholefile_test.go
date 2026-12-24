@@ -5,17 +5,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // A write goes through a temp file: a watcher of the files must know its name.
 func TestATempFileIsKnownByItsName(t *testing.T) {
 	name, err := tempFile(filepath.Join(t.TempDir(), "status.json"), "x", 0o600)
-	if err != nil || !files.IsTemp(filepath.ToSlash(name)) {
+	if err != nil || !filerules.IsTemp(filepath.ToSlash(name)) {
 		t.Errorf("%q, %v: want a temp name", name, err)
 	}
 	for _, p := range []string{".se/status.json", "a.tmp-1", ".tmp-1", ".a.tmp-x", "notes/.a.tmp-1/b"} {
-		if files.IsTemp(p) {
+		if filerules.IsTemp(p) {
 			t.Errorf("%s is no temp name", p)
 		}
 	}

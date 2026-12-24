@@ -12,8 +12,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/localdoor/inprocess"
 )
 
@@ -84,7 +84,7 @@ func (m *Local) Disk(dir string, owners map[string]string) *fakefiles.Fake {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.disks[dir] == nil {
-		m.disks[dir] = fakefiles.NewFake(files.Rules{Owners: owners})
+		m.disks[dir] = fakefiles.NewFake(filerules.Rules{Owners: owners})
 	}
 	return m.disks[dir]
 }

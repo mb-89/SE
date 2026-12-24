@@ -24,7 +24,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -52,7 +52,7 @@ func world(t *testing.T, se bool) (doorset.IO, *fakefiles.Fake) {
 // worldWith is world; with old false the SE project has the installed process.
 func worldWith(t *testing.T, se, old bool) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
 		if err := tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 			t.Fatal(err)
@@ -180,7 +180,7 @@ func daemon(t *testing.T, x doorset.IO) {
 	}
 	itemindex.Serve(t, b, x.Files, x.VCS)
 	own := gate.For(vc.ModuleName, x)
-	w := vc.Workspace{Files: own.Files, VCS: own.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+	w := vc.Workspace{Files: own.Files, VCS: own.VCS, IDs: vc.NewIDs(), By: filerules.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
 			return items.AskUsed(b, vc.ModuleName, prefix, ids)
@@ -505,7 +505,7 @@ func TestStepTarget(t *testing.T) {
 // first commit. In a repository, se new with no name writes only what is missing of an SE project and commits
 // nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo in this folder: se.yaml, .gitignore, first commit") ||
@@ -518,14 +518,14 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	if code, _, errs := run(x, "", "new", "other"); code != 2 || !strings.Contains(errs, "an SE project already") {
 		t.Fatalf("se new in an SE project: %d %q", code, errs)
 	}
-	tree = fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree = fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("photos/a.jpg", []byte("x")) // a folder that holds something else: the project gets a folder of its own
 	x.Files, x.VCS = tree, vcs.NewFake(tree)
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "in the new folder demo") ||
 		!strings.Contains(out, "next: cd demo") {
 		t.Fatalf("se new demo beside other files: %d %q %q", code, out, errs)
 	}
-	bare := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	bare := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	y := x // stories 3.2 and 4, played: in an empty folder no name is needed
 	y.Files, y.VCS, y.Dir = bare, vcs.NewFake(bare), "/work/pump"
 	if code, out, errs := run(y, "", "new"); code != 0 || !strings.Contains(out, "pump in this folder: se.yaml") {
@@ -603,7 +603,7 @@ func places(t *testing.T) map[string]func() (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
 	noRepo := func(marker bool) func() (doorset.IO, *fakefiles.Fake) {
 		return func() (doorset.IO, *fakefiles.Fake) {
-			tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+			tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			if marker {
 				_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 			}

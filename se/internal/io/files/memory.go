@@ -1,4 +1,4 @@
-package ondisk
+package files
 
 // This file is the memory of the process: the bytes of the project files that it read, each with the stamp that the
 // file had. A read of a file with the same stamp opens nothing. On a machine whose virus scanner looks at each open,
@@ -30,7 +30,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/files/wholefile"
 )
 
@@ -102,7 +102,7 @@ func NewMemory() *Memory {
 	return &Memory{files: map[string]Known{}, loads: map[string]*load{}, born: time.Now().UnixNano()}
 }
 
-// Beside: see files.Memory.
+// Beside: see filerules.Memory.
 func (m *Memory) Beside(name string, make func() any) any {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -116,7 +116,7 @@ func (m *Memory) Beside(name string, make func() any) any {
 	return m.other[name]
 }
 
-// Waits gives r for a reader that has time, or for one in a hurry (files.Patient, files.Hurried).
+// Waits gives r for a reader that has time, or for one in a hurry (filerules.Patient, filerules.Hurried).
 func (r Real) Waits(patient bool) sio.Files { r.patient = patient; return r }
 
 // place is where the memory of one project is kept.
@@ -262,7 +262,7 @@ func (r Real) memory() *Memory {
 	return m
 }
 
-// Opened: see files.Opened.
+// Opened: see filerules.Opened.
 func (r Real) Opened() (ps []string) {
 	m := r.memory()
 	if m == nil {
@@ -278,7 +278,7 @@ func (r Real) Opened() (ps []string) {
 	return ps
 }
 
-// Share: see files.Share.
+// Share: see filerules.Share.
 func (r Real) Share(ps []string) []byte {
 	m := r.memory()
 	if m == nil {
@@ -303,7 +303,7 @@ func (r Real) Share(ps []string) []byte {
 	return b.Bytes()
 }
 
-// Learn: see files.Learn.
+// Learn: see filerules.Learn.
 func (r Real) Learn(share []byte) {
 	m, in := r.memory(), map[string]Known{}
 	if m == nil || len(share) == 0 || gob.NewDecoder(bytes.NewReader(share)).Decode(&in) != nil {
@@ -361,7 +361,7 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 		default:
 		}
 		rel, in := strings.CutPrefix(full, p.top+string(filepath.Separator))
-		if rel = filepath.ToSlash(rel); !in || !k.holds() || files.IsLocal(p.local, rel) || files.IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
+		if rel = filepath.ToSlash(rel); !in || !k.holds() || filerules.IsLocal(p.local, rel) || filerules.IsTemp(rel) || strings.HasPrefix(rel, ".git/") {
 			continue
 		}
 		if s, ok, _ := stamp(full); ok && s == k.Stamp {
@@ -408,7 +408,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if files.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+files.TempMark) {
+		if filerules.IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+filerules.TempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}

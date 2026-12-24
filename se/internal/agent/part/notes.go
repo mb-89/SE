@@ -10,7 +10,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/learn"
 	"se/internal/module/world"
 	"se/internal/settings"
@@ -25,7 +25,7 @@ const notesEvery = Look / 2
 // that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
 // the disk of another. A foreign project has none of them. Who asks for the same workspace shares one answer: the feed and the hooks
 // ask at the same moment when a session starts.
-func (c Commands) bandNotes(mem files.Memory, env map[string]string, now sio.Clock, door func() int, told func(error)) func(top string) func() statusbar.Notes {
+func (c Commands) bandNotes(mem filerules.Memory, env map[string]string, now sio.Clock, door func() int, told func(error)) func(top string) func() statusbar.Notes {
 	var one sync.Mutex
 	tops := map[string]func() statusbar.Notes{}
 	return func(top string) func() statusbar.Notes {
@@ -62,7 +62,7 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (doorset.I
 }
 
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
-func notesIO(mem files.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
+func notesIO(mem filerules.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	home := sio.Home(env)
 	x.Home, x.Install, x.Refused = home, home+"/.se", told

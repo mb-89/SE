@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 )
 
 // Story 3: a clone that lacks the newer work of a colleague says so from what the last fetch brought, and asks no remote.
 func TestBehindIsSaidFromTheLastFetch(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	says := func(when, want string) {

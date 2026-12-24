@@ -9,8 +9,8 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
@@ -129,7 +129,7 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 // A project that leaves SE (its se.yaml goes, story 4) loses its feed, and gets one again when it comes back.
 func TestAProjectThatLeavesLosesItsFeed(t *testing.T) {
 	owned := resolve.BuiltinTable()
-	fs := fakefiles.NewFake(files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local})
+	fs := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(owned.Owners), Local: owned.Local})
 	_ = fs.Seed("se.yaml", []byte("{}\n"))
 	_ = fs.Seed(statusbar.File, []byte("{}"))
 	gone := ""

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/process/foreign"
 )
@@ -32,7 +32,7 @@ func (r *recorder) List(dir string) ([]string, error) {
 // seed gives a tree with the files.
 func seed(t *testing.T, fs map[string]string) *recorder {
 	t.Helper()
-	r := &recorder{Fake: fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})}
+	r := &recorder{Fake: fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})}
 	for p, text := range fs {
 		if err := r.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

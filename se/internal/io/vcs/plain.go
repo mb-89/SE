@@ -11,7 +11,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/files/wholefile"
 )
 
@@ -280,7 +280,7 @@ func (r *Real) settingsFiles() []string {
 func (r *Real) configNow() (config, error) {
 	person := r.person()
 	kept := r.keptFile()
-	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(ondisk.Real{Root: r.Dir, Memory: r.Memory}) {
+	if kept != "" && r.environment()["GIT_CONFIG_COUNT"] == "" && sio.IsProject(files.Real{Root: r.Dir, Memory: r.Memory}) {
 		kept = strings.TrimSuffix(kept, ".json") + configEnding
 		if c, ok := recalledConfig(kept); ok {
 			r.keepConfig(c)

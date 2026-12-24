@@ -13,8 +13,8 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/testkit/cost"
@@ -39,7 +39,7 @@ type rig struct {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{version: "go1.24.7"}
-	r.files = fakefiles.NewFake(files.Rules{Owners: files.Owners{Cache: Owner}})
+	r.files = fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{Cache: Owner}})
 	for _, name := range []string{"demo", "call-listener"} {
 		for p, b := range map[string]string{"go.mod": "module " + name + "\n\ngo 1.24\n",
 			"main.go": "package main\n\nfunc main() {}\n", "sub/x.go": "package sub\n"} {

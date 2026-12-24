@@ -10,8 +10,8 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -270,7 +270,7 @@ func TestNeededByAnotherStays(t *testing.T) {
 	p := editableWorld(t, echoList)
 	p.done("install", "--editable", "/h/echo")
 	p.done("upgrade")
-	_ = p.x.Files.Remove(recordPath, files.Installer)
+	_ = p.x.Files.Remove(recordPath, filerules.Installer)
 	if a := p.done("repair"); !strings.Contains(a.Result, "repaired: echo editable+") || len(p.record().Components) != 1 {
 		t.Errorf("the repair: %+v", a)
 	}

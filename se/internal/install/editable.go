@@ -18,7 +18,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -207,7 +207,7 @@ func contentOf(x doorset.IO, dir string) (string, error) {
 	if x.At != nil {
 		y := x.At(dir)
 		if ps, ok := tracked(y, dir); ok {
-			return files.TreeHash(y.Files.Read, ps)
+			return filerules.TreeHash(y.Files.Read, ps)
 		}
 	}
 	ps, err := below(x, dir+"/")
@@ -216,7 +216,7 @@ func contentOf(x doorset.IO, dir string) (string, error) {
 	}
 	ps = slices.DeleteFunc(ps, func(p string) bool { return strings.HasPrefix(p, ".git/") })
 	slices.Sort(ps)
-	return files.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
+	return filerules.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
 }
 
 // tracked gives the files of the folder dir that Git tracks or would track, as the repository of y names them; false with
@@ -340,13 +340,13 @@ func writeRecord(x doorset.IO, r hub.Record) error {
 		if errors.Is(err, sio.ErrNotFound) {
 			return nil
 		}
-		return x.Files.Remove(recordPath, files.Installer)
+		return x.Files.Remove(recordPath, filerules.Installer)
 	}
 	b, _ := json.MarshalIndent(r, "", " ")
 	if b = append(b, '\n'); err == nil && bytes.Equal(old, b) {
 		return nil
 	}
-	return x.Files.Write(recordPath, b, files.Installer)
+	return x.Files.Write(recordPath, b, filerules.Installer)
 }
 
 // editable is `RUNME setup install --editable <folder>`: it tags the component of the folder and gets it ready.

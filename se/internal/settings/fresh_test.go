@@ -10,7 +10,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/settings"
 	"se/internal/testkit/hubkit"
@@ -24,7 +24,7 @@ func (h busHub) Port(i string) (sio.HubPort, error) { return h.Bus.Port(i) }
 // A command right after a hand edit of se.yaml sees the new setting, though nobody told the owner of the edit yet: the
 // first read of settings/effective or call of a request asks for a look. The calls just after it ask for none.
 func TestACommandSeesTheSettingsOfNow(t *testing.T) {
-	fs := fakefiles.NewFake(files.Rules{})
+	fs := fakefiles.NewFake(filerules.Rules{})
 	put := func(n int) {
 		if err := fs.Seed("se.yaml", fmt.Appendf(nil, "components: {se: {config: {sentinel: {tests.quiet: %d}}}}\n", n)); err != nil {
 			t.Fatal(err)

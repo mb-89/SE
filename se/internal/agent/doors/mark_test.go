@@ -11,7 +11,7 @@ import (
 	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/testkit/toolcall"
@@ -60,7 +60,7 @@ func calls() []struct {
 // lamp is a project with an item and one in the backlog, on the branch; flow: with the flow tool.
 func lamp(t *testing.T, flow bool, branch string) doorset.IO {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{})
+	tree := fakefiles.NewFake(filerules.Rules{})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	all := map[string]string{"se.yaml": "project: {name: lamp}\n", "docs/F12.md": open, "docs/D4.md": parked}
@@ -134,7 +134,7 @@ func TestAnAgentCannotSetTheMark(t *testing.T) {
 // The same on the disk, in a folder with a space, with the absolute paths that the harness gives.
 func TestTheMarkOnTheDisk(t *testing.T) {
 	top := filepath.Join(t.TempDir(), "my lamp")
-	tree := ondisk.Real{Root: top}
+	tree := files.Real{Root: top}
 	for p, s := range map[string]string{"docs/F12.md": open, "docs/D4.md": strings.ReplaceAll(parked, "\n", "\r\n")} {
 		if err := tree.Write(p, []byte(s), ""); err != nil {
 			t.Fatal(err)

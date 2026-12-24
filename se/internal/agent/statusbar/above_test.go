@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 )
 
 // A session with several repositories starts in the folder above them: its feed has the sum of the counts and the state
 // of each project. A project that SE has not read yet does not make a count unknown.
 func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
-	fs := fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	fs := fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h"})
 	on := false
 	above := func() *Above {
 		return &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "2026-12-23" }, Door: func() int { return 27190 }, On: func() bool { return on }}
@@ -70,7 +70,7 @@ func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
 // The harness, git and the system write one folder in several ways. The feed stands under the name of the harness, for the
 // bar asks by it, and the counts of a project come in under the name of the hub.
 func TestAFolderHasSeveralNames(t *testing.T) {
-	fs := fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	fs := fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h"})
 	asked := 0
 	a := &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "" }, Door: func() int { return 1 },
 		On: func() bool { return true }, Same: func(x, y string) bool { asked++; return strings.EqualFold(x, y) }}
@@ -96,7 +96,7 @@ func TestAFolderHasSeveralNames(t *testing.T) {
 // F1.b: a tool call that ended looks for a new project while the folder has none, and when it came from a project that is
 // not in the feed. Every other tool call in a folder that this daemon knows costs no look at the disk.
 func TestAToolCallLooksForANewProject(t *testing.T) {
-	fs := fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	fs := fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h"})
 	a := &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "" }, Door: func() int { return 1 },
 		On: func() bool { return true }}
 	looks := func(state, folder, own string, ended, want bool) {
@@ -141,7 +141,7 @@ func TestAToolCallLooksAtTheNewNamesOnly(t *testing.T) {
 // nothing is none.
 func TestTheNewsFollowWhatTheBandsShow(t *testing.T) {
 	news := 0
-	a := &Above{Files: fakefiles.NewFake(files.Rules{Install: "/h/.se", Home: "/h"}), Path: "/h/.se/" + FoldersFile, Date: func() string { return "" },
+	a := &Above{Files: fakefiles.NewFake(filerules.Rules{Install: "/h/.se", Home: "/h"}), Path: "/h/.se/" + FoldersFile, Date: func() string { return "" },
 		Door: func() int { return 1 }, On: func() bool { return true }, News: func() { news++ }}
 	step := func(what string, want bool, do func()) {
 		t.Helper()

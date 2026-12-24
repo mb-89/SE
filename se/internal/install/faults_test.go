@@ -10,8 +10,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/testkit/faults"
 )
 
@@ -34,7 +34,7 @@ func TestSetupWithAFault(t *testing.T) {
 		"remove all":  {func(x doorset.IO) { install(x) }, setup("remove", "--all")},
 		"repair": {func(x doorset.IO) {
 			install(x)
-			_ = x.Files.Write("/h/.se/"+Program(x, "se"), []byte("half"), files.Installer)
+			_ = x.Files.Write("/h/.se/"+Program(x, "se"), []byte("half"), filerules.Installer)
 			if err := unregister(x, "claude"); err != nil {
 				t.Fatal(err)
 			}

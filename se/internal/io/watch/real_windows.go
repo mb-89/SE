@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // Real is the watcher on the real file system. Windows watches a whole tree with one handle, on its top folder. A
@@ -72,7 +72,7 @@ func Open(root string) (*Real, error) {
 	}
 	for _, d := range []string{".git", ".se"} {
 		if fi, err := os.Stat(filepath.Join(t.root, d)); err == nil && fi.IsDir() {
-			r.mark = fmt.Sprintf("%s/%s%d-%d"+files.TempMark, d, marks, os.Getpid(), uintptr(r.h))
+			r.mark = fmt.Sprintf("%s/%s%d-%d"+filerules.TempMark, d, marks, os.Getpid(), uintptr(r.h))
 			break
 		}
 	}

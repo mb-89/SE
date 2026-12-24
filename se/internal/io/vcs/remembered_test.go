@@ -9,12 +9,12 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 )
 
 // kept gives a git with a memory of its own, as the next program has it: what one program heard from git stands in home.
 func keptAt(dir, home string) *Real {
-	mem := ondisk.NewMemory()
+	mem := files.NewMemory()
 	Keep(mem, home)
 	return In(mem, dir)
 }

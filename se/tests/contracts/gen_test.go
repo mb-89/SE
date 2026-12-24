@@ -7,13 +7,13 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 )
 
 // repo is the repository, from se/tests/contracts.
-var repo = ondisk.Real{Root: "../../.."}
+var repo = files.Real{Root: "../../.."}
 
 func load(t *testing.T) Source {
 	t.Helper()
@@ -149,7 +149,7 @@ func TestUnmetRelianceFailsOneCase(t *testing.T) {
 // the claims of a seeded tree
 func claims(t *testing.T, srcs map[string]string) Claims {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	for p, s := range srcs {
 		if err := f.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

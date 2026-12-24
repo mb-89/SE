@@ -1,4 +1,4 @@
-package ondisk
+package files
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/files/wholefile"
 )
 
@@ -64,8 +64,8 @@ func (r Real) read(full string) (b []byte) {
 func (r Real) lacks(list []byte) string {
 	have := strings.Split(strings.ReplaceAll(string(list), "\r\n", "\n"), "\n")
 	out := []string{excludeHead}
-	if !slices.Contains(have, files.TempNames) {
-		out = append(out, files.TempNames)
+	if !slices.Contains(have, filerules.TempNames) {
+		out = append(out, filerules.TempNames)
 	}
 	for _, l := range r.Local {
 		if l = "/" + l; !slices.Contains(have, l) {

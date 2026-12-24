@@ -9,8 +9,8 @@ import (
 	"se/internal/app"
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -27,7 +27,7 @@ func TestNoDaemonStillTakes(t *testing.T) {
 	}()
 	x := modules(t.TempDir(), env, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{})
 	owned := resolve.BuiltinTable()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(owned.Owners), Local: owned.Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x.Files, x.VCS = tree, g

@@ -9,7 +9,7 @@ import (
 	"se/internal/app"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/localdoor"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -44,7 +44,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 func agentCommands() agentpart.Commands {
 	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x doorset.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
-		IO: func(mem files.Memory, env map[string]string, top string) doorset.IO {
+		IO: func(mem filerules.Memory, env map[string]string, top string) doorset.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})
 		}}
 }

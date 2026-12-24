@@ -1,4 +1,4 @@
-package ondisk
+package files
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/files/wholefile"
 )
 
@@ -57,7 +57,7 @@ func TestRealHolder(t *testing.T) {
 	}
 	// A caller in no repository: the folder that the process runs in hides no project, and gives no file.
 	t.Chdir(filepath.Join(top, "other"))
-	none := Real{Rules: files.Rules{NoRepo: true}}
+	none := Real{Rules: filerules.Rules{NoRepo: true}}
 	if got, ok := none.Holder(filepath.Join(top, "other", "se.yaml")); !ok || !got.SE {
 		t.Errorf("the project this process runs in: %+v %v; want it found", got, ok)
 	}

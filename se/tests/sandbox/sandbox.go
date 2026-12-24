@@ -12,7 +12,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -58,7 +58,7 @@ func Seed() map[string][]byte {
 // Real gives the options of a reset of the clone in the folder dir with the real git and files doors; env holds
 // more variables for git.
 func Real(dir, url string, env ...string) Options {
-	return Options{URL: url, VCS: &vcs.Real{Dir: dir, Env: env}, Tree: ondisk.Real{Root: dir}}
+	return Options{URL: url, VCS: &vcs.Real{Dir: dir, Env: env}, Tree: files.Real{Root: dir}}
 }
 
 // Close ends the kept git of the real modules: it holds the clone's folder.

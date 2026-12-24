@@ -10,7 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 )
 
 // This file shares what git said of a repository between the parts of one process: each has a Real of its own, and each
@@ -21,8 +21,8 @@ import (
 type facts struct {
 	mu      sync.Mutex
 	home    home
-	seen    time.Time    // when the folder of home was looked at last
-	disk    files.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
+	seen    time.Time        // when the folder of home was looked at last
+	disk    filerules.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
 	config  config
 	objects map[string]object     // the commits that the kept process gave, by their IDs
 	heads   map[string]sio.Commit // the commit that Head gave last for a ref
@@ -67,7 +67,7 @@ func (r *Real) facts() *facts {
 }
 
 func newFacts() *facts {
-	return &facts{disk: ondisk.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}, last: map[string]*seenTree{}}
+	return &facts{disk: files.NewMemory(), heads: map[string]sio.Commit{}, asks: map[string]*ask{}, files: map[string]listed{}, looks: map[string]*looking{}, last: map[string]*seenTree{}}
 }
 
 // place names the repository of r in a Memory: its folder, and the variables that can change what git says.
@@ -112,7 +112,7 @@ func shared[T any](r *Real, what string, fn func() (T, error)) (T, error) {
 
 // In is At with the memory of the process: it asks git nothing where a part of the process knows the folder. It waits for
 // no other part: a hook asks it first.
-func In(mem files.Memory, dir string) *Real {
+func In(mem filerules.Memory, dir string) *Real {
 	r := &Real{Dir: dir, Hurry: true}
 	if mem != nil {
 		r.homes, _ = mem.Beside(keptHomes, nil).(string)
@@ -181,7 +181,7 @@ func listKey(asked string, local []string) string {
 // about gives those of the local paths that hold the path below or are in it.
 func about(local []string, below string) []string {
 	return slices.DeleteFunc(slices.Clone(local), func(p string) bool {
-		return !files.IsLocal([]string{p}, below) && !strings.HasPrefix(p, below+"/")
+		return !filerules.IsLocal([]string{p}, below) && !strings.HasPrefix(p, below+"/")
 	})
 }
 

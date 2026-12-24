@@ -19,7 +19,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/resolve"
 	"se/internal/testkit/real"
@@ -62,7 +62,7 @@ func newRig(t *testing.T) *rig {
 	r.env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SE_") || strings.HasPrefix(kv, "XDG_") || strings.HasPrefix(kv, "GIT_") || strings.HasPrefix(kv, "CLAUDE")
 	}), hub.DirEnv+"="+r.run, "HOME="+r.home, "USERPROFILE="+r.home, "LOCALAPPDATA="+r.home)
-	r.hub = hub.Real{Dir: r.run, Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	r.hub = hub.Real{Dir: r.run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	t.Cleanup(func() { real.StopHub(r.pid()) })
 	return r
 }

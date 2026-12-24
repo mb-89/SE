@@ -1,4 +1,4 @@
-package ondisk
+package files
 
 import (
 	"io/fs"
@@ -16,8 +16,8 @@ func Number(fi fs.FileInfo) uint64 {
 	return node
 }
 
-// Files: see files.Memory.
+// Files: see filerules.Memory.
 func (m *Memory) Files(top string) sio.Files { return Real{Root: top, Memory: m} }
 
-// File: see files.Memory.
+// File: see filerules.Memory.
 func (m *Memory) File(full string) ([]byte, error) { return m.read(full, false) }

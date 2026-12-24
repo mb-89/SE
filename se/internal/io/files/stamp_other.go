@@ -1,6 +1,6 @@
 //go:build !linux && !windows
 
-package ondisk
+package files
 
 import "io/fs"
 

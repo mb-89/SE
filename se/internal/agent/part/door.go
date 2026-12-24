@@ -16,7 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/files/wholefile"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
@@ -118,7 +118,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	w := &worked{}
 	b := bridgehead.Bridge{Env: env, Scans: above.OfSE,
 		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: wholefile.Same, Below: func(folder string) []sio.Checkout {
-			return sio.ProjectsBelow(ondisk.Real{Root: folder, Memory: h.Memory})
+			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})
 		}},
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},

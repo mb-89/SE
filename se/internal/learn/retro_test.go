@@ -14,8 +14,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcport"
@@ -29,7 +29,7 @@ var nine = time.Date(2026, 1, 8, 9, 0, 0, 0, time.UTC)
 // retroWorld is a project in memory with one commit, at nine o'clock.
 func retroWorld(t *testing.T) (doorset.IO, *fakefiles.Fake, *vcs.Fake, *harness.Fake, *clock.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/root"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/root"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(nine)

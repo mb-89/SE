@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -117,7 +117,7 @@ func guarded() map[string][]string {
 // Each rule finds its command in each form of the line, in a project that se-flow manages: each rule but one (git.push-dev) holds there. The log
 // tells it: another rule may refuse the line first.
 func TestEachRuleReadsEachForm(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
 	for p, text := range map[string]string{"se.yaml": "{}\n", "close.graphql": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }", "card.md": "---\ntemplate: work-item\n---\n"} {
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

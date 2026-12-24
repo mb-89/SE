@@ -12,8 +12,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/learn/live"
@@ -44,7 +44,7 @@ func liveWorld(t *testing.T, x *doorset.IO, land func(y doorset.IO, c *clock.Fak
 			`{"type":"result","is_error":false,"result":"Pushed.","duration_api_ms":30000}` + "\n"}
 	})
 	return LiveAsk{Version: "1.2.3", Never: []string{"SE does not answer yet"}, Scratch: func(name string, fs map[string]string) (doorset.IO, string, error) {
-		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+		tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		for p, text := range fs {

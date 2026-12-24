@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/testkit/hubkit"
@@ -148,7 +148,7 @@ func set(t *testing.T) Templates {
 // of gives the templates of se-std with those of the project that has the files tree (path -> text).
 func of(t *testing.T, tree map[string]string) Templates {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	for p, text := range tree {
 		if err := f.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)

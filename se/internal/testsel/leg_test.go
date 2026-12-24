@@ -15,8 +15,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -28,7 +28,7 @@ import (
 // module is in the folder se, as SE's own.
 func legWorld(t *testing.T) (doorset.IO, *fakefiles.Fake) {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for _, p := range []string{"se.yaml", "se/go.mod", "se/a/module.yaml", "se/a/a.go", "se/a/contract_test.go", "se/a/part/part.go",
 		"se/b/module.yaml", "se/b/examples.cue", "se/b/b.go", "se/b/door_contract_test.go", "se/b/b_test.go", "se/b/inner/inner.go", "se/n/module.yaml", "se/n/n.go", "se/s/s.go",
 		"se/t/t.go", "se/c/module.yaml", "se/c/examples.cue", "se/c/c.go", "docs/a.md", ".github/workflows/leg.yml", "se/ab/ab.go"} {

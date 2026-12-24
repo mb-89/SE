@@ -1,4 +1,4 @@
-package files
+package filerules
 
 import (
 	"io/fs"

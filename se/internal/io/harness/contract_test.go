@@ -10,12 +10,12 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 )
 
 // recorded reads the events recorded from the real harness (wave 0).
 func recorded(t *testing.T) map[string][]byte {
-	m, err := Load(ondisk.Real{Root: "../../../tests"}, "events/claude")
+	m, err := Load(files.Real{Root: "../../../tests"}, "events/claude")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,8 +11,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/sentinel/line"
@@ -21,7 +21,7 @@ import (
 // The sentinel refuses each act of the person with the flow tool, in a project, in a project of others, and in a folder that is no
 // repository, such as the one above several projects; through each way to run the tool, and for any repository.
 func TestAnAgentDoesNoActOfThePerson(t *testing.T) {
-	folder := fakefiles.NewFake(files.Rules{NoRepo: true, Home: "/home/p"})
+	folder := fakefiles.NewFake(filerules.Rules{NoRepo: true, Home: "/home/p"})
 	places := map[string]doorset.IO{"a project": door(t, nil), "a project of the flow": flowProject(t, "work", "project:\n", true),
 		"the folder above": {Files: folder, VCS: vcs.NewFake(folder), Harness: harness.NewFake(nil), Env: map[string]string{"HOME": "/home/p"}, Dir: "/w"}}
 	other := door(t, nil)
@@ -111,7 +111,7 @@ func TestAnAgentWritesNoMarkOfABless(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	folder := fakefiles.NewFake(files.Rules{NoRepo: true, Home: "/home/p"})
+	folder := fakefiles.NewFake(filerules.Rules{NoRepo: true, Home: "/home/p"})
 	above := doorset.IO{Files: folder, VCS: vcs.NewFake(folder), Harness: harness.NewFake(nil), Env: map[string]string{"HOME": "/home/p"}, Dir: "/w"}
 	call := func(x doorset.IO, tool string, args any) cli.Answer {
 		b, _ := json.Marshal(args)

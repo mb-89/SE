@@ -10,8 +10,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -21,7 +21,7 @@ import (
 func aboveWorld(t *testing.T, without ...string) (x doorset.IO, projects map[string]*fakefiles.Fake, opened func() []string) {
 	t.Helper()
 	x, _ = world(t, false)
-	up := fakefiles.NewFake(files.Rules{Home: "/home/kim", Install: "/home/kim/.se"})
+	up := fakefiles.NewFake(filerules.Rules{Home: "/home/kim", Install: "/home/kim/.se"})
 	for p, text := range map[string]string{"ant/.git/HEAD": "x", "ant/se.yaml": "project:\n", "bee/.git/HEAD": "x", "bee/se.yaml": "project:\n",
 		"cat/.git/HEAD": "x", "cat/" + sio.FlowTool: "x", "dog/a.md": "x", "gnu/.git/HEAD": "x", "a.md": "x"} {
 		if top, _, _ := strings.Cut(p, "/"); slices.Contains(without, top) {

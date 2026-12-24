@@ -8,8 +8,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -31,7 +31,7 @@ func TestAScratchProjectCanBeRemoved(t *testing.T) {
 		{"/tmp/se/made", "/tmp/se/made/docs", "rm -rf ..", "refuse C04"},
 		{"/w/other", "/w/proj", "rm -rf /w/other", "refuse C04"},
 	} {
-		tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local,
+		tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local,
 			Repo: c.top, Temp: "/tmp/se", Home: "/home/p"})
 		if err := tree.Seed("se.yaml", nested()); err != nil {
 			t.Fatal(err)

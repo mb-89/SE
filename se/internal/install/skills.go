@@ -11,7 +11,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // A component brings a skill as skills/<skill>/SKILL.md in its folder of the installation, with more files beside it. SE's
@@ -144,7 +144,7 @@ func emptied(x doorset.IO, dir string, gone []string, want map[string][]byte) er
 			used = used || strings.HasPrefix(w, top)
 		}
 		if !used {
-			if err := x.Files.RemoveAll(dir+strings.TrimSuffix(top, "/"), files.Installer); err != nil {
+			if err := x.Files.RemoveAll(dir+strings.TrimSuffix(top, "/"), filerules.Installer); err != nil {
 				return err
 			}
 		}

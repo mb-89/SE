@@ -16,7 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/land"
@@ -81,7 +81,7 @@ func newFlowProject(t *testing.T, flow bool) flowProject {
 	real := &vcs.Real{Dir: dir}
 	t.Cleanup(func() { _ = real.Close() })
 	x.VCS, x.Dir = real, dir
-	x.Files = ondisk.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: tmp}}
+	x.Files = files.Real{Root: dir, Rules: filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: tmp}}
 	p.x = x
 	p.git("init", "-q", "--bare", "-b", "main", far)
 	p.git("init", "-q", "-b", "main")
@@ -235,11 +235,11 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "se release sends its files to a branch of their own, and never to main", main: true, do: func(t *testing.T, p flowProject) {
 			p.x.Temp = t.TempDir()
-			fs := p.x.Files.(ondisk.Real)
+			fs := p.x.Files.(files.Real)
 			fs.Temp = p.x.Temp
 			p.x.Files = fs
 			p.x.Folder = func(d string) sio.Files {
-				return ondisk.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: "sentinel"}}}
+				return files.Real{Root: d, Rules: filerules.Rules{Owners: filerules.Owners{filerules.Root: "sentinel"}}}
 			}
 			p.x.Repository = func(d string) vcport.VersionControl { return vcs.Beside(p.x.Dir, d) }
 			p.git("checkout", "-q", "main")

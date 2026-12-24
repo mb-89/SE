@@ -15,7 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -91,7 +91,7 @@ func TestRealAKeptGoListIsThatOfGo(t *testing.T) {
 	}
 	table := resolve.BuiltinTable()
 	starts := 0
-	x := doorset.IO{Files: ondisk.Real{Root: top, Rules: files.Rules{Owners: files.Owners(table.Owners), Local: table.Local}}, VCS: &vcs.Real{Dir: top, Env: env},
+	x := doorset.IO{Files: files.Real{Root: top, Rules: filerules.Rules{Owners: filerules.Owners(table.Owners), Local: table.Local}}, VCS: &vcs.Real{Dir: top, Env: env},
 		Programs: startsOf{programs.Real{Dir: top}, &starts}, Clock: clock.Real{}, Hub: h}
 	compare := func(what string) (started bool) {
 		t.Helper()

@@ -18,7 +18,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/files/wholefile"
 	"se/internal/io/localdoor/hookport"
 	"se/internal/io/programs"
@@ -83,7 +83,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	run, cfg, home := filepath.Join(tmp, "xdg"), filepath.Join(tmp, "cfg"), filepath.Join(tmp, "home")
 	r.env = append(r.env, "XDG_RUNTIME_DIR="+run, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
 		"LOCALAPPDATA="+run, "APPDATA="+cfg, "USERPROFILE="+home) // the last three on Windows
-	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: ondisk.Private, Clock: clock.Real{}}}
+	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: files.Private, Clock: clock.Real{}}}
 	t.Cleanup(func() { real.StopHub(r.pid()) })
 	r.run("next")
 	r.until("the first hook is checked", 10*time.Second, func() bool { return r.hook() == "deny" })

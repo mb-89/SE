@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	gf "se/internal/io/forge"
 	"se/internal/io/vcport"
 	"se/internal/io/vcs"
@@ -51,7 +51,7 @@ func (r *recorder) PushWithLease(remote, branch, expect string) error {
 
 // empty is the Git fake of an empty folder: no repository.
 func empty() *recorder {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	return &recorder{Fake: vcs.NewFake(tree)}
 }
 

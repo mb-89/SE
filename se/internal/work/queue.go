@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/files/wholefile"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -53,7 +53,7 @@ func waitingIn(data []byte) Waiting {
 }
 
 // originOf gives owner/name of the GitHub origin of the repository at top; "" for none.
-func originOf(mem files.Memory, top string) (string, error) {
+func originOf(mem filerules.Memory, top string) (string, error) {
 	g := &vcs.Real{Dir: top, Memory: mem}
 	defer func() { _ = g.Close() }()
 	return sio.Origin(g)
@@ -67,7 +67,7 @@ func gitSettings(top string) string {
 }
 
 // SavedQueue gives the reader of the queue of the repository at top. Keep it: it asks git only when an origin can be new.
-func SavedQueue(mem files.Memory, env map[string]string, top string) func() Waiting {
+func SavedQueue(mem filerules.Memory, env map[string]string, top string) func() Waiting {
 	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) { return originOf(mem, top) })
 }
 
@@ -91,7 +91,7 @@ func savedQueue(env map[string]string, settings func() string, origin func() (st
 		if dir == "" || name == "" {
 			return Waiting{File: name}
 		}
-		b, err := ondisk.Real{Root: dir, Clock: clock.Real{}}.Read(name)
+		b, err := files.Real{Root: dir, Clock: clock.Real{}}.Read(name)
 		if err != nil {
 			return Waiting{File: name}
 		}

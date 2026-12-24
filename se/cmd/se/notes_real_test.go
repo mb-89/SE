@@ -14,7 +14,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
@@ -49,7 +49,7 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 	})
 	env = append(env, "HOME="+home, "USERPROFILE="+home, "LOCALAPPDATA="+filepath.Join(home, "local"), hub.DirEnv+"="+run,
 		"CLAUDE_CODE_ENTRYPOINT=remote")
-	daemon := hub.Real{Dir: run, Doors: hub.Doors{Files: ondisk.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	daemon := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	t.Cleanup(func() { // the daemon of this test only
 		if st, err := daemon.Standing(); err == nil {
 			real.StopHub(st.Pid)

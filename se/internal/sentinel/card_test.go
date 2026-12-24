@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -20,7 +20,7 @@ func TestCardDirectWriteRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	f := fakefiles.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	f := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{filerules.Root: "test"}})
 	if err := f.Write("card.md", []byte("---\ntemplate: work-item\n---\n# XY1\n"), "test"); err != nil {
 		t.Fatal(err)
 	}

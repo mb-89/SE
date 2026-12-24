@@ -7,7 +7,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/module"
 	"se/internal/module/world"
@@ -37,7 +37,7 @@ func Checker(io func(top string) (doorset.IO, bool), start func(top string, x do
 
 // workspaceIO gives the I/O modules of the workspace at top that the element needs, and whether it is an SE
 // project.
-func workspaceIO(mem files.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
+func workspaceIO(mem filerules.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	x.Programs, x.Refused = programs.Real{Dir: top}, told
 	x.Calls = doorset.Calls{"E7.io_stale": testsel.IOStaleCall}
@@ -52,7 +52,7 @@ func startChecks(_ string, x doorset.IO, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	x.Files = files.Patient(x.Files) // it reads the whole project, in the background
+	x.Files = filerules.Patient(x.Files) // it reads the whole project, in the background
 	x = gate.For(sentinelname.ModuleName, x)
 	b := testsel.NewBackground(x)
 	var stopOwner func()

@@ -18,7 +18,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 )
 
@@ -314,7 +314,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	tree := w.o.Tree
 	if waited {
-		tree = files.Hurried(tree)
+		tree = filerules.Hurried(tree)
 	}
 	w.flushing.Lock()
 	defer w.flushing.Unlock()

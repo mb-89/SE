@@ -9,7 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -105,7 +105,7 @@ func TestTheAnswerNamesWhatIsBroken(t *testing.T) {
 			}
 		}
 		if c.gone != "" {
-			_ = x.Files.Write(c.gone, []byte("damaged"), files.Installer)
+			_ = x.Files.Write(c.gone, []byte("damaged"), filerules.Installer)
 		}
 		switch verb, _, _ := strings.Cut(c.on, " "); verb {
 		case "read", "write", "remove":
@@ -212,7 +212,7 @@ func TestTheRemovalWaitsForTheHub(t *testing.T) {
 		x.Own = []string{"/h/run/se"}
 		done(t, x, "install")
 		if c.hub {
-			_ = x.Files.Write("/h/run/se/hub.lock", nil, files.Installer)
+			_ = x.Files.Write("/h/run/se/hub.lock", nil, filerules.Installer)
 		}
 		looks, freed := 0, false
 		x.OS = hubOf{o, &looks, c.ends, &freed}
@@ -230,7 +230,7 @@ func TestTheRemovalWaitsForTheHub(t *testing.T) {
 			t.Errorf("%q", a.Result)
 		}
 	}
-	_ = p.x.Files.Remove(recordPath, files.Installer)
+	_ = p.x.Files.Remove(recordPath, filerules.Installer)
 	if a := p.done("remove", "--yes"); !strings.HasPrefix(a.Result, "SE is not installed\nkept: "+sio.LocalFile+" of this project") {
 		t.Errorf("with the local settings alone: %q", a.Result)
 	}

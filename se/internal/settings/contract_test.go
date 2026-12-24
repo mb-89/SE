@@ -9,8 +9,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/golden"
@@ -37,7 +37,7 @@ type harness struct {
 func owner(t *testing.T, given map[string]string) *harness {
 	t.Helper()
 	h := hubkit.New(t, instance)
-	x := &harness{h: h, tree: fakefiles.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance}})}
+	x := &harness{h: h, tree: fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{ProjectFile: instance, chats: instance}})}
 	for p, text := range given {
 		x.put(t, p, text)
 	}

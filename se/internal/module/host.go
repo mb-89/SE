@@ -19,7 +19,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 )
 
@@ -49,7 +49,7 @@ type Host struct {
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects.
-	Memory files.Memory
+	Memory filerules.Memory
 }
 
 // IsProject says whether top holds an SE project (C13), by what the process remembers of its files.

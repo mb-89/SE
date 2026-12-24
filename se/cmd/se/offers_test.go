@@ -17,8 +17,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/doorset"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -114,7 +114,7 @@ func TestOffersAnswer(t *testing.T) {
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	owned := resolve.BuiltinTable()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(owned.Owners), Local: owned.Local})
 	if err := tree.Seed("se.yaml", []byte("project:\n  name: demo\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ const sideTool = "call-listener"
 // withSideTool gives x a copy of SE with the source of the side tool, and programs that build it and answer for it.
 func withSideTool(t *testing.T, x *doorset.IO) {
 	t.Helper()
-	src := fakefiles.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
+	src := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners{side.Cache: side.Owner}})
 	if err := src.Seed("tools/"+sideTool+"/go.mod", []byte("module "+sideTool+"\n")); err != nil {
 		t.Fatal(err)
 	}

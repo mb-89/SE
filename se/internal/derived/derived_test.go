@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 )
 
 const from = "docs/a \"b\".md"
 
 func tree(t *testing.T, m map[string]string) *fakefiles.Fake {
 	t.Helper()
-	f := fakefiles.NewFake(files.Rules{})
+	f := fakefiles.NewFake(filerules.Rules{})
 	for p, s := range m {
 		if err := f.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

@@ -10,14 +10,14 @@ import (
 	"sync"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 )
 
 // Fake is the files module as a map of path to bytes: what a test writes, it reads back. It checks the same rules
 // as Real. Seed, Mkdir and Delete are for the test that builds the world; they check no owner. It takes calls at the same
 // time, as a disk does: SE writes in the background too.
 type Fake struct {
-	files.Rules
+	filerules.Rules
 	m     map[string][]byte
 	dirs  map[string]bool
 	links map[string]string // absolute link path to its absolute target: Link
@@ -31,7 +31,7 @@ type Fake struct {
 	Missing []string
 }
 
-func NewFake(r files.Rules) *Fake {
+func NewFake(r filerules.Rules) *Fake {
 	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{},
 		disk: &sync.RWMutex{}}
 	f.Links = f.resolve
@@ -42,13 +42,13 @@ func NewFake(r files.Rules) *Fake {
 func (f *Fake) Link(link, target string) {
 	f.disk.Lock()
 	defer f.disk.Unlock()
-	f.links[files.Clean(link)] = files.Clean(target)
+	f.links[filerules.Clean(link)] = filerules.Clean(target)
 }
 
 // linked says whether p is a link that Link made.
 func (f *Fake) linked(p string) bool {
-	q := files.Clean(p)
-	if !files.Abs(q) {
+	q := filerules.Clean(p)
+	if !filerules.Abs(q) {
 		q = path.Join(f.Repo, q)
 	}
 	f.disk.RLock()
@@ -179,7 +179,7 @@ func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) err
 func (f *Fake) Append(p, line, by string) error {
 	q, err := f.CanWrite(p, by)
 	if err == nil {
-		err = files.OneLine(p, line)
+		err = filerules.OneLine(p, line)
 	}
 	if err != nil {
 		return err
@@ -195,7 +195,7 @@ func (f *Fake) Append(p, line, by string) error {
 func (f *Fake) Head(p, first, by string) (string, error) {
 	q, err := f.CanWrite(p, by)
 	if err == nil {
-		err = files.OneLine(p, first)
+		err = filerules.OneLine(p, first)
 	}
 	if err != nil {
 		return "", err

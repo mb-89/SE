@@ -18,7 +18,7 @@ import (
 	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
-	"se/internal/io/files/ondisk"
+	"se/internal/io/files/filerules"
 	"se/internal/io/vcs"
 	"se/internal/module/world"
 	"se/internal/msg"
@@ -131,7 +131,7 @@ func TestHookNoVerifyRefused(t *testing.T) {
 	if d != "deny" || !strings.Contains(reason, "git.no-verify") {
 		t.Errorf("--no-verify: decision %q, reason %q; want a deny by git.no-verify", d, reason)
 	}
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        rule.prc-017.level: {value: warning, why: a test}\n"+
 		"        rule.prc-036.level: {value: off, why: no Git here tells what the push sends}\n")); err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestSettingIsInForceAtTheNextCall(t *testing.T) {
 		return []byte("components:\n  se:\n    config:\n      process:\n        rule.prc-016.level: {value: " + level + ", why: a test}\n" +
 			"        rule.prc-036.level: {value: off, why: no Git here tells what the push sends}\n")
 	}
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", yaml("off")); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestNoSettingsIsSaid(t *testing.T) {
 
 // A key that SE itself writes in se.yaml is no unknown key: se id adds the prefix of a project there.
 func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.chk-028.level: info\nnope: 1\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -246,13 +246,13 @@ func TestHookJudgesWrites(t *testing.T) {
 // had stops nobody, and at any other level the edit goes on.
 func TestABlockedRuleStopsANewBreak(t *testing.T) {
 	long := strings.Repeat("word ", 30) + "end.\n"
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", []byte("project:\n  name: proj\nrule.chk-009.level: block\n")); err != nil {
 		t.Fatal(err)
 	}
 	br, _ := liveIn(t, tree, "project:\n  name: proj\nrule.chk-009.level: block\n")
 	at, _ := br.At("")
-	if err := os.WriteFile(filepath.Join(at.Files.(ondisk.Real).Root, "a.md"), []byte("# A\n\nOld: "+long+"\nShort.\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(at.Files.(files.Real).Root, "a.md"), []byte("# A\n\nOld: "+long+"\nShort.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -275,7 +275,7 @@ func TestABlockedRuleStopsANewBreak(t *testing.T) {
 // liveWith is liveIn with the settings yaml in force.
 func liveWith(t *testing.T, yaml string) bridgehead.Bridge {
 	t.Helper()
-	tree := fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	tree := fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", []byte(yaml)); err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestABlockedRuleReadsThePathInTheProject(t *testing.T) {
 		"docs/decisions/d1.md": {"# D1\n\nWe take it.\n", true}, // a new file has no old break, though an empty text would have this one
 		"elsewhere/raid.md":    {"---\nid: 7\n---\n", false},
 	} {
-		for _, name := range []string{p, filepath.Join(at.Files.(ondisk.Real).Root, filepath.FromSlash(p))} { // an agent names it either way
+		for _, name := range []string{p, filepath.Join(at.Files.(files.Real).Root, filepath.FromSlash(p))} { // an agent names it either way
 			if d, reason, _ := decision(t, br.Route("claude", toolCall("Write", map[string]any{"file_path": name, "content": c.text}), noHeader)); (d == "deny") != c.deny {
 				t.Errorf("%s: decision %q, reason %q; want a refusal: %v", name, d, reason, c.deny)
 			}
@@ -317,7 +317,7 @@ func TestALineWithTooManyPlacesPassesAtNoLevel(t *testing.T) {
 		}
 		for _, act := range []string{"git push --force origin main", "sed -i s/a/b/ se.yaml", "echo x > /etc/passwd", "true"} {
 			call := bash("touch " + strings.Join(many, " ") + "; " + act)
-			call = append([]byte(`{"cwd":"`+filepath.ToSlash(at.Files.(ondisk.Real).Root)+`",`), call[1:]...)
+			call = append([]byte(`{"cwd":"`+filepath.ToSlash(at.Files.(files.Real).Root)+`",`), call[1:]...)
 			if d, reason, _ := decision(t, br.Route("claude", call, noHeader)); d != "deny" || !strings.Contains(reason, "places") {
 				t.Errorf("shell.unparsed at %s, %s: decision %q, reason %q; want a refusal", level, act, d, reason)
 			}
@@ -352,7 +352,7 @@ func TestAGoTestByHandIsRefusedWithTheLineToRun(t *testing.T) {
 // The line of se test for a run by hand is that of the folder in which the call stands.
 // serves: F29.a
 func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
-	f := fakefiles.NewFake(files.Rules{Repo: "/r"})
+	f := fakefiles.NewFake(filerules.Rules{Repo: "/r"})
 	_ = f.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n"))
 	x := doorset.IO{Files: f, Dir: "/r"}
 	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {

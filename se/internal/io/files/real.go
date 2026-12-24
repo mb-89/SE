@@ -1,6 +1,6 @@
-// Package ondisk is the real files door (C36): the disk of this machine, and what the process remembers of it. Its rules, its fake and what
-// a part needs that only hands the door on are in se/internal/io/files.
-package ondisk
+// Package files is the real files door (C36): the disk of this machine, and what the process remembers of it. Its rules, and what a part
+// needs that only hands the door on, are in filerules, and its fake is in fakefiles.
+package files
 
 import (
 	"bufio"
@@ -19,7 +19,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/io/files/wholefile"
 	"se/internal/io/osdoor"
 )
@@ -28,10 +28,10 @@ import (
 // absolute path of Root is the repository. Clock times the file locks (nil: the system clock).
 type Real struct {
 	Root string
-	files.Rules
+	filerules.Rules
 	Clock sio.Clock
 	// Memory is what the process remembers of the files that it read, a *Memory; nil: nothing.
-	Memory  files.Memory
+	Memory  filerules.Memory
 	patient bool // Patient made it
 	// Private makes folders (privateFolder) and files that only the user reads: the hub's runtime folder, which holds
 	// tokens. Else folders get mode 0755 and files 0644.
@@ -40,7 +40,7 @@ type Real struct {
 
 // Private is the module of the folder dir that only the user reads, where owners names the element of each file.
 func Private(dir string, owners map[string]string) sio.Files {
-	return Real{Root: dir, Rules: files.Rules{Owners: owners}, Private: true}
+	return Real{Root: dir, Rules: filerules.Rules{Owners: owners}, Private: true}
 }
 
 // place makes the folder of the file full, and gives the mode of the module's files.
@@ -58,7 +58,7 @@ func (r Real) place(full string) (os.FileMode, error) {
 }
 
 // rules are the rules with the repository's absolute path, comparing real paths.
-func (r Real) rules() files.Rules {
+func (r Real) rules() filerules.Rules {
 	if r.Repo == "" && !r.NoRepo {
 		if abs, err := filepath.Abs(r.Root); err == nil {
 			r.Repo = filepath.ToSlash(abs)
@@ -300,7 +300,7 @@ func (r Real) clock() sio.Clock {
 func (r Real) Append(p, line, by string) error {
 	full, err := r.target(p, by)
 	if err == nil {
-		err = files.OneLine(p, line)
+		err = filerules.OneLine(p, line)
 	}
 	if err != nil {
 		return err
@@ -325,7 +325,7 @@ func (r Real) Append(p, line, by string) error {
 func (r Real) Head(p, first, by string) (string, error) {
 	full, err := r.target(p, by)
 	if err == nil {
-		err = files.OneLine(p, first)
+		err = filerules.OneLine(p, first)
 	}
 	if err != nil {
 		return "", err

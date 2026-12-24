@@ -10,8 +10,8 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/files/fakefiles"
+	"se/internal/io/files/filerules"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -33,7 +33,7 @@ func (t *tape) Write(p string, data []byte, by string) error {
 }
 
 func newTape() *tape {
-	return &tape{Fake: fakefiles.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})}
+	return &tape{Fake: fakefiles.NewFake(filerules.Rules{Owners: filerules.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})}
 }
 
 // feed refreshes once on h and gives the feed that was written.
@@ -189,10 +189,10 @@ func TestNoHub(t *testing.T) {
 
 // T10: the feed is SE's own machine-local file: the agent binding owns it, and Git never holds it.
 func TestFeedIsLocal(t *testing.T) {
-	if o := files.Owners(resolve.BuiltinTable().Owners).Owner(File); o != Owner {
+	if o := filerules.Owners(resolve.BuiltinTable().Owners).Owner(File); o != Owner {
 		t.Errorf("owner of %s: %q; want %q", File, o, Owner)
 	}
-	if !files.IsLocal(resolve.BuiltinTable().Local, File) {
+	if !filerules.IsLocal(resolve.BuiltinTable().Local, File) {
 		t.Errorf("%s is not machine-local", File)
 	}
 }

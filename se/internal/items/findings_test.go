@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/files"
+	"se/internal/io/files/filerules"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -228,7 +228,7 @@ func TestAmbiguousLink(t *testing.T) {
 
 // F6: put findings and index findings are in one value; each change keeps the other part.
 func TestPutAndIndexFindingsTogether(t *testing.T) {
-	w := newWorldWith(t, files.Owners(resolve.BuiltinTable().Items))
+	w := newWorldWith(t, filerules.Owners(resolve.BuiltinTable().Items))
 	w.seed("docs/review/gate-6.md", "---\nid: gate-6\ntemplate: review\n---\nSee [[F99]].\n")
 	w.seed("docs/F12.md", "---\nid: F12\n---\nSee [[F13]].\n") // no template: not checked
 	w.seed("docs/F13.md", "---\nid: F13\n---\n")
