@@ -29,6 +29,7 @@ import (
 const (
 	startsLog  = "STARTS_LOG"
 	startsReal = "STARTS_REAL_"
+	startsSlow = "STARTS_SLOW" // names a file with the time that each start waits, while it is there (slowGit)
 )
 
 func TestMain(m *testing.M) {
@@ -48,6 +49,10 @@ func TestMain(m *testing.M) {
 		}
 		_, _ = f.WriteString(line + "\n")
 		_ = f.Close()
+	}
+	if b, err := os.ReadFile(os.Getenv(startsSlow)); err == nil {
+		wait, _ := time.ParseDuration(string(b))
+		time.Sleep(wait)
 	}
 	c := exec.Command(program, os.Args[1:]...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr

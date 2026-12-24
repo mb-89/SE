@@ -116,7 +116,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 		p, ok := r.Pushed()
 		key := fmt.Sprintf("%q %#v %t", r.Dir, p, made)
-		if !ok || read[key] {
+		if !ok || read[key] || at.Late {
 			continue
 		}
 		read[key] = true

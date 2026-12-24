@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/sentinel"
 )
@@ -94,6 +95,9 @@ func TestAVerdictThatWaitsForGitSaysSo(t *testing.T) {
 				a, top := &away{}, t.TempDir()
 				o, stop := besideOthers(a, top)
 				defer stop()
+				o.words = func(ask msg.Message) ([]msg.Message, error) {
+					return []msg.Message{&msg.Verdict{Allow: ask.(*msg.Action).Tool != "forbidden"}}, nil
+				}
 				looked := false
 				if _, err := o.Answer(sentinel.Name, func(msg.Message) ([]msg.Message, error) {
 					if git {
@@ -119,6 +123,9 @@ func TestAVerdictThatWaitsForGitSaysSo(t *testing.T) {
 				if !errors.As(err, &r) || r.ID != errid.SentinelUnanswered || took != judgeTime || looked {
 					t.Errorf("%v %v after %s; want that nobody checked the call, after %s", out, err, took, judgeTime)
 				}
+				if out, err = a.answer(&msg.Action{Tool: "forbidden"}); err != nil || len(out) != 1 || out[0].(*msg.Verdict).Allow {
+					t.Errorf("%v %v; want the refusal that the words alone give", out, err)
+				}
 				c.Sleep(time.Minute)
 				if !looked {
 					t.Error("the look ended with the answer; want that it goes on")
@@ -142,4 +149,36 @@ func TestAVerdictThatBreaksReachesTheHub(t *testing.T) {
 		}
 	}()
 	_, _ = a.answer(&msg.Action{})
+}
+
+// serves: Q17.g
+// With git late, the words of a call still count: what they alone forbid is refused, and what git would have to tell goes on, for the hook
+// of git judges it again.
+func TestTheWordsOfACallCountWithNoGit(t *testing.T) {
+	_, b, top := liveAt(t, nil, "project:\n  name: proj\n")
+	p, err := b.Port(sentinel.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"HOME": "/home/of-no-one"}
+	o := &others{HubPort: p, top: top}
+	check := wordsOf(sio.IO{Files: world.Disk(nil, env, top), Env: env}, o, nil)
+	for line, want := range map[string]string{
+		"git push -f origin main":                    "git.force-push",
+		"git push --no-verify origin work":           "git.no-verify",
+		"gh issue comment 7 -b AKIAQZ7M2XW9KD4RTB6P": "private.send",
+		"git push origin work":                       "",
+		"git commit -q -m x":                         "",
+		"git branch -D x && git push":                "",
+		"true":                                       "",
+	} {
+		out, err := check(&msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{line}, Paths: []string{}, Cwd: top, Session: "s-1"})
+		if err != nil || len(out) != 1 {
+			t.Errorf("%s: %v %v", line, out, err)
+			continue
+		}
+		if v := out[0].(*msg.Verdict); v.Allow != (want == "") || !v.Allow && v.Rule != want {
+			t.Errorf("%s: %+v; want the rule %q", line, v, want)
+		}
+	}
 }

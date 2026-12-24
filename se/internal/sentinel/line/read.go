@@ -79,8 +79,10 @@ func Of(a *msg.Action) (Line, bool) {
 func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
 	devs := sync.OnceValue(func() []string { // asked once for all the pushes of the line
-		if d, _, err := g.DefaultBranch(); err == nil {
-			return []string{d}
+		if g != nil {
+			if d, _, err := g.DefaultBranch(); err == nil {
+				return []string{d}
+			}
 		}
 		if flow() {
 			return []string{"main", "master"}

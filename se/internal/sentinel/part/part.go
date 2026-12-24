@@ -10,13 +10,16 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/learn/privacy"
 	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 	"slices"
 )
 
@@ -54,6 +57,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 		quiet()
 		return func() {}
 	}
+	o.words = wordsOf(x, o, ms)
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
 	tests = gate.For(sentinel.ModuleName, tests)
@@ -67,6 +71,22 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 		return func() {}
 	}
 	return func() { stop(); quiet(); _ = g.Close() }
+}
+
+// wordsOf gives the verdict on a call by its words alone (others.words), with the I/O parts x of the project; nil: the rules do not load. A push
+// that Git would have to read goes through, for the hook of Git looks at it again. A comment meets no such hook, so its text is read here.
+func wordsOf(x sio.IO, o *others, ms []*resolve.Manifest) func(msg.Message) ([]msg.Message, error) {
+	e, err := element(unlogged{o}, ms) // the look that goes on beside it writes the log
+	if err != nil {
+		return nil
+	}
+	x.VCS = nil
+	return e.In(func(a *msg.Action) (sentinel.Place, func()) {
+		y := x
+		y.Dir = a.Cwd
+		return sentinel.Place{IO: y, Late: true, Document: documents(y), Private: func() (*private.List, error) { return privacy.PrivateList(y) },
+			Flow: func() bool { return wstate.HasFlow(y.Files) }}, func() {}
+	}).WithSettings(o.look).Check
 }
 
 // instead gives the line of se test for a test command by hand, which the call at runs in its folder.

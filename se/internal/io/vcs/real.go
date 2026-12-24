@@ -197,9 +197,7 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 	}
 	err := started(c)
 	if err == nil {
-		if limit > 0 {
-			defer atwork.Program(r.Dir)()
-		}
+		defer atwork.Program(r.Dir)()
 		late := within(limit, c)
 		if err = c.Wait(); late() {
 			return "", fmt.Errorf("git %s: %w", args[0], ErrLate)

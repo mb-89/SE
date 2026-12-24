@@ -96,6 +96,8 @@ type Place struct {
 	// a call sends is not read (send.go).
 	Private func() (*private.List, error)
 	Repo    func(dir string) sio.VersionControl
+	// Late says that git is late, and only the words of the call are judged: what a push sends is not read.
+	Late bool
 	// Breaks gives what the text breaks that the file p of the project does not break now, of the rules with these IDs, each entry by
 	// the ID of its rule; nil: no rule reads a text before it is written.
 	Breaks func(p, text string, rules []string) []line.Entry
