@@ -53,7 +53,7 @@
   source: default
   type: settings
   v: 1
-  value: warn
+  value: block
 - by: se
   key: guard.git.dev-branch
   source: default
@@ -90,6 +90,12 @@
   type: settings
   v: 1
   value: block
+- by: se
+  key: guard.git.many-binaries
+  source: default
+  type: settings
+  v: 1
+  value: warn
 - by: se
   key: guard.git.no-verify
   source: default
@@ -288,6 +294,12 @@
   type: settings
   v: 1
   value: 1024
+- by: se
+  key: process.large-files
+  source: default
+  type: settings
+  v: 1
+  value: ""
 - by: se
   key: process.size
   source: default

@@ -33,7 +33,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	if err != nil {
 		return nil, err
 	}
-	keys := state.Schema{release.BranchKey: "release", checks.LimitKey: 1024}
+	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }
@@ -63,8 +63,18 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 					cause, _ := checks.RetroRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
 				}
-				if cause, remedy := checks.Big(x, o.untracked, o.changed, rd, limit(state.Read(x, keys, a.Session))); cause != "" {
-					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: cause, Remedy: remedy})
+				takes := slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) })
+				named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
+					return slices.Contains(o.untracked, p) || slices.Contains(o.changed, p)
+				})
+				allowed := checks.AllowedIn(x, a.Session)
+				allowed.Quick = true
+				big, many := checks.Big(x, slices.Concat(takes, o.changed, named), "HEAD", allowed)
+				if big.Cause != "" {
+					out = append(out, line.Entry{Rule: checks.GuardBig, Cause: big.Cause, Remedy: big.Remedy})
+				}
+				if many.Cause != "" {
+					out = append(out, line.Entry{Rule: checks.GuardMany, Cause: many.Cause, Remedy: many.Remedy})
 				}
 				return out
 			},
@@ -84,13 +94,6 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				return err == nil && state.CardBranch(branch) && flow()
 			}}, done
 	}), nil
-}
-
-// limit gives the bytes from which a new file in a commit is large (checks.Big).
-func limit(ls state.Layers) int64 {
-	v, _ := ls.Get(checks.LimitKey)
-	kb, _ := v.Value.(int)
-	return int64(kb) << 10
 }
 
 // documents gives guard.Place.Document over the files of x, and over the disk for another project.

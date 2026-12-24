@@ -269,6 +269,18 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			}
 		}
 	})
+	t.Run("look: a link is no file", func(t *testing.T) {
+		f, r := make(t)
+		if err := f.Write("docs/decisions/0001-a.md", []byte("abcdef"), "process"); err != nil {
+			t.Fatal(err)
+		}
+		link(t, f, r.Repo+"/l", r.Repo+"/docs/decisions/0001-a.md")
+		for _, most := range []int{0, 3} {
+			if size, _, err := f.Look("l", most); err == nil {
+				t.Errorf("Look(%d) of a link: %d; want a refusal", most, size)
+			}
+		}
+	})
 	t.Run("head: a new file gets its first line once, before every appended line (finding 17)", func(t *testing.T) {
 		f, _ := make(t)
 		const n = 30
