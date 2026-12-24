@@ -481,3 +481,18 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 		t.Errorf("a foreign project: %q", got)
 	}
 }
+
+// A settings file that changed while a command ran stands as a finding when the hook after the call has answered, and the change stays.
+func TestAChangeOfTheSettingsDuringACallStands(t *testing.T) {
+	x := project(t, 0)
+	s := sample{"PostToolUse", "Bash", map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": "python3 set.py se.yaml"}}, nil}
+	i := slices.IndexFunc(resolve.BuiltinTable().Hooks, func(h resolve.Hook) bool { return h.Event == s.event && h.Door })
+	runRow(t, resolve.BuiltinTable().Hooks[i], s, x)
+	o, err := checks.Open(x)
+	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Path == "se.yaml" && f.Severity == "warning" }) {
+		t.Errorf("open: %+v %v", o.Findings, err)
+	}
+	if b, _ := x.Files.Read("se.yaml"); string(b) != "project:\n  name: other\n" {
+		t.Errorf("se.yaml: %s", b)
+	}
+}
