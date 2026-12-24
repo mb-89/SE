@@ -63,7 +63,7 @@ type Entry struct {
 	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
 	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
 	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
-	Parts    []string       `json:"parts,omitempty"`     // the items.IDs that the page defines beside its own: rows, sections, facets
+	Parts    []string       `json:"parts,omitempty"`     // the IDs that the page defines beside its own: rows, sections, facets
 	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
 	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
 }
@@ -97,24 +97,24 @@ type saved struct {
 	Root    string   `json:"root"`
 	Base    string   `json:"base"`    // the commit the files were read at
 	Working []string `json:"working"` // the paths read from the working tree
-	Names   []string `json:"names"`   // the items.IDs in the names of files that are no Markdown
+	Names   []string `json:"names"`   // the IDs in the names of files that are no Markdown
 	Entries []Entry  `json:"entries"`
 }
 
 // Index is the warm index. Its reads are safe at the same time.
 type Index struct {
 	mu      sync.RWMutex
-	base    string
-	working map[string]bool
+	base    string          // the commit that the files were read at, "" for none
+	working map[string]bool // the Markdown files that differ from it
 	entries map[string]*Entry
 	byID    lookup          // id to the paths that have it
 	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
-	kinds   lookup          // the letters of an ID (items.Letters) to the paths that hold one with them
+	kinds   lookup          // the letters of an ID (Letters) to the paths that hold one with them
 	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
-	others  map[string]bool // the items.IDs in the names of files that are no Markdown
+	others  map[string]bool // the IDs in the names of files that are no Markdown
 	gen     uint64          // the number of changes: a kept state of another generation is old
 	making  sync.Mutex      // guards states
 	states  map[string]kept // what a query made on first use, by key (derived.go)
@@ -123,19 +123,17 @@ type Index struct {
 }
 
 func newIndex() *Index {
-	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
+	return &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
+		byID: lookup{}, byName: lookup{}, ids: lookup{}, kinds: lookup{}, items: lookup{},
 		others: map[string]bool{}, states: map[string]kept{}, journal: newJournal()}
-	x.derive()
-	return x
 }
 
 // fromEntries gives an index of es, as a start would leave it.
 func fromEntries(es []Entry) *Index {
 	x := newIndex()
 	for i := range es {
-		x.entries[es[i].Path] = &es[i]
+		x.put(&es[i])
 	}
-	x.derive()
 	return x
 }
 
@@ -190,7 +188,6 @@ func Start(o Options) (*Index, Stats, error) {
 			}
 		}
 	}
-	x.derive()
 	s.Items = len(x.entries)
 	if x.base != "" && (s.Rebuilt || s.Read > 0) {
 		if err := c.save(x); err != nil {
@@ -271,13 +268,13 @@ func at(base string) string { return cmp.Or(base, "HEAD") }
 func (c *client) fromTree(x *Index, p string) error {
 	b, err := c.o.Tree.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
-		delete(x.entries, p)
+		x.drop(p)
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("items: read %s: %w", p, err)
 	}
-	x.entries[p] = new(parse(p, b))
+	x.put(new(parse(p, b)))
 	return nil
 }
 
@@ -285,35 +282,33 @@ func (c *client) save(x *Index) error {
 	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
 		Names: slices.Sorted(maps.Keys(x.others)), Entries: x.All()}
 	data, err := json.Marshal(sv)
-	if err != nil {
-		return err
+	if err == nil {
+		err = c.o.Store.Write(File, data)
 	}
-	return c.o.Store.Write(File, data)
+	return err
 }
 
-// read asks vc/read and gives its item.
-func (c *client) read(args map[string]any) (*msg.Item, error) {
-	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: args, Actor: "agent", Session: c.session()})
+// read asks vc/read for op at ref, and gives the field of its item that has the name of op.
+func (c *client) read(op, ref string) (any, error) {
+	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: map[string]any{"op": op, "ref": ref}, Actor: "agent", Session: c.session()})
 	if err != nil {
 		return nil, err
 	}
-	if len(ms) != 1 {
-		return nil, fmt.Errorf("vc/read %v gave %d messages, not one item", args["op"], len(ms))
+	if len(ms) == 1 {
+		if it, ok := ms[0].(*msg.Item); ok {
+			return it.Fields[op], nil
+		}
 	}
-	it, ok := ms[0].(*msg.Item)
-	if !ok {
-		return nil, fmt.Errorf("vc/read %v gave a %s, not an item", args["op"], msg.NameOf(ms[0]))
-	}
-	return it, nil
+	return nil, fmt.Errorf("vc/read %s gave %d messages, not one item", op, len(ms))
 }
 
 // head gives the id of the head commit (vc/read head, whose cost does not grow with the history).
 func (c *client) head() (string, error) {
-	it, err := c.read(map[string]any{"op": "head", "ref": "HEAD"})
+	v, err := c.read("head", "HEAD")
 	if err != nil {
 		return "", err
 	}
-	head, _ := it.Fields["head"].(map[string]any)
+	head, _ := v.(map[string]any)
 	id, _ := head["id"].(string)
 	if id == "" {
 		return "", errors.New("vc/read head gave a commit with no id")
@@ -323,11 +318,11 @@ func (c *client) head() (string, error) {
 
 // list gives the paths of vc/read files or changed at ref.
 func (c *client) list(op, ref string) ([]string, error) {
-	it, err := c.read(map[string]any{"op": op, "ref": ref})
+	v, err := c.read(op, ref)
 	if err != nil {
 		return nil, err
 	}
-	raw, ok := it.Fields[op].([]any)
+	raw, ok := v.([]any)
 	if !ok {
 		return nil, fmt.Errorf("vc/read %s gave no list of paths", op)
 	}
@@ -364,9 +359,9 @@ func parse(p string, data []byte) Entry {
 		e.BodyLine = strings.Count(head, "\n") + 4 // the two rulers and the lines of the head
 		var front map[string]any
 		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
-			e.Problem = "the front matter is no YAML map: " + firstLine(err.Error())
+			e.Problem = "the front matter is no YAML map: " + strings.SplitN(err.Error(), "\n", 2)[0]
 		} else if b, err := json.Marshal(front); err != nil {
-			e.Problem = "the front matter has a value JSON cannot hold: " + firstLine(err.Error())
+			e.Problem = "the front matter has a value JSON cannot hold: " + err.Error()
 		} else {
 			// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
 			// equals a parsed one.
@@ -398,11 +393,6 @@ func keyLines(head string) map[string]int {
 		out[m.Content[i].Value] = m.Content[i].Line + 1
 	}
 	return out
-}
-
-func firstLine(s string) string {
-	l, _, _ := strings.Cut(s, "\n")
-	return l
 }
 
 // lookup is a key to the paths that have it, sorted.
@@ -490,19 +480,6 @@ func (x *Index) drop(p string) {
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
 	x.texts.Delete(e)
 	delete(x.entries, p)
-}
-
-// derive makes the lookups of every entry again.
-func (x *Index) derive() {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	x.gen++
-	x.byID, x.byName, x.ids, x.kinds, x.items = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}
-	es := x.entries
-	x.entries = make(map[string]*Entry, len(es))
-	for _, p := range slices.Sorted(maps.Keys(es)) {
-		x.put(es[p])
-	}
 }
 
 // Get gives the item at path.

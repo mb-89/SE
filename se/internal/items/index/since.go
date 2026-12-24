@@ -7,7 +7,7 @@ package index
 
 import (
 	"crypto/rand"
-	"encoding/hex"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,9 +29,7 @@ type journal struct {
 }
 
 func newJournal() journal {
-	b := make([]byte, 4)
-	_, _ = rand.Read(b)
-	return journal{start: hex.EncodeToString(b), paths: map[string]uint64{}, ids: map[string]uint64{}, twice: map[string]uint64{}}
+	return journal{start: rand.Text()[:8], paths: map[string]uint64{}, ids: map[string]uint64{}, twice: map[string]uint64{}}
 }
 
 func (j *journal) mark() string { return j.start + "." + strconv.FormatUint(j.n, 10) }
@@ -64,13 +62,9 @@ func (x *Index) Since(mark string) items.Changes {
 		return out
 	}
 	after := func(m map[string]uint64) []string {
-		return slices.Sorted(func(yield func(string) bool) {
-			for k, at := range m {
-				if at > n && !yield(k) {
-					return
-				}
-			}
-		})
+		m = maps.Clone(m)
+		maps.DeleteFunc(m, func(_ string, at uint64) bool { return at <= n })
+		return slices.Sorted(maps.Keys(m))
 	}
 	out.Paths, out.IDs, out.Twice, out.All = after(j.paths), after(j.ids), after(j.twice), n < j.floor
 	return out

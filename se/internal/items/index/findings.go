@@ -137,7 +137,7 @@ func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
 			return nil, nil, err
 		}
 		if size += len(b) + 1; size > mostFindings {
-			f := finding(RuleTooMany, RuleTooMany+"@", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
+			f := finding(RuleTooMany, "", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
 				"the findings of the items fit into one message", "repair those that are shown; the others come then")
 			f.Severity = "warning"
 			ms = append(ms[:i:i], &f)
@@ -173,22 +173,19 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 			v = r.docs.Standing(ref)
 			asked[ref] = v
 			for _, dir := range v.Edited {
-				out = append(out, finding(RuleFrozenEdited, RuleFrozenEdited+"@"+dir, dir,
-					"a file in "+dir+" is not as SE wrote it; the folder is not used",
+				out = append(out, finding(RuleFrozenEdited, dir, dir, "a file in "+dir+" is not as SE wrote it; the folder is not used",
 					"the kept version of a template does not change", "restore "+dir+" from Git"))
 			}
 		}
-		var f msg.Finding
-		move := "set template: " + v.Now + " in " + e.Path + " to move it"
+		f := finding(RuleTemplateOld, e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
+			"a person moves an item to the new version of its template", "set template: "+v.Now+" in "+e.Path+" to move it")
 		switch v.State {
 		case sedoc.VersionOld:
-			f = finding(RuleTemplateOld, RuleTemplateOld+"@"+e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
-				"a person moves an item to the new version of its template", move)
 			f.Severity = "warning"
 		case sedoc.VersionMissing:
-			f = finding(RuleTemplateVersionMissing, RuleTemplateVersionMissing+"@"+e.Path, e.Path,
+			f = finding(RuleTemplateVersionMissing, e.Path, e.Path,
 				e.Path+" is on "+ref+", which neither SE nor "+sedoc.FrozenDir+" has; the template is now "+v.Now,
-				"SE has the version of the template that an item names", move)
+				"SE has the version of the template that an item names", f.Remedy)
 		default:
 			continue
 		}
@@ -204,29 +201,24 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	var out []msg.Finding
 	own := r.docs.Own() // a changed template of the project counts from this report on
-	seen := map[string]bool{}
+	was := r.cache
+	r.cache = make(map[string]checkedItem, len(was))
 	for _, e := range x.All() {
 		if e.Template == "" || e.Problem != "" {
 			continue
 		}
-		seen[e.Path] = true
 		t, err := r.docs.ItemTemplate(e.Template)
 		key := e.Hash + "|" + own
 		if t != nil {
 			key += "|" + t.Ref()
 		}
-		c, ok := r.cache[e.Path]
+		c, ok := was[e.Path]
 		if !ok || c.key != key {
 			r.checked++
 			c = checkedItem{key: key, fs: checkItem(r.docs, e, t, err)}
-			r.cache[e.Path] = c
 		}
+		r.cache[e.Path] = c
 		out = append(out, c.fs...)
-	}
-	for p := range r.cache {
-		if !seen[p] {
-			delete(r.cache, p)
-		}
 	}
 	return out
 }
@@ -252,7 +244,7 @@ func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
 
 // unreadable is the finding of front matter that cannot be read.
 func unreadable(p, problem string) msg.Finding {
-	return finding(RuleUnreadable, RuleUnreadable+"@"+p, p, "the front matter of "+p+" is not YAML: "+problem,
+	return finding(RuleUnreadable, p, p, "the front matter of "+p+" is not YAML: "+problem,
 		"the front matter of every item is YAML", "fix the front matter of "+p)
 }
 
@@ -272,104 +264,85 @@ func meant(docs *sedoc.Service, ref string) string {
 	return ""
 }
 
-// asMade gives the fields of e as the writer of a document takes them, without the marks that it adds itself, and whether e is a draft.
-func asMade(t *sedoc.Template, e Entry) (fields map[string]any, draft bool) {
-	fields = maps.Clone(e.Fields)
-	draft = fields[sedoc.StateKey] == sedoc.Draft
-	delete(fields, sedoc.StateKey)
-	if !t.Has("template") {
-		delete(fields, "template")
-	}
-	return fields, draft
-}
-
 // nameOf gives the template name of a front matter reference: "requirement" or "requirement@708ee71f" give
 // "requirement". The mark behind the "@" is of the old template versions and says nothing.
 func nameOf(ref string) string {
-	name, _, _ := strings.Cut(strings.TrimSpace(ref), "@")
+	name, _, _ := strings.Cut(ref, "@")
 	return strings.TrimSpace(name)
 }
 
-// fieldFindings turns the errors that the gate gives for the item at p into findings (Q5), all errors. The id is
-// <rule>@<p>#<field>, with "-" for a space. line gives the line of a field in the file, 0 for none.
-func fieldFindings(p, template string, errs []sedoc.Error, line func(field string) int) []msg.Finding {
-	out := make([]msg.Finding, 0, len(errs))
-	for _, er := range errs {
-		field := er.Field()
-		f := msg.Finding{Rule: RuleFieldValue, Severity: "error", Path: p, Line: line(field)}
-		switch er.Rule {
-		case sedoc.RuleUnknown:
-			f.Rule = RuleFieldUnknown
-			f.Cause = "the template " + template + " has no field " + field
-			f.Expectation = "an item has only the fields of its template"
-			f.Remedy = "remove " + field + " from " + p + ", or name a template that has it"
-		case sedoc.RuleMissing:
-			f.Rule = RuleFieldMissing
-			f.Cause = field + " is missing; the template " + template + " requires it"
-			f.Expectation = "an item has every field that its template requires"
-			f.Remedy = "add " + field + " to the front matter of " + p
-			if sec, ok := strings.CutPrefix(field, "body.sections."); ok && !strings.Contains(sec, ".") {
-				f.Remedy = "add the section \"## " + sec + "\" to " + p
-			}
-		default:
-			f.Cause = field + " is " + er.Observed + "; the template " + template + " allows " + er.Constraint
-			f.Expectation = "each field has a value that its template allows"
-			f.Remedy = "set " + field + " in " + p + " to a value that " + template + " allows: " + er.Constraint
+// fieldFinding turns an error that the gate gives for a field of the item at p into a finding (Q5).
+func fieldFinding(p, template string, er sedoc.Error) msg.Finding {
+	field := er.Field()
+	rule, cause := RuleFieldValue, field+" is "+er.Observed+"; the template "+template+" allows "+er.Constraint
+	expectation, remedy := "each field has a value that its template allows", "set "+field+" in "+p+" to a value that "+template+" allows: "+er.Constraint
+	switch er.Rule {
+	case sedoc.RuleUnknown:
+		rule, cause = RuleFieldUnknown, "the template "+template+" has no field "+field
+		expectation, remedy = "an item has only the fields of its template", "remove "+field+" from "+p+", or name a template that has it"
+	case sedoc.RuleMissing:
+		rule, cause = RuleFieldMissing, field+" is missing; the template "+template+" requires it"
+		expectation, remedy = "an item has every field that its template requires", "add "+field+" to the front matter of "+p
+		if sec, ok := strings.CutPrefix(field, "body.sections."); ok && !strings.Contains(sec, ".") {
+			remedy = "add the section \"## " + sec + "\" to " + p
 		}
-		f.ID, f.Link = f.Rule+"@"+p+"#"+strings.ReplaceAll(field, " ", "-"), "se help "+f.Rule
-		out = append(out, f)
 	}
-	return out
+	return finding(rule, p+"#"+strings.ReplaceAll(field, " ", "-"), p, cause, expectation, remedy)
 }
 
 // checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
 // says why it has none.
 func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
 	if err != nil {
-		if docs.Standing(e.Template).State == sedoc.VersionMissing {
-			return nil // versionFindings says it
-		}
 		name, near := nameOf(e.Template), meant(docs, e.Template)
-		if errors.Is(err, sedoc.ErrNoTemplate) && near == "" && !strings.HasPrefix(e.Template, sedoc.Module+"/") {
-			return nil // another tool's
+		switch another := errors.Is(err, sedoc.ErrNoTemplate); {
+		case docs.Standing(e.Template).State == sedoc.VersionMissing: // versionFindings says it
+			return nil
+		case another && near == "" && !strings.HasPrefix(e.Template, sedoc.Module+"/"): // another tool's
+			return nil
+		case !another:
+			err = fmt.Errorf("the template %s of %s cannot be used: %w", e.Template, e.Path, err)
+		default:
+			err = fmt.Errorf("the template %s of %s is not in the project's templates", name, e.Path)
 		}
-		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
-			"the template "+name+" of "+e.Path+" is not in the project's templates",
-			"every item names a template that the project has",
-			"fix template: in "+e.Path+", or add the template "+name)
+		remedy := "fix template: in " + e.Path
 		if near != "" {
-			f.Remedy = "write template: " + near + " in " + e.Path + ", or add the template " + name
+			remedy = "write template: " + near + " in " + e.Path
 		}
-		if !errors.Is(err, sedoc.ErrNoTemplate) {
-			f.Cause = "the template " + e.Template + " of " + e.Path + " cannot be used: " + err.Error()
-		}
+		f := finding(RuleTemplateUnknown, e.Path, e.Path, err.Error(), "every item names a template that the project has", remedy+", or add the template "+name)
 		f.Line = e.Lines["template"]
 		return []msg.Finding{f}
-	}
-	line := func(field string) int {
-		top, _, _ := strings.Cut(field, ".")
-		if top == "body" {
-			return e.BodyLine
-		}
-		return e.Lines[top]
 	}
 	if items.IsRaid(e.Template) {
 		return nil // chk-116 says it, and stops a push
 	}
-	fields, draft := asMade(t, e)
-	if !draft {
-		return append(fieldFindings(e.Path, t.Def(), docs.CheckItem(t, fields, e.Body), line), facetFindings(e)...)
+	fields := maps.Clone(e.Fields) // as the writer of a document takes them, without the marks that it adds itself
+	draft := fields[sedoc.StateKey] == sedoc.Draft
+	delete(fields, sedoc.StateKey)
+	if !t.Has("template") {
+		delete(fields, "template")
 	}
-	fs := fieldFindings(e.Path, t.Def(), docs.CheckDraft(t, fields, e.Body), line)
-	for i := range fs {
-		fs[i].Severity = "warning" // nobody waits for a draft
+	check, out := docs.CheckItem, facetFindings(e)
+	if draft {
+		check, out = docs.CheckDraft, nil
 	}
-	return fs
+	for _, er := range check(t, fields, e.Body) {
+		f := fieldFinding(e.Path, t.Def(), er)
+		top, _, _ := strings.Cut(er.Field(), ".")
+		if f.Line = e.Lines[top]; top == "body" {
+			f.Line = e.BodyLine
+		}
+		if draft {
+			f.Severity = "warning" // nobody waits for a draft
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
-// finding builds one finding of the index (Q5: cause, expectation, remedy, link).
-func finding(rule, id, p, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{ID: id, Rule: rule, Severity: "error", Path: p, Cause: cause, Expectation: expectation,
+// finding builds one finding on the path p (Q5: cause, expectation, remedy, link). Its ID is the rule and the place at (CK1.1, checks.ID).
+func finding(rule, at, p, cause, expectation, remedy string) msg.Finding {
+	return msg.Finding{ID: rule + "@" + at, Rule: rule, Severity: "error", Path: p, Cause: cause, Expectation: expectation,
 		Remedy: remedy, Link: "se help " + rule}
 }
 
@@ -403,8 +376,8 @@ func IndexFindings(x *Index) []msg.Finding {
 					rule, cause = RuleLinkAmbiguous, "link [["+t+"]] names more than one item: "+strings.Join(files, ", ")
 					expectation, remedy = "every link names exactly one item", "write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]"
 				}
-				id := rule + "@" + p + "#" + t // CK1.1, checks.ID
-				byID[id] = finding(rule, id, p, cause, expectation, remedy)
+				f := finding(rule, p+"#"+t, p, cause, expectation, remedy)
+				byID[f.ID] = f
 			}
 		}
 		return slices.Collect(maps.Values(byID))
@@ -413,11 +386,7 @@ func IndexFindings(x *Index) []msg.Finding {
 
 // linkName gives the name a link target looks up: without its anchor or alias, and without / at the ends.
 func linkName(target string) string {
-	name := target
-	if i := strings.IndexAny(name, "#|"); i >= 0 {
-		name = name[:i]
-	}
-	return strings.Trim(strings.TrimSpace(name), "/")
+	return strings.Trim(strings.TrimSpace(target[:strings.IndexAny(target+"#", "#|")]), "/")
 }
 
 // facetFindings gives a finding for each facet of the entry that breaks a rule between the facets: the letters go up, a
@@ -429,7 +398,7 @@ func facetFindings(e Entry) []msg.Finding {
 	}
 	var out []msg.Finding
 	add := func(i int, cause, remedy string) {
-		f := finding(RuleFacet, fmt.Sprintf("%s@%s#facets.%d", RuleFacet, e.Path, i), e.Path, cause,
+		f := finding(RuleFacet, fmt.Sprintf("%s#facets.%d", e.Path, i), e.Path, cause,
 			"the facets of a requirement have the letters a, b, c and so on, each with a name and a text; one with no letter stands alone", remedy)
 		f.Line = e.Lines["facets"]
 		out = append(out, f)

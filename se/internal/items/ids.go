@@ -51,12 +51,14 @@ func Parts(p, id string, b []byte) []string {
 	var out []string
 	h := headOf(b)
 	for _, r := range read(p, b, h, nil, func(of, text string) {
-		out = append(out, of)
+		if of != id {
+			out = append(out, of)
+		}
 		for _, m := range facetText.FindAllStringSubmatch(codeSpan.ReplaceAllString(text, " "), -1) {
 			out = append(out, of+"."+m[1])
 		}
 	}) {
-		if r.Listed && h.state != Backlogged && !(r.Own && r.Kind != KindRequirement) {
+		if r.ID != id && r.Listed && h.state != Backlogged && !(r.Own && r.Kind != KindRequirement) {
 			out = append(out, r.ID)
 		}
 	}
@@ -66,7 +68,7 @@ func Parts(p, id string, b []byte) []string {
 		}
 	}
 	slices.Sort(out)
-	return slices.DeleteFunc(slices.Compact(out), func(o string) bool { return o == id })
+	return slices.Compact(out)
 }
 
 // Planted says whether p is test data (a testdata/ folder): its text and its faults are planted for a test, so no

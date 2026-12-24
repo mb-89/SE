@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -66,11 +67,6 @@ func slashed(p string) string {
 	return p
 }
 
-// drive says whether the path starts with a drive of Windows: C:/work.
-func drive(p string) bool {
-	return len(p) >= 2 && p[1] == ':' && (p[0]|0x20) >= 'a' && (p[0]|0x20) <= 'z'
-}
-
 // below gives the path of the file in the folder top; false when it is not in it. Windows takes a letter in any case.
 func below(top, file string) (string, bool) {
 	top = strings.TrimSuffix(top, "/") + "/"
@@ -78,7 +74,7 @@ func below(top, file string) (string, bool) {
 		return "", false
 	}
 	head := file[:len(top)]
-	if head == top || (drive(top) || strings.HasPrefix(top, "//")) && strings.EqualFold(head, top) {
+	if head == top || (sio.Drive(top) || strings.HasPrefix(top, "//")) && strings.EqualFold(head, top) {
 		return file[len(top):], true
 	}
 	return "", false

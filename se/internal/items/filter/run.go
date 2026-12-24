@@ -54,7 +54,7 @@ type Runner struct {
 
 // NewRunner gives the runner of a checked tree.
 func NewRunner(n *Node) *Runner {
-	return &Runner{n: n, e: env{funcs: functions(), consts: map[*Node]any{}, reached: map[string]string{}}}
+	return &Runner{n: n, e: env{funcs: functions(), regexps: map[*Node]*regexp.Regexp{}, reached: map[string]string{}}}
 }
 
 // Match runs the tree over one record. An error is a run error: the record does not match.
@@ -70,14 +70,14 @@ func (u *Runner) Match(r Record) (ok bool, err error) {
 }
 
 // env is one run: the record, the variables value, index and acc of filter, map and reduce, and the stack of the
-// args of the calls in progress. Kept for the records of one runner: the functions, the value of each literal, and
+// args of the calls in progress. Kept for the records of one runner: the functions, each regular expression, and
 // the path each link text reaches (the records of one runner share one index).
 type env struct {
 	r       Record
 	vars    map[string]any
 	stack   []any
 	funcs   map[key]function
-	consts  map[*Node]any
+	regexps map[*Node]*regexp.Regexp
 	reached map[string]string
 }
 
@@ -87,15 +87,26 @@ func runErr(at Pos, format string, a ...any) error {
 
 func (e *env) eval(n *Node) (any, error) {
 	switch n.Kind {
-	case "string", "number", "bool", "regexp":
-		if v, ok := e.consts[n]; ok {
-			return v, nil
+	case "string":
+		return n.Text, nil
+	case "bool":
+		return n.Text == "true", nil
+	case "number":
+		f, err := strconv.ParseFloat(n.Text, 64)
+		if err != nil {
+			return nil, runErr(n.At, "%s is no number", n.Text)
 		}
-		v, err := constant(n)
-		if err == nil {
-			e.consts[n] = v
+		return f, nil
+	case "regexp":
+		re, ok := e.regexps[n]
+		if !ok {
+			var err error
+			if re, err = Compile(n.Text, n.Flags); err != nil {
+				return nil, runErr(n.At, "%v", err)
+			}
+			e.regexps[n] = re
 		}
-		return v, err
+		return re, nil
 	case "ident":
 		if v, ok := e.vars[n.Text]; ok {
 			return v, nil
@@ -139,27 +150,6 @@ func (e *env) eval(n *Node) (any, error) {
 		return nil, runErr(n.At, "- needs a number, not %s", typeOf(kids[0]))
 	}
 	return kids, nil // a list
-}
-
-// constant gives the value of a literal.
-func constant(n *Node) (any, error) {
-	switch n.Kind {
-	case "number":
-		f, err := strconv.ParseFloat(n.Text, 64)
-		if err != nil {
-			return nil, runErr(n.At, "%s is no number", n.Text)
-		}
-		return f, nil
-	case "bool":
-		return n.Text == "true", nil
-	case "regexp":
-		re, err := Compile(n.Text, n.Flags)
-		if err != nil {
-			return nil, runErr(n.At, "%v", err)
-		}
-		return re, nil
-	}
-	return n.Text, nil
 }
 
 func (e *env) binary(n *Node) (any, error) {
@@ -239,25 +229,20 @@ func (e *env) member(x any, name string, at Pos) (any, error) {
 // index reads x[k]: an element of a list or a text, or a field.
 func (e *env) index(x, k any, at Pos) (any, error) {
 	i, number := k.(float64)
-	whole := number && i >= 0 && i == math.Trunc(i)
-	switch x := x.(type) {
-	case []any:
-		if whole && int(i) < len(x) {
-			return x[int(i)], nil
-		} else if number {
-			return nil, nil
-		}
-	case string:
-		if rs := []rune(x); whole && int(i) < len(rs) {
-			return string(rs[int(i)]), nil
-		} else if number {
-			return nil, nil
-		}
-	}
 	if s, ok := k.(string); ok {
 		return e.member(x, s, at)
 	}
-	return nil, runErr(at, "%s cannot be read with the key %s", typeOf(x), toString(k))
+	l, ok := x.([]any)
+	if s, text := x.(string); text {
+		l, ok = anys(strings.Split(s, "")), true
+	}
+	switch {
+	case !number || !ok:
+		return nil, runErr(at, "%s cannot be read with the key %s", typeOf(x), toString(k))
+	case i >= 0 && i == math.Trunc(i) && int(i) < len(l):
+		return l[int(i)], nil
+	}
+	return nil, nil
 }
 
 // fileField is a field of the record's file.

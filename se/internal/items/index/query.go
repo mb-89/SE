@@ -277,7 +277,7 @@ func (s *Server) matches(template, text string) ([]Entry, error) {
 	es, err := Query(s.x, template, text)
 	var fe *filter.Error
 	if errors.As(err, &fe) {
-		return nil, refuse(errid.ItemsFilter, fmt.Sprintf(`the filter "%s" cannot be read: column %d: %s`, text, fe.Column, fe.Cause),
+		return nil, msg.Refuse(errid.ItemsFilter, fmt.Sprintf(`the filter "%s" cannot be read: column %d: %s`, text, fe.Column, fe.Cause),
 			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
 	}
 	return es, err

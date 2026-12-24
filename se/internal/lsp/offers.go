@@ -46,13 +46,13 @@ const projectFile = "se.yaml"
 // complete gives the items for the place at in the document uri: what resolve.Complete offers for the port whose value
 // is there. Any other place has none.
 func (o *offers) complete(uri, text string, at position) ([]item, error) {
-	none := []item{}
+	out := []item{}
 	if uri[strings.LastIndexAny(uri, "/\\")+1:] != projectFile {
-		return none, nil
+		return out, nil
 	}
 	key, from, to, ok := connectAt(text, at)
 	if !ok || o.catalog == nil {
-		return none, nil
+		return out, nil
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -63,7 +63,6 @@ func (o *offers) complete(uri, text string, at position) ([]item, error) {
 		}
 		o.names, o.modules = names, modules
 	}
-	out := none
 	for _, v := range resolve.Complete(o.others(text, key), o.names, o.modules, key) {
 		detail := "a standard name"
 		if !strings.Contains(v, "/") {

@@ -441,12 +441,8 @@ func (c *session) request(m message) {
 		for _, f := range p.Folders {
 			c.folders = append(c.folders, &folder{dir: localdoor.PathOf(f.URI)})
 		}
-		if len(p.Folders) == 0 {
-			if dir := localdoor.PathOf(p.Root); dir != "" {
-				c.folders = append(c.folders, &folder{dir: dir})
-			} else if p.Path != "" {
-				c.folders = append(c.folders, &folder{dir: slashed(p.Path)})
-			}
+		if len(p.Folders) == 0 { // an older editor
+			c.folders = []*folder{{dir: cmp.Or(localdoor.PathOf(p.Root), slashed(p.Path))}}
 		}
 		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(localdoor.LSPCapabilities),
 			"serverInfo": map[string]string{"name": "se", "version": c.s.o.Version}})
@@ -593,10 +589,7 @@ func (c *session) publish(sp *space, p string) {
 	if sp == nil {
 		return
 	}
-	uri := c.uris[sp.place.Top+"\x00"+p]
-	if uri == "" {
-		uri = localdoor.URIOf(sp.place.Top, p)
-	}
+	uri := cmp.Or(c.uris[sp.place.Top+"\x00"+p], localdoor.URIOf(sp.place.Top, p))
 	fs := sp.of(p)
 	d := c.docs[uri]
 	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
