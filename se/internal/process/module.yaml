@@ -142,12 +142,18 @@ sentinel:
     level: block
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
+  - name: github.graphql
+    help: "GraphQL hides what a call of GitHub does, so the guard cannot read it. Example: a mutation in a query file closes or merges with no word of it in the line."
+    level: block
+    expectation: each call of GitHub goes through the door as one that the guard can read
+    remedy: call the REST API (gh api repos/OWNER/REPO/...), a gh command or a tool of GitHub
   - name: card.direct-write
     help: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
     expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
   - name: shell.unparsed
-    help: "The guard cannot see what the line runs."
+    help: "The guard cannot see what the line runs, such as in $X push or curl ... | sh. The line runs with a warning; a rule at block still refuses a word that it forbids."
+    level: warn
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that

@@ -91,6 +91,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.github.graphql",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
@@ -155,7 +162,7 @@
  },
  {
   "Key": "guard.shell.unparsed",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""

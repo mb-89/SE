@@ -41,6 +41,9 @@ type Reading struct {
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
 	made     []string // the tags that the line made, for the pushes after it
+	// current gives the branch checked out; nil: not known. touched: the line ran a command that may change it.
+	current func() (string, error)
+	touched bool
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -69,6 +72,8 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 			if i := slices.IndexFunc(h.names, func(n string) bool { return writesTag(g, n, h.made) }); i >= 0 {
 				h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + tagText(h.names[i])
 				out = append(out, h)
+			} else if slices.ContainsFunc(h.names, unread) {
+				out = append(out, h.may("may write a tag"))
 			}
 			continue
 		}
@@ -93,6 +98,8 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		}):
 			h.Cause += ": " + cmd + " writes " + rel + ", the release branch"
 			out = append(out, h)
+		case h.branch == relBranch && rel != "" && mayWrite(h.names, rel):
+			out = append(out, h.may("may write "+rel+", the release branch"))
 		case h.branch == devBranch:
 			i := slices.IndexFunc(defs, func(def string) bool {
 				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
@@ -100,10 +107,24 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 			if i >= 0 {
 				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
 				out = append(out, h)
+			} else if i = slices.IndexFunc(defs, func(def string) bool { return mayWrite(h.names, def) }); i >= 0 {
+				out = append(out, h.may("may write "+defs[i]+", the default branch"))
 			}
 		}
 	}
 	return out
+}
+
+// may gives the hit for a word that the guard cannot read, with what it may do.
+func (h Hit) may(what string) Hit {
+	h.Cause, h.Remedy, h.May = unreadCause(h.words, what), ReadableRemedy, true
+	return h
+}
+
+// mayWrite says whether one of the names that a git command writes, with parts that the guard cannot read, can be the
+// branch b.
+func mayWrite(names []string, b string) bool {
+	return slices.ContainsFunc(names, func(n string) bool { return could(strings.TrimPrefix(n, "refs/heads/"), b) })
 }
 
 // shown gives a text for a person: an ellipsis stands for what the guard cannot read.
@@ -116,9 +137,14 @@ func hasBranch(g sio.VersionControl, b string) bool {
 }
 
 // Read reads a shell line against the entries paths and commands, each simple command with the variables set before
-// it in the line and the known environment env; rel places a path in the repository.
-func Read(line string, env map[string]string, rel func(string) (string, bool), paths, commands []Entry) Reading {
+// it in the line and the known environment env; rel places a path in the repository. current gives the branch checked
+// out, which stands for the commands of the line that only print it.
+func Read(line string, env map[string]string, rel func(string) (string, bool), paths, commands []Entry,
+	current ...func() (string, error)) Reading {
 	rd := Reading{rel: rel, paths: paths, commands: commands}
+	if len(current) > 0 {
+		rd.current = current[0]
+	}
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
@@ -164,7 +190,10 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				}
 			}
 		}
-		words := c.Words
+		words := make([]string, len(c.Words))
+		for i, w := range c.Words {
+			words[i] = rd.resolved(w)
+		}
 		for len(words) > 0 {
 			n, _, ok := assignment(words[0])
 			if !ok {
@@ -189,7 +218,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		var targets []string
 		for _, t := range c.Redirects {
-			if v, ok := expand(t, lookup); ok && !quiet(v) {
+			if v, ok := expand(rd.resolved(t), lookup); ok && !quiet(v) {
 				targets = append(targets, v)
 			}
 		}
@@ -292,12 +321,41 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			continue
 		}
 		for _, e := range rd.commands {
-			if e, ok := e.Meets(args, vars); ok {
-				e.Cause, e.Remedy = shown(e.Cause), shown(e.Remedy)
-				rd.Hits = append(rd.Hits, Hit{Entry: e, words: args})
+			if x, ok := e.Meets(args, vars); ok {
+				x.Cause, x.Remedy = shown(x.Cause), shown(x.Remedy)
+				rd.Hits = append(rd.Hits, Hit{Entry: x, words: args})
+			} else if x, ok := e.meets(args, vars, true); ok {
+				rd.Hits = append(rd.Hits, Hit{Entry: x, words: args}.may("may be what the rule forbids: "+shown(x.Cause)))
 			}
 		}
 	}
+}
+
+// printsBranch are the commands that only print the branch checked out.
+func printsBranch() []string {
+	return []string{"$(git branch --show-current)", "$(git rev-parse --abbrev-ref HEAD)"}
+}
+
+// branchName is a name of a branch that stands in a line as it is.
+var branchName = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+
+// resolved gives the raw word w with the branch checked out in the place of each command that only prints it: the
+// branch the line switched to, else the current one. A line that may change the branch in another way resolves none.
+func (rd *Reading) resolved(w string) string {
+	if !slices.ContainsFunc(printsBranch(), func(c string) bool { return strings.Contains(w, c) }) {
+		return w
+	}
+	b := rd.branch
+	if !rd.moved && !rd.touched && rd.current != nil {
+		b, _ = rd.current()
+	}
+	if !branchName.MatchString(b) || b == "HEAD" {
+		return w
+	}
+	for _, c := range printsBranch() {
+		w = strings.ReplaceAll(w, c, b)
+	}
+	return w
 }
 
 // maxTurns bounds the turns of a loop that the guard reads.
@@ -370,6 +428,10 @@ func (rd *Reading) git(args []string, vars map[string]string) {
 	}
 	if sub == "commit" {
 		rd.Commits = true
+	}
+	if _, ok := switched(sub, rest); !ok && (sub == "checkout" || sub == "switch" || sub == "symbolic-ref" ||
+		sub == "branch" && gitWritesIn(args)) {
+		rd.touched = true
 	}
 	if sub == "tag" && gitWritesIn(args) {
 		if c := landGrammar(sub).read(rest); len(c.plain) > 0 && !c.has("d", "delete") {

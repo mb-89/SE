@@ -87,7 +87,9 @@ func (e *Element) WithSettings(follow func() error) *Element {
 
 // The rules whose check is code of the sentinel; their manifests give the texts.
 const (
-	Outside  = "files.outside"
+	Outside = "files.outside"
+	// GraphQL refuses a call of GitHub's GraphQL: each call of GitHub is one that the guard can read.
+	GraphQL  = "github.graphql"
 	link     = "files.link-outside"
 	handover = "git.handover"
 	home     = "templates.home"
@@ -166,7 +168,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	found := e.verdicts(a, runs, at)
+	found, may := e.verdicts(a, runs, at)
 	if act != nil {
 		found = append([]*msg.Verdict{e.refusal(*act, at)}, found...)
 	}
@@ -181,6 +183,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		}
 		name := v.Guard
 		level, s := e.level(name, sw, at)
+		if level != resolve.LevelBlock && may[v] { // a word that cannot be read holds only for a rule at block
+			continue
+		}
 		switch level {
 		case resolve.LevelOff:
 			from := "default, by se"
@@ -216,6 +221,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			warns[0].Reason += "\n" + v.Reason
 		}
 		return []msg.Message{warns[0]}, nil
+	}
+	if len(offs) == 0 {
+		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}
 	return []msg.Message{offs[0]}, nil
 }
@@ -257,15 +265,22 @@ func simple(a *msg.Action, env map[string]string) []shell.Run {
 }
 
 // verdicts gives the refusals of the rules the action meets with its simple commands runs, in order: every shell rule that refuses the line (SH1.3),
-// then each pattern that a simple command matches, then what the line reader finds: one per rule.
-func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
-	var out []*msg.Verdict
+// then each pattern that a simple command matches, then what the line reader finds: one per rule. may marks the
+// verdicts that hold by a word which the guard cannot read; they come last.
+func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) (out []*msg.Verdict, may map[*msg.Verdict]bool) {
 	seen := map[string]bool{}
-	add := func(x line.Entry) {
-		if !seen[x.Rule] {
-			seen[x.Rule] = true
-			out = append(out, e.refusal(x, at))
+	may = map[*msg.Verdict]bool{}
+	var unread []line.Entry
+	add := func(x line.Entry, unsure bool) {
+		if seen[x.Rule] {
+			return
 		}
+		seen[x.Rule] = true
+		v := e.refusal(x, at)
+		if unsure {
+			v.Remedy, may[v] = x.Remedy, true
+		}
+		out = append(out, v)
 	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
@@ -284,14 +299,27 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 				}
 			}
 			if ok {
-				add(x)
+				add(x, false)
 			}
 		}
 	}
-	for _, x := range e.read(a, at) {
-		add(x)
+	for _, r := range runs {
+		switch call, whole := shell.GraphQL(r.Words); {
+		case call:
+			add(line.Entry{Rule: GraphQL, Cause: r.Words[0] + " calls GitHub's GraphQL, which the guard does not read"}, false)
+		case whole:
+			unread = append(unread, line.Entry{Rule: GraphQL, Remedy: line.ReadableRemedy,
+				Cause: "the guard cannot read the endpoint of gh api, which may be graphql"})
+		}
 	}
-	return out
+	sure, unsure := e.read(a, at)
+	for _, x := range sure {
+		add(x, false)
+	}
+	for _, x := range slices.Concat(unread, unsure) {
+		add(x, true)
+	}
+	return out, may
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
