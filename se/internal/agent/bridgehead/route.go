@@ -32,16 +32,13 @@ func Caught(event string) bool {
 		"UserPromptSubmit", "UserPromptExpansion"}, event)
 }
 
-// Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
-// files port of the status band's feed (AB5; nil: no feed is written), the guide of its chats (AB1.4), and Prompt,
-// which gives what SE says to a typed prompt (where /se-config went, the open looks); false or nil: the
-// prompt is the agent's alone.
+// Place is what the route needs of the workspace of an event.
 type Place struct {
 	Top   string // the top folder of the workspace
 	Hub   sio.Hub
 	Files start.Reader
-	Notes typed.Notes
-	Feed  *statusbar.Writer
+	Notes typed.Notes       // in its state folder
+	Feed  *statusbar.Writer // of the status band (AB5); nil: no feed is written
 	// Clock says how old the state is that a session start gives back; nil: nobody says it.
 	Clock interface{ Now() time.Time }
 	Guide *agent.Guide // the step context of the workspace's chats (AB1.4); nil: given at each session start only
@@ -53,7 +50,8 @@ type Place struct {
 	Foreign func(a *msg.Action) *msg.Verdict
 	// Mark reads the mark of the backlog on a page; nil: no call is judged for it.
 	Mark doors.Reader
-
+	// Prompt gives what SE says to a typed prompt, such as where /se-config went and the open looks; false or nil: the prompt is the
+	// agent's alone.
 	Prompt func(chat, prompt string) (string, bool)
 	// Used hears the name of each typed command that SE answers, for the op log; nil: nobody.
 	Used func(name string)

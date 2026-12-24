@@ -120,16 +120,25 @@ func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
 	if err == nil {
 		err = h.Write(EventsName, s)
 	}
-	a := with(p.work(ev, env), identify(ev, env, p.Files))
+	a := p.work(ev, env)
 	if ev.Kind != "session-start" {
 		return a
+	}
+	src := source(ev)
+	if src != "compact" && !start.BarShows(ev.Dialect, env, p.Files) { // who SE is, where its status bar does not show it (AB1.3)
+		id := start.Identify(releases.This(), sio.Home(env)+"/.se", p.Files)
+		a = with(a, sio.Answer{Event: ev.Kind, Notice: id.Notice, Context: id.Context})
 	}
 	// No hub: the start still identifies (DEC-U84), and says that SE does not know the project yet.
 	if p.Hub == nil && p.project() {
 		a = with(a, unfinished("SessionStart", noHub, ev))
 	}
 	if err == nil { // the hub takes what the session says, so it can say what it knows
-		a = with(with(a, p.restate(ev, env)), p.guide(ev))
+		if src == "compact" || src == "resume" { // the state, which the context lost (AB4.3 D1)
+			lines, _ := doors.Restate(h, src, env["SE_PACKAGE"], p.Clock)
+			a = with(a, sio.Answer{Context: strings.Join(lines, "\n")})
+		}
+		a = with(a, p.guide(ev))
 	}
 	if p.Files != nil {
 		if b, err := p.Files.Read(sio.ProjectFile); err == nil && sio.MarkOf(b) == sio.Unmarked {
@@ -257,18 +266,6 @@ func project(fs start.Reader) bool {
 	return fs != nil && sio.IsProject(fs)
 }
 
-// identify gives the identity of SE for a session start (AB1.3): nothing where SE's status bar shows or after a
-// compaction; else the notice for the person and the context for the agent.
-func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
-	a := sio.Answer{Event: ev.Kind}
-	if ev.Kind != "session-start" || source(ev) == "compact" || start.BarShows(ev.Dialect, env, fs) {
-		return a
-	}
-	id := start.Identify(releases.This(), sio.Home(env)+"/.se", fs)
-	a.Notice, a.Context = id.Notice, id.Context
-	return a
-}
-
 // source gives the source of a session start: startup, resume, clear or compact.
 func source(ev sio.Event) string {
 	var m struct {
@@ -276,19 +273,6 @@ func source(ev sio.Event) string {
 	}
 	_ = json.Unmarshal(ev.Raw, &m)
 	return m.Source
-}
-
-// restate gives SE's state for the session start after a compaction or a resume (AB4.3 D1); none for any other source.
-func (p Place) restate(ev sio.Event, env map[string]string) (a sio.Answer) {
-	src := source(ev)
-	if src != "compact" && src != "resume" {
-		return a
-	}
-	if h, err := p.Hub.Port(Instance); err == nil {
-		lines, _ := doors.Restate(h, src, env["SE_PACKAGE"], p.Clock)
-		a.Context = strings.Join(lines, "\n")
-	}
-	return a
 }
 
 // guide gives the step context of the event (AB1.4): at a session start, and at a prompt whose step changed in the
