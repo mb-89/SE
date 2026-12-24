@@ -240,7 +240,7 @@ func TestHookOfARealPush(t *testing.T) {
 	run := func(env []string, name string, args ...string) (string, error) {
 		c := exec.Command(name, args...)
 		c.Dir = proj
-		c.Env = append(append(os.Environ(), "CLAUDECODE=", "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com"), env...)
+		c.Env = append(append(os.Environ(), "CLAUDE_CODE_SESSION_ID=", "CLAUDE_CODE_CHILD_SESSION=", "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com"), env...)
 		b, err := c.CombinedOutput()
 		return string(b), err
 	}

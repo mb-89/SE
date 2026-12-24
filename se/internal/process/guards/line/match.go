@@ -41,13 +41,13 @@ const (
 
 // Match says whether the simple command args, with the variables vars in force, is the command m names: the program,
 // then the first word as the first argument that is no option (git's subcommand after git's own options), then each
-// later word in order anywhere after it. A program * is each one that does more than show its words (shows). `-c <key>` after git is a
+// later word in order anywhere after it. A program * is git, and each one that has git among its words and does more than show them (shows). `-c <key>` after git is a
 // setting git gets for the command, and `NAME=` after git a variable that the line empties for it; both do nothing to a command
 // that runs no hook (hookless). target is the {dev} or {release} of m; whether the command writes that is for Standing to find. rest are the arguments
 // after the last word of m: {args} in a cause or a remedy.
 func Match(m string, args []string, vars map[string]string) (ok bool, target string, rest []string) {
 	words := strings.Fields(m)
-	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] && (words[0] != "*" || shows(args)) {
+	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] && (words[0] != "*" || shows(args) || !holdsGit(args)) {
 		return false, "", nil
 	}
 	rest, words = args[1:], words[1:]
@@ -114,6 +114,11 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 // hookless says whether the command sub of git runs none of SE's hooks. One that the guard does not know can be an alias of a push.
 func hookless(sub string) bool {
 	return gitReads(sub) || oneOf("add branch checkout fetch remote reset restore switch", sub)
+}
+
+// holdsGit says whether a word of args is the program git: --no-verify of another program, such as cargo publish, is none of ours.
+func holdsGit(args []string) bool {
+	return slices.ContainsFunc(args, func(a string) bool { return shell.Program(a) == "git" })
 }
 
 // shows says whether the program of args only shows or searches the words it gets, so that a word there does nothing.

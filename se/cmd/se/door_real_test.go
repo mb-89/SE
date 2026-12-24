@@ -25,7 +25,7 @@ func TestRealThePromptOpensToThePersonAlone(t *testing.T) {
 	if err := os.WriteFile(ask, []byte("cd '"+r.proj+"'\nprintf 'y\\n' | script -qec \"'"+r.se+"' cfg set guard.git.force-push warn --project --why test\" /dev/null > '"+said+".tmp' 2>&1\nmv '"+said+".tmp' '"+said+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	const unmarked = "env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID "
+	const unmarked = "env -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_CHILD_SESSION "
 	for _, c := range []struct {
 		who, line string
 		opens     bool
@@ -35,7 +35,7 @@ func TestRealThePromptOpensToThePersonAlone(t *testing.T) {
 	} {
 		_ = os.Remove(said)
 		cmd := exec.Command("sh", "-c", c.line)
-		cmd.Env = append(r.env, "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=s-1")
+		cmd.Env = append(r.env, "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=s-1", "CLAUDE_CODE_CHILD_SESSION=1")
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}

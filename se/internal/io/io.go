@@ -478,6 +478,10 @@ type Caller struct {
 	Within bool
 }
 
+// Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
+// extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
+func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
+
 // Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
 func (c Caller) Said() string {
 	if c.By == "agent" || c.Within {

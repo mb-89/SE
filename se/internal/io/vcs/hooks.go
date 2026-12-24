@@ -9,9 +9,6 @@ import (
 	"se/internal/io/files"
 )
 
-// AgentVar is the variable that Claude Code sets in the shell of the agent. A hook of SE judges only where it is set.
-const AgentVar = "CLAUDECODE"
-
 // mark begins the second line of each hook that SE writes.
 const mark = "# This hook is SE's"
 

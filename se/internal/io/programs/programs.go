@@ -284,7 +284,7 @@ func (r Real) Detach(args []string) error {
 // sessionVars are the variables that say which session of Claude Code a program runs in, and on which surface. An agent that
 // gets them passes for that session: SE would keep its work under the wrong chat, and show it the band of another surface.
 func sessionVars() []string {
-	return []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT"}
+	return append(sio.Marks(), "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")
 }
 
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument

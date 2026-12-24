@@ -13,8 +13,9 @@ import (
 //
 // serves: F64.a
 func TestWhoActs(t *testing.T) {
-	const mark, session = "CLAUDECODE", "CLAUDE_CODE_SESSION_ID"
-	editor := map[string]string{"TERM_PROGRAM": "vscode", "PATH": "/bin"}
+	const mark, session = "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID"
+	editor := map[string]string{"TERM_PROGRAM": "vscode", "CLAUDECODE": "1", // its extension sets it there
+		"PATH": "/bin"}
 	for name, c := range map[string]struct {
 		own    map[string]string
 		above  []map[string]string

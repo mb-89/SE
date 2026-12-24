@@ -93,7 +93,7 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !c.person {
-				x.Env = map[string]string{"CLAUDECODE": "1"}
+				x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
 			}
 			before := at.Refs["main"]
 			a := Push(x, schema(), "")

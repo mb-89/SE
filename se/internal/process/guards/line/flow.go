@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/process/guards/shell"
 )
 
@@ -98,7 +99,7 @@ var recordForm = regexp.MustCompile(`(?m)(?:^|["']|\\n)(SE-[A-Z][A-Za-z-]*[ \t]*
 // a shell with a script, which can hold either. What a shell runs with -c is a command of its own here.
 func Unmasks(words []string, vars map[string]string) bool {
 	gone := func(n string) bool { v, set := vars[n]; return set && v == "" }
-	if len(words) == 0 || !gone("CLAUDECODE") && !gone("CLAUDE_CODE_SESSION_ID") {
+	if len(words) == 0 || !slices.ContainsFunc(sio.Marks(), gone) {
 		return false
 	}
 	switch p := shell.Program(words[0]); {
