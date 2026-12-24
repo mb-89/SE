@@ -61,14 +61,13 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `items/index/watch.go run: src.Close` | nothing wrong | It ends a watch. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
-| `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
+| `land/confirm.go repoOf: remoteOf` | the project is not on GitHub | The release asks the person in a terminal then, and names no address of its notes. |
 | `land/dev.go chatRules: in.Get` | nothing wrong | The push stopped before at settings that do not read. |
-| `land/prepush.go releaseBranch: Get` | release is the release branch | The caller warns that the settings do not read. |
-| `land/publish.go page: o.x.VCS.Remotes` | the page has no address | Only a line of the answer rests on it. |
+| `land/prepush.go PrePush: ofProject` | release is the release branch | It warns that the settings do not read. |
+| `land/publish.go page: remoteOf` | the page has no address | Only a line of the answer rests on it. |
 | `land/publish.go target: at.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.Rel` | the folder is outside the project | The question is just that: the error is the answer. |
 | `land/publish.go target: x.Files.RemoveAll` | nothing wrong | It tidies the temp folder. The next release empties it first, and stops when it cannot. |
-| `land/release.go notesAt: x.VCS.Remotes` | the notes have no address | Only a line of the answer rests on it. |
 | `land/send.go unproven: x.VCS.DefaultBranch` | the whole history goes out | It is the strict side: SE looks at each yes of the branch. |
 | `land/send.go unproven: x.VCS.Tip` | the whole history goes out | It is the strict side: SE looks at each yes of the branch. |
 | `land/tree.go onBranch: g.Tips` | no branch holds the commit | It is the strict side: the push stops, and names the way to keep the commit. |

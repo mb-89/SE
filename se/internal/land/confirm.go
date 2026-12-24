@@ -164,18 +164,15 @@ func ask(x sio.IO, version, branch, dev, remote string, items []string, way stat
 		return cli.Fail(errid.StateWrite, "cannot write "+vc.AskPath(id)+" ("+err.Error()+")", "se release again")
 	}
 	way.At = dev
-	unwritten := func(err error) cli.Answer {
-		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
-	}
 	if err := mark(x, way); err != nil {
-		return unwritten(err)
+		return noMark(err, "se release")
 	}
 	if err := x.VCS.Checkout(dev); err != nil {
 		return cli.Fail(errid.VcGit, "cannot check out "+dev+" ("+gitwords.Line(err)+")", "se release again")
 	}
 	way.Making = "release " + version + ": every check passed"
 	if err := mark(x, way); err != nil {
-		return unwritten(err)
+		return noMark(err, "se release")
 	}
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
 	c, err := x.VCS.CommitEmpty(way.Making, sio.Trailers{{Key: vc.TrailerStep, Value: step},
@@ -207,14 +204,7 @@ func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.C
 
 // repoOf gives owner/name on GitHub of the remote that a release goes to; "" for none.
 func repoOf(x sio.IO, remote string) string {
-	rs, err := x.VCS.Remotes()
-	if err != nil {
-		return ""
-	}
-	for _, r := range rs {
-		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
-			return repo
-		}
-	}
-	return ""
+	r, _ := remoteOf(x.VCS, remote)
+	repo, _ := sio.RepoOf(r.URL)
+	return repo
 }

@@ -45,12 +45,7 @@ func majorSince(x sio.IO) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	last := ""
-	for _, t := range tags {
-		if v, ok := semver(t.Name); ok && (last == "" || less(mustSemver(last), v)) {
-			last = t.Name
-		}
-	}
+	last := newest(tags)
 	if last == "" {
 		return time.Time{}, nil
 	}

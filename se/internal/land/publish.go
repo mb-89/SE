@@ -74,8 +74,7 @@ func (o *outgoing) open(places []string) *cli.Answer {
 	for _, p := range places {
 		t, err := o.target(p)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+p+": "+gitwords.Line(err), "correct "+placesKey+", or make the place answer, then se release")
-			return &a
+			return halt(cli.Refuse(errid.LandPublishPlace, "no release to the place "+p+": "+gitwords.Line(err), "correct "+placesKey+", or make the place answer, then se release"))
 		}
 		o.targets = append(o.targets, t)
 	}
@@ -154,12 +153,10 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	at := func(id string) *cli.Answer {
 		way.At = id
 		if err := mark(x, way); err != nil {
-			a := cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
-			return &a
+			return halt(noMark(err, "se release"))
 		}
 		if err := x.VCS.Checkout(id); err != nil {
-			a := cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+gitwords.Line(err)+")", "se release again")
-			return &a
+			return halt(cli.Refuse(errid.LandCheckout, "cannot check out "+id[:min(7, len(id))]+" ("+gitwords.Line(err)+")", "se release again"))
 		}
 		return nil
 	}
@@ -167,8 +164,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	if o.pages != "" {
 		diff, err := x.VCS.Changed(dev + ".." + tip)
 		if err != nil {
-			a := cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+gitwords.Line(err)+")", "se release again")
-			return &a
+			return halt(cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+gitwords.Line(err)+")", "se release again"))
 		}
 		apart = slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releases) })
 	}
@@ -208,8 +204,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	for _, t := range o.targets { // a place that is not SE's takes nothing, and each file arrives as it is
 		changed, err := t.Takes(o.release)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+gitwords.Line(err), "do that, or correct "+placesKey+", then se release")
-			return &a
+			return halt(cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+gitwords.Line(err), "do that, or correct "+placesKey+", then se release"))
 		}
 		for _, dir := range changed {
 			o.changed = append(o.changed, dir+" of "+t.Name())
@@ -219,8 +214,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 }
 
 func stop(cause, remedy string) *cli.Answer {
-	a := cli.Refuse(errid.LandPublishBuild, cause, remedy)
-	return &a
+	return halt(cli.Refuse(errid.LandPublishBuild, cause, remedy))
 }
 
 // run runs the build of the project. What it makes is no work to commit, so Git has to ignore it.
@@ -237,8 +231,7 @@ func (o *outgoing) run() *cli.Answer {
 	}
 	untracked, changed, err := local(o.x.VCS)
 	if err != nil {
-		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se release again")
-		return &a
+		return halt(cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se release again"))
 	}
 	if made := append(untracked, changed...); len(made) > 0 {
 		return stop("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
@@ -267,7 +260,6 @@ func (o *outgoing) private() *cli.Answer {
 	if len(o.urls) == 0 {
 		return nil
 	}
-	again := "se release"
 	list, err := privacy.PrivateList(o.x)
 	texts := []private.Text{{At: "the notes of the release", Body: o.release.Notes}}
 	for _, part := range []struct {
@@ -285,15 +277,12 @@ func (o *outgoing) private() *cli.Answer {
 			err = list.Send(u, texts)
 		}
 	}
-	return refused(err, again)
+	return refused(err, "se release")
 }
 
 // line tells the person what goes where.
 func (o *outgoing) line() string {
-	files := "1 file"
-	if n := len(o.release.Artifacts); n != 1 {
-		files = fmt.Sprintf("%d files", n)
-	}
+	files := many(len(o.release.Artifacts), "file", "files")
 	if o.release.WithPages {
 		files += ", pages " + o.release.Version + " and " + pub.DevPages + ","
 	}
@@ -336,9 +325,7 @@ func (o *outgoing) again() string {
 // page names the command with which a person makes the page of the release on GitHub: SE itself writes nothing there but
 // with Git.
 func (o *outgoing) page(a cli.Answer, remote string) cli.Answer {
-	rs, _ := o.x.VCS.Remotes()
-	github := slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == remote && private.HostOf(r.URL) == "github.com" })
-	if github && len(o.release.Artifacts) > 0 {
+	if r, _ := remoteOf(o.x.VCS, remote); private.HostOf(r.URL) == "github.com" && len(o.release.Artifacts) > 0 {
 		a.Result += "; for a page of the release on GitHub a person runs gh release create " + o.release.Version + " " +
 			path.Clean(filepath.ToSlash(o.artifacts)) + "/* --verify-tag --notes-from-tag"
 	}
@@ -350,15 +337,13 @@ func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
 	if remote == "" {
 		return nil
 	}
-	rs, err := o.x.VCS.Remotes()
-	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == remote })
+	r, err := remoteOf(o.x.VCS, remote)
 	var far []sio.Tag
-	if err == nil && i >= 0 {
-		far, err = o.x.VCS.RemoteTags(rs[i].URL)
+	if err == nil && r.Name != "" {
+		far, err = o.x.VCS.RemoteTags(r.URL)
 	}
 	if err != nil {
-		a := cli.Refuse(errid.LandRemoteSilent, "cannot read the tags of "+remote+" ("+gitwords.Line(err)+")", "make it answer, then se release")
-		return &a
+		return halt(cli.Refuse(errid.LandRemoteSilent, "cannot read the tags of "+remote+" ("+gitwords.Line(err)+")", "make it answer, then se release"))
 	}
 	same := func(g sio.Tag) bool {
 		return g.Name == last && slices.ContainsFunc(tags, func(h sio.Tag) bool { return h.Name == last && h.ID == g.ID })
@@ -366,8 +351,7 @@ func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
 	if slices.ContainsFunc(far, same) {
 		return nil
 	}
-	a := cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+remote+" "+last+", then se release in a terminal")
-	return &a
+	return halt(cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+remote+" "+last+", then se release in a terminal"))
 }
 
 // told gives the notes of a release as a page: the notes of its commits and the lines of its report.
@@ -394,8 +378,7 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 	for _, p := range o.targets {
 		there, err := p.Has(last)
 		if err != nil {
-			a := cli.Refuse(errid.LandPublishPlace, "cannot read the place "+p.Name()+": "+gitwords.Line(err), "make it answer, then se release")
-			return &a
+			return halt(cli.Refuse(errid.LandPublishPlace, "cannot read the place "+p.Name()+": "+gitwords.Line(err), "make it answer, then se release"))
 		}
 		if !there {
 			lack = append(lack, p)
@@ -409,8 +392,7 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 		return no
 	}
 	if o.agent {
-		a := cli.Refuse(errid.LandPublishPlace, last+" is released, but not published to "+strings.Join(o.names(), ", "), o.again())
-		return &a
+		return halt(cli.Refuse(errid.LandPublishPlace, last+" is released, but not published to "+strings.Join(o.names(), ", "), o.again()))
 	}
 	before, since := lastTag(slices.DeleteFunc(slices.Clone(tags), func(g sio.Tag) bool { return g.ID == log[0].ID }), log)
 	var rec struct {
@@ -422,8 +404,7 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 	}
 	promised, no := wants(x, before)
 	if err = errors.Join(err, yaml.Unmarshal(b, &rec), no); err != nil {
-		a := stopped(err, "read what "+last+" says")
-		return &a
+		return halt(stopped(err, "read what "+last+" says"))
 	}
 	if no := o.make(last, told(last, notes(since, promised), rec.Report), dev, tip, way); no != nil {
 		return no

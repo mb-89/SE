@@ -42,8 +42,13 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
-	if no := unread(x, schema, strings.TrimSuffix("se push --bump "+bump, " --bump ")); no != nil {
+	again := strings.TrimSuffix("se push --bump "+bump, " --bump ")
+	if no := unread(x, schema, again); no != nil {
 		return *no
+	}
+	file, err := setting(x, schema, VersionKey)
+	if err != nil {
+		return *noSettings(err, again)
 	}
 	work, err := x.VCS.Branch()
 	if err != nil {
@@ -57,7 +62,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	case no != nil:
 		return noFlow(no)
 	case flow:
-		return pushCard(x, schema, work, main, remote, bump)
+		return pushCard(x, schema, work, main, remote, file, bump)
 	case work == main:
 		return cli.Refuse(errid.VcBranchDefault, "on "+main+": no work branch to push", "se push on the work branch")
 	}
@@ -75,10 +80,6 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
 		return stuck(main, err, "se push")
-	}
-	file, err := versionFile(x, schema)
-	if err != nil {
-		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
 	}
 	number, stop := raise(x, file, work, base, bump)
 	if stop != nil {
@@ -111,15 +112,13 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 		at, err = g.Meet(to.base, tip)
 	}
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		a := cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again")
-		return false, &a
+		return false, halt(cli.Fail(errid.VcGit, "cannot read "+work+" ("+gitwords.Line(err)+")", "se push again"))
 	}
 	if at == "" || at != tip {
 		to.from = at
 		return false, nil
 	}
-	a := cli.Refuse(errid.LandNothing, "nothing to push: "+work+" has no commit that "+to.main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push")
-	return true, &a
+	return true, halt(cli.Refuse(errid.LandNothing, "nothing to push: "+work+" has no commit that "+to.main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push"))
 }
 
 // aside runs do, which merges work onto the commit base, with the tracked changes that are not committed put aside: the
@@ -130,7 +129,7 @@ func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.An
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se push again")
 	}
 	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work, main), Aside: dirty}); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
+		return noMark(err, "se push")
 	}
 	if len(dirty) > 0 {
 		if err := x.VCS.Stash(); err != nil {
@@ -139,11 +138,7 @@ func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.An
 	}
 	a := do(untracked)
 	if a.Kind == cli.Done && len(dirty) > 0 {
-		stay := "1 file stays"
-		if len(dirty) > 1 {
-			stay = fmt.Sprintf("%d files stay", len(dirty))
-		}
-		a.Result += "; " + stay + " uncommitted: " + testsel.Brief(dirty)
+		a.Result += "; " + many(len(dirty), "file stays", "files stay") + " uncommitted: " + testsel.Brief(dirty)
 	}
 	return a
 }
@@ -182,8 +177,7 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 				to.main, to.main, to.remote, to.main, to.remote, to.main, to.main)
 		}
 	}
-	a := cli.Refuse(errid.LandRemoteRefused, "not pushed, "+to.main+" is as before: "+cause, fix)
-	return &a
+	return halt(cli.Refuse(errid.LandRemoteRefused, "not pushed, "+to.main+" is as before: "+cause, fix))
 }
 
 // stuck answers that a branch cannot move: another working tree holds it, or git failed.
@@ -195,9 +189,9 @@ func stuck(branch string, err error, again string) cli.Answer {
 	return cli.Fail(errid.VcGit, "cannot move "+branch+" ("+gitwords.Line(err)+")", again+" again")
 }
 
-// merged merges the committed work branch onto the dev branch and checks the merge, with a working tree that holds no
-// tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
-// work branch back.
+// merged merges the committed work branch onto the dev branch at to.base, with the push number and the chat settings in the trailers of the
+// merge, and checks the merged tree, with a working tree that holds no tracked change. It answers what the checks found and the merge
+// commit, and leaves that commit checked out: inTree puts the work branch back.
 func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
 	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
 	if err != nil {
@@ -211,7 +205,8 @@ func merged(x sio.IO, schema state.Schema, work string, to target, untracked []s
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
-	if id, done, err := over(x.VCS, to.base, work, mergeMessage(work, to.main), trailers); done && err != nil {
+	id, done, err := over(x.VCS, to.base, work, mergeMessage(work, to.main), trailers)
+	if done && err != nil {
 		return cli.Fail(errid.VcGit, "cannot check out the merge of "+work+" ("+gitwords.Line(err)+")", "se push again"), ""
 	} else if done {
 		return checked(x, work, to, id, untracked)
@@ -221,7 +216,16 @@ func merged(x sio.IO, schema state.Schema, work string, to target, untracked []s
 				"move the untracked files that "+to.main+" also holds out of the way, then se push"),
 			""
 	}
-	return gate(x, work, to, trailers, untracked)
+	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work, to.main), trailers)
+	switch {
+	case err != nil:
+		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+gitwords.Line(err)+")", "se push again"), ""
+	case len(conflicts) > 0:
+		return cli.Refuse(errid.VcConflict, "merge conflict with "+to.main+" in "+strings.Join(conflicts, ", "),
+				"merge "+to.main+" into "+work+", solve the conflicts"+joinVersion(conflicts, to.version)+", commit, then se push"),
+			""
+	}
+	return checked(x, work, to, id, untracked)
 }
 
 // pushDev pushes the checked merge of the work branch to the dev branch.
@@ -234,8 +238,7 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 		if err := x.VCS.FastForward(to.main, id); err != nil {
 			return stuck(to.main, err, "se push")
 		}
-		a.Result = fmt.Sprintf("merged %.6s into %s", id, to.main) +
-			strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main)) + "; no remote, so nothing is pushed"
+		a.Result = fmt.Sprintf("merged %.6s into %s%s; no remote, so nothing is pushed", id, to.main, a.Result)
 		return a
 	}
 	if no := to.publish(x, id); no != nil {
@@ -245,24 +248,8 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 		no := stuck(to.main, err, "se push")
 		a = a.Warn(to.main+" here stays behind "+to.remote+"/"+to.main+": "+no.Note.Cause, no.Note.Remedy)
 	}
+	a.Result = fmt.Sprintf("pushed %.6s to %s%s", id, to.main, a.Result)
 	return a
-}
-
-// gate merges work into HEAD (to.base, the commit of to.main) with the trailers, then checks the merged tree and runs its
-// affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
-// files but the untracked ones. It answers the push's answer and the merge commit.
-func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	main := to.main
-	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work, main), trailers)
-	switch {
-	case err != nil:
-		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+gitwords.Line(err)+")", "se push again"), ""
-	case len(conflicts) > 0:
-		return cli.Refuse(errid.VcConflict, "merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
-				"merge "+main+" into "+work+", solve the conflicts"+joinVersion(conflicts, to.version)+", commit, then se push"),
-			""
-	}
-	return checked(x, work, to, id, untracked)
 }
 
 // over makes the merge of a push with the shortcut of the real Git (vcs.Real.MergeOver); done is false where it has none.
@@ -313,7 +300,8 @@ func goesOut(x sio.IO, s checks.Sends, chat, then string) (stop, warns []cli.Not
 	return stop, warns
 }
 
-// checked checks the merge commit id, which is checked out, as gate says.
+// checked checks the tree of the merge commit id, which is checked out, and runs its affected tests. With no tracked change in the working
+// tree, the files the merge commit changes are the changed files but the untracked ones. It answers what they gave and the commit.
 func checked(x sio.IO, work string, to target, id string, untracked []string) (cli.Answer, string) {
 	main, base := to.main, to.base
 	changed, err := x.VCS.Changed(base + ".." + id) // of the commits: the tree had no other change when the push began
@@ -359,9 +347,9 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	case err != nil:
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
-	said, own, notes, no := tested(x, main, work, base, id, changed)
+	said, own, red, notes, no := tested(x, main, work, base, id, changed)
 	notes = append(notes, warns...)
-	stop = append(stop, blocking(lost)...)
+	stop = append(stop, bySeverity(lost, "critical", "error")...)
 	if unseen > 0 {
 		cause, remedy := checks.NotCompared(unseen, to.remote)
 		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
@@ -373,7 +361,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
 	if len(r.Blocking) > 0 {
-		stop = append(stop, blocking(r.Blocking)...)
+		stop = append(stop, bySeverity(r.Blocking, "critical", "error")...)
 		details = append(details, fmt.Sprintf("findings=%d", len(r.Blocking)))
 		for _, f := range r.Blocking {
 			if d := "rule=" + f.Rule; !slices.Contains(details, d) {
@@ -381,7 +369,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 			}
 		}
 	}
-	stop = append(stop, own.stop...)
+	stop = append(stop, red...)
 	switch {
 	case no != nil && no.Kind == cli.Refusal:
 		stop, details = append(stop, no.Note), append(details, no.Details...)
@@ -396,7 +384,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	if len(stop) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
-	a := cli.Result(line(id, main, r, said) + own.line)
+	a := cli.Result(line(r, said) + own)
 	if r.Waits != "" {
 		a = a.Warn(r.Waits, "the person reads them with the work; the bless of the card is the yes, or se fits --yes")
 	}
@@ -457,34 +445,30 @@ func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
 	}), err
 }
 
-// ownTests is what the test command of the project gave: a line for the answer, or what stops the push.
-type ownTests struct {
-	line string
-	stop []cli.Note
-}
-
 // tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, compares
 // the code with the elements when that is a green point, and answers what the push says of them, or why they do not let it
-// through.
-func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
-	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
+// through. own is the line on the test command of the project, and red what stops the push beside no.
+func tested(x sio.IO, main, work, base, id string, changed []string) (said, own string, red, notes []cli.Note, no *cli.Answer) {
+	stop := func(a cli.Answer) (string, string, []cli.Note, []cli.Note, *cli.Answer) {
+		return said, own, red, nil, &a
+	}
 	command, err := testsel.Command(x)
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot read which command runs the project's tests ("+err.Error()+")", "se state says what is wrong with the process; then se push again"))
 	}
 	code := "" // the code on which the command passed
 	if command != "" {
-		ran, on, red, err := testsel.RunCommand(x, command)
+		ran, on, failed, err := testsel.RunCommand(x, command)
 		code = on
 		switch {
 		case err != nil:
 			return stop(cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
-		case red != nil:
-			own.stop = []cli.Note{{Cause: red.Cause, Remedy: red.Remedy + ", commit, then se push"}}
+		case failed != nil:
+			red = []cli.Note{{Cause: failed.Cause, Remedy: failed.Remedy + ", commit, then se push"}}
 		case ran:
-			own.line = ", the project's tests pass (" + command + ")"
+			own = ", the project's tests pass (" + command + ")"
 		default:
-			own.line = ", the project's tests passed on this code before (" + command + ")"
+			own = ", the project's tests passed on this code before (" + command + ")"
 		}
 	}
 	run, err := testsel.Select(x, base, changed, id)
@@ -512,7 +496,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if len(run.OverTime) > 0 {
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
-	passed := command != "" && len(own.stop) == 0
+	passed := command != "" && len(red) == 0
 	listed, err := testsel.Checks(x, changed, testsel.WithChange, testsel.WithPush)
 	if err != nil {
 		return stop(cli.Refuse(errid.TestselFailed, "cannot run the checks of the project ("+err.Error()+")", "correct "+testsel.ListPath+", then se push"))
@@ -521,7 +505,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 		said += ", " + l
 	}
 	for _, n := range listed.Red {
-		own.stop = append(own.stop, cli.Note{Cause: n.Cause, Remedy: n.Remedy + ", commit, then se push"})
+		red = append(red, cli.Note{Cause: n.Cause, Remedy: n.Remedy + ", commit, then se push"})
 	}
 	green, told, err := testsel.GreenPoint(x, run, changed, passed)
 	if id, cause, remedy, ok := api.AsRefusal(err); ok { // as of a process model that does not load
@@ -530,12 +514,8 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))
 	}
-	own.stop = append(own.stop, blocking(green)...)
-	for _, f := range green {
-		if f.Severity == "warning" {
-			told = append(told, cli.Note{Cause: "warning " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
-		}
-	}
+	red = append(red, bySeverity(green, "critical", "error")...)
+	told = append(told, bySeverity(green, "warning")...)
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
 		if passed {
@@ -546,32 +526,28 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 				told = append(told, *moved)
 			}
 		}
-		return said, own, append(run.Quiet(), told...), nil
+		return said, own, red, append(run.Quiet(), told...), nil
 	case len(run.Stopped) > 0: // nobody knows whether the tests pass
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.Stopped, "; ")+" (on the merged tree)",
 			"merge "+main+" into "+work+", make se test run them, or name the command that runs them: "+testsel.SetCommand+"; commit, then se push"))
 	case why != "":
-		return said, own, append(append(run.Quiet(), cli.Note{Cause: why, Remedy: testsel.SetCommand}), told...), nil
+		return said, own, red, append(append(run.Quiet(), cli.Note{Cause: why, Remedy: testsel.SetCommand}), told...), nil
 	}
-	return said, own, append(run.Notes, told...), nil
+	return said, own, red, append(run.Notes, told...), nil
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of
 // the selection, and "no error finding" (an open error finding refuses the push).
-func line(id, main string, r checks.Report, said string) string {
-	s := fmt.Sprintf("pushed %.6s to %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
+func line(r checks.Report, said string) string {
+	s := fmt.Sprintf(": checks %d error", checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
 	var warned []string
 	for _, f := range r.Found {
 		if f.Severity == "warning" {
 			warned = append(warned, f.Rule+" in "+at(f))
 		}
 	}
-	switch len(warned) {
-	case 0:
-	case 1:
-		s += ", 1 warning (" + warned[0] + ")"
-	default:
-		s += fmt.Sprintf(", %d warnings (%s)", len(warned), testsel.Brief(warned))
+	if len(warned) > 0 {
+		s += ", " + many(len(warned), "warning", "warnings") + " (" + testsel.Brief(warned) + ")"
 	}
 	return s + said + ", no error finding"
 }
@@ -600,10 +576,10 @@ func number(pushes []sio.Commit) int {
 	return n + 1
 }
 
-// blocking gives each finding that stops a push (F26) with its own remedy, the critical ones first.
-func blocking(found []checks.Finding) []cli.Note {
+// bySeverity gives each finding of the severities with its own remedy, in their order: a critical one or an error stops a push (F26).
+func bySeverity(found []checks.Finding, severities ...string) []cli.Note {
 	var out []cli.Note
-	for _, sev := range []string{"critical", "error"} {
+	for _, sev := range severities {
 		for _, f := range found {
 			if f.Severity == sev {
 				out = append(out, cli.Note{Cause: sev + " " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})

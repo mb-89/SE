@@ -10,7 +10,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/state"
 )
 
 // VersionKey is the setting that names the file with the project's version number, "" for none (F15.e).
@@ -18,11 +17,6 @@ const VersionKey = "release.version-file"
 
 // bumps are the words of se push --bump, by the part of the number that each raises.
 func bumps() []string { return []string{"major", "minor", "patch"} }
-
-// versionFile gives the file that holds the version of the project, "" for none: the project's own value, never a chat's.
-func versionFile(x sio.IO, schema state.Schema) (string, error) {
-	return ofProject(state.Read(x, schema, ""), schema, VersionKey)
-}
 
 // versionAt reads the number that the file p holds at the commit ref.
 func versionAt(g sio.VersionControl, ref, p string) ([3]int, error) {
@@ -75,7 +69,7 @@ func raise(x sio.IO, p, work, base, word string) (string, *cli.Answer) {
 	next := raised(old, part)
 	switch now, err := versionAt(x.VCS, work, p); {
 	case err != nil:
-		return stop(unreadable(p, work, err, "se push --bump "+word))
+		return stop(unreadable(p, work, err, again))
 	case !less(now, next):
 		return format(now), nil
 	}
@@ -151,9 +145,8 @@ func joinVersion(conflicts []string, p string) string {
 func tagged(tags []sio.Tag, version string) *cli.Answer {
 	for _, t := range tags {
 		if t.Name == "v"+version || t.Name == version {
-			a := cli.Refuse(errid.LandVersionTagged, "the tag "+t.Name+" is there already: this version was released",
-				"se push --bump patch, then se release")
-			return &a
+			return halt(cli.Refuse(errid.LandVersionTagged, "the tag "+t.Name+" is there already: this version was released",
+				"se push --bump patch, then se release"))
 		}
 	}
 	return nil

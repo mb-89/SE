@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -63,6 +64,26 @@ func tell(a cli.Answer, notes []cli.Note) cli.Answer {
 	return a
 }
 
+// halt gives the answer that ends a command, as a function does whose caller goes on with none.
+func halt(a cli.Answer) *cli.Answer { return &a }
+
+// many counts what one or more names: "1 file stays", "2 files stay".
+func many(n int, one, more string) string {
+	if n == 1 {
+		more = one
+	}
+	return strconv.Itoa(n) + " " + more
+}
+
+// remoteOf gives the remote of the name; the empty one when there is none, or only a bare URL.
+func remoteOf(g sio.VersionControl, name string) (r sio.Remote, err error) {
+	rs, err := g.Remotes()
+	if i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == name }); i >= 0 {
+		r = rs[i]
+	}
+	return r, err
+}
+
 // topOf gives the top folder of the working tree of x; the Git door that x has knows it.
 func topOf(x sio.IO) string {
 	if g, ok := doors.As[interface{ Top() string }](x.VCS, doors.Call{Thing: "vcs", Name: "Top"}); ok {
@@ -99,6 +120,10 @@ func mark(x sio.IO, u state.UnderWay) error {
 		return err
 	}
 	return x.Files.Write(state.UnderWayPath, b, owner)
+}
+
+func noMark(err error, again string) cli.Answer {
+	return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", again+" again")
 }
 
 // putBack checks out what the record names, gives back the uncommitted changes, and removes the record. What a person
@@ -180,8 +205,7 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 		_, dirty, err = unmade(x, untracked, dirty)
 	}
 	if err != nil {
-		a := cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", again)
-		return nil, &a
+		return nil, halt(cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", again))
 	}
 	keep := func() {
 		if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err != nil {
@@ -200,9 +224,8 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 		err = x.VCS.Checkout(u.Branch)
 	}
 	if err != nil {
-		a := cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+gitwords.Line(err)+")",
-			"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again)
-		return left, &a
+		return left, halt(cli.Fail(errid.LandPutBack, "cannot check out "+u.Branch+" again ("+gitwords.Line(err)+")",
+			"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again))
 	}
 	return left, nil
 }
@@ -215,15 +238,13 @@ func level(g sio.VersionControl, branch, remote string) (base, far string, apart
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", "", false, err
 	}
-	rs, err := g.Remotes()
-	if err != nil || !slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == remote }) { // none, or a bare URL
+	if r, err := remoteOf(g, remote); err != nil || r.Name == "" {
 		return near, "", false, err
 	}
 	if far, err = fetched(g, branch, remote); err != nil || far == "" || far == near {
 		return near, far, false, err
 	}
-	switch ahead, err := holds(g, far, near); {
-	case err != nil || ahead || near == "":
+	if ahead, err := holds(g, far, near); err != nil || ahead || near == "" {
 		return far, far, false, err
 	}
 	behind, err := holds(g, near, far)

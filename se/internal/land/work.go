@@ -86,7 +86,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 		r.Blocking = append(r.Blocking, lost...)
 	}
 	if len(r.Blocking) > 0 {
-		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
+		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", bySeverity(r.Blocking, "critical", "error"))
 	}
 	if no := kept(x, remote, main, "se push"); no != nil {
 		return *no
@@ -110,8 +110,7 @@ func noFlow(err error) cli.Answer {
 // a rule that the person made an error would be none.
 func unread(x sio.IO, schema state.Schema, again string) *cli.Answer {
 	if err := state.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(); err != nil {
-		a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings ("+err.Error()+")", "fix the file that the line names, then "+again)
-		return &a
+		return halt(cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings ("+err.Error()+")", "fix the file that the line names, then "+again))
 	}
 	return nil
 }

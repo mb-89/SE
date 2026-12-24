@@ -51,15 +51,13 @@ func unproven(x sio.IO, remote, ref, again string) *cli.Answer {
 		_, sent, err = x.VCS.Outgoing(remote, ref, 0, nil)
 	}
 	if err != nil {
-		a := cli.Fail(errid.VcGit, "cannot read who blessed what goes out ("+gitwords.Line(err)+")", again+" again")
-		return &a
+		return halt(cli.Fail(errid.VcGit, "cannot read who blessed what goes out ("+gitwords.Line(err)+")", again+" again"))
 	}
 	for _, c := range cs {
 		if slices.ContainsFunc(sent, func(s sio.Sent) bool { return s.ID == c.ID }) {
-			a := cli.Refuse(errid.LandPushBlocked, fmt.Sprintf("commit %.7s says that %s blessed %s, and no prompt of SE took that yes here", c.ID,
+			return halt(cli.Refuse(errid.LandPushBlocked, fmt.Sprintf("commit %.7s says that %s blessed %s, and no prompt of SE took that yes here", c.ID,
 				cmp.Or(c.Trailers.Get(vc.TrailerBlessed), "somebody"), cmp.Or(c.Trailers.Get(vc.TrailerStep), "it")),
-				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them"+state.Caller(x).Below())
-			return &a
+				"is the yes theirs, the person types "+again+" in a terminal of their own; else take the commit out, and ask them"+state.Caller(x).Below()))
 		}
 	}
 	return nil
@@ -70,9 +68,8 @@ func refused(err error, again string) *cli.Answer {
 	if err == nil {
 		return nil
 	}
-	a := cli.Fail(errid.VcGit, "cannot read what goes out ("+gitwords.Line(err)+")", again+" again")
 	if r := (*msg.Refusal)(nil); errors.As(err, &r) {
-		a = cli.Refuse(r.ID, r.Cause, r.Remedy+"; then "+again)
+		return halt(cli.Refuse(r.ID, r.Cause, r.Remedy+"; then "+again))
 	}
-	return &a
+	return halt(cli.Fail(errid.VcGit, "cannot read what goes out ("+gitwords.Line(err)+")", again+" again"))
 }

@@ -48,18 +48,20 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 	if state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
+	ls := state.Read(x, schema, "")
+	release, _ := ofProject(ls, schema, "release.branch") // what does not read is told below
 	if on {
-		return hookOn(x, releaseBranch(x, schema))
+		return hookOn(x, release)
 	}
-	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
-	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
+	a := asOne(x, cmp.Or(remote, "origin"), release, refs, in)
+	if err := ls.Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
 		a = a.Warn("pre-push: the settings of the project do not read ("+err.Error()+"); the push was checked with the defaults", "repair the file that the line names, then push")
 	}
 	return a
 }
 
 // asOne gives the verdict on all that a push sends: the lines of Git's hook, or with no refs what is checked out.
-func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
+func asOne(x sio.IO, remote, release string, refs bool, in io.Reader) cli.Answer {
 	main, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return unchecked(err)
@@ -87,7 +89,7 @@ func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader
 			lines = strings.Split(text, "\n")
 		}
 	}
-	a := judge(x, remote, main, releaseBranch(x, schema), lines)
+	a := judge(x, remote, main, release, lines)
 	if !refs && a.Kind == cli.Done && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
 		a.Result = "a push of this commit to " + main + " may go"
 	}
@@ -96,13 +98,6 @@ func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader
 
 // none is the commit that Git names for a branch that is not there.
 const none = "0000000000000000000000000000000000000000"
-
-// releaseBranch gives the release branch of the project.
-func releaseBranch(x sio.IO, schema state.Schema) string {
-	v, _ := state.Read(x, schema, "").Get("release.branch")
-	name, _ := v.Value.(string)
-	return name
-}
 
 // unchecked answers that SE has no verdict: the push goes on, so a broken SE keeps nobody from it.
 func unchecked(err error) cli.Answer {
@@ -187,7 +182,7 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 		}
 		return cli.Result("")
 	}
-	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", blocking(fs))
+	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", bySeverity(fs, "critical", "error"))
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,
@@ -248,13 +243,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 	if len(stop) == 0 {
 		return run.Tell(cli.Result(""))
 	}
-	each := blocking(stop)
-	for _, f := range stop {
-		if f.Severity == "warning" {
-			each = append(each, cli.Note{Cause: "warning " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
-		}
-	}
-	a := cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", each)
+	a := cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", bySeverity(stop, "critical", "error", "warning"))
 	a.Note.Cause = "the push to " + branch + " stops: " + counts(stop) + "; " + a.Note.Cause
 	return a
 }
@@ -262,19 +251,9 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 // counts gives the findings by severity: "1 critical, 2 errors".
 func counts(fs []checks.Finding) string {
 	var out []string
-	for _, s := range []string{"critical", "error", "warning"} {
-		n := 0
-		for _, f := range fs {
-			if f.Severity == s {
-				n++
-			}
-		}
-		switch {
-		case n > 1 && s != "critical":
-			s += "s"
-			fallthrough
-		case n > 0:
-			out = append(out, fmt.Sprintf("%d %s", n, s))
+	for _, s := range [][2]string{{"critical", "critical"}, {"error", "errors"}, {"warning", "warnings"}} {
+		if n := checks.Count(fs, s[0]); n > 0 {
+			out = append(out, many(n, s[0], s[1]))
 		}
 	}
 	return strings.Join(out, ", ")

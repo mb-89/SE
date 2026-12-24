@@ -42,6 +42,9 @@ func asChanged(g sio.VersionControl, model []state.Step, last string) (out []str
 				continue
 			}
 			at := func(ref string) (ids []string, texts map[string]string) {
+				if ref == "" {
+					return nil, nil
+				}
 				texts = map[string]string{}
 				b, no := g.Show(ref, h.In)
 				if no != nil && !errors.Is(no, sio.ErrNotFound) { // none there: every requirement is new
@@ -57,11 +60,7 @@ func asChanged(g sio.VersionControl, model []state.Step, last string) (out []str
 				return ids, texts
 			}
 			now, says := at("HEAD")
-			var before []string
-			was := map[string]string{}
-			if last != "" {
-				before, was = at(last)
-			}
+			before, was := at(last)
 			for _, id := range now {
 				switch old, there := was[id]; {
 				case !there:

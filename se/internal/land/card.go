@@ -15,8 +15,8 @@ import (
 
 // pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
 // default branch as a push to dev does, and then pushes the card's branch as it is. No default branch moves, neither here
-// nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that.
-func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cli.Answer {
+// nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that. file is the one with the version.
+func pushCard(x sio.IO, schema state.Schema, work, main, remote, file, bump string) cli.Answer {
 	switch {
 	case !state.CardBranch(work):
 		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
@@ -31,10 +31,6 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 	near, onMain, _, err := level(x.VCS, main, remote)
 	if err != nil {
 		return unread(main, err)
-	}
-	file, err := versionFile(x, schema)
-	if err != nil {
-		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
 	}
 	to := target{main: main, base: cmp.Or(onMain, near), version: file, blessed: true}
 	if onMain != "" {
@@ -70,14 +66,14 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 		return cli.Fail(errid.VcGit, "cannot read what "+work+" does to the backlog ("+gitwords.Line(err)+")", "se push again")
 	}
 	return saysVersion(number, aside(x, work, to.main, to.base, func(untracked []string) cli.Answer {
-		a, id := merged(x, schema, work, to, untracked)
+		a, _ := merged(x, schema, work, to, untracked)
 		if a.Kind != cli.Done {
 			return a
 		}
 		if no := (target{main: work, remote: remote, far: far, base: far, from: to.from}).publish(x, head.ID); no != nil {
 			return *no
 		}
-		a.Result = fmt.Sprintf("pushed %.6s to %s", head.ID, work) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main))
+		a.Result = fmt.Sprintf("pushed %.6s to %s%s", head.ID, work, a.Result)
 		if len(moves) > 0 { // the person sees it before the hand-in, also when the issue is about something else (F53.a)
 			a.Result += "\nthe backlog changes: " + strings.Join(moves, "; ") + "; say so in the hand-in, and ask the person there"
 		}
