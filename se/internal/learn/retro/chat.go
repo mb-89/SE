@@ -42,17 +42,12 @@ func (c Chat) Work() time.Duration {
 // entry is what the measure reads of one transcript line (Claude Code, JSONL). A forked session starts with the entries of the
 // first session, under their ids: UUID and From tell an entry from its copy in another transcript.
 type entry struct {
-	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
-	Version   string    `json:"version"`
-	Meta      bool      `json:"isMeta"`
-	UUID      string    `json:"uuid"`
-	From      struct {
-		Entry string `json:"messageUuid"`
-	} `json:"forkedFrom"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
+	Type, UUID, Version string
+
+	Timestamp time.Time
+	Meta      bool                         `json:"isMeta"`
+	From      struct{ MessageUUID string } `json:"forkedFrom"`
+	Message   struct{ Content json.RawMessage }
 }
 
 // parse reads one line and the blocks of its message.
@@ -63,13 +58,10 @@ func parse(line string) (e entry, bs []block, err error) {
 }
 
 type block struct {
-	Type    string          `json:"type"`
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Input   json.RawMessage `json:"input"`
-	For     string          `json:"tool_use_id"`
-	Error   bool            `json:"is_error"`
-	Content json.RawMessage `json:"content"`
+	Type, ID, Name string
+	Input, Content json.RawMessage
+	For            string `json:"tool_use_id"`
+	Error          bool   `json:"is_error"`
 }
 
 // The kinds of a moment of a session.
@@ -98,8 +90,8 @@ func ReadChats(chats map[string][]string, clean func(string) string) []Chat {
 	for id, ls := range chats {
 		for _, l := range ls {
 			e, bs, _ := parse(l)
-			ks := slices.DeleteFunc([]string{e.UUID, e.From.Entry}, func(k string) bool { return k == "" })
-			if e.From.Entry != "" {
+			ks := slices.DeleteFunc([]string{e.UUID, e.From.MessageUUID}, func(k string) bool { return k == "" })
+			if e.From.MessageUUID != "" {
 				copied[id]++
 			}
 			for _, b := range bs {

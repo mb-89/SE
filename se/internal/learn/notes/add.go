@@ -74,8 +74,35 @@ func (s Listed) List() ([]*msg.Note, error) {
 	out := make([]*msg.Note, 0, len(a))
 	for _, m := range a {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
-			out = append(out, &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path})
+			out = append(out, bare(n))
 		}
+	}
+	return out, nil
+}
+
+// bare gives the note as notes/open holds it: without its text.
+func bare(n *msg.Note) *msg.Note {
+	return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
+}
+
+// counted is a store that does not tell which notes it holds: it keeps the count beside it, by id.
+type counted struct {
+	Store
+	open map[string]*msg.Note
+}
+
+func (c counted) Keep(n *msg.Note) (Kept, error) {
+	k, err := c.Store.Keep(n)
+	if err == nil {
+		c.open[n.ID] = bare(n)
+	}
+	return k, err
+}
+
+func (c counted) List() ([]*msg.Note, error) {
+	out := make([]*msg.Note, 0, len(c.open))
+	for _, id := range slices.Sorted(maps.Keys(c.open)) {
+		out = append(out, bare(c.open[id]))
 	}
 	return out, nil
 }
@@ -138,32 +165,34 @@ func tell(port sio.HubPort, s Lister) ([]*msg.Note, error) {
 	return list, err
 }
 
-// Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
+// Learn is the note capture of the Learn element. It writes notes/open, a set of {id, session} keyed by id, from the list of its store.
 type Learn struct {
 	port  sio.HubPort
-	store Store
-	mu    sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
-	open  map[string]*msg.Note
+	store interface {
+		Store
+		Lister
+	}
+	mu sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
 }
 
 // New gives the note capture on port, the port of the instance learn, with the store store. saved is the value of notes/open that
-// the element saved at its last idle stop (DEC-U41, N5); members that are not notes are skipped.
+// the element saved at its last idle stop (DEC-U41, N5), for a store that does not list its notes; members that are not notes are skipped.
 func New(port sio.HubPort, store Store, saved []msg.Message) *Learn {
-	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}}
+	if s, ok := store.(Listed); ok {
+		return &Learn{port: port, store: s}
+	}
+	c := counted{store, map[string]*msg.Note{}}
 	for _, m := range saved {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
-			l.open[n.ID] = &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
+			c.open[n.ID] = bare(n)
 		}
 	}
-	return l
+	return &Learn{port: port, store: c}
 }
 
 // Serve writes the saved notes/open, so readers see it, and answers notes/add on the port until stop.
 func (l *Learn) Serve() (stop func(), err error) {
-	l.mu.Lock()
-	err = l.write()
-	l.mu.Unlock()
-	if err != nil {
+	if _, err := tell(l.port, l.store); err != nil {
 		return nil, err
 	}
 	return l.port.Answer(AddName, l.Add)
@@ -193,49 +222,20 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 			"send the note from a session: /se:note in the agent, or se note in a session's shell")
 	}
 	on, _ := r.Args["path"].(string)
-	note := &msg.Note{ID: ID(session, text), Session: session, Path: on}
+	id := ID(session, text)
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	k, err := l.store.Keep(&msg.Note{ID: note.ID, Session: note.Session, Path: on, Text: text})
+	k, err := l.store.Keep(&msg.Note{ID: id, Session: session, Path: on, Text: text})
 	if err != nil {
 		return nil, err
 	}
-	_, had := l.open[note.ID]
-	l.open[note.ID] = note
-	if err := l.write(); err != nil {
-		if _, ok := l.store.(Lister); ok { // the note is kept, and the next note or retro counts it: no reason to send it again
-			return []msg.Message{&msg.Answer{Text: "noted " + note.ID + " (kept; SE cannot count the open notes now)"}}, nil
-		}
-		if !had {
-			delete(l.open, note.ID)
-		}
-		return nil, err
+	if _, err := tell(l.port, l.store); err != nil { // the note is kept, and the next note or retro counts it: no reason to send it again
+		return []msg.Message{&msg.Answer{Text: "noted " + id + " (kept; SE cannot count the open notes now)"}}, nil
 	}
 	// The log line is a trace only: a failed append does not undo a kept note (N7).
-	_, _ = l.port.Call(LogName, &msg.Log{Session: note.Session, Kind: "note", Text: note.ID + " kept " + k.Where})
-	return []msg.Message{&msg.Answer{Text: "noted " + note.ID}}, nil
-}
-
-// write writes notes/open: the open notes, sorted by id, never with their text. A store that lists its notes says
-// which are open.
-func (l *Learn) write() error {
-	if s, ok := l.store.(Lister); ok {
-		list, err := tell(l.port, s)
-		if err != nil {
-			return err
-		}
-		clear(l.open)
-		for _, n := range list {
-			l.open[n.ID] = n
-		}
-		return nil
-	}
-	ms := make([]msg.Message, 0, len(l.open))
-	for _, id := range slices.Sorted(maps.Keys(l.open)) {
-		ms = append(ms, l.open[id])
-	}
-	return l.port.Write(OpenName, ms...)
+	_, _ = l.port.Call(LogName, &msg.Log{Session: session, Kind: "note", Text: id + " kept " + k.Where})
+	return []msg.Message{&msg.Answer{Text: "noted " + id}}, nil
 }
 
 // answerOf gives the one message of an answer, or nil.

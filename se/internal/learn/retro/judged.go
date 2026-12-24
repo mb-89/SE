@@ -94,13 +94,16 @@ type way struct {
 const choiceMark = "[["
 
 // Each gives the class with f done to each of its texts.
-func (c Class) Each(f func(string) string) Class {
-	c.Name, c.Findings = f(c.Name), slices.Clone(c.Findings)
-	for i, x := range c.Findings {
+func (c Class) Each(f func(string) string) Class { return Class{f(c.Name), eachText(c.Findings, f)} }
+
+// eachText gives the findings with f done to each of their texts.
+func eachText(fs []Finding, f func(string) string) []Finding {
+	fs = slices.Clone(fs)
+	for i := range fs {
+		x := &fs[i]
 		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
-		c.Findings[i] = x
 	}
-	return c
+	return fs
 }
 
 var keyForm = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)

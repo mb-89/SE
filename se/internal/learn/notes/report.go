@@ -6,6 +6,7 @@ package notes
 // when a forge is there, and its notes are deleted from the note stores and from notes/open.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -102,14 +103,6 @@ func (r Report) notes() []string {
 		ids = append(ids, e.Note)
 	}
 	return ids
-}
-
-// name gives the package or the gate or retro of r, for the title.
-func (r Report) name() string {
-	if r.Package == "" {
-		return r.At
-	}
-	return r.Package
 }
 
 // Draft gives the draft of the report of pkg: one empty entry per note, in note order. With no notes there is no
@@ -218,7 +211,7 @@ type front struct {
 func (r Report) Render() string {
 	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
 	var b strings.Builder
-	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
+	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + cmp.Or(r.Package, r.At) + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
 	for _, d := range Dispositions() {
 		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
@@ -298,20 +291,19 @@ func (r Report) With(file []byte, ids []string) ([]byte, error) {
 // fieldOrder gives the fields of e: those its disposition needs, in the table's order, then the others, sorted.
 func fieldOrder(e Entry) []string {
 	var out []string
-	for _, d := range Dispositions() {
-		if d.Name == e.Disposition {
-			for _, k := range slices.Concat(d.Needs, d.Optional) {
-				if _, ok := e.Fields[k]; ok {
-					out = append(out, k)
-				}
+	add := func(ks []string) {
+		for _, k := range ks {
+			if _, ok := e.Fields[k]; ok && !slices.Contains(out, k) {
+				out = append(out, k)
 			}
 		}
 	}
-	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
-		if !slices.Contains(out, k) {
-			out = append(out, k)
+	for _, d := range Dispositions() {
+		if d.Name == e.Disposition {
+			add(slices.Concat(d.Needs, d.Optional))
 		}
 	}
+	add(slices.Sorted(maps.Keys(e.Fields)))
 	return out
 }
 
@@ -427,8 +419,11 @@ func (rp Reporter) close(r Report, notes []*msg.Note) error {
 func (l *Learn) Close(ids ...string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for _, id := range ids {
-		delete(l.open, id)
+	if c, ok := l.store.(counted); ok {
+		for _, id := range ids {
+			delete(c.open, id)
+		}
 	}
-	return l.write()
+	_, err := tell(l.port, l.store)
+	return err
 }

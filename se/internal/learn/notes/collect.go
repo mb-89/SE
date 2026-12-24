@@ -243,11 +243,12 @@ func Done(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 
 // text gives n with its text from notes/local, else without its text.
 func (c *Collector) text(n *msg.Note) *msg.Note {
+	out := bare(n)
 	a, err := c.rp.Port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
 	if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
-		return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path, Text: t.Text}
+		out.Text = t.Text
 	}
-	return &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
+	return out
 }
 
 // count gives "1 entry" or "3 entries".
@@ -262,10 +263,6 @@ func count(n int, one, more string) string {
 func (l *Learn) Open() []*msg.Note {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	out := make([]*msg.Note, 0, len(l.open))
-	for _, id := range slices.Sorted(maps.Keys(l.open)) {
-		n := *l.open[id]
-		out = append(out, &n)
-	}
+	out, _ := l.store.List()
 	return out
 }

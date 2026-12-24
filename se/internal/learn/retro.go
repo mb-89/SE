@@ -154,8 +154,9 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
 	}
-	last, _, _, err := lastRetros(x.Files)
-	if err != nil {
+	_, last, err := newest(x.Files) // of one file: this is asked often
+	var none *msg.Refusal
+	if err != nil && !errors.As(err, &none) {
 		return false, err
 	}
 	c, err := x.VCS.Head("HEAD")
@@ -170,20 +171,14 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		*p = Pushes{c.ID, last.At, every, pushesAfter(log, last.At)}
-	}
-	return p.n >= every, nil
-}
-
-// pushesAfter counts the pushes to dev after the time: the commits with an `SE-Push-Dev:` trailer (C18).
-func pushesAfter(log []sio.Commit, at time.Time) int {
-	n := 0
-	for _, c := range log {
-		if c.Trailers.Get("SE-Push-Dev") != "" && c.Date.After(at) {
-			n++
+		*p = Pushes{head: c.ID, last: last.At, of: every}
+		for _, c := range log {
+			if c.Trailers.Get("SE-Push-Dev") != "" && c.Date.After(last.At) { // WithTrailer gives a longer key, too
+				p.n++
+			}
 		}
 	}
-	return n
+	return p.n >= every, nil
 }
 
 // overhaulWhy says why this retro is an overhaul, or "": it was asked for, it is the third since the last one (F25),
@@ -910,42 +905,41 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 	}
 	replies := retro.Answers(n, last.Decisions, body, said)
 	if by == retro.BySession && len(last.Decisions) == 1 { // nothing to decide: what the person says answers the last question, all of it
-		for _, s := range said {
-			if text := strings.TrimSpace(s.Body); text != "" {
-				d := last.Decisions[0]
-				replies = []retro.Reply{{ID: d.ID, Answer: retro.Answer{Text: text, At: s.At, Version: d.Version(n)}}}
-			}
+		if text := strings.TrimSpace(said[0].Body); text != "" {
+			d := last.Decisions[0]
+			replies = []retro.Reply{{ID: d.ID, Answer: retro.Answer{Text: text, At: said[0].At, Version: d.Version(n)}}}
 		}
 	}
-	if len(replies) == 0 && by == retro.BySession && len(closing) == 0 {
+	switch {
+	case len(replies) > 0 || len(closing) > 0:
+	case by == retro.BySession:
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, "there are no words of the person", "the words of the person, a line for each decision, such as 1 yes", "ask the person in the chat, and give their words")
-	}
-	if len(replies) == 0 && by != retro.BySession {
+	default:
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, fmt.Sprintf("the issue has no answer of the person to a decision of retro #%d", n),
 			"a key that the person pressed on the issue, or a comment that they wrote there", "the person answers on the issue in the cockpit; nobody answers for them")
 	}
 	wrote := len(closing) > 0
-	for _, r := range replies {
-		r.By, r.Text = by, clean(r.Text)
-		o, before, words := Outcome{ID: r.ID}, answerOf(last.Decisions, r.ID), r.Text
-		if by == retro.BySession && r.ID == retro.AnythingElse && before != nil && before.By == by { // a chat says one thing after the other: the first words stay
-			if slices.Contains(strings.Split(before.Text, "\n"), words) || before.Text == words {
-				r.Text = before.Text
-			} else {
-				r.Text = before.Text + "\n" + words
+	for _, r := range replies { // each one answers a decision of this retro
+		i := slices.IndexFunc(last.Decisions, func(d retro.Decision) bool { return d.ID == r.ID })
+		d, words := &last.Decisions[i], clean(r.Text)
+		o, before := Outcome{ID: d.ID}, d.Answer
+		r.By, r.Text = by, words
+		if by == retro.BySession && d.ID == retro.AnythingElse && before != nil && before.By == by { // a chat says one thing after the other: the first words stay
+			r.Text = before.Text
+			if before.Text != words && !slices.Contains(strings.Split(before.Text, "\n"), words) {
+				r.Text += "\n" + words
 			}
 		}
-		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
+		if o.Text, err = retro.Decide(n, last.Decisions, d.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
 			return nil, "", err
 		}
-		wrote = wrote || o.Refusal == nil
-		if now := answerOf(last.Decisions, r.ID); r.ID == retro.AnythingElse && now != before {
-			o.Words = words
-		}
-		if i := slices.IndexFunc(last.Decisions, func(d retro.Decision) bool { return d.ID == r.ID }); i >= 0 && o.Refusal == nil {
-			o.Title, o.Brief = last.Decisions[i].Title, retro.Brief(n, last.Decisions[i])
+		if o.Refusal == nil {
+			wrote, o.Title, o.Brief = true, d.Title, retro.Brief(n, *d)
+			if d.ID == retro.AnythingElse && d.Answer != before {
+				o.Words = words
+			}
 			if by == retro.BySession && r.Act == retro.AskBack {
-				o.Text = last.Decisions[i].Unread(i + 1)
+				o.Text = d.Unread(i + 1)
 			}
 		}
 		out = append(out, o)
@@ -1050,13 +1044,6 @@ func unfiled(f sio.Files, n int) (out []string) {
 		}
 	}
 	return out
-}
-
-func answerOf(ds []retro.Decision, id string) *retro.Answer {
-	if i := slices.IndexFunc(ds, func(d retro.Decision) bool { return d.ID == id }); i >= 0 {
-		return ds[i].Answer
-	}
-	return nil
 }
 
 func writeRecord(f sio.Files, dir string, r record) error {

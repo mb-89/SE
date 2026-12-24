@@ -133,7 +133,7 @@ func benchLive(x sio.IO, ask LiveAsk) cli.Answer {
 	var lines []string
 	a := cli.Answer{}
 	for _, t := range tests {
-		lines = append(lines, fmt.Sprintf("%s: %s%s (limit: %s)", t.Name, t.Result, measured(t), t.Limit))
+		lines = append(lines, fmt.Sprintf("%s: %s%s (limit: %s)", t.Name, t.Result, strings.TrimSuffix(", "+t.Measured, ", "), t.Limit))
 		switch t.Result {
 		case live.Fail:
 			a = a.Warn(t.Name+" failed: "+t.Cause, "read "+t.Record+", and repair what the cause names")
@@ -143,11 +143,4 @@ func benchLive(x sio.IO, ask LiveAsk) cli.Answer {
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a
-}
-
-func measured(t live.Test) string {
-	if t.Measured == "" {
-		return ""
-	}
-	return ", " + t.Measured
 }

@@ -64,32 +64,23 @@ type Wanted struct {
 
 // event is what the judges read of one line of the stream.
 type event struct {
-	Type    string `json:"type"`
-	Subtype string `json:"subtype"`
-	Servers []struct {
-		Name   string `json:"name"`
-		Status string `json:"status"`
-	} `json:"mcp_servers"`
-	HookID  string    `json:"hook_id"`
-	Hook    string    `json:"hook_name"`
-	Kind    string    `json:"hook_event"`
-	Output  string    `json:"output"`
-	Outcome string    `json:"outcome"`
-	Written time.Time `json:"written_at"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
+	Type, Subtype, Output, Outcome string
+
+	Servers []struct{ Name, Status string } `json:"mcp_servers"`
+	HookID  string                          `json:"hook_id"`
+	Hook    string                          `json:"hook_name"`
+	Kind    string                          `json:"hook_event"`
+	Written time.Time                       `json:"written_at"`
+	Message struct{ Content json.RawMessage }
 	IsError bool     `json:"is_error"`
 	Text    string   `json:"result"`
 	Model   *float64 `json:"duration_api_ms"`
 }
 
 type block struct {
-	Type  string `json:"type"`
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	For   string `json:"tool_use_id"`
-	Error bool   `json:"is_error"`
+	Type, ID, Name string
+	For            string `json:"tool_use_id"`
+	Error          bool   `json:"is_error"`
 }
 
 // events reads the stream. A line of a kind that a judge does not know is left out.
@@ -152,19 +143,14 @@ func Start(stream string, want Wanted) Test {
 	var faults []string
 	fault := func(f string, a ...any) { faults = append(faults, fmt.Sprintf(f, a...)) }
 
-	status := "missing"
-	for _, e := range es {
+	status, call, answered := "missing", "", false
+	responses := map[string]*event{}
+	for i, e := range es {
 		for _, s := range e.Servers {
 			if s.Name == want.Server {
 				status = s.Status
 			}
 		}
-	}
-	if status != "connected" && status != "pending" {
-		fault("the server %s is %s", want.Server, status)
-	}
-	call, answered := "", false
-	for _, e := range es {
 		for _, b := range e.blocks() {
 			switch {
 			case b.Type == "tool_use" && strings.HasSuffix(b.Name, want.HelpTool):
@@ -173,6 +159,12 @@ func Start(stream string, want Wanted) Test {
 				answered = true
 			}
 		}
+		if e.Subtype == "hook_response" && responses[e.HookID] == nil {
+			responses[e.HookID] = &es[i]
+		}
+	}
+	if status != "connected" && status != "pending" {
+		fault("the server %s is %s", want.Server, status)
 	}
 	if !answered {
 		fault("the tool %s gave no answer", want.HelpTool)
@@ -180,7 +172,7 @@ func Start(stream string, want Wanted) Test {
 
 	slowest, slow, timed, hooks := "", time.Duration(0), true, 0
 	said := ""
-	for i, e := range es {
+	for _, e := range es {
 		if e.Type == "result" {
 			break // the end of the session has no reader any more
 		}
@@ -188,18 +180,12 @@ func Start(stream string, want Wanted) Test {
 			continue
 		}
 		hooks++
-		var a *event
-		for k := range es[i:] {
-			if x := &es[i+k]; x.Subtype == "hook_response" && x.HookID == e.HookID {
-				a = x
-				break
-			}
-		}
-		switch {
-		case a == nil:
+		a := responses[e.HookID]
+		if a == nil {
 			fault("the hook %s gave no answer", e.Hook)
 			continue
-		case a.Outcome != "" && a.Outcome != "success":
+		}
+		if a.Outcome != "" && a.Outcome != "success" {
 			fault("the hook %s failed: %s", e.Hook, line(a.Output))
 		}
 		if e.Kind == "SessionStart" {
@@ -217,20 +203,17 @@ func Start(stream string, want Wanted) Test {
 			fault("the hook %s took %s", e.Hook, seconds(took))
 		}
 	}
-	if hooks == 0 {
-		fault("no hook ran")
-	}
 	if slowest != "" {
 		t.Measured = fmt.Sprintf("slowest hook %s (%s)", seconds(slow), slowest)
 	}
-	if hooks > 0 {
-		if !strings.Contains(said, "SE "+want.Version) {
-			fault("the start does not name SE %s", want.Version)
-		}
-		for _, n := range want.Never {
-			if strings.Contains(strings.ToLower(said), strings.ToLower(n)) {
-				fault("the start says %q", n)
-			}
+	if hooks == 0 {
+		fault("no hook ran")
+	} else if !strings.Contains(said, "SE "+want.Version) {
+		fault("the start does not name SE %s", want.Version)
+	}
+	for _, n := range want.Never {
+		if strings.Contains(strings.ToLower(said), strings.ToLower(n)) {
+			fault("the start says %q", n)
 		}
 	}
 	switch {
