@@ -1,7 +1,7 @@
 # Taking over the contests of the overhaul
 
-**Bottom line.** All is prepared and no contest has started. They wait for one head of SE: the one that holds the work on Git's hooks and on the sentinel. Then: the
-start (below), and press the lines of `start.md`. Do not start before the main session says so.
+**Bottom line.** The contests run. The start is `provisional/contest-start` (`2af93f6e3`), and the winners go onto `provisional/contest-wins`. `start.md` has the waves, `session.md` how one
+session leads a group, and `for-the-owner.md` what the owner reads later.
 
 ## The state
 
@@ -45,7 +45,6 @@ install none. With an `se` before 021782f36 one small test takes minutes.
 
 ## What is open
 
-- The folder `se/internal/process/guards` is in no group. When the hooks are joined, give it one in `groups.yaml`, or leave it to its owner.
 - The three decisions in `unfinished.md` are the owner's, and so is the door to GitHub. Until they answer, their entries stay.
 - The flow tool has no command for made faults. There the judge puts them in by hand.
 - `seen.yaml` does not exist yet, and `now.yaml` has no time of a run on a quiet machine.
