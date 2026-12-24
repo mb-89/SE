@@ -11,18 +11,15 @@ import (
 	sio "se/internal/io"
 )
 
-// Ask is what the caller asks for (CK3.1 S9): every test (All), or the named ones. A name is a test id
-// ("<file>::<Test>"), a test file, or a folder: its tests and the tests below it. An ask with no names is all. Of
-// All, only the tests that the change touches run; with Every, and for a name, the change does not matter.
+// Ask is what the caller asks for (CK3.1 S9): the named tests, or all with no name. A name is a test id
+// ("<file>::<Test>"), a test file, or a folder: its tests and the tests below it. Of
+// all, only the tests that the change touches run; with Every, and for a name, the change does not matter.
 type Ask struct {
-	All, Every bool
-	Names      []string
-	Tests      []string          // the names of tests: of the tests that Names wants, only these
-	Cases      map[string]string // the name of a test -> the pattern of go for its cases that are asked for
+	Every bool
+	Names []string
+	Tests []string          // the names of tests: of the tests that Names wants, only these
+	Cases map[string]string // the name of a test -> the pattern of go for its cases that are asked for
 }
-
-// AskAll is the ask for every test: only the touched ones run.
-func AskAll() Ask { return Ask{All: true} }
 
 // named says whether the ask names what shall run: a file, a folder or a test, also one by its bare name.
 func (a Ask) named() bool { return len(a.Names)+len(a.Tests) > 0 }
@@ -33,7 +30,7 @@ func (a Ask) Wants(id string) bool {
 	if len(a.Tests) > 0 && !slices.Contains(a.Tests, name) {
 		return false
 	}
-	if a.All || len(a.Names) == 0 {
+	if len(a.Names) == 0 {
 		return true
 	}
 	for _, n := range a.Names {
@@ -53,7 +50,7 @@ func (a Ask) Wants(id string) bool {
 
 // String names the ask for the head line of se test: "all", or the names.
 func (a Ask) String() string {
-	if a.All || !a.named() {
+	if !a.named() {
 		return "all"
 	}
 	names := slices.Clone(a.Names)
@@ -163,7 +160,7 @@ func (e extra) says(ask Ask) string {
 		why = "the run had " + strings.Join(f, " ")
 	}
 	line := "se test"
-	if !ask.All {
+	if ask.named() {
 		ask.Cases = nil
 		line += " " + ask.String()
 	}
@@ -184,7 +181,7 @@ var goName = regexp.MustCompile(`^((?:Test|Fuzz|Example)[^a-z/.\s]\w*)(/.+)?$`)
 // with gives the ask with one more word of the command: a test, a file or a folder by its path, or the name of a Go test, which stands
 // for the tests of that name among the others that the ask names.
 func (a Ask) with(x sio.IO, word string) Ask {
-	if a.All = false; a.Cases == nil {
+	if a.Cases == nil {
 		a.Cases = map[string]string{}
 	}
 	file, name, isID := strings.Cut(word, "::")

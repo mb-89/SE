@@ -197,7 +197,7 @@ func TestUserOfAContractBuilds(t *testing.T) {
 	if o, err := All(x, files, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
 		t.Errorf("release: %+v %v", o, err)
 	}
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
+	if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t3"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
 		t.Errorf("a change: %+v %v", o, err)
 	}
 }

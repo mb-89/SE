@@ -405,25 +405,15 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 		}
 		return w.disk.Write(replace[place], text, owner)
 	}
-	name, first := "", w.tests[u][0].file
-	for p, b := range files {
-		if name, err = packageName(p, b); err != nil {
-			return ran, nil, err
-		}
-	}
-	src, err := w.x.Files.Read(first)
-	if err != nil {
-		return ran, nil, err
-	}
-	testName, err := packageName(first, src)
-	if err != nil {
-		return ran, nil, err
+	testName := w.Plain[u].Name
+	if slices.Contains(w.Plain[u].XTestGoFiles, path.Base(w.tests[u][0].file)) {
+		testName += "_test"
 	}
 	text, err := json.Marshal(plan)
 	if err != nil {
 		return ran, nil, err
 	}
-	if err = errors.Join(put(switchFile(w.Dirs[ip]), mutateSwitch(name, len(all))), put(driverFile(w.Dirs[u]), mutateDriver(testName, text))); err != nil {
+	if err = errors.Join(put(switchFile(w.Dirs[ip]), mutateSwitch(w.Plain[ip].Name, len(all))), put(driverFile(w.Dirs[u]), mutateDriver(testName, text))); err != nil {
 		return ran, nil, err
 	}
 	leaveOut := map[string]bool{}

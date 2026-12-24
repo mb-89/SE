@@ -25,7 +25,7 @@ func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
 	runs := &[]string{}
 	p.TeachProgram("go", goPasses(runs, fail))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
+	if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("v1: %+v %v", o, err)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
@@ -41,7 +41,7 @@ func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
 func TestHelperChangeKeepsUsersClosed(t *testing.T) {
 	x, runs := keptSuitePass(t, map[string]bool{})
 	n := len(*runs)
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t3")
 	if err != nil || len(*runs) != n || o.Left["b/b_test.go::TestB"] != ReasonContract {
 		t.Fatalf("%+v %v %q", o, err, (*runs)[n:])
 	}
@@ -53,7 +53,7 @@ func TestNoKeptPassRunsUsers(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
+	if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("v1: %+v %v", o, err)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
@@ -70,7 +70,7 @@ func TestFailedSuiteTestOpensUsers(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, fail))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
+	if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("v1: %+v %v", o, err)
 	}
 	fail["m/c.TestContract"] = true
@@ -116,12 +116,12 @@ func TestContractChangeSelectsBothSides(t *testing.T) {
 		}
 		commitAll(t, x, "the users")
 		_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
-		if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"b/b.go"}, "t1"); err != nil || o.Passed != 1 {
+		if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"b/b.go"}, "t1"); err != nil || o.Passed != 1 {
 			t.Fatalf("%+v %v", o, err)
 		}
 		runs = nil
 		_ = tree.Seed("c/contract_test.go", []byte("package c\n\nimport \"testing\"\n\n// more\nfunc TestContract(t *testing.T) {}\n"))
-		o, err := SelectAsk(x, AskAll(), "HEAD", []string{"b/b.go", "c/contract_test.go"}, "t2")
+		o, err := SelectAsk(x, Ask{}, "HEAD", []string{"b/b.go", "c/contract_test.go"}, "t2")
 		all := strings.Join(runs, "\n")
 		if err != nil || o.Passed != 2 || !strings.Contains(all, "TestContract") || !strings.Contains(all, "TestB") || strings.Contains(all, "TestD") {
 			t.Errorf("module.yaml %v: %+v %v\n%s", manifest, o, err, all)

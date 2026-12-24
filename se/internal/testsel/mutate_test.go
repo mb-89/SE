@@ -151,11 +151,11 @@ func TestMutateKeepsTheContentItTried(t *testing.T) {
 	x.Programs = editing{door, func() {
 		_ = tree.Seed("c/c.go", []byte("package c\n\nfunc Old() int { return 1 }\n\nfunc New(n int) int {\n\tif n > 2 {\n\t\treturn 2\n\t}\n\treturn 1\n}\n"))
 	}}
-	if _, err := Mutate(x, AskAll(), []string{"c/c.go"}); err != nil || len(*plans) != 2 {
+	if _, err := Mutate(x, Ask{}, []string{"c/c.go"}); err != nil || len(*plans) != 2 {
 		t.Fatalf("%v, %d runs; want one for a and one for b", err, len(*plans))
 	}
 	x.Programs = door
-	if _, err := Mutate(x, AskAll(), []string{"c/c.go"}); err != nil || len(*plans) != 4 {
+	if _, err := Mutate(x, Ask{}, []string{"c/c.go"}); err != nil || len(*plans) != 4 {
 		t.Errorf("the new code: %v, %d runs in all; want both again", err, len(*plans))
 	}
 }

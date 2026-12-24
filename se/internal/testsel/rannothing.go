@@ -40,9 +40,9 @@ func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
-	case len(changed) == 0 && ask.All && !ask.Every:
+	case len(changed) == 0 && !ask.named() && !ask.Every:
 		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; "
-	case ask.All && !ask.Every && !slices.Contains(o.reasons(), ReasonSuiteOnly):
+	case !ask.named() && !ask.Every && !slices.Contains(o.reasons(), ReasonSuiteOnly):
 		return "NO TEST RAN: the change touches no test; "
 	}
 	return "NO TEST RAN: "

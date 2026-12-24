@@ -55,7 +55,7 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t1")
 	if err != nil || o.Selected != 1 || o.Total != 3 || len(runs) != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("%+v %v %q", o, err, runs)
 	}
@@ -104,7 +104,7 @@ func TestUnclearReachRunsModule(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"go.mod"}, "t1")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"go.mod"}, "t1")
 	if err != nil || o.Selected != 3 || len(o.Left) != 0 || runs[0] != "test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b" {
 		t.Fatalf("%+v %v %q", o, err, runs)
 	}
@@ -116,7 +116,7 @@ func TestDocChangeRunsNone(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	_ = tree.Seed("c/notes.txt", []byte("a note\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"README.md", "c/notes.txt"}, "t1")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"README.md", "c/notes.txt"}, "t1")
 	if err != nil || o.Selected != 0 || len(runs) != 0 {
 		t.Fatalf("%+v %v %q", o, err, runs)
 	}
@@ -128,15 +128,15 @@ func TestPassedOnSameInputsReused(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 1 {
+	if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 1 {
 		t.Fatalf("first: %+v %v", o, err)
 	}
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t2")
 	if err != nil || o.Selected != 0 || len(runs) != 1 || o.Left["b/b_test.go::TestB"] != ReasonPassed {
 		t.Fatalf("second: %+v %v %q", o, err, runs)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || o.Selected != 1 || len(runs) != 2 {
+	if o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t3"); err != nil || o.Selected != 1 || len(runs) != 2 {
 		t.Fatalf("changed: %+v %v %q", o, err, runs)
 	}
 }
@@ -205,8 +205,8 @@ func TestChoose(t *testing.T) {
 		{Ask{Names: []string{"x", "z/z_test.go"}}, "z/z_test.go::TestZ", false, false, ReasonNotTouched},
 		{Ask{Names: []string{"x", "z/z_test.go"}}, "w/w_test.go::TestW", true, false, ReasonNotAsked},
 		{Ask{Names: []string{"x"}}, "w/w_test.go::TestW", false, true, ReasonNotAsked},
-		{AskAll(), "w/w_test.go::TestW", true, false, ""},
-		{AskAll(), "z/z_test.go::TestZ", false, true, ReasonNotTouched},
+		{Ask{}, "w/w_test.go::TestW", true, false, ""},
+		{Ask{}, "z/z_test.go::TestZ", false, true, ReasonNotTouched},
 	} {
 		if got := c.ask.leaves(c.id, c.touched, c.suiteOnly); got != c.want {
 			t.Errorf("%+v: %q", c, got)
@@ -262,19 +262,19 @@ func TestRippleStopsAtPassingContract(t *testing.T) {
 	fail := map[string]bool{}
 	p.TeachProgram("go", goPasses(&runs, fail))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t1")
 	if err != nil || o.Passed != 2 || !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestContract)$ m/c",
 		"test -json -count=1 -run ^(TestB)$ m/b"}) {
 		t.Fatalf("first: %+v %v %q", o, err, runs)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
-	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2")
+	o, err = SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t2")
 	if err != nil || o.Passed != 1 || len(runs) != 3 || o.Left["b/b_test.go::TestB"] != ReasonContract {
 		t.Fatalf("contract holds: %+v %v %q", o, err, runs)
 	}
 	fail["m/c.TestContract"] = true
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v3\n"))
-	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3")
+	o, err = SelectAsk(x, Ask{}, "HEAD", []string{"c/c.go"}, "t3")
 	if err != nil || o.Failed != 1 || len(runs) != 5 || runs[4] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("contract fails: %+v %v %q", o, err, runs)
 	}
@@ -286,7 +286,7 @@ func TestFilterReasons(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	_ = tree.Seed("a/a_test.go", []byte("// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"a/a_test.go", "c/c.go"}, "t1")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"a/a_test.go", "c/c.go"}, "t1")
 	if err != nil || o.Selected != 1 || o.Left["a/a_test.go::TestA"] != ReasonSuiteOnly {
 		t.Fatalf("%+v %v %q", o, err, runs)
 	}
@@ -300,12 +300,12 @@ func TestEmbeddedAndTestdataTouch(t *testing.T) {
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: regexp.MustCompile(`("ImportPath": "m/a", "Dir": "/r/a", "GoFiles": \["a.go"\])`).
 		ReplaceAllString(goList, `$1, "EmbedFiles": ["page.html"]`)})
 	_ = tree.Seed("a/page.html", []byte("<p>changed</p>\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"a/page.html"}, "t1")
+	o, err := SelectAsk(x, Ask{}, "HEAD", []string{"a/page.html"}, "t1")
 	if err != nil || o.Selected != 2 || runs[0] != "test -json -count=1 -run ^(TestA|TestA2)$ m/a" {
 		t.Fatalf("embedded: %+v %v %q", o, err, runs)
 	}
 	_ = tree.Seed("b/testdata/in.txt", []byte("x\n"))
-	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"b/testdata/in.txt"}, "t2")
+	o, err = SelectAsk(x, Ask{}, "HEAD", []string{"b/testdata/in.txt"}, "t2")
 	if err != nil || o.Selected != 1 || runs[1] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("testdata: %+v %v %q", o, err, runs)
 	}
@@ -333,7 +333,7 @@ func TestGoneFileTouches(t *testing.T) {
 		x, _, p, _ := goWorld(t)
 		var runs []string
 		p.TeachProgram("go", goPasses(&runs, nil))
-		o, err := SelectAsk(x, AskAll(), "HEAD", []string{gone}, "t1")
+		o, err := SelectAsk(x, Ask{}, "HEAD", []string{gone}, "t1")
 		var ran []string
 		for _, r := range o.Tests {
 			ran = append(ran, r.ID)
@@ -374,7 +374,7 @@ func TestKeptScriptsAreNoTests(t *testing.T) {
 		t.Errorf("a kept script changed: %+v %v", o, err)
 	}
 	p.Teach("pytest --testmon -q -rA --ignore=docs/scripts/", sio.Result{Stdout: "PASSED tests/test_y.py::test_f\n1 passed in 0.01s\n"})
-	if r, err := pyTests(x, selection{ask: AskAll()}); err != nil || len(r.Tests) != 1 {
+	if r, err := pyTests(x, selection{ask: Ask{}}); err != nil || len(r.Tests) != 1 {
 		t.Errorf("pytest: %+v %v", r, err)
 	}
 }

@@ -223,7 +223,7 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 	if len(a.Tests) > 0 { // the names of Go tests
 		return nil, false
 	}
-	if a.All || len(a.Names) == 0 {
+	if len(a.Names) == 0 {
 		return nil, true
 	}
 	var out []string

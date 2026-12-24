@@ -141,7 +141,7 @@ type skip struct{ lang, cause, remedy string }
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
 	x.VCS = sio.OneLook(x.VCS)
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{sure: true})
+	return selectTests(x, Ask{}, base, changed, nil, tree, nil, extra{sure: true})
 }
 
 // inTree gives the files of HEAD and the changed ones; one of HEAD can be gone.
@@ -278,7 +278,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
-		case err != nil && !hasTests(x, s, l) && !(s.all && s.ask.All && o.files(x, s.changed, l)):
+		case err != nil && !hasTests(x, s, l) && !(s.ask.Every && !s.ask.named() && o.files(x, s.changed, l)):
 			continue
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
@@ -305,7 +305,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		o.add(r)
 	}
 	o.Selected = len(o.Tests)
-	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
+	if slices.Contains(langs, "python") && !s.all && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
 	}
 	o.Passed, o.Failed = len(o.ids("pass")), len(o.ids("fail"))
@@ -365,7 +365,7 @@ const listed = 50
 // none (preview.go). --checks runs the checks of the project beyond the tests (list.go); a run for a change runs the quick ones that it touches,
 // and names the others.
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate, asLeg, dry, since := AskAll(), false, false, false, false, ""
+	ask, update, mutate, asLeg, dry, since := Ask{}, false, false, false, false, ""
 	args, more := flagsOf(args)
 	if len(args) > 0 && args[0] == "--checks" {
 		return runList(x, args[1:], progress)
@@ -446,7 +446,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
 	}
 	var again []string
-	if ask.All { // no hub, no findings: the end says so
+	if !ask.named() { // no hub, no findings: the end says so
 		open, _ := checks.Open(x)
 		again = openIDs(open.Findings)
 	}
@@ -474,7 +474,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			Remedy: "se test, when se status answers"})
 	}
 	scope := fmt.Sprintf("changed: %d %s", len(changed), plural(len(changed), "file"))
-	if !ask.All {
+	if ask.named() {
 		scope = "asked: " + ask.String() + "; " + scope
 	}
 	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) })

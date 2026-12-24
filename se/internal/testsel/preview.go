@@ -38,7 +38,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	for i, t := range r.Tests {
 		ids[i] = t.ID
 	}
-	if ask.All { // a test with an open finding runs too, changed or not
+	if !ask.named() { // a test with an open finding runs too, changed or not
 		open, err := checks.Open(x)
 		if err != nil {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")

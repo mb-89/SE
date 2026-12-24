@@ -125,7 +125,7 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 	if kinds, ok := b.results(fn); ok && !givesNothing(fn.Body) {
 		back := "return"
 		for i, t := range kinds {
-			back += sep(i) + "*new(" + t + ")"
+			back += []string{" ", ", "}[min(i, 1)] + "*new(" + t + ")"
 		}
 		b.add(fn.Pos(), "nothing", "gives nothing at once", func(on string) { b.put(fn.Body.Lbrace+1, " if "+on+" { "+back+" };") })
 		if len(kinds) == 1 && kinds[0] == "bool" && !gives(fn.Body, "true") {
@@ -321,15 +321,6 @@ func funcTexts(p string, src []byte) map[string]string {
 		}
 	}
 	return out
-}
-
-// packageName gives the name in the package line of the source.
-func packageName(p string, src []byte) (string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.PackageClauseOnly)
-	if err != nil {
-		return "", err
-	}
-	return f.Name.Name, nil
 }
 
 // The environment of a run with breaks: the number that is on, and the file that takes the numbers a run reached.
@@ -608,11 +599,3 @@ func touchedFuncs(p string, before, now []byte) map[string]bool {
 // switchFile and driverFile are the names of the two files a run adds to a package; no file has them on disk.
 func switchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
 func driverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }
-
-// sep gives what stands before the i-th value of a return.
-func sep(i int) string {
-	if i == 0 {
-		return " "
-	}
-	return ", "
-}

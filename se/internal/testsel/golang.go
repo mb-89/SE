@@ -652,24 +652,17 @@ func (g *goModule) run(s selection, tests []goTest) (goReport, error) {
 	for i, part := range [][]goTest{reach, sealed} {
 		for len(part) > 0 {
 			var pkgs, names []string
-			size, n := 0, 0
+			size, n, cases := 0, 0, s.ask.Cases[part[0].name]
 			for ; n < len(part); n++ {
-				t := part[n]
-				if s.ask.Cases[t.name] != "" && n > 0 { // the pattern of a case is one for the whole command
+				t, more := part[n], !slices.Contains(pkgs, part[n].pkg)
+				if n > 0 && (cases != "" || s.ask.Cases[t.name] != "") || more && (s.work || both) && size > maxPattern { // the pattern of a case is one for the whole command
 					break
 				}
-				if !slices.Contains(pkgs, t.pkg) {
-					if (s.work || both) && size > maxPattern {
-						break
-					}
+				if more {
 					pkgs = append(pkgs, t.pkg)
 				}
 				if !slices.Contains(names, t.name) {
 					names, size = append(names, t.name), size+len(t.name)+1
-				}
-				if s.ask.Cases[t.name] != "" {
-					n++
-					break
 				}
 			}
 			part = part[n:]
@@ -677,8 +670,8 @@ func (g *goModule) run(s selection, tests []goTest) (goReport, error) {
 			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"]+strings.Join(s.flags, " "), "-timeout") {
 				args = append(args, "-timeout="+realLimit)
 			}
-			if c := s.ask.Cases[names[0]]; c != "" {
-				args = append(args, "-run", c)
+			if cases != "" {
+				args = append(args, "-run", cases)
 			} else if s.work || both {
 				args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
 			}
