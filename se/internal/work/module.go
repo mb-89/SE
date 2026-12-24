@@ -489,7 +489,8 @@ func (m *Module) answer() (Answer, error) {
 	return Next(st, steps), nil
 }
 
-// fromValue gives the states that work/state holds: each step's state, and the next step. It carries no reason. ok is false when work/state holds no step states.
+// fromValue gives the states that work/state holds: each step's state, and the next step. It carries no reason. ok is false
+// when work/state holds no step states.
 func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 	of, _ := tally.StepsOf(v)
 	st := state.States{Of: of}

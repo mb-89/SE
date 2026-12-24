@@ -79,8 +79,8 @@ func NormalID(id string) string {
 	return id
 }
 
-// Prefixes gives SE's prefixes and the project's own from se.yaml (ids.prefixes.<P>, dotted or nested).
-func Prefixes(f sio.Files) (map[string]string, error) {
+// Known gives SE's prefixes and the project's own from se.yaml (ids.prefixes.<P>, dotted or nested).
+func Known(f sio.Files) (map[string]string, error) {
 	out := Own()
 	b, err := f.Read(Settings)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -122,7 +122,7 @@ func TakenPrefix(f sio.Files, id string) (bool, error) {
 	if len(body) < 5 || !named.MatchString(id) {
 		return false, nil
 	}
-	known, err := Prefixes(f)
+	known, err := Known(f)
 	_, ok := known[pre]
 	return ok, err
 }

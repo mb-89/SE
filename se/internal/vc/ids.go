@@ -134,7 +134,7 @@ func bodyLength(count int) int {
 // knowPrefix adds a prefix that the project does not know, with its description, to the end of se.yaml as the dotted key
 // ids.prefixes.<prefix> (U7). The calling step commits it.
 func knowPrefix(w Workspace, prefix, description string) error {
-	prefixes, err := idform.Prefixes(w.Files)
+	prefixes, err := idform.Known(w.Files)
 	if _, ok := prefixes[prefix]; ok || err != nil {
 		return err
 	}

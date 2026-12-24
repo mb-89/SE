@@ -246,7 +246,10 @@ const resultOpen = "open"
 
 // result gives the first word after the label "Result" of an item, or "".
 func result(h msg.Hold, i item) string {
-	return append(words(label(i.body, "Result", h.Items.Labels)), "")[0]
+	if w := words(label(i.body, "Result", h.Items.Labels)); len(w) > 0 {
+		return w[0]
+	}
+	return ""
 }
 
 // openIn gives the items of a hold whose result is open.

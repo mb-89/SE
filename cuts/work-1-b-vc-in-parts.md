@@ -6,7 +6,7 @@ A user notices nothing. A developer finds some names at another place, and an im
 | --- | --- | --- |
 | `vc.TrailerStep` and the other trailers, `vc.YesSection`, `vc.Marks`, `vc.Ask`, `vc.AskPath`, `vc.AskRelease`, `vc.IsAsk`, `vc.Behind` | `trail.…` in `se/internal/vc/trail` | who reads what stands in a commit |
 | `vc.ItemID`, `vc.NameID`, `vc.NormalID`, `vc.ItemForm`, `vc.IDText`, `vc.SitePage`, `vc.FrontKeys`, `vc.Ledger`, `vc.Taken`, `vc.TakenPrefix`, `vc.PrefixKeys` | `idform.…` in `se/internal/vc/idform` | who reads an ID and takes none |
-| `vc.Prefixes()` | `idform.Own()`; `idform.Prefixes(files)` has those of the project too | the same |
+| `vc.Prefixes()` | `idform.Own()`; `idform.Known(files)` has those of the project too | the same |
 
 - **The harm that it prevents:** a change of the checkpoints or of `se id` could break 45 % of SE. Now it reaches the program alone.
 - **The one rule:** who only reads a word of a commit or of an ID imports no service.
