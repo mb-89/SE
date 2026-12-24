@@ -82,12 +82,7 @@ func Render(state, record sio.Value) (Feed, error) {
 			}
 		}
 	}
-	var s *msg.State
-	for _, m := range state.Messages {
-		if st, ok := m.(*msg.State); ok {
-			s = st
-		}
-	}
+	s := stateOf(state)
 	if s == nil || !state.Provided {
 		return f, nil
 	}
@@ -122,6 +117,16 @@ func Render(state, record sio.Value) (Feed, error) {
 		f.Step, before = strings.TrimPrefix(f.Step+before+fmt.Sprint(step), "; "), ", "
 	}
 	return f, nil
+}
+
+// stateOf gives the state in the value work/state; nil when it has none.
+func stateOf(v sio.Value) *msg.State {
+	for _, m := range v.Messages {
+		if s, ok := m.(*msg.State); ok {
+			return s
+		}
+	}
+	return nil
 }
 
 // asJSON gives the values as JSON gives them: a writer in this process has its own types for a count, a list and a map.
@@ -183,10 +188,8 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 		if state, err = p.Read(StateName); err != nil {
 			errs = append(errs, err)
 		}
-		for _, m := range state.Messages {
-			if s, ok := m.(*msg.State); ok {
-				errs = append(errs, tally.Critical(p, s))
-			}
+		if s := stateOf(state); s != nil {
+			errs = append(errs, tally.Critical(p, s))
 		}
 		if record, err = p.Read(RecordName); err != nil {
 			errs = append(errs, err)
@@ -194,11 +197,9 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) (Feed, error) {
 	}
 	f, err := Render(state, record)
 	n.apply(&f)
-	for _, m := range state.Messages {
-		if s, ok := m.(*msg.State); ok {
-			if text, age := tally.QueueAge(s, now); age >= oldQueue {
-				f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
-			}
+	if s := stateOf(state); s != nil {
+		if text, age := tally.QueueAge(s, now); age >= oldQueue {
+			f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
 		}
 	}
 	errs = append(errs, err)

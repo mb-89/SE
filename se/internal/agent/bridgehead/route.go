@@ -24,16 +24,13 @@ import (
 	"se/internal/sentinel"
 )
 
-// filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
+// Caught says whether the filter table (H8, DEC-U84) catches the hook event: the agent module answers it. Any other event passes at
 // once, with no hub call. PreToolUse goes to sentinel/check (the sentinel's name today); the session events go to
 // session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
-func filters() map[string]bool {
-	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "PostToolUseFailure": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
-		"UserPromptSubmit": true, "UserPromptExpansion": true}
+func Caught(event string) bool {
+	return slices.Contains([]string{"PreToolUse", "PostToolUse", "PostToolUseFailure", "SessionStart", "PreCompact", "SessionEnd",
+		"UserPromptSubmit", "UserPromptExpansion"}, event)
 }
-
-// Caught says whether the filter table catches the hook event.
-func Caught(event string) bool { return filters()[event] }
 
 // Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
 // files port of the status band's feed (AB5; nil: no feed is written), the guide of its chats (AB1.4), and Prompt,

@@ -139,10 +139,7 @@ func (p Place) call(ev sio.Event, env map[string]string) sio.Answer {
 		return sio.Answer{}
 	}
 	if f, ok := p.Files.(sio.Files); ok {
-		a.Text, a.Words = doors.Edit(f, ev)
-		if p.Mark != nil {
-			a.Act = doors.Mark(f, ev, p.Mark)
-		}
+		doors.Edits(f, ev, a, p.Mark)
 	}
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(p.Hub, a)

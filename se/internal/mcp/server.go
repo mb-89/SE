@@ -163,7 +163,11 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 		}
 		t, ok := s.Tools.Agent(*p.Name)
 		if !ok || !t.In(resolve.PlaceTool) {
-			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(s.names(), ", ")}
+			var names []string
+			for _, t := range s.Tools.In(resolve.PlaceTool) {
+				names = append(names, t.AgentName())
+			}
+			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(names, ", ")}
 		}
 		report := func(time.Duration) {}
 		if tok := p.Meta.ProgressToken; tok != nil { // MCP: progress only for a call that gave a token (RG1.5)
@@ -175,15 +179,6 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 		return s.call(t, args, report), nil
 	}
 	return nil, &rpcError{-32601, "method not found: " + m.Method}
-}
-
-// names gives the agent names of the tools.
-func (s Server) names() []string {
-	var out []string
-	for _, t := range s.Tools.In(resolve.PlaceTool) {
-		out = append(out, t.AgentName())
-	}
-	return out
 }
 
 // call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).

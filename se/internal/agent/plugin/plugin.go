@@ -40,10 +40,7 @@ type Input struct {
 }
 
 // Door is the port and token of SE's local door (localdoor.Config, H3).
-type Door struct {
-	Port  int
-	Token string
-}
+type Door = localdoor.Config
 
 // Hook is one row of the hook table: on Event, for the tools that Matcher names ("" for all), Claude Code runs
 // Command, or with HTTP posts the event to the local door (AB1.5).
