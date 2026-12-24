@@ -162,6 +162,16 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 }
 
+// A release that failed once does not stop the next one: its remedy is "se release again".
+func TestReleaseAfterItsOwnFailure(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	given(t, x, api.Finding{Rule: checks.FailRule, Path: "se release", Severity: "warning", Cause: "se release failed", Remedy: "run se check --all"})
+	a, _ := release(x, "y\n")
+	if tags, _ := g.Tags(); a.Kind != cli.Done || len(tags) != 1 {
+		t.Errorf("got %+v, tags %v", a, tags)
+	}
+}
+
 // An open information stops no release.
 func TestReleaseWithAnInformation(t *testing.T) {
 	x, _, _, _ := releaseWorld(t)
