@@ -191,7 +191,6 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
-  confirm: {port: call request verdict, name: release/confirm}
   bless: {port: call request verdict, name: work/bless}
   send-back: {port: call request answer, name: work/send-back}
   plan-bless: {port: call request verdict, name: plan/bless}

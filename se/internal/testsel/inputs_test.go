@@ -168,6 +168,20 @@ func TestBrokenPackageFails(t *testing.T) {
 	}
 }
 
+// Code that is named is at least built, also where its package has tests and none of them is named: SE never answers a name with nothing.
+//
+// serves: F29.a
+func TestNamedCodeIsBuilt(t *testing.T) {
+	for _, args := range [][]string{{"a/a.go"}, {"c/c.go"}} {
+		x, _, p, _ := goWorld(t)
+		pkg := "m/" + args[0][:1]
+		p.Teach(programs.Line("go", goBuildArgs([]string{pkg})), sio.Result{Stdout: `{"ImportPath": "` + pkg + `", "Error": {"Err": "# ` + pkg + `\n` + args[0] + `:3:9: undefined: gone\n"}}`})
+		if a := Test(x, args, nil); !strings.Contains(a.Result, args[0]+"::build: fail") || !strings.Contains(a.Result, "1 failed") {
+			t.Errorf("%q does not build: %+v", args, a)
+		}
+	}
+}
+
 // A contract stands for what a module does, not for its names and types.
 func TestUserOfAContractBuilds(t *testing.T) {
 	x, tree, p := contractWorld(t)
