@@ -21,6 +21,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn/retro"
+	"se/internal/resolve"
 	"se/internal/state"
 )
 
@@ -563,7 +564,11 @@ type rule struct {
 	// into a project with work in it has it: else its first push stops for what nobody touched. nil: each finding has the
 	// level of the rule.
 	places func(t *checkRun, p string, b []byte, found []Finding) []string
+	late   bool // it needs another module, or looks at the commit: it cannot look before the write
 }
+
+// before says whether the rule can look at a text before it is written.
+func (r rule) before() bool { return !r.tree && !r.whole && !r.late }
 
 // fileRules are the rules that read one file: the checks built so far.
 func fileRules(formats map[string]string) []rule {
@@ -575,19 +580,19 @@ func fileRules(formats map[string]string) []rule {
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
-		{id: string(errid.ReleaseRecord), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
+		{id: string(errid.ReleaseRecordForm), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
 		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
-		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause},
+		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
-		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile},
+		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile, late: true},
 		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
-		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause},
+		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause, late: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
@@ -620,6 +625,9 @@ func level(in state.Layers, id, reported string) (string, bool) {
 		return "", false
 	}
 	if s, ok := v.Value.(string); ok && (reported == "" || v.Scope != "default") {
+		if s == resolve.LevelBlock { // what it did not stop is a finding of the highest level
+			s = "critical"
+		}
 		return s, true
 	}
 	return reported, true

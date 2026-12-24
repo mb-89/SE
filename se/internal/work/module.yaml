@@ -16,7 +16,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:next needs the agent's judgement or context
   - name: push
     purpose: push the committed work, once the checks pass
-    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The guard refuses a raw push of an agent to the default branch.
+    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The sentinel refuses a raw push of an agent to the default branch.
     by-hand: {refused-by: [git.push-dev]}
     places:
       shell: checks the committed work and pushes it to the remote
@@ -42,19 +42,6 @@ commands:
         type: text
         help: "the counts to list - for example S, kind: S, or W or E"
         positional: true
-sentinel:
-  - name: git.push-dev
-    part-of: git.dev-branch
-    help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
-    level: block
-    match:
-      - {pattern: "git push {dev}", cause: push to the default branch by hand}
-    expectation: the default branch moves only through se push
-    remedy: se push
-    flow: # there git.flow-merge refuses the same push, so one rule decides
-      level: off
-      expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
-      remedy: "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
 parameters:
   - key: plan.deadline
     project: true
@@ -65,7 +52,7 @@ parameters:
     help: how many workers the agent has at once
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: wrk-001
     name: work.ask
     description: A part of SE asked for the next step in a form that does not work.
@@ -78,6 +65,20 @@ errors:
     remedy: run node .flow/flow.html waiting, which reads the open issues from GitHub, then call again
     level: error
     fixed: what the command needs is not there
+  - id: wrk-003
+    name: git.push-dev
+    doors: [command]
+    part-of: git.dev-branch
+    description: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warning or off.
+    level: block
+    match:
+      - {pattern: "git push {dev}", cause: push to the default branch by hand}
+    expects: the default branch moves only through se push
+    remedy: se push
+    flow: # there git.flow-merge refuses the same push, so one rule decides
+      level: off
+      expects: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
+      remedy: "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
 help:
   - topic: status bar
     kind: term
@@ -118,7 +119,7 @@ ports:
   next: {port: answer request answer, name: next/get}
   push: {port: answer request verdict, name: push/package}
   bless: {port: answer request verdict, name: work/bless}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
   collect: {port: call request answer, name: notes/collect}
   query: {port: call request item, name: items/query}
   vc-read: {port: call request item, name: vc/read}

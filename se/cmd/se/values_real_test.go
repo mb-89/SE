@@ -65,8 +65,8 @@ func TestRealTheValuesComeBackByThemselves(t *testing.T) {
 	r.commit()
 	r.run("check", "--all")
 	had := r.values()
-	if !had["work/state"] || !had["findings/checks"] {
-		t.Fatalf("the hub holds no work/state or no findings/checks before the kill, so nothing can come back: %v", had)
+	if !had["work/state"] || !had["findings/sentinel"] {
+		t.Fatalf("the hub holds no work/state or no findings/sentinel before the kill, so nothing can come back: %v", had)
 	}
 	old := r.pid()
 	kill(t, old)

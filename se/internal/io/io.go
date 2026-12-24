@@ -475,7 +475,7 @@ type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
-	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the rules.
 	Within bool
 }
 
@@ -513,10 +513,10 @@ type Harness interface {
 	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
 	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
-	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
+	// and ~/.claude); the sentinel lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string
 	// WorkFolders gives the folders the person added to the session as working folders under env (Claude Code:
-	// permissions.additionalDirectories of its settings files); the guard lets the agent write there (#2943).
+	// permissions.additionalDirectories of its settings files); the sentinel lets the agent write there (#2943).
 	WorkFolders(env map[string]string) []string
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
 	// hook event named, or ""), else from env, or "" when the harness does not say (C25, CR-7 G6). It starts no program.
@@ -624,7 +624,7 @@ type IO struct {
 	Own []string
 	// Modules is the folder of the installed modules beside SE's own (resolve.ReadInstalled); nil where the caller hands none.
 	Modules fs.FS
-	Env     map[string]string // the process environment: the harness module reads it, the guard expands it
+	Env     map[string]string // the process environment: the harness module reads it, the sentinel expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string

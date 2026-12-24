@@ -22,7 +22,7 @@ commands:
         required: true
   - name: cfg set
     purpose: change a setting for the chat or the project
-    help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    help: Changes a setting for this chat, or for the project with --project. A project setting and a rule are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
     by-hand: {refused-by: [settings.files]}
     places:
       shell: changes a project setting; the shell has no chat
@@ -50,14 +50,14 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a guard need it
+        help: the reason; a project setting and a rule need it
     replaces: [edit se.yaml by hand]
-    reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
+    reserved: # F64.a: a project setting and a rule override; the act of cfg/set in contracts.cue
       - scope: project
-      - key: guard.*
+      - key: sentinel.*
   - name: cfg reset
     purpose: take a setting back, for the chat or the project
-    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. A project setting and a guard are reserved acts of a person and need --why. A pattern that matches more than one key needs --batch.
+    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. A project setting and a rule are reserved acts of a person and need --why. A pattern that matches more than one key needs --batch.
     by-hand: {refused-by: [settings.files]}
     places:
       shell: takes a project setting back; the shell has no chat
@@ -79,11 +79,11 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a guard need it
+        help: the reason; a project setting and a rule need it
     replaces: [edit se.yaml by hand]
-    reserved: # F64.a: a project setting and a guard override; the act of cfg/reset in contracts.cue
+    reserved: # F64.a: a project setting and a rule override; the act of cfg/reset in contracts.cue
       - scope: project
-      - key: guard.*
+      - key: sentinel.*
   - name: mode
     purpose: say whether this is an SE project
     by-hand: {free: "it only reads"}
@@ -121,27 +121,10 @@ parameters:
     schema: 'string | *""'
     help: the version of SE that made the project; se new writes it
 
-sentinel:
-  - name: settings.files
-    help: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
-    writes:
-      - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
-      - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
-    expectation: a settings file changes only through se cfg
-    remedy: "for a setting, tell the person to type /se:cfg set <key> <value> --why \"<why>\"; any other line of se.yaml, such as a component, the person writes in an editor: give them the line"
-  - name: settings.agent-change
-    help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
-    match:
-      - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
-      - {pattern: se cfg reset, cause: "only the person changes settings: type /se:cfg reset {args}", remedy: "/se:cfg reset {args}"}
-    expectation: the person changes settings
-    remedy: "give the person the line to send in the chat: /se:cfg set <key> <value>, with --project --why \"<why>\" for the whole project"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [9, 45, 46]
-errors:
+rules:
   - id: cfg-001
     name: settings.not-in-force
     description: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why.
@@ -166,7 +149,7 @@ errors:
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-005
     name: settings.no-reason
-    description: A change of a guard or of the project's settings needs a reason, so that others can follow it.
+    description: A change of a rule or of the project's settings needs a reason, so that others can follow it.
     remedy: "give it with --why \"<why>\", or as why: beside the value in se.yaml"
     level: error
     fixed: the request lacks what SE needs to do it
@@ -201,12 +184,12 @@ errors:
   - id: cfg-012
     name: settings.key.moved
     description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
-    remedy: move the key by hand to the place that the finding names
+    remedy: move the key to the place that the finding names
     level: warning
   - id: cfg-013
     name: settings.module.unknown
     description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
-    remedy: move the key by hand to the place that the finding names
+    remedy: move the key to the place that the finding names
     level: warning
   - id: cfg-014
     name: settings.value
@@ -430,6 +413,33 @@ errors:
     remedy: set it for the project, with --project and a reason
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: cfg-054
+    name: settings.files
+    doors: [write, command]
+    level: block
+    description: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
+    writes:
+      - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
+      - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
+    expects: a settings file changes only through se cfg
+    remedy: "for a setting, tell the person to type /se:cfg set <key> <value> --why \"<why>\"; any other line of se.yaml, such as a component, the person writes in an editor: give them the line"
+  - id: cfg-055
+    name: settings.agent-change
+    doors: [command]
+    level: block
+    description: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+    match:
+      - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
+      - {pattern: se cfg reset, cause: "only the person changes settings: type /se:cfg reset {args}", remedy: "/se:cfg reset {args}"}
+    expects: the person changes settings
+    remedy: "give the person the line to send in the chat: /se:cfg set <key> <value>, with --project --why \"<why>\" for the whole project"
+  - id: cfg-056
+    name: settings.old-name
+    description: A setting stands under a name of an older SE, so it does not count. A rule that you made stricter has its usual level then.
+    remedy: send the line that the finding gives; it writes the setting under its new name and takes the old one out
+    level: error
 help:
   - topic: add flow tool
     kind: topic
@@ -438,14 +448,18 @@ help:
     kind: topic
     text: "Type /se:cfg reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, add --project --why \"<why>\" to the line."
     see: [cfg reset, cfg get, cfg set]
-  - topic: switch guard
+  - topic: switch rule
     kind: topic
-    text: "Type /se:cfg set guard.<name> off --why \"<why>\" in the session. guard.* with --batch takes all guards. It holds for this chat only. Only you can do it."
+    text: "Type /se:cfg set sentinel.<name> off --why \"<why>\" in the session. sentinel.* with --batch takes all rules that look at a command. It holds for this chat only. Only you can do it."
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
-    text: "Type /se:cfg set rule.<id>.level off, info, warning or error in the session, such as rule.chk-030.level. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project --why \"<why>\" to the line for that."
+    text: "Type /se:cfg set rule.<id>.level <level> in the session, such as rule.chk-030.level warning. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project --why \"<why>\" to the line for that. se help rules says what each level does."
     see: [cfg set]
+  - topic: rules
+    kind: topic
+    text: "Each rule of SE has one setting, rule.<id>.level. You set it, and no agent can. off - the rule does not look. info - SE keeps a line that you can ask for. warning - SE tells the agent and you, and all goes on. error - the same, and the push stops until it is repaired. critical - the same, and SE names it first. block - SE refuses the act, such as an edit that brings a new long sentence, and nothing is written. A rule that sees a thing only after it is done takes no block, and SE says so. For this chat, type /se:cfg set rule.<id>.level <level>; for the project, add --project --why \"<why>\" to the line. A release counts only the settings of the project. se cfg get 'rule.*' lists all rules with their level, and se help <id> says what one is for."
+    see: [cfg set, cfg get]
   - topic: add component
     kind: topic
     text: "SE has no catalogue of components. To add a tool of your own, make a tool file: one HTML file, such as se-flow, with an entry under components in se.yaml. se help tool file says how, with a whole example. You write an entry in se.yaml yourself, in an editor: SE lets no agent change that file, but an agent can give you the line. A component in a folder is for a program that lives in the hub: it runs beside SE for this one project. It adds no command to se and no tool to the agent. The folder is on this machine, and Git holds it. The hub of SE starts it only when its module.yaml names a request that it answers, such as ports: {ask: {port: answer request answer, name: mine/ask}}, under template: manifest/1 and element: mine; the program then speaks the protocol of the hub, NATS. The folder se/internal/module/testdata/endpoints in the repository of SE is a small one.
@@ -488,7 +502,7 @@ ports:
   form-create: {port: call request answer, name: doc/create}
   form-get: {port: call request answer, name: doc/get}
   form-patch: {port: call request answer, name: doc/patch}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

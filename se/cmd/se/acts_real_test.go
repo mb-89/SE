@@ -72,11 +72,64 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "sh .git/x.sh"); ok {
 		t.Errorf("after the daemon ended: the push worked: %s", out)
 	}
-	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      checks:\n        guard.git.push-release: {value: \"off\", why: a test}\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\nrule.chk-118.level: {value: \"off\", why: a test}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if out, ok := sh("1", "sh .git/x.sh"); !ok {
 		t.Errorf("the rule is off: %s", out)
+	}
+}
+
+// SE_REAL=1: the few harsh rules do not depend on the sentinel. While it is dead, a call passes and says that nobody checked it, and the
+// hook of Git judges the act by itself: the push to main, the forced one and the ones that delete a branch are stopped.
+func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
+	r := newFaultRig(t)
+	far := filepath.Join(filepath.Dir(r.proj), "far.git")
+	sh := func(agent, line string) (string, bool) {
+		c := exec.Command("sh", "-c", line)
+		c.Dir = r.proj
+		c.Env = append(slices.Clone(r.env), "CLAUDECODE="+agent, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		out, err := c.CombinedOutput()
+		return string(out), err == nil
+	}
+	if out, ok := sh("", "git checkout -q -B main && git add se.yaml && git commit -q -m first && git init -q --bare -b main '"+filepath.ToSlash(far)+"' && git remote add origin '"+filepath.ToSlash(far)+
+		"' && git push -q origin main main:refs/heads/release && git checkout -q -b work && git commit -q --allow-empty -m one && git push -q origin work && git commit -q --amend --allow-empty -m two"); !ok {
+		t.Fatal(out)
+	}
+	if out, ok := sh("", "mkdir docs && echo a > docs/handover.md && git add docs"); !ok {
+		t.Fatal(out)
+	}
+	refs := func() string { out, _ := sh("", "git ls-remote '"+filepath.ToSlash(far)+"'"); return out }
+	was, end, ended := refs(), make(chan struct{}), make(chan struct{})
+	hub := r.pid()
+	go func() { // it ends each time that the hub starts it again
+		defer close(ended)
+		for {
+			select {
+			case <-end:
+				return
+			default:
+				crash(real.ChildWith(hub, "se", "judge"))
+				time.Sleep(time.Millisecond)
+			}
+		}
+	}()
+	defer func() { close(end); <-ended }()
+	time.Sleep(100 * time.Millisecond)
+	for line, rule := range map[string]string{"git push -q origin HEAD:main": "git.push-dev", "git push -q -f origin work": "git.force-push", "git push -q origin :release": "git.push-release",
+		"git push -q origin --delete work": "git.force-push", "git commit -q -m handover": "git.handover"} {
+		if got := r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": line}); !strings.Contains(got, "not checked") {
+			t.Errorf("%s with a dead sentinel: %.300s; want it to pass with the word that nobody checked it", line, got)
+		}
+		if out, ok := sh("1", line); ok || !strings.Contains(out, rule) {
+			t.Errorf("%s: it went: %v; %s; want a refusal of %s by the hook of Git", line, ok, out, rule)
+		}
+	}
+	if now := refs(); now != was {
+		t.Errorf("the remote changed:\n%s\nwas\n%s", now, was)
+	}
+	if out, ok := sh("1", "git push -q origin HEAD:refs/heads/other"); !ok {
+		t.Errorf("a push of a work branch: %s", out)
 	}
 }
 

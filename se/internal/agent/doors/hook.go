@@ -6,16 +6,16 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/private"
+	"se/internal/sentinel"
 )
 
 // The pre-tool door (AB4.1, DEC-U84): the action that the hook route asks the hub about before each tool call.
 
-// GuardName is the request the door asks (contract guard/check).
-const GuardName = "guard/check"
+// CheckName is the request the door asks (contract sentinel/check).
+const CheckName = "sentinel/check"
 
 // shells maps a shell tool of Claude Code to the shell of the action (SH1.1's finding).
 func shells() map[string]string {
@@ -30,7 +30,7 @@ func Ended(ev sio.Event) (*msg.Action, bool) {
 	ev.Kind = "pre-tool"
 	a, ok := Action(ev)
 	if ok {
-		a.Act = guard.After
+		a.Act = sentinel.After
 	}
 	return a, ok
 }

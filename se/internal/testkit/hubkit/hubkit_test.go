@@ -73,8 +73,8 @@ func TestDefaultNotProvided(t *testing.T) {
 		if err != nil || v.Provided || len(v.Messages) != 1 {
 			kt.Errorf("work/state: %+v %v", v, err)
 		}
-		if v, err := h.Port().Read("findings/checks"); err != nil || v.Provided || !v.Unknown {
-			kt.Errorf("findings/checks: %+v %v", v, err)
+		if v, err := h.Port().Read("findings/sentinel"); err != nil || v.Provided || !v.Unknown {
+			kt.Errorf("findings/sentinel: %+v %v", v, err)
 		}
 		h.Done()
 	})
@@ -124,7 +124,7 @@ func TestScriptAnsweredInOrder(t *testing.T) {
 func TestUnscriptedCallFails(t *testing.T) {
 	var callErr error
 	f := run(t, func(kt T) {
-		h := New(kt, "checks")
+		h := New(kt, "sentinel")
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
 		ask.Kind = "vc/write"
 		_, callErr = h.Port().Call("vc/write", ask)
@@ -155,7 +155,7 @@ func TestCallOutOfOrderFails(t *testing.T) {
 // F5b: an ask that differs from the scripted ask fails.
 func TestAskDiffersFails(t *testing.T) {
 	f := run(t, func(kt T) {
-		h := New(kt, "checks")
+		h := New(kt, "sentinel")
 		h.Script(Call{Name: "vc/write", Ask: []byte(`{"type": "request", "kind": "vc/write", "args": {"op": "push"}}`),
 			Reply: answerJSON("")})
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
@@ -169,7 +169,7 @@ func TestAskDiffersFails(t *testing.T) {
 // F6: a scripted call that never happens fails Done.
 func TestMissingCallFails(t *testing.T) {
 	f := run(t, func(kt T) {
-		h := New(kt, "checks")
+		h := New(kt, "sentinel")
 		h.Script(Call{Name: "vc/write", Reply: answerJSON("")})
 		h.Done()
 	})
@@ -194,7 +194,7 @@ func TestLogAppend(t *testing.T) {
 	})
 	fails(t, f, "log/append", "did not happen")
 	f = run(t, func(kt T) {
-		h := New(kt, "checks")
+		h := New(kt, "sentinel")
 		h.Script(Call{Name: "vc/write", Reply: answerJSON("")}, Call{Name: "log/append", Reply: answerJSON("")})
 		_, _ = h.Port().Call("log/append", logLine(kt))
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
@@ -208,15 +208,15 @@ func TestLogAppend(t *testing.T) {
 // F8: Ask drives the instance as a responder.
 func TestAskDrivesTheResponder(t *testing.T) {
 	f := run(t, func(kt T) {
-		h := New(kt, "process")
-		stop, err := h.Port().Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+		h := New(kt, "sentinel")
+		stop, err := h.Port().Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 			return kit.Load(kt, "verdict/a-force-push-refused.yaml"), nil
 		})
 		if err != nil {
 			kt.Fatalf("Answer: %v", err)
 		}
 		defer stop()
-		a, err := h.Ask("guard/check", kit.Load(kt, "action/a-force-push-by-the-agent.yaml")[0])
+		a, err := h.Ask("sentinel/check", kit.Load(kt, "action/a-force-push-by-the-agent.yaml")[0])
 		if err != nil || len(a) != 1 {
 			kt.Fatalf("Ask: %v %v", a, err)
 		}
@@ -230,9 +230,9 @@ func TestAskDrivesTheResponder(t *testing.T) {
 // reaches the responder and its answer comes back.
 func TestAskRaw(t *testing.T) {
 	f := run(t, func(kt T) {
-		h := New(kt, "process")
+		h := New(kt, "sentinel")
 		got := 0
-		stop, err := h.Port().Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
+		stop, err := h.Port().Answer("sentinel/check", func(ask msg.Message) ([]msg.Message, error) {
 			got++
 			return kit.Load(kt, "verdict/a-force-push-refused.yaml"), nil
 		})
@@ -240,7 +240,7 @@ func TestAskRaw(t *testing.T) {
 			kt.Fatalf("Answer: %v", err)
 		}
 		defer stop()
-		_, err = h.AskRaw("guard/check", kit.Newer(kt, "action/a-force-push-by-the-agent.yaml"))
+		_, err = h.AskRaw("sentinel/check", kit.Newer(kt, "action/a-force-push-by-the-agent.yaml"))
 		if r := kit.Refused(kt, err); r != nil && !strings.Contains(r.Remedy, "update se") {
 			kt.Errorf("the remedy: %q", r.Remedy)
 		}
@@ -248,7 +248,7 @@ func TestAskRaw(t *testing.T) {
 			kt.Errorf("the responder got a newer ask")
 		}
 		data, _ := msg.Encode(kit.Load(kt, "action/a-force-push-by-the-agent.yaml")[0])
-		a, err := h.AskRaw("guard/check", data)
+		a, err := h.AskRaw("sentinel/check", data)
 		if err != nil || len(a) != 1 || got != 1 {
 			kt.Fatalf("AskRaw of a right ask: %v %v (%d asks)", a, err, got)
 		}

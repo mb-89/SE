@@ -2,11 +2,11 @@
 # the parameter rule.chk-001.level. Recorded by ST1.1.
 - type: item
   v: 1
-  path: se/internal/checks/module.yaml
+  path: se/internal/sentinel/module.yaml
   template: manifest/1
   hash: 5e1a0c2f9b7d
   fields:
-    element: checks
+    element: sentinel
     commands: []
     guards: []
     parameters:

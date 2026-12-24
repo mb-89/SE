@@ -104,7 +104,7 @@ func TestANewerManifestStillOwnsItsCode(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"docs/S1.md": "---\nid: S1\nkind: story\n---\n",
 		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n" +
-			"errors:\n  - {id: pmp-001, name: pump.dry, description: No water., remedy: fill it, later: yes}\nlater: [a key of tomorrow]\n",
+			"rules:\n  - {id: pmp-001, name: pump.dry, description: No water., remedy: fill it, later: yes}\nlater: [a key of tomorrow]\n",
 		"app/internal/pump/p.go": "package pump\n", "app/internal/valve/v.go": "package valve\n",
 		"app/internal/tank/t.go": "package tank\n",
 	})

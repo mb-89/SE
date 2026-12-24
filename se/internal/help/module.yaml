@@ -6,7 +6,7 @@ commands:
   - name: help
     purpose: answer a question about SE from the help entries
     replaces: ["search the documentation"]
-    help: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
+    help: Searches the help entries of every element - commands, settings, rules, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
     by-hand: {free: "it only reads"}
     places:
       shell: searches the entries and prints the match or the list; starts no agent
@@ -23,7 +23,7 @@ commands:
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [2]
-errors:
+rules:
   - id: hlp-001
     name: help.question
     description: SE takes one question at a time.

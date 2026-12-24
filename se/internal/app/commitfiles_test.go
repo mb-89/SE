@@ -3,19 +3,19 @@ package app
 import (
 	"errors"
 	"fmt"
+	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
 
 	"se/internal/checks"
 	views "se/internal/derived"
-	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	processpart "se/internal/process/part"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 	"se/internal/settings"
 )
 
@@ -51,11 +51,11 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 	looks = new(int)
 	x.Files, x.VCS, x.Install, x.Dir = tree, walks{git, looks}, "/se", "/r"
 	x.Env = map[string]string{harness.SessionVar: "c1"}
-	port, err := x.Hub.Port(guard.Instance)
+	port, err := x.Hub.Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := processpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,13 +100,13 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 		"a derived page":         {files: map[string]string{"docs/a.html": page}, takes: "docs/a.html", code: 1, says: "templates.home: "},
 		"a page of the person":   {files: map[string]string{"docs/a.html": "<p>a</p>\n"}, takes: "docs/a.html"},
 		"not in this commit":     {files: map[string]string{"docs/handover.md": "# H\n", "a.go": "package a\n"}, takes: "a.go"},
-		"a lower rule":           {files: map[string]string{"bin/x": "\x7fELF\x02"}, takes: "bin/x", yaml: "guard.git.big-files: {value: warn, why: a test}", says: "warning: "},
+		"a lower rule":           {files: map[string]string{"bin/x": "\x7fELF\x02"}, takes: "bin/x", yaml: "rule.prc-024.level: {value: warning, why: a test}", says: "warning: "},
 		"a higher size":          {files: map[string]string{"b.txt": strings.Repeat("a", 2<<20)}, takes: "b.txt", yaml: "process.file-limit-kb: {value: 4096, why: a test}"},
 		"over the size":          {files: map[string]string{"b.txt": strings.Repeat("a", 2<<20)}, takes: "b.txt", code: 1, says: "git.big-files: "},
 		"a merge brings it":      {files: map[string]string{"docs/old.html": page}, takes: "docs/old.html", merge: true},
 		"a merge, and new":       {files: map[string]string{"handover.md": "# H\n"}, takes: "handover.md", merge: true, code: 1, says: "git.handover: "},
 		"many pictures":          {files: pictures, takes: "1.bin,2.bin,3.bin,4.bin,5.bin", says: "git.many-binaries warns"},
-		"two, and one of a warn": {files: map[string]string{"bin/x": "\x7fELF\x02", "handover.md": "# H\n"}, takes: "bin/x,handover.md", yaml: "guard.git.big-files: {value: warn, why: a test}", code: 1, says: "git.handover: "},
+		"two, and one of a warn": {files: map[string]string{"bin/x": "\x7fELF\x02", "handover.md": "# H\n"}, takes: "bin/x,handover.md", yaml: "rule.prc-024.level: {value: warning, why: a test}", code: 1, says: "git.handover: "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			yaml := "{}\n"
@@ -294,7 +294,7 @@ func TestTheSentinelWalksNoTreeWhereTheHookLooks(t *testing.T) {
 			git.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n")
 		}
 		v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{"git add -A && git commit -m x"}, Paths: []string{}, Cwd: "/r", Session: "c1"})
-		if err != nil || v.Allow == own || own && v.Guard != checks.GuardHandover || (*looks > 0) != own {
+		if err != nil || v.Allow == own || own && v.Rule != checks.HandoverName || (*looks > 0) != own {
 			t.Errorf("a hook of the project: %v: %+v, %v, %d walks of the tree", own, v, err, *looks)
 		}
 	}

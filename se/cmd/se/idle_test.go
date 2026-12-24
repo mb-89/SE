@@ -40,7 +40,7 @@ func busy() map[string]struct {
 	}{
 		"clock":    {50_000, "it writes the minute, which the checks and the work wait for"},
 		"settings": {8_000, "it looks at the settings files each minute, for a system that follows no files"},
-		"checks":   {6_000, "it asks again each minute for the item index, which is not here"},
+		"sentinel": {6_000, "it asks again each minute for the item index, which is not here"},
 		"learn":    {30_000, "it asks again for the store of the notes, which is not here"},
 	}
 }

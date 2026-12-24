@@ -281,7 +281,7 @@
   want:
     exit: 0
     files:
-      '{hub}/findings/checks': chk-044
+      '{hub}/findings/sentinel': chk-044
     stdout_not_contains: [a systematic engineering agent]
   status: ready
   note: 'The OS door''s fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.'
@@ -335,7 +335,7 @@
   want:
     exit: 0
     files_not_contains:
-      '{hub}/findings/checks': chk-044
+      '{hub}/findings/sentinel': chk-044
     stdout_not_contains: [a systematic engineering agent]
   status: ready
   note: 'The installed release of the fakes lists linux (C01.u4). lookback-1 #10.'

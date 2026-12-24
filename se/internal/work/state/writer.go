@@ -18,7 +18,7 @@ const Name = "work/state"
 const Findings = "findings/*"
 
 // checksName is the member of Findings that the checks of the tree write.
-const checksName = "findings/checks"
+const checksName = "findings/sentinel"
 
 // treePath is the path of the notes that a check of the whole tree leaves in checksName, one per rule that it left out
 // (checks.TreePath).

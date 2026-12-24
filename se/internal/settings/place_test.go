@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func placeOf(t *testing.T, yaml string) ([]*msg.Settings, []*msg.Refusal) {
 
 // T1 (card, MOD1.13): a module's key under components.se.config.<module> is read; its source is the project.
 func TestCfgGetFromNewPlace(t *testing.T) {
-	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n")
+	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      sentinel:\n        tests.exit: \"on\"\n")
 	if len(probs) > 0 {
 		t.Fatalf("problems %v", probs)
 	}
@@ -55,13 +56,55 @@ func TestTheLevelOfARuleThatIsGone(t *testing.T) {
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
 	ss, probs := placeOf(t, "tests.exit: \"on\"\nproject.name: demo\n")
-	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.checks") {
-		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, errid.SettingsKeyMoved)
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.sentinel") {
+		t.Fatalf("problems %v; want one %s naming components.se.config.sentinel", probs, errid.SettingsKeyMoved)
 	}
 	if s := find(t, ss, "tests.exit"); s.Source != "default" {
 		t.Errorf("the moved value applies: %+v", s)
 	}
 	if s := find(t, ss, "project.name"); s.Value != "demo" {
 		t.Errorf("project.name: %+v; want demo", s)
+	}
+}
+
+// An update leaves se.yaml as the person wrote it. So a rule that the project or a chat made stricter must not fall back in silence: an
+// error names the old key and gives the line that repairs it, and that line takes the old key out.
+func TestAnOldKeyIsNamed(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "project:\n  name: a\nrule.chk-009.level: block\ncomponents:\n  se:\n    config:\n" +
+		"      process:\n        guard.git.dev-branch: {value: warn, why: a test}\n      checks:\n        tests.command: make check\n",
+		ChatFile("c1"): "guard.git.many-binaries: {value: block, why: a test}\n"})
+	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
+	if err := x.s.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	open := func() (out []*msg.Finding) {
+		for _, m := range x.h.Read(FindingsName).Messages {
+			out = append(out, m.(*msg.Finding))
+		}
+		return out
+	}
+	for _, want := range []string{
+		`/se:cfg set rule.prc-019.level warning --project --why "<why>"`,
+		`/se:cfg set tests.command 'make check' --project --why "<why>"`,
+		`/se:cfg set rule.prc-038.level block --why "<why>"`,
+	} {
+		if !slices.ContainsFunc(open(), func(f *msg.Finding) bool {
+			return f.Severity == "error" && f.Rule == errid.SettingsOldName.String() && strings.Contains(f.Remedy, want)
+		}) {
+			t.Errorf("no error gives the line %s: %+v", want, open())
+		}
+	}
+	set := func(key, value, scope string) {
+		t.Helper()
+		if _, err := x.s.set(&msg.Request{Kind: "cfg/set", Actor: "person", Proof: "typed command", Session: "c1",
+			Args: map[string]any{"key": key, "value": value, "scope": scope, "why": "moved"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("rule.prc-019.level", "warning", "project")
+	set("tests.command", "make check", "project")
+	set("rule.prc-038.level", "block", "session")
+	if fs := open(); len(fs) > 0 {
+		t.Errorf("after the lines: %+v", fs[0])
 	}
 }

@@ -132,7 +132,7 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]time.Duration{"guard/check": 3 * time.Second, "ids/take": 30 * time.Second,
+	for name, want := range map[string]time.Duration{"sentinel/check": 3 * time.Second, "ids/take": 30 * time.Second,
 		"retro/run": 10*time.Minute + 30*time.Second} {
 		if got := stuckAfter(names[name]); got != want {
 			t.Errorf("%s is stuck after %s; want %s", name, got, want)
@@ -175,7 +175,7 @@ func TestAStuckResponderIsTold(t *testing.T) {
 func TestAPanicOfAWatcherIsTold(t *testing.T) {
 	b, _, told := faultBus(t)
 	n := 0
-	if _, err := portOf(t, b, "checks").Watch(clock.Name, func(sio.Value) {
+	if _, err := portOf(t, b, "sentinel").Watch(clock.Name, func(sio.Value) {
 		if n++; n == 1 {
 			panic("planted")
 		}
@@ -312,11 +312,11 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	m.ph.endHost = func(_ string, _ time.Time, first func()) { first() }
 	m.ph.down("modules", "panic: planted", true)
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
-	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	m.ph.fault("a")(Fault{Name: "sentinel/check", Stuck: true, Cause: "late"})
 	m.ph.up("echo") // another program
 	m.ph.up("modules")
 	for id, want := range map[string]string{"hub-003@modules": "warning", "hub-002@doc/get@a": "warning",
-		"hub-002@guard/check@a": "critical"} {
+		"hub-002@sentinel/check@a": "critical"} {
 		if got := m.ph.machine.list[id].Severity; got != want {
 			t.Errorf("%s is %q after the module host came back; want %s", id, got, want)
 		}

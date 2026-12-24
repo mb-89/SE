@@ -1,11 +1,11 @@
 # registry/manifests, the input of the cfg/set examples that match rule.*.level: twelve parameters. Recorded by ST1.2.
 - type: item
   v: 1
-  path: se/internal/checks/module.yaml
+  path: se/internal/sentinel/module.yaml
   template: manifest/1
   hash: 5e1a0c2f9b7d
   fields:
-    element: checks
+    element: sentinel
     commands: []
     parameters: 
       - {key: rule.chk-001.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}

@@ -30,7 +30,7 @@ func crash(pid int) {
 	}
 }
 
-// projects gives the tops of n projects that the guard knows; the first is that of the rig.
+// projects gives the tops of n projects that the sentinel knows; the first is that of the rig.
 func (r *faultRig) projects(n int) []string {
 	r.t.Helper()
 	tops := []string{r.proj}
@@ -63,7 +63,7 @@ func attack(t *testing.T, n int) {
 	r := newFaultRig(t)
 	tops := r.projects(n)
 	program := func(word string) func() int { return func() int { return real.ChildWith(r.pid(), "se", word) } }
-	parts, sentinel := program("checks"), program("sentinel")
+	parts, sentinel := program("sentinel"), program("judge")
 	if parts() == 0 || sentinel() == 0 {
 		t.Skipf("this system does not tell two programs of se apart: %d and %d", sentinel(), parts())
 	}
@@ -157,7 +157,7 @@ func TestRealNoCallFindsAClosedPort(t *testing.T) {
 	}
 	for i := range 50 {
 		if i%10 == 5 {
-			crash(real.ChildWith(r.pid(), "se", "checks"))
+			crash(real.ChildWith(r.pid(), "se", "sentinel"))
 			time.Sleep(20 * time.Millisecond) // the call in hand is another matter
 		}
 		if got := r.forced(r.proj); got != "deny" && !strings.Contains(got, "not checked") {
@@ -170,7 +170,7 @@ func TestRealNoCallFindsAClosedPort(t *testing.T) {
 // program of the sentinel goes on. The line that it cannot read to its end counts as refused, not as passed.
 func TestRealNoCallTextStopsTheSentinel(t *testing.T) {
 	r := newFaultRig(t)
-	sentinel := func() int { return real.ChildWith(r.pid(), "se", "sentinel") }
+	sentinel := func() int { return real.ChildWith(r.pid(), "se", "judge") }
 	was := sentinel()
 	if was == 0 {
 		t.Fatal("no sentinel under the hub")

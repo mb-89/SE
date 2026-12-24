@@ -24,7 +24,8 @@ const generated = "ids_gen.go"
 
 // registered is an error as a manifest registers it, with the manifest.
 type registered struct {
-	ID, Name, Description, Level, Fixed, Expects, Was string
+	ID, Name, Description, Level, Fixed, Expects string
+	Doors                                        []string
 
 	in string
 }
@@ -32,7 +33,8 @@ type registered struct {
 // manifest is what a module.yaml holds of the register.
 type manifest struct {
 	Short  string
-	Errors []registered
+	Rules  []registered
+	Errors []registered // the list of an older SE: that of main, until it has this one
 	Gone   []int
 	From   int
 }
@@ -70,7 +72,7 @@ func manifests(t *testing.T, dir string) map[string]manifest {
 func register(t *testing.T) []registered {
 	var out []registered
 	for p, m := range manifests(t, filepath.Join("..", "..")) {
-		for _, e := range m.Errors {
+		for _, e := range m.Rules {
 			e.in = p
 			out = append(out, e)
 		}
@@ -108,7 +110,10 @@ func source(es []registered) ([]byte, error) {
 				continue
 			}
 			fmt.Fprintf(&b, "\t\t{ID: %s, Name: %q, Level: %q", Name(e.Name), e.Name, e.Level)
-			for _, f := range [][2]string{{"Fixed", e.Fixed}, {"Expects", e.Expects}, {"Was", e.Was}} {
+			if len(e.Doors) > 0 {
+				fmt.Fprintf(&b, ", Doors: %#v", e.Doors)
+			}
+			for _, f := range [][2]string{{"Fixed", e.Fixed}, {"Expects", e.Expects}} {
 				if f[1] != "" {
 					fmt.Fprintf(&b, ", %s: %q", f[0], f[1])
 				}
@@ -136,7 +141,7 @@ func TestTheConstantsAreCurrent(t *testing.T) {
 	}
 	got, _ := os.ReadFile(generated)
 	if !bytes.Equal(bytes.ReplaceAll(got, []byte("\r"), nil), want) {
-		t.Errorf("se/internal/errid/%s is not what the errors: of the manifests give: run se test --update se/internal/errid", generated)
+		t.Errorf("se/internal/errid/%s is not what the rules: of the manifests give: run se test --update se/internal/errid", generated)
 	}
 }
 
@@ -173,14 +178,14 @@ func renumbered(text string, m, on manifest) string {
 		top = max(top, n)
 	}
 	keeps := map[string]string{} // a number, and the entry that keeps it
-	for _, e := range slices.Concat(on.Errors, m.Errors) {
+	for _, e := range slices.Concat(on.Rules, on.Errors, m.Rules) {
 		n, _ := strconv.Atoi(e.ID[strings.LastIndex(e.ID, "-")+1:])
 		top = max(top, n)
-		if _, ok := keeps[e.ID]; !ok && slices.ContainsFunc(m.Errors, func(x registered) bool { return x.ID == e.ID && x.Name == e.Name }) {
+		if _, ok := keeps[e.ID]; !ok && slices.ContainsFunc(m.Rules, func(x registered) bool { return x.ID == e.ID && x.Name == e.Name }) {
 			keeps[e.ID] = e.Name
 		}
 	}
-	for _, e := range m.Errors {
+	for _, e := range m.Rules {
 		if keeps[e.ID] != e.Name {
 			top++
 			is := regexp.MustCompile(`(id: )` + regexp.QuoteMeta(e.ID) + `(,?\s+name: ` + regexp.QuoteMeta(e.Name) + `[\s,}])`)
@@ -198,7 +203,7 @@ func TestANumberThatTwoBranchesTook(t *testing.T) {
 		}
 		return m
 	}
-	const text = "short: hub\ngone: [4]\nerrors:\n  - id: hub-001\n    name: hub.a\n  - id: hub-002\n    name: hub.b\n  - id: hub-002\n    name: hub.b-c\n  - {id: hub-003, name: hub.d}\n"
+	const text = "short: hub\ngone: [4]\nrules:\n  - id: hub-001\n    name: hub.a\n  - id: hub-002\n    name: hub.b\n  - id: hub-002\n    name: hub.b-c\n  - {id: hub-003, name: hub.d}\n"
 	for main, want := range map[string]string{
 		"":                                       strings.Replace(text, "hub-002\n    name: hub.b-c", "hub-005\n    name: hub.b-c", 1),
 		"errors: [{id: hub-002, name: hub.b-c}]": strings.Replace(text, "hub-002\n    name: hub.b\n", "hub-005\n    name: hub.b\n", 1),
@@ -242,7 +247,7 @@ func TestNoNumberIsGivenTwice(t *testing.T) {
 			used[n] = true
 		}
 		top := 0
-		for _, e := range m.Errors {
+		for _, e := range m.Rules {
 			short, digits, _ := strings.Cut(e.ID, "-")
 			n, _ := strconv.Atoi(digits)
 			if used[n] || short != m.Short || n < m.From {

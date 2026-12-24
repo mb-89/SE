@@ -6,7 +6,7 @@ short: tlf # the prefix of all that the module registers
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: tlf-001
     name: toolfile.refused
     description: SE does not take a tool file that se.yaml names. The finding says which rule it breaks. The other tools of the project go on.

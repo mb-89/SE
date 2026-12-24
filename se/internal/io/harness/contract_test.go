@@ -121,7 +121,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
-	t.Run("caller: a call that a session started with no chat is within it: a guard sees the person, a record the agent", func(t *testing.T) {
+	t.Run("caller: a call that a session started with no chat is within it: a rule sees the person, a record the agent", func(t *testing.T) {
 		h := make(t).h
 		for _, env := range []map[string]string{{"CLAUDECODE": "1"}, {"CLAUDE_CODE_SESSION_ID": "s-1"}, {"SE_CHAT": "", "CLAUDECODE": "1"}} {
 			if c := h.Caller(env); c != (sio.Caller{By: "person", Within: true}) || c.Said() != "agent" {

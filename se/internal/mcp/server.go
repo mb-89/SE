@@ -48,7 +48,7 @@ type Server struct {
 	// stands in a project.
 	Project func(name string, words []string) (Project, error)
 	// Stands is the folder name of the project in which the session stands: a call may name it too, since the hook names the
-	// project where the shell is above it. Another project is refused: its guard judged the call, and this server works here.
+	// project where the shell is above it. Another project is refused: its sentinel judged the call, and this server works here.
 	Stands string
 	// Version is SE's version, for serverInfo.
 	Version string

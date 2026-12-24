@@ -199,9 +199,9 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: a session in the folder above its projects works on the one that it is in: the hook decides which, the guard of
+// SE_REAL=1: a session in the folder above its projects works on the one that it is in: the hook decides which, the sentinel of
 // that project judges the call, and se in the shell and the agent's tools do what the hook wrote into the call. Before any
-// work each asks by the names. An agent cannot switch a guard of a project off from there.
+// work each asks by the names. An agent cannot switch a rule of a project off from there.
 func TestRealAnActAboveProjects(t *testing.T) {
 	r, folder := aboveRig(t)
 	in := func(stdin, line string) string { // as the shell of the agent runs it
@@ -234,7 +234,7 @@ func TestRealAnActAboveProjects(t *testing.T) {
 		project, _ := call("mcp__plugin_se_se__se_next", "project", map[string]any{})
 		return in(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_next","arguments":{"project":"`+project+`"}}}`+"\n", "se mcp")
 	}
-	const names, off = "proj, rig, theirs", "se cfg set guard.git.force-push off --project --why "
+	const names, off = "proj, rig, theirs", "se cfg set rule.prc-016.level off --project --why "
 	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd other && ls"}) // the rig worked in proj; other is no project
 	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool()} {
 		if !strings.Contains(got, "se-flow manages these checkouts in this folder: theirs") {
@@ -252,14 +252,14 @@ func TestRealAnActAboveProjects(t *testing.T) {
 			t.Errorf("%s after work in rig: %s", what, got)
 		}
 	}
-	for _, line := range []string{off + "proj", "se --in proj cfg set guard.git.force-push off --project --why x", "sh -c '" + off + "rig'"} {
+	for _, line := range []string{off + "proj", "se --in proj cfg set rule.prc-016.level off --project --why x", "sh -c '" + off + "rig'"} {
 		if got := bash(line); got != "deny" && !strings.Contains(got, names) {
 			t.Errorf("%s: %s; want a refusal", line, got)
 		}
 	}
 	for _, n := range []string{"proj", "rig"} {
 		if b, _ := os.ReadFile(filepath.Join(folder, n, "se.yaml")); strings.Contains(string(b), "force-push") {
-			t.Errorf("a guard of %s is off: %s", n, b)
+			t.Errorf("a rule of %s is off: %s", n, b)
 		}
 	}
 	r.until("the prompt has the step of rig", 20*time.Second, func() bool {

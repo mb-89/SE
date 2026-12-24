@@ -64,7 +64,7 @@ func (w *follower) run() {
 			w.mu.Unlock()
 			continue
 		}
-		if c.Mark == 0 && (c.Lost || !files.IsLocal(w.local, c.Path)) {
+		if c.Mark == 0 && (c.Lost || !files.IsLocal(w.local, c.Path) && !files.IsTemp(c.Path)) { // the file that a temp file becomes tells of itself
 			w.events.Add(1)
 		}
 		select {

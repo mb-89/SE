@@ -36,8 +36,16 @@ func setHooks(x sio.IO, chat string) string {
 	return strings.Trim(moved+"\n"+missing, "\n")
 }
 
-// gitHook answers a hook of Git (state.SetHooks): it asks the sentinel about the act in args. 1 refuses it, 2 says that nobody
-// judged it, and Git goes on.
+// IsGitHook says whether args are the call of a hook of Git: se hook <name> <act>.
+func IsGitHook(args []string) bool {
+	return len(args) > 1 && args[0] == "hook" && state.GitHooks()[args[1]] != ""
+}
+
+// NoVerdict is the exit code of a hook of Git whose act nobody judged. The program se then judges it by itself, with no hub.
+const NoVerdict = 2
+
+// gitHook answers a hook of Git (state.SetHooks): it asks the sentinel about the act in args. 1 refuses it. After NoVerdict
+// Git goes on.
 //
 // The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
 // merge brings are the further words. This process looks, and the
@@ -53,7 +61,7 @@ func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	b, err := io.ReadAll(stdin)
 	if err != nil {
 		fmt.Fprintln(stderr, "se: the files of the commit do not read ("+err.Error()+")")
-		return 2
+		return NoVerdict
 	}
 	files, err := stagedIn(string(b))
 	if err != nil {
@@ -117,11 +125,11 @@ func judged(x sio.IO, args []string, stderr io.Writer) int {
 	switch {
 	case err != nil:
 		fmt.Fprintln(stderr, "se: "+err.Error())
-		return 2
+		return NoVerdict
 	case !v.Allow:
-		fmt.Fprintln(stderr, "se: "+v.Guard+": "+v.Cause+"; expected: "+v.Expectation+"; remedy: "+v.Remedy)
+		fmt.Fprintln(stderr, "se: "+v.Rule+": "+v.Cause+"; expected: "+v.Expectation+"; remedy: "+v.Remedy)
 		return 1
-	case v.Guard != "" && v.Cause != "":
+	case v.Rule != "" && v.Cause != "":
 		fmt.Fprintln(stderr, "se: warning: "+v.Reason)
 	}
 	return 0
@@ -136,7 +144,7 @@ func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
 	if err != nil {
 		return nil, err
 	}
-	ms, err := p.Call(guardCheck, a)
+	ms, err := p.Call(sentinelCheck, a)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +153,8 @@ func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
 			return v, nil
 		}
 	}
-	return nil, errors.New(guardCheck + " gave no verdict")
+	return nil, errors.New(sentinelCheck + " gave no verdict")
 }
 
-// guardCheck is the request that the sentinel answers.
-const guardCheck = "guard/check"
+// sentinelCheck is the request that the sentinel answers.
+const sentinelCheck = "sentinel/check"

@@ -41,7 +41,7 @@ func openOn(t *testing.T, x machine, ws string, c Contracts) *Bus {
 }
 
 // findingsSet is the set in groups that the suite uses.
-const findingsSet = "findings/checks"
+const findingsSet = "findings/sentinel"
 
 // found gives a finding of severity on a line of path.
 func found(path string, line int, severity string) *msg.Finding {
@@ -286,7 +286,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		for _, c := range []struct {
 			instance, name, fixture string
 			again                   bool // the equal write is published
-		}{{"work", "work/state", "state/se-status.yaml", false}, {"checks", "findings/checks", "finding/i2-w1.yaml", false},
+		}{{"work", "work/state", "state/se-status.yaml", false}, {"sentinel", "findings/sentinel", "finding/i2-w1.yaml", false},
 			{"agent", "session/events", "session/a-compaction.yaml", true}, {"items", "items/changed", "item/a-hand-edit-of-f12.yaml", true}} {
 			w := portOf(t, b, c.instance)
 			var revs [2]uint64
@@ -304,7 +304,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a change of a group leaves the other groups alone", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
-		w, r, bk := portOf(t, b, "checks"), portOf(t, b, "pages"), bucketOf(t, b)
+		w, r, bk := portOf(t, b, "sentinel"), portOf(t, b, "pages"), bucketOf(t, b)
 		if v, err := r.Count(findingsSet); err != nil || v.Provided || !v.Unknown {
 			t.Fatalf("the counts before a write: %+v %v; want unknown", v, err)
 		}
@@ -344,7 +344,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a set is known when its writer gave all of it", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
-		w := portOf(t, b, "checks")
+		w := portOf(t, b, "sentinel")
 		look := func(when string, part bool, n int) {
 			t.Helper()
 			v, err := w.Read(findingsSet)
@@ -379,7 +379,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a refused change writes nothing", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
-		w := portOf(t, b, "checks")
+		w := portOf(t, b, "sentinel")
 		bad := found("a.md", 2, "warning")
 		bad.Expectation = ""
 		for what, ms := range map[string][]msg.Message{"a member out of the shape": {found("a.md", 1, "error"), bad},
@@ -396,7 +396,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a write of the whole set counts anew", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
-		w := portOf(t, b, "checks")
+		w := portOf(t, b, "sentinel")
 		ms := []msg.Message{found("a.md", 1, "error"), found("b.md", 1, "error")}
 		if err := w.Write(findingsSet, ms...); err != nil {
 			t.Fatal(err)
@@ -421,7 +421,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			{"in the first write", 1, true, nil}} {
 			x := newMachine(t)
 			b := openOn(t, x, "ws-one", embedded(t))
-			w := portOf(t, b, "checks")
+			w := portOf(t, b, "sentinel")
 			change := func(path string) error {
 				return w.Change(findingsSet, []string{path}, func([]msg.Message) ([]msg.Message, error) {
 					return []msg.Message{found(path, 1, "error")}, nil
@@ -460,14 +460,14 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 				for _, p := range paths {
 					ms = append(ms, found(p, 1, "error"))
 				}
-				if err := portOf(t, b, "checks").Change(findingsSet, paths, func([]msg.Message) ([]msg.Message, error) { return ms, nil }); err != nil {
+				if err := portOf(t, b, "sentinel").Change(findingsSet, paths, func([]msg.Message) ([]msg.Message, error) { return ms, nil }); err != nil {
 					t.Fatal(err)
 				}
 			}
 			finds(one, "a.md")
 			one.values = &between{one.values, at, func() { finds(two, "b.md") }}
 			finds(one, "c.md", "d.md")
-			if v, err := portOf(t, two, "checks").Count(findingsSet); err != nil || v.Counts["error"] != 4 {
+			if v, err := portOf(t, two, "sentinel").Count(findingsSet); err != nil || v.Counts["error"] != 4 {
 				t.Errorf("overtaken before put %d: the counts are %v %v; want 4 errors", at, v.Counts, err)
 			}
 		}
@@ -476,7 +476,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		for _, ms := range [][]msg.Message{nil, {found("a.md", 1, "error")}} {
 			x := newMachine(t)
 			b := openOn(t, x, "ws-one", embedded(t))
-			port := portOf(t, b, "checks")
+			port := portOf(t, b, "sentinel")
 			if err := port.Write(findingsSet, found("b.md", 1, "error")); err != nil {
 				t.Fatal(err)
 			}
@@ -498,14 +498,14 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
 		b.values = refusing{b.values}
-		refusal(t, soon(t, func() error { return portOf(t, b, "checks").Write(findingsSet, found("a.md", 1, "error")) }),
+		refusal(t, soon(t, func() error { return portOf(t, b, "sentinel").Write(findingsSet, found("a.md", 1, "error")) }),
 			"which nobody else writes")
 	})
 	t.Run("the next check of a file closes the change of a writer that ended", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
 		change := func(path string) error {
-			return portOf(t, b, "checks").Change(findingsSet, []string{path}, func([]msg.Message) ([]msg.Message, error) {
+			return portOf(t, b, "sentinel").Change(findingsSet, []string{path}, func([]msg.Message) ([]msg.Message, error) {
 				return []msg.Message{found(path, 1, "error")}, nil
 			})
 		}
@@ -537,7 +537,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a change of some groups does not make the whole set known", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
-		w, r := portOf(t, b, "checks"), portOf(t, b, "pages")
+		w, r := portOf(t, b, "sentinel"), portOf(t, b, "pages")
 		add := func(now []msg.Message) ([]msg.Message, error) { return []msg.Message{found("a.md", 1, "error")}, nil }
 		if err := w.Change(findingsSet, []string{"a.md"}, add); err != nil {
 			t.Fatal(err)
@@ -558,7 +558,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a watcher of a set wakes when a member changes and the counts do not", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
-		w := portOf(t, b, "checks")
+		w := portOf(t, b, "sentinel")
 		woke := make(chan map[string]int, 9)
 		stop, err := portOf(t, b, "work").Watch("findings/*", func(v sio.Value) { woke <- v.Counts })
 		if err != nil {

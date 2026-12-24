@@ -9,15 +9,15 @@ import (
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
-	"se/internal/process/guards/line"
+	"se/internal/sentinel/line"
 	"se/internal/state"
 )
 
-// The rules of the guard for the private files that no commit adds.
+// The rules of the sentinel for the private files that no commit adds.
 const (
-	GuardHandover = "git.handover"
-	GuardRetro    = "git.retro"
-	GuardHome     = "templates.home"
+	HandoverName = "git.handover"
+	RetroName    = "git.retro"
+	HomeName     = "templates.home"
 )
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
@@ -181,7 +181,7 @@ func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error
 	}
 	out = append(out, heavy(x, bases, all, allowed)...) // where Git does not say what it holds, each file is new
 	if cause, remedy := derived.Home(x.Files, files); cause != "" {
-		out = append(out, Taken{Rule: GuardHome, Cause: cause, Remedy: remedy})
+		out = append(out, Taken{Rule: HomeName, Cause: cause, Remedy: remedy})
 	}
 	return out, nil
 }
@@ -194,14 +194,14 @@ func private(x sio.IO, base string, files []string) (out []Taken, err error) {
 	}
 	if len(ps) > 0 {
 		cause, remedy := HandoverRefusal(ps)
-		out = append(out, Taken{Rule: GuardHandover, Cause: cause, Remedy: remedy})
+		out = append(out, Taken{Rule: HandoverName, Cause: cause, Remedy: remedy})
 	}
 	if ps, err = Retros(x, files, base); err != nil {
 		return nil, err
 	}
 	if len(ps) > 0 {
 		cause, remedy := RetroRefusal(ps)
-		out = append(out, Taken{Rule: GuardRetro, Cause: cause, Remedy: remedy})
+		out = append(out, Taken{Rule: RetroName, Cause: cause, Remedy: remedy})
 	}
 	return out, nil
 }
@@ -210,10 +210,10 @@ func private(x sio.IO, base string, files []string) (out []Taken, err error) {
 func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
 	big, many := Big(x, files, bases, allowed)
 	if big.Cause != "" {
-		out = append(out, Taken{Rule: GuardBig, Cause: big.Cause, Remedy: big.Remedy})
+		out = append(out, Taken{Rule: BigName, Cause: big.Cause, Remedy: big.Remedy})
 	}
 	if many.Cause != "" {
-		out = append(out, Taken{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
+		out = append(out, Taken{Rule: ManyName, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	return out
 }

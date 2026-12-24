@@ -82,7 +82,7 @@ func TestFamilyReaderCases(t *testing.T) {
 			t.Errorf("%s reads findings/*: %q\nwant %q", r, g, reads)
 		}
 	}
-	for w, ex := range map[string]string{"checks": "a link that names no item", "items": "bad YAML in F12", "toolfile": "a tool file with another hash",
+	for w, ex := range map[string]string{"sentinel": "a link that names no item", "items": "bad YAML in F12", "toolfile": "a tool file with another hash",
 		"process": "an output of step 6.3 is missing", "install": "the project needs SE 0.10",
 		"settings": "a value that SE cannot use"} {
 		g := got[w+" findings/"+w]

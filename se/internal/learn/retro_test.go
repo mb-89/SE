@@ -403,8 +403,8 @@ func TestRetroHidesTheHomeFolder(t *testing.T) {
 			t.Errorf("%s holds the home folder or a private term:\n%s", n, b)
 		}
 	}
-	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "~/.config is outside, /rooted is not") {
-		t.Errorf("the guard's words:\n%s", b)
+	if b, _ := tree.Read(r.Dir + "/rules.md"); !strings.Contains(string(b), "~/.config is outside, /rooted is not") {
+		t.Errorf("the words of the rules:\n%s", b)
 	}
 	// The setting private.list names another list.
 	_ = tree.Seed("/root/mine", []byte("rooted\n"))
@@ -418,12 +418,12 @@ func TestRetroHidesTheHomeFolder(t *testing.T) {
 		h.Chats["c1"][i] = strings.Replace(l, "T08:", "T10:", 1)
 	}
 	r = mustRetro(t, x, Ask{})
-	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "/<private-term> is not") {
+	if b, _ := tree.Read(r.Dir + "/rules.md"); !strings.Contains(string(b), "/<private-term> is not") {
 		t.Errorf("the person's list of the setting is not read:\n%s", b)
 	}
 }
 
-// Q8: no secret and no name of a person reaches the report from a shell line or from what a guard said, also where the
+// Q8: no secret and no name of a person reaches the report from a shell line or from what a rule said, also where the
 // report cuts the text.
 // serves: Q8
 func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {

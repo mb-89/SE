@@ -23,8 +23,8 @@ func TestDefaultOwnsNoCodeFolders(t *testing.T) {
 	}
 	for p, want := range map[string]string{
 		"se.yaml": "settings", ".gitignore": "work", "process/steps.cue": "work",
-		"AGENTS.md": "process", "registry/a.yaml": "shell", ".se/findings": "checks",
-		"modules.yaml": "checks", ".se/results/a.json": "checks",
+		"AGENTS.md": "process", "registry/a.yaml": "shell", ".se/findings": "sentinel",
+		"modules.yaml": "sentinel", ".se/results/a.json": "sentinel",
 		".se/op.log": "learn", ".se/retros/retro-1/retro.yaml": "learn",
 	} {
 		if got := o.Owner(p); got != want {

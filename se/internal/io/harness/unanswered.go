@@ -7,10 +7,12 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"se/internal/io/localdoor"
 )
 
-// Unanswered counts the tool calls in the transcript at path that ran with no answer of SE's hook, from the offset
-// from on, and gives the files of the edits whose end SE did not hear of, each once; next is the offset of the next
+// Unanswered counts the tool calls in the transcript at path that ran with no answer of SE's hook, or with the word of
+// the hub that nobody checked them, from the offset from on, and gives the files of the edits whose end SE did not hear of, each once; next is the offset of the next
 // read. Claude Code lets a call through when an HTTP hook gives no answer, and writes that to the transcript. SE is then
 // not running, so only this record can tell it later. A line that is not complete waits for the next read.
 func Unanswered(path string, from int64) (n int, edited []string, next int64, err error) {
@@ -66,9 +68,9 @@ func Unanswered(path string, from int64) (n int, edited []string, next int64, er
 func unanswered(l []byte) (event, call string) {
 	var e struct {
 		Attachment struct {
-			Type, HookEvent, Stderr, Command, ToolUseID string
-			ExitCode                                    int
-			TimedOut                                    bool
+			Type, HookEvent, Stdout, Stderr, Command, ToolUseID string
+			ExitCode                                            int
+			TimedOut                                            bool
 		}
 	}
 	if json.Unmarshal(l, &e) != nil {
@@ -85,6 +87,8 @@ func unanswered(l []byte) (event, call string) {
 		case a.ExitCode == 0: // the hub ended while it held the call. No address: one of another HTTP hook counts too
 			missed = said == "socket hang up" || strings.HasPrefix(said, "read E") || strings.HasPrefix(said, "write E")
 		}
+	case "hook_success":
+		missed = strings.Contains(a.Stdout, localdoor.Nobody)
 	case "hook_cancelled":
 		missed = a.TimedOut && strings.HasSuffix(a.Command, ourRoute)
 	}

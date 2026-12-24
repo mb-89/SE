@@ -1,4 +1,4 @@
-# guard/check, the answer to "a force push by the agent".
+# sentinel/check, the answer to "a force push by the agent".
 type: verdict
 v: 1
 allow: false
@@ -6,4 +6,4 @@ cause: the agent asked for a force push to main
 expectation: no force push to main without a person's proof
 remedy: push a branch and open a pull request, or ask the person
 reason: main keeps its history
-guard: guard.force-push
+rule: git.force-push

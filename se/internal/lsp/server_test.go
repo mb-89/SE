@@ -42,7 +42,7 @@ func newWorld(t *testing.T, tops ...string) *world {
 	tree := projectTemplates(t)
 	w := &world{t: t, clock: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)), hubs: map[string]*hubkit.Hub{}}
 	for _, top := range tops {
-		w.hubs[top] = hubkit.New(t, "checks")
+		w.hubs[top] = hubkit.New(t, "sentinel")
 	}
 	w.s = New(Options{Version: "9.9", Clock: w.clock, Catalog: names(t),
 		At: func(dir string) (Place, bool, bool) {
@@ -188,24 +188,24 @@ func TestBadItemShowsFindingBeforeSave(t *testing.T) {
 // L3: a finding that the daemon writes reaches the editor with no message from it, and goes in the same way.
 func TestDaemonFindingShownAndClosed(t *testing.T) {
 	w := newWorld(t, "/w")
-	w.finds("/w", "findings/checks", finding("doc-001", "warning", "docs/a b.md", 3, "a"), finding("se-006", "warning", "se state", 0, "b"),
+	w.finds("/w", "findings/sentinel", finding("doc-001", "warning", "docs/a b.md", 3, "a"), finding("se-006", "warning", "se state", 0, "b"),
 		finding("trc-001", "warning", "the code", 0, "c"))
 	e, first := w.open("a", "file:///w")
 	w.want("what stands already", first, "file:///w/docs/a%20b.md: 2 2 doc-001")
-	w.finds("/w", "findings/checks", finding("doc-001", "warning", "docs/a b.md", 3, "a"), finding("trc-002", "error", "x.py", 1, "d"))
+	w.finds("/w", "findings/sentinel", finding("doc-001", "warning", "docs/a b.md", 3, "a"), finding("trc-002", "error", "x.py", 1, "d"))
 	r := e.post(true, false)
 	w.want("one more", told(r), "file:///w/x.py: 1 0 trc-002")
 	if s := string(r.Messages[0]); !strings.Contains(s, `"message":"d\ndo it"`) || !strings.Contains(s, `"character":2147483647`) {
 		t.Errorf("the message: %s", s)
 	}
-	w.finds("/w", "findings/checks")
+	w.finds("/w", "findings/sentinel")
 	w.want("none", told(e.post(true, false)), "file:///w/docs/a%20b.md: ", "file:///w/x.py: ")
 }
 
 // L4: the check of the text stands in place of the same check of the saved file; the other findings stay.
 func TestTextReplacesSavedItemFindings(t *testing.T) {
 	w := newWorld(t, "/w")
-	w.finds("/w", "findings/checks", finding("doc-003", "info", "docs/F1.md", 7, "long"))
+	w.finds("/w", "findings/sentinel", finding("doc-003", "info", "docs/F1.md", 7, "long"))
 	w.finds("/w", "findings/items", finding("itm-007", "error", "docs/F1.md", 1, "gone"))
 	const uri = "file:///w/docs/F1.md"
 	e, first := w.open("a", "file:///w")
@@ -226,7 +226,7 @@ func TestManySessionsAndWorkspaces(t *testing.T) {
 	w := newWorld(t, "/a", "/b", "/c")
 	a, _ := w.open("a", "file:///a", "file:///b/sub")
 	b, _ := w.open("b", "file:///b", "file:///c", "file:///nowhere")
-	w.finds("/b", "findings/checks", finding("doc-001", "warning", "x.md", 1, "b"))
+	w.finds("/b", "findings/sentinel", finding("doc-001", "warning", "x.md", 1, "b"))
 	for name, e := range map[string]editor{"a": a, "b": b} {
 		w.want("both show /b: "+name, told(e.post(true, false)), "file:///b/x.md: 2 0 doc-001")
 	}
@@ -234,7 +234,7 @@ func TestManySessionsAndWorkspaces(t *testing.T) {
 	if n := len(w.s.spaces); n != 2 {
 		t.Errorf("%d workspaces after the end of a; want /b and /c", n)
 	}
-	w.finds("/b", "findings/checks")
+	w.finds("/b", "findings/sentinel")
 	w.want("b goes on", told(b.post(true, false)), "file:///b/x.md: ")
 	if r := a.post(true, false); r.Known {
 		t.Error("the ended session is known")
@@ -302,7 +302,7 @@ func TestAnUnknownTemplateIsNotMarked(t *testing.T) {
 	e, _ := w.open("a", "file:///w")
 	odd := strings.Replace(bad, "template: pump", "template: note", 1)
 	e.post(false, false, text("didOpen", "file:///w/a.md", odd, 1))
-	w.finds("/w", "findings/checks", finding("doc-001", "warning", "a.md", 2, "b"))
+	w.finds("/w", "findings/sentinel", finding("doc-001", "warning", "a.md", 2, "b"))
 	w.want("the daemon's only", told(e.post(true, false)), "file:///w/a.md: 2 1 doc-001")
 }
 
@@ -325,7 +325,7 @@ func TestCloseEndsTheWait(t *testing.T) {
 // An editor writes the URI of a file in its own way: the file has one list of diagnostics under it.
 func TestTheURIOfTheEditor(t *testing.T) {
 	w := newWorld(t, "C:/Work")
-	w.finds("C:/Work", "findings/checks", finding("doc-001", "warning", "a.md", 1, "a"))
+	w.finds("C:/Work", "findings/sentinel", finding("doc-001", "warning", "a.md", 1, "a"))
 	e, first := w.open("a", "file:///C%3A/Work")
 	w.want("before it is open", first, "file:///C%3A/Work/a.md: 2 0 doc-001")
 	w.want("open", told(e.post(true, false, text("didOpen", "file:///c%3A/work/a.md", "text\n", 1))), "file:///C%3A/Work/a.md: ", "file:///c%3A/work/a.md: 2 0 doc-001")

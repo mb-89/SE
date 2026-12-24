@@ -14,12 +14,13 @@ Each of these must say one day that something was not checked.
 | `checks/findings.go Critical: critical` | no critical finding is open | se state shows none. se push and se release read the same set with its error, and stop. |
 | `checks/ripple.go looksFrom: x.Files.Read` | SE never looked here | The looks begin anew at this commit, and an old open look is gone. The file is of this machine alone. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is off | A job reads exit 0 where the project wants another one. A failed test gives 1 in any case. |
+| `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `land/tree.go lock: door.TryLock` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
 | `land/tree.go lock: x.Files.Head` | no other push runs | Some disks know no lock, and a push must work there. The answer could say that nothing was locked. |
 | `land/tree.go putBack: local` | every change is back | The note on changes that are missing is left out. |
-| `process/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the guard does not say it. |
-| `process/part/sentinel.go Foreign: guard.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
-| `process/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no guard on that branch while its settings do not read. |
+| `sentinel/part/part.go Judge: resolve.OfProject` | the rules of the project hold | A module of the project that does not load brings no rule, and the sentinel does not say it. |
+| `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | SE's own rules do not load, so nothing is checked outside a project. A test loads them at each change. |
+| `sentinel/part/sentinel.go Sentinel: Get` | release is the release branch | A project with another name for it has no rule on that branch while its settings do not read. |
 | `checks/handover.go LineTakes: private` | HEAD holds none of the files | It is the strict side: each file counts as new. |
 | `process/part/steps.go Steps: h.Port` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
 | `process/part/steps.go Steps: p.Watch` | the steps are those of now | Readers show the steps as unknown, and no line says why. |
@@ -49,6 +50,7 @@ Each of these must say one day that something was not checked.
 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
+| `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
 | `checks/big.go AllowedIn: ls.Get` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
 | `checks/big.go holds: h.x.VCS.Object` | HEAD does not hold it so large | It is the strict side: the file counts as new. |
 | `checks/big.go AtPush: Get` | the rule stops the push | It is the strict side. |
@@ -78,23 +80,25 @@ Each of these must say one day that something was not checked.
 | `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
-| `guard/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
-| `guard/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
-| `guard/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
-| `guard/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
-| `guard/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
-| `guard/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
-| `guard/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
-| `guard/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
-| `guard/send.go pushes: g.DefaultBranch` | Git names no default branch | The first remote counts then, and its own error stops the push. |
-| `guard/send.go sends: at.Files.Look` | the word is a text and names no file | A file that is there and does not read is refused. |
-| `guard/send.go sends: at.Files.Read` | the word is a text and names no file | A file that is there and does not read is refused. |
-| `guard/send.go sends: g.Remotes` | the text goes to the public GitHub | It is the strict side: the text is read for private data. |
-| `guard/verdict.go log: e.port.Call` | nothing wrong | The log marks its own gap. A verdict does not wait for it. |
-| `guard/verdict.go owns: p.VCS.Remotes` | the repository is the project's own | It is the strict side: the rule holds. |
-| `guard/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
-| `guard/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
-| `guard/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
+| `checks/handover.go LineTakes: private` | nothing wrong | With no commit to compare with it asks Git nothing, so it cannot fail. |
+| `sentinel/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
+| `sentinel/acts.go unhooked: at.VCS.DefaultBranch` | there is no default branch | It is the strict side: main counts as it. |
+| `sentinel/acts.go unhooked: at.VCS.Head` | the branch is not there | The question is just that. The branch of before counts then. |
+| `sentinel/acts.go unhooked: at.VCS.Tags` | the word names no tag | It counts as a branch then. This is the second net, for a repository with hooks of its own. |
+| `sentinel/look.go after: at.VCS.Show` | Git did not bring the file | It is the strict side: the change is told. |
+| `sentinel/look.go named: shell.Split` | the line names no file | The rule shell.unparsed refused the same line before the call. |
+| `sentinel/place.go outside: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
+| `sentinel/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
+| `sentinel/send.go pushes: g.DefaultBranch` | Git names no default branch | The first remote counts then, and its own error stops the push. |
+| `sentinel/send.go sends: at.Files.Look` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go sends: at.Files.Read` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go sends: g.Remotes` | the text goes to the public GitHub | It is the strict side: the text is read for private data. |
+| `sentinel/verdict.go breaks: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
+| `sentinel/verdict.go log: e.port.Call` | nothing wrong | The log marks its own gap. A verdict does not wait for it. |
+| `sentinel/verdict.go owns: p.VCS.Remotes` | the repository is the project's own | It is the strict side: the rule holds. |
+| `sentinel/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
+| `sentinel/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
+| `sentinel/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |
@@ -115,20 +119,20 @@ Each of these must say one day that something was not checked.
 | `land/work.go PushWork: x.VCS.Branch` | nothing wrong | The push asks again and refuses. |
 | `land/work.go left: local` | nothing wrong | The push is done. Only the words on what is left are missing. |
 | `land/work.go left: x.VCS.Branch` | nothing wrong | The push is done. Only the words on what is left are missing. |
-| `process/part/others.go besideOthers: p.Call` | nothing wrong | A line of the log is lost. A verdict does not wait for it. |
-| `process/part/others.go look: o.Read` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
-| `process/part/others.go look: settings.Look` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
-| `process/part/part.go Guard: Sentinel` | the guard is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
-| `process/part/part.go Guard: Serve` | the guard is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
-| `process/part/part.go Guard: g.Close` | nothing wrong | It ends a program. |
-| `process/part/part.go Guard: h.Port` | the guard is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
-| `process/part/part.go Judge: Read` | the project has no settings | SE's own rules hold. |
+| `sentinel/part/others.go besideOthers: p.Call` | nothing wrong | A line of the log is lost. A verdict does not wait for it. |
+| `sentinel/part/others.go look: o.Read` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
+| `sentinel/part/others.go look: settings.Look` | the settings are those of before | The verdict reads the settings itself, and says so when it cannot. |
+| `sentinel/part/part.go Start: Sentinel` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
+| `sentinel/part/part.go Start: Serve` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
+| `sentinel/part/part.go Start: g.Close` | nothing wrong | It ends a program. |
+| `sentinel/part/part.go Start: h.Port` | the sentinel is on | By decision (DEC-U84) each call passes then. Its answer says that it was not checked, and SE counts it. |
+| `sentinel/part/part.go Judge: Read` | the project has no settings | SE's own rules hold. |
 | `process/part/part.go Run: g.Close` | nothing wrong | It ends a program. |
-| `process/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
-| `process/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
-| `process/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
-| `process/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
-| `process/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
+| `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
+| `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
+| `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
+| `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
+| `sentinel/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
 | `process/part/steps.go Steps: f.Read` | the file is gone | The finding on what the output lacks names it. |
 | `process/part/steps.go Steps: p.Read` | the levels are those of before | The next change of the settings tells them again. |
 | `release/merge.go Run: write` | nothing wrong | The error of the run itself is told. |

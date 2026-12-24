@@ -43,6 +43,7 @@ package msg
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string) // the chat the action comes from
+	text?:  string @go(,type=string) // the file of paths as an edit will leave it: a rule at block can look before it is written
 	words?: bool // an edit that leaves the data of a document as it is, and changes only the words around it
 }
 
@@ -54,7 +55,7 @@ package msg
 	expectation: string
 	remedy:      string
 	reason:      string
-	guard?:      #Text @go(,type=string)
+	rule?:       #Text @go(,type=string)
 	override?:   #Text @go(,type=string)
 }
 
@@ -400,8 +401,8 @@ package msg
 	key:   "key"
 	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it; after them, each chat's own values, with their session"
 	invariant: #SettingsSet & {
-		// cfg/set: a guard needs --why
-		[string]~(K,_): {let R = self, if K =~ "^guard\\." && R.source != "default" {why!: #Text}}
+		// cfg/set: a rule needs --why
+		[string]~(K,_): {let R = self, if K =~ "^sentinel\\." && R.source != "default" {why!: #Text}}
 	}
 	default: #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 }
@@ -551,10 +552,10 @@ package msg
 // ---------------------------------------------------------------------------------------------------------------
 // Requests (42)
 
-#requests: "guard/check": {
+#requests: "sentinel/check": {
 	asks:      "action"
 	answers:   "verdict"
-	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
+	does:      "the sentinel verdict for any actor: block list, rules as settings (a rule switched off lets its actions through), the F64 rung and its proof for reserved acts"
 	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
 	assume:    #Action
 	guarantee: #Verdict
@@ -580,10 +581,10 @@ package msg
 #requests: "cfg/set": {
 	asks:     "request"
 	answers:  "settings"
-	does:     "changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a guard needs --why"
+	does:     "changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a rule needs --why"
 	reserved: true
-	// F64.a: a project setting and a guard override are reserved acts.
-	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}])
+	// F64.a: a project setting and a rule override are reserved acts.
+	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^sentinel\\."}])
 	assume: {
 		args: close({
 			key:    #Text
@@ -591,7 +592,7 @@ package msg
 			scope:  "session" | "project"
 			batch?: true
 			why?:   #Text
-			if key =~ "^guard\\." {why!: #Text...} // a guard needs --why
+			if key =~ "^sentinel\\." {why!: #Text...} // a rule needs --why
 		})
 		if args.scope == "session" {session!: #Text} // a session setting needs a chat
 	}
@@ -603,14 +604,14 @@ package msg
 	answers:  "settings"
 	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
 	reserved: true
-	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}]) // F64.a
+	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^sentinel\\."}]) // F64.a
 	assume: {
 		args: close({
 			key:    #Text
 			scope:  "session" | "project"
 			batch?: true
 			why?:   #Text
-			if key =~ "^guard\\." {why!: #Text...}
+			if key =~ "^sentinel\\." {why!: #Text...}
 		})
 		if args.scope == "session" {session!: #Text}
 	}
@@ -932,7 +933,7 @@ not_commands: {
 choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
-	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
+	"action: `proof` carries the proof of a person; sentinel/check refuses a reserved act without it.",
 	"note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session \"*\". notes/open never carries `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",

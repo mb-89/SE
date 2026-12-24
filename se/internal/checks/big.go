@@ -10,23 +10,24 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/state"
 )
 
-// The rules of the guard for what makes the repository large for good (DEC-U60), and the setting of their limit.
+// The rules of the sentinel for what makes the repository large for good (DEC-U60), and the setting of their limit.
 const (
-	GuardBig  = "git.big-files"
-	GuardMany = "git.many-binaries"
-	LimitKey  = "process.file-limit-kb"
-	LargeKey  = "process.large-files"
+	BigName  = "git.big-files"
+	ManyName = "git.many-binaries"
+	LimitKey = "process.file-limit-kb"
+	LargeKey = "process.large-files"
 )
 
 // Allowed is what the project lets into Git: files up to Size bytes, and the files that Large names, of any size and kind.
 type Allowed struct {
 	Size  int64
 	Large []string // paths, folders and patterns with *
-	Quick bool     // the guard waits
+	Quick bool     // the sentinel waits
 }
 
 // AllowedIn gives what the settings of the chat allow.
@@ -68,14 +69,15 @@ func unread(err error) string {
 	return ", which does not read (" + err.Error() + "), so nobody knows its size"
 }
 
-// AtPush gives what an entry of Takes does to a push: "block", "warn" or "off". The project can lower the two rules on heavy files; a
+// AtPush gives what an entry of Takes does to a push: a level. The project can lower the two rules on heavy files; a
 // private or a derived file never goes out.
 func AtPush(x sio.IO, rule, chat string) string {
-	given := map[string]string{GuardBig: "block", GuardMany: "warn"}[rule]
+	given := map[string]string{BigName: "block", ManyName: "warning"}[rule]
 	if given == "" {
 		return "block"
 	}
-	v, _ := state.Read(x, state.Schema{"guard." + rule: given}, chat).Get("guard." + rule)
+	key := api.LevelKey(api.RuleID(rule))
+	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
 	level, _ := v.Value.(string)
 	return level
 }
@@ -83,7 +85,7 @@ func AtPush(x sio.IO, rule, chat string) string {
 // Heavy is one finding of Big; no cause: there is none.
 type Heavy struct{ Cause, Remedy string }
 
-// The guard waits for Big, and a verdict that comes too late lets the call pass with no rule judged. There Big opens few files, on
+// The sentinel waits for Big, and a verdict that comes too late lets the call pass with no rule judged. There Big opens few files, on
 // any disk: mostSized is how many new files it asks the size of, and mostOpened how many it opens, the largest first. A push has
 // the time for all of them.
 const (
@@ -201,7 +203,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 		many = heavy(fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
 		many.Remedy += "allows its folder: " + allow(path.Dir(made[0].path))
 	case left > 0:
-		many = Heavy{fmt.Sprintf("the commit adds %d files more than the guard looks at in the time that it has", left), "the push looks at all of them"}
+		many = Heavy{fmt.Sprintf("the commit adds %d files more than the sentinel looks at in the time that it has", left), "the push looks at all of them"}
 	}
 	return big, many
 }

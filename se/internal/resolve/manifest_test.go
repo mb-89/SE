@@ -81,11 +81,11 @@ func TestEveryManifestLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the example does not load: %v", err)
 	}
-	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Sentinel) != 1 || len(m.Help) != 2 {
+	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Rules) != 3 || len(m.Help) != 2 {
 		t.Errorf("the example lost entries: %+v", m)
 	}
-	if m.Sentinel[0].Level != "block" || len(m.Sentinel[0].Match) != 1 {
-		t.Errorf("the sentinel rule of the example: %+v, want level block and one pattern", m.Sentinel[0])
+	if m.Rules[2].Level != "block" || len(m.Rules[2].Match) != 1 {
+		t.Errorf("the sentinel rule of the example: %+v, want level block and one pattern", m.Rules[2])
 	}
 }
 
@@ -98,7 +98,7 @@ func TestUnknownFieldIsRefused(t *testing.T) {
 		"place":     {"      shell: prints the list\n", "      shell: prints the list\n      web: shows it\n"},
 		"input":     {"        help: show the changes and write nothing\n", "        help: show the changes and write nothing\n        short: d\n"},
 		"parameter": {"    help: the most samples that run at once\n", "    help: the most samples that run at once\n    scope: project\n"},
-		"guard":     {"    remedy: run se sample run without --delete\n", "    remedy: run se sample run without --delete\n    level: error\n"},
+		"rule":      {"    remedy: run se sample run without --delete\n", "    remedy: run se sample run without --delete\n    refuses: x\n"},
 		"help":      {"    kind: topic\n", "    kind: topic\n    link: book/3.md\n"},
 	}
 	for name, c := range cases {
@@ -131,13 +131,11 @@ func TestBrokenRuleIsRefused(t *testing.T) {
 		{"parameter schema without default", "", "parameters:\n  - {key: sample.cap, schema: int & >=1, help: h}\n", "default"},
 		{"parameter schema that does not compile", "", "parameters:\n  - {key: sample.cap, schema: 'int & >= | *1', help: h}\n", "compile"},
 		{"parameter with the old type", "", "parameters:\n  - {key: sample.cap, type: int, schema: int | *1, help: h}\n", "type"},
-		{"parameter key a guard", "", "parameters:\n  - {key: guard.x, schema: '\"on\" | *\"off\"', help: h}\n", "guard."},
 		{"parameter twice", "", "parameters:\n  - {key: a.b, schema: int | *1, help: h}\n  - {key: a.b, schema: int | *2, help: h}\n", "a.b"},
-		{"rule without remedy", "", "sentinel:\n  - {name: g, help: h, expectation: e}\n", "remedy"},
-		{"rule with prefix", "", "sentinel:\n  - {name: guard.g, help: h, expectation: e, remedy: r}\n", "guard."},
-		{"rule pattern without cause", "", "sentinel:\n  - {name: g, help: h, match: [{pattern: rm}], expectation: e, remedy: r}\n", "cause"},
-		{"rule level", "", "sentinel:\n  - {name: g, help: h, level: on, expectation: e, remedy: r}\n", "level"},
-		{"rule refuses", "", "sentinel:\n  - {name: g, help: h, refuses: [rm], expectation: e, remedy: r}\n", "refuses"},
+		{"rule without remedy", "", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e}\n", "remedy"},
+		{"rule pattern without cause", "", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, match: [{pattern: rm}], expects: e, remedy: r}\n", "cause"},
+		{"rule level", "", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], description: d, level: on, expects: e, remedy: r}\n", "level"},
+		{"rule refuses", "", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, refuses: [rm], expects: e, remedy: r}\n", "refuses"},
 		{"help kind", "", "help:\n  - {topic: t, kind: command, text: x}\n", "kind"},
 		{"help without text", "", "help:\n  - {topic: t, kind: term}\n", "text"},
 		{"two documents", "", "---\ntemplate: manifest/1\n", "document"},
@@ -173,7 +171,7 @@ func TestClashIsRefused(t *testing.T) {
 	}{
 		{"command", map[string]string{"a.yaml": minimal, "b.yaml": other("other", "commands:\n  - {name: sample run, purpose: p, places: {tool: t}}\n")}, "sample run"},
 		{"parameter", map[string]string{"a.yaml": minimal + "parameters:\n  - {key: k.x, schema: int | *1, help: h}\n", "b.yaml": other("other", "parameters:\n  - {key: k.x, schema: int | *1, help: h}\n")}, "k.x"},
-		{"sentinel rule", map[string]string{"a.yaml": minimal + "sentinel:\n  - {name: g, help: h, expectation: e, remedy: r}\n", "b.yaml": other("other", "sentinel:\n  - {name: g, help: h, expectation: e, remedy: r}\n")}, "guard.g"},
+		{"rule", map[string]string{"a.yaml": minimal + "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e, remedy: r}\n", "b.yaml": other("other", "rules:\n  - {id: smp-009, name: sample.g, doors: [command], level: block, description: d, expects: e, remedy: r}\n")}, "smp-009"},
 		{"element", map[string]string{"a.yaml": minimal, "b.yaml": other("sample", "")}, "sample"},
 		{"see", map[string]string{"a.yaml": minimal + "help:\n  - {topic: t, kind: term, text: x, see: [sample walk]}\n"}, "sample walk"},
 		{"broken file", map[string]string{"a.yaml": minimal, "b.yaml": "template: manifest/1\nowner: x\n"}, "b.yaml"},
@@ -200,21 +198,21 @@ func TestClashIsRefused(t *testing.T) {
 // ER1.7: an entry of the register has the short name of its module and a number, a name, both texts and a level. Load refuses an
 // entry that two manifests declare, and a short name that two modules have; it names both.
 func TestManifestErrors(t *testing.T) {
-	const whole = "errors:\n  - {id: smp-001, name: sample.a, description: d, remedy: r, level: error, fixed: f}\n"
+	const whole = "rules:\n  - {id: smp-001, name: sample.a, description: d, remedy: r, level: error, fixed: f}\n"
 	if _, err := resolve.Parse("x.yaml", []byte(minimal+whole+"gone: [2]\n")); err != nil {
 		t.Errorf("a whole entry: %v", err)
 	}
 	for name, c := range map[string]struct{ old, new, want string }{
 		"the prefix of another module": {"smp-001", "vlv-001", "vlv-001"},
-		"no number":                    {"smp-001", "smp.a", "errors[0].id"},
-		"no name":                      {"name: sample.a, ", "", "errors[0].name"},
+		"no number":                    {"smp-001", "smp.a", "rules[0].id"},
+		"no name":                      {"name: sample.a, ", "", "rules[0].name"},
 		"a capital":                    {"sample.a", "sample.Bad", "sample.Bad"},
-		"no description":               {"description: d", `description: ""`, "errors[0].description"},
-		"no remedy":                    {"remedy: r", `remedy: ""`, "errors[0].remedy"},
-		"no level":                     {"level: error, ", "", "errors[0].level"},
-		"another level":                {"level: error", "level: loud", "errors[0].level"},
-		"an ID twice":                  {"fixed: f}\n", "fixed: f}\n  - {id: smp-001, name: sample.b, description: d, remedy: r, level: info}\n", "error IDs"},
-		"a name twice":                 {"fixed: f}\n", "fixed: f}\n  - {id: smp-002, name: sample.a, description: d, remedy: r, level: info}\n", "error names"},
+		"no description":               {"description: d", `description: ""`, "rules[0].description"},
+		"no remedy":                    {"remedy: r", `remedy: ""`, "rules[0].remedy"},
+		"no level":                     {"level: error, ", "", "rules[0].level"},
+		"another level":                {"level: error", "level: loud", "rules[0].level"},
+		"an ID twice":                  {"fixed: f}\n", "fixed: f}\n  - {id: smp-001, name: sample.b, description: d, remedy: r, level: info}\n", "rule IDs"},
+		"a name twice":                 {"fixed: f}\n", "fixed: f}\n  - {id: smp-002, name: sample.a, description: d, remedy: r, level: info}\n", "rule names"},
 	} {
 		_, err := resolve.Parse("x.yaml", []byte(minimal+strings.Replace(whole, c.old, c.new, 1)))
 		refusal(t, name, err, c.want)
@@ -232,7 +230,7 @@ func TestManifestErrors(t *testing.T) {
 }
 
 // M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
-// parameter and guard before the extra entries.
+// parameter and rule before the extra entries.
 func TestItemCarriesTheManifest(t *testing.T) {
 	data := example(t)
 	fsys := fstest.MapFS{"sample.yaml": {Data: data}}
@@ -263,9 +261,9 @@ func TestItemCarriesTheManifest(t *testing.T) {
 	if first["name"] != "sample run" || len(places) != 3 || first["request"] != "sample/run" {
 		t.Errorf("first command %v", first)
 	}
-	rules, _ := it.Fields["sentinel"].([]any)
-	if r, _ := rules[0].(map[string]any); len(rules) != 1 || r["level"] != "block" {
-		t.Errorf("sentinel %v", rules)
+	rules, _ := it.Fields["rules"].([]any)
+	if r, _ := rules[2].(map[string]any); len(rules) != 3 || r["level"] != "block" {
+		t.Errorf("rules %v", rules)
 	}
 	help, _ := it.Fields["help"].([]any)
 	var got []string
@@ -277,7 +275,7 @@ func TestItemCarriesTheManifest(t *testing.T) {
 		}
 	}
 	want := []string{"command sample run", "command sample list", "parameter sample.cap", "parameter sample.mode",
-		"guard guard.sample.no-delete", "rule smp-001", "error smp-003", "term sample", "topic running samples"}
+		"rule smp-001", "error smp-003", "rule smp-004", "term sample", "topic running samples"}
 	if !slices.Equal(got, want) {
 		t.Errorf("help entries %v, want %v", got, want)
 	}

@@ -15,14 +15,15 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/sentinel"
 	"se/internal/state"
 )
 
 // owner is the element of the checks in the old element list (files.Default, settings).
-const owner = ModuleName
+const owner = sentinel.ModuleName
 
-// Instance is the element instance of the checks in the wiring: the one writer of findings/checks.
-const Instance = ModuleName
+// Instance is the element instance of the checks in the wiring: the one writer of findings/sentinel.
+const Instance = sentinel.ModuleName
 
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).

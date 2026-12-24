@@ -22,8 +22,8 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
-	"se/internal/process/guards/line"
 	"se/internal/resolve"
+	"se/internal/sentinel/line"
 	"se/internal/settings"
 )
 
@@ -36,7 +36,7 @@ const Wait = 2 * time.Second
 // The names the client uses.
 const (
 	EventsName = "session/events"
-	GuardName  = doors.GuardName
+	CheckName  = doors.CheckName
 )
 
 // RunAt answers one hook event at the place p, its hub, files, notes, feed and guide: the exit code, standard output and standard error
@@ -126,7 +126,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	if f, ok := fs.(sio.Files); ok {
-		a.Words = doors.Words(f, ev)
+		a.Text, a.Words = doors.Edit(f, ev)
 		if p.Mark != nil {
 			a.Act = doors.Mark(f, ev, p.Mark)
 		}
@@ -134,13 +134,15 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {
-	case err != nil && plain(h, a): // the guard answers, so it is this call that it cannot judge
+	case tooLong(err, a):
+		return ad.Answer(unjudged(ev.Kind, "it is long, and the sentinel did not end it in time"))
+	case err != nil && plain(h, a): // the sentinel answers, so it is this call that it cannot judge
 		return ad.Answer(unjudged(ev.Kind, err.Error()))
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
 		return ad.Answer(refusal(ev, v))
-	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+	case v.Rule != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
 	}
 	if l, ok := line.Of(a); ok { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
@@ -170,8 +172,8 @@ func with(a, b sio.Answer) sio.Answer {
 // refusal gives the answer of a verdict that refuses the call.
 func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
 	reason := v.Cause
-	if v.Guard != "" {
-		reason = v.Guard + ": " + reason
+	if v.Rule != "" {
+		reason = v.Rule + ": " + reason
 	}
 	if v.Expectation != "" {
 		reason += "; expected: " + v.Expectation
@@ -193,21 +195,32 @@ func unchecked(event, cause string, missed func()) sio.Answer {
 			"and blesses nothing, and tell the person when it did."}
 }
 
-// plain says whether the guard gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a
+// longText is how many bytes make the text of a call a long one.
+const longText = 1 << 10
+
+// tooLong says whether the sentinel took the action a and gave no answer in time, and a has a long text. Its text then is the cause, and
+// the call must not pass: else an agent could write one that no rule sees. The sentinel judges one call after the other, so a second
+// question would only wait behind this one. For a short text it is no cause: a slow disk is no fault of the call.
+func tooLong(err error, a *msg.Action) bool {
+	var r *msg.Refusal
+	return errors.As(err, &r) && r.ID == errid.HubUnanswered && !starting(err) && len(strings.Join(a.Args, " ")) >= longText
+}
+
+// plain says whether the sentinel gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a
 // itself, a is the cause: such a call must not pass. When it does not, SE is broken or away, and unchecked holds.
 func plain(h sio.Hub, a *msg.Action) bool {
 	_, err := check(h, &msg.Action{Type: "action", V: 1, Actor: a.Actor, Via: a.Via, Tool: "bash", Args: []string{"true"}, Paths: []string{}, Cwd: a.Cwd, Session: a.Session})
 	return err == nil
 }
 
-// unjudged is the answer of a tool call that the guard cannot judge while it judges others: a refusal.
+// unjudged is the answer of a tool call that the sentinel cannot judge while it judges others: a refusal.
 func unjudged(event, cause string) sio.Answer {
 	return sio.Answer{Event: event, Refuse: true, Reason: "SE cannot judge this call: " + cause + "; expected: a call that SE can read",
 		Remedy: "write it in a simpler way: a shorter line, a script in a file that you run by its path, or fewer things in one call"}
 }
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
-// the next prompt, and a sender's call with a /se: line, which is refused before guard/check. false: none of them.
+// the next prompt, and a sender's call with a /se: line, which is refused before sentinel/check. false: none of them.
 func typedAnswer(ev sio.Event, p Place) (sio.Answer, bool) {
 	switch ev.Kind {
 	case "typed-command":
@@ -309,10 +322,10 @@ func closed() error {
 		"the hub opens the workspace of each session", "run se status in the project; it starts or joins the hub")
 }
 
-// noVerdict is the refusal of an answer of guard/check that is not one verdict: it gave what.
+// noVerdict is the refusal of an answer of sentinel/check that is not one verdict: it gave what.
 func noVerdict(what string) error {
-	return msg.Refuse(errid.AgentVerdictNone, GuardName+" gave "+what,
-		GuardName+" gives one verdict", "run RUNME setup install, which starts a new hub")
+	return msg.Refuse(errid.AgentVerdictNone, CheckName+" gave "+what,
+		CheckName+" gives one verdict", "run RUNME setup install, which starts a new hub")
 }
 
 // write writes the session message on session/events.
@@ -329,8 +342,8 @@ func write(h sio.Hub, s *msg.Session) error {
 
 // How long a tool call waits for a sentinel that starts, and how often it asks: well under the wait of the hook.
 const (
-	guardWait  = 1500 * time.Millisecond
-	guardEvery = 50 * time.Millisecond
+	judgeWait  = 1500 * time.Millisecond
+	judgeEvery = 50 * time.Millisecond
 )
 
 // starting says whether nobody answers the request yet, or the sentinel ended with it: the next one has not seen it. An answer that
@@ -340,7 +353,7 @@ func starting(err error) bool {
 	return errors.As(err, &r) && (r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder") || r.ID == errid.HubModuleStopped)
 }
 
-// check asks guard/check for the verdict of a.
+// check asks sentinel/check for the verdict of a.
 func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if h == nil {
 		return nil, closed()
@@ -352,9 +365,9 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	// The part that answers starts a moment after the workspace opens, or after se new made it a project: a call of that moment
 	// waits for it and does not go unchecked. No responder means that nobody has the request, so to ask again is safe.
 	c := clock.Real{}
-	ms, err := p.Call(GuardName, a)
-	for end := c.Now().Add(guardWait); starting(err) && c.Now().Before(end); ms, err = p.Call(GuardName, a) {
-		<-c.After(guardEvery)
+	ms, err := p.Call(CheckName, a)
+	for end := c.Now().Add(judgeWait); starting(err) && c.Now().Before(end); ms, err = p.Call(CheckName, a) {
+		<-c.After(judgeEvery)
 	}
 	if err != nil {
 		return nil, err

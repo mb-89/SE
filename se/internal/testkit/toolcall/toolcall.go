@@ -4,6 +4,7 @@ package toolcall
 
 import (
 	"encoding/json"
+	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
 	"time"
@@ -11,15 +12,14 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
-	processpart "se/internal/process/part"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 	"se/internal/settings"
 	"se/internal/state"
 )
@@ -62,7 +62,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer b.Close()
 	if p, err := b.Port(selog.ModuleName); err != nil {
 		t.Fatal(err)
-	} else if stop, err := p.Answer(guard.LogName, func(m msg.Message) ([]msg.Message, error) {
+	} else if stop, err := p.Answer(sentinel.LogName, func(m msg.Message) ([]msg.Message, error) {
 		l := m.(*msg.Log)
 		log = append(log, l.Kind+" "+l.Text)
 		return nil, nil
@@ -71,7 +71,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	} else {
 		defer stop()
 	}
-	p, err := b.Port(guard.Instance)
+	p, err := b.Port(sentinel.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	e, err := processpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
+	e, err := sentinelpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -106,11 +106,11 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.Unless(func(step guard.Step, at guard.Place) string { // as the daemon does, but every language of tests runs
+	e.Unless(func(step sentinel.Step, at sentinel.Place) string { // as the daemon does, but every language of tests runs
 		if step.Rule == "tests.direct" {
 			return ""
 		}
-		return processpart.HandWay(x, step, at, func(string) bool { return true })
+		return sentinelpart.HandWay(x, step, at, func(string) bool { return true })
 	})
 	stop, err := e.WithSettings(owner.Follow).Serve()
 	if err != nil {
@@ -119,7 +119,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: processpart.Foreign(x), Mark: items.Mark, Missed: missed})
+		Foreign: sentinelpart.Foreign(x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

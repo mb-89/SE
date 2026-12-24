@@ -2,6 +2,7 @@ package land
 
 import (
 	"fmt"
+	"se/internal/api"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ import (
 func TestEachPushLooksAtTheFilesOfItsCommits(t *testing.T) {
 	page := string(derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>")))
 	level := func(rule, l string) string {
-		return "components:\n  se:\n    config:\n      process:\n        guard." + rule + ": {value: " + l + ", why: a test}\n"
+		return "components:\n  se:\n    config:\n      process:\n        " + api.LevelKey(api.RuleID(rule)) + ": {value: " + l + ", why: a test}\n"
 	}
 	pictures := map[string]string{}
 	for i := range 6 {
@@ -37,7 +38,7 @@ func TestEachPushLooksAtTheFilesOfItsCommits(t *testing.T) {
 		"a retro":               {files: map[string]string{"docs/retros/retro-1.md": "# R\n"}, stop: "adds a retro (docs/retros/retro-1.md)"},
 		"a derived page":        {files: map[string]string{"docs/a.html": page}, stop: "1 derived file in the commit: docs/a.html"},
 		"a program":             {files: map[string]string{"bin/x": "\x7fELF\x02"}, stop: "adds bin/x"},
-		"a program, lower":      {files: map[string]string{"bin/x": "\x7fELF\x02"}, yaml: level("git.big-files", "warn"), warn: "adds bin/x"},
+		"a program, lower":      {files: map[string]string{"bin/x": "\x7fELF\x02"}, yaml: level("git.big-files", "warning"), warn: "adds bin/x"},
 		"many pictures":         {files: pictures, warn: "img/"},
 		"many pictures, higher": {files: pictures, yaml: level("git.many-binaries", "block"), stop: "img/"},
 	} {

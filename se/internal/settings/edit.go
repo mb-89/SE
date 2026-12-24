@@ -50,6 +50,19 @@ func Unset(b []byte, module, key string) ([]byte, error) {
 	return keep.YAML(b, doc)
 }
 
+// without gives the settings file b without the keys, each as a path from the top; b itself where it has none of them.
+func without(b []byte, keys []string) ([]byte, error) {
+	doc, top := tree(b)
+	had := false
+	for _, k := range keys {
+		had = take(top, k) || had
+	}
+	if !had {
+		return b, nil
+	}
+	return keep.YAML(b, doc)
+}
+
 // index gives the index of the key k in the map m, or -1.
 func index(m *yaml.Node, k string) int {
 	if m.Kind != yaml.MappingNode {

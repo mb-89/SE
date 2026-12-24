@@ -224,10 +224,10 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range reg {
-		for _, g := range m.Sentinel {
+		for _, g := range m.Rules {
 			remedies = append(remedies, g.Remedy)
 		}
-		for _, e := range m.Errors {
+		for _, e := range m.Rules {
 			remedies = append(remedies, e.Remedy)
 		}
 	}

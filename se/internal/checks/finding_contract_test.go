@@ -9,9 +9,9 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// The contract tests of findings/checks for its writer, the instance checks (verification.md, CK1.1).
+// The contract tests of findings/sentinel for its writer, the instance checks (verification.md, CK1.1).
 
-// publish writes fs as findings/checks, as change does.
+// publish writes fs as findings/sentinel, as change does.
 func publish(p sio.HubPort, fs []msg.Finding) error {
 	ms, err := messages(FindingsName, fs)
 	if err != nil {
@@ -22,7 +22,7 @@ func publish(p sio.HubPort, fs []msg.Finding) error {
 
 // C1: writes example "a link that names no item": the value holds a message that meets then and the invariant.
 func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	f := New("chk-002", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
 		"every link names an existing item", "fix the link or add F99")
 	if err := publish(h.Port(), []msg.Finding{f}); err != nil {
@@ -30,7 +30,7 @@ func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	}
 	v := h.Read(FindingsName)
 	if !v.Provided || len(v.Messages) != 1 {
-		t.Fatalf("findings/checks: %+v", v)
+		t.Fatalf("findings/sentinel: %+v", v)
 	}
 	got, ok := v.Messages[0].(*msg.Finding)
 	want := kit.Load(t, "finding/a-link-that-names-no-item.yaml")[0].(*msg.Finding)
@@ -48,7 +48,7 @@ func TestContractWritesWithinTheInvariant(t *testing.T) {
 	for _, fs := range everyFinding(t) {
 		all = append(all, fs...)
 	}
-	h := hubkit.New(t, "checks")
+	h := hubkit.New(t, "sentinel")
 	if err := publish(h.Port(), all); err != nil {
 		t.Fatalf("write: %v", err)
 	}

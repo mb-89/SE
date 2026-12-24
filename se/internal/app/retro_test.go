@@ -28,10 +28,10 @@ func TestRetroCommandWritesTheReport(t *testing.T) {
 	p.Missing("obs-document")
 	x.Programs = p
 	defer answering(t, x)()
-	Passed(x, 2, "the guard was down")
+	Passed(x, 2, "the sentinel was down")
 	code, out, errs := run(x, "", "retro")
-	if b, err := x.Files.Read(".se/retros/retro-1/guards.md"); err != nil || !strings.Contains(string(b), "passed with no check") || !strings.Contains(string(b), "the guard was down") {
-		t.Errorf("the note on the guards does not name the calls that passed unchecked: %s %v", b, err)
+	if b, err := x.Files.Read(".se/retros/retro-1/rules.md"); err != nil || !strings.Contains(string(b), "passed with no check") || !strings.Contains(string(b), "the sentinel was down") {
+		t.Errorf("the note on the rules does not name the calls that passed unchecked: %s %v", b, err)
 	}
 	if code != 0 || !strings.Contains(out, "Retro #1: ") || !strings.Contains(out, "report: .se/retros/retro-1/manifest.md") {
 		t.Fatalf("se retro: %d %q %q", code, out, errs)
@@ -333,7 +333,7 @@ func TestAProjectDropsItsOwnCommandsOnly(t *testing.T) {
 	if got := droppable(x); len(got) != 0 {
 		t.Errorf("a project that uses SE: %+v; want none", got)
 	}
-	_ = tree.Seed("se/internal/checks/module.yaml", []byte("template: manifest/1\n"))
+	_ = tree.Seed("se/internal/sentinel/module.yaml", []byte("template: manifest/1\n"))
 	_ = tree.Seed("se/internal/work/module.yaml", []byte("template: manifest/1\n"))
 	sent := map[string]bool{}
 	for _, c := range droppable(x) {

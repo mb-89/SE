@@ -14,7 +14,7 @@ func TestCompactionStartsWithState(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status",
 		Values: map[string]any{"Q": 3, "N": 0, "S": 0, "I": 0, "W": 0, "E": 1, "C": 0, "step": "3.2 done, next 3.3"}})
-	h.GivenMessages("findings/checks", &msg.Finding{Type: "finding", V: 1, ID: "a", Rule: "chk-002",
+	h.GivenMessages("findings/sentinel", &msg.Finding{Type: "finding", V: 1, ID: "a", Rule: "chk-002",
 		Severity: "error", Path: "docs/plan.md", Line: 14, Cause: "c", Expectation: "e", Remedy: "r", Link: "l"})
 	env := withBar(map[string]string{"SE_PACKAGE": "AB4.3"})
 	if code, out, errs := Run([]byte(`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`), env, h.Hub(), barWorld()); code != 0 || errs != "" || out != "" {

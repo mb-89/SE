@@ -88,7 +88,7 @@ How you use SE:
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
 - In an SE project, only the person changes a setting, by a line that they send in the chat. Give them that one line,
   complete: `/se:cfg set <key> <value>` for this chat, with `--project --why "<why>"` after it for the whole project.
-  A guard, `guard.<name>` (off, warn or block), always needs `--why`. A rule has the key `rule.<id>.level`; off drops its
+  A rule, `sentinel.<name>` (off, warning or block), always needs `--why`. A rule has the key `rule.<id>.level`; off drops its
   findings. `/se:cfg reset <key>` takes a value back, and `se cfg get '*'` lists the keys.
 
 How you work, in every project:

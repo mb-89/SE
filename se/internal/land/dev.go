@@ -278,10 +278,11 @@ func goesOut(x sio.IO, taken []checks.Taken, chat, then string) (stop, warns []c
 	for _, e := range taken {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
 		switch checks.AtPush(x, e.Rule, chat) {
-		case "block":
-			stop = append(stop, n)
-		case "warn":
+		case "off", "info":
+		case "warning":
 			warns = append(warns, n)
+		default: // an error stops a push too
+			stop = append(stop, n)
 		}
 	}
 	return stop, warns
@@ -302,7 +303,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	var details []string
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	chat := x.Harness.Caller(x.Env).Chat
-	taken, err := checks.Takes(x, base, changed, checks.AllowedIn(x, chat)) // a commit that no guard saw
+	taken, err := checks.Takes(x, base, changed, checks.AllowedIn(x, chat)) // a commit that no rule saw
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
 	}
@@ -334,7 +335,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
-	if slices.ContainsFunc(taken, func(e checks.Taken) bool { return e.Rule == checks.GuardRetro }) { // one word for a retro is enough
+	if slices.ContainsFunc(taken, func(e checks.Taken) bool { return e.Rule == checks.RetroName }) { // one word for a retro is enough
 		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
 	if len(r.Blocking) > 0 {

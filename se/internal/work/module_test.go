@@ -548,7 +548,7 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 	r := newRig(t)
 	x := newBus(t, r)
 	x.resolved()
-	p, err := x.b.Port("checks")
+	p, err := x.b.Port("sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +569,7 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 	if got := part(); got != nil {
 		t.Errorf("nothing is known: %v; want no words beside the ?", got)
 	}
-	if err := p.Change("findings/checks", []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) {
+	if err := p.Change("findings/sentinel", []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) {
 		return []msg.Message{finding("chk-030", "a.md")}, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -583,7 +583,7 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 	}{{"1 rule not checked", []msg.Message{finding("chk-033", "the whole tree")}},
 		{"2 rules not checked", []msg.Message{finding("chk-033", "the whole tree"), finding("chk-036", "the whole tree")}},
 		{"<nil>", nil}} {
-		if err := p.Write("findings/checks", append(c.left, finding("chk-030", "a.md"))...); err != nil {
+		if err := p.Write("findings/sentinel", append(c.left, finding("chk-030", "a.md"))...); err != nil {
 			t.Fatal(err)
 		}
 		if got := fmt.Sprint(part()); got != c.want {
