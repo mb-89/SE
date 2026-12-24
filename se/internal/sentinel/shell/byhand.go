@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/private"
+	"se/internal/private/toolwords"
 )
 
 var (
@@ -36,7 +36,7 @@ func (r Rules) Blessing(w []string, line string) string {
 			return ""
 		}
 		for _, a := range w[1:] {
-			name, v, _ := strings.Cut(strings.TrimPrefix(a, private.TextMark), "=")
+			name, v, _ := strings.Cut(strings.TrimPrefix(a, toolwords.TextMark), "=")
 			if strings.HasPrefix(name, "labels.") && v != "" && blessedLabel.FindString(v) == v {
 				return "the label " + v
 			}

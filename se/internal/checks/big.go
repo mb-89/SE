@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid/errlist"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -76,7 +77,7 @@ func AtPush(x sio.IO, rule, chat string) string {
 	if given == "" {
 		return "block"
 	}
-	key := api.LevelKey(api.RuleID(rule))
+	key := api.LevelKey(errlist.RuleID(rule))
 	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
 	level, _ := v.Value.(string)
 	return level

@@ -8,6 +8,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/derived"
+	"se/internal/errid/errlist"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -19,7 +20,7 @@ import (
 func TestEachPushLooksAtTheFilesOfItsCommits(t *testing.T) {
 	page := string(derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>")))
 	level := func(rule, l string) string {
-		return "components:\n  se:\n    config:\n      process:\n        " + api.LevelKey(api.RuleID(rule)) + ": {value: " + l + ", why: a test}\n"
+		return "components:\n  se:\n    config:\n      process:\n        " + api.LevelKey(errlist.RuleID(rule)) + ": {value: " + l + ", why: a test}\n"
 	}
 	pictures := map[string]string{}
 	for i := range 6 {

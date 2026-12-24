@@ -8,6 +8,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/errlist"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 )
@@ -93,7 +94,7 @@ func (c *costs) table(files int, all time.Duration) string {
 		return strings.Compare(a.rule, b.rule)
 	})
 	names := map[string]string{}
-	for _, e := range errid.Rules() {
+	for _, e := range errlist.Rules() {
 		names[e.ID.String()] = e.Name
 	}
 	lines := []string{fmt.Sprintf("a check of %d files took %d ms; nothing was kept", files, all.Milliseconds())}

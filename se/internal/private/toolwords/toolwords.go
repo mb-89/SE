@@ -1,4 +1,6 @@
-package private
+// Package toolwords names the tools of an agent that write texts to another computer, and carries their texts in an action. It stands apart
+// from the private check, for who makes or reads an action needs no list of private data.
+package toolwords
 
 import (
 	"encoding/json"
@@ -6,8 +8,6 @@ import (
 	"slices"
 	"strings"
 )
-
-// This file names the tools of an agent that write texts to another computer, and carries their texts in an action.
 
 // TextMark begins an argument of an action that is a text of a tool: "text body=...". The log does not keep it.
 const TextMark = "text "

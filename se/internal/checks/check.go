@@ -17,6 +17,7 @@ import (
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/errlist"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -616,7 +617,7 @@ const FailRule = string(errid.SeFailed)
 // locked (C04): each has rule.<id>.level, for the person. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	out := map[string]string{}
-	for _, e := range errid.Rules() {
+	for _, e := range errlist.Rules() {
 		out[e.ID.String()] = e.Level
 	}
 	return out

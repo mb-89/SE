@@ -20,7 +20,11 @@ import (
 
 var update = flag.Bool("update", false, "write the generated constants")
 
-const generated = "ids_gen.go"
+// The generated files: the constants, and the register, which is read by few.
+const (
+	constants = "ids_gen.go"
+	list      = "errlist/entries_gen.go"
+)
 
 // registered is an error as a manifest registers it, with the manifest.
 type registered struct {
@@ -80,12 +84,12 @@ func register(t *testing.T) []registered {
 	return out
 }
 
-// source gives the Go file with a constant for each entry, sorted by name, and the lists of them by ID. Two entries with one
-// name or one ID are an error.
-func source(es []registered) ([]byte, error) {
-	var b bytes.Buffer
-	b.WriteString("// Code generated from the errors: lists of the module manifests by se test --update se/internal/errid. DO NOT EDIT.\n\n" +
-		"package errid\n\n// Each constant is the ID of an entry. What it means stands beside this ID in the module.yaml that registers it; se help <ID> shows it.\n\n")
+// source gives the generated files by name: the one with a constant for each entry, sorted by name, and the one with the lists of
+// them by ID. Two entries with one name or one ID are an error.
+func source(es []registered) (map[string][]byte, error) {
+	const head = "// Code generated from the errors: lists of the module manifests by se test --update se/internal/errid. DO NOT EDIT.\n\n"
+	var b, l bytes.Buffer
+	b.WriteString(head + "package errid\n\n// Each constant is the ID of an entry. What it means stands beside this ID in the module.yaml that registers it; se help <ID> shows it.\n\n")
 	slices.SortFunc(es, func(a, b registered) int { return strings.Compare(Name(a.Name), Name(b.Name)) })
 	ids := map[string]registered{}
 	for i, e := range es {
@@ -99,30 +103,39 @@ func source(es []registered) ([]byte, error) {
 		fmt.Fprintf(&b, "const %s known = %q\n", Name(e.Name), e.ID)
 	}
 	slices.SortFunc(es, func(a, b registered) int { return strings.Compare(a.ID, b.ID) })
+	l.WriteString(head + "package errlist\n\nimport \"se/internal/errid\"\n")
 	for _, part := range []struct {
 		name, says string
 		in         func(e registered) bool
 	}{{"Rules", "gives each entry of the register whose level the person sets, by ID.", func(e registered) bool { return e.Fixed == "" }},
 		{"Errors", "gives each entry of the register that is fixed: an error that stops what was asked.", func(e registered) bool { return e.Fixed != "" }}} {
-		fmt.Fprintf(&b, "\n// %s %s\nfunc %[1]s() []Entry {\n\treturn []Entry{\n", part.name, part.says)
+		fmt.Fprintf(&l, "\n// %s %s\nfunc %[1]s() []Entry {\n\treturn []Entry{\n", part.name, part.says)
 		for _, e := range es {
 			if !part.in(e) {
 				continue
 			}
-			fmt.Fprintf(&b, "\t\t{ID: %s, Name: %q, Level: %q", Name(e.Name), e.Name, e.Level)
+			fmt.Fprintf(&l, "\t\t{ID: errid.%s, Name: %q, Level: %q", Name(e.Name), e.Name, e.Level)
 			if len(e.Doors) > 0 {
-				fmt.Fprintf(&b, ", Doors: %#v", e.Doors)
+				fmt.Fprintf(&l, ", Doors: %#v", e.Doors)
 			}
 			for _, f := range [][2]string{{"Fixed", e.Fixed}, {"Expects", e.Expects}} {
 				if f[1] != "" {
-					fmt.Fprintf(&b, ", %s: %q", f[0], f[1])
+					fmt.Fprintf(&l, ", %s: %q", f[0], f[1])
 				}
 			}
-			b.WriteString("},\n")
+			l.WriteString("},\n")
 		}
-		b.WriteString("\t}\n}\n")
+		l.WriteString("\t}\n}\n")
 	}
-	return format.Source(b.Bytes())
+	out := map[string][]byte{}
+	for name, text := range map[string][]byte{constants: b.Bytes(), list: l.Bytes()} {
+		done, err := format.Source(text)
+		if err != nil {
+			return nil, err
+		}
+		out[name] = done
+	}
+	return out, nil
 }
 
 // ER1.6: the constants are what the manifests register.
@@ -134,14 +147,16 @@ func TestTheConstantsAreCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *update {
-		if err := os.WriteFile(generated, want, 0o644); err != nil {
-			t.Fatal(err)
+	for name, text := range want {
+		if *update {
+			if err := os.WriteFile(name, text, 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	got, _ := os.ReadFile(generated)
-	if !bytes.Equal(bytes.ReplaceAll(got, []byte("\r"), nil), want) {
-		t.Errorf("se/internal/errid/%s is not what the rules: of the manifests give: run se test --update se/internal/errid", generated)
+		got, _ := os.ReadFile(name)
+		if !bytes.Equal(bytes.ReplaceAll(got, []byte("\r"), nil), text) {
+			t.Errorf("se/internal/errid/%s is not what the rules: of the manifests give: run se test --update se/internal/errid", name)
+		}
 	}
 }
 
@@ -222,13 +237,14 @@ func TestANumberThatTwoBranchesTook(t *testing.T) {
 func TestTheRegister(t *testing.T) {
 	es := []registered{{ID: "chk-002", Name: "land.nothing", Level: "error", Fixed: "no", in: "a"},
 		{ID: "hub-001", Name: "hub.key-gone", Level: "warning", in: "b"}}
-	b, err := source(es)
+	files, err := source(es)
 	if err != nil {
 		t.Fatal(err)
 	}
+	b := string(files[constants]) + string(files[list])
 	for _, want := range []string{"const LandNothing known = \"chk-002\"\n", "HubKeyGone",
-		`{ID: LandNothing, Name: "land.nothing", Level: "error", Fixed: "no"},`} {
-		if !strings.Contains(string(b), want) {
+		`{ID: errid.LandNothing, Name: "land.nothing", Level: "error", Fixed: "no"},`} {
+		if !strings.Contains(b, want) {
 			t.Errorf("no %q in\n%s", want, b)
 		}
 	}

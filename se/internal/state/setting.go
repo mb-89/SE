@@ -12,6 +12,7 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/errid/errlist"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/keep"
@@ -177,7 +178,7 @@ func (s Schema) value(key, text, why string) (any, error) {
 }
 
 func (s Schema) unknown(key string) error {
-	if r := settings.NoLevel(errid.Entries(), key, "se.yaml"); r != nil {
+	if r := settings.NoLevel(errlist.Entries(), key, "se.yaml"); r != nil {
 		return errors.New(r.Cause + "; " + r.Remedy)
 	}
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))

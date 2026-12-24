@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/errid"
+	"se/internal/errid/errlist"
 	"se/internal/learn/live"
 )
 
@@ -236,7 +236,7 @@ const neverClass = "Rules that never fired"
 
 // ruleWords says in words what the rule id expects, or what it is about.
 func ruleWords(id string) string {
-	for _, e := range errid.Rules() {
+	for _, e := range errlist.Rules() {
 		if e.ID.String() == id {
 			return cmp.Or(e.Expects, strings.NewReplacer(".", " ", "-", " ").Replace(e.Name))
 		}
