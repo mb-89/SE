@@ -122,6 +122,7 @@ func mark(x sio.IO, u state.UnderWay) error {
 	return x.Files.Write(state.UnderWayPath, b, owner)
 }
 
+// noMark answers that the record is not written.
 func noMark(err error, again string) cli.Answer {
 	return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", again+" again")
 }

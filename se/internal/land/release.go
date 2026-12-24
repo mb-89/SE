@@ -629,11 +629,5 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 
 // suiteOnlyFailed gives the failed tests that run only in the release suite.
 func suiteOnlyFailed(suite testsel.Outcome) []string {
-	var only []string
-	for _, id := range suite.FailedIDs() {
-		if slices.Contains(suite.SuiteOnly, id) {
-			only = append(only, id)
-		}
-	}
-	return only
+	return slices.DeleteFunc(suite.FailedIDs(), func(id string) bool { return !slices.Contains(suite.SuiteOnly, id) })
 }

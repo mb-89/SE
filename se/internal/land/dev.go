@@ -118,7 +118,8 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 		to.from = at
 		return false, nil
 	}
-	return true, halt(cli.Refuse(errid.LandNothing, "nothing to push: "+work+" has no commit that "+to.main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push"))
+	return true, halt(cli.Refuse(errid.LandNothing, "nothing to push: "+work+" has no commit that "+to.main+" lacks",
+		"commit the work on "+work+" (se <step> commits a step's output), then se push"))
 }
 
 // aside runs do, which merges work onto the commit base, with the tracked changes that are not committed put aside: the

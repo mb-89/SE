@@ -340,7 +340,8 @@ func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
 	if slices.ContainsFunc(far, same) {
 		return nil
 	}
-	return halt(cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+remote+" "+last+", then se release in a terminal"))
+	return halt(cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last,
+		"a person runs git push "+remote+" "+last+", then se release in a terminal"))
 }
 
 // told gives the notes of a release as a page: the notes of its commits and the lines of its report.

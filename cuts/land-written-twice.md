@@ -8,7 +8,7 @@
 - **The findings as lines** come from `bySeverity`, for a push, a push by hand and the tests of a push. Before, the warnings were written in two more places.
 - **"1 finding, 2 findings"** comes from `many`, before from seven places.
 - **A remote by its name** comes from `remoteOf`, before from five places. The address of the notes and the question on an issue ask for the repository in one way.
-- **A setting of the project** comes from `setting`, before from four places. `se pre-push` reads the settings once and not up to three times. A push reads the file with the version in one place,
+- **A setting of the project** comes from `setting`, before from four places. `se pre-push` reads the settings once and not twice. A push reads the file with the version in one place,
   before it looks at the branches. When the settings break in the moment between, the push stops with the same words, a step earlier.
 - **The newest version tag** comes from `newest`, for a release and for the question whether one is due.
 - **The builds of a release** are one loop, over the version in work and the release. Before, each step of it stood there twice.

@@ -72,14 +72,11 @@ func asOne(x sio.IO, remote, release string, refs bool, in io.Reader) cli.Answer
 		if err != nil {
 			return unchecked(err)
 		}
-		far := none
-		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
-		if err == nil {
-			far = c.ID
-		} else if !errors.Is(err, sio.ErrNotFound) {
+		far, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return unchecked(err)
 		}
-		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + far}
+		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + cmp.Or(far.ID, none)}
 	} else if in != nil {
 		b, err := io.ReadAll(io.LimitReader(in, refsLimit))
 		if err != nil {
