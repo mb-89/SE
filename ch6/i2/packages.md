@@ -833,8 +833,8 @@ Call listener; review: person
 
 | ID | Title | Kind | Do | Out | In | Serves | Round |
 |---|---|---|---|---|---|---|---|
-| TL2.1 | Call listener as a side tool | port | Move the call listener into tools, declared Windows only. | call listener tool | TL1.2 | F60.b, F60.d, IF8.a | 38 |
-| TL2.2 | Call microphone | feature | Offer one device with both sides; restore every default. | call microphone | TL2.1 | F60.a, F60.c, IF8.b | 49 |
+| TL2.1 | Call listener as a side tool | port | Move the call listener into tools, declared Windows only. | call listener tool | TL1.2 | F60.b, F60.d | 38 |
+| TL2.2 | Call microphone | feature | Offer one device with both sides; restore every default. | call microphone | TL2.1 | F60.a, F60.c, IF8.a, IF8.b | 49 |
 | TL2.3 | Control and work-in | feature | Start and stop from the editor; map what was said to open items. | call control | TL2.2 | F60.e, F60.f | 73 |
 
 ### UN1 Undo
