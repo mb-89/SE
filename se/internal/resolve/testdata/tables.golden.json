@@ -63,7 +63,8 @@
   "items": {
     ".se/retros/": "learn",
     "docs/": "process",
-    "docs/findings/": "learn"
+    "docs/findings/": "learn",
+    "tools/benchmark/history/": "benchmark"
   },
   "local": [
     ".se/sessions/",

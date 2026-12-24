@@ -234,6 +234,7 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 		name, caller string
 		ask          *msg.Request
 	}{
+		{"benchmark in docs", "benchmark", put(map[string]any{}, "path", "docs/plan.md")},
 		{"process in findings", "process", put(map[string]any{}, "path", "docs/findings/a.md")},
 		{"process in retro", "process", put(map[string]any{}, "path", ".se/retros/r.md")},
 		{"process outside docs", "process", put(map[string]any{}, "path", "src/a.md")},

@@ -15,6 +15,11 @@ imports:
     - internal/state
     - internal/work
     - internal/work/state
+  benchmark:
+    - internal/agent/bridgehead
+    - internal/log
+    - internal/settings
+    - internal/vc
   help:
     - internal/cli
     - internal/sedoc

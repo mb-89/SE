@@ -28,7 +28,7 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 	}
 	top := filepath.Join("..", "..", "..")
 	n := 0
-	for _, root := range []string{"internal", "cmd", "process", "std", "tests"} {
+	for _, root := range []string{"internal", "cmd", "process", "std", "tools", "tests"} {
 		err := filepath.WalkDir(filepath.Join(top, filepath.FromSlash(root)), func(p string, d fs.DirEntry, err error) error {
 			if d != nil && d.IsDir() && d.Name() == "testdata" {
 				return fs.SkipDir

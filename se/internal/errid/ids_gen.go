@@ -16,6 +16,15 @@ const AgentWorkspaceClosed known = "agt-003"
 const AppHook known = "cli-013"
 const AppShowcaseAgent known = "cli-015"
 const AppShowcaseFolder known = "cli-016"
+const BenchmarkBadAsk known = "bmk-001"
+const BenchmarkEmptySuite known = "bmk-003"
+const BenchmarkHarnessFault known = "bmk-009"
+const BenchmarkNoOutcomes known = "bmk-005"
+const BenchmarkNoSession known = "bmk-006"
+const BenchmarkRecording known = "bmk-007"
+const BenchmarkReplay known = "bmk-008"
+const BenchmarkSuiteUnreadable known = "bmk-002"
+const BenchmarkTaskChanged known = "bmk-004"
 const BoundaryGit known = "chk-006"
 const BoundaryImport known = "chk-005"
 const BuildDeparts known = "chk-107"
@@ -644,6 +653,15 @@ func Errors() []Entry {
 		{ID: AgentTranscriptHarness, Name: "agent.transcript.harness", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: McpArgsInvalid, Name: "mcp.args.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: McpFailed, Name: "mcp.failed", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: BenchmarkBadAsk, Name: "benchmark.bad-ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: BenchmarkSuiteUnreadable, Name: "benchmark.suite-unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: BenchmarkEmptySuite, Name: "benchmark.empty-suite", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkTaskChanged, Name: "benchmark.task-changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkNoOutcomes, Name: "benchmark.no-outcomes", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},

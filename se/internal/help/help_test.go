@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -250,9 +251,14 @@ func TestHelpOfAName(t *testing.T) {
 
 // A question for a command that SE had gives what to do in its place, as the command itself does.
 func TestHelpOfACommandThatIsGone(t *testing.T) {
-	for _, q := range []string{"raid", "se benchmark", "cfg renew", "change"} {
-		if a := Answer(builtin(t), q); !strings.HasPrefix(a.Text, "se "+strings.TrimPrefix(q, "se ")+" is gone. In its place: ") {
-			t.Errorf("se help %s: %+v", q, a)
+	if len(cli.Gone()) == 0 {
+		t.Fatal("no command is gone")
+	}
+	for _, g := range cli.Gone() {
+		for _, q := range []string{g.Name, "se " + g.Name} {
+			if a := Answer(builtin(t), q); a.Text != "se "+g.Name+" is gone. In its place: "+g.Do {
+				t.Errorf("se help %s: %+v", q, a)
+			}
 		}
 	}
 }

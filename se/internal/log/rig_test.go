@@ -118,8 +118,3 @@ func (s *store) Tear(session, text string) {
 }
 
 var _ = time.Second
-
-// OpenStream opens the log stream of workspace on the connection conn, or makes it (LOG1.4 L1).
-func OpenStream(conn hub.Conn, workspace string) (hub.Stream, error) {
-	return conn.Stream(StreamName(workspace), []string{"log.>"}, hub.StreamLimits{MaxBytes: StreamLimit})
-}

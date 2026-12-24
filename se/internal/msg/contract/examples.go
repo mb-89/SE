@@ -12,7 +12,7 @@ import (
 // ExamplePatterns find the examples files below the module root se/ (MOD1.4): each module's examples.cue, and the
 // shape of all of them in internal/msg. The patterns name no module (DEC-U88).
 func ExamplePatterns() []string {
-	return []string{"internal/*/examples.cue", "internal/io/*/examples.cue"}
+	return []string{"internal/*/examples.cue", "internal/io/*/examples.cue", "tools/*/examples.cue"}
 }
 
 // ExampleFiles gives the examples files in root, the module root se/, sorted.

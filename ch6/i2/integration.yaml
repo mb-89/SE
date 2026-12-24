@@ -160,7 +160,7 @@ tests:
   IT22:
     serves: IF4.c
     kind: test
-    given: "every template of the shipped process, and the pages of IF4.c: the cockpit with its views, the work item page, the template form, the retro report, the release confirmation and the documentation"
+    given: "every template of the shipped process, and the pages of IF4.c: the cockpit with its views, the work item page, the template form, the retro report, the benchmark ask, the release confirmation and the documentation"
     when: "each template renders as a view and as a form, with the network off; each page opens in a headless browser, saves, and opens again"
     then: "all use the one base page and its one style; each view, form and page opens offline and opens again with the saved data; each page of the list exists"
 

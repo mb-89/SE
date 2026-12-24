@@ -742,6 +742,22 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "benchmark/run": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "runs the benchmark on the person's yes, in its own sessions; writes each result into the history"
+	assume: args: close({no_ask?: true})
+	guarantee: #Answer
+}
+
+#requests: "benchmark/history": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "lists and compares the benchmark history; takes the filter language"
+	assume: args: close({filter?: #Text, head?: int & >0})
+	guarantee: #Answer
+}
+
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
@@ -846,11 +862,12 @@ package msg
 	answers: "item"
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
-		source: "learn" | "pages" | "process"
+		source: "learn" | "pages" | "process" | "benchmark"
 		// was: the hash of the file that the caller read, "" for no file; a file that is another one now is refused
 		args: close({path: #Text, template: #Text, fields: {...}, body?: string, was?: string})
-		// the owners of the paths (packages.yaml `where`, LN1, PG2)
+		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
 		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
+		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
 		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
 		if source == "pages" {args: {was: string, body?: _|_}} // only the answer fields of a returned form
 	}
@@ -931,11 +948,12 @@ choices: [
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
-	"items/put owners: learn writes docs/findings/ and .se/retros/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
+	"items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.",
 	"vc/read gives its result as an item: `fields` hold the log, the files or the remotes.",
 	"An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).",
 	"log/append: the fake hub answers it for every caller; a listed log/append call must happen.",
 	"A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.",
+	"benchmark/run without --no-ask answers with needs_person and the question \"Run the benchmark on 0.4.0?\".",
 	"\"Needs you:\" at the end of each answer is the agent's prose, not a contract.",
 	"Test data: the session/events example names its harness; fixture files are written by the owning packages.",
 ]
