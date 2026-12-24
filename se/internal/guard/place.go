@@ -14,11 +14,12 @@ import (
 func writeTools() []string { return []string{"Write", "Edit", "MultiEdit", "NotebookEdit"} }
 
 // read gives what the rules of a write, a link, a push and a commit find in the action: a line of bash, or a tool
-// that writes a file. A shell target is taken in its real folder: ~, $HOME, cd, env -C, sudo -D and git -C lead it
+// that writes a file. unsure are the entries that hold only by a word which
+// the guard cannot read. A shell target is taken in its real folder: ~, $HOME, cd, env -C, sudo -D and git -C lead it
 // there. Without a place, or for any other tool, it finds nothing.
-func (e *Element) read(a *msg.Action, at Place) []line.Entry {
+func (e *Element) read(a *msg.Action, at Place) (out, unsure []line.Entry) {
 	if at.Files == nil {
-		return nil
+		return nil, nil
 	}
 	rel := func(t string) (string, bool) {
 		p, err := at.Files.Rel(at.Path(t))
@@ -27,19 +28,23 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	var rd line.Reading
 	switch {
 	case a.Tool == "bash" && len(a.Args) > 0:
-		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands)
+		current := func() (string, error) { return at.VCS.Branch() }
+		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands, current)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		rd = line.Written(a.Paths[0], rel, e.writes)
 	default:
-		return nil
+		return nil, nil
 	}
-	var out []line.Entry
 	release := ""
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
 	}
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
-		out = append(out, h.Entry)
+		if h.May {
+			unsure = append(unsure, h.Entry)
+		} else {
+			out = append(out, h.Entry)
+		}
 	}
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
 		if cause := at.Handover(); cause != "" {
@@ -62,7 +67,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository"})
 		}
 	}
-	return out
+	return out, unsure
 }
 
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges

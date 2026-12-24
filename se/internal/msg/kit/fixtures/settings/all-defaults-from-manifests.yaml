@@ -79,6 +79,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.github.graphql
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.no-example
   source: default
   type: settings
@@ -137,7 +143,7 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.wrong-shell
   source: default

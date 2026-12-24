@@ -51,7 +51,8 @@ func TestAnUnknownWordHidesNoOther(t *testing.T) {
 		"git push $REMOTE":                                          "refuse",
 		"git push origin $SHA:main":                                 "refuse",
 		"git reset --hard $SHA":                                     "refuse",
-		"git push origin $BRANCH":                                   "allow",
+		"git push origin $BRANCH":                                   "other", // refused: it may be the default branch
+		"git push origin work/$BRANCH":                              "allow",
 		"git -C $DIR commit -m x":                                   "allow", // another repository, as far as SE knows
 		`git checkout -b "fix-$(date +%s)" && git commit -m x`:      "allow",
 		"git checkout $FILE && git commit -m x":                     "refuse", // it may be a path
