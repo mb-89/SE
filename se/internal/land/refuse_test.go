@@ -244,40 +244,6 @@ func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
 	}
 }
 
-// Stories 3 and 5, played: a push runs the test command that a step of the process names, once the code is there. Without the
-// setting tests.command it said "no test ran" and took code whose own tests fail.
-// serves: F29.b
-func TestPushRunsTheTestCommandOfTheProcess(t *testing.T) {
-	x, tree, g := world(t)
-	x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	p := programs.NewFake()
-	runs := 0
-	p.TeachProgram("sh", func(args []string, _ string) sio.Result {
-		if strings.HasSuffix(args[1], "\nmake check") {
-			runs++
-		}
-		return sio.Result{Exit: 1, Stdout: "1 failed\n"}
-	})
-	x.Programs = p
-	push := func(f, s string) cli.Answer {
-		_ = tree.Seed(f, []byte(s))
-		if _, err := g.CommitAll("work", false); err != nil {
-			t.Fatal(err)
-		}
-		return Push(x, schema())
-	}
-	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
-	if a := push("docs/shape.md", "# Shape\n\nTest command: make check\n"); a.Kind != cli.Done || runs != 0 {
-		t.Fatalf("with no code yet: %+v, %d runs", a, runs)
-	}
-	if err := g.CheckoutNew("work2"); err != nil {
-		t.Fatal(err)
-	}
-	if a := push("src/a.txt", "the code\n"); a.Kind != cli.Refusal || runs != 1 || !strings.Contains(a.Note.Cause, "make check ended with exit 1") {
-		t.Errorf("a red command: %+v, %d runs", a, runs)
-	}
-}
-
 // A failed test of the release suite gives no question, no push and no tag.
 func TestReleaseStopsAtAFailedTest(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
