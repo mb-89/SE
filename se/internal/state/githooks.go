@@ -35,8 +35,8 @@ func SetHooks(x sio.IO, release string) string {
 	if err != nil {
 		dev = "main"
 	}
-	text := strings.NewReplacer("@se@", quoted(x.Install+"/bin/se"), "@dev@", quoted(dev),
-		"@release@", quoted(cmp.Or(release, "release"))).Replace(hookText)
+	text := strings.NewReplacer("@se@", sio.Quote(x.Install+"/bin/se"), "@dev@", sio.Quote(dev),
+		"@release@", sio.Quote(cmp.Or(release, "release"))).Replace(hookText)
 	var missing []string
 	at := ""
 	hooks := GitHooks()
@@ -55,6 +55,3 @@ func SetHooks(x sio.IO, release string) string {
 	return at + ": no hook of SE judges " + strings.Join(missing, "; ") +
 		"; remedy: do these acts through se push and se release"
 }
-
-// quoted gives s as one word of sh.
-func quoted(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
