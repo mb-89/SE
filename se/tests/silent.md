@@ -83,7 +83,6 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `process/part/steps.go Steps: p.Read` | the levels are those of before | The next change of the settings tells them again. |
 | `process/part/steps.go Steps: p.Watch, 3 times` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
 | `process/part/steps.go Steps: p.Write, 3 times` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
-| `release/merge.go Run: write, 2 times` | nothing wrong | The error of the run itself is told. |
 | `release/place.go Send: b.Git.Fetch` | nothing wrong | The error of the push is told. |
 | `release/place.go commit: b.Git.Tip` | nothing wrong | It is refused, with the cause of the commit. |
 | `sentinel/acts.go acts: at.VCS.DefaultBranch` | main and master are no default branch | It is the strict side: each of the two counts as it. |
@@ -218,7 +217,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/mutaterun.go tidy: f.Remove, 2 times` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go try: w.disk.Read` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/ossuite.go OSSuite: x.OS.Name` | nothing wrong | The record says no system. |
-| `testsel/rannothing.go files: x.VCS.Files` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
+| `testsel/rannothing.go files: inTree` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
 | `testsel/rannothing.go testFile: x.Files.Read` | nothing wrong | It is the strict side: the project has a test, so the run is no pass. |
 | `testsel/results.go keepSeen: ResultsFor` | no result is kept for this tree | The results are written anew. |
 | `testsel/suites.go moduleHash: x.Files.Read` | the module has another file | It is the strict side: the suite is stale. |
@@ -231,7 +230,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/testsel.go effectiveMode: port.Read` | the default counts | It is the mode of the runs in the background, which decide nothing. |
 | `testsel/testsel.go effectiveMode: x.Hub.Port` | the default counts | It is the mode of the runs in the background, which decide nothing. |
 | `testsel/tools.go hasTests: x.Files.Read` | nothing wrong | It is the strict side: the project has a test of the language. |
-| `testsel/tools.go hasTests: x.VCS.Files` | nothing wrong | It is the strict side: the project has a test of the language. |
+| `testsel/tools.go hasTests: inTree` | nothing wrong | It is the strict side: the project has a test of the language. |
 | `testsel/tools.go jestTests: x.Files.Rel` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/tools.go pyTests: x.Files.List` | nothing wrong | Another way to the same tool or name is taken. |
 | `testsel/tools.go runJest: x.Files.Read` | nothing wrong | Another way to the same tool or name is taken. |

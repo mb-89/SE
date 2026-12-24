@@ -200,8 +200,8 @@ func hasTests(x sio.IO, s selection, lang string) bool {
 		n, _, _ = strings.Cut(n, "::")
 		ask.Names = append(ask.Names, n)
 	}
-	committed, err := x.VCS.Files("HEAD")
-	return err != nil || slices.ContainsFunc(slices.Concat(committed, s.changed), func(p string) bool {
+	files, err := inTree(x, s.changed)
+	return err != nil || slices.ContainsFunc(files, func(p string) bool {
 		if !pattern.MatchString(p) || !ask.Wants(p) {
 			return false
 		}

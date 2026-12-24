@@ -139,9 +139,6 @@ func (g git) Merge(ref string, message string, trailers sio.Trailers) (string, [
 	return ask2(g.may, writes("Merge", ref), func() (string, []string, error) { return g.VersionControl.Merge(ref, message, trailers) })
 }
 
-func (g git) MergeInto(branch string, into string, message string, trailers sio.Trailers) (string, []string, error) {
-	return ask2(g.may, writes("MergeInto", branch, into), func() (string, []string, error) { return g.VersionControl.MergeInto(branch, into, message, trailers) })
-}
 func (g git) SameContent(base string, branch string) (bool, error) {
 	return ask(g.may, reads("SameContent", base, branch), func() (bool, error) { return g.VersionControl.SameContent(base, branch) })
 }
