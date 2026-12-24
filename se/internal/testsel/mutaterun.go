@@ -341,7 +341,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.dirs[u]})
+				len(alone), plural(len(alone), "test"), u, cli.Brief(alone)), Remedy: "se test " + w.dirs[u]})
 		}
 		todo = slices.DeleteFunc(todo, func(b Break) bool {
 			if slices.Contains(kept.Unbuilt, b.id) {
@@ -616,7 +616,7 @@ func (o Mutation) lines() []string {
 	}
 	if n := len(o.NotAsked); n > 0 {
 		out = append(out, fmt.Sprintf("not asked, for it is suite-only or skips itself: %d %s (%s); a break that no other test sees is listed too",
-			n, plural(n, "test"), Brief(slices.Sorted(maps.Keys(o.NotAsked)))))
+			n, plural(n, "test"), cli.Brief(slices.Sorted(maps.Keys(o.NotAsked)))))
 	}
 	return out
 }

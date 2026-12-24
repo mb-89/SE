@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"se/internal/checks"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -83,6 +84,11 @@ func noted(x sio.IO, r Results, s *sight) (Results, error) {
 // movedCode stands for the hash of the code in the results of a run while which the code changed: it is no hash, so they hold for
 // no code.
 const movedCode = "changed while the tests ran"
+
+// Calls are the calls that E7 offers the other elements.
+func Calls() sio.Calls {
+	return sio.Calls{"E7.io_stale": IOStaleCall, "E7.holds": HoldsCall, "E7.os_suite": OSSuiteCall}
+}
 
 // HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
 // result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a YAML
@@ -282,7 +288,7 @@ func (o Outcome) servedLines() []string {
 		ids  []string
 	}{{"requirements that failed: ", failed}, {"requirements with every test passed: ", passed}, {"requirements with more tests: ", open}} {
 		if len(l.ids) > 0 {
-			out = append(out, l.says+Brief(l.ids))
+			out = append(out, l.says+cli.Brief(l.ids))
 		}
 	}
 	if len(open) > 0 {

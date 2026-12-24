@@ -75,16 +75,16 @@ func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, 
 	if was, err := x.Files.Read(commandGreen); err == nil && slices.Equal(was, key) {
 		return false, code, nil, nil
 	}
-	r, why := InShell(x, command)
-	if why != "" {
+	printed, started, why := InShell(x, command)
+	if !started {
 		return true, code, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
 			Remedy: "install what the command needs, or correct it: " + SetCommand}, nil
 	}
-	if r.Exit != 0 {
-		if err := x.Files.Write(commandOutput, []byte(r.Stdout+r.Stderr), owner); err != nil {
+	if why != "" {
+		if err := x.Files.Write(commandOutput, []byte(printed), owner); err != nil {
 			return true, code, nil, err
 		}
-		return true, code, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, LastLine(r.Stdout+"\n"+r.Stderr)),
+		return true, code, &cli.Note{Cause: "the project's tests fail: " + command + " ended with " + why,
 			Remedy: "read " + commandOutput + ", make the tests pass"}, nil
 	}
 	if now, err := Code(x); err != nil || now != code { // it passed on code that is not here any more
@@ -93,17 +93,20 @@ func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, 
 	return true, code, nil, x.Files.Write(commandGreen, key, owner)
 }
 
-// InShell runs a command that the project declares, as a person types it. why says why it cannot run at all, "" when it ran. It
-// gets no hub of the person, as with every other runner.
-func InShell(x sio.IO, command string) (r sio.Result, why string) {
+// InShell runs a command that the project declares, as a person types it, and gives all that it printed. why says why it cannot run
+// at all, or with ran how it failed; "" when it ended with 0. It gets no hub of the person, as with every other runner.
+func InShell(x sio.IO, command string) (printed string, ran bool, why string) {
 	r, err := x.Programs.Run("sh", []string{"-c", "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n" + command}, "")
+	last := lastLine(r.Stdout + "\n" + r.Stderr)
 	switch {
 	case err != nil:
-		return r, err.Error()
+		return r.Stdout + r.Stderr, false, err.Error()
 	case r.Exit == 126 || r.Exit == 127:
-		return r, LastLine(r.Stdout + "\n" + r.Stderr)
+		return r.Stdout + r.Stderr, false, last
+	case r.Exit != 0:
+		return r.Stdout + r.Stderr, true, fmt.Sprintf("exit %d: %s", r.Exit, last)
 	}
-	return r, ""
+	return r.Stdout + r.Stderr, true, ""
 }
 
 // covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.
@@ -190,9 +193,4 @@ func (o Outcome) suiteLeft() string {
 		return ""
 	}
 	return fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test"))
-}
-
-// Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.
-func (o Outcome) Quiet() []cli.Note {
-	return slices.DeleteFunc(slices.Clone(o.Notes), func(n cli.Note) bool { return strings.Contains(n.Cause, " tests not run: ") })
 }

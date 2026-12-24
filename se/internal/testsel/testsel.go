@@ -362,7 +362,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		return o, err
 	}
 	for _, cause := range o.OverTime {
-		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(OverTimeRemedy)})
+		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(overTimeRemedy)})
 	}
 	if state.Mode(x) != "SE" {
 		return o, nil
@@ -375,8 +375,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	return o, keepSeen(x, o.Results, &seen)
 }
 
-// OverTimeRemedy is what helps after a package reached its time limit.
-const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
+// overTimeRemedy is what helps after a package reached its time limit.
+const overTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
 
 // Usage names the forms of se test.
 const Usage = "se test, se test --all, se test <test, file or folder>..., each also with --dry-run, or with -v and with -- <flags of the runner>, se test --update <golden test>..., " +
@@ -461,7 +461,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot renew the golden files ("+err.Error()+")", Usage)
 		}
 		if ids := r.FailedIDs(); len(renewed) == 0 && len(ids) > 0 {
-			return cli.Refuse(errid.TestselRed, fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
+			return cli.Refuse(errid.TestselRed, fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), cli.Brief(ids)),
 				r.Read("fix them, then se test --update again"))
 		}
 		if len(renewed) == 0 {
@@ -789,7 +789,7 @@ func Tell(a cli.Answer, o Outcome) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if ids := o.FailedIDs(); len(ids) > 0 {
-		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), o.Read("fix them, then se test"))
+		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), cli.Brief(ids)), o.Read("fix them, then se test"))
 	}
 	return a
 }
@@ -858,12 +858,4 @@ func plural(n int, word string) string {
 		return word
 	}
 	return word + "s"
-}
-
-// Brief names the first three and counts the rest, for one line.
-func Brief(ids []string) string {
-	if len(ids) <= 3 {
-		return strings.Join(ids, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
 }

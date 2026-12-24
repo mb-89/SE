@@ -138,15 +138,6 @@ func keepOutput(x sio.IO, r Results) (string, error) {
 	return p, x.Files.Write(p, []byte(b.String()), owner)
 }
 
-// ResultsCall is the call E7.results_for {tree} (C10).
-func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Tree string }
-	if err := json.Unmarshal(args, &a); err != nil || a.Tree == "" {
-		return nil, fmt.Errorf("results_for needs a tree")
-	}
-	return ResultsFor(x.Files, a.Tree)
-}
-
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
 // each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
 // do not decide it.

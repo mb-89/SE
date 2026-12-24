@@ -191,8 +191,7 @@ func (c check) cannot(x sio.IO) string {
 	if c.Can == "" {
 		return ""
 	}
-	r, why := InShell(x, c.Can)
-	if why == "" && r.Exit == 0 {
+	if _, _, why := InShell(x, c.Can); why == "" {
 		return ""
 	}
 	return "it cannot run here: " + c.Can
@@ -200,13 +199,9 @@ func (c check) cannot(x sio.IO) string {
 
 // run runs the check, and gives what is red, with all that it printed.
 func (c check) run(x sio.IO) (red *cli.Note, printed string, err error) {
-	r, why := InShell(x, c.Run)
-	printed = r.Stdout + r.Stderr
-	if why == "" && r.Exit == 0 {
-		return nil, printed, nil
-	}
+	printed, _, why := InShell(x, c.Run)
 	if why == "" {
-		why = fmt.Sprintf("exit %d: %s", r.Exit, LastLine(printed))
+		return nil, printed, nil
 	}
 	remedy := "correct it, then se test --checks " + quoted(c.Name)
 	if state.Mode(x) == "SE" {

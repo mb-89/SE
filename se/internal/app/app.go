@@ -223,19 +223,16 @@ func calls() sio.Calls {
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
-		"E2.step":        state.StepCall,
-		"E2.gates":       state.GatesCall,
-		"E5.delegate":    delegate.DelegateCall,
-		"E7.results_for": testsel.ResultsCall,
-		"E7.io_stale":    testsel.IOStaleCall,
-		"E7.holds":       testsel.HoldsCall,
-		"E7.os_suite":    testsel.OSSuiteCall,
+		"E2.step":     state.StepCall,
+		"E2.gates":    state.GatesCall,
+		"E5.delegate": delegate.DelegateCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
 		},
 	}
 	maps.Copy(c, checks.Calls())
+	maps.Copy(c, testsel.Calls())
 	return c
 }
 

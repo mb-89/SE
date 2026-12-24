@@ -228,11 +228,10 @@ func (o *outgoing) run() *cli.Answer {
 	if o.build == "" {
 		return nil
 	}
-	r, why := testsel.InShell(o.x, o.build)
-	if why == "" && r.Exit != 0 {
-		why = fmt.Sprintf("it ended with exit %d: %s", r.Exit, testsel.LastLine(r.Stdout+"\n"+r.Stderr))
-	}
-	if why != "" {
+	if _, ran, why := testsel.InShell(o.x, o.build); why != "" {
+		if ran {
+			why = "it ended with " + why
+		}
 		return stop("the build of the release failed: "+o.build+": "+why, "make it pass on a work branch, se push, then se release")
 	}
 	untracked, changed, err := local(o.x.VCS)
@@ -241,7 +240,7 @@ func (o *outgoing) run() *cli.Answer {
 		return &a
 	}
 	if made := append(untracked, changed...); len(made) > 0 {
-		return stop("the build of the release changed files that Git takes: "+testsel.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
+		return stop("the build of the release changed files that Git takes: "+cli.Brief(made), "name what the build makes in .gitignore, commit it, then se release")
 	}
 	return nil
 }

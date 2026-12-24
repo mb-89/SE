@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 )
@@ -47,4 +48,12 @@ func Join(words []string) string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+// Brief names the first three and counts the rest, for one line.
+func Brief(ids []string) string {
+	if len(ids) <= 3 {
+		return strings.Join(ids, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(ids[:3], ", "), len(ids)-3)
 }

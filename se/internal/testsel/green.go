@@ -188,7 +188,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 	}
 	found = Departures(at.ID, arch.In, els, files, uses)
 	for i := range found {
-		found[i].Cause += ", at green point " + Brief(points)
+		found[i].Cause += ", at green point " + cli.Brief(points)
 	}
 	if slices.ContainsFunc(files, func(p string) bool { return language(p) != "go" }) {
 		now, err := tellNow(x)

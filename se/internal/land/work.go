@@ -11,7 +11,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
-	"se/internal/testsel"
 )
 
 // PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
@@ -135,7 +134,7 @@ func left(x sio.IO, a cli.Answer, remote, to, next string) cli.Answer {
 	}
 	files := "every file is committed"
 	if open := append(dirty, untracked...); len(open) > 0 {
-		files = "not committed, so not pushed: " + testsel.Brief(open)
+		files = "not committed, so not pushed: " + cli.Brief(open)
 	}
 	a.Result = fmt.Sprintf("%s\n%s/%s holds every commit of %s; you are on %s; %s; %s",
 		strings.TrimSpace(a.Result), remote, to, work, work, files, next)

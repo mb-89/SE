@@ -21,6 +21,7 @@ import (
 
 	"se/internal/atonce"
 	"se/internal/checks"
+	"se/internal/cli"
 	sio "se/internal/io"
 )
 
@@ -991,9 +992,9 @@ func (g goReport) overTime(ip, dir string, sel []goTest) string {
 	if len(ids) == 0 {
 		return s + "each test had finished"
 	}
-	s += fmt.Sprintf("%d %s had not finished: %s", len(ids), plural(len(ids), "test"), Brief(ids))
+	s += fmt.Sprintf("%d %s had not finished: %s", len(ids), plural(len(ids), "test"), cli.Brief(ids))
 	if len(running) > 0 {
-		s += "; then ran " + Brief(running)
+		s += "; then ran " + cli.Brief(running)
 	}
 	return s
 }
