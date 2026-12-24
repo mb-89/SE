@@ -54,7 +54,7 @@ commands:
       shell: prints one line for each route
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: cli-001
     name: se.unexpected
     description: SE met an error that no part of it names.

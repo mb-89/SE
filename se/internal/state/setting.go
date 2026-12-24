@@ -43,11 +43,8 @@ func NewSchema(parts ...map[string]any) Schema {
 	return s
 }
 
-// choices are the values of a string key: the levels of a guard, else by the last part of the key.
+// choices are the values of a string key: by the last part of the key.
 func choices(key string) []string {
-	if settings.IsGuard(key) {
-		return resolve.Levels()
-	}
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
 		return settings.Levels()
@@ -396,7 +393,7 @@ func text(v any) string {
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
-// parameters, without the keys of the core, and guard.<name> for each sentinel rule.
+// parameters, without the keys of the core.
 func keyModules() map[string]string {
 	out := map[string]string{}
 	ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
@@ -405,9 +402,6 @@ func keyModules() map[string]string {
 			if !p.Core {
 				out[p.Key] = m.Element
 			}
-		}
-		for _, r := range m.Sentinel {
-			out["guard."+r.Name] = m.Element
 		}
 	}
 	return out

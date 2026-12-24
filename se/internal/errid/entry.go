@@ -13,5 +13,15 @@ type Entry struct {
 	Was string
 }
 
+// Shown gives the ID of the rule that SE names name, else the name: a rule of an installed module is not in here.
+func Shown(name string) string {
+	for _, e := range Rules() {
+		if e.Name == name {
+			return e.ID.String()
+		}
+	}
+	return name
+}
+
 // Entries gives the register: each entry of the manifests built into SE.
 func Entries() []Entry { return append(Rules(), Errors()...) }

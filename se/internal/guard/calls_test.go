@@ -147,7 +147,7 @@ func level(set ...string) string {
 	for _, m := range ms {
 		head := "      " + m.Element + ":\n"
 		for i := 0; i < len(set); i += 2 {
-			if slices.ContainsFunc(m.Sentinel, func(r resolve.Rule) bool { return r.Name == set[i] }) {
+			if slices.ContainsFunc(m.Rules, func(r resolve.Rule) bool { return r.Name == set[i] }) {
 				out, head = out+head+"        guard."+set[i]+": {value: \""+set[i+1]+"\", why: a test}\n", ""
 			}
 		}
@@ -678,7 +678,7 @@ func TestAPullOfAnotherUpstream(t *testing.T) {
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a git command that writes the default branch here is allowed with a warning naming
-// se push, or refused naming it, as guard.git.dev-branch sets (default warn). A push to it is refused (git.push-dev,
+// se push, or refused naming it, as rule.prc-019.level sets (default warn). A push to it is refused (git.push-dev,
 // PS3.4). The default branch is found as se push finds it.
 func TestGuardPushDev(t *testing.T) {
 	for _, c := range devLines() {
@@ -821,7 +821,7 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
 
-// F28, C29 use 1 (guard.git.push-release, default block): a hand push of the release branch (release.branch)
+// F28, C29 use 1 (rule.chk-118.level, default block): a hand push of the release branch (release.branch)
 // is refused naming se release; at warn, it is a warning. Another branch is not the release branch.
 func TestGuardPushRelease(t *testing.T) {
 	for _, c := range []struct{ line, toml, want string }{

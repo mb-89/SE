@@ -128,7 +128,7 @@ func TestJudgedRulesRegistered(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []errid.ID{errid.ProseBluf, errid.ProseSte, errid.ProseShape, errid.ProseReader, errid.ProseBaseball} {
-		if !slices.ContainsFunc(m.Errors, func(e resolve.Error) bool { return e.ID == id.String() && e.Level == "warning" && e.Fixed == "" }) {
+		if !slices.ContainsFunc(m.Rules, func(e resolve.Rule) bool { return e.ID == id.String() && e.Level == "warning" && e.Fixed == "" }) {
 			t.Errorf("no rule %s at the level warning", id)
 		}
 	}

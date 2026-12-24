@@ -17,7 +17,7 @@ commands:
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: hub-001
     name: hub.part.panic
     description: A part of SE broke while it worked on one request. SE refused that request and went on.

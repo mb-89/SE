@@ -114,7 +114,7 @@ func TestSearchRule(t *testing.T) {
 		{"how do workers start?", "se help how workers start"}, // 2: the most words win
 		{"what do we do next?", "se help next"},                // 2: a command
 		{"workers.cap", "se help workers.cap"},                 // 1: a key
-		{"git.force-push", "se help guard.git.force-push"},     // 1: a guard as its refusal names it
+		{"git.force-push", "se help rule.prc-016.level"},     // 1: a guard as its refusal names it
 	} {
 		if a := Answer(es, c.q); a.Link != c.link || len(a.Lines) != 0 {
 			t.Errorf("se help %s: link %q, lines %q; want %s", c.q, a.Link, a.Lines, c.link)
@@ -162,7 +162,7 @@ func TestAnswerNamesTheCommand(t *testing.T) {
 		"next":                 {"se next", "/se:next"},
 		"push":                 {"se_push"},
 		"workers.cap":          {"se cfg get workers.cap"},
-		"guard.git.force-push": {"se cfg get guard.git.force-push"},
+		"rule.prc-016.level": {"se cfg get rule.prc-016.level"},
 		"worker":               {"se help next"},
 	} {
 		a := Answer(es, q)

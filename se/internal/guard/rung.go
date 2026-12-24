@@ -66,7 +66,7 @@ func Acts() []Act {
 	}
 }
 
-// Reserved is the sentinel rule of the reserved acts; the setting guard.acts.reserved gives its level, as for each rule.
+// Reserved is the sentinel rule of the reserved acts; the setting rule.prc-034.level gives its level, as for each rule.
 const Reserved = "acts.reserved"
 
 // Permit says whether the actor may do the reserved act: nil, or the refusal with the place where the person does it.

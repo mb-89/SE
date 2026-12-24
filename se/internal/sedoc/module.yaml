@@ -118,20 +118,7 @@ help:
     kind: topic
     text: 'A project can have its own templates for items, in the folder templates/. Its module.yaml lists them (templates, with data and the names), and each has a folder with a content.cue. A template with extends "se-std/item/requirement" starts from the requirement of SE. "#Requirement: open & {owner!: string}" adds a field, and a field that SE has can only become stricter. An item names it as before (template requirement), and the version is the one in the header.'
 
-# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
-sentinel:
-  - name: docs.by-hand
-    help: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
-    expectation: the data of a document of SE changes through se doc patch
-    remedy: se doc patch <document> --patch <JSON Patch>; se doc get <document> gives its data now; its words around the data change with the Edit tool
-  - name: templates.home
-    help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
-    expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
-    remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
-
-# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
-# goes stands in gone.
-errors:
+rules:
   - id: doc-101
     name: doc.value
     description: A field of the document has a value that its form does not allow.
@@ -247,6 +234,18 @@ errors:
     description: Each field of the document is right, but two of them do not fit together.
     remedy: change the fields that the finding names, so that its rule holds
     level: error
+  - id: doc-121
+    name: docs.by-hand
+    level: block
+    description: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
+    expects: the data of a document of SE changes through se doc patch
+    remedy: se doc patch <document> --patch <JSON Patch>; se doc get <document> gives its data now; its words around the data change with the Edit tool
+  - id: doc-122
+    name: templates.home
+    level: block
+    description: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+    expects: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+    remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"

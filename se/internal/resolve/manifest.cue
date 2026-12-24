@@ -25,10 +25,9 @@ import (
 	short!:      #Short @remedy("write short as 2 to 5 letters (a-z) that no other module has")
 	commands?:   [...#Cmd]
 	parameters?: [...#Parameter]
-	sentinel?:   [...#Rule]
 	// The register of the module: each error that it gives and each rule that it checks. A number that was used is never given
 	// again: gone holds the numbers of the entries that went.
-	errors?: [...#Error & {id!: =~"^\(short)-" @remedy("write id as <short>-<number>, with the short name of this module")}]
+	rules?: [...#Rule & {id!: =~"^\(short)-" @remedy("write id as <short>-<number>, with the short name of this module")}]
 	gone?:   [...int & >=1]
 	// The first number of the module, where another module used the ones below it with the same prefix.
 	from?: int & >=1 @remedy("give from the first number of the module")
@@ -54,11 +53,11 @@ import (
 	// The places whose commands it offers, so that it may ask their requests (MOD1.15).
 	shows?: [..."shell" | "session" | "tool"]
 
-	// Each command is declared once, each error, and each setting key: a parameter's key or guard. and a rule's name.
+	// Each command is declared once, each rule, and each setting key.
 	"command names": list.UniqueItems() & [for c in *commands | [] {c.name}]                                                                @remedy("declare each command once")
-	"error IDs":     list.UniqueItems() & [for e in *errors | [] {e.id}]                                                                    @remedy("declare each error once")
-	"error names":   list.UniqueItems() & [for e in *errors | [] {e.name}]                                                                  @remedy("give each error a name of its own")
-	"setting keys":  list.UniqueItems() & list.Concat([[for p in *parameters | [] {p.key}], [for r in *sentinel | [] {"guard.\(r.name)"}]]) @remedy("declare each parameter key and sentinel rule once")
+	"rule IDs":     list.UniqueItems() & [for e in *rules | [] {e.id}]        @remedy("declare each rule once")
+	"rule names":   list.UniqueItems() & [for e in *rules | [] {e.name}]      @remedy("give each rule a name of its own")
+	"setting keys": list.UniqueItems() & [for p in *parameters | [] {p.key}] @remedy("declare each parameter key once")
 }
 
 #Cmd: {
@@ -128,41 +127,36 @@ import (
 	project?: bool
 }
 
-// #Rule is a sentinel rule. A rule without level has block (manifest.go).
-#Rule: {
-	name!: #Key & !~"^guard\\."      @remedy("write name as words joined by dots, like git.force-push; leave out guard., the setting key adds it")
-	help!: #Text                     @remedy("give help a text")
-	level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for block")
-	match?:  [...#Pattern]
-	writes?: [...#Pattern]
-	// The rule that held the patterns of this one before (PartOf in manifest.go).
-	"part-of"?: #Key
-	expectation!: #Text @remedy("give expectation a text")
-	remedy!:      #Text @remedy("give remedy a text")
-	// What the rule has instead in a project that se-flow manages (state.Flow).
-	flow?: {
-		level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for block")
-		expectation!: #Text @remedy("give expectation a text")
-		remedy!:      #Text @remedy("give remedy a text")
-	}
-}
-
-// #Error is an entry of the register (ER1.7): an error that stops what was asked, or a rule whose finding stands until
+// #Rule is an entry of the register (ER1.7): an error that stops what was asked, or a rule whose finding stands until
 // somebody corrects it. The person sees the id and the text; the code says the name.
-#Error: {
+#Rule: {
 	id!:          =~"^[a-z]{2,5}-[0-9]{3}$"            @remedy("write id as <short>-<number>, three digits, the next one that no entry had")
 	name!:        =~"^[a-z0-9-]+(\\.[a-z0-9-]+)+$" @remedy("write name as <what>.<which> (a-z, 0-9, -): it is the name of the constant in the code")
 	description!: #Text                              @remedy("give description a text")
 	remedy!:      #Text                              @remedy("give remedy a text")
 	// The level that it has until the person sets rule.<id>.level.
-	level!: "info" | "warning" | "error" | "critical" @remedy("write level: info, warning, error or critical")
+	level!: #Level @remedy("write level: off, info, warning, error, critical or block")
 	// Why nobody can turn it down: what was asked cannot go on. Without it, the person sets the level.
 	fixed?: #Text @remedy("say why the level is fixed, or leave fixed out")
 	// What a rule expects, in one sentence, for its findings.
 	expects?: #Text @remedy("give expects a text")
 	// The ID that it had in the settings before. A setting with it is refused, and the refusal names the new one.
 	was?: #Text @remedy("give was the old ID")
+	// The commands and the paths that the rule refuses before the act.
+	match?:  [...#Pattern]
+	writes?: [...#Pattern]
+	// The rule that held the patterns of this one before (PartOf in manifest.go).
+	"part-of"?: #Text
+	// What the rule has instead in a project that se-flow manages (state.Flow).
+	flow?: {
+		level?:   #Level @remedy("give level off, info, warning, error, critical or block, or leave it out")
+		expects!: #Text  @remedy("give expects a text")
+		remedy!:  #Text  @remedy("give remedy a text")
+	}
 }
+
+// #Level is the one scale: only block refuses an act, and off says nothing.
+#Level: "off" | "info" | "warning" | "error" | "critical" | "block"
 
 #Pattern: {
 	pattern!: #Text @remedy("give pattern a text")

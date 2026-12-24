@@ -400,12 +400,12 @@ func (t *checkRun) element(p string) []Module {
 	var m struct {
 		Template, Element string
 		Code              []string
-		Errors            []struct{ Name string }
+		Rules             []struct{ Name string }
 	}
 	if yaml.Unmarshal(b, &m) != nil || m.Element == "" || !strings.HasPrefix(m.Template, "manifest/") {
 		return nil
 	}
-	for _, e := range m.Errors {
+	for _, e := range m.Rules {
 		t.errs[errid.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)

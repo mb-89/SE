@@ -72,7 +72,7 @@ func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
 		t.Errorf("a cd into the second repository: %+v", a)
 	}
 	a = guardWrite(t, x, "Write", "/etc/hosts")
-	if !strings.Contains(a.Note.Remedy, "guard.files.outside") {
+	if !strings.Contains(a.Note.Remedy, "rule.chk-122.level") {
 		t.Errorf("the remedy names no switch: %+v", a.Note)
 	}
 }
@@ -114,7 +114,7 @@ func TestGuardFromAForeignFolder(t *testing.T) {
 	}
 }
 
-// #2943: the rule is the sentinel rule files.outside; its level guard.files.outside in se.yaml switches it: off lets
+// #2943: the rule is the sentinel rule files.outside; its level rule.chk-122.level in se.yaml switches it: off lets
 // every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
 // the lists (the project's settings) stays whatever the level.
 func TestGuardOutsideLevel(t *testing.T) {
@@ -149,7 +149,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 			t.Errorf("%s: %+v", v, a)
 		}
 	}
-	x, _ = outsideWorld(t, "guard.files.outside: \"off\"\n") // a module's key at the top of se.yaml does not apply
+	x, _ = outsideWorld(t, "rule.chk-122.level: \"off\"\n") // a module's key at the top of se.yaml does not apply
 	if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
 		t.Errorf("a key at the top: %+v", a)
 	}
@@ -158,10 +158,10 @@ func TestGuardOutsideLevel(t *testing.T) {
 // #2943: the chat layer sets the level for one chat.
 func TestGuardOutsideLevelOfTheChat(t *testing.T) {
 	x, tree := outsideWorld(t, "{}\n")
-	if err := tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: {value: \"off\", why: a test}\n")); err != nil {
+	if err := tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-122.level: {value: \"off\", why: a test}\n")); err != nil {
 		t.Fatal(err)
 	}
-	if err := tree.Seed(".se/sessions/c2.yaml", []byte("guard.files.outside: \"off\"\n")); err != nil { // no reason: not in force
+	if err := tree.Seed(".se/sessions/c2.yaml", []byte("rule.chk-122.level: \"off\"\n")); err != nil { // no reason: not in force
 		t.Fatal(err)
 	}
 	args := `{"file_path": "/etc/hosts", "content": "x"}`
@@ -173,7 +173,7 @@ func TestGuardOutsideLevelOfTheChat(t *testing.T) {
 	}
 }
 
-// #2943: the checks manifest declares files.outside, so guard.files.outside is a setting with the levels off, warn
+// #2943: the checks manifest declares files.outside, so rule.chk-122.level is a setting with the levels off, warn
 // and block, default block.
 func TestOutsideIsASentinelRule(t *testing.T) {
 	fsys, root := resolve.Builtin()
@@ -182,7 +182,7 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range ms {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			if r.Name == guard.Outside {
 				if m.Element != "checks" || r.Level != "block" || len(r.Match) > 0 {
 					t.Errorf("rule %+v of %s", r, m.Element)

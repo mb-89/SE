@@ -125,7 +125,7 @@ func TestTheGuardRefusesWhatItCannotRead(t *testing.T) {
 		{"pwsh", "$X | Select-Object Name; $env:A = 'b'; $o = git log; $X.Trim(); foreach ($f in $X) { git add $f }", false},
 	} {
 		vs := Rules{Env: map[string]string{"HOME": "/home/p"}}.CheckAll(call(c.tool, c.line))
-		got := slices.ContainsFunc(vs, func(v *msg.Verdict) bool { return v.Guard == "guard.shell.unparsed" && v.Remedy != "" })
+		got := slices.ContainsFunc(vs, func(v *msg.Verdict) bool { return v.Guard == "shell.unparsed" && v.Remedy != "" })
 		if got != c.refused || !c.refused && len(vs) > 0 {
 			t.Errorf("%s: %s: %+v; want refused %v", c.tool, c.line, vs, c.refused)
 		}

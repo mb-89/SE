@@ -13,6 +13,7 @@ package guard
 import (
 	"cmp"
 	"fmt"
+	"se/internal/api"
 	"slices"
 	"strings"
 
@@ -172,7 +173,7 @@ func Join(ms []*resolve.Manifest) (rules map[string]resolve.Rule, commands, writ
 		return line.Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy), Edits: p.Edits}
 	}
 	for _, m := range ms {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			rules[r.Name] = r
 			for _, p := range r.Match {
 				commands = append(commands, entry(r, p))
@@ -288,13 +289,13 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 				}
 			}
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
-		case resolve.LevelWarn:
+		case resolve.LevelBlock:
+			blocks = append(blocks, v)
+		default:
 			v.Allow = true
 			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
 				name, v.Cause, v.Expectation, v.Remedy)
 			warns = append(warns, v)
-		default:
-			blocks = append(blocks, v)
 		}
 	}
 	for _, v := range blocks { // each refusal of the line has its log line (SH1.3 G3)
@@ -318,11 +319,11 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	return []msg.Message{offs[0]}, nil
 }
 
-// level gives the level of the rule name: the setting guard.<name>, else the default of its manifest at the place. A
+// level gives the level of the rule name: the setting rule.<id>.level, else the default of its manifest at the place. A
 // value that is no level is block (fail closed, DEC-7d).
 func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
-	s := sw["guard."+name]
-	if was := sw["guard."+e.rules[name].PartOf]; was != nil && was.Source != settings.FromDefault && (s == nil || s.Source == settings.FromDefault) {
+	s := sw[api.LevelKey(e.rules[name].ID)]
+	if was := sw[api.LevelKey(e.rules[e.rules[name].PartOf].ID)]; was != nil && was.Source != settings.FromDefault && (s == nil || s.Source == settings.FromDefault) {
 		s = was
 	}
 	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
@@ -331,7 +332,7 @@ func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (str
 	if s == nil {
 		return cmp.Or(e.rules[name].Level, resolve.LevelBlock), nil
 	}
-	if v, ok := s.Value.(string); ok && slices.Contains(resolve.Levels(), v) {
+	if v, ok := s.Value.(string); ok && slices.Contains(settings.Levels(), v) {
 		return v, s
 	}
 	return resolve.LevelBlock, s
@@ -341,14 +342,14 @@ func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (str
 func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 	r := e.rules[x.Rule]
 	if r.Flow != nil && at.flow() {
-		r.Expectation, r.Remedy, x.Remedy = r.Flow.Expectation, r.Flow.Remedy, ""
+		r.Expects, r.Remedy, x.Remedy = r.Flow.Expects, r.Flow.Remedy, ""
 	}
 	remedy := cmp.Or(x.Remedy, r.Remedy)
 	if x.Hint != "" {
 		remedy += "; " + x.Hint
 	}
-	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
-		Remedy: remedy, Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
+	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expects,
+		Remedy: remedy, Reason: r.Description, Guard: x.Rule, Override: e.override(x.Rule)}
 }
 
 // standsFor gives the action of the command that the tool of a GitHub server stands for, under any name of the server; nil for
@@ -393,8 +394,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
-			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
-			v.Override = override(v.Guard)
+			v.Override = e.override(v.Guard)
 			seen[v.Guard] = true
 			out = append(out, v)
 		}
@@ -499,6 +499,6 @@ func (e *Element) log(kind, rule, mark string, a *msg.Action) {
 }
 
 // override is the command that switches the sentinel rule name off (DEC-U6).
-func override(name string) string {
-	return `se cfg set guard.` + name + ` off --why "<why>"`
+func (e *Element) override(name string) string {
+	return `se cfg set ` + api.LevelKey(e.rules[name].ID) + ` off --why "<why>"`
 }

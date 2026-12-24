@@ -113,8 +113,8 @@ func TestHookNoVerifyRefused(t *testing.T) {
 		t.Errorf("--no-verify: decision %q, reason %q; want a deny by git.no-verify", d, reason)
 	}
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-	if err := tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        guard.git.no-verify: {value: warn, why: a test}\n"+
-		"        guard.private.send: {value: off, why: no Git here tells what the push sends}\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      process:\n        rule.prc-017.level: {value: warn, why: a test}\n"+
+		"        rule.prc-036.level: {value: off, why: no Git here tells what the push sends}\n")); err != nil {
 		t.Fatal(err)
 	}
 	br, _ = liveOn(t, tree)
@@ -139,8 +139,8 @@ func forcePush(t *testing.T, br bridgehead.Bridge) (string, string) {
 // the force push through, block refuses it again. A set for the chat holds in that chat only.
 func TestSettingIsInForceAtTheNextCall(t *testing.T) {
 	yaml := func(level string) []byte {
-		return []byte("components:\n  se:\n    config:\n      process:\n        guard.git.force-push: {value: " + level + ", why: a test}\n" +
-			"        guard.private.send: {value: off, why: no Git here tells what the push sends}\n")
+		return []byte("components:\n  se:\n    config:\n      process:\n        rule.prc-016.level: {value: " + level + ", why: a test}\n" +
+			"        rule.prc-036.level: {value: off, why: no Git here tells what the push sends}\n")
 	}
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
 	if err := tree.Seed("se.yaml", yaml("off")); err != nil {
@@ -162,7 +162,7 @@ func TestSettingIsInForceAtTheNextCall(t *testing.T) {
 	}
 	for _, c := range []struct{ chat, want string }{{"s-2", "deny"}, {"s-1", ""}} { // the hook's chat is s-1
 		if _, err := p.Call("cfg/set", &msg.Request{Kind: "cfg/set", Actor: "person", Proof: "typed command", Session: c.chat,
-			Args: map[string]any{"key": "guard.git.force-push", "value": "off", "scope": "session", "why": "a test"}}); err != nil {
+			Args: map[string]any{"key": "rule.prc-016.level", "value": "off", "scope": "session", "why": "a test"}}); err != nil {
 			t.Fatal(err)
 		}
 		if d, reason := forcePush(t, br); d != c.want {

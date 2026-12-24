@@ -121,7 +121,7 @@ parameters:
     help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: lrn-001
     name: learn.report-incomplete
     description: The report on the notes still has empty fields, so the retro cannot use it.
@@ -259,6 +259,20 @@ errors:
     remedy: give the number of an open note, and say in one sentence what became of it
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: lrn-024
+    name: retro.report
+    level: block
+    description: The answers of the person stand in the report of the retro, and later steps read them there. se_retro_answer writes them whole and checks each one.
+    writes:
+      - {pattern: ".se/retros/retro-*/", edits: true, cause: only SE writes the report of a retro}
+    expects: an answer of the person goes into the report through se_retro_answer
+    remedy: call the tool se_retro_answer with the number of the issue where the person answered; without se-flow, with the words of the person
+  - id: lrn-025
+    name: git.retro
+    level: block
+    description: A retro and its times are private, so no commit adds a retro report.
+    expects: a commit adds no retro report (F57.h)
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
 help:
   - topic: note
     kind: term
@@ -273,19 +287,6 @@ help:
     text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It proposes a tool for each other script too that ran three times or more, when no file of the project names it. It waits for your yes.
     see: [push]
 
-# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
-sentinel:
-  - name: retro.report
-    help: The answers of the person stand in the report of the retro, and later steps read them there. se_retro_answer writes them whole and checks each one.
-    writes:
-      - {pattern: ".se/retros/retro-*/", edits: true, cause: only SE writes the report of a retro}
-    expectation: an answer of the person goes into the report through se_retro_answer
-    remedy: call the tool se_retro_answer with the number of the issue where the person answered; without se-flow, with the words of the person
-  - name: git.retro
-    help: A retro and its times are private, so no commit adds a retro report.
-    expectation: a commit adds no retro report (F57.h)
-    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
-# The agent files of the module: the one that runs a retro (LN2.11).
 agents: [agents/se-retro.md]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

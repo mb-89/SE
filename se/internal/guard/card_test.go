@@ -32,7 +32,7 @@ func TestCardDirectWriteRefused(t *testing.T) {
 	t.Cleanup(stop)
 	v := verdict(t, h, action("agent", "hook", "bash", "gh issue edit 7 --body-file card.md"))
 	g := registered(t, "card.direct-write")
-	if v.Allow || v.Guard != "card.direct-write" || v.Expectation != g.Expectation || v.Remedy != g.Remedy {
+	if v.Allow || v.Guard != "card.direct-write" || v.Expectation != g.Expects || v.Remedy != g.Remedy {
 		t.Errorf("the verdict: %+v; want a refusal of card.direct-write with the texts of module.yaml %+v", v, g)
 	}
 	if v := verdict(t, h, action("agent", "hook", "bash", "node flow.html push 7 card.md")); !v.Allow {

@@ -2438,7 +2438,7 @@
     remedy: se push
     unchanged: [.se]
   status: ready
-  note: The event is the recorded PreToolUse Bash event with this command. Block is the default of guard.git.push-dev; S7.json has the warn setting.
+  note: The event is the recorded PreToolUse Bash event with this command. Block is the default of rule.wrk-003.level; S7.json has the warn setting.
   wave: 3
 - id: F28.vc
   source: F28.v
@@ -2474,7 +2474,7 @@
   text: Test both settings with a recorded manual step
   serves: [F28.v, C29.u1]
   claims:
-    - 'F28.v: a push of the release branch by hand is refused (guard.git.push-release defaults to block), remedy se release'
+    - 'F28.v: a push of the release branch by hand is refused (rule.chk-118.level defaults to block), remedy se release'
   level: system
   reqs: [F28]
   needs: [E6]
@@ -2532,7 +2532,7 @@
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'
   serves: [F29.v, C29.u2]
   claims:
-    - 'F29.v: a direct test command is refused (with guard.tests.direct = block), naming se test'
+    - 'F29.v: a direct test command is refused (with rule.chk-121.level = block), naming se test'
   level: system
   reqs: [F29]
   needs: [E6]
@@ -2546,8 +2546,8 @@
             se:
               config:
                 checks:
-                  guard.tests.direct: {value: block, why: a test}
-    - commit: 'settings: guard.tests.direct = block'
+                  rule.chk-121.level: {value: block, why: a test}
+    - commit: 'settings: rule.chk-121.level = block'
   run:
     hook: PreToolUse
     event:
@@ -2606,7 +2606,7 @@
     unchanged: [.se]
   status: ready
   wave: 3
-  note: 'CK3.1: the default of guard.tests.direct is block (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
+  note: 'CK3.1: the default of rule.chk-121.level is block (F29.a). The rule holds where se test can run the language: the project has a Go test and go runs.'
 - id: F29.vc
   source: F29.v
   text: 'Test: a direct test command is refused; after a one-file change, asking for all tests runs a small subset; a helper change with unchanged contract results leaves its users closed'

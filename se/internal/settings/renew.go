@@ -28,6 +28,9 @@ const useRenew = "run se cfg renew: it writes the new key in place of each old o
 // keys it has now: more than one where a rule of before is several now, and none where the entry is fixed.
 func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool) {
 	old, finding := strings.CutPrefix(key, "finding.")
+	if g, ok := strings.CutPrefix(key, "guard."); ok { // the level of a rule that blocks, in an older SE
+		old, finding = g, true
+	}
 	part := "level"
 	if !finding {
 		rest, isRule := strings.CutPrefix(key, "rule.")
@@ -239,7 +242,7 @@ func untold(b []byte, k, v *yaml.Node) []byte {
 	return bytes.Join(lines, nil)
 }
 
-// spell writes the value v of key as SE spells the level of a rule now, and gives it. A guard keeps its warn.
+// spell writes the value v of key as SE spells the level of a rule now, and gives it.
 func spell(key string, v *yaml.Node) string {
 	v = plain(v)
 	if now, old := map[string]string{"warn": "warning", "information": "info", "false": "off"}[v.Value]; old && strings.HasPrefix(key, "rule.") && strings.HasSuffix(key, ".level") {

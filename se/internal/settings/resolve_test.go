@@ -19,7 +19,7 @@ func params() []Param {
 		{Key: "plan.deadline", Schema: `string | *""`},
 		{Key: "workers.cap", Schema: `int | *2`},
 		{Key: "rule.links.level", Schema: `string | *"error"`},
-		{Key: "guard.no-example", Schema: `*"on" | "off"`, Guard: true},
+		{Key: "rule.chk-120.level", Schema: `*"on" | "off"`, Guard: true},
 	}
 }
 
@@ -177,8 +177,8 @@ func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
 
 // T5: a guard above the default needs a reason; without one it stays where it was.
 func TestGuardNeedsWhy(t *testing.T) {
-	ss, probs := Resolve(params(), nil, project(t, "guard.no-example: \"off\"\n"), nil)
-	if s := find(t, ss, "guard.no-example"); s.Value != "on" || s.Source != "default" || len(probs) != 1 {
+	ss, probs := Resolve(params(), nil, project(t, "rule.chk-120.level: \"off\"\n"), nil)
+	if s := find(t, ss, "rule.chk-120.level"); s.Value != "on" || s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Source, len(probs))
 	}
 	ss, probs = Resolve(params(), nil, project(t, `guard:
@@ -186,12 +186,12 @@ func TestGuardNeedsWhy(t *testing.T) {
     value: "off"
     why: the old requirements have no examples yet
 `), nil)
-	s := find(t, ss, "guard.no-example")
+	s := find(t, ss, "rule.chk-120.level")
 	if len(probs) > 0 || s.Value != "off" || s.Source != "project" || s.Why == "" {
 		t.Errorf("a guard off with why: %+v %v; want off (project) with the reason", s, probs)
 	}
-	ss, probs = Resolve(params(), nil, nil, []Override{{Key: "guard.no-example", Value: "off", By: "person"}})
-	if s := find(t, ss, "guard.no-example"); s.Source != "default" || len(probs) != 1 {
+	ss, probs = Resolve(params(), nil, nil, []Override{{Key: "rule.chk-120.level", Value: "off", By: "person"}})
+	if s := find(t, ss, "rule.chk-120.level"); s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a session guard without why: %s with %d problems; want the default with 1", s.Source, len(probs))
 	}
 }
@@ -241,7 +241,7 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 				t.Errorf("the parameter %s of %s is not resolved", p.Key, m.Element)
 			}
 		}
-		for _, g := range m.Sentinel {
+		for _, g := range m.Rules {
 			n++
 			if !keys["guard."+g.Name] {
 				t.Errorf("the sentinel rule %s of %s is not resolved", g.Name, m.Element)

@@ -23,7 +23,7 @@ commands:
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [2]
-errors:
+rules:
   - id: hlp-001
     name: help.question
     description: SE takes one question at a time.

@@ -226,7 +226,7 @@ func theActs(t *testing.T) (forbidden, allowed []lineOn) {
 		t.Fatal(err)
 	}
 	for _, m := range ms {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			for _, p := range r.Match {
 				l, ok := lines[p.Pattern]
 				if !ok {

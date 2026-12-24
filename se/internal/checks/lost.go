@@ -369,8 +369,8 @@ func entriesOf(b []byte) (h held) {
 	var m struct {
 		Commands []struct{ Name string }
 		Settings []struct{ Key string } `yaml:"parameters"`
-		Sentinel []struct{ Name string }
-		Errors   []yaml.Node
+		Rules    []yaml.Node
+		Errors   []yaml.Node // the list of an older SE
 		Help     []struct{ Topic string }
 		Ports    map[string]struct{ Name any }
 	}
@@ -384,10 +384,7 @@ func entriesOf(b []byte) (h held) {
 	for _, e := range m.Settings {
 		add("setting", e.Key)
 	}
-	for _, e := range m.Sentinel {
-		add("guard rule", e.Name)
-	}
-	for _, n := range m.Errors {
+	for _, n := range slices.Concat(m.Rules, m.Errors) {
 		var e struct{ ID, Name string }
 		if n.Decode(&e) == nil && e.ID != "" {
 			add("error", e.Name)

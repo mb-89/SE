@@ -11,7 +11,7 @@ import (
 
 // CardGuard is the guard id of the rule card.direct-write (TR1): a card's body goes to GitHub only through
 // se-flow (node flow.html new or push), which runs the page's checks first. The registered name is card.direct-write.
-const CardGuard = "guard.card.direct-write"
+const CardGuard = "card.direct-write"
 
 // cardMark is the front matter line of a work item, in a body as text or inside a JSON string (`\n` escaped).
 var cardMark = regexp.MustCompile(`(?m)(?:^|\\n)template:[ \t]*work-item[ \t]*(?:$|\\r|\\n)`)

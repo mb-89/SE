@@ -44,7 +44,7 @@ import (
 // another module, a rule that only warns, or one whose remedy does not name the command.
 func unstated(m *resolve.Manifest) (out []string) {
 	rules := map[string]resolve.Rule{}
-	for _, r := range m.Sentinel {
+	for _, r := range m.Rules {
 		rules[r.Name] = r
 	}
 	for _, c := range m.Commands {

@@ -21,14 +21,14 @@ rule.dep-001.on: false
 rule.chk-020.on: false # a rule of now, too
 rule.chk-021.on: true
 rule.doc-003.level: {value: error, why: a page for customers, by: person}
-guard.no-example: {value: "off", why: a spike, by: person}
+rule.chk-120.level: {value: "off", why: a spike, by: person}
 my.own: 3 # nobody knows it
 components:
   se:
     config:
       checks:
         finding.prose.bluf: info
-        guard.git.handover: warn
+        rule.prc-023.level: warn
 `})
 	x.serve(t)
 	ms, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "person", Proof: "typed command"})

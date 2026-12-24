@@ -6,7 +6,7 @@ short: bmk # the prefix of all that the module registers
 # with them.
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: bmk-001
     name: benchmark.bad-ask
     description: A part of SE asked for a benchmark in a form that does not work.

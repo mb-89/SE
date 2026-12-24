@@ -55,7 +55,7 @@ func TestAProjectSetShowsItsValueBesideTheOneOfTheChat(t *testing.T) {
 // serves: F11.f
 func TestASourceIsNamedAsTheHelpNamesIt(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})
-	for query, want := range map[string]string{"source: chat": "finding.level", "source: SE": "guard.git.force-push", "by: nobody": ""} {
+	for query, want := range map[string]string{"source: chat": "finding.level", "source: SE": "rule.prc-016.level", "by: nobody": ""} {
 		ss, err := x.ask("s-1", GetName, map[string]any{"query": query})
 		var keys []string
 		for _, s := range ss {

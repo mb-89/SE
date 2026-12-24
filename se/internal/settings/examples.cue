@@ -71,13 +71,13 @@ package msg
 		writes: "settings/effective": [=~"^guard\\."]: {value: "off", source: "session"}
 	}
 	examples: "a guard off for the project": {
-		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set guard.no-example off --project --why \"the old requirements have no examples yet\""}
+		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set rule.chk-120.level off --project --why \"the old requirements have no examples yet\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-guards.yaml"}
 		calls: [{name: "log/append", ask: {kind: "override"}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: {key: "guard.no-example", value: "off", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
+		ask:   {args: {key: "rule.chk-120.level", value: "off", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
 		acts:  true
-		answer: "guard.no-example": {value: "off", source: "project", by: "person", why: "the old requirements have no examples yet"}
-		writes: "settings/effective": "guard.no-example": {value: "off", source: "project"}
+		answer: "rule.chk-120.level": {value: "off", source: "project", by: "person", why: "the old requirements have no examples yet"}
+		writes: "settings/effective": "rule.chk-120.level": {value: "off", source: "project"}
 	}
 	examples: "a component off for the project": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set component.release-notes off --project --why \"we release no notes\""}

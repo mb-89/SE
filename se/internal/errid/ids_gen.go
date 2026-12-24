@@ -3,6 +3,10 @@
 package errid
 
 const (
+	// ActsFlow: Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project.
+	ActsFlow known = "prc-020"
+	// ActsReserved: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+	ActsReserved known = "prc-034"
 	// AgentArtifactAsk: The request for the notes artifact lacks a part, or asks for something that is not there.
 	AgentArtifactAsk known = "agt-009"
 	// AgentArtifactChanged: The note changed in the notes artifact since SE read it.
@@ -59,6 +63,8 @@ const (
 	BoundaryImport known = "chk-005"
 	// BuildDeparts: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
 	BuildDeparts known = "chk-107"
+	// CardDirectWrite: A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).
+	CardDirectWrite known = "prc-035"
 	// ChecksAsk: A part of SE asked for a check in a form that does not work.
 	ChecksAsk known = "chk-070"
 	// ChecksFailed: The checks could not run to their end.
@@ -153,12 +159,42 @@ const (
 	DocValue known = "doc-101"
 	// DocWrite: SE cannot write the document or its history.
 	DocWrite known = "doc-118"
+	// DocsByHand: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
+	DocsByHand known = "doc-121"
 	// ErrShape: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
 	ErrShape known = "chk-023"
 	// FileForm: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
 	FileForm known = "chk-108"
+	// FilesLinkOutside: A link in the repository to a file outside it lets a later write leave the repository.
+	FilesLinkOutside known = "chk-123"
+	// FilesOutside: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
+	FilesOutside known = "chk-122"
 	// FormatMissing: Every file that SE stores starts with its format line, so that a later SE can read it.
 	FormatMissing known = "chk-038"
+	// GitBigFiles: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
+	GitBigFiles known = "prc-024"
+	// GitDevBranch: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
+	GitDevBranch known = "prc-019"
+	// GitFlowMerge: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+	GitFlowMerge known = "prc-021"
+	// GitFlowNew: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
+	GitFlowNew known = "prc-022"
+	// GitForcePush: A force push is refused so that no worker loses another's work.
+	GitForcePush known = "prc-016"
+	// GitHandover: A handover is private. In version control it is a leak (HND1).
+	GitHandover known = "prc-023"
+	// GitHooksPath: Another hooks folder skips the tracked hooks and the pre-push checks.
+	GitHooksPath known = "prc-018"
+	// GitNoVerify: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
+	GitNoVerify known = "prc-017"
+	// GitPushDev: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+	GitPushDev known = "wrk-003"
+	// GitPushRelease: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
+	GitPushRelease known = "chk-118"
+	// GitRecord: SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did.
+	GitRecord known = "prc-025"
+	// GitRetro: A retro and its times are private, so no commit adds a retro report.
+	GitRetro known = "lrn-025"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
 	GuardUnanswered known = "prc-008"
 	// HelpQuestion: SE takes one question at a time.
@@ -273,6 +309,8 @@ const (
 	IdByHand known = "chk-026"
 	// IdTwice: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file.
 	IdTwice known = "chk-025"
+	// IdsLedger: The file .se/ids.local names the IDs that SE gave on this machine, so that no ID comes twice. Only se id writes it.
+	IdsLedger known = "vc-039"
 	// InstallComponentNone: This part of SE is not installed.
 	InstallComponentNone known = "ins-009"
 	// InstallComponentUnknown: SE has no part of this name.
@@ -551,8 +589,10 @@ const (
 	PrivateList known = "vc-032"
 	// PrivateNote: A note of yours was about to leave this machine as you wrote it. SE stopped it.
 	PrivateNote known = "vc-034"
-	// PrivateSend: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
-	PrivateSend known = "vc-035"
+	// PrivateSend: Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.
+	PrivateSend known = "prc-036"
+	// PrivateSendStopped: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
+	PrivateSendStopped known = "vc-035"
 	// PrivateUnread: SE cannot read what goes to a host that everybody can read, so it stops it.
 	PrivateUnread known = "vc-036"
 	// ProcessAct: A part of SE asked for the yes of a person for something that needs none.
@@ -609,14 +649,18 @@ const (
 	ReleaseNewerStatus known = "chk-090"
 	// ReleaseNoStart: The release could not start.
 	ReleaseNoStart known = "chk-088"
-	// ReleaseRecord: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
-	ReleaseRecord known = "chk-106"
+	// ReleaseRecord: The records in .se/releases/ say what a release checked and what the person confirmed. Only se release writes them.
+	ReleaseRecord known = "chk-119"
+	// ReleaseRecordForm: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+	ReleaseRecordForm known = "chk-106"
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
 	// ReportAnswer: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
 	ReportAnswer known = "chk-113"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
 	RequirementExample known = "chk-001"
+	// RequirementNoExample: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
+	RequirementNoExample known = "chk-120"
 	// ResolveCommandPlace: A module declares a command and does not say where it can be typed.
 	ResolveCommandPlace known = "hub-056"
 	// ResolveCommandPurpose: A module declares a command and does not say what the command is for.
@@ -647,12 +691,16 @@ const (
 	ResolveTypeMismatch known = "hub-064"
 	// ResolveWriterTwo: Two modules give the same value, or answer the same request. Only one may.
 	ResolveWriterTwo known = "hub-059"
+	// RetroReport: The answers of the person stand in the report of the retro, and later steps read them there. se_retro_answer writes them whole and checks each one.
+	RetroReport known = "lrn-024"
 	// RetroTracked: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
 	RetroTracked known = "chk-100"
 	// SeFailed: A command of SE failed by its own fault, not yours.
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
+	// SettingsAgentChange: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+	SettingsAgentChange known = "cfg-055"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
 	SettingsComponentConflict known = "cfg-026"
 	// SettingsComponentCopy: The folder that you named as your copy of a component is not a copy that SE can use.
@@ -677,6 +725,8 @@ const (
 	SettingsFileForm known = "cfg-018"
 	// SettingsFileUnreadable: SE cannot open a settings file. Until it can, the values of that file do not count.
 	SettingsFileUnreadable known = "cfg-017"
+	// SettingsFiles: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
+	SettingsFiles known = "cfg-054"
 	// SettingsKeyMany: The name fits more than one setting. SE changes many at once only when you say so.
 	SettingsKeyMany known = "cfg-010"
 	// SettingsKeyMoved: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
@@ -721,6 +771,22 @@ const (
 	SettingsValue known = "cfg-014"
 	// SetupBroken: SE's hooks and installed files must be in force, or its checks do not run.
 	SetupBroken known = "chk-043"
+	// ShellHereString: An expanding here-string changes every $ and backtick of the text.
+	ShellHereString known = "prc-030"
+	// ShellInlineCode: The shell changes the quotes of code in an argument.
+	ShellInlineCode known = "prc-028"
+	// ShellLongText: The shell changes line breaks, code spans and quotes of long text.
+	ShellLongText known = "prc-031"
+	// ShellNested: The outer shell changes the quotes and the $ variables of a script run inside another shell.
+	ShellNested known = "prc-027"
+	// ShellOldShell: The old shells pass arguments to programs as one string and break quotes and empty arguments.
+	ShellOldShell known = "prc-033"
+	// ShellPsExpanding: PowerShell expands $ and the backtick inside double quotes and changes the text.
+	ShellPsExpanding known = "prc-029"
+	// ShellUnparsed: The guard cannot see what the line runs.
+	ShellUnparsed known = "prc-037"
+	// ShellWrongShell: The other shell's syntax does something else here.
+	ShellWrongShell known = "prc-032"
 	// StateChangeClosed: The request for a change is closed already.
 	StateChangeClosed known = "cfg-046"
 	// StateChangeUnknown: The project has no request for a change with this number.
@@ -771,6 +837,8 @@ const (
 	StoredEntry known = "chk-116"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
 	TemplatesFrozenEdited known = "itm-010"
+	// TemplatesHome: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+	TemplatesHome known = "doc-122"
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
 	TestAffected known = "chk-003"
 	// TestBudget: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
@@ -795,6 +863,8 @@ const (
 	TestkitRefused known = "chk-095"
 	// TestkitScript: An element made a call that its test does not expect. Only the tests of SE show this.
 	TestkitScript known = "chk-092"
+	// TestsDirect: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
+	TestsDirect known = "chk-121"
 	// TestsSandboxClone: The copy of the sandbox repository cannot be put back to its start.
 	TestsSandboxClone known = "chk-097"
 	// TestsSandboxUrl: The tests of SE that change a repository run only in the one that is made for them.
@@ -851,6 +921,8 @@ const (
 	ToolsNoGo known = "cli-003"
 	// ToolsNotBuilt: This copy of SE does not hold the side tool.
 	ToolsNotBuilt known = "cli-002"
+	// ToolsReplaced: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
+	ToolsReplaced known = "prc-026"
 	// TraceClipped: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
 	TraceClipped known = "chk-047"
 	// TraceLook: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test is still the one of then.
@@ -960,6 +1032,8 @@ func Rules() []Entry {
 		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
 		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
 		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
+		{ID: SettingsFiles, Name: "settings.files", Level: "block", Expects: "a settings file changes only through se cfg"},
+		{ID: SettingsAgentChange, Name: "settings.agent-change", Level: "block", Expects: "the person changes settings"},
 		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Expects: "each requirement has an example: an input and the output you expect", Was: "no-example"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
 		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now", Was: "tst-004"},
@@ -1006,7 +1080,7 @@ func Rules() []Entry {
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
-		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
+		{ID: ReleaseRecordForm, Name: "release.record-form", Level: "error", Expects: "each release record holds what its template allows"},
 		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
 		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
 		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
@@ -1017,11 +1091,19 @@ func Rules() []Entry {
 		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
 		{ID: JoinNumber, Name: "join.number", Level: "error", Expects: "each registered number stands for one thing"},
+		{ID: GitPushRelease, Name: "git.push-release", Level: "block", Expects: "the release branch and the tags move only through se release"},
+		{ID: ReleaseRecord, Name: "release.record", Level: "block", Expects: "the record of a release comes from the release"},
+		{ID: RequirementNoExample, Name: "requirement.no-example", Level: "block", Expects: "each requirement has an example before a push", Was: "no-example"},
+		{ID: TestsDirect, Name: "tests.direct", Level: "block", Expects: "tests run through se test, which runs only the tests the change touches"},
+		{ID: FilesOutside, Name: "files.outside", Level: "block", Expects: "an agent writes only where the session works, or into the temp folder"},
+		{ID: FilesLinkOutside, Name: "files.link-outside", Level: "block", Expects: "a link in the repository leads to a file of the repository"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
 		{ID: DocState, Name: "doc.state", Level: "error"},
 		{ID: DocRule, Name: "doc.rule", Level: "error"},
+		{ID: DocsByHand, Name: "docs.by-hand", Level: "block", Expects: "the data of a document of SE changes through se doc patch"},
+		{ID: TemplatesHome, Name: "templates.home", Level: "block", Expects: "each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
@@ -1045,6 +1127,8 @@ func Rules() []Entry {
 		{ID: ValuesDerive, Name: "values.derive", Level: "error"},
 		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
+		{ID: RetroReport, Name: "retro.report", Level: "block", Expects: "an answer of the person goes into the report through se_retro_answer"},
+		{ID: GitRetro, Name: "git.retro", Level: "block", Expects: "a commit adds no retro report (F57.h)"},
 		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},
 		{ID: ProcessModel, Name: "process.model", Level: "error"},
 		{ID: ProcessParam, Name: "process.param", Level: "error"},
@@ -1053,6 +1137,28 @@ func Rules() []Entry {
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
+		{ID: GitForcePush, Name: "git.force-push", Level: "block", Expects: "an agent pushes through se push, which merges and checks first"},
+		{ID: GitNoVerify, Name: "git.no-verify", Level: "block", Expects: "every push runs the pre-push checks"},
+		{ID: GitHooksPath, Name: "git.hooks-path", Level: "block", Expects: "git runs the tracked hooks of the project"},
+		{ID: GitDevBranch, Name: "git.dev-branch", Level: "warning", Expects: "the default branch moves only through se push"},
+		{ID: ActsFlow, Name: "acts.flow", Level: "block", Expects: "only the person blesses, sends back, parks and marks urgent (F64)"},
+		{ID: GitFlowMerge, Name: "git.flow-merge", Level: "off", Expects: "a project without se-flow merges as it wants"},
+		{ID: GitFlowNew, Name: "git.flow-new", Level: "off", Expects: "a project without se-flow files its issues and pull requests as it wants"},
+		{ID: GitHandover, Name: "git.handover", Level: "block", Expects: "a commit adds no handover file"},
+		{ID: GitBigFiles, Name: "git.big-files", Level: "warning", Expects: "a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files"},
+		{ID: GitRecord, Name: "git.record", Level: "block", Expects: "only SE writes its records into a commit"},
+		{ID: ToolsReplaced, Name: "tools.replaced", Level: "block", Expects: "a step that a tool replaces runs through the tool"},
+		{ID: ShellNested, Name: "shell.nested", Level: "block", Expects: "one shell, never a shell inside another shell (DEC-U28 rule 2)"},
+		{ID: ShellInlineCode, Name: "shell.inline-code", Level: "block", Expects: "no code through a quoted argument (DEC-U28 rule 1)"},
+		{ID: ShellPsExpanding, Name: "shell.ps-expanding", Level: "block", Expects: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"},
+		{ID: ShellHereString, Name: "shell.here-string", Level: "block", Expects: "no expanding here-string in PowerShell (DEC-U28 rule 5)"},
+		{ID: ShellLongText, Name: "shell.long-text", Level: "block", Expects: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"},
+		{ID: ShellWrongShell, Name: "shell.wrong-shell", Level: "block", Expects: "the syntax of the shell the call runs in (DEC-U28 rule 6)"},
+		{ID: ShellOldShell, Name: "shell.old-shell", Level: "block", Expects: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"},
+		{ID: ActsReserved, Name: "acts.reserved", Level: "block", Expects: "only a person does a reserved act (F64)"},
+		{ID: CardDirectWrite, Name: "card.direct-write", Level: "block", Expects: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"},
+		{ID: PrivateSend, Name: "private.send", Level: "block", Expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"},
+		{ID: ShellUnparsed, Name: "shell.unparsed", Level: "block", Expects: "a command line the guard can read (DEC-U28 rule 5)"},
 		{ID: ToolfileRefused, Name: "toolfile.refused", Level: "warning"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
 		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
@@ -1060,6 +1166,8 @@ func Rules() []Entry {
 		{ID: VcGateRefused, Name: "vc.gate.refused", Level: "warning", Was: "vc/gate-not-pushed/refused"},
 		{ID: VcGateFailed, Name: "vc.gate.failed", Level: "warning", Was: "vc/gate-not-pushed/failed"},
 		{ID: VcGateMissing, Name: "vc.gate.missing", Level: "warning", Was: "vc/gate-not-pushed/missing"},
+		{ID: IdsLedger, Name: "ids.ledger", Level: "block", Expects: "a new ID comes from se id, which gives none twice"},
+		{ID: GitPushDev, Name: "git.push-dev", Level: "block", Expects: "the default branch moves only through se push"},
 	}
 }
 
@@ -1418,7 +1526,7 @@ func Errors() []Entry {
 		{ID: PrivateList, Name: "private.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateKind, Name: "private.kind", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateNote, Name: "private.note", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PrivateSendStopped, Name: "private.send-stopped", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: LandHookOther, Name: "land.hook.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandHookFailed, Name: "land.hook.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

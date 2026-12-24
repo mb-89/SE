@@ -14,252 +14,252 @@
   "Why": ""
  },
  {
-  "Key": "guard.acts.flow",
+  "Key": "rule.prc-020.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.acts.reserved",
+  "Key": "rule.prc-034.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.card.direct-write",
+  "Key": "rule.prc-035.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.docs.by-hand",
+  "Key": "rule.doc-121.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.files.link-outside",
+  "Key": "rule.chk-123.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.files.outside",
+  "Key": "rule.chk-122.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.big-files",
+  "Key": "rule.prc-024.level",
   "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.dev-branch",
+  "Key": "rule.prc-019.level",
   "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.flow-merge",
+  "Key": "rule.prc-021.level",
   "Value": "off",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.flow-new",
+  "Key": "rule.prc-022.level",
   "Value": "off",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.force-push",
+  "Key": "rule.prc-016.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.handover",
+  "Key": "rule.prc-023.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.hooks-path",
+  "Key": "rule.prc-018.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.no-verify",
+  "Key": "rule.prc-017.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.push-dev",
+  "Key": "rule.wrk-003.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.push-release",
+  "Key": "rule.chk-118.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.record",
+  "Key": "rule.prc-025.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.git.retro",
+  "Key": "rule.lrn-025.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.ids.ledger",
+  "Key": "rule.vc-039.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.no-example",
+  "Key": "rule.chk-120.level",
   "Value": "warn",
   "Source": "project",
   "By": "project",
   "Why": "the old requirements have no examples yet"
  },
  {
-  "Key": "guard.private.send",
+  "Key": "rule.prc-036.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.release.record",
+  "Key": "rule.chk-119.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.retro.report",
+  "Key": "rule.lrn-024.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.settings.agent-change",
+  "Key": "rule.cfg-055.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.settings.files",
+  "Key": "rule.cfg-054.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.here-string",
+  "Key": "rule.prc-030.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.inline-code",
+  "Key": "rule.prc-028.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.long-text",
+  "Key": "rule.prc-031.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.nested",
+  "Key": "rule.prc-027.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.old-shell",
+  "Key": "rule.prc-033.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.ps-expanding",
+  "Key": "rule.prc-029.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.unparsed",
+  "Key": "rule.prc-037.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.shell.wrong-shell",
+  "Key": "rule.prc-032.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.templates.home",
+  "Key": "rule.doc-122.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.tests.direct",
+  "Key": "rule.chk-121.level",
   "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "guard.tools.replaced",
+  "Key": "rule.prc-026.level",
   "Value": "block",
   "Source": "default",
   "By": "se",

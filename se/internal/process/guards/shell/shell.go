@@ -27,7 +27,7 @@ type Rules struct {
 }
 
 // Guard is the guard id of the shell rules; a refusal names guard.shell.<rule>.
-const Guard = "guard.shell"
+const Guard = "shell"
 
 // FileRoute is the remedy every refusal names (DEC-U28 rule 1).
 const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +

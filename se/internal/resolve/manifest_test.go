@@ -81,11 +81,11 @@ func TestEveryManifestLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the example does not load: %v", err)
 	}
-	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Sentinel) != 1 || len(m.Help) != 2 {
+	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Rules) != 1 || len(m.Help) != 2 {
 		t.Errorf("the example lost entries: %+v", m)
 	}
-	if m.Sentinel[0].Level != "block" || len(m.Sentinel[0].Match) != 1 {
-		t.Errorf("the sentinel rule of the example: %+v, want level block and one pattern", m.Sentinel[0])
+	if m.Rules[0].Level != "block" || len(m.Rules[0].Match) != 1 {
+		t.Errorf("the sentinel rule of the example: %+v, want level block and one pattern", m.Rules[0])
 	}
 }
 

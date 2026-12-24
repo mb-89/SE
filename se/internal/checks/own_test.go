@@ -76,7 +76,7 @@ func TestTheTraceOfSE(t *testing.T) {
 }
 
 // ownPaths are the files of SE's code that name a path of SE's own repository, each with its reason. Only testsel asks with it
-// whether the project is SE, which C12 does not allow: the setting guard.tests.direct in se.yaml could say the same.
+// whether the project is SE, which C12 does not allow: the setting rule.chk-121.level in se.yaml could say the same.
 func ownPaths() map[string]string {
 	return map[string]string{
 		"se/internal/checks/boundary/imports.go":  "a rule on the code of SE, which only a test of SE runs",

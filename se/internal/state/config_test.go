@@ -230,10 +230,10 @@ func TestOldPlaceNotRead(t *testing.T) {
 // it (settings.take), so this reader applies none either. The two give one value.
 func TestGuardNeedsItsReason(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
-	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {process: {guard.files.outside: {value: warn, why: r}}}}}\n"))
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: \"off\"\n"))
-	if v, err := Read(x, schema, "c1").Get("guard.files.outside"); v.Value != "warn" || err == nil {
+	schema := NewSchema(schema, map[string]any{"rule.chk-122.level": "block"})
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {process: {rule.chk-122.level: {value: warn, why: r}}}}}\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-122.level: \"off\"\n"))
+	if v, err := Read(x, schema, "c1").Get("rule.chk-122.level"); v.Value != "warn" || err == nil {
 		t.Errorf("a value with no reason: %+v %v; want the project's, and an error", v, err)
 	}
 }

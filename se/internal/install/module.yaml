@@ -12,7 +12,7 @@ commands:
       shell: installs the new version and says what is new
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: ins-001
     name: install.none
     description: SE is not installed on this machine.

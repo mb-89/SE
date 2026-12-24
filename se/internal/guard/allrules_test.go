@@ -31,7 +31,7 @@ func TestTwoRulesBothInTheLog(t *testing.T) {
 // T2 (SH1.3, card): with shell.nested off, the same line is still refused by shell.inline-code.
 func TestOffRuleDoesNotHideTheNext(t *testing.T) {
 	h := served(t, "")
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.shell.nested", Value: "off", Source: "session",
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-027.level", Value: "off", Source: "session",
 		By: "person", Why: "a test"})
 	v := verdict(t, h, action("agent", "hook", "bash", twoRules))
 	if v.Allow || v.Guard != "shell.inline-code" {

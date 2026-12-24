@@ -8,15 +8,16 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // The level of a finding (ER1.7): each entry of the register that is not fixed has the setting rule.<id>.level, for the modules
 // of SE and for those from outside. The person sets it; the entry gives its default.
 
-// Levels are the values of rule.<id>.level. off drops the finding.
-func Levels() []string { return []string{"off", "info", "warning", "error", "critical"} }
+// Levels are the values of rule.<id>.level, weakest first: off says nothing, and only block refuses an act.
+func Levels() []string { return []string{"off", "info", "warning", "error", "critical", "block"} }
 
-// register gives the entries of the errors: of the manifests.
+// register gives the entries of the rules: of the manifests.
 func register(manifests sio.Value) ([]errid.Entry, error) {
 	var out []errid.Entry
 	for _, m := range manifests.Messages {
@@ -24,7 +25,7 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, raw := range list(it.Fields["errors"]) {
+		for _, raw := range list(it.Fields["rules"]) {
 			e, _ := raw.(map[string]any)
 			if id := text(e["id"]); id != "" {
 				out = append(out, errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]),
@@ -48,7 +49,7 @@ func levelParams(es []errid.Entry) []Param {
 				alts[i] = "*" + alts[i]
 			}
 		}
-		out = append(out, Param{Key: api.LevelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true})
+		out = append(out, Param{Key: api.LevelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true, Guard: e.Level == resolve.LevelBlock})
 	}
 	return out
 }

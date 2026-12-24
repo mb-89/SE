@@ -350,7 +350,7 @@ func entries() (paths, commands []Entry) {
 		panic(err)
 	}
 	for _, m := range ms {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			for _, p := range r.Match {
 				commands = append(commands, Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy)})
 			}

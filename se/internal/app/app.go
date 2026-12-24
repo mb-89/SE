@@ -4,7 +4,6 @@
 package app
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -154,8 +153,7 @@ func foreign(x sio.IO) string {
 // schema is the key schema (C04): the settings that the built-in manifests declare, and the level of each rule, with their defaults.
 func schema() state.Schema { return state.NewSchema(manifestSettings(), checks.Settings()) }
 
-// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
-// defaults; none when they cannot load.
+// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -165,9 +163,6 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default()
-		}
-		for _, r := range m.Sentinel {
-			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out

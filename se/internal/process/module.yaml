@@ -38,155 +38,10 @@ parameters:
   - key: process.file-limit-kb
     schema: "*1024 | (int & >=1)"
     help: the size in KB from which SE warns about a new file in a commit, and about all generated and binary files that it adds together
-sentinel:
-  - name: git.force-push
-    help: A force push is refused so that no worker loses another's work.
-    level: block
-    match:
-      - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
-      - {pattern: git push -f, cause: git push -f overwrites the branch on the remote}
-      - {pattern: git push --force-with-lease, cause: git push --force-with-lease overwrites the branch on the remote}
-      - {pattern: git push +*, cause: a refspec with + forces the push and overwrites the branch on the remote}
-    expectation: an agent pushes through se push, which merges and checks first
-    remedy: call se push
-    flow: # in a project that se-flow manages, the same step for each rule here
-      expectation: an agent pushes the branch of its card through se push, which checks first and never forces
-      remedy: &flow "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
-  - name: git.no-verify
-    help: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
-    level: block
-    match:
-      - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}
-    expectation: every push runs the pre-push checks
-    remedy: call se push, which runs the checks
-    flow: {expectation: every push runs the pre-push checks, remedy: *flow}
-  - name: git.hooks-path
-    help: Another hooks folder skips the tracked hooks and the pre-push checks.
-    level: block
-    match:
-      - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
-      - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
-      - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
-    expectation: git runs the tracked hooks of the project
-    remedy: leave core.hooksPath as the setup sets it, and call se push
-    flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
-  - name: git.dev-branch
-    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
-    level: warn
-    match:
-      - {pattern: "git commit {dev}", cause: commit on the default branch by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
-      - {pattern: "git merge {dev}", cause: push to the default branch by hand}
-      - {pattern: "git pull {dev}", cause: push to the default branch by hand}
-      - {pattern: "git rebase {dev}", cause: push to the default branch by hand}
-      - {pattern: "git cherry-pick {dev}", cause: push to the default branch by hand}
-      - {pattern: "git revert {dev}", cause: push to the default branch by hand}
-      - {pattern: "git am {dev}", cause: push to the default branch by hand}
-      - {pattern: "git reset {dev}", cause: push to the default branch by hand}
-      - {pattern: "git branch {dev}", cause: push to the default branch by hand}
-      - {pattern: "git update-ref {dev}", cause: push to the default branch by hand}
-      - {pattern: "git checkout {dev}", cause: push to the default branch by hand}
-      - {pattern: "git switch {dev}", cause: push to the default branch by hand}
-      - {pattern: "git fetch {dev}", cause: push to the default branch by hand}
-    expectation: the default branch moves only through se push
-    remedy: se push
-    flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
-  - name: acts.flow
-    help: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
-    level: block
-    expectation: only the person blesses, sends back, parks and marks urgent (F64)
-    remedy: "tell the person what waits: they do it in the cockpit, or in their own terminal"
-  - name: git.flow-merge
-    help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
-    level: off
-    match:
-      - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
-      - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
-      - {pattern: "gh api */merge", cause: the API merges past the flow}
-      - {pattern: "gh api */merges", cause: the API merges past the flow}
-    expectation: a project without se-flow merges as it wants
-    remedy: se push
-    flow:
-      level: block
-      expectation: "only the merge of the flow writes the default branch, after the person's yes"
-      remedy: *flow
-  - name: git.flow-new
-    help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
-    level: off
-    expectation: a project without se-flow files its issues and pull requests as it wants
-    remedy: go on
-    flow:
-      level: block
-      expectation: "an issue comes from the flow's new, and a pull request from the flow's push"
-      remedy: "for an issue, fill the template and call the flow's new (mcp__flow__new); for a pull request, hand the card in with the flow's push (mcp__flow__push), which opens it"
-  - name: git.handover
-    help: A handover is private. In version control it is a leak (HND1).
-    expectation: a commit adds no handover file
-    remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
-  - name: git.big-files
-    help: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
-    level: warn
-    expectation: a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files
-    remedy: "take it out (git rm --cached <file>) and write its path into .gitignore, or keep it in a cache outside Git"
-  - name: git.record
-    help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
-    expectation: only SE writes its records into a commit
-    remedy: "leave the line out, and call the command of SE that does the act, such as se fits"
-  - name: tools.replaced
-    help: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
-    level: block
-    expectation: a step that a tool replaces runs through the tool
-    remedy: use the tool that the cause names
-  - name: shell.nested
-    help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
-    expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
-    remedy: "run the command in this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: shell.inline-code
-    help: "The shell changes the quotes of code in an argument."
-    expectation: "no code through a quoted argument (DEC-U28 rule 1)"
-    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: shell.ps-expanding
-    help: "PowerShell expands $ and the backtick inside double quotes and changes the text."
-    expectation: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"
-    remedy: "use single quotes for literal text, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: shell.here-string
-    help: "An expanding here-string changes every $ and backtick of the text."
-    expectation: "no expanding here-string in PowerShell (DEC-U28 rule 5)"
-    remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: shell.long-text
-    help: "The shell changes line breaks, code spans and quotes of long text."
-    expectation: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"
-    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: shell.wrong-shell
-    help: "The other shell's syntax does something else here."
-    expectation: "the syntax of the shell the call runs in (DEC-U28 rule 6)"
-    remedy: "use the syntax of this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: shell.old-shell
-    help: "The old shells pass arguments to programs as one string and break quotes and empty arguments."
-    expectation: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
-    remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
-  - name: acts.reserved
-    help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
-    level: block
-    match:
-      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
-    expectation: only a person does a reserved act (F64)
-    remedy: the person does it
-  - name: card.direct-write
-    help: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
-    expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
-    remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
-  - name: private.send
-    help: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
-    expectation: "nothing private leaves this computer for a host that everybody can read (F54.d)"
-    remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
-  - name: shell.unparsed
-    help: "The guard cannot see what the line runs."
-    expectation: "a command line the guard can read (DEC-U28 rule 5)"
-    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [14, 15]
-errors:
+rules:
   - id: prc-001
     name: step.output-says
     description: The output of a finished step says what the step must hold. Examples are a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later.
@@ -259,6 +114,184 @@ errors:
     remedy: use small letters, digits and -, and start with a letter, such as my-module
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: prc-016
+    name: git.force-push
+    description: A force push is refused so that no worker loses another's work.
+    level: block
+    match:
+      - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
+      - {pattern: git push -f, cause: git push -f overwrites the branch on the remote}
+      - {pattern: git push --force-with-lease, cause: git push --force-with-lease overwrites the branch on the remote}
+      - {pattern: git push +*, cause: a refspec with + forces the push and overwrites the branch on the remote}
+    expects: an agent pushes through se push, which merges and checks first
+    remedy: call se push
+    flow: # in a project that se-flow manages, the same step for each rule here
+      expects: an agent pushes the branch of its card through se push, which checks first and never forces
+      remedy: &flow "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
+  - id: prc-017
+    name: git.no-verify
+    description: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
+    level: block
+    match:
+      - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}
+    expects: every push runs the pre-push checks
+    remedy: call se push, which runs the checks
+    flow: {expects: every push runs the pre-push checks, remedy: *flow}
+  - id: prc-018
+    name: git.hooks-path
+    description: Another hooks folder skips the tracked hooks and the pre-push checks.
+    level: block
+    match:
+      - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
+      - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
+      - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
+    expects: git runs the tracked hooks of the project
+    remedy: leave core.hooksPath as the setup sets it, and call se push
+    flow: {expects: git runs the tracked hooks of the project, remedy: *flow}
+  - id: prc-019
+    name: git.dev-branch
+    description: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
+    level: warning
+    match:
+      - {pattern: "git commit {dev}", cause: commit on the default branch by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
+      - {pattern: "git merge {dev}", cause: push to the default branch by hand}
+      - {pattern: "git pull {dev}", cause: push to the default branch by hand}
+      - {pattern: "git rebase {dev}", cause: push to the default branch by hand}
+      - {pattern: "git cherry-pick {dev}", cause: push to the default branch by hand}
+      - {pattern: "git revert {dev}", cause: push to the default branch by hand}
+      - {pattern: "git am {dev}", cause: push to the default branch by hand}
+      - {pattern: "git reset {dev}", cause: push to the default branch by hand}
+      - {pattern: "git branch {dev}", cause: push to the default branch by hand}
+      - {pattern: "git update-ref {dev}", cause: push to the default branch by hand}
+      - {pattern: "git checkout {dev}", cause: push to the default branch by hand}
+      - {pattern: "git switch {dev}", cause: push to the default branch by hand}
+      - {pattern: "git fetch {dev}", cause: push to the default branch by hand}
+    expects: the default branch moves only through se push
+    remedy: se push
+    flow: {expects: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
+  - id: prc-020
+    name: acts.flow
+    description: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
+    level: block
+    expects: only the person blesses, sends back, parks and marks urgent (F64)
+    remedy: "tell the person what waits: they do it in the cockpit, or in their own terminal"
+  - id: prc-021
+    name: git.flow-merge
+    description: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+    level: "off"
+    match:
+      - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
+      - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
+      - {pattern: "gh api */merge", cause: the API merges past the flow}
+      - {pattern: "gh api */merges", cause: the API merges past the flow}
+    expects: a project without se-flow merges as it wants
+    remedy: se push
+    flow:
+      level: block
+      expects: "only the merge of the flow writes the default branch, after the person's yes"
+      remedy: *flow
+  - id: prc-022
+    name: git.flow-new
+    description: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
+    level: "off"
+    expects: a project without se-flow files its issues and pull requests as it wants
+    remedy: go on
+    flow:
+      level: block
+      expects: "an issue comes from the flow's new, and a pull request from the flow's push"
+      remedy: "for an issue, fill the template and call the flow's new (mcp__flow__new); for a pull request, hand the card in with the flow's push (mcp__flow__push), which opens it"
+  - id: prc-023
+    name: git.handover
+    level: block
+    description: A handover is private. In version control it is a leak (HND1).
+    expects: a commit adds no handover file
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+  - id: prc-024
+    name: git.big-files
+    description: Git keeps each version of a file for good, so a compiled program or a large file makes every clone slow, also after it is gone. At block the commit stops.
+    level: warning
+    expects: a commit adds no compiled program, no file over process.file-limit-kb, and not more than that in all of generated and binary files
+    remedy: "take it out (git rm --cached <file>) and write its path into .gitignore, or keep it in a cache outside Git"
+  - id: prc-025
+    name: git.record
+    level: block
+    description: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
+    expects: only SE writes its records into a commit
+    remedy: "leave the line out, and call the command of SE that does the act, such as se fits"
+  - id: prc-026
+    name: tools.replaced
+    description: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
+    level: block
+    expects: a step that a tool replaces runs through the tool
+    remedy: use the tool that the cause names
+  - id: prc-027
+    name: shell.nested
+    level: block
+    description: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
+    expects: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
+    remedy: "run the command in this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-028
+    name: shell.inline-code
+    level: block
+    description: "The shell changes the quotes of code in an argument."
+    expects: "no code through a quoted argument (DEC-U28 rule 1)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-029
+    name: shell.ps-expanding
+    level: block
+    description: "PowerShell expands $ and the backtick inside double quotes and changes the text."
+    expects: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"
+    remedy: "use single quotes for literal text, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-030
+    name: shell.here-string
+    level: block
+    description: "An expanding here-string changes every $ and backtick of the text."
+    expects: "no expanding here-string in PowerShell (DEC-U28 rule 5)"
+    remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-031
+    name: shell.long-text
+    level: block
+    description: "The shell changes line breaks, code spans and quotes of long text."
+    expects: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-032
+    name: shell.wrong-shell
+    level: block
+    description: "The other shell's syntax does something else here."
+    expects: "the syntax of the shell the call runs in (DEC-U28 rule 6)"
+    remedy: "use the syntax of this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-033
+    name: shell.old-shell
+    level: block
+    description: "The old shells pass arguments to programs as one string and break quotes and empty arguments."
+    expects: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
+    remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - id: prc-034
+    name: acts.reserved
+    description: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+    level: block
+    match:
+      - {pattern: se pre-push --on, cause: only the person switches the check of a push by hand on, remedy: "the person does it: se pre-push --on in a terminal, in the folder of the project"}
+    expects: only a person does a reserved act (F64)
+    remedy: the person does it
+  - id: prc-035
+    name: card.direct-write
+    level: block
+    description: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
+    expects: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
+    remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
+  - id: prc-036
+    name: private.send
+    level: block
+    description: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
+    expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"
+    remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
+  - id: prc-037
+    name: shell.unparsed
+    level: block
+    description: "The guard cannot see what the line runs."
+    expects: "a command line the guard can read (DEC-U28 rule 5)"
+    remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 help:
   - topic: SE works
     kind: topic

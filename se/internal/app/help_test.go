@@ -105,7 +105,7 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 		"":                     "cockpit: open the cockpit",
 		"chk-002":              "Every link names an existing item",
 		"what is a guardrail?": "A guardrail is a check that SE runs on your work",
-		"guard.files.outside":  "A write outside the repository is refused",
+		"rule.chk-122.level":  "A write outside the repository is refused",
 		"zebra":                "no help entry for",
 		"N01":                  "status bar (term)", // as the status bar writes a count
 		"W??":                  "status bar (term)",

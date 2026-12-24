@@ -26,7 +26,7 @@ func manifests(t *testing.T) []*resolve.Manifest {
 func registered(t *testing.T, name string) resolve.Rule {
 	t.Helper()
 	for _, m := range manifests(t) {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			if r.Name == name {
 				return r
 			}
@@ -59,8 +59,8 @@ func TestBlockedActionHasCauseExpectationRemedy(t *testing.T) {
 		}
 		v := verdict(t, h, action("agent", "acp", tool, c.args...))
 		g := registered(t, c.guard)
-		if v.Allow || v.Guard != c.guard || v.Cause == "" || v.Expectation != g.Expectation || v.Remedy != g.Remedy ||
-			v.Reason != g.Help || v.Override != `se cfg set guard.`+c.guard+` off --why "<why>"` {
+		if v.Allow || v.Guard != c.guard || v.Cause == "" || v.Expectation != g.Expects || v.Remedy != g.Remedy ||
+			v.Reason != g.Description || v.Override != `se cfg set guard.`+c.guard+` off --why "<why>"` {
 			t.Errorf("%s %v: %+v; want refused by %s with the texts of its manifest and the override", tool, c.args, v,
 				c.guard)
 		}
@@ -81,8 +81,8 @@ func TestShellRulesFirst(t *testing.T) {
 	h := served(t, "")
 	v := verdict(t, h, action("agent", "hook", "bash", `bash -c "git push --force"`))
 	g := registered(t, "shell.nested")
-	if v.Allow || v.Guard != "shell.nested" || v.Expectation != g.Expectation ||
-		v.Override != `se cfg set guard.shell.nested off --why "<why>"` {
+	if v.Allow || v.Guard != "shell.nested" || v.Expectation != g.Expects ||
+		v.Override != `se cfg set rule.prc-027.level off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want refused by shell.nested", v)
 	}
 }
@@ -92,7 +92,7 @@ func TestShellRulesFirst(t *testing.T) {
 // serves: F51.c, F51.d, Q10
 func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 	h := served(t, "")
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session",
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-016.level", Value: "off", Source: "session",
 		By: "person", Why: "a spike"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--force", "origin", "main"))
 	if !v.Allow || v.Guard != "git.force-push" || v.Reason != "sentinel rule git.force-push is off (session, by person)" {
@@ -107,7 +107,7 @@ func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 		v.Guard != "git.hooks-path" {
 		t.Errorf("git -c core.hooksPath=x push: %+v; want refused by git.hooks-path", v)
 	}
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "project",
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-016.level", Value: "off", Source: "project",
 		By: "project", Why: "a spike"}) // se.yaml does not say who set it
 	v = verdict(t, h, action("agent", "hook", "git", "push", "--force", "origin", "main"))
 	if v.Reason != "sentinel rule git.force-push is off (project)" {
@@ -164,12 +164,12 @@ sentinel:
 // serves: F51.b
 func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h := served(t, "")
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-017.level", Value: "warn", Source: "project", By: "person"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--no-verify", "origin", "work"))
 	r := registered(t, "git.no-verify")
 	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||
-		v.Expectation != r.Expectation || v.Remedy != r.Remedy || !strings.Contains(v.Reason, v.Cause) ||
-		!strings.Contains(v.Reason, r.Remedy) || v.Override != `se cfg set guard.git.no-verify off --why "<why>"` {
+		v.Expectation != r.Expects || v.Remedy != r.Remedy || !strings.Contains(v.Reason, v.Cause) ||
+		!strings.Contains(v.Reason, r.Remedy) || v.Override != `se cfg set rule.prc-017.level off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want let through by git.no-verify with its cause, expectation and remedy", v)
 	}
 	l := logs(t, h)
@@ -186,9 +186,9 @@ func TestLevelSettingOverrides(t *testing.T) {
 		args       []string
 		allow      bool
 	}{
-		{"guard.git.no-verify", "block", []string{"push", "--no-verify"}, false},
-		{"guard.git.force-push", "warn", []string{"push", "-f"}, true},
-		{"guard.git.no-verify", "on", []string{"push", "--no-verify"}, false},
+		{"rule.prc-017.level", "block", []string{"push", "--no-verify"}, false},
+		{"rule.prc-016.level", "warn", []string{"push", "-f"}, true},
+		{"rule.prc-017.level", "on", []string{"push", "--no-verify"}, false},
 	} {
 		h := served(t, "")
 		h.GivenMessages(SettingsName, &msg.Settings{Key: c.key, Value: c.value, Source: "session", By: "person"})
@@ -275,7 +275,7 @@ commands:
 			t.Errorf("%s: %+v; want refused: %t", line, v, refused)
 		}
 	}
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.tools.replaced", Value: "warn", Source: "project", By: "person"})
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-026.level", Value: "warn", Source: "project", By: "person"})
 	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); !v.Allow || v.Remedy != "se vet-build" {
 		t.Errorf("at warn: %+v; want a warning with the tool as its remedy", v)
 	}
@@ -311,7 +311,7 @@ func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
 	t.Helper()
 	programs := map[string]bool{}
 	for _, m := range built {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			for _, p := range r.Match {
 				programs[strings.Fields(p.Pattern)[0]] = true
 			}
@@ -341,7 +341,7 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 		want   func(v *msg.Verdict, err error) bool
 	}{
 		{"an edit", func(h *hubkit.Hub) error {
-			h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "project", By: "project", Why: "a spike"})
+			h.GivenMessages(SettingsName, &msg.Settings{Key: "rule.prc-016.level", Value: "off", Source: "project", By: "project", Why: "a spike"})
 			return nil
 		}, func(v *msg.Verdict, err error) bool { return err == nil && v.Allow }},
 		{"files that do not read", func(*hubkit.Hub) error { return errors.New("se.yaml is locked") },

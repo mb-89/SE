@@ -1,5 +1,5 @@
 // Package help is the element Help (EX1.1, DEC-U1). It answers help/ask from the help entries of the value
-// registry/manifests: each command, parameter and guard, and each manifest's terms, topics and rules. Help names the
+// registry/manifests: each command and parameter, and each manifest's terms, topics and rules. Help names the
 // command that does what is asked, and runs nothing.
 package help
 
@@ -28,7 +28,7 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, error, term, topic or rule; template or field, from the templates
+	Kind    string // command, parameter, error, term, topic or rule; template or field, from the templates
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
@@ -161,7 +161,7 @@ func Answer(es []Entry, question string) *msg.Answer {
 		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
 		return a
 	}
-	if hit := named(guard + low); len(hit) > 0 { // a refusal of a guard names it without the word guard (ER1.2)
+	if hit := named(errid.Shown(low)); len(hit) > 0 { // a refusal names the rule by its name (ER1.2)
 		return one(hit)
 	}
 
@@ -243,9 +243,6 @@ func nearest(es []Entry, qw []string) []Entry {
 	return out
 }
 
-// guard starts the topic of a guard, before its name.
-const guard = "guard."
-
 func matching(es []Entry, ok func(Entry) bool) []Entry {
 	var out []Entry
 	for _, e := range es {
@@ -302,7 +299,7 @@ func Reach(e Entry) string {
 		if len(at) > 0 {
 			s = append(s, "Call it: "+strings.Join(at, ", ")+". Help does not run it.")
 		}
-	case "parameter", "guard":
+	case "parameter":
 		if e.Element != "" {
 			s = append(s, "Declared by the element "+e.Element+".")
 		}
@@ -324,7 +321,7 @@ func general(es []Entry) *msg.Answer {
 		}
 	}
 	return &msg.Answer{Lines: lines,
-		Text: "se help <words> searches the help of every command, setting, guard, term and topic; in a session, " +
+		Text: "se help <words> searches the help of every command, setting, rule, term and topic; in a session, " +
 			"/se:help <question>. Help names the command that does what you ask, and runs nothing. The commands:"}
 }
 

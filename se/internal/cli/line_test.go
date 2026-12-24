@@ -359,7 +359,7 @@ func TestShellShowsAVerdict(t *testing.T) {
 	}{
 		{&msg.Verdict{Allow: true, Reason: "pushed 1a2b3c4 to origin/main"}, 0, "pushed 1a2b3c4 to origin/main\n", ""},
 		{&msg.Verdict{Cause: "outside", Expectation: "inside", Remedy: "move it", Guard: "files.outside"}, 2, "", // ER1.5: the guard is the ID
-			"se: refused: guard.files.outside: outside; expected: inside; remedy: move it\n"},
+			"se: refused: rule.chk-122.level: outside; expected: inside; remedy: move it\n"},
 		{&msg.Verdict{Cause: "one open error", Expectation: "no open error", Remedy: "fix it"}, 2, "",
 			"se: refused: prc-009: one open error; expected: no open error; remedy: fix it\n"},
 	} {
@@ -852,8 +852,8 @@ func TestAListFoldsTheLevelsNobodySet(t *testing.T) {
 func TestStatusNamesTheGuardsThatAreOff(t *testing.T) {
 	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
-	h.GivenMessages("settings/effective", &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session", By: "person", Session: "s-1"},
-		&msg.Settings{Key: "guard.git.push-dev", Value: "warn", Source: "session", By: "person", Session: "s-1"})
+	h.GivenMessages("settings/effective", &msg.Settings{Key: "rule.prc-016.level", Value: "off", Source: "session", By: "person", Session: "s-1"},
+		&msg.Settings{Key: "rule.wrk-003.level", Value: "warn", Source: "session", By: "person", Session: "s-1"})
 	for chat, want := range map[string]bool{"s-1": true, "s-2": false, "": false} {
 		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Caller: func() sio.Caller { return sio.Caller{Chat: chat} }}
 		if _, out, _ := run(l, "status"); strings.Contains(out, "(the sentinel has 1 rule off for this chat)") != want {

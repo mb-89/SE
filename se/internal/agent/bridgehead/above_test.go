@@ -145,7 +145,7 @@ func sent(t *testing.T, answer, key string) string {
 // A call of se from the folder above is judged by the guard of the project that it is for, with that answer in the call, and
 // by no other. A call that nobody can place is judged by each. se then does what the call says.
 func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
-	const off = "se cfg set guard.git.force-push off --project --why "
+	const off = "se cfg set rule.prc-016.level off --project --why "
 	for _, c := range []struct{ last, line, judges, sent string }{
 		{"/w/bee", "se next", "bee", "se --chat s-1 --in bee next"},
 		{"/w/bee", off + "ant", "bee", ""}, {"", off + "ant", "", ""}, {"/w/bee", "se --in ant cfg set guard.x off", "ant", ""},

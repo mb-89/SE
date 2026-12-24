@@ -79,11 +79,11 @@ func TestDirectTestCommandRule(t *testing.T) {
 	}
 	var patterns []string
 	for _, m := range ms {
-		for _, r := range m.Sentinel {
+		for _, r := range m.Rules {
 			if r.Name != "tests.direct" {
 				continue
 			}
-			if m.Element != "checks" || r.Remedy != "se test" || r.Expectation == "" || r.Level != "block" {
+			if m.Element != "checks" || r.Remedy != "se test" || r.Expects == "" || r.Level != "block" {
 				t.Errorf("rule %+v of %s", r, m.Element)
 			}
 			for _, p := range r.Match {

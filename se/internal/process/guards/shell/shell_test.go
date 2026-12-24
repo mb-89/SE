@@ -207,8 +207,8 @@ func TestQuotedShellWordsPass(t *testing.T) {
 
 // T7: an installed pwsh before 7.3 refuses every PowerShell call; 7.4 and an unknown version do not.
 func TestOldPowerShell(t *testing.T) {
-	if v := check(Rules{Pwsh: "7.2.19"}, call("pwsh", "git status")); v == nil || v.Allow || v.Guard != "guard.shell.old-shell" {
-		t.Errorf("pwsh 7.2: %+v; want a refusal of guard.shell.old-shell", v)
+	if v := check(Rules{Pwsh: "7.2.19"}, call("pwsh", "git status")); v == nil || v.Allow || v.Guard != "shell.old-shell" {
+		t.Errorf("pwsh 7.2: %+v; want a refusal of shell.old-shell", v)
 	}
 	for _, ver := range []string{"7.4.6", "7.3.0", "", "unknown"} {
 		if v := check(Rules{Pwsh: ver}, call("pwsh", "git status")); v == nil || !v.Allow {
@@ -232,8 +232,8 @@ func TestNotAShell(t *testing.T) {
 func TestUnparsableLine(t *testing.T) {
 	for _, c := range [][2]string{{"bash", `echo "open`}, {"pwsh", `Write-Output 'open`}} {
 		v := check(Rules{}, call(c[0], c[1]))
-		if v == nil || v.Allow || v.Guard != "guard.shell.unparsed" || !strings.Contains(v.Remedy, "scratch folder") {
-			t.Errorf("%s %q: %+v; want a refusal of guard.shell.unparsed with the file route", c[0], c[1], v)
+		if v == nil || v.Allow || v.Guard != "shell.unparsed" || !strings.Contains(v.Remedy, "scratch folder") {
+			t.Errorf("%s %q: %+v; want a refusal of shell.unparsed with the file route", c[0], c[1], v)
 		}
 	}
 }

@@ -619,11 +619,11 @@ func noHub(name string) *msg.Refusal {
 		"run se "+name+" from the se binary, which starts the hub")
 }
 
-// VerdictLine gives a verdict that refuses as the refusal line. Its ID is the setting of its guard, which se help explains.
+// VerdictLine gives a verdict that refuses as the refusal line. Its ID is that of its rule, which se help explains.
 func VerdictLine(v *msg.Verdict) string {
 	id := errid.ProcessRefused.String()
 	if v.Guard != "" {
-		id = "guard." + strings.TrimPrefix(v.Guard, "guard.")
+		id = errid.Shown(v.Guard)
 	}
 	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
@@ -902,9 +902,13 @@ func (l Line) guardsOff(p sio.HubPort) (n int, err error) {
 	if l.Caller == nil || l.Caller().Chat == "" {
 		return 0, nil
 	}
+	blocks := map[string]bool{} // the rules that refuse by their default
+	for _, e := range errid.Rules() {
+		blocks[api.LevelKey(e.ID.String())] = e.Level == "block"
+	}
 	v, err := p.Read("settings/effective")
 	for _, m := range v.Messages {
-		if s, ok := m.(*msg.Settings); ok && s.Session == l.Caller().Chat && strings.HasPrefix(s.Key, "guard.") && s.Value == "off" {
+		if s, ok := m.(*msg.Settings); ok && s.Session == l.Caller().Chat && blocks[s.Key] && s.Value == "off" {
 			n++
 		}
 	}

@@ -336,7 +336,7 @@
     remedy: se push
     unchanged: [.se]
   status: ready
-  note: At the default of guard.git.push-dev (block). That se push checks before it pushes is S2.r3c.
+  note: At the default of rule.wrk-003.level (block). That se push checks before it pushes is S2.r3c.
   wave: 2
 - id: S3.r5c
   source: S3.r5

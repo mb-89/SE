@@ -17,8 +17,8 @@ func TestTextsNameTheScratchFolder(t *testing.T) {
 	}
 	n := 0
 	for _, m := range ms {
-		for _, r := range m.Sentinel {
-			for _, s := range []string{r.Expectation, r.Remedy} {
+		for _, r := range m.Rules {
+			for _, s := range []string{r.Expects, r.Remedy} {
 				if i := strings.Index(s, "scratch folder"); i >= 0 {
 					n++
 					if !strings.HasPrefix(s[i:], "scratch folder "+sio.ScratchDir) {

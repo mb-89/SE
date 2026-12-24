@@ -53,7 +53,7 @@ commands:
         path: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: pag-001
     name: pages.unknown
     description: SE has no page of this name.

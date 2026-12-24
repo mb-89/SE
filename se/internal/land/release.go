@@ -534,7 +534,7 @@ func record(version, branch string, items []string) []byte {
 func checkedRecord(version, branch string, items []string) (string, []byte, *cli.Answer) {
 	p, b := releases+version+".yaml", record(version, branch, items)
 	if bad := checks.ReleaseProblems(p, b); len(bad) > 0 {
-		a := cli.Refuse(errid.ReleaseRecord, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
+		a := cli.Refuse(errid.ReleaseRecordForm, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
 		return p, b, &a
 	}
 	return p, b, nil

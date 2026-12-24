@@ -144,27 +144,10 @@ parameters:
     schema: 'string | *""'
     help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
 
-sentinel:
-  - name: settings.files
-    help: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
-    writes:
-      - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
-      - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
-    expectation: a settings file changes only through se cfg
-    remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
-  - name: settings.agent-change
-    help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
-    match:
-      - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
-      - {pattern: se cfg reset, cause: "only the person changes settings: type /se:cfg reset {args}", remedy: "/se:cfg reset {args}"}
-    expectation: the person changes settings
-    remedy: tell the person to type /se:cfg set <key> <value>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 gone: [9]
-errors:
+rules:
   - id: cfg-001
     name: settings.not-in-force
     description: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why.
@@ -465,6 +448,26 @@ errors:
     remedy: set it for the project, with --project and a reason
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: cfg-054
+    name: settings.files
+    level: block
+    description: Only se cfg changes the settings files, so that each change is the person's and is logged (C04).
+    writes:
+      - {pattern: se.yaml, cause: only se cfg changes the settings (C04)}
+      - {pattern: .se/sessions/, cause: only se cfg changes the settings (C04)}
+    expects: a settings file changes only through se cfg
+    remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
+  - id: cfg-055
+    name: settings.agent-change
+    level: block
+    description: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+    match:
+      - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: se cfg set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
+      - {pattern: se cfg reset, cause: "only the person changes settings: type /se:cfg reset {args}", remedy: "/se:cfg reset {args}"}
+    expects: the person changes settings
+    remedy: tell the person to type /se:cfg set <key> <value>
 help:
   - topic: add flow tool
     kind: topic

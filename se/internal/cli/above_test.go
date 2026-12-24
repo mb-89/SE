@@ -21,7 +21,7 @@ func TestForWhichProjectACallIs(t *testing.T) {
 		{"", "doc get ant/a.md bee/b.md", "ask ant bee"}, {"", "test ant/a_test.go::TestA", "ant"}, {"", "doc create pugh ../w/ant/a.md", "ant"},
 		{"", "check antelope/a.md", "ask ant bee cat"}, {"", "check ant/../bee/b.md", "bee"},
 		// only a file names a project: not the text of an option, a note or a setting
-		{"", "cfg set guard.git.force-push off --project --why ant", "ask ant bee cat"}, {"", "note ant/a.md", "ask ant bee cat"},
+		{"", "cfg set rule.prc-016.level off --project --why ant", "ask ant bee cat"}, {"", "note ant/a.md", "ask ant bee cat"},
 		{"", "check a.md --reason ant/x", "ask ant bee cat"}, {"", "doc get ant", "ask ant bee cat"},
 		{"", "status", "ant bee cat"}, {"/w/bee", "status E", "ant bee cat"}, {"", "check --all", "ant bee"}, {"", "findings", "ant bee"},
 		{"", "cfg get x", ""}, {"/w/bee", "cfg get x", "bee"}, {"", "cfg set x", "ask ant bee cat"}, {"", "id REQ", ""}, {"", "mode", ""},

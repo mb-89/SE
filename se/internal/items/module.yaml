@@ -23,7 +23,7 @@ commands:
 
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-errors:
+rules:
   - id: itm-001
     name: items.link-missing
     description: Every link names an item that exists, so that a reader and the trace reach what the link promises.

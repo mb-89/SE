@@ -288,7 +288,7 @@ func TestOnlyThePersonSets(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
 	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "agent", Session: "s-1"})
 	refused(t, err, "/se:cfg set finding.level off")
-	_, err = x.ask("s-1", SetName, session("guard.git.force-push", "off"))
+	_, err = x.ask("s-1", SetName, session("rule.prc-016.level", "off"))
 	if err == nil {
 		t.Error("a guard goes off with no reason")
 	}
@@ -327,8 +327,8 @@ func TestSetIsLoggedByItsKind(t *testing.T) {
 		want       string // session, kind and text of the line
 	}{
 		{"s-1", SetName, session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session, by person, was error)"},
-		{"s-1", SetName, with(session("guard.git.force-push", "off"), "why", "a spike"),
-			"s-1 override cfg set guard.git.force-push off (session, by person, was block): a spike"},
+		{"s-1", SetName, with(session("rule.prc-016.level", "off"), "why", "a spike"),
+			"s-1 override cfg set rule.prc-016.level off (session, by person, was block): a spike"},
 		{"", SetName, toProject("tests.quiet", "3"), "shell operation cfg set tests.quiet 3 (project, by person, was 5): because"},
 		{"", SetName, toProject("tests.quiet", "4"), "shell operation cfg set tests.quiet 4 (project, by person, was 3): because"},
 		{"", SetName, toProject("plan.deadline", "2027-03-01"),
@@ -337,8 +337,8 @@ func TestSetIsLoggedByItsKind(t *testing.T) {
 		{"", SetName, with(toProject("*.level", "warn"), "batch", true),
 			"shell operation cfg set *.level warn (project, by person, finding.level was off, rule.links.level was error): because"},
 		{"", ResetName, toProject("tests.quiet", nil), "shell operation cfg reset tests.quiet (project, by person, was 4): because"},
-		{"", SetName, toProject("guard.git.force-push", "warn"),
-			"shell override cfg set guard.git.force-push warn (project, by person, was block): because"},
+		{"", SetName, toProject("rule.prc-016.level", "warn"),
+			"shell override cfg set rule.prc-016.level warn (project, by person, was block): because"},
 	} {
 		before := len(x.h.Made())
 		if _, err := x.ask(c.chat, c.name, c.args); err != nil {
@@ -449,7 +449,7 @@ func TestValueNotInForceIsAFinding(t *testing.T) {
 
 // A chat's value that is not in force names the chat's file, not only "the session".
 func TestAChatValueNotInForceNamesItsFile(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-1"): "guard.git.force-push: \"off\"\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-1"): "rule.prc-016.level: \"off\"\n"})
 	fs := x.h.Read(FindingsName).Messages
 	if len(fs) != 1 || !strings.Contains(fs[0].(*msg.Finding).Cause, ChatFile("s-1")) {
 		t.Errorf("%+v; want one finding that names %s", fs, ChatFile("s-1"))
@@ -510,7 +510,7 @@ func TestAnotherToolsSectionIsNoSetting(t *testing.T) {
 
 // C13: a project from before the key project: goes on, and one finding says what to add.
 func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "guard.git.force-push: {value: warn, why: x}\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "rule.prc-016.level: {value: warn, why: x}\n"})
 	var got []string
 	for _, m := range x.h.Read(FindingsName).Messages {
 		if f := m.(*msg.Finding); f.Rule == errid.SettingsNoMark.String() {
@@ -555,7 +555,7 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 	refused(t, err, "with --project")
 	_, err = reset("", "person", map[string]any{"key": key, "scope": "session"})
 	refused(t, err, "--project")
-	_, err = reset("s-1", "person", map[string]any{"key": "guard.files.outside", "scope": "session"})
+	_, err = reset("s-1", "person", map[string]any{"key": "rule.chk-122.level", "scope": "session"})
 	refused(t, err, "--why")
 	_, err = reset("s-1", "person", map[string]any{"key": "tests.*", "scope": "session"})
 	refused(t, err, "--batch")
