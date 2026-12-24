@@ -128,40 +128,40 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/verdict.go shellRules: e.port.Read` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go shellRules: shell.FromInstall` | nothing wrong | The version of the shell is unknown then, and the rules take the strict reading. |
 | `sentinel/verdict.go simple: shell.Runs` | nothing wrong | The rule shell.unparsed refuses the same line. |
-| `state/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
-| `state/checkpoint.go OnDefault: Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
-| `state/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
-| `state/checkpoint.go after: ReadStatus` | nothing wrong | The step is done. Only the words on the next one are missing. |
-| `state/checkpoint.go changes: g.Head` | there is a commit | The next question to Git fails too, and is told. |
-| `state/checkpoint.go runTests: ReadStatus` | the step was never red | It is the strict side: the end of the step is refused. |
-| `state/config.go SizeNote: process.ModelFiles` | nothing wrong | It is a hint that SE gives once. |
-| `state/config.go SizeNote: x.Files.Read` | nothing wrong | It is a hint that SE gives once. |
-| `state/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
-| `state/config.go Start: ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
-| `state/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
-| `state/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
-| `state/config.go osSuite: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/config.go osSuiteKept: api.Call` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
-| `state/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
-| `state/githooks.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go adopt: x.VCS.SetConfig, 2 times` | nothing is to move | The folder stays the one that Git asks, and SetHooks says that no hook of SE stands. |
-| `state/githooks.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
-| `state/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
-| `state/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
+| `state/session/checkpoint.go CommitStep: dropped` | nothing is in doubt | The same question stopped the step before when it had no answer. |
+| `state/session/checkpoint.go OnDefault: state.Flow` | nothing wrong | It is refused in any case. Only its words rest on it. |
+| `state/session/checkpoint.go StepCmd: wstate.TestCommand` | nothing wrong | The run of the tests reads the same command, and refuses. |
+| `state/session/checkpoint.go after: ReadStatus` | nothing wrong | The step is done. Only the words on the next one are missing. |
+| `state/session/checkpoint.go changes: g.Head` | there is a commit | The next question to Git fails too, and is told. |
+| `state/session/checkpoint.go runTests: ReadStatus` | the step was never red | It is the strict side: the end of the step is refused. |
+| `state/session/config.go SizeNote: process.ModelFiles` | nothing wrong | It is a hint that SE gives once. |
+| `state/session/config.go SizeNote: x.Files.Read` | nothing wrong | It is a hint that SE gives once. |
+| `state/session/config.go SizeNote: x.Files.Write` | nothing wrong | It is a hint that SE gives once. |
+| `state/session/config.go Start: state.ReadUnderWay` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/session/config.go Start: learn.Log` | nothing wrong | The start of a session never fails for its report. se state says the same with the error. |
+| `state/session/config.go agentShell: x.Harness.Path` | nothing wrong | It says at the start that se is not on the PATH of the agent. |
+| `state/session/config.go osSuite: api.Call, 2 times` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/session/config.go osSuite: x.OS.Name` | the suites ran on this system | Nothing is kept, so the next start runs them again. A session never waits for them. |
+| `state/session/form.go ToForm: wstate.Documents` | the step has a document | Only a hint rests on it. |
+| `state/githook/githook.go adopt: x.Files.List` | the folder is the person's | It stays as it is then, and StartHooks says that no hook of SE stands. |
+| `state/githook/githook.go adopt: x.Files.Read` | the folder is the person's | It stays as it is then, and StartHooks says that no hook of SE stands. |
+| `state/githook/githook.go adopt: x.VCS.SetConfig, 2 times` | nothing is to move | The folder stays the one that Git asks, and StartHooks says that no hook of SE stands. |
+| `state/githook/githook.go script: x.VCS.DefaultBranch` | main is the default branch | The hook asks SE about main and master in any case. The next call writes it anew. |
+| `state/session/handover.go Handover: x.VCS.Head` | there is no commit | The handover names the commit only for the reader. |
+| `state/session/handover.go tellShown: keep.Replace` | nothing wrong | The handover is shown once more. |
 | `state/mode.go Flow: g.DefaultBranch` | nothing wrong | HEAD answers alone then. se push refuses without a default branch. |
 | `state/mode.go InRepo: g.Branch` | the folder is in a repository | It is the strict side: the rules of a project hold. |
-| `state/new.go Choice: Model` | nothing wrong | Only a name or a hint rests on it. |
-| `state/new.go empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
-| `state/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
-| `state/setting.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
-| `state/setting.go Who: s.schema.value` | the default counts | The reader of the value has the error. |
-| `state/setting.go keyModules: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
-| `state/setting.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
-| `state/status.go ReadStatus: g.Head` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
-| `state/status.go unpushed: g.Branch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
-| `state/status.go unpushed: g.DefaultBranch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
+| `state/session/new.go Choice: state.Model` | nothing wrong | Only a name or a hint rests on it. |
+| `state/mode.go Empty: f.List` | nothing wrong | Only a name or a hint rests on it. |
+| `state/session/new.go projectName: x.Files.Rel` | nothing wrong | Only a name or a hint rests on it. |
+| `state/session/restored.go Restored: x.Files.Read` | the settings of the chat are there | Their reader says why they do not read. |
+| `state/setting.go OffDefault: read` | the project changes no setting | A release asks each key too, and stops where the file does not read. |
+| `state/setting.go Who: s.find` | the default counts | The reader of the value has the error. |
+| `state/setting.go moduleKeys: resolve.Load` | nothing wrong | SE's own manifests are in the program, and a test loads them. |
+| `state/session/restored.go typedChange: cli.ParseCorrected` | the person typed no setting | The question is just that: the error is the answer. |
+| `state/session/status.go ReadStatus: g.Head` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
+| `state/session/status.go unpushed: g.Branch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
+| `state/session/status.go unpushed: g.DefaultBranch` | nothing wrong | se push says that there is no branch, or the next question to Git fails and is told. |
 | `state/underway.go Now: ReadUnderWay` | no push is under way | The next push reads the record itself, and stops. |
 | `state/underway.go Now: m.Git.Branch` | no push is under way | The next push reads the record itself, and stops. |
 | `testsel/again.go KeepFindings: x.Files.Read, 2 times` | the test is there | It is the strict side: it runs again, or its finding stays open. |

@@ -30,28 +30,22 @@ import (
 func Start(x sio.IO, schema state.Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
 	if state.Mode(x) != "SE" {
-		lines := shell
-		if !state.InRepo(x.VCS) { // se new needs a name here
-			lines = append(lines, "mode: no project here yet: not a Git repository. What the person wants to build is a new project: "+
+		switch {
+		case !state.InRepo(x.VCS): // se new needs a name here
+			return cli.Result(strings.Join(append(shell, "mode: no project here yet: not a Git repository. What the person wants to build is a new project: "+
 				"SE's process counts, and it begins with your questions",
-				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"))
-		} else {
-			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here")
-			if state.Empty(x.Files) {
-				lines = append(lines, "next: se new (makes it an SE project)")
-			} else {
-				lines = append(lines, mayJoin) // a next step would lead away from the project's rules
-			}
-			if Source(ev) != "resume" && !state.Empty(x.Files) { // a chat that goes on has them; an empty folder has none
-				rules, err := foreign.Read(x.Files, x.VCS)
-				a := cli.Result(strings.Join(append(lines, rules.Text()), "\n"))
-				if err != nil {
-					a = a.Warn("cannot read all house rules ("+err.Error()+")", "look for them yourself")
-				}
-				return a
-			}
+				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)")), "\n"))
+		case state.Empty(x.Files):
+			return cli.Result(strings.Join(append(shell, foreignMode, "next: se new (makes it an SE project)"), "\n"))
+		case Source(ev) == "resume": // a chat that goes on has the rules
+			return cli.Result(strings.Join(append(shell, foreignMode, mayJoin), "\n"))
 		}
-		return cli.Result(strings.Join(lines, "\n"))
+		rules, err := foreign.Read(x.Files, x.VCS)
+		a := cli.Result(strings.Join(append(shell, foreignMode, mayJoin, rules.Text()), "\n")) // a next step would lead away from the project's rules
+		if err != nil {
+			a = a.Warn("cannot read all house rules ("+err.Error()+")", "look for them yourself")
+		}
+		return a
 	}
 	lines, own := Machinery(x)
 	lines = append(lines, shell...)
@@ -99,6 +93,9 @@ func Start(x sio.IO, schema state.Schema, ev sio.Event) cli.Answer {
 	}
 	return a
 }
+
+// foreignMode is what the start says in a project that is not SE's.
+const foreignMode = "mode: foreign project: SE follows the house rules and writes nothing of its own here"
 
 // sizeSaid is there once SE said on this machine that the project goes on with the full process.
 const sizeSaid = ".se/size.said.txt"

@@ -366,16 +366,15 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 const GateNotes = "docs/gates/"
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, the template versions of the documents in .se/frozen/
+// (PS2.3), the notes of a gate and what the person decided in docs/gates/, and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: the person set it, and commits it (C04).
 func elementOnly(model []state.Step, p string) bool {
-	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
-		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
-		!strings.HasPrefix(p, ".se/frozen/") { // the template versions of the documents (PS2.3)
-		return false
-	}
-	return !slices.ContainsFunc(model, func(s state.Step) bool { return s.Owned(p) })
+	mine := slices.Contains([]string{"AGENTS.md", ".gitignore", ".se/corrections.yaml", manifestPath}, p) ||
+		slices.ContainsFunc([]string{"docs/decisions/", GateNotes, ".se/frozen/"}, func(dir string) bool { return strings.HasPrefix(p, dir) })
+	_, owned := state.Owner(model, p)
+	return mine && !owned
 }
 
 // trailerReason holds why a person or an agent set something by hand.

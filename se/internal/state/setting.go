@@ -77,17 +77,18 @@ func (s Layers) Unread() error {
 }
 
 // find gives the value of key in force and the layer that sets it, with an error for each value above it that does not count.
-func (s Layers) find(key string) (v any, from layer, errs []error) {
+func (s Layers) find(key string) (v any, from layer, err error) {
+	var errs []error
 	for _, l := range s.ls {
 		if _, ok := l.sets[key]; ok {
 			v, err := s.schema.value(l, key)
 			if err == nil {
-				return v, l, errs
+				return v, l, errors.Join(errs...)
 			}
 			errs = append(errs, err)
 		}
 	}
-	return s.schema[key], layer{scope: "default"}, errs
+	return s.schema[key], layer{scope: "default"}, errors.Join(errs...)
 }
 
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
@@ -96,8 +97,8 @@ func (s Layers) Get(key string) (Value, error) {
 	if _, ok := s.schema[key]; !ok {
 		return Value{}, s.schema.unknown(key)
 	}
-	v, l, errs := s.find(key)
-	return Value{v, l.scope}, errors.Join(append(slices.Clone(s.errs), errs...)...)
+	v, l, err := s.find(key)
+	return Value{v, l.scope}, errors.Join(append(slices.Clone(s.errs), err)...)
 }
 
 // Who gives the layer that sets key in force, who set it there and why; "default" for none.
